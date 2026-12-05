@@ -2054,6 +2054,7 @@ export interface RotationCheckResponse {
 }
 
 export type CompanionKind = 'good' | 'bad';
+export type CompanionPairPlan = Record<string, [CompanionKind, Record<string, string>]>;
 
 export type CompanionReason =
   | 'competition'
@@ -2093,6 +2094,8 @@ export interface CompanionImportPreview {
   warnings?: string[];
   count: number;
   unresolved: string[];
+  /** Neighbours already stored with the other kind; the import keeps the stored one. */
+  conflicts?: string[];
 }
 
 export interface CropImportIdentity {
@@ -2105,6 +2108,7 @@ export interface CropImportRowResult {
   status: 'created' | 'updated' | 'skipped' | 'duplicate' | 'error' | 'companions_applied';
   crop_id?: number;
   duplicate_of_index?: number;
+  species_changed?: boolean;
 }
 
 export interface CropImportApplyResult {

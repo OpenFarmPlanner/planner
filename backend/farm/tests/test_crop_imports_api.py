@@ -333,6 +333,18 @@ class CropImportAPITest(DRFAPITestCase):
         self.assertIsInstance(result['diff'], list)
         self.assertGreater(len(result['diff']), 0)
 
+    def test_import_apply_reports_unknown_reference_as_field_validation_error(self):
+        """An unknown supplier_id is a field error on the row, not a stringified exception."""
+        data = {'items': [{'name': 'Tomato', 'variety': 'Cherry', 'supplier_id': 999999}],
+                'confirm_updates': True}
+
+        response = self.client.post('/openfarmplanner/api/crops/import/apply/', data, format='json')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['results'][0]['status'], 'error')
+        self.assertIsInstance(response.data['errors'][0]['error'], dict)
+        self.assertIn('supplier_id', response.data['errors'][0]['error'])
+
     def test_import_preview_ignores_numbers_that_only_differ_in_notation(self):
         """A re-imported export reports no change for "5.60" vs 5.6 or 55 cm vs 0.55 m."""
         self.existing_crop.expected_yield = '5.60'
@@ -351,6 +363,79 @@ class CropImportAPITest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['results'][0]['diff'], [])
+
+    def test_explicit_references_are_compared_individually_and_identical_values_are_skipped(self):
+        crop = Crop.objects.create(project=self.project, name='Reference test')
+        image = MediaFile.objects.create(project=self.project, storage_path='crops/reference.png')
+        another_image = MediaFile.objects.create(
+            project=self.project, storage_path='crops/replacement.png',
+        )
+        species = CropSpecies.objects.create(name='Reference species')
+        for field, attr, value, current, new in [
+            ('image_file_id', 'image_file_id', image.pk, False, True),
+            ('image_file_id', 'image_file_id', another_image.pk, True, True),
+            ('supplier_id', 'supplier_id', self.supplier.pk, None, self.supplier.name),
+            ('crop_species', 'crop_species_id', species.pk, None, species.name),
+            ('image_file_id', 'image_file_id', None, True, False),
+            ('supplier_id', 'supplier_id', None, self.supplier.name, None),
+            ('crop_species', 'crop_species_id', None, species.name, None),
+        ]:
+            with self.subTest(field=field, value=value):
+                row = {'name': crop.name, field: value}
+                preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+                self.assertEqual(preview.data['results'][0]['diff'], [
+                    {'field': field, 'current': current, 'new': new},
+                ])
+                payload = {'items': [row], 'confirm_updates': True}
+                applied = self.client.post('/api/crops/import/apply/', payload, format='json')
+                self.assertEqual(applied.data['errors'], [])
+                self.assertEqual(applied.data['updated_count'], 1)
+                crop.refresh_from_db()
+                self.assertEqual(getattr(crop, attr), value)
+                updated_at = crop.updated_at
+                revisions = EntityRevision.objects.filter(project=self.project).count()
+
+                preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+                self.assertEqual(preview.data['results'][0]['diff'], [])
+                repeated = self.client.post('/api/crops/import/apply/', payload, format='json')
+                self.assertEqual(repeated.data['errors'], [])
+                self.assertEqual(repeated.data['skipped_count'], 1)
+                crop.refresh_from_db()
+                self.assertEqual(crop.updated_at, updated_at)
+                self.assertEqual(
+                    EntityRevision.objects.filter(project=self.project).count(), revisions,
+                )
+
+    def test_preview_rejects_references_from_another_project(self):
+        other = Project.objects.create(name='Other Project', slug='other-reference-project')
+        image = MediaFile.objects.create(project=other, storage_path='crops/other-reference.png')
+        supplier = Supplier.objects.create(project=other, name='Other project supplier')
+        for field, pk in [('image_file_id', image.pk), ('supplier_id', supplier.pk)]:
+            with self.subTest(field=field):
+                row = {
+                    'name': self.existing_crop.name,
+                    'variety': self.existing_crop.variety,
+                    field: pk,
+                }
+                preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+                result = preview.data['results'][0]
+                self.assertIn('error', result)
+                self.assertNotIn('diff', result)
+                self.assertNotIn(supplier.name, str(result))
+                self.assertNotIn(image.storage_path, str(result))
+
+    def test_preview_keeps_uncompared_writable_values_actionable(self):
+        row = {'name': 'Tomato', 'variety': 'Cherry', 'rotation_break_years': 5}
+        preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+        result = preview.data['results'][0]
+        self.assertEqual(result['diff'], [])
+        self.assertTrue(result['has_uncompared_fields'])
+        applied = self.client.post(
+            '/api/crops/import/apply/', {'items': [row], 'confirm_updates': True}, format='json',
+        )
+        self.assertEqual(applied.data['errors'], [])
+        self.existing_crop.refresh_from_db()
+        self.assertEqual(self.existing_crop.rotation_break_years, 5)
 
     def test_a_row_naming_another_supplier_updates_the_variety(self):
         """One crop per name and variety: another supplier is a change, not a new crop
@@ -826,6 +911,43 @@ class CropImportAPITest(DRFAPITestCase):
         crop = Crop.objects.get(id=self.existing_crop.id)
         self.assertEqual(crop.growth_duration_days, 65)
         self.assertEqual(crop.notes, "Updated notes")
+
+    def test_import_apply_decides_unchanged_against_the_crop_as_it_is_now(self):
+        """#2109: the browser sends rows the preview showed unchanged; apply skips
+        them without a write, unless the crop changed since the preview."""
+        url = '/openfarmplanner/api/crops/import/apply/'
+        row = {'name': 'Tomato', 'variety': 'Cherry', 'notes': 'Existing notes',
+               'growth_duration_days': 60}
+        preview = self.client.post(
+            '/openfarmplanner/api/crops/import/preview/', [row], format='json',
+        )
+        self.assertEqual(preview.data['results'][0]['diff'], [])
+        stamp = Crop.objects.get(pk=self.existing_crop.pk).updated_at
+        crop_revisions = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.existing_crop.pk,
+        )
+        revisions = crop_revisions.count()
+
+        unchanged = self.client.post(url, {
+            'phase': 'crops', 'items': [row], 'confirm_updates': True,
+        }, format='json')
+
+        self.assertEqual(unchanged.data['results'], [
+            {'index': 0, 'status': 'skipped', 'crop_id': self.existing_crop.pk},
+        ])
+        self.assertEqual((unchanged.data['updated_count'], unchanged.data['skipped_count']), (0, 1))
+        self.assertEqual(Crop.objects.get(pk=self.existing_crop.pk).updated_at, stamp)
+        self.assertEqual(crop_revisions.count(), revisions)
+
+        # Edited in another tab after the preview: the file's value wins as for any update.
+        Crop.objects.filter(pk=self.existing_crop.pk).update(notes='Edited elsewhere')
+        stale = self.client.post(url, {
+            'phase': 'crops', 'items': [row], 'confirm_updates': True,
+        }, format='json')
+
+        self.assertEqual(stale.data['results'][0]['status'], 'updated')
+        self.assertEqual(Crop.objects.get(pk=self.existing_crop.pk).notes, 'Existing notes')
+        self.assertEqual(crop_revisions.count(), revisions + 1)
 
     def test_import_apply_mixed_operations(self):
         """Test apply endpoint with both create and update operations."""

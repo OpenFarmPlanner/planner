@@ -39,7 +39,8 @@ vi.mock('../crops/exportUtils', () => ({
   buildSingleCropFilename: () => 'one.json',
   downloadJsonFile: json.downloadJson,
 }));
-vi.mock('../pages/cropsImportUtils', () => ({
+vi.mock('../pages/cropsImportUtils', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../pages/cropsImportUtils')>(),
   readFileAsText: json.readFileAsText,
   analyzeCropImportJson: json.analyze,
 }));
@@ -280,6 +281,74 @@ describe('useCropImportExport', () => {
       expect(view.result.current.importState.invalidEntries).toEqual([
         'import.invalidEntry 4. import.errors.supplierNamesInvalid',
       ]);
+      expect(view.result.current.hasImportableEntries).toBe(false);
+    });
+
+    it('lists neighbours kept as text as a warning, never as an invalid entry (#2109)', async () => {
+      const entries = [{ name: 'Tomate', good_companions: [{ name: 'Blühstreifen' }] }, { name: 'Gurke' }];
+      spreadsheet.parse.mockResolvedValue({ entries, rowNumbers: [2, 3], skippedRows: 0, warnings: ['unknown column'] });
+      api.importPreview.mockResolvedValue({ data: { results: entries.map((item, index) => ({
+        index, status: 'update_candidate', matched_crop_id: index + 1, diff: [], import_data: item,
+        normalized_identity: { name: item.name.toLowerCase(), variety: null },
+        ...(index === 0 ? { companions: { count: 1, unresolved: ['Blühstreifen'] } } : {}),
+      })) } });
+      const view = setup();
+
+      await act(async () => { await view.result.current.handleImportFileSelected(file('c.xlsx')); });
+
+      expect(view.result.current.importState.invalidEntries).toEqual([]);
+      expect(view.result.current.importState.warnings).toEqual(['unknown column', 'companions.import.unresolved']);
+      // Every row matches its crop: nothing to import.
+      expect(view.result.current.hasImportableEntries).toBe(false);
+      await act(async () => { await view.result.current.handleImportStart(); });
+      expect(api.importApply).not.toHaveBeenCalled();
+    });
+
+    it('lists every rejected row once and keeps the file importable while other rows change', async () => {
+      const entries = [{ name: 'A' }, { name: 'B', display_color: 'rot' }, { name: 'C' }];
+      spreadsheet.parse.mockResolvedValue({ entries, rowNumbers: [2, 3, 5], skippedRows: 1, warnings: [] });
+      api.importPreview.mockResolvedValue({ data: { results: [
+        { index: 0, status: 'create', import_data: entries[0], normalized_identity: { name: 'a', variety: null } },
+        { index: 1, import_data: entries[1], error: 'Invalid color', error_code: 'invalid_color',
+          normalized_identity: { name: 'b', variety: null } },
+        { index: 2, status: 'update_candidate', matched_crop_id: 9, diff: [], import_data: entries[2],
+          normalized_identity: { name: 'c', variety: null } },
+      ] } });
+      const view = setup();
+
+      await act(async () => { await view.result.current.handleImportFileSelected(file('c.ods')); });
+
+      expect(view.result.current.importState.invalidEntries).toEqual([
+        'import.skippedRows', 'import.invalidEntry 3. form.displayColorError',
+      ]);
+      expect(view.result.current.importState.warnings).toEqual([]);
+      expect(view.result.current.hasImportableEntries).toBe(true);
+      api.importApply.mockResolvedValueOnce({ data: { created_count: 1, updated_count: 0, skipped_count: 1, errors: [],
+        results: [{ index: 0, status: 'created', crop_id: 1 }, { index: 1, status: 'skipped', crop_id: 9 }] } });
+      await act(async () => { await view.result.current.handleImportStart(); });
+      expect(api.importApply.mock.calls[0][0]).toMatchObject({ phase: 'crops', items: [entries[0], entries[2]] });
+      // The rejected row stays reported; the backend skips the unchanged one.
+      expect(view.result.current.importState.result).toMatchObject({
+        savedSummary: 'import.created', details: 'import.skipped', confirmedRows: [2],
+      });
+      expect(view.result.current.importState.result?.failedEntries.map(entry => entry.row_number)).toEqual([3]);
+    });
+
+    it('sorts a JSON file the same way: warnings apart, invalid entries kept', async () => {
+      const entries = [{ name: 'Tomate', good_companions: [{ name: 'Blühstreifen' }] }];
+      json.analyze.mockReturnValue({
+        status: 'ready', validEntries: entries, rowNumbers: [2], originalCount: 2, invalidEntries: ['Zeile 1'],
+      });
+      api.importPreview.mockResolvedValue({ data: { results: [{
+        index: 0, status: 'update_candidate', matched_crop_id: 1, diff: [], import_data: entries[0],
+        normalized_identity: { name: 'tomate', variety: null }, companions: { count: 1, unresolved: ['Blühstreifen'] },
+      }] } });
+      const view = setup();
+
+      await act(async () => { await view.result.current.handleImportFileSelected(file('c.json')); });
+
+      expect(view.result.current.importState.invalidEntries).toEqual(['Zeile 1']);
+      expect(view.result.current.importState.warnings).toEqual(['companions.import.unresolved']);
       expect(view.result.current.hasImportableEntries).toBe(false);
     });
 

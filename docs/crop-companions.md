@@ -306,7 +306,17 @@ language), then a plant family by name or synonym, else free text. The import
 is additive: existing relations are kept, and a pair already listed with the
 other kind is reported as a conflict and left as it is. The preview lists the
 names that will stay free text (names of rows in the same file count as
-known); the result reports created relations, free-text names and conflicts.
+known) as a warning, never as an invalid entry; the result reports created
+relations, free-text names and conflicts. For an existing crop the preview
+diff also lists each neighbour the import would add and, per language, each
+note text it would change
+(`preview_import_companions` in `farm/services/crop_companions.py`, against
+the project's Kulturen and relations loaded once per preview batch by
+`ImportCompanionIndex`, so the cost does not grow per row). A neighbour
+stored with the other kind is no change, but the preview warns about it
+(`companions.conflicts`). A crop whose stored neighbours already match is
+shown as unchanged, and apply skips it after the same comparison
+(see [Preview groups](./crop-spreadsheet-import.md#preview-groups-2109)).
 
 A CSV cell in quotes may contain line breaks; before this feature the parser
 split such a cell into extra rows, which ended up as crops named after the

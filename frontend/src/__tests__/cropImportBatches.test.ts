@@ -75,6 +75,104 @@ it('passes the whole file name context to every companion preview batch', async 
   for (const call of previewAPI.mock.calls) expect(call[2]).toEqual(payload.map(row => row.name));
 });
 
+it('keeps companion inputs eligible when a variety relinks in a later preview batch', async () => {
+  const payload = rows(201);
+  payload[0] = { name: 'Kartoffel', good_companions: [{ name: 'Salattomate' }] };
+  payload[200] = { name: 'Tomate', variety: 'Salattomate', crop_species: 42 };
+  previewAPI.mockImplementation(async items => ({ data: { results: previews(items).map(row => ({
+    ...row,
+    status: 'update_candidate',
+    diff: row.import_data.variety ? [{ field: 'crop_species', current: 'Tomate', new: 'Andere Art' }] : [],
+  })) } }) as Awaited<ReturnType<typeof cropAPI.importPreview>>);
+
+  const result = await previewCropImportBatches(payload, 'de', progress);
+  expect(result[0]).toMatchObject({ status: 'update_candidate', diff: [], has_uncompared_fields: true });
+  expect(result[1].has_uncompared_fields).toBeUndefined();
+  expect(result[200].diff).toEqual([{ field: 'crop_species', current: 'Tomate', new: 'Andere Art' }]);
+});
+
+it('replans retained companions after discarding a duplicate from an earlier batch', async () => {
+  const payload = rows(202);
+  payload[0] = { name: 'Straße' };
+  payload[200] = { name: 'STRASSE', bad_companions: [{ name: 'Basilikum' }] };
+  payload[201] = { name: 'Basilikum', good_companions: [{ name: 'Straße' }] };
+  previewAPI.mockImplementation(async items => ({ data: { results: previews(items).map(row => {
+    const name = String(row.import_data.name);
+    const diff = name === 'Basilikum' && items.length === 1
+      ? [{ field: 'good_companions', action: 'add', neighbour: 'Straße', current: null, new: 'Straße' }]
+      : [];
+    return {
+      ...row, status: 'update_candidate', diff,
+      normalized_identity: { name: ['Straße', 'STRASSE'].includes(name) ? 'strasse' : name, variety: null },
+    };
+  }) } }) as Awaited<ReturnType<typeof cropAPI.importPreview>>);
+
+  const result = await previewCropImportBatches(payload, 'de', progress, 42);
+  expect(previewAPI).toHaveBeenCalledTimes(3);
+  expect(previewAPI).toHaveBeenLastCalledWith([payload[201]], 'de', payload.map(row => row.name), 42);
+  expect(result[200]).toMatchObject({ index: 200, status: 'duplicate', duplicate_of_index: 0 });
+  expect(result[201]).toMatchObject({
+    index: 201, status: 'update_candidate', diff: [{ action: 'add', neighbour: 'Straße' }],
+  });
+  expect(progress).toHaveBeenLastCalledWith({ stage: 'preview', completed: 202, total: 202 });
+});
+
+it('gives a later preview batch the earlier kind for the same canonical companion pair', async () => {
+  const payload = rows(201);
+  payload[0] = { name: 'Tomate', good_companions: [{ name: 'Kartoffel' }] };
+  payload[200] = { name: 'Kartoffel', bad_companions: [{ name: 'Tomate' }] };
+  previewAPI.mockImplementation(async (items, _language, _names, _project, prior) => ({
+    data: {
+      companion_plan: { '11:20': prior?.['11:20'] ?? [items[0].name === 'Tomate' ? 'good' : 'bad', {}] },
+      results: previews(items).map(row => ({
+        ...row,
+        status: 'update_candidate',
+        diff: prior ? [] : [{ field: 'good_companions', current: null, new: 'Kartoffel' }],
+        ...(prior ? { companions: { count: 1, unresolved: [], conflicts: ['Tomate'] } } : {}),
+      })),
+    },
+  }) as Awaited<ReturnType<typeof cropAPI.importPreview>>);
+
+  const result = await previewCropImportBatches(payload, 'de', progress, 42);
+  expect(previewAPI).toHaveBeenLastCalledWith([payload[200]], 'de', payload.map(row => row.name), 42, {
+    '11:20': ['good', {}],
+  });
+  expect(result[200]).toMatchObject({ index: 200, diff: [], companions: { conflicts: ['Tomate'] } });
+});
+
+it('splits a replay that exceeds the byte limit with its earlier companion state', async () => {
+  const payload = rows(202);
+  payload[0] = { name: 'Tomate', good_companions: [{ name: 'Kartoffel' }] };
+  payload[200] = { name: 'Kartoffel', bad_companions: [{ name: 'Tomate' }], notes: '' };
+  payload[201] = { name: 'Basilikum', notes: '' };
+  const names = payload.map(row => row.name);
+  const bytes = new TextEncoder().encode(JSON.stringify({
+    items: payload.slice(200), known_crop_names: names, expected_project_id: 42,
+  })).length;
+  const padding = Math.floor((CROP_IMPORT_BATCH_BYTES - bytes - 10) / 2);
+  payload[200].notes = 'x'.repeat(padding);
+  payload[201].notes = 'x'.repeat(padding);
+
+  previewAPI.mockImplementation(async (items, _language, _names, _project, prior) => ({
+    data: {
+      companion_plan: items.some(item => item.name === 'Tomate' || item.name === 'Kartoffel')
+        ? { '11:20': prior?.['11:20'] ?? ['good', {}] } : {},
+      results: previews(items).map(row => ({
+        ...row,
+        status: 'update_candidate',
+        ...(prior ? { companions: { count: 1, unresolved: [], conflicts: ['Tomate'] } } : {}),
+      })),
+    },
+  }) as Awaited<ReturnType<typeof cropAPI.importPreview>>);
+
+  const result = await previewCropImportBatches(payload, 'de', progress, 42);
+  expect(previewAPI).toHaveBeenCalledWith(payload.slice(200), 'de', names, 42);
+  expect(previewAPI).toHaveBeenCalledWith([payload[200]], 'de', names, 42, { '11:20': ['good', {}] });
+  expect(result[200].companions?.conflicts).toEqual(['Tomate']);
+  expect(result[201].index).toBe(201);
+  expect(progress).toHaveBeenLastCalledWith({ stage: 'preview', completed: 202, total: 202 });
+});
+
 it('rejects missing preview rows or backend identities', async () => {
   previewAPI.mockResolvedValue({ data: { results: [] } } as never);
   await expect(previewCropImportBatches(rows(1), 'fr', progress)).rejects.toThrow('invalid_response');
@@ -87,7 +185,8 @@ it('writes general crops first, links companions in original order, and counts c
     { name: 'B', bad_companions: [{ name: 'A' }] }, { name: 'A' }];
   const result = await applyCropImportBatches(payload, previews(payload), options, progress);
   expect(applyAPI.mock.calls.map(([body]) => body.phase)).toEqual(['crops', 'companions', 'finalize']);
-  expect(applyAPI.mock.calls[0][0]).toEqual({ items: [{ name: 'B' }, { name: 'A' }, { name: 'A', variety: 'Variety' }], ...options, phase: 'crops', import_operation_id: expect.any(String) });
+  // Neighbours ride along so the backend can tell an unchanged row (#2109); it links them later.
+  expect(applyAPI.mock.calls[0][0]).toEqual({ items: [payload[1], payload[2], payload[0]], ...options, phase: 'crops', import_operation_id: expect.any(String) });
   const ids = applyAPI.mock.calls.map(([body]) => body.import_operation_id);
   expect(new Set(ids).size).toBe(1);
   expect(applyAPI.mock.calls[1][0].items).toEqual([
@@ -150,7 +249,7 @@ it('retains confirmed crop writes when the companion phase or final linking fail
   expect(finalized.interrupted?.stage).toBe('finalize');
 });
 
-it('keeps update confirmation and never links companions for a skipped row', async () => {
+it('keeps update confirmation and excludes companions for an unconfirmed match', async () => {
   const payload = [{ name: 'A', good_companions: [{ name: 'B' }] }];
   applyAPI.mockResolvedValueOnce({ data: { created_count: 0, updated_count: 0, skipped_count: 1,
     errors: [], results: [{ index: 0, status: 'skipped', crop_id: 7 }],
@@ -159,6 +258,69 @@ it('keeps update confirmation and never links companions for a skipped row', asy
   expect(result.skipped_count).toBe(1);
   expect(applyAPI.mock.calls.map(([body]) => body.phase)).toEqual(['crops', 'finalize']);
   expect(applyAPI.mock.calls[0][0].confirm_updates).toBe(false);
+});
+
+it('rechecks skipped companion inputs after an acknowledged species change in a later crop batch', async () => {
+  const payload = rows(201);
+  payload[0] = { name: 'Kartoffel', good_companions: [{ name: 'Salattomate' }] };
+  payload[200] = { name: 'Tomate', variety: 'Salattomate', crop_species: 42 };
+  const preview = previews(payload);
+  preview[0] = { ...preview[0], status: 'update_candidate', matched_crop_id: 11, diff: [] };
+  preview[200] = { ...preview[200], status: 'update_candidate', matched_crop_id: 22,
+    diff: [{ field: 'crop_species', current: 'Tomate', new: 'Andere Art' }] };
+  applyAPI.mockResolvedValueOnce({ data: { created_count: 199, updated_count: 0, skipped_count: 1,
+    errors: [], results: [{ index: 0, status: 'skipped', crop_id: 11 }, ...rows(199).map((_, index) => ({
+      index: index + 1, status: 'created', crop_id: 100 + index,
+    }))],
+  } } as never).mockResolvedValueOnce({ data: { created_count: 0, updated_count: 1, skipped_count: 0,
+    errors: [], results: [{ index: 0, status: 'updated', crop_id: 22, species_changed: true }],
+  } } as never);
+
+  const result = await applyCropImportBatches(payload, preview, { ...options, confirm_updates: true }, progress);
+  expect(applyAPI.mock.calls.map(([body]) => body.phase)).toEqual(['crops', 'crops', 'companions', 'finalize']);
+  expect(applyAPI.mock.calls[2][0].items).toEqual([{ crop_id: 11, good_companions: payload[0].good_companions }]);
+  expect(result).toMatchObject({ created_count: 199, updated_count: 1, skipped_count: 1, errors: [] });
+  expect(result.outcomes[0]).toMatchObject({ status: 'skipped', crop_id: 11, companions: 'applied' });
+});
+
+it('sends rows the preview showed unchanged and lets the backend skip them (#2109)', async () => {
+  const payload = [
+    { name: 'Same', good_companions: [{ name: 'Basil' }] },
+    { name: 'Changed', notes: 'new' },
+    { name: 'New' },
+  ];
+  const preview: ImportPreviewResult[] = [
+    { ...previews(payload)[0], status: 'update_candidate', matched_crop_id: 11, diff: [] },
+    { ...previews(payload)[1], status: 'update_candidate', matched_crop_id: 12,
+      diff: [{ field: 'notes', current: 'old', new: 'new' }] },
+    previews(payload)[2],
+  ];
+  applyAPI.mockResolvedValueOnce({ data: { created_count: 1, updated_count: 1, skipped_count: 1, errors: [],
+    results: [{ index: 0, status: 'skipped', crop_id: 11 }, { index: 1, status: 'updated', crop_id: 12 },
+      { index: 2, status: 'created', crop_id: 13 }],
+  } } as never);
+  const result = await applyCropImportBatches(payload, preview, { ...options, confirm_updates: true }, progress);
+  // The whole row, neighbours included, so the backend compares against the crop as it is now.
+  expect(applyAPI.mock.calls[0][0].items).toEqual(payload);
+  // A skipped row's neighbours already match: no companion phase.
+  expect(applyAPI.mock.calls.map(([body]) => body.phase)).toEqual(['crops', 'finalize']);
+  expect(result).toMatchObject({ created_count: 1, updated_count: 1, skipped_count: 1, errors: [] });
+  expect(result.outcomes[0]).toEqual({ index: 0, status: 'skipped', crop_id: 11 });
+});
+
+it('applies a row the preview showed unchanged when its crop changed since (#2109)', async () => {
+  const payload = [{ name: 'Same', notes: 'file', good_companions: [{ name: 'Basil' }] }];
+  const preview: ImportPreviewResult[] = [
+    { ...previews(payload)[0], status: 'update_candidate', matched_crop_id: 11, diff: [] },
+  ];
+  applyAPI.mockResolvedValueOnce({ data: { created_count: 0, updated_count: 1, skipped_count: 0, errors: [],
+    results: [{ index: 0, status: 'updated', crop_id: 11 }],
+  } } as never);
+  const result = await applyCropImportBatches(payload, preview, { ...options, confirm_updates: true }, progress);
+  expect(result).toMatchObject({ updated_count: 1, skipped_count: 0 });
+  expect(applyAPI).toHaveBeenCalledWith(expect.objectContaining({
+    phase: 'companions', items: [{ crop_id: 11, good_companions: payload[0].good_companions }],
+  }));
 });
 
 it('recognizes server body-limit pages without rendering them', () => {

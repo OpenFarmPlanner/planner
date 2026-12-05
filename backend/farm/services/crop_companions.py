@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, MutableMapping
 from dataclasses import dataclass, field
 from datetime import date
+from functools import cached_property
 from typing import Any
 
 from django.db import transaction
@@ -126,11 +127,32 @@ class KulturIndex:
             return self.by_species[crop.crop_species_id]
         return self.by_name.get(crop.name_normalized or '')
 
+    def existing_kultur_id(self, crop: Crop) -> int | None:
+        """The id of the Kultur :func:`find_kultur` finds: a linked Sorte only by its species."""
+        if is_kultur(crop):
+            return crop.id
+        if crop.crop_species_id:
+            return self.by_species.get(crop.crop_species_id)
+        return self.by_name.get(crop.name_normalized or '')
+
     def family(self, crop: Crop) -> str | None:
         """The plant family that counts for a crop: its Kultur's, else its own."""
         kultur_id = self.kultur_id(crop)
         kultur_family = self.family_by_id.get(kultur_id) if kultur_id is not None else None
         return kultur_family or crop.crop_family_id
+
+
+def find_kultur(crop: Crop) -> Crop | None:
+    """The crop's existing Kultur, as :func:`ensure_kultur` finds it; never creates one."""
+    if is_kultur(crop):
+        return crop
+    if crop.crop_species_id:
+        return find_general_crop(crop.project_id, crop.crop_species_id)
+    return Crop.objects.filter(
+        project_id=crop.project_id,
+        name_normalized=crop.name_normalized,
+        variety_normalized__isnull=True,
+    ).first()
 
 
 @transaction.atomic
@@ -143,16 +165,11 @@ def ensure_kultur(crop: Crop) -> Crop:
     if is_kultur(crop):
         return crop
     lock_crop_project(crop.project_id)
-    if crop.crop_species_id:
-        existing = find_general_crop(crop.project_id, crop.crop_species_id)
-        return existing or ensure_general_crop_for_variety(crop) or crop
-    existing = Crop.objects.filter(
-        project_id=crop.project_id,
-        name_normalized=crop.name_normalized,
-        variety_normalized__isnull=True,
-    ).first()
+    existing = find_kultur(crop)
     if existing is not None:
         return existing
+    if crop.crop_species_id:
+        return ensure_general_crop_for_variety(crop) or crop
     return Crop.objects.create(project_id=crop.project_id, name=crop.name, variety='')
 
 
@@ -499,23 +516,218 @@ class CompanionImportReport:
         }
 
 
-def preview_row_companions(
-    resolver: CompanionNameResolver,
-    row: dict[str, Any],
-) -> dict[str, Any] | None:
-    """Which neighbours of an import row would stay free text."""
-    names: list[str] = []
+def _resolve_row_items(
+    resolver: CompanionNameResolver, row: dict[str, Any],
+) -> tuple[list[tuple[str, dict[str, Any]]], list[str]]:
+    """The row's ``(kind, item)`` neighbours in file order, and its legacy warnings."""
+    items: list[tuple[str, dict[str, Any]]] = []
     warnings: list[str] = []
     for kind in KINDS:
-        items, kind_warnings = resolve_import_items(row.get(f'{kind}_companions'), resolver)
-        names.extend(item['name'] for item in items)
+        kind_items, kind_warnings = resolve_import_items(row.get(f'{kind}_companions'), resolver)
+        items.extend((kind, item) for item in kind_items)
         warnings.extend(kind_warnings)
+    return items, warnings
+
+
+def _companion_preview(
+    resolver: CompanionNameResolver, items: list[tuple[str, dict[str, Any]]], warnings: list[str],
+) -> dict[str, Any] | None:
+    names = [item['name'] for _kind, item in items]
     if not names:
         return None
     unresolved = [
         name for name in names if resolver.resolve(name, create=False).type == TARGET_TEXT
     ]
     return {'count': len(names), 'unresolved': unresolved, **({'warnings': warnings} if warnings else {})}
+
+
+def preview_row_companions(
+    resolver: CompanionNameResolver,
+    row: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Which neighbours of an import row would stay free text."""
+    return _companion_preview(resolver, *_resolve_row_items(resolver, row))
+
+
+class ImportCompanionIndex:
+    """An import preview's view of the stored Kulturen and relations, each loaded once.
+
+    Comparing every row's neighbours therefore costs the same for a batch of 3
+    rows as for 200: one query for the project's Kulturen and one for its
+    relations, both on first use. Resolving a name stays once per distinct
+    name, in :class:`CompanionNameResolver`'s cache.
+    """
+
+    def __init__(self, project_id: int) -> None:
+        self.project_id = project_id
+        self._relations = CompanionRelationIndex(project_id)
+        self._by_kultur: dict[int, dict[tuple[str, Any], CropCompanion]] = {}
+        self.planned_pairs: dict[str, tuple[str, dict[str, str]]] = {}
+
+    @cached_property
+    def _kulturen(self) -> KulturIndex:
+        return KulturIndex.for_project(self.project_id)
+
+    def kultur_id(self, crop: Crop) -> int | None:
+        """The id of the crop's existing Kultur, as :func:`find_kultur` finds it."""
+        return self._kulturen.existing_kultur_id(crop)
+
+    def relation(self, kultur_id: int, target: tuple[str, Any]) -> CropCompanion | None:
+        """The relation :func:`find_relation` finds between the Kultur and ``target``."""
+        if kultur_id not in self._by_kultur:
+            stored: dict[tuple[str, Any], CropCompanion] = {}
+            for relation in self._relations.relations_of(kultur_id):
+                stored.setdefault(_target_identity(target_from(relation, kultur_id)), relation)
+            self._by_kultur[kultur_id] = stored
+        return self._by_kultur[kultur_id].get(target)
+
+
+def _target_identity(target: CompanionTarget) -> tuple[str, Any]:
+    """What tells one Kultur's relations apart, as :func:`relation_kwargs` stores them."""
+    if target.type == TARGET_CROP:
+        return TARGET_CROP, target.crop.pk if target.crop is not None else None
+    if target.type == TARGET_FAMILY:
+        return TARGET_FAMILY, target.family_key
+    return TARGET_TEXT, target.text.strip()
+
+
+def preview_import_companions(
+    resolver: CompanionNameResolver,
+    row: dict[str, Any],
+    existing: Crop | None,
+    *, index: ImportCompanionIndex, language: str,
+    planned_pairs: MutableMapping[str, tuple[str, dict[str, str]]] | None = None,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """:func:`preview_row_companions` plus, for an existing crop, the changes its neighbours make.
+
+    The changes are diff entries under the kind's column (``good_companions``,
+    ``bad_companions``): ``add`` for a relation the import creates, and one
+    ``update`` per note language whose text the merge changes, with that
+    ``language`` and its ``current`` and ``new`` note. A neighbour kept as it
+    is and a repeated name are no change. A pair stored with the other kind is
+    no change either, as apply keeps it; the preview lists its name under
+    ``conflicts`` so the mismatch is not reported as current. A Kultur the
+    import would create has no relations yet. Mirrors :func:`_apply_import_item`
+    without writing. Callers may share planned crop pairs between rows.
+    """
+    items, warnings = _resolve_row_items(resolver, row)
+    preview = _companion_preview(resolver, items, warnings)
+    if existing is None or preview is None:
+        return preview, []
+    kultur_id = index.kultur_id(existing)
+    planned: dict[tuple[Any, ...], tuple[str, dict[str, str]]] = {}
+    conflicts: list[str] = []
+    planned_conflicts: list[str] = []
+    changes: list[dict[str, Any]] = []
+    for kind, item in items:
+        changes.extend(_import_item_changes(
+            index, kultur_id, kind, item, resolver, language, planned, conflicts, planned_pairs,
+            planned_conflicts,
+        ))
+    if conflicts:
+        preview['conflicts'] = conflicts
+    if planned_conflicts:
+        preview['planned_conflicts'] = planned_conflicts
+    return preview, changes
+
+
+def _preview_target(
+    index: ImportCompanionIndex, kultur_id: int | None, name: str, resolver: CompanionNameResolver,
+) -> tuple[tuple[str, Any] | None, tuple[Any, ...]] | None:
+    """The neighbour as apply links it, and its key among planned additions.
+
+    ``None`` for the Kultur itself. A crop neighbour counts by its Kultur and
+    has no identity while the import still creates that Kultur.
+    """
+    target = resolver.resolve(name, create=False)
+    if target.type != TARGET_CROP:
+        key = (target.type, target.family_key, normalize_text(target.text))
+        return _target_identity(target), key
+    target_kultur_id = index.kultur_id(target.crop) if target.crop is not None else None
+    if target_kultur_id is not None and target_kultur_id == kultur_id:
+        return None
+    identity = (TARGET_CROP, target_kultur_id) if target_kultur_id is not None else None
+    return identity, (TARGET_CROP, target_kultur_id or normalize_text(name))
+
+
+def _import_item_changes(
+    index: ImportCompanionIndex,
+    kultur_id: int | None,
+    kind: str,
+    item: dict[str, Any],
+    resolver: CompanionNameResolver,
+    language: str,
+    planned: dict[tuple[Any, ...], tuple[str, dict[str, str]]],
+    conflicts: list[str],
+    planned_pairs: MutableMapping[str, tuple[str, dict[str, str]]] | None,
+    planned_conflicts: list[str],
+) -> list[dict[str, Any]]:
+    resolved = _preview_target(index, kultur_id, item['name'], resolver)
+    if resolved is None:
+        return []
+    identity, key = resolved
+    field_name = f'{kind}_companions'
+    pair_key = None
+    plan: MutableMapping[Any, tuple[str, dict[str, str]]] = planned
+    if (
+        planned_pairs is not None and kultur_id is not None
+        and identity is not None and identity[0] == TARGET_CROP
+    ):
+        # A crop pair has the same identity from either end.
+        first, second = sorted((kultur_id, identity[1]))
+        pair_key = f'{first}:{second}'
+        plan = planned_pairs
+    key = pair_key or key
+    state = plan.get(key)
+    existing = None
+    if kultur_id is not None and identity is not None:
+        existing = index.relation(kultur_id, identity)
+        if existing is not None and (state is None or state[0] != existing.kind):
+            state = (existing.kind, notes_of(existing))
+    if state is None:
+        plan[key] = (kind, _imported_notes({}, item, language, replace_notes=False))
+        return [{
+            'field': field_name, 'action': 'add', 'neighbour': item['name'],
+            'current': None, 'new': item['name'],
+        }]
+    stored_kind, current = state
+    if stored_kind != kind:
+        if pair_key is not None:
+            plan[key] = state
+            if existing is None:
+                planned_conflicts.append(item['name'])
+        conflicts.append(item['name'])
+        return []
+    notes = _imported_notes(current, item, language, replace_notes=False)
+    plan[key] = (kind, notes)
+    return _note_changes(field_name, item['name'], current, notes, language)
+
+
+def _note_changes(
+    field_name: str, neighbour: str, current: dict[str, str], notes: dict[str, str], language: str,
+) -> list[dict[str, Any]]:
+    """One ``update`` per note language the import changes, the import's own language first."""
+    languages = sorted(
+        (code for code in {*current, *notes} if current.get(code) != notes.get(code)),
+        key=lambda code: (code != language, code),
+    )
+    return [
+        {
+            'field': field_name, 'action': 'update', 'neighbour': neighbour, 'language': code,
+            'current': current.get(code, ''), 'new': notes.get(code, ''),
+        }
+        for code in languages
+    ]
+
+
+def _imported_notes(
+    existing: dict[str, str], item: dict[str, Any], language: str, replace_notes: bool,
+) -> dict[str, str]:
+    """The notes a relation has after an import item; an empty note keeps them unless replacing."""
+    patch = dict(item)
+    if not patch.get('note') and not replace_notes:
+        patch.pop('note', None)
+    return merge_notes(existing, patch, language)
 
 
 @transaction.atomic
@@ -566,18 +778,12 @@ def _apply_import_item(
                 'kept': existing.kind,
             })
         elif item.get('note') or item.get('notes') or replace_notes:
-            patch = dict(item)
-            if not item.get('note') and not replace_notes:
-                patch.pop('note', None)
-            notes = merge_notes(notes_of(existing), patch, language)
+            notes = _imported_notes(notes_of(existing), item, language, replace_notes)
             if notes != notes_of(existing):
                 mark_library_copies_modified([existing.crop_id, existing.companion_crop_id])
                 _save_relation(existing, internal=False, notes=notes)
         return
-    patch = dict(item)
-    if not patch.get('note') and not replace_notes:
-        patch.pop('note', None)
-    notes = merge_notes({}, patch, language)
+    notes = _imported_notes({}, item, language, replace_notes)
     relation = CropCompanion.objects.create(
         project_id=kultur.project_id,
         kind=kind,

@@ -5,8 +5,10 @@ draft-based import: this one takes already-parsed rows straight from the
 spreadsheet the user uploaded and reports, or applies, one outcome per row.
 """
 
-from collections.abc import Iterable
+from collections import ChainMap
+from collections.abc import Iterable, MutableMapping
 from decimal import Decimal, InvalidOperation
+from functools import cache
 from typing import Any
 
 from django.db import transaction
@@ -19,8 +21,10 @@ from farm.models import Crop, Project, Supplier
 from farm.services.crop_companions import (
     LEGACY_COMPANION_LIMIT_CODE,
     CompanionNameResolver,
+    ImportCompanionIndex,
     apply_import_companions,
     link_free_text_companions,
+    preview_import_companions,
     preview_row_companions,
 )
 from farm.services.crop_inheritance import CROP_SPECIES_INVARIANT_FIELDS, lock_crop_project
@@ -65,6 +69,11 @@ from .timing_windows import (
 
 _ROW_SHAPE_ERROR = 'Entry must be an object with at least a "name" field.'
 _COMPANION_FIELDS = ('good_companions', 'bad_companions')
+_REFERENCE_FIELDS = ('image_file_id', 'supplier_id', 'crop_species')
+_PROJECT_REFERENCE_ERRORS = {
+    'image_file_id': 'image_file_project_mismatch',
+    'supplier_id': 'supplier_project_mismatch',
+}
 
 
 def _pop_companions(crop_data: dict) -> dict[str, Any]:
@@ -292,11 +301,12 @@ def _values_equal(import_value: Any, existing_value: Any) -> bool:
 
 def compute_crop_diff(
     existing_crop: Crop, import_data: dict, supplier_names: dict[str, str],
-    offer_import: OfferImport | None = None,
+    offer_import: OfferImport | None = None, *, language: str = 'de',
 ) -> list[dict]:
     """Field-by-field differences the import row would apply to the crop."""
     diff = []
-    existing_data = CropSerializer(existing_crop).data
+    serializer = CropSerializer(existing_crop)
+    existing_data = serializer.data
     effective_values = existing_data.get('effective_values') or {}
 
     for field in _COMPARABLE_FIELDS:
@@ -326,9 +336,45 @@ def compute_crop_diff(
                     'new': import_value,
                 })
 
+    diff.extend(_reference_diffs(existing_crop, import_data, serializer, language=language))
     diff.extend(_timing_window_diff(existing_crop, import_data))
     diff.extend(_supplier_diffs(existing_crop, import_data, supplier_names, offer_import))
     return diff
+
+
+def _reference_diffs(
+    crop: Crop, import_data: dict, serializer: CropSerializer, *, language: str,
+) -> list[dict]:
+    """Compare explicit references by ID, exposing only display values from the project."""
+    changes = []
+    for name in _REFERENCE_FIELDS:
+        if name not in import_data:
+            continue
+        field = serializer.fields[name]
+        incoming = field.run_validation(import_data[name])
+        scope_error = _PROJECT_REFERENCE_ERRORS.get(name)
+        if scope_error and incoming is not None and incoming.project_id != crop.project_id:
+            raise ValidationError({name: scope_error})
+        current_id = getattr(crop, f'{field.source}_id')
+        if current_id == (incoming.pk if incoming is not None else None):
+            continue
+        if name == 'image_file_id':
+            current_value, incoming_value = current_id is not None, incoming is not None
+        else:
+            current = getattr(crop, field.source)
+            if name == 'supplier_id':
+                current_value = (
+                    current.name if current and current.project_id == crop.project_id else None
+                )
+                incoming_value = incoming.name if incoming else None
+            else:
+                region = crop.project.region
+                current_value = current.localized_name(language, region)[0] if current else None
+                incoming_value = incoming.localized_name(language, region)[0] if incoming else None
+                if current is not None and incoming is not None and current_value == incoming_value:
+                    current_value, incoming_value = current.name, incoming.name
+        changes.append({'field': name, 'current': current_value, 'new': incoming_value})
+    return changes
 
 
 def _supplier_diffs(
@@ -376,6 +422,8 @@ def _drop_supplier_input_naming_selection(crop_data: dict, matching_crop: Crop |
 
 def _supplier_diff(existing_crop: Crop, import_data: dict) -> dict | None:
     """The legacy supplier change a row would make, if it names another one."""
+    if 'supplier_id' in import_data:
+        return None  # The explicit reference takes precedence over the supplier name.
     import_supplier = import_data.get('supplier_name') or import_data.get('seed_supplier')
     if not normalize_supplier_name(import_supplier):
         return None
@@ -486,11 +534,15 @@ def _validate_display_color_cell(data: dict[str, Any], serializer: CropSerialize
 
 def preview_crop_import(
     project: Project, rows: list, *, known_names: Iterable[str] = (),
+    companion_note_language: str = 'de',
+    companion_plan: MutableMapping[str, tuple[str, dict[str, str]]] | None = None,
 ) -> list[dict]:
     """One outcome per row — `create`, `update_candidate`, `duplicate`, or an error.
 
     A row naming neighbours also reports which of them would stay free text
-    (`companions`); names of rows in the same file count as known.
+    (`companions`); names of rows in the same file count as known. The diff
+    of an existing crop includes the neighbours the import would add or
+    re-note. Writable fields outside the diff are reported separately.
     """
     results: list[dict] = []
     duplicates = _duplicate_row_indices(rows)
@@ -503,6 +555,9 @@ def preview_crop_import(
               if _is_importable_row(row) and isinstance(row.get('name'), str)),
         ],
     )
+    companion_index = ImportCompanionIndex(project.id)
+    if companion_plan is None:
+        companion_plan = companion_index.planned_pairs
 
     for idx, crop_data in enumerate(rows):
         if idx in duplicates:
@@ -533,21 +588,36 @@ def preview_crop_import(
             _normalize_crop_family(crop_data)
             _strip_selection_inputs(crop_data)
             matching_crop = _match_import_row(project, crop_data)
+            _drop_supplier_input_naming_selection(crop_data, matching_crop)
             apply_plant_health_cell(crop_data, project.pk, matching_crop)
             apply_specific_property_cells(crop_data, matching_crop)
-            companions = preview_row_companions(resolver, crop_data)
             timing_window_issues = [
                 *germination_issues, *apply_timing_window_cells(crop_data, matching_crop),
             ]
             _check_offer_import(matching_crop, offer_import)
 
+            diff = (
+                compute_crop_diff(
+                    matching_crop, crop_data, supplier_names, offer_import,
+                    language=companion_note_language,
+                )
+                if matching_crop else []
+            )
+            changes_species = any(entry['field'] == 'crop_species' for entry in diff)
+            companions, companion_changes = preview_import_companions(
+                resolver, crop_data, None if changes_species else matching_crop,
+                index=companion_index, language=companion_note_language,
+                planned_pairs=companion_plan,
+            )
             if matching_crop:
                 result = {
                     'index': idx,
                     'status': 'update_candidate',
                     'matched_crop_id': matching_crop.id,
-                    'diff': compute_crop_diff(
-                        matching_crop, crop_data, supplier_names, offer_import,
+                    'diff': [*diff, *companion_changes],
+                    'has_uncompared_fields': (
+                        _has_uncompared_fields(crop_data)
+                        or (changes_species and companions is not None)
                     ),
                     'import_data': crop_data,
                 }
@@ -598,6 +668,97 @@ def _add_supplier_rows(
         add_supplier_associations(crop, supplier_names)
 
 
+@cache
+def _undiffed_crop_fields() -> frozenset[str]:
+    """Writable crop fields :func:`compute_crop_diff` does not compare.
+
+    A row setting one of them is written, as its change cannot be ruled out.
+    """
+    writable = {name for name, field in CropSerializer().fields.items() if not field.read_only}
+    compared = {*_COMPARABLE_FIELDS, *_REFERENCE_FIELDS, 'supplier_name', 'timing_windows'}
+    return frozenset(writable - compared)
+
+
+def _has_uncompared_fields(crop_data: dict) -> bool:
+    return not crop_data.keys().isdisjoint(_undiffed_crop_fields())
+
+
+class _UnchangedRowCheck:
+    """Whether a matched row changes nothing, decided at apply time with the preview's diff (#2109).
+
+    The browser sends unchanged rows too, so a crop edited since the preview
+    still gets the file's values. Neighbours are compared with a resolver and
+    index of their own, keeping the apply resolver's legacy budget for the
+    rows it validates.
+    """
+
+    def __init__(
+        self, project: Project, names: list[str], *, language: str, replace_notes: bool,
+        planned_pairs: dict | None,
+    ) -> None:
+        self._resolver = CompanionNameResolver(project.id, extra_names=names)
+        self._index = ImportCompanionIndex(project.id)
+        self._language = language
+        self._replace_notes = replace_notes
+        self._planned_pairs = (
+            planned_pairs if planned_pairs is not None else self._index.planned_pairs
+        )
+
+    def check(
+        self, crop: Crop | None, crop_data: dict, supplier_names: dict[str, str],
+        offer_import: OfferImport | None, companions: dict[str, Any],
+    ) -> tuple[bool, dict]:
+        """Check for a no-op and stage pair changes until this row succeeds."""
+        if crop is None:
+            return False, {}
+        try:
+            fields_unchanged = not _has_uncompared_fields(crop_data) and not compute_crop_diff(
+                crop, crop_data, supplier_names, offer_import,
+            )
+        except ValidationError:
+            return False, {}  # The save reports the invalid reference as validation errors.
+        if not companions:
+            return fields_unchanged, {}
+        # A relink can change which general crops own the pair. Replacing notes
+        # can clear notes that the additive preview keeps.
+        changes_species = 'crop_species' in crop_data and not _values_equal(
+            crop_data['crop_species'], crop.crop_species_id,
+        )
+        if self._replace_notes or changes_species:
+            return False, {}
+        staged = {}
+        pair_plan = ChainMap(staged, self._planned_pairs)
+        try:
+            preview, changes = preview_import_companions(
+                self._resolver, companions, crop, index=self._index, language=self._language,
+                planned_pairs=pair_plan,
+            )
+        except ValidationError:
+            return False, {}  # The companion step reports the invalid cell.
+        # Core writes run general crops first, while companion operations
+        # follow the file. A conflicting variety may win in that later phase.
+        planned_conflict = bool(
+            crop.variety_normalized and preview and preview.get('planned_conflicts')
+        )
+        return fields_unchanged and not changes and not planned_conflict, staged
+
+    def record(self, staged: dict) -> None:
+        self._planned_pairs.update(staged)
+
+
+def _write_import_row(
+    project: Project, crop_data: dict, matching_crop: Crop | None, supplier_names: dict[str, str],
+    offer_import: OfferImport | None, *, unchanged: bool,
+) -> tuple[str, Crop | None, dict]:
+    """The row's status, crop and validation errors; a match that changes nothing is not written."""
+    if matching_crop is not None and unchanged:
+        return 'skipped', matching_crop, {}
+    saved, errors = _save_import_row(
+        project, crop_data, matching_crop, supplier_names, offer_import,
+    )
+    return 'updated' if matching_crop else 'created', saved, errors
+
+
 @transaction.atomic
 def _save_import_row(
     project: Project, crop_data: dict, matching_crop: Crop | None, supplier_names: dict[str, str],
@@ -634,20 +795,45 @@ def _save_import_row(
     return crop, {}
 
 
+def _import_summary(
+    results: list[dict[str, Any]], duplicate_count: int, errors: list[dict],
+    timing_window_issues: list[dict[str, Any]],
+) -> dict[str, Any]:
+    summary: dict[str, Any] = {
+        'created_count': sum(row['status'] == 'created' for row in results),
+        'updated_count': sum(row['status'] == 'updated' for row in results),
+        'skipped_count': sum(row['status'] in ('duplicate', 'skipped') for row in results),
+        'duplicate_count': duplicate_count,
+        'errors': errors,
+        'results': sorted(results, key=lambda result: result['index']),
+    }
+    if timing_window_issues:
+        summary['timing_window_issues'] = timing_window_issues
+    return summary
+
+
 def apply_crop_import(
     project: Project, rows: list, *, confirm_updates: bool,
     companion_note_language: str = 'de', replace_companion_notes: bool = False,
     defer_companions: bool = False,
+    planned_companion_pairs: dict | None = None,
 ) -> dict[str, Any]:
     """Create the rows that are new and, when confirmed, update the ones that match.
 
-    Neighbours named by the imported rows are added afterwards, so a neighbour
-    created by a later row of the same file is found.
+    A confirmed match whose diff is empty, the preview's "unchanged", is
+    skipped without a write. Neighbours named by the imported rows are added
+    afterwards, so a neighbour created by a later row of the same file is found.
     """
-    companion_resolver = CompanionNameResolver(project.id, extra_names=[
+    row_names = [
         row['name'] for row in rows
         if _is_importable_row(row) and isinstance(row.get('name'), str)
-    ])
+    ]
+    companion_resolver = CompanionNameResolver(project.id, extra_names=row_names)
+    unchanged = _UnchangedRowCheck(
+        project, row_names,
+        language=companion_note_language, replace_notes=replace_companion_notes,
+        planned_pairs=planned_companion_pairs,
+    )
     duplicates = _duplicate_row_indices(rows)
     errors: list[dict] = []
     timing_window_issues: list[dict[str, Any]] = []
@@ -696,15 +882,28 @@ def apply_crop_import(
                 {'index': idx, **issue} for issue in [*germination_issues, *row_timing_issues]
             )
             _check_offer_import(matching_crop, offer_import)
-            saved, validation_errors = _save_import_row(
+            previous_species = matching_crop.crop_species_id if matching_crop else None
+            no_changes, staged = unchanged.check(
+                matching_crop, crop_data, supplier_names, offer_import, companions,
+            )
+            result_status, saved, validation_errors = _write_import_row(
                 project, crop_data, matching_crop, supplier_names, offer_import,
+                unchanged=no_changes,
             )
             if saved is None:
                 errors.append({'index': idx, 'error': validation_errors})
                 results.append({'index': idx, 'status': 'error'})
                 continue
-            result_status = 'updated' if matching_crop else 'created'
-            results.append({'index': idx, 'status': result_status, 'crop_id': saved.pk})
+            if result_status != 'skipped':
+                unchanged.record(staged)
+            species_changed = (
+                matching_crop is not None and saved.crop_species_id != previous_species
+            )
+            results.append({
+                'index': idx, 'status': result_status, 'crop_id': saved.pk,
+                **({'species_changed': True} if species_changed else {}),
+            })
+            # Unphased clients still need the companion result for skipped rows.
             if companions:
                 companion_rows.append((saved, companions))
         except Exception as error:
@@ -713,16 +912,7 @@ def apply_crop_import(
             })
             results.append({'index': idx, 'status': 'error'})
 
-    summary: dict[str, Any] = {
-        'created_count': sum(row['status'] == 'created' for row in results),
-        'updated_count': sum(row['status'] == 'updated' for row in results),
-        'skipped_count': sum(row['status'] in ('duplicate', 'skipped') for row in results),
-        'duplicate_count': len(duplicates),
-        'errors': errors,
-        'results': sorted(results, key=lambda result: result['index']),
-    }
-    if timing_window_issues:
-        summary['timing_window_issues'] = timing_window_issues
+    summary = _import_summary(results, len(duplicates), errors, timing_window_issues)
     if companion_rows and not defer_companions:
         summary['companions'] = apply_import_companions(project.id, companion_rows, language=companion_note_language, replace_notes=replace_companion_notes).as_dict()
     # Once for the whole file: neighbours entered as free text before these

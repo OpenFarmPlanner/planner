@@ -8,7 +8,11 @@ import {
 } from '../pages/cropsImportUtils';
 import {
   buildCompanionPreviewErrors, buildSupplierNamesPreviewErrors, buildTimingWindowPreviewWarnings,
+  type ImportPreviewResult,
 } from '../pages/cropsPageUtils';
+import {
+  buildImportPreviewMessages, groupImportPreview, hasActionableImportRows, isImportPreviewCurrent,
+} from '../pages/cropImportPreview';
 
 const t = (key: string): string => key;
 
@@ -46,9 +50,20 @@ it('makes a plant-health import diff reviewable and distinguishes a clear from i
   const identity = '00000000-0000-0000-0000-000000000001';
   expect(formatImportDiffChange({ field: 'plant_health', current: null, new: { entries: [
     { name: 'Private, with; delimiters' }, { name: 'Official snapshot', catalogue_identity: identity },
-  ] } }, translate)).toBe(`Schädlinge und Krankheiten: ${translate('plantHealth.unspecified')} → Private, with; delimiters · Privater Name; Official snapshot · Katalogeintrag (${identity})`);
-  expect(formatImportDiffChange({ field: 'plant_health', current: { entries: [] }, new: null }, translate))
+  ] } }, translate, 'de')).toBe(`Schädlinge und Krankheiten: ${translate('plantHealth.unspecified')} → Private, with; delimiters · Privater Name; Official snapshot · Katalogeintrag (${identity})`);
+  expect(formatImportDiffChange({ field: 'plant_health', current: { entries: [] }, new: null }, translate, 'de'))
     .toBe(`Schädlinge und Krankheiten: ${translate('plantHealth.emptySelection')} → ${translate('plantHealth.unspecified')}`);
+});
+
+it('shows image operations and the names of changed crop references without database IDs', () => {
+  const translate = i18n.getFixedT('de', 'crops');
+  const line = (field: string, current: unknown, next: unknown) =>
+    formatImportDiffChange({ field, current, new: next }, translate, 'de');
+  expect(line('image_file_id', false, true)).toBe('Bild hinzufügen');
+  expect(line('image_file_id', true, true)).toBe('Bild ersetzen');
+  expect(line('image_file_id', true, false)).toBe('Bild entfernen');
+  expect(line('supplier_id', 'Hof A', 'Hof B')).toBe('Lieferant: Hof A → Hof B');
+  expect(line('crop_species', 'Möhre', 'Pastinake')).toBe('Kulturart: Möhre → Pastinake');
 });
 
 it('retains original JSON positions through non-record and invalid-name filtering', () => {
@@ -214,5 +229,106 @@ describe('buildTimingWindowPreviewWarnings', () => {
       'Zeile 2, Direktsaatfenster, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.',
       'Zeile 2, Keimdauer (Tage), „fk“: Bitte eine Zahl oder einen Bereich wie „18–25“ angeben. Der Wert wird nicht übernommen.',
     ]);
+  });
+});
+
+describe('preview partition (#2109)', () => {
+  const tCrops = i18n.getFixedT('de', 'crops') as unknown as (key: string, options?: Record<string, unknown>) => string;
+  const row = (index: number, extra: Partial<ImportPreviewResult>): ImportPreviewResult => ({
+    index, status: 'create', import_data: { name: `Crop ${index}` }, ...extra,
+  });
+  const results: ImportPreviewResult[] = [
+    row(0, {}),
+    row(1, { status: 'update_candidate', matched_crop_id: 1, diff: [{ field: 'notes', current: 'a', new: 'b' }] }),
+    row(2, { status: 'update_candidate', matched_crop_id: 2, diff: [],
+      companions: { count: 1, unresolved: ['Blühstreifen'] } }),
+    row(3, { status: 'update_candidate', matched_crop_id: 3,
+      timing_window_issues: [{ field: 'planting_windows', value: 'KW 53', code: 'timing_window_invalid_week' }] }),
+    row(4, { status: 'duplicate', duplicate_of_index: 0 }),
+    row(5, { error: 'Invalid', error_code: 'invalid_supplier_names' }),
+    row(6, { error: 'Invalid', error_code: 'invalid_color' }),
+    row(7, { error: 'Invalid' }),
+  ];
+
+  it('groups new, changed, unchanged, duplicate and rejected rows', () => {
+    const groups = groupImportPreview(results);
+    expect(Object.fromEntries(Object.entries(groups).map(([key, rows]) => [key, rows.map(item => item.index)])))
+      .toEqual({ created: [0], changed: [1], unchanged: [2, 3], duplicates: [4], rejected: [5, 6, 7] });
+    expect(hasActionableImportRows(results)).toBe(true);
+    expect(hasActionableImportRows([results[2], results[3], results[4], results[5]])).toBe(false);
+  });
+
+  it('keeps warnings out of the invalid entries and lists every rejected row once', () => {
+    const messages = buildImportPreviewMessages(results, index => index + 2, tCrops, {
+      invalidEntries: ['2 Zeilen ohne gültigen Namen wurden übersprungen.'],
+      warnings: ['Nicht erkannte Spalten werden ignoriert: Farbe'],
+    });
+    expect(messages.warnings).toEqual([
+      'Nicht erkannte Spalten werden ignoriert: Farbe',
+      '1 Nachbar passt zu keiner Kultur und keiner Pflanzenfamilie und wird als Text übernommen: Blühstreifen',
+      'Zeile 5, Pflanzfenster, „KW 53“: Kalenderwochen von 1 bis 52 angeben. Der Wert wird nicht übernommen.',
+    ]);
+    expect(messages.invalidEntries).toEqual([
+      '2 Zeilen ohne gültigen Namen wurden übersprungen.',
+      `Ungültiger Eintrag 7. ${tCrops('import.errors.supplierNamesInvalid')}`,
+      `Ungültiger Eintrag 8. ${tCrops('form.displayColorError')}`,
+      'Ungültiger Eintrag 9',
+    ]);
+  });
+
+  it('calls a file current only when every valid row matches and nothing was rejected', () => {
+    const unchanged = [results[2], results[3]];
+    expect(isImportPreviewCurrent(groupImportPreview(unchanged), [])).toBe(true);
+    expect(isImportPreviewCurrent(groupImportPreview(unchanged), ['1 Zeile ohne gültigen Namen wurde übersprungen.']))
+      .toBe(false);
+    for (const extra of [results[0], results[1], results[4], results[7]]) {
+      expect(isImportPreviewCurrent(groupImportPreview([...unchanged, extra]), [])).toBe(false);
+    }
+    expect(isImportPreviewCurrent(groupImportPreview([]), [])).toBe(false);
+  });
+
+  it('warns about a neighbour stored with the other kind and never calls that row current', () => {
+    const conflicting: ImportPreviewResult = {
+      ...results[2], companions: { count: 1, unresolved: [], conflicts: ['Kartoffel'] },
+    };
+    const groups = groupImportPreview([conflicting, results[3]]);
+    // The import keeps the stored kind, so the row is unchanged, but it is no match.
+    expect(groups.unchanged.map(item => item.index)).toEqual([2, 3]);
+    expect(isImportPreviewCurrent(groups, [])).toBe(false);
+    expect(buildImportPreviewMessages([conflicting], index => index + 2, tCrops).warnings).toEqual([
+      '1 Nachbar ist bereits mit der anderen Art erfasst und bleibt unverändert.',
+    ]);
+  });
+
+  it('keeps a row with additional writable fields actionable without an exact diff', () => {
+    const row = { ...results[2], diff: [], has_uncompared_fields: true };
+    const groups = groupImportPreview([row]);
+    expect(groups.changed).toEqual([row]);
+    expect(groups.unchanged).toEqual([]);
+    expect(hasActionableImportRows([row])).toBe(true);
+    expect(isImportPreviewCurrent(groups, [])).toBe(false);
+  });
+
+  it('describes the neighbours an update adds or re-notes', () => {
+    const tDe = i18n.getFixedT('de', 'crops');
+    expect(formatImportDiffChange({
+      field: 'good_companions', action: 'add', neighbour: 'Basilikum', current: null, new: 'Basilikum',
+    }, tDe, 'de')).toBe('Gute Nachbarn: Basilikum wird ergänzt');
+    expect(formatImportDiffChange({
+      field: 'bad_companions', action: 'update', neighbour: 'Kartoffel', language: 'de', current: '', new: 'Krautfäule',
+    }, tDe, 'de')).toBe('Schlechte Nachbarn, Kartoffel, Notiz: Nicht gesetzt → Krautfäule');
+  });
+
+  it('names the note language an update changes when it is not the UI language', () => {
+    const french = {
+      field: 'bad_companions', action: 'update' as const, neighbour: 'Kartoffel', language: 'fr',
+      current: 'Ancienne', new: 'Nouvelle',
+    };
+    expect(formatImportDiffChange(french, i18n.getFixedT('de', 'crops'), 'de'))
+      .toBe('Schlechte Nachbarn, Kartoffel, Notiz (Französisch): Ancienne → Nouvelle');
+    expect(formatImportDiffChange(french, i18n.getFixedT('en', 'crops'), 'en'))
+      .toBe('Bad neighbors, Kartoffel, note (French): Ancienne → Nouvelle');
+    expect(formatImportDiffChange(french, i18n.getFixedT('fr', 'crops'), 'fr'))
+      .toBe('Mauvais voisins, Kartoffel, note : Ancienne → Nouvelle');
   });
 });

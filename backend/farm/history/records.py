@@ -60,6 +60,11 @@ _active_batch: ContextVar[BatchOperation | None] = ContextVar('history_batch', d
 _revision_actor: ContextVar[str] = ContextVar('history_actor', default='')
 
 
+def current_revision_batch() -> BatchOperation | None:
+    """The operation that owns writes in this request, when there is one."""
+    return _active_batch.get()
+
+
 @contextmanager
 def revision_batch(batch: BatchOperation) -> Iterator[None]:
     """Bind nested model/service revision writes to the server-selected operation."""

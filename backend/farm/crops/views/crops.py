@@ -1,5 +1,6 @@
 """API endpoints for crops (CRUD, history, publish, undelete)."""
 
+from collections import ChainMap
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError as ModelValidationError
@@ -36,7 +37,7 @@ from farm.agent_api.schema_serializers import (
     VarietyParentPublicationSerializer,
 )
 from farm.common.mixins import ProjectScopedMixin
-from farm.companion_notes import note_language
+from farm.companion_notes import note_language, validate_notes
 from farm.crops.moderation import (
     describe_contribution_origin,
     pending_queue_limit_exceeded,
@@ -64,7 +65,7 @@ from farm.services.crop_colors import (
     reset_variety_colors,
     undo_variety_color_reset,
 )
-from farm.services.crop_companions import link_free_text_companions
+from farm.services.crop_companions import KINDS, link_free_text_companions
 from farm.services.crop_deletion import MAX_BULK_CROPS, crop_group_query, crops_affected_by_delete
 from farm.services.crop_import.field_specs import seed_rate_unit_constraints_payload
 from farm.services.crop_import.spreadsheet import (
@@ -429,8 +430,10 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
             return project_error
         rows = request.data
         known_names = []
+        prior_companion_plan = {}
         if isinstance(rows, dict) and 'items' in rows:
             known_names = rows.get('known_crop_names', [])
+            prior_companion_plan = rows.get('prior_companion_plan', {})
             rows = rows['items']
         if not isinstance(rows, list):
             return api_error_response(
@@ -447,9 +450,30 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
                 detail='Known crop names must be an array of strings.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-        note_language({'request': request}, request.query_params.get('companion_note_language'))
-        results = preview_crop_import(request.active_project, rows, known_names=known_names)
-        return Response({'results': results}, status=status.HTTP_200_OK)
+        language = note_language(
+            {'request': request}, request.query_params.get('companion_note_language'),
+        )
+        if not isinstance(prior_companion_plan, dict) or any(
+            not isinstance(pair, list) or len(pair) != 2 or pair[0] not in KINDS
+            for pair in prior_companion_plan.values()
+        ):
+            raise serializers.ValidationError({
+                'prior_companion_plan': 'Invalid prior companion plan.',
+            })
+        # This context is for display only. Apply derives its own plan.
+        prior_companion_plan = {
+            key: (kind, validate_notes(notes))
+            for key, (kind, notes) in prior_companion_plan.items()
+        }
+        companion_plan = {}
+        results = preview_crop_import(
+            request.active_project, rows, known_names=known_names,
+            companion_note_language=language,
+            companion_plan=ChainMap(companion_plan, prior_companion_plan),
+        )
+        return Response(
+            {'results': results, 'companion_plan': companion_plan}, status=status.HTTP_200_OK,
+        )
 
     @action(detail=False, methods=['post'], url_path='import/apply')
     def import_apply(self, request: Request) -> Response:
@@ -512,6 +536,8 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
     def _apply_import_phase(
         request: Request, items: list, phase: str | None, language: str
     ) -> dict:
+        from farm.history.import_operations import current_import_pair_plan
+
         if phase == "companions":
             summary = apply_crop_import_companions(
                 request.active_project,
@@ -537,6 +563,7 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
             companion_note_language=language,
             replace_companion_notes=request.data.get("replace_companion_notes") is True,
             defer_companions=phase == "crops",
+            planned_companion_pairs=current_import_pair_plan() if phase == "crops" else None,
         )
         return summary
 

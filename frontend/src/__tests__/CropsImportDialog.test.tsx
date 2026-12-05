@@ -9,6 +9,7 @@ const buildState = (overrides: Partial<CropImportState>): CropImportState => ({
   previewCount: 1,
   validCount: 1,
   invalidEntries: [],
+  warnings: [],
   payload: [{ name: 'Carrot' }],
   previewResults: [{ index: 0, status: 'create', import_data: { name: 'Carrot' } }],
   status: 'ready',
@@ -364,6 +365,109 @@ describe('CropsImportDialog', () => {
     );
 
     expect(screen.getByText('Pflanzung: Menge: Die Menge muss für diese Einheit eine ganze Zahl sein.')).toBeInTheDocument();
+  });
+
+  describe('grouping the preview (#2109)', () => {
+    const translate = (key: string, options?: Record<string, unknown>): string => (
+      options?.count === undefined ? key : `${key}:${options.count}`
+    );
+    const unchanged = (index: number, name: string) => ({
+      index, status: 'update_candidate' as const, matched_crop_id: index + 1, diff: [],
+      import_data: {
+        name, timing_windows: [{ kind: 'planting', unit: 'decade', start_month: 4, start_decade: 'mid', end_month: 4, end_decade: 'late' }],
+        supplier_offers: [{ supplier_name: 'A', seed_exemption_status: 'approved', packages: [] }],
+      },
+    });
+    const renderDialog = (state: Partial<CropImportState>, hasImportableEntries: boolean) => render(
+      <CropsImportDialog open importState={buildState(state)} hasImportableEntries={hasImportableEntries}
+        confirmUpdates={false} onConfirmUpdatesChange={vi.fn()} onClose={vi.fn()} onImportStart={vi.fn()}
+        t={translate} />,
+    );
+
+    it('shows a lossless round trip as current, with its warning and the unchanged crops on demand', () => {
+      renderDialog({
+        previewCount: 2, validCount: 2, payload: [{ name: 'Tomate' }, { name: 'Gurke' }],
+        previewResults: [unchanged(0, 'Tomate'), unchanged(1, 'Gurke')],
+        warnings: ['1 neighbour is kept as text: Blühstreifen'],
+      }, false);
+
+      expect(screen.getByRole('status')).toHaveTextContent('import.allCurrent:2');
+      // Unchanged offers are not imported again, so their exemption notes need no recheck.
+      expect(screen.queryByText('import.offers.exemptionRecheck')).not.toBeInTheDocument();
+      expect(screen.getByText('import.warnings (1)')).toBeInTheDocument();
+      expect(screen.getByText('1 neighbour is kept as text: Blühstreifen')).toBeInTheDocument();
+      expect(screen.queryByText(/import\.invalidEntries/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/import\.updateCandidates/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'import.start' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'import.close' })).toBeEnabled();
+
+      const toggle = screen.getByRole('button', { name: 'import.unchangedCrops (2)' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const list = screen.getByRole('list', { name: 'import.unchangedCrops (2)' });
+      expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Tomate', 'Gurke']);
+      expect(screen.queryByText(/April/)).not.toBeInTheDocument();
+    });
+
+    it('does not call a file current while it has rejected rows', () => {
+      renderDialog({
+        previewCount: 2, validCount: 1, invalidEntries: ['Ungültiger Eintrag 3'],
+        previewResults: [unchanged(0, 'Tomate'), { index: 1, status: 'create', error: 'Invalid', import_data: { name: 'X' } }],
+      }, false);
+
+      expect(screen.queryByText(/import\.allCurrent/)).not.toBeInTheDocument();
+      expect(screen.getByText('import.invalidEntries (1)')).toBeInTheDocument();
+      // The rejected row has a name: it is listed with its reason, not counted as nameless.
+      expect(screen.queryByText(/import\.invalidCount/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'import.unchangedCrops (1)' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'import.start' })).toBeDisabled();
+    });
+
+    it('counts rows without a name apart from rejected rows', () => {
+      renderDialog({
+        previewCount: 4, validCount: 1, invalidEntries: ['import.skippedRows', 'Ungültiger Eintrag 3'],
+        previewResults: [unchanged(0, 'Tomate'), { index: 1, status: 'create', error: 'Invalid', import_data: { name: 'X' } }],
+      }, false);
+
+      expect(screen.getByText('import.invalidCount:2')).toBeInTheDocument();
+      expect(screen.getByText('import.invalidEntries (2)')).toBeInTheDocument();
+    });
+
+    it('counts new, changed and unchanged rows and lists only the changed values', () => {
+      renderDialog({
+        previewCount: 3, validCount: 3,
+        previewResults: [
+          { index: 0, status: 'create', import_data: {
+            name: 'Neu', timing_windows: [{ kind: 'planting', unit: 'decade', start_month: 4, start_decade: 'mid', end_month: 4, end_decade: 'late' }],
+          } },
+          { index: 1, status: 'update_candidate', matched_crop_id: 2, import_data: {
+            name: 'Tomate', timing_windows: [{ kind: 'planting', unit: 'decade', start_month: 4, start_decade: 'mid', end_month: 4, end_decade: 'late' }],
+          }, diff: [
+            { field: 'notes', current: 'alt', new: 'neu' },
+            { field: 'good_companions', action: 'add', neighbour: 'Basilikum', current: null, new: 'Basilikum' },
+            { field: 'bad_companions', action: 'update', neighbour: 'Kartoffel', language: 'de', current: 'Quelle', new: 'Neu' },
+            { field: 'bad_companions', action: 'update', neighbour: 'Kartoffel', language: 'fr', current: 'Ancienne', new: 'Nouvelle' },
+          ] },
+          unchanged(2, 'Gurke'),
+        ],
+      }, true);
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByText('import.newCrops (1)')).toBeInTheDocument();
+      expect(screen.getByText('import.updateCandidates (1)')).toBeInTheDocument();
+      expect(screen.getByText('import.fieldsChanged:4')).toBeInTheDocument();
+      expect(screen.getByText('Gute Nachbarn: Basilikum wird ergänzt')).toBeInTheDocument();
+      // A note in the UI language reads as before; another language is named.
+      expect(screen.getByText('Schlechte Nachbarn, Kartoffel, Notiz: Quelle → Neu')).toBeInTheDocument();
+      expect(screen.getByText('Schlechte Nachbarn, Kartoffel, Notiz (Französisch): Ancienne → Nouvelle')).toBeInTheDocument();
+      // The new crop shows its windows; the update repeats none of its unchanged ones.
+      expect(screen.getAllByText(/April/)).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'import.unchangedCrops (1)' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('checkbox', { name: 'import.confirmUpdates' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'import.start' })).toBeEnabled();
+    });
   });
 
   it('shows a color change as swatches next to the codes', () => {

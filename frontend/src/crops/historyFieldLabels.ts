@@ -14,6 +14,7 @@ export const HISTORY_FIELD_LABEL_KEYS: Record<string, string> = {
   // Revisions store the plant-family reference under its attname.
   crop_family_id: 'form.cropFamily',
   crop_species_id: 'history.fieldLabels.cropSpecies',
+  crop_species: 'history.fieldLabels.cropSpecies',
   source_public_crop_id: 'history.fieldLabels.libraryLink',
   derived_from_public_crop_id: 'history.fieldLabels.libraryOrigin',
   seed_type: 'form.seedType',

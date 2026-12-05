@@ -17,6 +17,7 @@ export type ImportPreviewResult = {
   duplicate_of_row_number?: number;
   matched_crop_id?: number;
   diff?: ImportDiffEntry[];
+  has_uncompared_fields?: boolean;
   import_data: Record<string, unknown>;
   normalized_identity?: CropImportIdentity | null;
   error?: string;
@@ -29,7 +30,12 @@ export type ImportPreviewResult = {
   timing_window_issues?: TimingWindowImportIssue[];
 };
 
-/** One changed value; supplier-offer entries (#2000) also name the action and the supplier. */
+/**
+ * One changed value; supplier-offer entries (#2000) also name the action and
+ * the supplier, neighbour entries (`good_companions`, `bad_companions`) the
+ * action and the neighbour. A neighbour update is one note `language`, with
+ * that note as `current`/`new`; each changed language is its own entry.
+ */
 export type ImportDiffEntry = {
   field: string;
   current: unknown;
@@ -38,6 +44,8 @@ export type ImportDiffEntry = {
   supplier?: string;
   offer_field?: string;
   currency?: string;
+  neighbour?: string;
+  language?: string;
 };
 
 export type TimingWindowImportIssue = {
@@ -137,7 +145,10 @@ export const buildTimingWindowPreviewWarnings = (
   return t(key, { row: rowNumberOf(result.index), column, value: issue.value, message });
 }));
 
-/** The preview's warning about neighbours that would be kept as free text. */
+/**
+ * The preview's warning about neighbours that would be kept as free text or
+ * that are already stored with the other kind, which the import keeps.
+ */
 export const buildCompanionPreviewWarning = (
   results: ImportPreviewResult[],
   t: Translator,
@@ -145,9 +156,11 @@ export const buildCompanionPreviewWarning = (
   const warnings = [...new Set(results.flatMap((result) => result.companions?.warnings ?? []))];
   const unresolved = Array.from(new Set(results.flatMap((result) => result.companions?.unresolved ?? [])))
     .filter((name) => !warnings.includes(name));
+  const conflicts = results.reduce((count, result) => count + (result.companions?.conflicts?.length ?? 0), 0);
   const messages = [
     unresolved.length ? t('companions.import.unresolved', { count: unresolved.length, names: formatNames(unresolved) }) : '',
     warnings.length ? t('companions.import.legacyWarning', { names: formatNames(warnings) }) : '',
+    conflicts ? t('companions.import.conflicts', { count: conflicts }) : '',
   ].filter(Boolean);
   return messages.join(' ') || null;
 };

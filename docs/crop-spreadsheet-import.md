@@ -163,13 +163,13 @@ existing crop the import merges, after the normal update confirmation:
 A currency change on supplier data whose target-only packages have prices is
 refused (`supplier_offer_currency_conflict`), because those prices would
 silently change currency. Invalid values report `invalid_supplier_offers`.
-Reimporting the same file is a no-op: the preview shows no change and apply
-writes no revision.
+Reimporting the same file is a no-op: the preview shows the crop as unchanged
+and apply skips it without a write (see [Preview groups](#preview-groups-2109)).
 
 The preview lists new supplier data with their package count, changed values,
-added and repriced packages and a changed selection. Exemption notes from the
-file show a hint to recheck their applicability for the target farm, use and
-period. Supplier data, suppliers and the selection are written in the same
+added and repriced packages and a changed selection. Exemption notes in rows
+the import writes show a hint to recheck their applicability for the target
+farm, use and period. Supplier data, suppliers and the selection are written in the same
 transaction and grouped history entry as the crop, so the grouped undo
 reverts them together.
 
@@ -349,6 +349,73 @@ do not distinguish crops. Results use zero-based payload indexes; the UI maps
 them back to the original spreadsheet row or JSON array position, including
 positions skipped while parsing.
 
+If a later batch temporarily planned a companion relation from a row already
+seen in an earlier batch, the browser previews the retained rows in that batch
+again. For an existing pair that appeared in an earlier batch, the browser
+also sends that pair's earlier preview state, splitting batches when the
+additional context would exceed the request size limit. Discarded duplicates
+therefore cannot suppress another row's changes or produce a companion warning. Apply never accepts the browser's plan.
+
+## Preview groups (#2109)
+
+An `update_candidate` carries the existing field diff (`compute_crop_diff`)
+plus one entry per neighbour the import would add
+(`{field: 'good_companions'|'bad_companions', action: 'add', neighbour}`) and
+one per note language whose text it would change (`action: 'update'`,
+`language`, `current`, `new`), the import's note language first. A JSON note
+map can change a language other than the UI language; the dialog then names
+that language with its localized name. Reciprocal existing crops, including
+varieties whose Kultur stays the same, share the first planned relation and
+its kind. If a row both changes its crop species and specifies neighbours,
+the preview flags those additional fields for confirmation without comparing
+them against the old Kultur. Other existing rows with neighbour inputs also
+require confirmation when the file changes a crop species reference, since
+the new Kultur can change what a neighbour name resolves to. A conflicting
+kind in a later row produces a warning when the pair can be compared. The
+preview does not count the same pair twice. An empty diff with no additional
+writable fields means the row has no detected changes. The frontend partitions
+the preview in `cropImportPreview.ts` and never compares values itself:
+
+- **New crops** to add, with their values.
+- **Changed crops** (heading "Überschreiben möglich"), listing only the
+  changed values; timing windows appear only when they change. Updates keep
+  the existing confirmation checkbox. For JSON/API rows that explicitly
+  supply an image, legacy supplier or crop species, each reference is
+  compared by ID, including an explicit null. The preview describes the
+  image change and displays supplier and species names. Media and supplier
+  references must belong to the active project.
+- **Unchanged crops**: a count in a collapsed disclosure that lists them on
+  demand. They are never called overwrite candidates.
+- **Duplicate rows**, as before.
+- **Invalid entries**: rows without a valid name and one line per rejected
+  row with its reason where the UI knows it.
+- **Warnings** (heading "Hinweise"): neighbours kept as text, neighbours
+  stored with the other kind (`companions.conflicts`; apply keeps the stored
+  kind), dropped cells and timing-window notes. A warning never counts as an
+  invalid entry, so the app's own export round-trips without one.
+
+When every row is unchanged and nothing is new, changed, rejected, duplicate or
+unreadable, the dialog says that all crops are already current and offers
+only Close; warnings stay visible. It never says so while any row was
+rejected or skipped, or names a neighbour stored with the other kind: such a
+row is unchanged, but the file and the farm disagree. The reminder to recheck
+seed exemption notes only counts rows the import writes.
+
+Apply decides "unchanged" again, against the crop as it is then: the browser
+sends every valid row, neighbours included, and the `crops` phase skips a
+confirmed match whose diff (fields, timing windows, supplier data and
+neighbours, as in the preview) is still empty. It counts as `skipped`
+("übersprungen") without a write, revision or `updated_at` change. If any crop
+write changed its species, the companion phase checks skipped rows' neighbour
+inputs against the updated relations too. A phased import keeps its own plan
+of reciprocal pairs across successful crop requests so a repeated relation
+does not cause a second crop write or inflate the update count. A crop edited
+in another tab after the preview is updated like any other confirmed match.
+A row that sets another
+writable field the diff does not compare is flagged in the preview for update
+confirmation and still passed to the serializer. The legacy unphased request
+skips the same rows and still reports their neighbour conflicts.
+
 ## Apply phases
 
 `POST /crops/import/apply/` keeps the legacy unphased behavior. The crops page
@@ -368,11 +435,14 @@ default for scalar notes.
 
 Phases:
 
-1. `crops`: general crops first, then varieties, without companion fields.
+1. `crops`: general crops first, then varieties. Companion fields are read
+   only to recognize an unchanged row (see above); linking them is deferred.
    Crop writes return one `results` receipt per item: `created`, `updated`,
-   `skipped`, `duplicate` or `error`; successful writes include `crop_id`.
-   Existing crops still require `confirm_updates`. Companion linking is deferred.
+   `skipped`, `duplicate` or `error`; successful writes and skipped matches
+   include `crop_id`. Writes that change an existing species reference also
+   return `species_changed: true`. Existing crops still require `confirm_updates`.
 2. `companions`: acknowledged created/updated rows with companion fields,
+   plus confirmed skipped rows with companion fields after a species change,
    in original file order, using `{crop_id, good_companions?, bad_companions?}`.
    IDs must belong to the active project. Existing additive merge, reciprocal
    pairs, first-kind-wins conflicts, reasons and localized note rules apply.

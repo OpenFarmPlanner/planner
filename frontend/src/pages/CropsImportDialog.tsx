@@ -15,7 +15,10 @@ import {
   ListItemText,
   Typography,
 } from '@mui/material';
+import { Disclosure } from '../components/Disclosure';
 import { useTranslation } from '../i18n';
+import { FALLBACK_LANGUAGE, normalizeLanguageTag } from '../i18n/languages';
+import { groupImportPreview, isImportPreviewCurrent } from './cropImportPreview';
 import type { ImportDiffEntry, ImportPreviewResult } from './cropsPageUtils';
 import type { TFunction } from 'i18next';
 import { DISPLAY_COLOR_PATTERN, INHERIT_DISPLAY_COLOR } from '../crops/displayColor';
@@ -66,9 +69,9 @@ function ColorValue({ value, t }: { value: unknown; t: TFunction<'crops'> }) {
   );
 }
 
-function ImportDiffLine({ change, t }: { change: ImportDiffChange; t: TFunction<'crops'> }) {
+function ImportDiffLine({ change, t, language }: { change: ImportDiffChange; t: TFunction<'crops'>; language: string }) {
   if (change.field !== 'display_color') {
-    return <>{formatImportDiffChange(change, t)}</>;
+    return <>{formatImportDiffChange(change, t, language)}</>;
   }
   return (
     <>
@@ -131,7 +134,8 @@ function UpdateCandidatesSection({
   t: Translator;
   disabled: boolean;
 }) {
-  const { t: cropsT } = useTranslation('crops');
+  const { t: cropsT, i18n } = useTranslation('crops');
+  const language = normalizeLanguageTag(i18n.resolvedLanguage ?? i18n.language) ?? FALLBACK_LANGUAGE;
 
   if (!entries.length) {
     return null;
@@ -143,34 +147,82 @@ function UpdateCandidatesSection({
         {t('import.updateCandidates')} ({entries.length})
       </Typography>
       <List dense>
-        {entries.map((result) => (
-          <ListItem key={result.index} sx={{ flexDirection: 'column', alignItems: 'flex-start' }}>
-            <ListItemText
-              primary={renderCropLabel(result)}
-              secondary={result.diff && result.diff.length > 0 ? t('import.fieldsChanged', { count: result.diff.length }) : t('import.noChanges')}
-            />
-            {Array.isArray(result.import_data.timing_windows) && (
-              <Typography variant="body2" color="text.secondary">
-                {formatImportValue(result.import_data.timing_windows, 'timing_windows', cropsT)}
-              </Typography>
-            )}
-            {result.diff && result.diff.length > 0 && (
+        {entries.map((result) => {
+          const diff = result.diff ?? [];
+          return (
+            <ListItem key={result.index} sx={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+              <ListItemText
+                primary={renderCropLabel(result)}
+                secondary={diff.length ? t('import.fieldsChanged', { count: diff.length }) : undefined}
+              />
               <Box sx={{ ml: 2, fontSize: '0.875rem' }}>
-                {result.diff.map((change, index) => (
+                {diff.map((change, index) => (
                   <Typography key={index} variant="caption" sx={{ display: "block", }} >
-                    <ImportDiffLine change={change} t={cropsT} />
+                    <ImportDiffLine change={change} t={cropsT} language={language} />
                   </Typography>
                 ))}
+                {result.has_uncompared_fields && (
+                  <Typography variant="caption" sx={{ display: 'block' }}>
+                    {t('import.additionalFieldsForUpdate')}
+                  </Typography>
+                )}
               </Box>
-            )}
-          </ListItem>
-        ))}
+            </ListItem>
+          );
+        })}
       </List>
       <FormControlLabel
         sx={{ mt: 1 }}
         control={<Checkbox disabled={disabled} checked={confirmUpdates} onChange={(event) => onConfirmUpdatesChange(event.target.checked)} />}
         label={t('import.confirmUpdates')}
       />
+    </Box>
+  );
+}
+
+/** Crops the file states as they are: counted, collapsed, and listed on demand. */
+function UnchangedCropsSection({ entries, t }: { entries: ImportPreviewResult[]; t: Translator }) {
+  if (!entries.length) {
+    return null;
+  }
+  const label = `${t('import.unchangedCrops')} (${entries.length})`;
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Disclosure label={label} buttonProps={{
+        sx: { textAlign: 'start', overflowWrap: 'anywhere', '@media (pointer: coarse)': { minHeight: 44 } },
+      }}>
+        <List dense aria-label={label}>
+          {entries.map((result) => (
+            <ListItem key={result.index}>
+              <ListItemText primary={renderCropLabel(result)} />
+            </ListItem>
+          ))}
+        </List>
+      </Disclosure>
+    </Box>
+  );
+}
+
+function PreviewMessagesSection({ title, entries, color }: {
+  title: string;
+  entries: string[];
+  color: 'warning.main' | 'error.main';
+}) {
+  if (!entries.length) {
+    return null;
+  }
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="h6" color={color}>
+        {title} ({entries.length})
+      </Typography>
+      <List dense>
+        {entries.map((entry, index) => (
+          <ListItem key={`${index}-${entry}`}>
+            <ListItemText primary={entry} />
+          </ListItem>
+        ))}
+      </List>
     </Box>
   );
 }
@@ -203,9 +255,12 @@ export function CropsImportDialog({
     return () => window.cancelAnimationFrame(frame);
   }, [isFinished, open]);
 
-  const newCrops = importState.previewResults.filter((result) => result.status === 'create');
-  const duplicates = importState.previewResults.filter((result) => result.status === 'duplicate');
-  const updateCandidates = importState.previewResults.filter((result) => result.status === 'update_candidate');
+  const groups = groupImportPreview(importState.previewResults);
+  const duplicates = groups.duplicates;
+  // Nothing to add or change: no import to start, only the file's notes to read.
+  const isCurrent = importState.status === 'ready' && isImportPreviewCurrent(groups, importState.invalidEntries);
+  // Rejected rows have a name and are listed with their reason; this line counts the rest.
+  const namelessCount = importState.previewCount - importState.validCount - groups.rejected.length;
 
   return (
     <Dialog open={open} onClose={isImporting ? undefined : onClose} maxWidth="md" fullWidth>
@@ -244,18 +299,20 @@ export function CropsImportDialog({
             {importState.previewCount > 0 && <Typography variant="body1">
               {t('import.foundCount', { count: importState.validCount || importState.previewCount })}
             </Typography>}
-            {importState.previewCount !== importState.validCount && (
+            {namelessCount > 0 && (
               <Typography variant="body2" color="warning.main">
-                {t('import.invalidCount', {
-                  count: importState.previewCount - importState.validCount,
-                })}
+                {t('import.invalidCount', { count: namelessCount })}
               </Typography>
             )}
+            {isCurrent && (
+              <Alert severity="info" role="status">{t('import.allCurrent', { count: groups.unchanged.length })}</Alert>
+            )}
 
-            {hasExemptionNotes(importState.previewResults) && (
+            {/* Only rows the import writes bring notes to recheck. */}
+            {hasExemptionNotes([...groups.created, ...groups.changed]) && (
               <Alert severity="info">{t('import.offers.exemptionRecheck')}</Alert>
             )}
-            <NewCropsSection entries={newCrops} t={t} />
+            <NewCropsSection entries={groups.created} t={t} />
             {duplicates.length > 0 && (
               <Box sx={{ mt: 2 }}>
                 <Typography variant="h6" color="warning.main">
@@ -278,33 +335,22 @@ export function CropsImportDialog({
               </Box>
             )}
             <UpdateCandidatesSection
-              entries={updateCandidates}
+              entries={groups.changed}
               confirmUpdates={confirmUpdates}
               onConfirmUpdatesChange={onConfirmUpdatesChange}
               disabled={isImporting}
               t={t}
             />
+            <UnchangedCropsSection entries={groups.unchanged} t={t} />
           </>}
 
-          {importState.invalidEntries.length > 0 && (
-            <Box sx={{ mt: 2 }}>
-              <Typography variant="h6" color="error.main">
-                {t('import.invalidEntries')} ({importState.invalidEntries.length})
-              </Typography>
-              <List dense>
-                {importState.invalidEntries.map((entry) => (
-                  <ListItem key={entry}>
-                    <ListItemText primary={entry} />
-                  </ListItem>
-                ))}
-              </List>
-            </Box>
-          )}
+          <PreviewMessagesSection title={t('import.warnings')} entries={importState.warnings} color="warning.main" />
+          <PreviewMessagesSection title={t('import.invalidEntries')} entries={importState.invalidEntries} color="error.main" />
 
         </Box>
       </DialogContent>
       <DialogActions>
-        {isFinished ? (
+        {isFinished || isCurrent ? (
           <Button variant="contained" onClick={onClose}>{t('import.close')}</Button>
         ) : (
           <>

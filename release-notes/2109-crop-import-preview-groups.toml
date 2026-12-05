@@ -1,0 +1,32 @@
+id = "2109-crop-import-preview-groups"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Vorschau beim Import von Kulturen zeigt neue, geänderte und unveränderte Kulturen getrennt; Hinweise zählen nicht mehr als ungültige Einträge."
+details = "Unveränderte Kulturen werden nur gezählt und übersprungen. Ist deine Datei bereits auf dem Stand des Projekts, sagt dir das die Vorschau, statt einen Import anzubieten, der nichts ändert."
+
+[text.en]
+summary = "The crop import preview now shows new, changed and unchanged crops separately; warnings no longer count as invalid entries."
+details = "Unchanged crops are only counted and skipped. If your file already matches the project, the preview says so instead of offering an import that changes nothing."
+
+[text.fr]
+summary = "L'aperçu de l'import sépare désormais les cultures nouvelles, modifiées et inchangées ; les avertissements ne comptent plus comme entrées non valides."
+details = "Les cultures inchangées sont seulement comptées et ignorées. Si votre fichier correspond déjà au projet, l'aperçu l'indique au lieu de proposer un import qui ne change rien."
+
+[text.es]
+summary = "La vista previa de la importación separa ahora los cultivos nuevos, modificados y sin cambios; los avisos ya no cuentan como entradas no válidas."
+details = "Los cultivos sin cambios solo se cuentan y se omiten. Si tu archivo ya coincide con el proyecto, la vista previa te lo indica en lugar de ofrecer una importación que no cambia nada."
+
+[text.it]
+summary = "L'anteprima dell'importazione separa ora le colture nuove, modificate e invariate; gli avvisi non contano più come voci non valide."
+details = "Le colture invariate vengono solo contate e saltate. Se il tuo file corrisponde già al progetto, l'anteprima te lo indica invece di proporre un'importazione che non cambia nulla."
+
+[text.pt]
+summary = "A pré-visualização da importação separa agora as culturas novas, alteradas e inalteradas; os avisos já não contam como registos inválidos."
+details = "As culturas inalteradas são apenas contadas e ignoradas. Se o ficheiro já corresponder ao projeto, a pré-visualização indica-o em vez de propor uma importação que não altera nada."
+
+[text.nl]
+summary = "Het importvoorbeeld toont nieuwe, gewijzigde en ongewijzigde gewassen nu apart; waarschuwingen tellen niet meer als ongeldige items."
+details = "Ongewijzigde gewassen worden alleen geteld en overgeslagen. Komt je bestand al overeen met het project, dan meldt het voorbeeld dat in plaats van een import aan te bieden die niets verandert."

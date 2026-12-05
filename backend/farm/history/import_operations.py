@@ -26,6 +26,7 @@ from .project_restore import (
 from .records import (
     _canonical_entity_type,
     _entity_display_name,
+    current_revision_batch,
     record_entity_revision,
     revision_batch,
     start_batch_operation,
@@ -36,6 +37,15 @@ _MODELS = dict((label, model) for model, label in PROJECT_STATE_MODELS)
 _INTERNAL = "_import_changes"
 _REQUEST_FINGERPRINT = "_request_fingerprint"
 _RESPONSE = "_request_response"
+_PLANNED_PAIRS = "_planned_companion_pairs"
+
+
+def current_import_pair_plan() -> dict | None:
+    """Server-owned companion plan for the import currently holding the lock."""
+    batch = current_revision_batch()
+    if batch is None or batch.operation_type != BatchOperation.TYPE_CROP_IMPORT:
+        return None
+    return batch.context.setdefault(_PLANNED_PAIRS, {})
 
 
 class ImportOperationConflict(Exception):
@@ -210,6 +220,7 @@ def execute_import_request(
             project, batch, run, keep_empty=request_fingerprint is None,
         )
         if phase in (None, "finalize"):
+            batch.context.pop(_PLANNED_PAIRS, None)
             batch.completed_at = timezone.now()
             if request_fingerprint is not None:
                 batch.context[_RESPONSE] = summary
