@@ -828,6 +828,172 @@ def test_a_placed_area_keeps_the_area_estimate_of_its_footprint():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize('parent_field', ['parcel', 'site'])
+def test_direct_crop_layout_persists_rows_and_checks_footprint_changes(parent_field):
+    client, project, crop, bed = _inheritance_fixture(f'direct-layout-{parent_field}')
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180),
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    parcel = bed.field
+    parcel.width_m, parcel.length_m = 12, 20
+    parcel.save()
+    site = parcel.location
+    site.width_m, site.length_m = 30, 30
+    site.save()
+    _measured_bed(bed, '2', '4')
+    scene = {
+        'location': site.pk, 'origin_x': 0, 'origin_y': 0,
+        'footprints': [
+            {'kind': 'field', 'id': parcel.pk, 'x': 0, 'y': 0, 'width': 12, 'height': 20},
+            {'kind': 'bed', 'id': bed.pk, 'x': 1, 'y': 1, 'width': 2, 'height': 4},
+        ],
+    }
+    parent = parcel if parent_field == 'parcel' else site
+    x = 4 if parent_field == 'parcel' else 15
+    layout = {'kind': 'rows', 'x_m': x, 'y_m': 2, 'width_m': 1.2, 'length_m': 3}
+    payload = {
+        'crop': crop.pk, parent_field: parent.pk, 'placement_mode': 'area',
+        'planting_date': today.isoformat(), 'layout': layout,
+    }
+    root = '/openfarmplanner/api/planting-plans/'
+    assert client.post(root, payload, format='json').json()['code'] == 'layout_scene_required'
+    blocked = client.post(root, {
+        **payload, 'graphic_scene': scene, 'layout': {**layout, 'x_m': 1},
+    }, format='json')
+    assert blocked.status_code == 400
+    assert blocked.json()['code'] == 'layout_crosses_child_area'
+
+    created = client.post(root, {**payload, 'graphic_scene': scene}, format='json')
+    assert created.status_code == 201, created.content
+    data = created.json()
+    assert (data['row_count'], data['plants_count'], data['layout_location_id']) == (4, 240, site.pk)
+    assert data['placement_mode'] == 'area' and data['individual_positions'] == []
+    assert data['bed'] is None
+    duplicate = client.post(root, {**payload, 'graphic_scene': scene}, format='json')
+    assert duplicate.status_code == 400
+    assert duplicate.json()['code'] == 'layout_overlapping_footprint'
+
+    url = f"{root}{data['id']}/"
+    resize = {
+        'layout': {**layout, 'length_m': 4}, 'graphic_scene': scene,
+        'expected_updated_at': data['updated_at'],
+    }
+    preview = client.post(f'{url}layout-placement/', resize, format='json')
+    assert preview.status_code == 200, preview.content
+    assert preview.json()['after']['plants'] == 320
+    saved = client.post(f'{url}layout-placement/', {
+        **resize, 'confirmed_allocation': preview.json()['after'],
+    }, format='json')
+    assert saved.status_code == 200, saved.content
+    undo = client.post(f"/openfarmplanner/api/history/batch/{saved.json()['undo_batch_id']}/revert/")
+    assert undo.status_code == 200, undo.content
+    assert client.get(url).json()['plants_count'] == 240
+    redo = client.post(f"/openfarmplanner/api/history/batch/{undo.json()['batch_id']}/revert/")
+    assert redo.status_code == 200, redo.content
+    assert client.get(url).json()['plants_count'] == 320
+    assert PlantingPlan.objects.get(pk=data['id']).individual_positions == []
+    current = client.get(url).json()
+    move = client.post(f'{root}layout-move/', {
+        parent_field: parent.pk, 'graphic_scene': scene, 'dx_m': '0.5', 'dy_m': '1',
+        'members': [{'id': data['id'], 'updated_at': current['updated_at']}],
+    }, format='json')
+    assert move.status_code == 200, move.content
+    assert move.json()['members'][0]['layout']['x_m'] == x + .5
+    undone = client.post(f"/openfarmplanner/api/history/batch/{move.json()['batch_id']}/revert/")
+    assert undone.status_code == 200, undone.content
+    assert float(client.get(url).json()['layout']['x_m']) == x
+
+
+@pytest.mark.django_db
+def test_diagonal_row_conversion_preserves_plan_tasks_and_stem_ids():
+    client, project, crop, bed = _inheritance_fixture('layout-diagonal-conversion')
+    today = timezone.localdate()
+    season = Season.objects.create(project=project, start_date=today, end_date=today + timedelta(days=180))
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '3', '5')
+    root = '/openfarmplanner/api/planting-plans/'
+    layout = {
+        'kind': 'rows', 'angle_deg': '30.00', 'x_m': .3, 'y_m': .4, 'width_m': .4, 'length_m': 3,
+        'margin_width_m': .18, 'margin_length_m': .3, 'procedural': True,
+    }
+    created = client.post(root, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(), 'layout': layout,
+        'notes': 'Keep the same plan', 'in_row_spacing_m': .25, 'row_spacing_m': .4,
+        'cultivation_type': 'direct_sowing',
+    }, format='json')
+    assert created.status_code == 201, created.content
+    initial = created.json()
+    assert initial['row_count'] == 1
+    assert initial['plants_count'] == 10 and initial['individual_positions'] == []
+    plan = PlantingPlan.objects.get(pk=initial['id'])
+    task_ids = list(plan.tasks.order_by('pk').values_list('pk', flat=True))
+    assert task_ids
+    conversion_url = f'{root}{plan.pk}/layout-conversion/'
+    payload = {'expected_updated_at': initial['updated_at']}
+    preview = client.post(conversion_url, payload, format='json')
+    assert preview.status_code == 200, preview.content
+    assert preview.json()['plants'] == 10 and preview.json()['area_sqm'] == 1.2
+    assert client.get(f'{root}{plan.pk}/').json()['individual_positions'] == []
+
+    receipt = client.post(conversion_url, {
+        **payload, 'confirmation_token': preview.json()['confirmation_token'],
+    }, format='json')
+    assert receipt.status_code == 200, receipt.content
+    individual = receipt.json()['plan']
+    assert individual['id'] == plan.pk and individual['notes'] == initial['notes']
+    assert individual['crop'] == crop.pk and individual['bed'] == bed.pk
+    assert individual['placement_mode'] == 'individual_bed' and individual['layout'] is None
+    stems = individual['individual_positions']
+    assert len({stem['id'] for stem in stems}) == 10
+    assert stems[-1]['x_m'] > stems[0]['x_m'] and stems[-1]['y_m'] > stems[0]['y_m']
+    assert list(plan.tasks.order_by('pk').values_list('pk', flat=True)) == task_ids
+    undo = client.post(f"/openfarmplanner/api/history/batch/{receipt.json()['undo_batch_id']}/revert/")
+    assert undo.status_code == 200, undo.content
+    restored = client.get(f'{root}{plan.pk}/').json()
+    assert restored['layout'] == initial['layout'] and restored['individual_positions'] == []
+    redo = client.post(f"/openfarmplanner/api/history/batch/{undo.json()['batch_id']}/revert/")
+    assert redo.status_code == 200, redo.content
+    assert client.get(f'{root}{plan.pk}/').json()['individual_positions'] == stems
+    undo_again = client.post(f"/openfarmplanner/api/history/batch/{redo.json()['batch_id']}/revert/")
+    assert undo_again.status_code == 200, undo_again.content
+
+    planned = client.get(f'{root}{plan.pk}/').json()
+    plan.tasks.filter(pk=task_ids[0]).update(status='completed')
+    blocked = client.post(conversion_url, {'expected_updated_at': planned['updated_at']}, format='json')
+    assert blocked.status_code == 409 and blocked.json()['code'] == 'layout_conversion_protected'
+
+
+@pytest.mark.django_db
+def test_new_procedural_layout_undo_and_redo_preserve_plan_identity():
+    client, project, crop, bed = _inheritance_fixture('new-layout-history')
+    today = timezone.localdate()
+    season = Season.objects.create(project=project, start_date=today, end_date=today + timedelta(days=180))
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '3', '5')
+    root = '/openfarmplanner/api/planting-plans/'
+    created = client.post(root, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(), 'cultivation_type': 'direct_sowing',
+        'layout': {'kind': 'rows', 'procedural': True, 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 2},
+    }, format='json')
+    assert created.status_code == 201, created.content
+    data = created.json()
+    plan_id = data['id']
+    original_tasks = Task.objects.filter(planting_plan_id=plan_id).count()
+    assert original_tasks > 0
+    undo = client.post(f"/openfarmplanner/api/history/batch/{data['undo_batch_id']}/revert/")
+    assert undo.status_code == 200, undo.content
+    assert not PlantingPlan.objects.filter(pk=plan_id).exists()
+    assert not Task.objects.filter(source_key__startswith=f'plan:{plan_id}:').exists()
+    redo = client.post(f"/openfarmplanner/api/history/batch/{undo.json()['batch_id']}/revert/")
+    assert redo.status_code == 200, redo.content
+    restored = client.get(f'{root}{plan_id}/').json()
+    assert restored['layout'] == data['layout'] and restored['plants_count'] == data['plants_count']
+    assert Task.objects.filter(planting_plan_id=plan_id).count() == original_tasks
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize('representation', ['area', 'rows'])
 def test_attach_an_existing_crop_layout_requires_current_preview(representation):
     client, project, crop, bed = _inheritance_fixture(f'layout-attach-{representation}')

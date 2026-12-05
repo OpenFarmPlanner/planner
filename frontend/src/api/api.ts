@@ -644,24 +644,31 @@ export const plantingPlanAPI = {
     http.post<{ groups: import('./types').GraphicAppendGroup[] }>('/planting-plans/graphic-placement-preview/', data, { signal }),
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
     http.post<import('./types').IndividualMoveResponse>('/planting-plans/graphic-placement/', { ...data, ...CONSOLIDATING_MOVE }),
-  moveCropLayouts: (data: {
-    bed: number; members: { id: number; updated_at: string }[]; dx_m: number; dy_m: number;
-  }) => http.post<{
+  moveCropLayouts: (data: import('./types').CropLayoutMoveInput) => http.post<{
     batch_id: number; members: { id: number; layout: import('./types').PlantLayout; updated_at: string }[];
   }>('/planting-plans/layout-move/', data),
+  previewCropLayoutConversion: (id: number, expected_updated_at: string, graphic_scene?: import('./types').GraphicPlacementScene) =>
+    http.post<{ plants: number; area_sqm: number | string; confirmation_token: string }>(
+      `/planting-plans/${id}/layout-conversion/`, { expected_updated_at, graphic_scene },
+    ),
+  convertCropLayout: (id: number, expected_updated_at: string, confirmation_token: string,
+    graphic_scene?: import('./types').GraphicPlacementScene) =>
+    http.post<{ plan: PlantingPlan; undo_batch_id: number }>(
+      `/planting-plans/${id}/layout-conversion/`, { expected_updated_at, confirmation_token, graphic_scene },
+    ),
   applyGraphicGroup: (operations: readonly import('./types').GraphicPlantingOperation[]) =>
     http.post<{ batch_id: number | null; plans: PlantingPlan[]; retired_plans: number[];
       reassignment: import('./types').IndividualMoveReassignment }>('/planting-plans/graphic-group/', { operations }),
   previewCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
-    spacing?: import('./types').CropLayoutSpacingInput) =>
+    spacing?: import('./types').CropLayoutSpacingInput, graphic_scene?: import('./types').GraphicPlacementScene) =>
     http.post<import('./types').CropLayoutPlacementPreview>(`/planting-plans/${id}/layout-placement/`, {
-      layout, expected_updated_at, ...spacing,
+      layout, expected_updated_at, graphic_scene, ...spacing,
     }),
   saveCropLayoutPlacement: (id: number, layout: import('./types').PlantLayout | null, expected_updated_at: string,
     confirmed_allocation: import('./types').CropLayoutAllocation, spacing?: import('./types').CropLayoutSpacingInput,
-    confirmation_token?: string) =>
+    confirmation_token?: string, graphic_scene?: import('./types').GraphicPlacementScene) =>
     http.post<PlantingPlan & { undo_batch_id: number | null }>(`/planting-plans/${id}/layout-placement/`, {
-      layout, expected_updated_at, confirmed_allocation, confirmation_token, ...spacing,
+      layout, expected_updated_at, confirmed_allocation, confirmation_token, graphic_scene, ...spacing,
     }),
   update: (id: number, data: PlantingPlan) => http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
   patch: (id: number, data: Partial<PlantingPlan>, sourceSeason?: number) => http.patch<PlantingPlan>(

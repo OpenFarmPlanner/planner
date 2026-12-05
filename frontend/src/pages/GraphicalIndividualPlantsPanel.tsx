@@ -137,7 +137,7 @@ export function GraphicalIndividualPlantsPanel({
     marginWidth: number | null;
     marginLength: number | null;
     /** A vegetable area in a measured bed becomes one bed-bound crop layout. */
-    bedLayout: boolean;
+    regularLayout: boolean;
     onFill?: () => void;
     area: { rect: Rect; count: number } | null;
     onAreaRect: (rect: Rect) => void;
@@ -436,9 +436,10 @@ export function GraphicalIndividualPlantsPanel({
                     value={tools.plantSpacing} error={!tools.plantSpacing} disabled={saving} formatOptions={CENTIMETRE_PRECISION}
                     onValueChange={plantSpacing => setToolSetting({ plantSpacing })}
                     onInvalidValue={() => setToolSetting({ plantSpacing: null })} />
-                  {placing === 'area' && <LocalizedDecimalField size="small" fullWidth required={!tools.bedLayout}
+                  {(placing === 'area' || tools.regularLayout) && <LocalizedDecimalField size="small" fullWidth
+                    required={placing === 'row' || !tools.regularLayout}
                     label={tr('generation.rowSpacing')} value={tools.rowSpacing} disabled={saving}
-                    error={!tools.bedLayout && !tools.rowSpacing} formatOptions={CENTIMETRE_PRECISION}
+                    error={(placing === 'row' || !tools.regularLayout) && !tools.rowSpacing} formatOptions={CENTIMETRE_PRECISION}
                     onValueChange={rowSpacing => setToolSetting({ rowSpacing })}
                     onInvalidValue={() => setToolSetting({ rowSpacing: null })} />}
                 </Stack>
@@ -446,7 +447,7 @@ export function GraphicalIndividualPlantsPanel({
                   direction={controller.editor.tool.along === 'width' ? 'across_width' : 'along_length'}
                   onChange={direction => setToolSetting({ along: direction === 'across_width' ? 'width' : 'length' })} />}
               </>}
-              {tools.onFill && <Button variant="outlined" disabled={saving || !canAdd || cropsLoading || cropsFailed} sx={{ alignSelf: 'flex-start' }}
+              {tools.onFill && placing !== 'row' && <Button variant="outlined" disabled={saving || !canAdd || cropsLoading || cropsFailed} sx={{ alignSelf: 'flex-start' }}
                 onClick={tools.onFill}>{tr('tools.fill')}</Button>}
               {controller.editor.toolNotice && <Alert severity="info">
                 {t(`fields:individualPlants.generation.${controller.editor.toolNotice.problem}`, {
@@ -460,10 +461,10 @@ export function GraphicalIndividualPlantsPanel({
               </Typography>}
               <Disclosure label={tr('tools.options')}>
                 <Stack spacing={1.5} sx={{ pt: 1 }}>
-                  <LocalizedDecimalField size="small" inputMode="numeric" label={tr('tools.limit')} disabled={saving}
+                  {!tools.regularLayout && <LocalizedDecimalField size="small" inputMode="numeric" label={tr('tools.limit')} disabled={saving}
                     value={controller.editor.tool.limit}
                     onValueChange={limit => setToolSetting({ limit: limit && limit > 0 ? Math.floor(limit) : null })}
-                    onInvalidValue={() => setToolSetting({ limit: null })} />
+                    onInvalidValue={() => setToolSetting({ limit: null })} />}
                   <Stack direction="row" spacing={1}>
                     <LocalizedDecimalField size="small" fullWidth label={tr('generation.marginWidth')} disabled={saving}
                       value={tools.marginWidth} formatOptions={CENTIMETRE_PRECISION}

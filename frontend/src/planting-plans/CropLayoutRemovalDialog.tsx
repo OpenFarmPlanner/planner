@@ -1,17 +1,19 @@
 import { useId, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography, type DialogProps } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
+import type { GraphicPlacementScene } from '../api/types';
 import { extractApiErrorMessage } from '../api/errors';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useTranslation } from '../i18n';
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import { canModifyCropLayout, type EditableCropLayoutPlan } from './cropLayoutPlacement';
 
-export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container }: {
+export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container, scene }: {
   plan: EditableCropLayoutPlan;
   onCancel: () => void;
   onRemoved: (batchId: number | null, message: string) => void;
   container?: DialogProps['container'];
+  scene?: GraphicPlacementScene;
 }) {
   const { t } = useTranslation(['fields', 'common']);
   const [saving, setSaving] = useState(false);
@@ -43,9 +45,9 @@ export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container }
     setError(undefined);
     try {
       const { id, updated_at } = current;
-      const preview = await plantingPlanAPI.previewCropLayoutPlacement(id, null, updated_at);
+      const preview = await plantingPlanAPI.previewCropLayoutPlacement(id, null, updated_at, undefined, scene);
       const result = await plantingPlanAPI.saveCropLayoutPlacement(
-        id, null, updated_at, preview.data.after, undefined, preview.data.confirmation_token,
+        id, null, updated_at, preview.data.after, undefined, preview.data.confirmation_token, scene,
       );
       onRemoved(result.data.undo_batch_id, t('graphical.cropLayout.removed', { name }));
     } catch (failure) {

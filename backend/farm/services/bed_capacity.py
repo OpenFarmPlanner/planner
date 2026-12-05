@@ -60,6 +60,7 @@ LAYOUT_CAPACITY_ERRORS = {
         'Another crop occupies part of this footprint during the same period.'
     ),
     'layout_bed_capacity': 'The bed has insufficient area for these plans during this period.',
+    'layout_parent_capacity': 'The growing area has insufficient area for these plans during this period.',
 }
 
 
@@ -472,6 +473,45 @@ def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRul
     remaining = capacity.unallocated_measured_area_sqm
     if remaining is not None and (plan.area_usage_sqm or ZERO_AREA) > remaining:
         return 'layout_bed_capacity'
+    return None
+
+
+def direct_layout_capacity_issue(
+    plan: PlantingPlan, rule: SuccessionRule, *, moving: tuple[PlantingPlan, ...] = (),
+) -> str | None:
+    """Direct layouts share a parcel or location's firm occupancy calendar."""
+    if not plan.planting_date or not plan.area_usage_sqm:
+        return None
+    crop_indexes: dict[int, GeneralCropIndex] = {}
+
+    def period(item):
+        return build_occupancy(
+            rule=rule, start=_occupancy_start(item, crop_indexes),
+            harvest_start=None if item.clearing_date else item.harvest_date,
+            end=item.occupancy_end_date, area_sqm=item.area_usage_sqm,
+        )
+
+    target = period(plan)
+    siblings = _plans_with_period().filter(
+        project_id=plan.project_id, direct_area=True, parcel_id=plan.parcel_id, site_id=plan.site_id,
+        area_usage_sqm__gt=0, planting_date__isnull=False, season__deleted_at__isnull=True,
+        occupied_until__gte=target.start,
+    ).filter(
+        Q(planting_date__lte=target.firm_end) | early_recorded_planting_candidates(target.start, target.firm_end),
+    ).exclude(pk__in=(plan.pk, *(peer.pk for peer in moving))).select_related('crop')
+    periods = []
+    for existing in [*siblings, *(peer for peer in moving if peer.pk != plan.pk and peer.planting_date)]:
+        occupancy = period(existing)
+        if not occupancy.firmly_overlaps(target.start, target.firm_end):
+            continue
+        if plan.layout and existing.layout and layouts_intersect(plan.layout, existing.layout):
+            return 'layout_overlapping_footprint'
+        periods.append(occupancy)
+    parent = plan.crop_layout_parent
+    if parent and parent.width_m and parent.length_m:
+        available = (Decimal(str(parent.width_m)) * Decimal(str(parent.length_m))).quantize(Decimal('0.01'))
+        if target.area_sqm + _peak_area(periods, target.start, target.firm_end, BedOccupancy.firmly_covers) > available:
+            return 'layout_parent_capacity'
     return None
 
 

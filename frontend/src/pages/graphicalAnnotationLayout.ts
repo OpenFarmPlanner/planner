@@ -3,11 +3,12 @@ import { rectsOverlap, type Position, type Rect, type RectSize } from './graphic
 export interface AreaAnnotationSubject {
   key: string;
   testId: string;
-  kind: 'location' | 'field';
+  kind: 'location' | 'field' | 'layout';
   text: string;
   textWidth: number;
   footprint: Rect;
   gaps: readonly Rect[];
+  parentKeys?: readonly string[];
 }
 
 export interface AreaAnnotationObstacle {
@@ -72,8 +73,9 @@ function collisionIndex(view: Rect) {
         else cells.set(key, [obstacle]);
       }
     },
-    overlaps(rect: Rect, owner: string) {
-      const collides = (other: AreaAnnotationObstacle) => other.owner !== owner && rectsOverlap(rect, other.rect, CLEARANCE);
+    overlaps(rect: Rect, subject: AreaAnnotationSubject) {
+      const collides = (other: AreaAnnotationObstacle) => other.owner !== subject.key
+        && !(other.owner && subject.parentKeys?.includes(other.owner)) && rectsOverlap(rect, other.rect, CLEARANCE);
       return large.some(collides) || cellsFor(rect).some(key => cells.get(key)?.some(collides));
     },
   };
@@ -133,7 +135,7 @@ export function layoutAreaAnnotations(
     const shown = clipRect(subject.footprint, view);
     if (!shown || shown.width < 4 || shown.height < 4 || !subject.text.trim()) continue;
     const size = { width: Math.ceil(subject.textWidth) + 13, height: LABEL_HEIGHT };
-    const clear = (rect: Rect) => containsRect(view, rect, 4) && !collisions.overlaps(rect, subject.key);
+    const clear = (rect: Rect) => containsRect(view, rect, 4) && !collisions.overlaps(rect, subject);
     const interior = labelCandidates(subject.footprint, size, LABEL_INSET).find(clear)
       ?? labelCandidates(shown, size, LABEL_INSET).find(clear);
     const nearbyGaps = interior ? [] : subject.gaps.filter(gap => clipRect(gap, view))

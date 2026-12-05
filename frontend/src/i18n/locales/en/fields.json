@@ -314,6 +314,16 @@
       "retry": "Try again"
     },
     "cropLayout": {
+      "conversion": {
+        "title": "Convert to individual plants",
+        "preview": "{{plants}} plants will get individually editable positions. The previous allocation of {{area}} m² will be removed.",
+        "details": "The crop, planting date and tasks stay with the same plan. You can undo the conversion.",
+        "pattern": "This layout does not define a clear set of individual positions.",
+        "precision": "The positions are too close to store at centimetre precision.",
+        "limit": "This layout has too many plants for an individual planting plan.",
+        "protected": "A manual quantity or recorded work protects this plan from conversion.",
+        "geometry": "The layout does not fit the stored dimensions of its growing area."
+      },
       "spacingInMetres": "{{name}} (m)",
       "margin": "Edge margin (m, optional)",
       "tighterSpacing": "Spacing is tighter than this crop’s recommendation.",
@@ -496,6 +506,9 @@
       "spacing": "Enter plant and row spacing of at least 0.01 m, with up to two decimal places.",
       "margin": "Enter margins of 0 m or more, with up to two decimal places.",
       "count": "Enter a positive whole number.",
+      "saveSingles": "Save or remove the individual plants in the draft first.",
+      "layoutOutside": "The planting layout must stay inside its growing area.",
+      "layoutChildArea": "Draw the planting layout clear of the growing areas inside this one.",
       "noFit": "These spacings leave no room for more plants.",
       "cap": "The grid has {{free}} free positions. Each plan allows up to {{cap}} stems. Choose up to {{max}} additional plants.",
       "notEnough": "These spacings fit up to {{max}} additional plants.",

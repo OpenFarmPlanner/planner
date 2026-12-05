@@ -30,6 +30,8 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.planning.direct_crop_layout import direct_layout_geometry_issue
+from farm.planning.individual_graphic import GraphicSceneSerializer
 from farm.planning.individual_planting import (
     MAX_INDIVIDUAL_POSITIONS,
     IndividualPlantParentField,
@@ -45,6 +47,7 @@ from farm.services.bed_capacity import (
     SuccessionRule,
     actual_harvest_end,
     crop_layout_capacity_issue,
+    direct_layout_capacity_issue,
     lock_crop_layout_project,
     same_bed_occupancy_start,
 )
@@ -115,6 +118,11 @@ LAYOUT_ERRORS = {
     'layout_needs_bed': 'A crop layout is placed in a bed of an area plan.',
     'layout_needs_measured_bed': 'Enter the bed length and width before placing a crop layout.',
     'layout_outside_bed': 'The crop layout must lie inside the bed.',
+    'layout_needs_measured_parent': 'Enter the growing area dimensions before placing a layout.',
+    'layout_outside_parent': 'The crop layout must lie inside its growing area.',
+    'layout_scene_required': 'Open Graphic to place a layout in this growing area.',
+    'layout_scene_changed': 'The growing areas changed. Reload the graphic and try again.',
+    'layout_crosses_child_area': 'The crop layout crosses a nested growing area.',
     'layout_needs_spacing': 'Generated rows need an in-row spacing and a row spacing.',
     'layout_does_not_fit': 'No whole row fits this area with the chosen spacing and margin.',
     **LAYOUT_CAPACITY_ERRORS,
@@ -174,6 +182,16 @@ class PlantLayoutSerializer(serializers.Serializer):
     width_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'))
     length_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'))
     direction = serializers.ChoiceField(choices=ROW_DIRECTIONS, required=False)
+    procedural = serializers.BooleanField(required=False)
+    angle_deg = serializers.DecimalField(
+        max_digits=5, decimal_places=2, min_value=Decimal('-180'), max_value=Decimal('180'), required=False,
+    )
+    margin_width_m = serializers.DecimalField(
+        max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False,
+    )
+    margin_length_m = serializers.DecimalField(
+        max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False,
+    )
     margin_m = serializers.DecimalField(
         max_digits=6, decimal_places=3, min_value=Decimal('0'), required=False, allow_null=True,
         help_text=(
@@ -196,9 +214,11 @@ class PlantLayoutSerializer(serializers.Serializer):
         if attrs['kind'] == LAYOUT_ROWS:
             attrs.setdefault('direction', DIRECTION_ALONG_LENGTH)
             attrs.setdefault('margin_m', None)
+            if 'angle_deg' in attrs:
+                attrs['direction'] = DIRECTION_ALONG_LENGTH
         else:
-            attrs.pop('direction', None)
-            attrs.pop('margin_m', None)
+            for name in ('direction', 'margin_m', 'angle_deg', 'margin_width_m', 'margin_length_m'):
+                attrs.pop(name, None)
         return attrs
 
 
@@ -211,6 +231,7 @@ class CropLayoutAllocationSerializer(serializers.Serializer):
 
 class CropLayoutPlacementSerializer(serializers.Serializer):
     layout = PlantLayoutSerializer(allow_null=True)
+    graphic_scene = GraphicSceneSerializer(required=False)
     in_row_spacing_m = serializers.DecimalField(
         max_digits=6, decimal_places=3, min_value=Decimal('0.001'), required=False,
     )
@@ -280,8 +301,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     recommended_within_row_spacing_m = serializers.SerializerMethodField()
     layout = PlantLayoutSerializer(
         required=False, allow_null=True,
-        help_text='Optional graphical placement in the bed; null removes it (#1582).',
+        help_text='Optional crop layout relative to its growing area; null removes the placement.',
     )
+    graphic_scene = GraphicSceneSerializer(required=False, write_only=True)
     layout_spacing = serializers.SerializerMethodField(
         help_text=(
             'Effective in-row and between-row spacing in metres of a numeric row plan '
@@ -414,7 +436,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return indexes[obj.project_id].removed(*area, view_day)
 
     def get_parcel_location_id(self, obj: PlantingPlan) -> int | None:
-        location = obj.growing_area_location if obj.is_individual else None
+        location = obj.growing_area_location if obj.is_individual or obj.direct_area else None
         return location.pk if location else None
 
     def get_positioned_plants_count(self, obj: PlantingPlan) -> int | None:
@@ -695,7 +717,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         model = PlantingPlan
         exclude = [
             'copied_from_plan_id', 'harvest_window_overrides', 'harvest_occurrence_actuals',
-            'individual_bed',
+            'individual_bed', 'direct_area',
         ]
         read_only_fields = [
             'project', 'harvest_date', 'harvest_end_date', 'created_by', 'updated_by',
@@ -723,13 +745,14 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return self.get_layout_spacing(probe)
 
     def get_layout_location_id(self, obj: PlantingPlan) -> int | None:
-        bed, season = obj.bed, obj.season
-        if (obj.is_individual or not obj.crop_id or obj.crop.deleted_at is not None
-                or not bed or (bed.width_m or 0) < 0.01 or (bed.length_m or 0) < 0.01
+        parent, season = obj.crop_layout_parent, obj.season
+        if (not obj.crop_id or obj.crop.deleted_at is not None
+                or not parent or (parent.width_m or 0) < 0.01 or (parent.length_m or 0) < 0.01
                 or not season or season.deleted_at is not None
                 or season.end_date < timezone.localdate()):
             return None
-        return bed.field.location_id
+        location = obj.growing_area_location
+        return location.pk if location else None
 
     def crop_layout_allocation(self, plan: PlantingPlan) -> dict:
         return {
@@ -747,6 +770,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return float(metres) if metres is not None else None
 
     def validate(self, attrs):
+        self.layout_scene = attrs.pop('graphic_scene', None)
         actual_dates_only = self.instance is not None and self.is_actual_date_update(attrs)
         if not actual_dates_only:
             self._validate_minimal_identity(attrs)
@@ -791,7 +815,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return
         if generated and 'layout' in attrs:
             return  # The layout's own validation rejects it for individual plants.
-        individual = (
+        individual = not current('direct_area') and (
             bool(current('individual_bed'))
             or current('parcel') is not None or current('site') is not None
         )
@@ -807,13 +831,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         def value(name: str) -> Any:
             return attrs[name] if name in attrs else getattr(self.instance, name, None)
 
-        bed = value('bed')
-        individual = bool(value('individual_bed')) or any(
-            value(name) is not None for name in ('parcel', 'site')
-        )
-        if bed is None or individual:
-            raise _layout_error('layout_needs_bed')
-        self._check_inside_bed(layout, bed)
+        if value('direct_area'):
+            self._check_inside_parent(layout, value('parcel') or value('site'))
+        else:
+            bed = value('bed')
+            if bed is None or value('individual_bed'):
+                raise _layout_error('layout_needs_bed')
+            self._check_inside_bed(layout, bed)
         attrs['area_usage_sqm'] = (layout['width_m'] * layout['length_m']).quantize(Decimal('0.01'))
         if layout['kind'] == LAYOUT_ROWS:
             self._generate_layout_rows(attrs, layout, value)
@@ -850,7 +874,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         margin = current.get('margin_m')
         return {
             **current,
-            **{name: Decimal(str(current[name])) for name in ('x_m', 'y_m', 'width_m', 'length_m')},
+            **{name: Decimal(str(current[name])) for name in (
+                'x_m', 'y_m', 'width_m', 'length_m', 'margin_width_m', 'margin_length_m',
+            ) if name in current},
             'margin_m': None if margin is None else Decimal(str(margin)),
         }
 
@@ -861,9 +887,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         proposed = copy(current) if current else PlantingPlan(project=project)
         explicit_fields = tuple(f'{field}_is_explicit' for field in PLANNED_HARVEST_DATE_FIELDS)
         proposed_fields = (*BED_ALLOCATION_FIELDS, *RECORDED_BED_START_FIELDS, *explicit_fields)
-        for field in (*proposed_fields, 'layout'):
+        for field in (*proposed_fields, 'layout', 'parcel', 'site', 'direct_area'):
             if field in data:
                 setattr(proposed, field, data[field])
+        if proposed.direct_area:
+            self._check_direct_layout_allocation(project, current, proposed, data)
+            return
         has_allocation = proposed.layout or proposed.area_usage_sqm
         if not (proposed.bed_id and proposed.planting_date and has_allocation):
             return
@@ -884,6 +913,23 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         rule = SuccessionRule.for_project(project)
         issue = crop_layout_capacity_issue(proposed, locked_bed, rule)
         if issue:
+            raise _layout_error(issue)
+
+    def _check_direct_layout_allocation(self, project, current, proposed, data) -> None:
+        if not proposed.area_usage_sqm or not proposed.planting_date:
+            return
+        if not _planned_bed_allocation_changed(current, proposed) and not _earlier_recorded_date_changed(
+            current, proposed,
+        ):
+            return
+        self._lock_layout_allocation_inputs(project, proposed)
+        if proposed.layout:
+            self._check_inside_parent(proposed.layout, proposed.crop_layout_parent)
+            if self.layout_scene is not None or not current or proposed.layout != current.layout:
+                if issue := direct_layout_geometry_issue(proposed, self.layout_scene):
+                    raise _layout_error(issue)
+        self._refresh_layout_harvest_dates(current, proposed, data)
+        if issue := direct_layout_capacity_issue(proposed, SuccessionRule.for_project(project)):
             raise _layout_error(issue)
 
     def _lock_layout_allocation_inputs(self, project: Project, proposed: PlantingPlan) -> None:
@@ -919,6 +965,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if not layout_inside(layout, bed.width_m, bed.length_m):
             raise _layout_error('layout_outside_bed')
 
+    @staticmethod
+    def _check_inside_parent(layout: dict[str, Any], parent: Field | Location | None) -> None:
+        if not parent or not parent.width_m or not parent.length_m:
+            raise _layout_error('layout_needs_measured_parent')
+        if not layout_inside(layout, parent.width_m, parent.length_m):
+            raise _layout_error('layout_outside_parent')
+
     def _generate_layout_rows(
         self, attrs: dict[str, Any], layout: dict[str, Any], value: Callable[[str], Any],
     ) -> None:
@@ -933,6 +986,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         rows = generate_rows(
             width_m=layout['width_m'], length_m=layout['length_m'], direction=layout['direction'],
             in_row_spacing_m=in_row, row_spacing_m=between, margin_m=layout.get('margin_m'),
+            margin_width_m=layout.get('margin_width_m'), margin_length_m=layout.get('margin_length_m'),
+            single_row='angle_deg' in layout,
         )
         if not rows.fits:
             raise _layout_error('layout_does_not_fit')

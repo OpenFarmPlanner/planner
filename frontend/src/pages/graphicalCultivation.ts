@@ -118,13 +118,19 @@ export function cultivationPlan(plan: PlantingPlan & { id: number }): BedCultiva
 }
 
 export function indexBedCultivations(plans: readonly PlantingPlan[]): Map<number, BedCultivationPlan[]> {
-  const result = new Map<number, BedCultivationPlan[]>();
+  return indexCultivations(plans, plan => plan.bed);
+}
+
+export function indexCultivations<Key>(plans: readonly PlantingPlan[],
+  parent: (plan: PlantingPlan) => Key | null | undefined): Map<Key, BedCultivationPlan[]> {
+  const result = new Map<Key, BedCultivationPlan[]>();
   for (const plan of plans) {
-    if (typeof plan.id !== 'number' || typeof plan.bed !== 'number') continue;
+    const key = parent(plan);
+    if (typeof plan.id !== 'number' || key == null) continue;
     const entry = cultivationPlan({ ...plan, id: plan.id });
-    const inBed = result.get(plan.bed);
+    const inBed = result.get(key);
     if (inBed) inBed.push(entry);
-    else result.set(plan.bed, [entry]);
+    else result.set(key, [entry]);
   }
   for (const inBed of result.values()) inBed.sort((a, b) =>
     (a.start ?? '\uffff').localeCompare(b.start ?? '\uffff') || a.id - b.id);

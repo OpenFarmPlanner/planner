@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/fixtures/plant_layouts.json';
 import { plantsInRows } from '../planting-plans/explicitRows';
-import { generateRows, layoutRowPattern, layoutRowSegments, visibleLayoutPlantGrid, type RowDirection } from '../planting-plans/plantLayouts';
+import { generateRows, layoutIntersectsRect, layoutRowPattern, layoutRowSegments, rowFootprint,
+  visibleLayoutPlantGrid, type RowDirection } from '../planting-plans/plantLayouts';
 
 describe('generated crop rows (shared fixture)', () => {
   it.each(cases.generateRows)('fits $width_m × $length_m m $direction like the backend', (item) => {
@@ -20,6 +21,19 @@ describe('generated crop rows (shared fixture)', () => {
 });
 
 describe('row segments of a layout', () => {
+  it('fits a single diagonal row with separate margins and tests its actual footprint', () => {
+    const layout = { x_m: 0, y_m: 0, width_m: 0.6, length_m: 3, angle_deg: 45,
+      margin_width_m: 0, margin_length_m: 0.3 };
+    const pattern = layoutRowPattern(layout, { in_row_m: 0.25, row_m: 0.25 })!;
+    expect(pattern.rows.count).toBe(1);
+    expect(pattern.plants.count).toBe(10);
+    const { bounds, project } = rowFootprint(pattern.rect, layout.angle_deg);
+    expect(bounds.height).toBeCloseTo(3.6 * Math.SQRT1_2);
+    const first = project(pattern.rows.first, pattern.plants.first);
+    expect(layoutIntersectsRect(pattern.rect, { x: first.x, y: first.y, width: 0.05, height: 0.05 }, 45)).toBe(true);
+    expect(layoutIntersectsRect(pattern.rect, { x: 2, y: 0.05, width: 0.1, height: 0.1 }, 45)).toBe(false);
+  });
+
   it('centres whole rows at their spacing along the bed length', () => {
     const pattern = layoutRowPattern({ x_m: '0.10', y_m: '1.00', width_m: '1.00', length_m: '1.00', direction: 'along_length' },
       { in_row_m: 0.3, row_m: 0.25 })!;

@@ -1,7 +1,15 @@
 import type { PlantLayout, PlantingPlan } from '../api/types';
+import type { PlacementParent } from '../pages/individualPlantGeometry';
 import { generateRows, preferredRowDirection, type RowDirection } from './plantLayouts';
 
 export type EditableCropLayoutPlan = PlantingPlan & { id: number; updated_at: string; layout_location_id: number };
+
+export function cropLayoutParent(plan: PlantingPlan): PlacementParent | null {
+  if (typeof plan.bed === 'number') return { kind: 'bed', id: plan.bed };
+  if (plan.placement_mode !== 'area') return null;
+  if (typeof plan.parcel === 'number') return { kind: 'field', id: plan.parcel };
+  return typeof plan.site === 'number' ? { kind: 'location', id: plan.site } : null;
+}
 
 export function canModifyCropLayout(plan: PlantingPlan, seasonId: number | undefined): plan is EditableCropLayoutPlan {
   return typeof plan.id === 'number' && Boolean(plan.layout_location_id && plan.updated_at)

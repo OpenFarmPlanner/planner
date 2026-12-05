@@ -251,15 +251,24 @@ def validate_individual_planting(attrs: dict, plan: PlantingPlan | None) -> None
     canopy = attrs.get('estimated_canopy_diameter_m')
     placement_updated_at = attrs.pop('placement_updated_at', None)
     if mode == PlantingPlan.PLACEMENT_AREA:
-        if parcel is not None:
-            raise serializers.ValidationError({
-                'parcel': 'A direct parcel requires individual parcel placement.',
-            })
-        if (site is not None or positions or canopy is not None
-                or attrs.get('individual_count') is not None):
+        if positions or canopy is not None or attrs.get('individual_count') is not None:
             raise serializers.ValidationError({
                 'placement_mode': 'Choose an individual bed, parcel or location placement.',
             })
+        if plan is not None and plan.direct_area:
+            if (bed, parcel, site) != (plan.bed, plan.parcel, plan.site):
+                raise serializers.ValidationError({
+                    'placement_mode': 'The parent of a direct area plan is fixed.',
+                })
+        elif parcel is not None or site is not None:
+            if (plan is not None or not attrs.get('layout') or bed is not None
+                    or (parcel is not None and site is not None)):
+                raise serializers.ValidationError({
+                    'placement_mode': 'A new direct area plan needs one parent and a crop layout.',
+                })
+            if attrs.get('planting_date') is None:
+                raise serializers.ValidationError({'planting_date': 'Set a planting date for the layout.'})
+            attrs['direct_area'] = True
         return
 
     parents = {

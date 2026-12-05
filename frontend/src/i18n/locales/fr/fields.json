@@ -330,6 +330,16 @@
       "retry": "Réessayer"
     },
     "cropLayout": {
+      "conversion": {
+        "title": "Convertir en plants individuels",
+        "preview": "{{plants}} plants auront des positions modifiables individuellement. La surface attribuée de {{area}} m² sera supprimée.",
+        "details": "La culture, la date de plantation et les tâches restent dans le même plan. Vous pouvez annuler la conversion.",
+        "pattern": "Cette disposition ne définit pas de positions individuelles sans ambiguïté.",
+        "precision": "Les positions sont trop rapprochées pour un enregistrement au centimètre près.",
+        "limit": "Cette disposition contient trop de plants pour un plan individuel.",
+        "protected": "Une quantité saisie à la main ou des travaux enregistrés empêchent la conversion de ce plan.",
+        "geometry": "La disposition ne tient pas dans les dimensions enregistrées de sa zone de culture."
+      },
       "spacingInMetres": "{{name}} (m)",
       "margin": "Marge au bord (m, facultative)",
       "tighterSpacing": "Les espacements sont inférieurs à ceux recommandés pour cette culture.",
@@ -514,6 +524,9 @@
       "spacing": "Saisissez des espacements entre plants et rangs d’au moins 0,01 m, avec deux décimales au maximum.",
       "margin": "Saisissez des marges à partir de 0 m, avec deux décimales au maximum.",
       "count": "Saisissez un nombre entier positif.",
+      "saveSingles": "Enregistrez ou retirez d’abord les plants individuels du brouillon.",
+      "layoutOutside": "La disposition doit rester dans sa zone de culture.",
+      "layoutChildArea": "Tracez la disposition en dehors des zones de culture qu’elle contient.",
       "noFit": "Ces espacements ne permettent pas d’ajouter de plants.",
       "cap": "La grille offre {{free}} positions libres. Chaque plan accepte jusqu’à {{cap}} tiges. Choisissez jusqu’à {{max}} plants supplémentaires.",
       "notEnough": "Ces espacements permettent d’ajouter jusqu’à {{max}} plants.",

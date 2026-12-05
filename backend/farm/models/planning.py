@@ -67,6 +67,10 @@ class PlantingPlan(TimestampedModel):
         null=True, blank=True,
         help_text='Direct location assignment for individual plants.',
     )
+    direct_area = models.BooleanField(
+        default=False,
+        help_text='A direct parcel or location plan with an area allocation instead of individual plants.',
+    )
     individual_bed = models.BooleanField(default=False)
     individual_count = models.PositiveIntegerField(
         null=True, blank=True,
@@ -309,14 +313,20 @@ class PlantingPlan(TimestampedModel):
 
     @staticmethod
     def individual_placements() -> Q:
-        return Q(individual_bed=True) | Q(parcel__isnull=False) | Q(site__isnull=False)
+        return Q(direct_area=False) & (
+            Q(individual_bed=True) | Q(parcel__isnull=False) | Q(site__isnull=False)
+        )
 
     @property
     def is_individual(self) -> bool:
-        return self.individual_bed or self.parcel_id is not None or self.site_id is not None
+        return not self.direct_area and (
+            self.individual_bed or self.parcel_id is not None or self.site_id is not None
+        )
 
     @property
     def placement_mode(self) -> str:
+        if self.direct_area:
+            return self.PLACEMENT_AREA
         if self.individual_bed:
             return self.PLACEMENT_BED
         if self.site_id is not None:
@@ -326,6 +336,12 @@ class PlantingPlan(TimestampedModel):
     @property
     def placement_parent(self) -> Bed | Field | Location | None:
         return self.bed if self.individual_bed else self.parcel or self.site
+
+    @property
+    def crop_layout_parent(self) -> Bed | Field | Location | None:
+        if self.is_individual:
+            return None
+        return self.bed or self.parcel or self.site
 
     @property
     def individual_total(self) -> int:
@@ -460,9 +476,8 @@ class PlantingPlan(TimestampedModel):
         constraints = [
             models.CheckConstraint(
                 condition=Q(parcel__isnull=True) | Q(
-                    bed__isnull=True, crop__isnull=False, area_usage_sqm__isnull=True,
-                    quantity__isnull=True,
-                ),
+                    bed__isnull=True, crop__isnull=False, quantity__isnull=True,
+                ) & (Q(direct_area=True) | Q(area_usage_sqm__isnull=True)),
                 name='individual_plant_plan_has_crop_without_bed_area_or_quantity',
             ),
             models.CheckConstraint(
@@ -475,21 +490,29 @@ class PlantingPlan(TimestampedModel):
             models.CheckConstraint(
                 condition=Q(site__isnull=True) | Q(
                     bed__isnull=True, parcel__isnull=True, individual_bed=False, crop__isnull=False,
-                    area_usage_sqm__isnull=True, quantity__isnull=True,
-                ),
+                    quantity__isnull=True,
+                ) & (Q(direct_area=True) | Q(area_usage_sqm__isnull=True)),
                 name='individual_site_plan_has_one_parent_and_crop',
             ),
             models.CheckConstraint(
-                condition=Q(individual_count__isnull=True) | Q(individual_count__gte=0) & (
+                condition=Q(individual_count__isnull=True) | Q(individual_count__gte=0, direct_area=False) & (
                     Q(individual_bed=True) | Q(parcel__isnull=False) | Q(site__isnull=False)
                 ),
                 name='exact_plant_count_requires_individual_plan',
             ),
             models.CheckConstraint(
-                condition=Q(row_count__isnull=True) | Q(
-                    row_count__gte=1, individual_bed=False, parcel__isnull=True, site__isnull=True,
+                condition=Q(row_count__isnull=True) | Q(row_count__gte=1, individual_bed=False) & (
+                    Q(direct_area=True) | Q(parcel__isnull=True, site__isnull=True)
                 ),
                 name='explicit_rows_are_not_individual_plants',
+            ),
+            models.CheckConstraint(
+                condition=Q(direct_area=False) | Q(
+                    bed__isnull=True, crop__isnull=False, individual_bed=False,
+                    individual_count__isnull=True, individual_positions=[],
+                    estimated_canopy_diameter_m__isnull=True,
+                ) & (Q(parcel__isnull=False) | Q(site__isnull=False)),
+                name='direct_area_plan_has_one_parent_and_no_individuals',
             ),
         ]
         indexes = [
