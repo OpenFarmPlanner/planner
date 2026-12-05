@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Bed, Crop, Field, PlantingPlan } from '../api/types';
 import {
   collectOccupiedPlantPositions, defaultEdgeMargins, generateRegularPlants, getIndividualPlantFrames, individualCanopyDefault, individualCropSpacings,
-  individualPlacementPeriod, intersectsPlantingPeriod, type RegularPlantInputs,
+  individualPlacementPeriod, intersectsPlantingPeriod, plantingPeriodsMayOverlap, type RegularPlantInputs,
 } from '../pages/individualPlantGeneration';
 
 const wholeBed = { width: 2, height: 4 };
@@ -143,6 +143,14 @@ describe('shared placement geometry and occupancy', () => {
     expect(intersectsPlantingPeriod(perennial, { start: '2034-04-12', end: '2034-08-20' })).toBe(true);
     expect(intersectsPlantingPeriod(perennial, { start: '2034-04-13', end: '2034-08-20' })).toBe(false);
     expect(intersectsPlantingPeriod(perennial, { start: '2024-01-01', end: '2024-04-11' })).toBe(false);
+  });
+
+  it('only excludes a possible neighbor when both placement periods are known and disjoint', () => {
+    const winter = { start: '2026-01-15', end: '2026-02-01' };
+    expect(plantingPeriodsMayOverlap(period, winter)).toBe(false);
+    expect(plantingPeriodsMayOverlap(null, winter)).toBe(true);
+    expect(plantingPeriodsMayOverlap(period, null)).toBe(true);
+    expect(plantingPeriodsMayOverlap(null, null)).toBe(true);
   });
 
   it('uses effective crop values for different in-row and between-row spacing', () => {

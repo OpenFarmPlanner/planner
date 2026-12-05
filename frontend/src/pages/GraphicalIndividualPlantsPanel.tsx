@@ -37,7 +37,7 @@ import { canRemoveIndividualStem, matchesPlacementParent, parcelMeters, planPlac
 import { getAllowedCultivationTypesForCrop, individualCropDefaults } from './plantingPlansUtils';
 import {
   individualCanopyDefault, individualCropSpacings, individualPlacementPeriod,
-  individualPositionLimit, intersectsPlantingPeriod,
+  individualPositionLimit, plantingPeriodsMayOverlap,
 } from './individualPlantGeneration';
 import { individualSpacingDiagnostics, positiveMetres } from './plantingSpacingDiagnostics';
 import { newGraphicPlacementInput, readyForPlacement, type IndividualPlantsController, type PlantingToolSettings } from './useIndividualPlants';
@@ -234,12 +234,12 @@ export function GraphicalIndividualPlantsPanel({
       return point ? [{ ...point, key: stem.key, diameter, label: label(index) }] : [];
     });
     const period = individualPlacementPeriod(draft.date, crop, plan);
-    const neighbors = period && diameter !== null ? plans.flatMap(neighbor => {
+    const neighbors = diameter !== null ? plans.flatMap(neighbor => {
       if (neighbor.id === draft.planId) return [];
       const otherParent = planPlacementParent(neighbor);
       const otherPeriod = individualPlacementPeriod(neighbor.planting_date ?? '', undefined, neighbor);
       const otherDiameter = positiveMetres(neighbor.estimated_canopy_diameter_m);
-      if (!otherParent || !otherPeriod || otherDiameter === null || !intersectsPlantingPeriod(period, otherPeriod)) return [];
+      if (!otherParent || otherDiameter === null || !plantingPeriodsMayOverlap(period, otherPeriod)) return [];
       const cropName = formatCropDisplayName(neighbor);
       return (neighbor.individual_positions ?? []).flatMap((stem, index) => {
         const point = toMetric(otherParent, stem);

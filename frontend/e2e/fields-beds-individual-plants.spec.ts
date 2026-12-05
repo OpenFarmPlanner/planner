@@ -863,7 +863,7 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
   const early = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Frühe Vorkultur', life_cycle: 'annual', growth_duration_days: 10, cultivation_types: ['direct_sowing'],
   });
-  await apiRequest(page, 'POST', '/planting-plans/', {
+  const earlyPlan = await apiRequest<Plan>(page, 'POST', '/planting-plans/', {
     season: season.id, crop: early.id, parcel: parcel.id, planting_date: '2026-01-15',
     harvest_end_date: '2026-02-01', clearing_date: '2026-02-01', cultivation_type: 'direct_sowing',
     individual_positions: [{ x_m: 2, y_m: 2 }], estimated_canopy_diameter_m: 16,
@@ -918,10 +918,26 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
   await expect(save).toBeInViewport();
   await expect(save).toBeEnabled();
   await page.screenshot({ path: info.outputPath('mobile-spacing-notice.png'), animations: 'disabled' });
-  await saveStemDraft(page, 'graphic-placement');
-  const plans = await individualPlans(page, site.id);
-  const saved = plans.find(plan => plan.individual_positions.some(stem => stem.x_m === 4.1));
+  const response = await saveStemDraft(page, 'graphic-placement');
+  const { plans: [saved] } = await response.json() as { plans: Plan[] };
   expect(saved).toMatchObject({ plants_count: 2, estimated_canopy_diameter_m: '10.00' });
+  expect(saved.individual_positions[1].x_m).toBe(4.1);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The write API prevents creating an undated stem plan. Model the read of an existing legacy plan.
+  await page.route(url => url.pathname === '/api/planting-plans/' && url.searchParams.has('individual_location'), async route => {
+    const response = await route.fetch();
+    const payload = await response.json() as PaginatedResponse<Plan>;
+    const results = payload.results.map(plan => plan.id === earlyPlan.id
+      ? { ...plan, planting_date: null, seasonal_harvest: null, actual_sowing_date: null, actual_transplanting_date: null } : plan);
+    await route.fulfill({ response, json: { ...payload, results } });
+  });
+  await page.goto(`/app/fields-beds?individualPlan=${saved.id}&locationId=${site.id}`);
+  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).click();
+  await expect(notice).toContainText('Pflanzen überlappen sich.');
+  await notice.getByRole('button', { name: 'Abstandsdetails' }).click();
+  await expect(notice).toContainText('Frühe Vorkultur');
+  await expect(notice.getByRole('definition')).toHaveText(['1,9 m', '13 m']);
 });
 
 test('places annual beans in a mixed bed and moves the bed separately from parcel-direct stems', async ({ page, request }, testInfo) => {
