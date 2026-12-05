@@ -2860,9 +2860,10 @@ export default function GraphicalFields({
       const direction = undoRedoShortcut(event);
       if (!direction || event.defaultPrevented) return;
       const target = event.target instanceof Element ? event.target : document.activeElement;
-      const selectionOwnsHistory = (layoutMoveSelection || compatibleStemGroup.length > 0) && acceptsGraphicKeys(target);
-      const inWorkspace = !target || target === document.body
-        || Boolean(physicalSelection || dimensionEdit || cropLayout.edit || activeDraft || selectionOwnsHistory || graphicEditPlantKey)
+      // Saved history needs no selection: a click on an area, Escape, a removal or a history button
+      // leaves the focus on the workspace region, which the Graphic key guard accepts (#2129).
+      const inWorkspace = !target || target === document.body || acceptsGraphicKeys(target)
+        || Boolean(physicalSelection || dimensionEdit || cropLayout.edit || activeDraft || graphicEditPlantKey)
         || Boolean(historyToolbarTarget?.contains(target))
         || (activeLocationId !== null && Boolean(locationCanvasRefs.current[activeLocationId]?.contains(target)));
       if (!inWorkspace || isTypingInEditableElement(target)

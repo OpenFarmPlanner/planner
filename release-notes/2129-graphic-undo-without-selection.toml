@@ -1,0 +1,25 @@
+id = "2129-graphic-undo-without-selection"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Strg/⌘+Z und Wiederholen wirken in der Grafik der Anbauflächen jetzt auch ohne Auswahl, etwa direkt nach dem Entfernen eines Beets."
+
+[text.en]
+summary = "Ctrl/⌘+Z and redo now work in the growing areas graphic without a selection too, for example right after removing a bed."
+
+[text.fr]
+summary = "Ctrl/⌘+Z et Rétablir fonctionnent désormais dans le plan des surfaces de culture sans sélection, par exemple juste après avoir retiré une planche."
+
+[text.es]
+summary = "Ctrl/⌘+Z y Rehacer funcionan ahora en el plano de las superficies de cultivo también sin selección, por ejemplo justo después de retirar un bancal."
+
+[text.it]
+summary = "Ctrl/⌘+Z e Ripeti ora funzionano nella mappa delle superfici coltivate anche senza selezione, ad esempio subito dopo aver rimosso un'aiuola."
+
+[text.pt]
+summary = "Ctrl/⌘+Z e Refazer funcionam agora no esquema das áreas de cultivo também sem seleção, por exemplo logo depois de retirar um canteiro."
+
+[text.nl]
+summary = "Ctrl/⌘+Z en Opnieuw werken nu ook zonder selectie in de tekening van de teeltoppervlakken, bijvoorbeeld direct na het verwijderen van een bed."

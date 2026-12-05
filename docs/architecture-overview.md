@@ -530,7 +530,11 @@ the last confirmed positions and refreshes the layout.
 
 Without an open draft, Ctrl/⌘+Z in Graphic undoes the newest checked change
 saved in this session through the same server operation as its Undo snackbar
-(`useCommittedGraphicUndo`). Area removals, geometry changes, retirements and
+(`useCommittedGraphicUndo`). It and redo need no selection: they work wherever
+the Graphic key guard accepts the focus in the workspace, also on the workspace
+region that a click on an area, Escape, a removal or a history button leaves
+focused (#2129). Text fields, menus and dialogs keep their own keys. Area
+removals, geometry changes, retirements and
 removals of individual plants or positions return a batch receipt. New
 individual placements return a receipt that covers every created and
 appended plan. The geometry
