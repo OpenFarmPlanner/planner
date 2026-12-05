@@ -1355,6 +1355,49 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
   }).toBe(true);
 });
 
+test.describe('Graphic location selection on a phone', () => {
+  test.use({ hasTouch: true });
+
+  test('shows an ordinary location name at 375px and opens full names at 320px', async ({ page, request }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await loginWithDeterministicProject(page, request, 'graphic-phone-location-name', { loginAsAdmin: true, demoProject: true });
+    const { results: locations } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
+    const otherLocation = locations.find(({ name }) => name === 'Hofgarten')!;
+    const longName = 'Acker am Bach hinter der alten Brücke und der Streuobstwiese';
+    await apiRequest(page, 'PATCH', `/locations/${otherLocation.id}/`, { name: longName });
+    await page.goto('/app/fields-beds');
+    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+
+    const toolbar = graphicWorkspaceToolbar(page);
+    const selector = toolbar.getByRole('combobox', { name: /^Standort · / });
+    const selectedName = selector.getByTestId('graphical-location-name');
+    const edit = toolbar.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+    await selector.tap();
+    await page.getByRole('option', { name: 'Acker am Bach', exact: true }).tap();
+    await expect(selector).toHaveAccessibleName('Standort · Acker am Bach');
+    await expect(selectedName).toHaveText('Acker am Bach');
+    await expect.poll(() => selectedName.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+    const originalEdit = await edit.boundingBox();
+    await selector.tap();
+    await page.getByRole('option', { name: longName, exact: true }).tap();
+    await expect(selector).toHaveAccessibleName(`Standort · ${longName}`);
+    await expect.poll(() => edit.boundingBox()).toEqual(originalEdit);
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(selector).toHaveAccessibleName(`Standort · ${longName}`);
+    await selector.tap();
+    const selectedOption = page.getByRole('option', { name: longName, exact: true, selected: true });
+    await expect(selectedOption).toBeInViewport();
+    await expect.poll(() => selectedOption.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+    await page.getByRole('option', { name: 'Acker am Bach', exact: true }).tap();
+    await expect(selector).toHaveAccessibleName('Standort · Acker am Bach');
+    await expect.poll(() => toolbar.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+  });
+});
+
 test('keeps crop dates directly reachable and shows the selected year on a compact workspace', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.clock.setFixedTime(new Date(2026, 10, 14, 12));
@@ -1372,7 +1415,10 @@ test('keeps crop dates directly reachable and shows the selected year on a compa
     await dateDialog.locator('input[type="date"]').fill(iso);
     await page.keyboard.press('Escape');
     await expect(date).toHaveAccessibleName(fullYear);
-    await expect(date.getByText(shortened, { exact: true })).toBeVisible();
+    const compactDate = date.getByText(shortened, { exact: true });
+    await expect(compactDate).toBeVisible();
+    await expect.poll(() => compactDate.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
   }
   const workspace = graphicWorkspaceToolbar(page);
   const controls = [workspace.getByRole('combobox'), date,
