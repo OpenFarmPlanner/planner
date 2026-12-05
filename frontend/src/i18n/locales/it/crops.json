@@ -943,7 +943,7 @@
       "varieties": {
         "withoutVariety": "Una riga senza «{{variety}}» descrive la coltura stessa.",
         "withVariety": "Una riga con «{{variety}}» appartiene a quella coltura. Tutto ciò che lasci vuoto (es. «{{nutrient}}» o «{{cultivation}}») viene ripreso dalla coltura.",
-        "matching": "Una riga con nome, varietà e fornitore uguali a una coltura esistente la aggiorna solo dopo «{{confirm}}»."
+        "matching": "L’anteprima abbina le colture esistenti per nome e varietà. Per modificarle, seleziona «{{confirm}}»."
       },
       "quantities": {
         "wholeSeeds": "Se l’unità è «{{unit}}», sono possibili solo numeri interi.",
@@ -978,7 +978,7 @@
       "templateError": "Impossibile caricare il modello.",
       "suppliers": {
         "tables": "Il modello e gli export includono «{{offers}}», con una riga per fornitore e coltura, e «{{packages}}», con una riga per formato di confezione.",
-        "keys": "Le righe vengono collegate per coltura, varietà e fornitore, ignorando maiuscole, minuscole e spazi in eccesso. Dati sconosciuti, ambigui o doppi interrompono l’importazione con un messaggio che indica la riga.",
+        "keys": "Per l’abbinamento non contano maiuscole, minuscole e spazi aggiuntivi. I riferimenti sconosciuti, ambigui o duplicati sono segnalati nella riga interessata.",
         "selection": "In un export, una cella vuota in «{{column}}» annulla la scelta attuale.",
         "merge": "I dati del fornitore esistenti vengono completati, non sostituiti: le celle vuote non cambiano nulla e i dati presenti solo nel progetto restano."
       },

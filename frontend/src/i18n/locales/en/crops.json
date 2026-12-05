@@ -922,7 +922,7 @@
       "varieties": {
         "withoutVariety": "A row without “{{variety}}” describes the crop itself.",
         "withVariety": "A row with “{{variety}}” belongs to that crop. Everything you leave empty (e.g. “{{nutrient}}” or “{{cultivation}}”) is taken from the crop.",
-        "matching": "A row with the same name, variety and supplier as an existing crop updates it only after “{{confirm}}”."
+        "matching": "The preview matches existing crops by name and variety. Changes require “{{confirm}}”."
       },
       "quantities": {
         "wholeSeeds": "If the unit is “{{unit}}”, only whole numbers are possible.",
@@ -957,7 +957,7 @@
       "templateError": "The template could not be loaded.",
       "suppliers": {
         "tables": "Templates and exports include “{{offers}}” with one row per supplier and crop, and “{{packages}}” with one row per package size.",
-        "keys": "Rows are matched by crop, variety and supplier, ignoring upper and lower case and extra spaces. Unknown, ambiguous or duplicate entries stop the import with a message naming the row.",
+        "keys": "Matching ignores case and extra spaces. Unknown, ambiguous or duplicate references show an error for the relevant row.",
         "selection": "In an export, a blank “{{column}}” cell clears the existing selection.",
         "merge": "Existing supplier data is added to, not replaced: empty cells change nothing, and supplier data that exists only in the project is kept."
       },

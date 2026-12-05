@@ -952,7 +952,7 @@
       "varieties": {
         "withoutVariety": "Una fila sin «{{variety}}» describe el propio cultivo.",
         "withVariety": "Una fila con «{{variety}}» pertenece a ese cultivo. Todo lo que dejes vacío (p. ej. «{{nutrient}}» o «{{cultivation}}») se toma del cultivo.",
-        "matching": "Una fila con el mismo nombre, variedad y proveedor que un cultivo existente solo lo actualiza tras «{{confirm}}»."
+        "matching": "La vista previa vincula cultivos existentes por nombre y variedad. Para modificarlos, marca «{{confirm}}»."
       },
       "quantities": {
         "wholeSeeds": "Si la unidad es «{{unit}}», solo se admiten números enteros.",
@@ -987,7 +987,7 @@
       "templateError": "No se ha podido cargar la plantilla.",
       "suppliers": {
         "tables": "La plantilla y las exportaciones incluyen «{{offers}}» con una fila por proveedor y cultivo, y «{{packages}}» con una fila por tamaño de envase.",
-        "keys": "Las filas se vinculan por cultivo, variedad y proveedor, sin distinguir mayúsculas de minúsculas ni espacios de más. Los datos desconocidos, ambiguos o duplicados detienen la importación con un aviso que indica la fila.",
+        "keys": "La coincidencia ignora las mayúsculas, las minúsculas y los espacios de más. Las referencias desconocidas, ambiguas o duplicadas se señalan en su fila.",
         "selection": "En una exportación, una celda vacía en «{{column}}» borra la selección actual.",
         "merge": "Los datos de proveedores existentes se completan, no se sustituyen: las celdas vacías no cambian nada y se conservan los datos de proveedores que solo existen en el proyecto."
       },

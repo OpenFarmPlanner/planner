@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import type { Crop } from '../src/api/types';
 import type { ImportPreviewResult } from '../src/pages/cropsPageUtils';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
@@ -13,7 +15,7 @@ import deCommon from '../src/i18n/locales/de/common.json' with { type: 'json' };
 import enCommon from '../src/i18n/locales/en/common.json' with { type: 'json' };
 import frCommon from '../src/i18n/locales/fr/common.json' with { type: 'json' };
 import esCommon from '../src/i18n/locales/es/common.json' with { type: 'json' };
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
 
 const languages = {
   de: { text: de, navigation: deNavigation, common: deCommon }, en: { text: en, navigation: enNavigation, common: enCommon },
@@ -159,6 +161,79 @@ for (const [language, { text, navigation, common }] of Object.entries(languages)
     });
   }
 }
+
+async function openGermanTemplateChooser(page: Page) {
+  await page.getByRole('button', { name: deNavigation.cropActions.openImportExport, exact: true }).click();
+  await page.getByRole('menuitem', { name: de.import.menuLabel, exact: true }).click();
+  return page.getByRole('dialog', { name: de.import.selectFileTitle, exact: true });
+}
+
+/** Edit the four visible data sheets while leaving the guide and file info untouched. */
+function rewriteTemplateData(input: string, output: string, edit: (sheet: string, index: number) => string) {
+  const files = unzipSync(readFileSync(input));
+  const source = strFromU8(files['content.xml']);
+  let count = 0;
+  const updated = source.replace(/<table:table\s[^>]*>[\s\S]*?<\/table:table>/g, sheet => {
+    const index = count++;
+    return index < 4 ? edit(sheet, index) : sheet;
+  });
+  expect(count).toBe(6);
+  files['content.xml'] = strToU8(updated);
+  writeFileSync(output, zipSync(files));
+}
+
+test('importing edited template rows keeps the selected offer and packages when optional sheets are removed', async ({ page, request }, testInfo) => {
+  const scenario = 'import-template-edited-optional-sheets';
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, languageCode: 'de' });
+  try {
+    await page.goto('/app/crops');
+    const chooser = await openGermanTemplateChooser(page);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'), chooser.getByRole('button', { name: de.import.help.templateButton, exact: true }).click(),
+    ]);
+    const original = testInfo.outputPath('template.ods');
+    await download.saveAs(original);
+    const edited = testInfo.outputPath('edited.ods');
+    const variety = 'Eigene Testsorte';
+    const supplier = 'Regionalsaatgut';
+    rewriteTemplateData(original, edited, sheet => sheet.replaceAll(de.import.template.varietyName, variety)
+      .replaceAll(de.import.template.supplierName, supplier));
+    await chooser.locator('input[type=file]').setInputFiles(edited);
+    const preview = page.getByRole('dialog', { name: de.import.title, exact: true });
+    await expect(preview.getByText(`${de.import.newCrops} (4)`, { exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: de.import.start, exact: true }).click();
+    await expect(preview).toBeHidden();
+
+    const { results } = await apiRequest<{ results: Crop[] }>(page, 'GET', '/crops/');
+    const crop = results.find(item => item.variety === variety)!;
+    const offer = crop.supplier_data?.find(item => item.supplier?.name === supplier);
+    expect(offer?.packaging_sizes).toEqual([{ size_value: 100, size_unit: 'seeds', price: '4.5000' }]);
+    expect(crop.selected_seed_demand_supplier).toBe(offer?.supplier?.id);
+    await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { notes: 'Eigene Notiz im Projekt' });
+
+    const onlyCrops = testInfo.outputPath('only-crops.ods');
+    rewriteTemplateData(edited, onlyCrops, (sheet, index) => {
+      if (index !== 0) return '';
+      let rowNumber = 0;
+      return sheet.replace(/<table:table-row\b[^>]*>[\s\S]*?<\/table:table-row>/g, row => {
+        if (++rowNumber === 1) return row;
+        return row.includes(`<text:p>${variety}</text:p>`)
+          ? row.replace(`<text:p>${supplier}</text:p>`, '<text:p/>') : '';
+      });
+    });
+    await (await openGermanTemplateChooser(page)).locator('input[type=file]').setInputFiles(onlyCrops);
+    await expect(preview.getByText(`${de.import.updateCandidates} (1)`, { exact: true })).toBeVisible();
+    await preview.getByRole('checkbox', { name: de.import.confirmUpdates, exact: true }).check();
+    await preview.getByRole('button', { name: de.import.start, exact: true }).click();
+    await expect(preview).toBeHidden();
+    const saved = await apiRequest<Crop>(page, 'GET', `/crops/${crop.id}/`);
+    expect(saved.notes).toBe(de.import.template.sampleNote);
+    expect(saved.selected_seed_demand_supplier).toBe(crop.selected_seed_demand_supplier);
+    expect(saved.supplier_data).toEqual(crop.supplier_data);
+  } finally {
+    await resetE2EScenario(request, scenario);
+  }
+});
 
 test.describe('catalog download retry', () => {
   // Network fault injection needs page.route to receive the request.

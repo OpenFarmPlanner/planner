@@ -952,7 +952,7 @@
       "varieties": {
         "withoutVariety": "Une ligne sans « {{variety}} » décrit la culture elle-même.",
         "withVariety": "Une ligne avec « {{variety}} » appartient à cette culture. Tout ce que vous laissez vide (par ex. « {{nutrient}} » ou « {{cultivation}} ») est repris de la culture.",
-        "matching": "Une ligne avec le même nom, la même variété et le même fournisseur qu’une culture existante ne la met à jour qu’après « {{confirm}} »."
+        "matching": "L’aperçu associe les cultures existantes par nom et variété. Toute modification demande « {{confirm}} »."
       },
       "quantities": {
         "wholeSeeds": "Si l’unité est « {{unit}} », seuls les nombres entiers sont possibles.",
@@ -987,7 +987,7 @@
       "templateError": "Impossible de charger le modèle.",
       "suppliers": {
         "tables": "Le modèle et les exports contiennent « {{offers}} », avec une ligne par fournisseur et culture, et « {{packages}} », avec une ligne par conditionnement.",
-        "keys": "Les lignes sont associées par culture, variété et fournisseur, sans tenir compte des majuscules, des minuscules ni des espaces en trop. Des indications inconnues, ambiguës ou en double arrêtent l’import avec un message indiquant la ligne.",
+        "keys": "La correspondance ignore la casse et les espaces en trop. Une indication inconnue, ambiguë ou en double déclenche un message sur la ligne concernée.",
         "selection": "Dans un export, une cellule vide dans « {{column}} » efface le choix actuel.",
         "merge": "Les données fournisseurs existantes sont complétées, pas remplacées : les cellules vides ne changent rien et les données fournisseurs présentes uniquement dans le projet sont conservées."
       },

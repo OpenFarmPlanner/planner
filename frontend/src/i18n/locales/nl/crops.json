@@ -922,7 +922,7 @@
       "varieties": {
         "withoutVariety": "Een rij zonder ‘{{variety}}’ beschrijft het gewas zelf.",
         "withVariety": "Een rij met ‘{{variety}}’ hoort bij dat gewas. Alles wat je leeg laat (bijvoorbeeld ‘{{nutrient}}’ of ‘{{cultivation}}’) wordt van het gewas overgenomen.",
-        "matching": "Een rij met dezelfde naam, hetzelfde ras en dezelfde leverancier als een bestaand gewas werkt dat pas bij na ‘{{confirm}}’."
+        "matching": "Het voorbeeld koppelt bestaande gewassen op naam en ras. Voor wijzigingen is ‘{{confirm}}’ nodig."
       },
       "quantities": {
         "wholeSeeds": "Is de eenheid ‘{{unit}}’, dan zijn alleen gehele getallen mogelijk.",
@@ -957,7 +957,7 @@
       "templateError": "Het sjabloon kon niet worden geladen.",
       "suppliers": {
         "tables": "Het sjabloon en exportbestanden bevatten ‘{{offers}}’ met één rij per leverancier en gewas, en ‘{{packages}}’ met één rij per verpakkingsgrootte.",
-        "keys": "Rijen worden gekoppeld via gewas, ras en leverancier; hoofdletters, kleine letters en extra spaties tellen niet. Onbekende, dubbelzinnige of dubbele gegevens stoppen de import met een melding die de rij noemt.",
+        "keys": "Bij het koppelen tellen hoofdletters en extra spaties niet mee. Onbekende, dubbelzinnige of dubbele verwijzingen geven een melding bij de betreffende rij.",
         "selection": "In een exportbestand wist een lege cel in ‘{{column}}’ de bestaande keuze.",
         "merge": "Bestaande leveranciersgegevens worden aangevuld, niet vervangen: lege cellen veranderen niets en leveranciersgegevens die alleen in het project staan, blijven behouden."
       },

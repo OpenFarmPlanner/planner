@@ -943,7 +943,7 @@
       "varieties": {
         "withoutVariety": "Uma linha sem «{{variety}}» descreve a própria cultura.",
         "withVariety": "Uma linha com «{{variety}}» pertence a essa cultura. Tudo o que ficar vazio (por exemplo «{{nutrient}}» ou «{{cultivation}}») é herdado da cultura.",
-        "matching": "Uma linha com o mesmo nome, variedade e fornecedor de uma cultura existente apenas a atualiza após «{{confirm}}»."
+        "matching": "A pré-visualização associa as culturas existentes pelo nome e pela variedade. Para as alterar, selecione «{{confirm}}»."
       },
       "quantities": {
         "wholeSeeds": "Se a unidade for «{{unit}}», só são possíveis números inteiros.",
@@ -978,7 +978,7 @@
       "templateError": "Não foi possível carregar o modelo.",
       "suppliers": {
         "tables": "O modelo e os ficheiros exportados incluem «{{offers}}», com uma linha por fornecedor e cultura, e «{{packages}}», com uma linha por tamanho de embalagem.",
-        "keys": "As linhas são ligadas por cultura, variedade e fornecedor, ignorando maiúsculas, minúsculas e espaços a mais. Dados desconhecidos, ambíguos ou duplicados interrompem a importação com um aviso que indica a linha.",
+        "keys": "A correspondência ignora maiúsculas, minúsculas e espaços adicionais. As referências desconhecidas, ambíguas ou duplicadas são assinaladas na linha correspondente.",
         "selection": "Num ficheiro exportado, uma célula vazia em «{{column}}» limpa a seleção atual.",
         "merge": "Os dados do fornecedor existentes são completados, não substituídos: as células vazias não alteram nada e os dados que só existem no projeto mantêm-se."
       },

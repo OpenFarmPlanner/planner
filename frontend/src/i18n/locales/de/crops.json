@@ -922,7 +922,7 @@
       "varieties": {
         "withoutVariety": "Eine Zeile ohne „{{variety}}“ beschreibt die Kultur selbst.",
         "withVariety": "Eine Zeile mit „{{variety}}“ gehört zu dieser Kultur. Alles, was du leer lässt (z. B. „{{nutrient}}“ oder „{{cultivation}}“), übernimmt sie von der Kultur.",
-        "matching": "Eine Zeile mit gleichem Namen, gleicher Sorte und gleichem Lieferanten wie eine vorhandene Kultur aktualisiert diese erst nach „{{confirm}}“."
+        "matching": "Die Vorschau ordnet bestehende Kulturen nach Name und Sorte zu. Änderungen brauchen „{{confirm}}“."
       },
       "quantities": {
         "wholeSeeds": "Ist die Einheit „{{unit}}“, sind nur ganze Zahlen möglich.",
@@ -957,7 +957,7 @@
       "templateError": "Die Vorlage konnte nicht geladen werden.",
       "suppliers": {
         "tables": "Die Vorlage und Exporte enthalten „{{offers}}“ mit einer Zeile je Lieferant und Kultur sowie „{{packages}}“ mit einer Zeile je Packungsgröße.",
-        "keys": "Zeilen werden über Kultur, Sorte und Lieferant zugeordnet; Groß- und Kleinschreibung und zusätzliche Leerzeichen zählen nicht. Unbekannte, mehrdeutige oder doppelte Angaben stoppen den Import mit einem Hinweis auf die Zeile.",
+        "keys": "Groß- und Kleinschreibung und zusätzliche Leerzeichen zählen bei der Zuordnung nicht. Unbekannte, mehrdeutige oder doppelte Angaben werden an der betreffenden Zeile gemeldet.",
         "selection": "In einer Exportdatei hebt eine leere Zelle in „{{column}}“ die bisherige Auswahl auf.",
         "merge": "Vorhandene Lieferantendaten werden ergänzt, nicht ersetzt: Leere Zellen ändern nichts, und Lieferantendaten, die nur im Projekt stehen, bleiben erhalten."
       },
