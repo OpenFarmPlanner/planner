@@ -431,7 +431,7 @@ class GraphicCreationApiTest(ProjectApiTestCase):
         values = {'name': 'New parcel', 'location': self.location.pk, 'width_m': 2, 'length_m': 3}
         missing_position = self.client.post(url, values, format='json')
         self.assertEqual(missing_position.status_code, 409)
-        self.assertEqual(missing_position.data['code'], 'graphic_area_child_position_required')
+        self.assertEqual(missing_position.data['code'], 'graphic_area_move_layout_unmeasured')
         payload = {**values, 'location_boundary': {'x': 40, 'y': 30}}
         overlap = self.client.post(url, {**payload, 'layout': {'x': 76, 'y': 48}}, format='json')
         self.assertEqual(overlap.status_code, 409)

@@ -65,7 +65,7 @@ from farm.planning.crop_layout_writes import (
     commit_crop_layout,
     record_crop_layout_creation,
 )
-from farm.planning.direct_crop_layout import direct_layout_geometry_issue
+from farm.planning.direct_crop_layout import direct_layout_geometry_issue, pin_direct_layout_frame
 from farm.planning.graphic_group import GraphicGroupSerializer, commit_graphic_group
 from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
@@ -685,6 +685,11 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     def perform_create(self, serializer: PlantingPlanSerializer) -> None:
         data = serializer.validated_data
         serializer.check_layout_occupancy(self.request.active_project)
+        if data.get('direct_area') and data.get('layout'):
+            pin_direct_layout_frame(
+                self.request.active_project, data.get('parcel') or data['site'],
+                serializer.layout_scene, user_name=_current_actor_label(self.request),
+            )
         direct_parent = None if data.get('direct_area') else data.get('parcel') or data.get('site')
         parent = data.get('bed') if data.get('individual_bed') else direct_parent
         if parent is not None:
@@ -988,6 +993,11 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         if self.action in {'update', 'partial_update'}:
             self._require_checked_ordinary_layout(serializer)
         serializer.check_layout_occupancy(self.request.active_project)
+        if plan.direct_area and not plan.layout and data.get('layout'):
+            pin_direct_layout_frame(
+                self.request.active_project, plan.crop_layout_parent, serializer.layout_scene,
+                user_name=_current_actor_label(self.request),
+            )
         crop = data.get('crop')
         if plan.is_individual and crop is not None and crop.pk != plan.crop_id:
             lock_and_check_individual_crop(crop)

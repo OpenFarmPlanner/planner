@@ -933,6 +933,29 @@ def test_direct_crop_layout_persists_rows_and_checks_footprint_changes(parent_fi
     assert restored.status_code == 200, restored.content
     assert client.get(url).json()['layout'] == current['layout']
 
+    # Saving the planting pins the existing automatic placement. The ordinary
+    # duplicate/create calls can then choose a free position in the same frame.
+    if parent_field == 'site':
+        assert parcel.layout.x == 0
+        site.refresh_from_db()
+        assert (site.boundary_x, site.boundary_y) == (0, 0)
+        copied = client.post(f'/openfarmplanner/api/fields/{parcel.pk}/duplicate/', {
+            'name': 'Copied parcel', 'copy_beds': True,
+        }, format='json')
+        assert copied.status_code == 201, copied.content
+        field = Field.objects.get(pk=copied.json()['field']['id'])
+        assert field.layout.x / 18 >= x + layout['width_m']
+        assert field.layout.x / 18 + field.width_m <= site.width_m
+    else:
+        original_bed_position = bed.layout.x
+        created_bed = client.post('/openfarmplanner/api/beds/', {
+            'field': parcel.pk, 'name': 'New bed', 'width_m': 2, 'length_m': 4,
+        }, format='json')
+        assert created_bed.status_code == 201, created_bed.content
+        new_bed = Bed.objects.get(pk=created_bed.json()['id'])
+        assert new_bed.layout.x > original_bed_position
+        assert bed.layout.x == original_bed_position
+
 
 @pytest.mark.django_db
 def test_diagonal_row_conversion_preserves_plan_tasks_and_stem_ids():

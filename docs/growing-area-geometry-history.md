@@ -111,9 +111,11 @@ Moving or resizing a parcel or bed checks the resulting footprint against
 planting layouts placed directly in its parent. The same check applies when an
 edit is undone or redone. Changing a site boundary origin checks the new
 relative positions of its parcels.
-When a parent contains a placed planting layout in an affected season, new
-children need a measured position in Graphic so the same check can run during
-creation. A batch that would cover a planting layout is rolled back in full.
+Saving a direct planting fixes the existing child positions in its frame so
+the automatic packing cannot move them into the planting. When creating or
+copying a child, the server validates a supplied position or finds free space
+in the measured parent. A batch that would cover a planting layout is rolled
+back in full.
 
 ### Local removal dependency acceptance
 

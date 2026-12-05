@@ -1,7 +1,9 @@
 """Check parcel and location crop layouts against the current Graphic scene."""
 
-from farm.models import PlantingPlan
+from farm.models import BedLayout, FieldLayout, Location, PlantingPlan
 from farm.planning.individual_graphic import IndividualGraphicConflict, lock_graphic_scene
+from farm.services.bed_layouts import create_bed_layout, create_field_layout, save_location_boundary
+from farm.services.graphic_child_placement import WORLD_UNITS_PER_METER, area_units_per_meter
 from farm.services.plant_layouts import layout_bounds, layouts_intersect
 
 
@@ -45,3 +47,46 @@ def direct_layout_geometry_issue(
         ) for point in positions):
             return 'layout_crosses_child_area'
     return None
+
+
+def pin_direct_layout_frame(project, parent, supplied, *, user_name):
+    """Keep the verified exclusions and origin fixed when adding a direct layout."""
+    if supplied is None:
+        return
+    scene = lock_graphic_scene(project, supplied)
+    if isinstance(parent, Location):
+        _pin_site_frame(project, scene, supplied, user_name)
+    else:
+        _pin_parcel_frame(project, parent, scene, user_name)
+
+
+def _pin_site_frame(project, scene, supplied, user_name):
+    site = scene.site.entity
+    has_origin = site.boundary_x is not None and site.boundary_y is not None
+    origin = ({'x': site.boundary_x, 'y': site.boundary_y} if has_origin
+              else {'x': supplied['origin_x'], 'y': supplied['origin_y']})
+    saved = set(FieldLayout.objects.filter(project=project, location=site)
+                .values_list('field_id', flat=True))
+    for pk in scene.parcels.keys() - saved:
+        parcel = scene.parcels[pk]
+        create_field_layout(parcel.entity, {
+            'x': origin['x'] + parcel.footprint.x * WORLD_UNITS_PER_METER,
+            'y': origin['y'] + parcel.footprint.y * WORLD_UNITS_PER_METER,
+        }, user_name=user_name)
+    if not has_origin:
+        save_location_boundary(site, origin, user_name=user_name)
+
+
+def _pin_parcel_frame(project, parent, scene, user_name):
+    parcel = scene.parcels[parent.pk]
+    footprint = parcel.footprint
+    sx, sy = area_units_per_meter('bed', (footprint.width, footprint.height))
+    beds = scene.beds_by_field.get(parent.pk, [])
+    saved = set(BedLayout.objects.filter(project=project, bed__field=parent)
+                .values_list('bed_id', flat=True))
+    for bed in beds:
+        if bed.entity.pk not in saved:
+            create_bed_layout(bed.entity, {
+                'x': (bed.footprint.x - footprint.x) * sx,
+                'y': (bed.footprint.y - footprint.y) * sy,
+            }, user_name=user_name)

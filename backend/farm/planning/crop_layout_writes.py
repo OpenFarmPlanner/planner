@@ -32,7 +32,7 @@ from farm.models import (
     Season,
     Task,
 )
-from farm.planning.direct_crop_layout import direct_layout_geometry_issue
+from farm.planning.direct_crop_layout import direct_layout_geometry_issue, pin_direct_layout_frame
 from farm.services.bed_capacity import (
     SuccessionRule,
     crop_layout_capacity_issue,
@@ -120,6 +120,11 @@ def commit_crop_layout(
     view, before: PlantingPlan, proposed: PlantingPlan, fields: dict, *, allow_redo: bool = False,
     graphic_scene: dict | None = None, conversion: bool = False,
 ) -> int:
+    if proposed.direct_area and proposed.layout and not before.layout:
+        pin_direct_layout_frame(
+            view.request.active_project, proposed.crop_layout_parent, graphic_scene,
+            user_name=_current_actor_label(view.request),
+        )
     previous = _serialize_instance(before)
     position_before = (
         current_position_revision(before, snapshot=previous) if _position_only(before, proposed)

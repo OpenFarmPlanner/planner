@@ -1,12 +1,12 @@
 """Keep schematic child footprints clear of direct planting patterns."""
 
-from math import floor, isfinite
+from math import ceil, floor, isfinite
 
 from django.db.models import Q
 
 from farm.history.graphic_conflicts import GraphicMutationConflict
 from farm.models import Field, Location, PlantingPlan
-from farm.services.plant_layouts import layouts_intersect
+from farm.services.plant_layouts import layout_bounds, layouts_intersect
 
 WORLD_UNITS_PER_METER = 18
 
@@ -91,3 +91,52 @@ def check_site_boundary(location, boundary, crops):
         layout = getattr(parcel, 'layout', None)
         placement = {'x': layout.x, 'y': layout.y} if layout is not None else None
         check_child_area_position(location, parcel, placement, crops, boundary=boundary)
+
+
+def _free_position(width, length, parent_width, parent_length, occupied):
+    # At the first free row or column, an extent either starts at zero or
+    # follows the edge of an obstacle. Round the edges outward for float offsets.
+    def above(edge):
+        return ceil((edge + 1e-9) * 1_000_000) / 1_000_000
+
+    rows = sorted({0, *(above(bottom) for _, _, _, bottom in occupied if bottom >= 0)})
+    for y in rows:
+        if y + length > parent_length:
+            break
+        x = 0
+        for left, top, right, bottom in occupied:
+            if top >= y + length or bottom <= y or right <= x:
+                continue
+            if x + width <= left:
+                break
+            x = above(right)
+        if x + width <= parent_width:
+            return x, y
+    return None
+
+
+def automatic_child_position(parent, area, crops):
+    """Place an undrawn child in measured free space when plantings fix its frame."""
+    if not crops:
+        return None
+    parent_size, size = area_dimensions(parent), area_dimensions(area)
+    site = isinstance(parent, Location)
+    origin = (parent.boundary_x, parent.boundary_y) if site else (0, 0)
+    if not parent_size or not size or None in origin:
+        raise GraphicMutationConflict({'code': 'graphic_area_move_layout_unmeasured'})
+    sx, sy = area_units_per_meter('field' if site else 'bed', parent_size)
+    siblings = parent.fields if site else parent.beds
+    occupied = [tuple(map(float, layout_bounds(crop))) for crop in crops]
+    siblings = siblings.filter(project_id=parent.project_id).exclude(pk=area.pk)
+    for sibling in siblings.select_related('layout'):
+        layout = getattr(sibling, 'layout', None)
+        sibling_size = area_dimensions(sibling, across=getattr(layout, 'runs_across_parcel', False))
+        if layout is None or sibling_size is None:
+            raise GraphicMutationConflict({'code': 'graphic_area_child_position_required'})
+        x, y = (layout.x - origin[0]) / sx, (layout.y - origin[1]) / sy
+        occupied.append((x, y, x + sibling_size[0], y + sibling_size[1]))
+    position = _free_position(*size, *parent_size, sorted(occupied))
+    if position is None:
+        raise GraphicMutationConflict({'code': 'graphic_area_child_position_required'})
+    x, y = position
+    return {'x': origin[0] + x * sx, 'y': origin[1] + y * sy}

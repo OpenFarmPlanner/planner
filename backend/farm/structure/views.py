@@ -54,7 +54,11 @@ from farm.services.graphic_area_moves import (
     load_graphic_area_scene,
     move_graphic_areas,
 )
-from farm.services.graphic_child_placement import check_child_area_position, placed_direct_layouts
+from farm.services.graphic_child_placement import (
+    automatic_child_position,
+    check_child_area_position,
+    placed_direct_layouts,
+)
 from farm.services.growing_area_geometry import (
     batched_initial_versions,
     geometry_creation_season,
@@ -108,6 +112,17 @@ def _begin_area_position_edit(serializer, placement, parent_field):
     if graphic or geometry_keys.intersection(serializer.validated_data):
         lock_crop_layout_project(serializer.instance.project_id)
     return graphic
+
+
+def _place_new_child(parent, area, placement, crops, *, user_name, boundary=None):
+    if placement is None:
+        placement = automatic_child_position(parent, area, crops)
+    if placement is None:
+        return None
+    check_child_area_position(parent, area, placement, crops, boundary=boundary)
+    if isinstance(area, Bed):
+        return create_bed_layout(area, placement, user_name=user_name)
+    return create_field_layout(area, placement, user_name=user_name, boundary=boundary)
 
 
 class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
@@ -294,19 +309,12 @@ class FieldViewSet(
                 instance = serializer.save(project=project, location=parent)
         except IntegrityError as exc:
             raise DRFValidationError({'name': [FIELD_NAME_DUPLICATE_MESSAGE]}) from exc
-        check_child_area_position(
+        _place_new_child(
             parent, instance, placement, placed_direct_layouts(
                 parent, starts_on=season.start_date if season else None,
             ),
-            boundary=boundary,
+            user_name=_current_actor_label(self.request), boundary=boundary,
         )
-        if placement is not None:
-            # The request is atomic: the parcel and its placement are saved together,
-            # before the revision so its project version includes the placement.
-            create_field_layout(
-                instance, placement, boundary=boundary,
-                user_name=_current_actor_label(self.request),
-            )
         self.record_revision(instance, EntityRevision.ACTION_CREATED)
 
     @transaction.atomic
@@ -354,11 +362,6 @@ class FieldViewSet(
                 source.refresh_from_db(fields=['location'])
                 with creation_season(request) as season, batched_initial_versions():
                     parent = lock_placement_parent(source.location)
-                    check_child_area_position(
-                        parent, source, None, placed_direct_layouts(
-                            parent, starts_on=season.start_date if season else None,
-                        ),
-                    )
                     result = duplicate_field(
                         source,
                         name=data['name'],
@@ -366,6 +369,12 @@ class FieldViewSet(
                         search=data['replace_search'],
                         replacement=data['replace_with'],
                     )
+                _place_new_child(
+                    parent, result.field, None, placed_direct_layouts(
+                        parent, starts_on=season.start_date if season else None,
+                    ),
+                    user_name=_current_actor_label(request),
+                )
                 with internal_project_versions():
                     for bed in result.beds:
                         self.record_revision(bed, EntityRevision.ACTION_CREATED)
@@ -439,15 +448,12 @@ class BedViewSet(
                 instance = serializer.save(project=project, field=parent)
         except IntegrityError as exc:
             raise DRFValidationError({'name': [BED_NAME_DUPLICATE_MESSAGE]}) from exc
-        check_child_area_position(
+        _place_new_child(
             parent, instance, placement, placed_direct_layouts(
                 parent, starts_on=season.start_date if season else None,
             ),
+            user_name=_current_actor_label(self.request),
         )
-        if placement is not None:
-            # The request is atomic: the bed and its placement are saved together,
-            # before the revision so its project version includes the placement.
-            create_bed_layout(instance, placement, user_name=_current_actor_label(self.request))
         self.record_revision(instance, EntityRevision.ACTION_CREATED)
 
     @transaction.atomic
@@ -555,11 +561,9 @@ class BedViewSet(
                 irrigation=entry.get('irrigation'),
                 soil_type=entry.get('soil_type'),
             )
-            layout = None
-            placement = entry.get('layout')
-            check_child_area_position(field, bed, placement, direct_layouts)
-            if placement is not None:
-                layout = create_bed_layout(bed, placement, user_name=user_name)
+            layout = _place_new_child(
+                field, bed, entry.get('layout'), direct_layouts, user_name=user_name,
+            )
             created.append((bed, layout))
         return created
 
