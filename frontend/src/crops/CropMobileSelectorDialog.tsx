@@ -14,12 +14,12 @@ import type { TFunction } from 'i18next';
 
 import type { Crop } from '../api/api';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
-import { getCropDisplayName } from './cropDisplay';
+import { formatCropDisplayName, getCropDisplayName } from './cropDisplay';
 import { buildCropHierarchy, getFirstVarietyItem, type CropHierarchyItemKind } from './cropHierarchy';
 import { flattenTreeRows } from '../components/hierarchy/utils/treeRows';
 import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
 import { CropHierarchyExpandToggle } from './CropHierarchyExpandToggle';
-import { CropRowActionsMenu, type CropRowAction } from './CropRowActionsMenu';
+import { CropRowActionsMenu } from './CropRowActionsMenu';
 import {
   MOBILE_ROW_MIN_HEIGHT,
   MOBILE_TOUCH_TARGET_SIZE,
@@ -154,10 +154,6 @@ export function CropMobileSelectorDialog({
             };
             const expanded = expandedRows.has(node.id);
             const toggleRow = () => toggleExpand(node.id);
-            const actions: CropRowAction[] = isClickable ? [{ label: t('selectCrop'), run: selectRow }] : [];
-            if (hasChildren) {
-              actions.push({ label: t(expanded ? 'hierarchy.collapseCrop' : 'hierarchy.expandCrop'), run: toggleRow });
-            }
             return (
               <CropBulkSelectionRow key={`mobile-${node.id}`} selection={bulkSelection} crop={crop}>
                 <Box component={bulkSelecting ? 'div' : 'li'} sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
@@ -202,7 +198,12 @@ export function CropMobileSelectorDialog({
                         primary: { sx: { fontSize: '0.95rem', fontWeight: node.kind === 'species' ? 700 : 500 } },
                       }} />
                   </ListItemButton>
-                  {actions.length > 0 && <CropRowActionsMenu name={rowLabel} actions={actions} />}
+                  <CropRowActionsMenu
+                    name={node.kind === 'variety' && crop ? formatCropDisplayName(crop) : rowLabel}
+                    onSelect={isClickable ? selectRow : undefined}
+                    expanded={expanded}
+                    onToggle={hasChildren ? toggleRow : undefined}
+                  />
                 </Box>
               </CropBulkSelectionRow>
             );

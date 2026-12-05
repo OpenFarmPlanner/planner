@@ -3,19 +3,24 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { IconButton, Menu, MenuItem } from '@mui/material';
 import { useTranslation } from '../i18n';
 
-export interface CropRowAction {
-  label: string;
-  run: () => void;
-}
-
-export function CropRowActionsMenu({ name, actions }: {
+export function CropRowActionsMenu({ name, onSelect, expanded, onToggle, libraryLabel, onLibraryAction }: {
   name: string;
-  actions: CropRowAction[];
+  onSelect?: () => void;
+  expanded?: boolean;
+  onToggle?: () => void;
+  libraryLabel?: string;
+  onLibraryAction?: () => void;
 }) {
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'crops']);
   const triggerId = useId();
   const menuId = useId();
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+
+  const run = (action: () => void) => {
+    setAnchor(null);
+    action();
+  };
+  if (!onSelect && !onToggle && !onLibraryAction) return null;
 
   return (
     <>
@@ -33,22 +38,24 @@ export function CropRowActionsMenu({ name, actions }: {
       >
         <MoreVertIcon fontSize="small" />
       </IconButton>
-      <Menu
-        anchorEl={anchor}
-        open={Boolean(anchor)}
-        onClose={() => setAnchor(null)}
-        onKeyDown={(event) => event.stopPropagation()}
-        slotProps={{ list: { id: menuId, 'aria-labelledby': triggerId } }}
-      >
-        {actions.map((action) => (
-          <MenuItem key={action.label} onClick={() => {
-            setAnchor(null);
-            action.run();
-          }}>
-            {action.label}
-          </MenuItem>
-        ))}
-      </Menu>
+      {anchor && (
+        <Menu
+          anchorEl={anchor}
+          open
+          variant="menu"
+          onClose={() => setAnchor(null)}
+          onKeyDown={(event) => event.stopPropagation()}
+          slotProps={{ list: { id: menuId, 'aria-labelledby': triggerId } }}
+        >
+          {onSelect && <MenuItem onClick={() => run(onSelect)}>{t('crops:selectCrop')}</MenuItem>}
+          {onToggle && (
+            <MenuItem onClick={() => run(onToggle)}>
+              {t(expanded ? 'crops:hierarchy.collapseCrop' : 'crops:hierarchy.expandCrop')}
+            </MenuItem>
+          )}
+          {onLibraryAction && <MenuItem onClick={() => run(onLibraryAction)}>{libraryLabel}</MenuItem>}
+        </Menu>
+      )}
     </>
   );
 }

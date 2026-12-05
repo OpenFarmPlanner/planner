@@ -192,7 +192,7 @@ async function pressUntil(
   throw new Error(`${key} did not reach the expected control within ${maxPresses} presses`);
 }
 
-async function createCrop(page: Page, name: string): Promise<void> {
+async function createCrop(page: Page, name: string, variety?: string): Promise<void> {
   const projectId = await page.evaluate(() => window.localStorage.getItem('activeProjectId'));
   const csrfToken = await page.evaluate(() =>
     document.cookie.split('; ').find((row) => row.startsWith('csrftoken='))?.split('=')[1] ?? '');
@@ -200,6 +200,7 @@ async function createCrop(page: Page, name: string): Promise<void> {
     headers: { 'X-CSRFToken': csrfToken, 'Content-Type': 'application/json', 'X-Project-Id': String(projectId) },
     data: {
       name,
+      variety,
       cultivation_type: 'direct_sowing',
       cultivation_types: ['direct_sowing'],
       project: Number(projectId),
@@ -340,6 +341,69 @@ test.describe('keyboard traversal across layout regions', () => {
 
     const backInList = await pressUntil(page, 'Shift+Tab', (focus) => focus?.role === 'option', 6);
     expect(backInList).toMatchObject({ label: expect.stringContaining('Tabrettich'), visibleRing: true });
+    expect(errors).toEqual([]);
+  });
+
+  test('Kulturen row actions use one keyboard menu on desktop and phone', async ({ page, request }, testInfo) => {
+    const errors = trackConsoleErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithFreshProject(page, request, `crop-row-actions-${testInfo.workerIndex}`);
+    await createCrop(page, 'Menümangold');
+    await createCrop(page, 'Menümangold', 'Rubin');
+    await createCrop(page, 'Menürettich');
+    await page.goto('/app/crops');
+
+    const actionsName = 'Weitere Aktionen — Menümangold';
+    const menu = page.getByRole('menu', { name: actionsName, exact: true });
+    const list = page.getByRole('listbox', { name: 'Kulturen' });
+    const row = list.getByRole('option', { name: 'Menümangold', exact: true });
+    const trigger = list.getByRole('button', { name: actionsName, exact: true });
+    const pointerActions = row.locator('button');
+    await expect(pointerActions).toHaveCount(2);
+    expect(await pointerActions.evaluateAll(buttons => buttons.map(button => button.getAttribute('tabindex'))))
+      .toEqual(['-1', '-1']);
+    await expect(list.getByRole('columnheader', { name: 'Aktionen', exact: true })).toHaveCount(0);
+
+    await row.focus();
+    await page.keyboard.press('Tab');
+    await expect(trigger).toBeFocused();
+    await expect.poll(() => readFocus(page)).toMatchObject({ visibleRing: true });
+
+    const expanded = await row.getAttribute('aria-expanded') === 'true';
+    const toggleLabel = expanded ? 'Kultur zuklappen' : 'Kultur aufklappen';
+    await page.keyboard.press('Enter');
+    await expect(menu.getByRole('menuitem')).toHaveText(['Kultur auswählen', toggleLabel, 'In Bibliothek teilen']);
+    await expect(menu.getByRole('menuitem', { name: 'Kultur auswählen', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.getByRole('menuitem', { name: toggleLabel, exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.getByRole('menuitem', { name: 'In Bibliothek teilen', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await page.keyboard.press('Space');
+    await expect(menu.getByRole('menuitem', { name: 'Kultur auswählen', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.getByRole('menuitem', { name: toggleLabel, exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(row).toHaveAttribute('aria-expanded', String(!expanded));
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect.poll(() => readFocus(page)).toMatchObject({ inListbox: true, visibleRing: true });
+    await page.keyboard.press('F6');
+    await expectFocusIn(page, 'sidebar');
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.getByRole('button', { name: 'Kultur auswählen', exact: true }).click();
+    const picker = page.getByRole('dialog', { name: 'Kultur auswählen', exact: true });
+    const phoneTrigger = picker.getByRole('button', { name: actionsName, exact: true });
+    await phoneTrigger.click();
+    await expect(menu.getByRole('menuitem')).toHaveText(['Kultur auswählen', /Kultur (auf|zu)klappen/]);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(phoneTrigger).toBeFocused();
+    await expect(picker).toBeVisible();
     expect(errors).toEqual([]);
   });
 });
