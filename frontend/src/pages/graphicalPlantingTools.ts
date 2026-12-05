@@ -72,14 +72,22 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
   const countLimit = individualPositionLimit(draft.count);
   const regularLayout = !draft.planId;
   const spacing = plantSpacing && rowSpacing ? { in_row_m: plantSpacing, row_m: rowSpacing } : null;
+  const layoutMargins = (size: Rect, along = settings.along) => {
+    const margins = defaultEdgeMargins({ plantSpacing, rowSpacing }, along, Number(draft.canopy), size, 1000);
+    const [acrossWidth, acrossLength] = along === 'width' ? [plantSpacing, rowSpacing] : [rowSpacing, plantSpacing];
+    return {
+      margin_width_m: settings.marginWidth ?? (margins.marginWidth !== (acrossWidth ?? 0) / 2 ? margins.marginWidth : undefined),
+      margin_length_m: settings.marginLength ?? (margins.marginLength !== (acrossLength ?? 0) / 2 ? margins.marginLength : undefined),
+    };
+  };
   const areaLayout = (rect: Rect): PlantLayout => {
-    const margins = marginsFor(rect);
+    const along = settings.along === 'width' || rect.width > rect.height ? 'width' : 'length';
     return {
       kind: spacing ? 'rows' : 'area', x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
       procedural: true,
       ...(spacing && {
-        direction: settings.along === 'width' ? 'across_width' : 'along_length',
-        margin_width_m: margins.marginWidth ?? undefined, margin_length_m: margins.marginLength ?? undefined,
+        direction: along === 'width' ? 'across_width' : 'along_length',
+        ...layoutMargins(rect, along),
       }),
     };
   };
@@ -88,14 +96,15 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
     const length = roundMeters(Math.hypot(dx, dy));
     if (!length || !spacing) return undefined;
     const angle = roundMeters(Math.atan2(dx, dy) * 180 / Math.PI);
-    const width = Math.ceil(100 * Math.max(spacing.row_m, 2 * (marginWidth ?? 0)) - 1e-8) / 100;
+    const clearance = settings.marginWidth ?? Math.max(spacing.row_m / 2, Number(draft.canopy ?? 0) / 2);
+    const width = Math.ceil(100 * Math.max(spacing.row_m, 2 * clearance) - 1e-8) / 100;
     const box = rowFootprint({ x: 0, y: 0, width, height: length }, angle).bounds;
     return {
       kind: 'rows', procedural: true, angle_deg: angle, direction: 'along_length',
       x_m: roundMeters((start.x_m + end.x_m - box.width) / 2),
       y_m: roundMeters((start.y_m + end.y_m - box.height) / 2),
       width_m: width, length_m: length,
-      margin_width_m: marginWidth ?? undefined, margin_length_m: marginLength ?? undefined,
+      ...layoutMargins({ x: 0, y: 0, width, height: length }, 'length'),
     };
   };
 
@@ -177,12 +186,15 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
       },
       layout, name, bed: { widthM: geometry.bounds.width, lengthM: geometry.bounds.height },
       spacing, recommendedSpacing: recommended,
+      suggestDirection: layout.kind === 'rows' && layout.angle_deg === undefined && settings.along === 'length',
     };
   };
 
   return {
     frame, geometry, plantSpacing, rowSpacing, marginWidth, marginLength, regularLayout, segment, resolve, areas,
     fillArea, areaLayout, layoutCreation,
+    layoutInputProblem: settings.marginWidth === null || settings.marginLength === null ? 'margin'
+      : settings.plantSpacing === null || settings.rowSpacing === null ? 'spacing' : null,
     /** The whole usable space of the target, as an area. */
     targetRect: geometry?.bounds ?? null,
   };

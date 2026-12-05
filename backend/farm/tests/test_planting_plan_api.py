@@ -904,6 +904,21 @@ def test_direct_crop_layout_persists_rows_and_checks_footprint_changes(parent_fi
     undone = client.post(f"/openfarmplanner/api/history/batch/{move.json()['batch_id']}/revert/")
     assert undone.status_code == 200, undone.content
     assert float(client.get(url).json()['layout']['x_m']) == x
+    current = client.get(url).json()
+    removal = {'layout': None, 'expected_updated_at': current['updated_at'], 'graphic_scene': scene}
+    stale_scene = {**scene, 'footprints': [{**scene['footprints'][0], 'width': 11}, scene['footprints'][1]]}
+    rejected = client.post(f'{url}layout-placement/', {**removal, 'graphic_scene': stale_scene}, format='json')
+    assert rejected.status_code == 409 and rejected.json()['code'] == 'layout_scene_changed'
+    assert client.get(url).json()['layout'] == current['layout']
+    preview = client.post(f'{url}layout-placement/', removal, format='json')
+    assert preview.status_code == 200, preview.content
+    removed = client.post(f'{url}layout-placement/', {
+        **removal, 'confirmed_allocation': preview.json()['after'],
+    }, format='json')
+    assert removed.status_code == 200 and removed.json()['layout'] is None, removed.content
+    restored = client.post(f"/openfarmplanner/api/history/batch/{removed.json()['undo_batch_id']}/revert/")
+    assert restored.status_code == 200, restored.content
+    assert client.get(url).json()['layout'] == current['layout']
 
 
 @pytest.mark.django_db
@@ -991,6 +1006,30 @@ def test_new_procedural_layout_undo_and_redo_preserve_plan_identity():
     restored = client.get(f'{root}{plan_id}/').json()
     assert restored['layout'] == data['layout'] and restored['plants_count'] == data['plants_count']
     assert Task.objects.filter(planting_plan_id=plan_id).count() == original_tasks
+
+
+@pytest.mark.django_db
+def test_reflected_row_rechecks_overlap_even_with_the_same_bounding_box():
+    client, project, crop, bed = _inheritance_fixture('layout-reflected-row')
+    today = timezone.localdate()
+    season = Season.objects.create(project=project, start_date=today, end_date=today + timedelta(days=180))
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '3', '5')
+    root = '/openfarmplanner/api/planting-plans/'
+    payload = {'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat()}
+    row = {'kind': 'rows', 'angle_deg': 45, 'x_m': 0, 'y_m': 0, 'width_m': .25, 'length_m': 2}
+    created = client.post(root, {**payload, 'layout': row}, format='json')
+    assert created.status_code == 201, created.content
+    blocker = client.post(root, {
+        **payload, 'layout': {'kind': 'area', 'x_m': 1.13, 'y_m': .32, 'width_m': .15, 'length_m': .23},
+    }, format='json')
+    assert blocker.status_code == 201, blocker.content
+    current = created.json()
+    reflected = client.post(f"{root}{current['id']}/layout-placement/", {
+        'layout': {**row, 'angle_deg': -45}, 'expected_updated_at': current['updated_at'],
+    }, format='json')
+    assert reflected.status_code == 400
+    assert reflected.json()['code'] == 'layout_overlapping_footprint'
 
 
 @pytest.mark.django_db

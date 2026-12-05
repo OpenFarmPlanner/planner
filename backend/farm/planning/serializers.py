@@ -84,7 +84,7 @@ from farm.services.plant_layouts import (
     LAYOUT_ROWS,
     ROW_DIRECTIONS,
     generate_rows,
-    layout_bounds,
+    layout_footprint,
     layout_inside,
 )
 from farm.services.seasonal_harvest import (
@@ -159,7 +159,7 @@ def _planned_bed_allocation_changed(before: PlantingPlan | None, after: Planting
     ):
         return True
     return bool(after.layout) and (
-        not before.layout or layout_bounds(before.layout) != layout_bounds(after.layout)
+        not before.layout or layout_footprint(before.layout) != layout_footprint(after.layout)
     )
 
 

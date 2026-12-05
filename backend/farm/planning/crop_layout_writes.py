@@ -31,7 +31,7 @@ from farm.services.plant_count import (
     effective_in_row_spacing_m,
     effective_row_spacing_m,
 )
-from farm.services.plant_layouts import layout_bounds, layout_inside
+from farm.services.plant_layouts import layout_footprint, layout_inside
 from farm.services.tasks import generate_plan_tasks
 
 from .crop_layout_consequences import assess_crop_layout, layout_allocation_snapshot
@@ -54,7 +54,9 @@ def conversion_geometry_valid(layout_plan, individual_plan, graphic_scene):
     parent = layout_plan.crop_layout_parent
     if not parent:
         return False
-    if layout_plan.direct_area and direct_layout_geometry_issue(layout_plan, graphic_scene):
+    if layout_plan.direct_area and direct_layout_geometry_issue(
+        layout_plan, graphic_scene, positions=individual_plan.individual_positions,
+    ):
         return False
     parent = lock_placement_parent(parent)
     if not parent.width_m or not parent.length_m or not layout_inside(
@@ -158,7 +160,7 @@ def _restore_layout_values(project, plan, before, basis, graphic_scene=None):
     if _allocation_basis(restored) != basis:
         raise CropLayoutUndoConflict()
     footprint_changed = restored.layout and (
-        not plan.layout or layout_bounds(restored.layout) != layout_bounds(plan.layout)
+        not plan.layout or layout_footprint(restored.layout) != layout_footprint(plan.layout)
     )
     if footprint_changed:
         rule = SuccessionRule.for_project(project)

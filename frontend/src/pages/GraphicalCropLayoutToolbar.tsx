@@ -89,7 +89,6 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const [spacingAnchor, setSpacingAnchor] = useState<HTMLButtonElement | null>(null);
   const { values } = edit;
   const isSingleRow = edit.plan.layout?.angle_deg !== undefined;
-  const hasSeparateMargins = edit.plan.layout?.margin_width_m !== undefined || edit.plan.layout?.margin_length_m !== undefined;
   const complete = Object.values(values).every(value => value !== null);
   const placing = edit.placingExisting || Boolean(edit.creation);
   const disclosure = useRef<HTMLButtonElement>(null);
@@ -161,7 +160,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
               sx: { p: 1.5, maxWidth: 'calc(100vw - 32px)' } } }}>
             <GraphicalRowSpacingFields values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
               disabled={inputsDisabled} onChange={(field, value) => onChange({ ...values, [field]: value })}
-              margin={hasSeparateMargins ? undefined : { value: values.marginM, onChange: marginM => onChange({ ...values, marginM }) }} />
+              margin={{ value: values.marginM, onChange: marginM => onChange({ ...values, marginM }) }} />
           </Popover>
         </>}
         {area !== null && <Typography variant="body2">

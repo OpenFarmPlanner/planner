@@ -46,8 +46,8 @@ export function generateRows({ widthM, lengthM, direction, inRowSpacingM, rowSpa
   const [along, across] = alongLength ? [lengthM, widthM] : [widthM, lengthM];
   const alongMargin = alongLength ? marginLengthM : marginWidthM;
   const acrossMargin = alongLength ? marginWidthM : marginLengthM;
-  const plantsPerRow = fitting(along, inRowSpacingM, alongMargin ?? marginM ?? inRowSpacingM / 2);
-  const fittedRows = fitRowCount(across, rowSpacingM, acrossMargin ?? marginM);
+  const plantsPerRow = fitting(along, inRowSpacingM, marginM ?? alongMargin ?? inRowSpacingM / 2);
+  const fittedRows = fitRowCount(across, rowSpacingM, marginM ?? acrossMargin ?? null);
   const rowCount = singleRow ? Math.min(fittedRows, 1) : fittedRows;
   if (!plantsPerRow || !rowCount) return { rowCount: 0, plantsPerRow: 0, rowLengthM: 0 };
   return { rowCount, plantsPerRow, rowLengthM: plantsPerRow * inRowSpacingM };

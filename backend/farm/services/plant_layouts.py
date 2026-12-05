@@ -73,8 +73,10 @@ def generate_rows(
     along_margin, across_margin = (
         (margin_length_m, margin_width_m) if along_length else (margin_width_m, margin_length_m)
     )
-    along_margin = along_margin if along_margin is not None else (in_row_spacing_m / 2 if margin_m is None else margin_m)
-    across_margin = across_margin if across_margin is not None else (row_spacing_m / 2 if margin_m is None else margin_m)
+    if margin_m is not None:
+        along_margin = across_margin = margin_m
+    along_margin = in_row_spacing_m / 2 if along_margin is None else along_margin
+    across_margin = row_spacing_m / 2 if across_margin is None else across_margin
     per_row = _fitting(along, in_row_spacing_m, along_margin)
     rows = _fitting(across, row_spacing_m, across_margin)
     if single_row:
@@ -102,6 +104,11 @@ def layout_inside(layout: dict, width_m: object, length_m: object) -> bool:
     length = Decimal(str(length_m)) + LAYOUT_TOLERANCE_M
     _, _, right, bottom = layout_bounds(layout)
     return right <= width and bottom <= length
+
+
+def layout_footprint(layout: dict) -> tuple[Decimal, ...]:
+    """Include the strip's orientation when comparing equal bounding boxes."""
+    return (*layout_bounds(layout), Decimal(str(layout.get('angle_deg') or 0)))
 
 
 def layouts_intersect(a: dict, b: dict) -> bool:

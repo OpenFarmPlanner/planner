@@ -4574,6 +4574,10 @@ export default function GraphicalFields({
               toolProblem({ problem: 'saveSingles', maxAdditional: 0, freeSlots: 0n }, 0);
               return;
             }
+            if (plantingTools.layoutInputProblem) {
+              toolProblem({ problem: plantingTools.layoutInputProblem, maxAdditional: 0, freeSlots: 0n }, 0);
+              return;
+            }
             const parent = stemDraft.parent;
             const rect = layoutRect(layout);
             const angle = layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);

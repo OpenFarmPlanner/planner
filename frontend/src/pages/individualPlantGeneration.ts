@@ -179,15 +179,16 @@ function centimetres(value: number | null): number | null {
 export function defaultEdgeMargins(
   { plantSpacing, rowSpacing }: Pick<RegularPlantInputs, 'plantSpacing' | 'rowSpacing'>,
   along: RegularPlantInputs['along'], canopy: number | null | undefined, size?: RectSize | null,
+  unitsPerMetre = CM,
 ): { marginWidth: number; marginLength: number } {
   const radius = Number.isFinite(canopy) && Number(canopy) > 0 ? Number(canopy) / 2 : 0;
   const clearance = (step: number | null, extent: number | undefined) => {
     const half = step !== null && Number.isFinite(step) && step > 0 ? step / 2 : 0;
-    const margin = Math.max(0, Math.ceil(Math.max(half, radius) * CM - TOLERANCE)) / CM;
+    const margin = Math.max(0, Math.ceil(Math.max(half, radius) * unitsPerMetre - TOLERANCE)) / unitsPerMetre;
     if (extent === undefined || !(extent > 0) || extent >= 2 * margin - TOLERANCE || extent < 2 * radius - TOLERANCE) {
       return margin;
     }
-    return Math.floor(extent / 2 * CM + TOLERANCE) / CM;
+    return Math.floor(extent / 2 * unitsPerMetre + TOLERANCE) / unitsPerMetre;
   };
   const [acrossWidth, acrossLength] = along === 'width' ? [plantSpacing, rowSpacing] : [rowSpacing, plantSpacing];
   return {

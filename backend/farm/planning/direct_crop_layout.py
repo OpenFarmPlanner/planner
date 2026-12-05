@@ -5,7 +5,9 @@ from farm.planning.individual_graphic import IndividualGraphicConflict, lock_gra
 from farm.services.plant_layouts import layout_bounds, layouts_intersect
 
 
-def direct_layout_geometry_issue(plan: PlantingPlan, supplied: dict | None) -> str | None:
+def direct_layout_geometry_issue(
+    plan: PlantingPlan, supplied: dict | None, *, positions: list[dict] | None = None,
+) -> str | None:
     if supplied is None:
         return 'layout_scene_required'
     location = plan.growing_area_location
@@ -31,11 +33,15 @@ def direct_layout_geometry_issue(plan: PlantingPlan, supplied: dict | None) -> s
         *(area for key, area in scene.parcels.items() if key != plan.parcel_id),
         *scene.beds_by_field.get(plan.parcel_id, ()),
     ]
+    translated = {**plan.layout, 'x_m': left, 'y_m': top}
     for child in excluded:
         box = child.footprint
-        translated = {**plan.layout, 'x_m': left, 'y_m': top}
         if layouts_intersect(translated, {
             'x_m': box.x, 'y_m': box.y, 'width_m': box.width, 'length_m': box.height,
         }):
+            return 'layout_crosses_child_area'
+        if positions and any(box.contains(
+            target.footprint.x + point['x_m'], target.footprint.y + point['y_m'],
+        ) for point in positions):
             return 'layout_crosses_child_area'
     return None
