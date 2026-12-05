@@ -1,8 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import { areaFromCorners, areaPlants, clampToBounds, createTargetFrame, insetRect, rowPoints, worldRectOf } from '../pages/individualPlantTools';
+import { schematicDirectionOfAngle, snapSchematicRow, turnSchematicRow } from '../pages/schematicRowDirection';
 
 const spacing = { plantSpacing: 0.5, rowSpacing: 1, marginWidth: 0, marginLength: 0, along: 'length' as const };
 const wholeBed = { bounds: { x: 0, y: 0, width: 2, height: 4 }, excluded: [] };
+
+describe('schematic row directions', () => {
+  it.each([[1, 1], [1, -1], [-1, 1], [-1, -1]])('uses the dominant local axis for signs %i and %i', (x, y) => {
+    const start = { x_m: 5, y_m: 5 };
+    expect(snapSchematicRow(start, { x_m: 5 + 3 * x, y_m: 5 + 2 * y }, 'along_length')).toEqual({
+      direction: 'across_width', end: { x_m: 5 + 3 * x, y_m: 5 },
+    });
+    expect(snapSchematicRow(start, { x_m: 5 + x, y_m: 5 + 2 * y }, 'across_width')).toEqual({
+      direction: 'along_length', end: { x_m: 5, y_m: 5 + 2 * y },
+    });
+  });
+
+  it('breaks a tie using the target preference and keeps a reversed axis', () => {
+    const start = { x_m: 5, y_m: 5 };
+    const end = { x_m: 3, y_m: 7 };
+    expect(snapSchematicRow(start, end, 'along_length').end).toEqual({ x_m: 5, y_m: 7 });
+    expect(snapSchematicRow(start, end, 'across_width').end).toEqual({ x_m: 3, y_m: 5 });
+    expect(schematicDirectionOfAngle(180)).toBe('along_length');
+    expect(schematicDirectionOfAngle(-90)).toBe('across_width');
+    expect(schematicDirectionOfAngle(30)).toBeNull();
+  });
+
+  it('keeps the midpoint on an explicit direction change or fits the row at the target edge', () => {
+    const target = { widthM: 10, lengthM: 10 };
+    expect(turnSchematicRow({ x: 3, y: 2, width: 1, height: 4 }, 0, 90, target))
+      .toEqual({ xM: 1.5, yM: 3.5 });
+    expect(turnSchematicRow({ x: 9, y: 2, width: 1, height: 4 }, 0, 90, target))
+      .toEqual({ xM: 6, yM: 3.5 });
+  });
+});
 
 describe('row tool (#2117)', () => {
   it('places plants from the start every spacing and never past the end', () => {

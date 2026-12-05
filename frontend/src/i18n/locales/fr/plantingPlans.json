@@ -709,6 +709,7 @@
   "placement": {
     "rows": "Rangs",
     "direction": {
+      "existingAngle": "Angle existant",
       "label": "Sens des rangs",
       "alongLength": "En longueur",
       "acrossWidth": "En largeur"

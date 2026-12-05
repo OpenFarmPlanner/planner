@@ -709,6 +709,7 @@
   "placement": {
     "rows": "File",
     "direction": {
+      "existingAngle": "Angolo esistente",
       "label": "Direzione delle file",
       "alongLength": "Nel senso della lunghezza",
       "acrossWidth": "Nel senso della larghezza"

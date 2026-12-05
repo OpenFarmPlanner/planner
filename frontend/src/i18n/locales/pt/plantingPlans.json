@@ -709,6 +709,7 @@
   "placement": {
     "rows": "Linhas",
     "direction": {
+      "existingAngle": "Ângulo existente",
       "label": "Direção das linhas",
       "alongLength": "Ao comprido",
       "acrossWidth": "Ao largo"

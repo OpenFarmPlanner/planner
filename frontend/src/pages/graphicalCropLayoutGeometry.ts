@@ -6,6 +6,7 @@ export interface CropLayoutDraft {
   planId: number;
   rect: LayoutRect | null;
   direction?: RowDirection;
+  angleDeg?: number;
   spacing?: PlantingPlan['layout_spacing'];
   marginM?: number | null;
 }
@@ -15,7 +16,8 @@ export function displayedCropLayout(layout: NonNullable<PlantingPlan['layout']>,
   moving?: MoveSelectionItem, delta?: Pick<MoveSelection<'layout'>, 'dx' | 'dy'> | null,
 ): NonNullable<PlantingPlan['layout']> {
   const edited = draft?.rect ? {
-    ...layout, direction: draft.direction, margin_m: draft.marginM ?? null,
+    ...layout, direction: draft.direction, angle_deg: draft.angleDeg ?? layout.angle_deg,
+    margin_m: draft.marginM ?? null,
     x_m: draft.rect.x, y_m: draft.rect.y, width_m: draft.rect.width, length_m: draft.rect.height,
   } : layout;
   return moving && delta && (delta.dx || delta.dy) ? {

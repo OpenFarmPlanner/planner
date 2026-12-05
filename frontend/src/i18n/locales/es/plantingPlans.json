@@ -709,6 +709,7 @@
   "placement": {
     "rows": "Hileras",
     "direction": {
+      "existingAngle": "Ángulo existente",
       "label": "Dirección de las filas",
       "alongLength": "A lo largo",
       "acrossWidth": "A lo ancho"

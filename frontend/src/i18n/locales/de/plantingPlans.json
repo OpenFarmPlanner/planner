@@ -692,6 +692,7 @@
   "placement": {
     "rows": "Reihen",
     "direction": {
+      "existingAngle": "Bisheriger Winkel",
       "label": "Reihenrichtung",
       "alongLength": "Längs",
       "acrossWidth": "Quer"

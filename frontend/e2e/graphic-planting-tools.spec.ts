@@ -46,7 +46,9 @@ async function setUp(page: Page, request: APIRequestContext, scenario: string) {
   const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
     field: garden.id, name: 'Salatbeet', width_m: 1.2, length_m: 6,
   });
-  await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: '2026-01-01', end_date: '2026-12-31',
+  });
   const lettuce = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Kopfsalat', life_cycle: 'annual', growth_duration_days: 60, cultivation_types: ['pre_cultivation'],
     distance_within_row_cm: 50, row_spacing_cm: 50,
@@ -58,7 +60,7 @@ async function setUp(page: Page, request: APIRequestContext, scenario: string) {
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await expect(page.locator(`[data-graphical-object-target="field:${meadow.id}"]`)).toBeAttached();
-  return { location, meadow, garden, bed, lettuce, currant };
+  return { location, meadow, garden, bed, season, lettuce, currant };
 }
 
 const plansOf = async (page: Page, crop: number) => (await apiRequest<{ results: PlantingPlan[] }>(
@@ -111,7 +113,7 @@ async function saveNewLayout(page: Page) {
   return await response.json() as PlantingPlan;
 }
 
-test('creates a diagonal row on a parcel and edits its length after reloading', async ({ page, request }) => {
+test('snaps a diagonal gesture on a parcel and lets the row turn and extend after reloading', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { meadow, lettuce } = await setUp(page, request, 'planting-tools-parcel');
   await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
@@ -122,11 +124,19 @@ test('creates a diagonal row on a parcel and edits its length after reloading', 
   await placementTool(panel, 'Reihe').click();
   await expect(panel.getByRole('textbox', { name: 'Pflanzabstand in der Reihe (m)' })).toHaveValue('0,50');
   const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
-  await drag(page, at(parcel, 0.2, 0.25), at(parcel, 0.55, 0.5));
+  const first = at(parcel, 0.2, 0.25);
+  const last = at(parcel, 0.55, 0.5);
+  await page.mouse.move(first.x, first.y);
+  await page.mouse.down();
+  await page.mouse.move(last.x, last.y, { steps: 6 });
+  const preview = await screenRect(page, 'planting-tool-row');
+  expect(Math.min(preview.width, preview.height)).toBeLessThan(0.5);
+  expect(Math.max(preview.width, preview.height)).toBeGreaterThan(30);
+  await page.mouse.up();
   await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('Pflanzen');
   const row = await saveNewLayout(page);
   expect(row).toMatchObject({ parcel: meadow.id, bed: null, placement_mode: 'area', row_count: 1, individual_positions: [] });
-  expect(Math.abs(Number(row.layout!.angle_deg))).toBeGreaterThan(1);
+  expect([0, 90]).toContain(Number(row.layout!.angle_deg));
   expect(Number(row.layout!.length_m)).toBeGreaterThan(3);
   expect(await plansOf(page, lettuce.id)).toHaveLength(1);
 
@@ -136,13 +146,16 @@ test('creates a diagonal row on a parcel and edits its length after reloading', 
   await page.mouse.click(region.x + region.width / 2, region.y + region.height / 2);
   await screenRect(page, `graphical-layout-selection-${row.id}`);
   await page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true }).click();
+  const alternateAngle = Number(row.layout!.angle_deg) === 0 ? 90 : 0;
+  await layoutToolbar(page).getByLabel('Reihenrichtung').selectOption(alternateAngle === 0 ? 'along_length' : 'across_width');
   const length = layoutToolbar(page).getByRole('textbox', { name: 'Länge (m)' });
   await length.fill('6');
   await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBe(12);
   const [extended] = await plansOf(page, lettuce.id);
-  expect(extended.layout).toMatchObject({ angle_deg: row.layout!.angle_deg, width_m: row.layout!.width_m });
+  expect(Number(extended.layout!.angle_deg)).toBe(alternateAngle);
+  expect(extended.layout!.width_m).toBe(row.layout!.width_m);
   expect(extended.individual_positions).toEqual([]);
   await page.reload();
   const reloaded = at(await screenRect(page, `crop-layout-region-${row.id}`), 0.5, 0.5);
@@ -159,6 +172,43 @@ test('creates a diagonal row on a parcel and edits its length after reloading', 
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBe(12);
   await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBeGreaterThan(12);
+});
+
+test('keeps an existing diagonal row until a direction is explicitly chosen', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { location, meadow, garden, bed, season, lettuce } = await setUp(page, request, 'planting-tools-legacy-angle');
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 },
+    field_layouts: [{ field: meadow.id, x: 0, y: 0 }, { field: garden.id, x: 252, y: 0 }],
+    bed_layouts: [{ bed: bed.id, x: 0, y: 0 }],
+  });
+  const row = await apiRequest<PlantingPlan>(page, 'POST', '/planting-plans/', {
+    parcel: meadow.id, crop: lettuce.id, planting_date: '2026-05-15', cultivation_type: 'pre_cultivation',
+    placement_mode: 'area', layout: { kind: 'rows', procedural: true, x_m: 3, y_m: 2,
+      width_m: 1, length_m: 4, angle_deg: 30, direction: 'along_length' },
+    graphic_scene: {
+      location: location.id, origin_x: 0, origin_y: 0, footprints: [
+        { kind: 'field', id: meadow.id, x: 0, y: 0, width: 12, height: 10 },
+        { kind: 'field', id: garden.id, x: 14, y: 0, width: 6, height: 8 },
+        { kind: 'bed', id: bed.id, x: 14, y: 0, width: 1.2, height: 6 },
+      ],
+    },
+  }, season.id);
+  await page.reload();
+  await screenRect(page, `crop-layout-region-${row.id}`);
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+  const point = at(await screenRect(page, `crop-layout-region-${row.id}`), 0.5, 0.5);
+  await page.mouse.click(point.x, point.y);
+  await page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true }).click();
+  const direction = layoutToolbar(page).getByLabel('Reihenrichtung');
+  await expect(direction).toHaveValue('existing');
+  const readLayout = async () => (await plansOf(page, lettuce.id))[0].layout;
+  expect(await readLayout()).toEqual(row.layout);
+  await direction.selectOption('along_length');
+  await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect.poll(async () => Number((await readLayout())!.angle_deg)).toBe(0);
+  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect.poll(readLayout).toEqual(row.layout);
 });
 
 test('draws on a rotated canvas exactly where the area preview shows it', async ({ page, request }) => {
@@ -296,13 +346,15 @@ test.describe('on a phone', () => {
     const left = Math.max(parcel.x, canvas.x) + 10;
     const top = Math.max(parcel.y, canvas.y) + canvas.height * 0.4;
     const start = { x: left, y: top };
-    const end = { x: Math.min(parcel.x + parcel.width, canvas.x + canvas.width) - 60, y: top };
+    const end = { x: Math.min(parcel.x + parcel.width, canvas.x + canvas.width) - 60,
+      y: Math.min(top + 18, parcel.y + parcel.height - 10) };
     await page.touchscreen.tap(start.x, start.y);
     await expect(plantCount(page)).toHaveText('0 Einzelpflanzen');
     await page.touchscreen.tap(end.x, end.y);
     await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('Pflanzen');
     const row = await saveNewLayout(page);
     expect(row).toMatchObject({ parcel: meadow.id, row_count: 1, individual_positions: [] });
+    expect([0, 90]).toContain(Number(row.layout!.angle_deg));
     await page.screenshot({ path: info.outputPath('phone-row.png'), animations: 'disabled' });
   });
 

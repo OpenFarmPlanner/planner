@@ -1,5 +1,5 @@
 import type { Crop, GraphicPlacementScene, PlantLayout, PlantingPlan, StemCoordinates } from '../api/types';
-import { layoutRowPattern, rowFootprint } from '../planting-plans/plantLayouts';
+import { layoutRowPattern, preferredRowDirection, rowFootprint, type RowDirection } from '../planting-plans/plantLayouts';
 import type { CropLayoutCreation } from './useCropLayoutEdit';
 import type { GraphicPlacementContext, GraphicPlacementError } from './graphicalPlantPlacement';
 import type { Rect } from './graphicalLayoutUtils';
@@ -11,6 +11,7 @@ import {
   areaFromCorners, areaPlants, clampToBounds, createTargetFrame, insetRect, rowPoints, type PlantingTool, type TargetFrame,
 } from './individualPlantTools';
 import type { DraftArea, DraftStem, PlantingToolSettings, PointToAdd } from './useIndividualPlants';
+import { schematicRowAngle, snapSchematicRow } from './schematicRowDirection';
 
 interface ToolDraft {
   parent: PlacementParent;
@@ -91,11 +92,11 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
       }),
     };
   };
-  const rowLayout = (start: StemCoordinates, end: StemCoordinates): PlantLayout | undefined => {
+  const rowLayout = (start: StemCoordinates, end: StemCoordinates, direction: RowDirection): PlantLayout | undefined => {
     const dx = end.x_m - start.x_m, dy = end.y_m - start.y_m;
     const length = roundMeters(Math.hypot(dx, dy));
     if (!length || !spacing) return undefined;
-    const angle = roundMeters(Math.atan2(dx, dy) * 180 / Math.PI);
+    const angle = schematicRowAngle(direction);
     const clearance = settings.marginWidth ?? Math.max(spacing.row_m / 2, Number(draft.canopy ?? 0) / 2);
     const width = Math.ceil(100 * Math.max(spacing.row_m, 2 * clearance) - 1e-8) / 100;
     const box = rowFootprint({ x: 0, y: 0, width, height: length }, angle).bounds;
@@ -133,11 +134,14 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
   const segment = (tool: Exclude<PlantingTool, 'add'>, startWorld: { x: number; y: number },
     endWorld: { x: number; y: number }): ToolSegment | null => {
     const start = toTarget(startWorld);
-    const end = toTarget(endWorld);
-    if (!start || !end) return null;
+    const pointer = toTarget(endWorld);
+    if (!start || !pointer) return null;
+    const row = tool === 'row' ? snapSchematicRow(start, pointer,
+      preferredRowDirection(geometry?.bounds.height ?? null, geometry?.bounds.width ?? null)) : null;
+    const end = row?.end ?? pointer;
     if (regularLayout) {
       const rect = areaFromCorners(start, end);
-      const layout = tool === 'row' ? rowLayout(start, end) : rect ? areaLayout(rect) : undefined;
+      const layout = row ? rowLayout(start, end, row.direction) : rect ? areaLayout(rect) : undefined;
       const pattern = layout && spacing ? layoutRowPattern(layout, spacing) : null;
       return { tool, start, end, rect: tool === 'area' ? rect : null, layout, points: [], fill: null,
         count: pattern ? pattern.rows.count * pattern.plants.count : spacing ? 0 : undefined };

@@ -692,6 +692,7 @@
   "placement": {
     "rows": "Rows",
     "direction": {
+      "existingAngle": "Existing angle",
       "label": "Row direction",
       "alongLength": "Along length",
       "acrossWidth": "Across width"
