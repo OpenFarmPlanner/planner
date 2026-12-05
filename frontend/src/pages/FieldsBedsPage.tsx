@@ -55,6 +55,8 @@ import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 const VIEW_MODE_STORAGE_KEY = 'fieldsBedsViewMode';
 const CROP_TIME_SWITCH_KEY = 'growingAreasCropTime';
 const ADD_PARCEL_ACTION = 'add-parcel';
+const GRAPHIC_PHONE_TOOLBAR_QUERY = '@container growing-areas-toolbar (width < 25rem)';
+const GRAPHIC_PHONE_DATE_LABEL_QUERY = '@container growing-areas-toolbar (min-width: 22rem) and (max-width: 24.999rem)';
 
 function savedDisplayMode(key: string): GraphicalDisplayMode {
   try {
@@ -555,16 +557,22 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             }}
             size="small"
             slotProps={{ select: {
-              renderValue: () => <TruncatedTextWithTooltip text={selectedLocation.name} />,
+              renderValue: () => <TruncatedTextWithTooltip data-testid="graphical-location-name" text={selectedLocation.name} />,
               SelectDisplayProps: compactGraphicToolbar ? {
                 'aria-labelledby': undefined, 'aria-label': `${locationLabel} · ${selectedLocation.name}`,
               } : undefined,
             } }}
-            // Keep the compact selector the same size when the date or Plants is hidden.
-            sx={{ width: { xs: 'clamp(64px, calc(100cqw - 240px), 144px)', sm: 180, md: 200 }, minWidth: 0,
+            // Reserve the mode buttons, date, save indicator, settings and gaps in both modes.
+            sx={{ width: { xs: 'clamp(44px, calc(100cqw - 232px), 180px)', sm: 180, md: 200 }, minWidth: 0,
               ...(compactGraphicToolbar && {
-                '@container growing-areas-toolbar (min-width: 22rem)': {
-                  width: { xs: 'clamp(64px, calc(100cqw - 294px), 144px)', sm: 180, md: 200 },
+                '@container growing-areas-toolbar (min-width: 25rem)': {
+                  width: { xs: 'clamp(44px, calc(100cqw - 286px), 180px)', sm: 180, md: 200 },
+                },
+                [GRAPHIC_PHONE_TOOLBAR_QUERY]: {
+                  '& .MuiInputLabel-root': { display: 'none' },
+                  '& .MuiOutlinedInput-notchedOutline legend': { maxWidth: 0 },
+                  '&& .MuiSelect-select.MuiSelect-select': { pl: 0.75, pr: 3, fontSize: '0.875rem' },
+                  '& .MuiSelect-icon': { right: 4, fontSize: 18 },
                 },
               }),
               '& .MuiSelect-select.MuiSelect-select': { minHeight: 44, boxSizing: 'border-box', alignContent: 'center' },
@@ -588,8 +596,19 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         sx={{ alignItems: 'center', ml: 'auto', gap: 0.75, flexShrink: 0 }}>
         {workspaceDate && <Box sx={{
           width: compactGraphicToolbar ? 44 : 'auto', maxWidth: 220,
-          ...(compactGraphicToolbar && { '@container growing-areas-toolbar (min-width: 22rem)': { width: 98 } }),
           '& > button': { width: '100%' }, '& > button > span': { overflow: 'hidden', textOverflow: 'ellipsis' },
+          ...(compactGraphicToolbar && {
+            [`@container growing-areas-toolbar (min-width: ${hasLocationChoice ? 25 : 22}rem)`]: { width: 98 },
+            ...(hasLocationChoice && {
+              [GRAPHIC_PHONE_DATE_LABEL_QUERY]: {
+                // Share 82px between the date and the save status (32px plus a 6px gap).
+                width: saveStatus ? 44 : 82,
+                '& > button': { px: 0.25, gap: 0.25, fontSize: '0.875rem' },
+                '& > button > svg': { fontSize: 16 },
+                ...(saveStatus && { '& > button > span': { display: 'none' } }),
+              },
+            }),
+          }),
         }}>
           <GraphicalCropDateControl {...workspaceDate} compact={compactGraphicToolbar} />
         </Box>}

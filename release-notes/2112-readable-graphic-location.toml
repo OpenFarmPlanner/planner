@@ -1,0 +1,25 @@
+id = "2112-readable-graphic-location"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik hat der Standortname auf dem Handy mehr Platz. Beim Öffnen der Auswahl siehst du auch lange Namen vollständig."
+
+[text.en]
+summary = "Location names have more room in the Graphic on phones, and the picker shows long names in full."
+
+[text.es]
+summary = "En el gráfico, los nombres de las ubicaciones tienen más espacio en el móvil y se ven completos al abrir el selector."
+
+[text.fr]
+summary = "Sur téléphone, les noms de site ont plus de place dans le graphique. Ouvrez la liste pour lire les noms longs en entier."
+
+[text.it]
+summary = "Nel grafico su telefono, i nomi dei siti hanno più spazio e si leggono per intero aprendo il selettore."
+
+[text.nl]
+summary = "Op je telefoon is er in de grafiek meer ruimte voor locatienamen. In de keuzelijst zie je lange namen volledig."
+
+[text.pt]
+summary = "No gráfico, os nomes das explorações têm mais espaço no telemóvel e aparecem por inteiro na lista de seleção."
