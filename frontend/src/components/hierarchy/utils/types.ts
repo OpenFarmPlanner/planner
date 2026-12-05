@@ -9,13 +9,19 @@ import type {
   SoilMoisture,
 } from '../../../api/types';
 
+export interface PlannedPlantCount {
+  quantity: number | null;
+  estimated: boolean;
+  hasUnknown: boolean;
+}
+
 /**
  * Combined row type for hierarchy
  */
 export interface HierarchyRow {
   id: string | number;
   [key: string]: unknown;
-  type: 'location' | 'field' | 'bed' | 'individualPlan';
+  type: 'location' | 'field' | 'bed' | 'plantingPlan';
   level: number;
   expanded?: boolean;
   hasChildren?: boolean;
@@ -43,7 +49,9 @@ export interface HierarchyRow {
   fieldId?: number;
   bedId?: number;
   plantingPlanId?: number;
-  individualPlantCount?: number;
+  plannedPlantCount?: PlannedPlantCount;
+  isIndividualPlan?: boolean;
+  plantingPlanCarriedOver?: boolean;
   individualPendingCount?: number;
   isNew?: boolean;
 }

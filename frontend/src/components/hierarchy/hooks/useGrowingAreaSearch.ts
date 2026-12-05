@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Bed, Field, Location } from '../../../api/types';
-import type { IndividualHierarchyRow } from '../utils/individualHierarchyRows';
+import type { PlantingPlanHierarchyRow } from '../utils/plantingPlanHierarchyRows';
 import {
   EMPTY_GROWING_AREA_FILTERS,
   getActiveGrowingAreaFilterGroups,
@@ -60,7 +60,7 @@ export interface GrowingAreaSearchControls extends GrowingAreaSearchResult {
 
 export function useGrowingAreaSearch(
   projectId: number | null,
-  entities: { locations: Location[]; fields: Field[]; beds: Bed[]; individualRows?: readonly IndividualHierarchyRow[] },
+  entities: { locations: Location[]; fields: Field[]; beds: Bed[]; plantingPlanRows?: readonly PlantingPlanHierarchyRow[] },
 ): GrowingAreaSearchControls {
   const [initialState] = useState(() => readStoredState(projectId));
   const [query, setQueryState] = useState(initialState.query);
@@ -82,10 +82,10 @@ export function useGrowingAreaSearch(
     writeStoredState(projectId, { query: appliedQuery, filters });
   }, [appliedQuery, filters, projectId]);
 
-  const { locations, fields, beds, individualRows } = entities;
+  const { locations, fields, beds, plantingPlanRows } = entities;
   const result = useMemo(
-    () => searchGrowingAreas({ locations, fields, beds, individualRows }, appliedQuery, filters),
-    [appliedQuery, beds, fields, filters, locations, individualRows],
+    () => searchGrowingAreas({ locations, fields, beds, plantingPlanRows }, appliedQuery, filters),
+    [appliedQuery, beds, fields, filters, locations, plantingPlanRows],
   );
 
   const clearSearch = useCallback((): void => {

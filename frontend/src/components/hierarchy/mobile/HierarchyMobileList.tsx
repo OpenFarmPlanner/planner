@@ -103,8 +103,8 @@ export function HierarchyMobileList({
                 }}
               >
                 <Box sx={{ display: "block" }}>
-                  {row.type === 'individualPlan' && <IndividualPlantIcon fontSize="small"
-                    titleAccess={t('fields:individualPlants.title')} sx={{ verticalAlign: 'middle', mr: 0.5, color: 'text.secondary' }} />}
+                  {row.type === 'plantingPlan' && <IndividualPlantIcon fontSize="small"
+                    titleAccess={t('hierarchy:plantCounts.crop')} sx={{ verticalAlign: 'middle', mr: 0.5, color: 'text.secondary' }} />}
                   <Typography
                     component="span"
                     variant="body1"

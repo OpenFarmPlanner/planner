@@ -1,0 +1,25 @@
+id = "2164-growing-area-plant-counts"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Die Anbauflächen-Liste zeigt alle zugeordneten Kulturen und summiert ihre geplanten Pflanzen pro Beet, Parzelle und Standort."
+
+[text.en]
+summary = "The Growing Areas list shows all assigned crops and totals their planned plants by bed, parcel, and location."
+
+[text.es]
+summary = "La lista de zonas de cultivo muestra todos los cultivos asignados y suma las plantas previstas por bancal, parcela y ubicación."
+
+[text.fr]
+summary = "La liste des espaces de culture affiche toutes les cultures affectées et le total des plants prévus par planche, parcelle et site."
+
+[text.it]
+summary = "L’elenco delle aree di coltivazione mostra tutte le colture assegnate e somma le piante previste per aiuola, particella e sito."
+
+[text.nl]
+summary = "De lijst met teeltgebieden toont alle toegewezen gewassen en telt de geplande planten per bed, perceel en locatie op."
+
+[text.pt]
+summary = "A lista de zonas de cultivo mostra todas as culturas atribuídas e soma as plantas previstas por canteiro, parcela e local."

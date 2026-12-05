@@ -42,8 +42,8 @@ import {
   GrowingAreaSearchToolbar,
 } from "../components/hierarchy/search/GrowingAreaSearchToolbar";
 import type { GraphicalRotation } from "./graphicalLayoutUtils";
-import { individualPlanRowActions, type IndividualCreationTarget } from '../planting-plans/individualPlantActions';
-import { EMPTY_INDIVIDUAL_HIERARCHY, type indexIndividualHierarchy } from '../components/hierarchy/utils/individualHierarchyRows';
+import { plantingPlanRowActions, type IndividualCreationTarget } from '../planting-plans/individualPlantActions';
+import { EMPTY_PLANTING_PLAN_HIERARCHY, type indexPlantingPlanHierarchy } from '../components/hierarchy/utils/plantingPlanHierarchyRows';
 import type { GrowingAreaListPosition } from '../components/hierarchy/details/growingAreaWorkspaceNavigation';
 
 interface FieldsBedsHierarchyMobileProps {
@@ -56,8 +56,8 @@ interface FieldsBedsHierarchyMobileProps {
   bedDefaults?: BedDimensions;
   graphicalRotations?: Readonly<Record<number, GraphicalRotation>>;
   onAddIndividualPlants?: (target: IndividualCreationTarget) => void;
-  individualHierarchy?: ReturnType<typeof indexIndividualHierarchy>;
-  individualHierarchyLoading?: boolean;
+  plantingPlanHierarchy?: ReturnType<typeof indexPlantingPlanHierarchy>;
+  plantingPlanHierarchyLoading?: boolean;
   viewSwitch?: ReactNode;
   onOpenDetails?: (path: string, position: GrowingAreaListPosition) => void;
   restoredPosition?: GrowingAreaListPosition;
@@ -76,8 +76,8 @@ function FieldsBedsHierarchyMobile({
   bedDefaults,
   graphicalRotations,
   onAddIndividualPlants,
-  individualHierarchy = EMPTY_INDIVIDUAL_HIERARCHY,
-  individualHierarchyLoading = false,
+  plantingPlanHierarchy = EMPTY_PLANTING_PLAN_HIERARCHY,
+  plantingPlanHierarchyLoading = false,
   viewSwitch,
   onOpenDetails,
   restoredPosition,
@@ -114,13 +114,13 @@ function FieldsBedsHierarchyMobile({
   } = hierarchyData ?? internalHierarchyData;
   useEffect(() => {
     const saved = restoreListPosition.current;
-    if (loading || individualHierarchyLoading || !saved) return;
+    if (loading || plantingPlanHierarchyLoading || !saved) return;
     const frame = requestAnimationFrame(() => {
       restoreListPosition.current = null;
       window.scrollTo({ top: saved.top, behavior: 'instant' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [individualHierarchyLoading, loading]);
+  }, [plantingPlanHierarchyLoading, loading]);
 
   const { expandedRows, toggleExpand, ensureExpanded } = useExpandedState("fieldsBedsHierarchy");
   const { sortModel } = usePersistentSortModel({
@@ -136,7 +136,7 @@ function FieldsBedsHierarchyMobile({
     return { field: firstSort.field, direction: firstSort.sort };
   }, [sortModel]);
 
-  const growingAreaSearch = useGrowingAreaSearch(projectId, { locations, fields, beds, individualRows: individualHierarchy.rows });
+  const growingAreaSearch = useGrowingAreaSearch(projectId, { locations, fields, beds, plantingPlanRows: plantingPlanHierarchy.rows });
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
   const { isActive: isSearchActive, visibleRowKeys, ancestorRowKeys } = growingAreaSearch;
@@ -146,7 +146,7 @@ function FieldsBedsHierarchyMobile({
     // Only when the matches change; a parent collapsed afterwards stays collapsed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSearchActive, ancestorRowKeys]);
-  const allRows = useMobileHierarchyRows(locations, fields, beds, hierarchySortConfig, expandedRows, individualHierarchy);
+  const allRows = useMobileHierarchyRows(locations, fields, beds, hierarchySortConfig, expandedRows, plantingPlanHierarchy);
   const rows = useMemo(
     () => (isSearchActive
       ? allRows.filter((row) => row.isNew === true || visibleRowKeys.has(row.id))
@@ -214,10 +214,10 @@ function FieldsBedsHierarchyMobile({
     setSheetState({ mode: "create", nodeType, parentId });
   }, []);
 
-  const [individualMenu, setIndividualMenu] = useState<{ row: MobileHierarchyRow; anchor: HTMLButtonElement } | null>(null);
+  const [plantingPlanMenu, setPlantingPlanMenu] = useState<{ row: MobileHierarchyRow; anchor: HTMLButtonElement } | null>(null);
   const onOpenRow = useCallback((row: MobileHierarchyRow, anchor: HTMLButtonElement): void => {
-    if (row.type === 'individualPlan') {
-      setIndividualMenu({ row, anchor });
+    if (row.type === 'plantingPlan') {
+      setPlantingPlanMenu({ row, anchor });
       return;
     }
     setSelectedRowId(row.id);
@@ -392,10 +392,10 @@ function FieldsBedsHierarchyMobile({
           openRowId={selectedRowId}
         />
       )}
-      <Menu open={individualMenu !== null} anchorEl={individualMenu?.anchor} onClose={() => setIndividualMenu(null)}
-        slotProps={{ list: { 'aria-label': individualMenu?.row.name } }}>
-        {individualMenu && individualPlanRowActions(individualMenu.row, t, navigate, Boolean(onAddIndividualPlants)).map(action => (
-          <MenuItem key={action.id} onClick={() => { setIndividualMenu(null); action.onClick(); }} sx={{ minHeight: 44 }}>
+      <Menu open={plantingPlanMenu !== null} anchorEl={plantingPlanMenu?.anchor} onClose={() => setPlantingPlanMenu(null)}
+        slotProps={{ list: { 'aria-label': plantingPlanMenu?.row.name } }}>
+        {plantingPlanMenu && plantingPlanRowActions(plantingPlanMenu.row, t, navigate, Boolean(onAddIndividualPlants)).map(action => (
+          <MenuItem key={action.id} onClick={() => { setPlantingPlanMenu(null); action.onClick(); }} sx={{ minHeight: 44 }}>
             <ListItemIcon>{action.icon}</ListItemIcon>{action.label}
           </MenuItem>
         ))}

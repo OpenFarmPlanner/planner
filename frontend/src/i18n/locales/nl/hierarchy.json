@@ -53,6 +53,7 @@
   "addBedToField": "Bed aan dit perceel toevoegen",
   "createPlantingPlan": "Teelt toevoegen",
   "columns": {
+    "plants": "Planten",
     "name": "Naam",
     "location": "Locatie",
     "field": "Perceel",
@@ -486,6 +487,14 @@
       "geometry_undo_blocked": "Bestaande teelten passen niet meer bij de eerdere maten.",
       "not_found": "Dit oppervlak bestaat niet meer."
     }
+  },
+  "plantCounts": {
+    "crop": "Gewas",
+    "help": "Geplande planten in het geselecteerde seizoen. Elk opeenvolgend teeltplan telt mee.",
+    "label": "Geplande planten {{formatted}}",
+    "partial": "Gedeeltelijk plantenaantal ({{formatted}})",
+    "unknown": "Plantenaantal onbekend",
+    "loadFailed": "De teeltplannen konden niet worden geladen."
   },
   "geometryStatus": {
     "reference": "Referentie",

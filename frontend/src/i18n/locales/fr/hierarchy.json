@@ -58,6 +58,7 @@
   "addBedToField": "Ajouter une planche à cette parcelle",
   "createPlantingPlan": "Ajouter une série",
   "columns": {
+    "plants": "Plants",
     "name": "Nom",
     "location": "Site",
     "field": "Parcelle",
@@ -512,6 +513,14 @@
       "geometry_undo_blocked": "Les séries existantes ne correspondent plus aux dimensions précédentes.",
       "not_found": "Cette surface n’existe plus."
     }
+  },
+  "plantCounts": {
+    "crop": "Culture",
+    "help": "Plants prévus pour la saison sélectionnée, avec chaque plan de culture successif compté dans le total.",
+    "label": "Plants prévus {{formatted}}",
+    "partial": "Nombre partiel de plants ({{formatted}})",
+    "unknown": "Nombre de plants inconnu",
+    "loadFailed": "Impossible de charger les plans de culture."
   },
   "geometryStatus": {
     "reference": "Référence",

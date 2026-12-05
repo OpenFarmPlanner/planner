@@ -6,15 +6,18 @@ import type { HierarchyRow } from '../components/hierarchy/utils/types';
 import { getHierarchyGridHeight } from '../pages/fieldsBedsHierarchyStyles';
 
 describe('fields-beds hierarchy name column width', () => {
-  const t = (() => '3 Einzelpflanzen') as unknown as TFunction;
+  const t = (() => 'Geplante Pflanzen 3') as unknown as TFunction;
   const bed: HierarchyRow = { id: 'bed-1', name: 'Gründüngungsversuch', level: 2, type: 'bed', bedId: 1 };
-  const plan: HierarchyRow = { id: 'plan-1', name: 'Karotten', level: 3, type: 'individualPlan', individualPlantCount: 3 };
+  const plan: HierarchyRow = {
+    id: 'plan-1', name: 'Karotten', level: 3, type: 'plantingPlan',
+    plannedPlantCount: { quantity: 3, estimated: false, hasUnknown: false },
+  };
 
   it('measures indentation, expand slots and leading icons without allocating action space', () => {
     expect(measureHierarchyName(bed, t, false)).toMatchObject({ text: bed.name, extra: 100 });
     expect(measureHierarchyName({ ...bed, level: 1 }, t, false)).toMatchObject({ text: bed.name, extra: 76 });
     expect(measureHierarchyName({ ...bed, bedId: undefined }, t, false)).toEqual(measureHierarchyName(bed, t, false));
-    expect(measureHierarchyName(plan, t, true)).toMatchObject({ text: 'Karotten · 3 Einzelpflanzen', extra: 140 });
+    expect(measureHierarchyName(plan, t, true)).toMatchObject({ text: 'Karotten · Geplante Pflanzen 3', extra: 140 });
   });
 
   it('caps defaults and uses the widest complete row for an explicit fit', () => {

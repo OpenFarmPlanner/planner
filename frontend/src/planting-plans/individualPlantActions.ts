@@ -29,21 +29,21 @@ export function individualPlantCreationAction(t: TFunction, onClick: () => void)
 export function individualPlantCreationForRow(
   row: HierarchyRow, t: TFunction, onCreate?: (target: IndividualCreationTarget) => void,
 ) {
-  if (!onCreate || !row.locationId || row.isNew || row.type === 'individualPlan') return null;
+  if (!onCreate || !row.locationId || row.isNew || row.type === 'plantingPlan') return null;
   const id = row.type === 'bed' ? row.bedId : row.type === 'field' ? row.fieldId : row.locationId;
   if (!id || id <= 0) return null;
   const target: IndividualCreationTarget = { locationId: row.locationId, parent: { kind: row.type, id } };
   return individualPlantCreationAction(t, () => onCreate(target));
 }
 
-export function individualPlanRowActions(row: HierarchyRow, t: TFunction, navigate: (path: string) => void, canEdit: boolean) {
+export function plantingPlanRowActions(row: HierarchyRow, t: TFunction, navigate: (path: string) => void, canEdit: boolean) {
   if (!row.plantingPlanId || !row.locationId) return [];
   const { plantingPlanId, locationId } = row;
   const actions = [{
-    id: 'individual-plan-details', group: 'details' as const, label: t('fields:individualPlants.details'),
+    id: 'planting-plan-details', group: 'details' as const, label: t('fields:individualPlants.details'),
     icon: createElement(InfoOutlinedIcon, { fontSize: 'small' }), onClick: () => navigate(plantingPlanDetailPath(plantingPlanId)),
   }];
-  if (canEdit) actions.push({
+  if (canEdit && row.isIndividualPlan && !row.plantingPlanCarriedOver) actions.push({
     id: 'edit-individual-plants', group: 'details', label: t('fields:individualPlants.editPlants'),
     icon: createElement(IndividualPlantIcon, { fontSize: 'small' }), onClick: () => navigate(individualPlantGraphicPath(plantingPlanId, locationId, true)),
   });

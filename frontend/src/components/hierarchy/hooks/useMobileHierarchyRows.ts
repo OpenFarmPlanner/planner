@@ -7,7 +7,7 @@ import {
   type HierarchySortConfig,
 } from "../utils/hierarchyUtils";
 import type { HierarchyRow } from "../utils/types";
-import { EMPTY_INDIVIDUAL_HIERARCHY, projectIndividualHierarchyRows } from '../utils/individualHierarchyRows';
+import { EMPTY_PLANTING_PLAN_HIERARCHY, projectPlantingPlanHierarchyRows } from '../utils/plantingPlanHierarchyRows';
 
 export type MobileHierarchyRow = HierarchyRow & { childCount: number };
 
@@ -23,7 +23,7 @@ export function useMobileHierarchyRows(
   beds: Bed[],
   hierarchySortConfig: HierarchySortConfig | undefined,
   expandedRows: Set<string | number>,
-  individual = EMPTY_INDIVIDUAL_HIERARCHY,
+  individual = EMPTY_PLANTING_PLAN_HIERARCHY,
 ): MobileHierarchyRow[] {
   const hierarchyIndex = useMemo(
     () => buildHierarchyIndex(locations, fields, beds, hierarchySortConfig ?? DEFAULT_HIERARCHY_SORT_CONFIG),
@@ -31,7 +31,7 @@ export function useMobileHierarchyRows(
   );
 
   return useMemo(() => {
-    const rows = projectIndividualHierarchyRows(buildHierarchyRowsFromIndex(hierarchyIndex, expandedRows),
+    const rows = projectPlantingPlanHierarchyRows(buildHierarchyRowsFromIndex(hierarchyIndex, expandedRows),
       individual, expandedRows, hierarchySortConfig);
     return rows.map((row): MobileHierarchyRow => {
       let childCount = 0;

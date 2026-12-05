@@ -206,7 +206,7 @@ export function renderInlineActions(
     );
   }
 
-  if (row.type === 'individualPlan') {
+  if (row.type === 'plantingPlan') {
     return renderMoreActionsButton(row, callbacks, t, isStandaloneRender);
   }
 

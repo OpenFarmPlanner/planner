@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { calculateAreaValue } from "../utils/dimensionCellState";
 import { formatLocalizedNumber } from "../../../utils/numberLocalization";
 import type { MobileHierarchyRow } from "../hooks/useMobileHierarchyRows";
+import { describePlannedPlantCount } from "../utils/plannedPlantCount";
 
 /**
  * Builds the secondary (grey) line shown under a row's name in
@@ -12,13 +13,18 @@ export function buildHierarchySecondaryLine(
   t: TFunction,
   locale: string,
 ): string {
-  if (row.type === 'individualPlan') {
-    const count = row.individualPlantCount ?? 0;
-    const pending = row.individualPendingCount ?? 0;
-    return [t('fields:individualPlants.count', { count, formatted: formatLocalizedNumber(count, locale) }),
-      pending ? t('fields:individualPlants.pendingCount', { count: pending, formatted: formatLocalizedNumber(pending, locale) }) : '']
-      .filter(Boolean).join(' · ');
-  }
+  const area = row.type === 'plantingPlan' ? '' : formatAreaSecondaryLine(row, t, locale);
+  const count = row.plannedPlantCount ? describePlannedPlantCount(row.plannedPlantCount, t, locale) : '';
+  const pending = row.individualPendingCount;
+  const pendingLabel = pending ? t('fields:individualPlants.pendingCount', {
+    count: pending, formatted: formatLocalizedNumber(pending, locale),
+  }) : '';
+  return [area, count, pendingLabel].filter(Boolean).join(' · ');
+}
+
+function formatAreaSecondaryLine(
+  row: MobileHierarchyRow, t: TFunction, locale: string,
+): string {
   if (row.type === "location") {
     const count = row.childCount;
     if (count === 0) {

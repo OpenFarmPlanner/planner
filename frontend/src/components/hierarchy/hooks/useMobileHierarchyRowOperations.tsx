@@ -104,7 +104,7 @@ export function useMobileHierarchyRowOperations({
       row: HierarchyRow | MobileHierarchyRow,
       openCreateSheet: (request: MobileCreateSheetRequest) => void,
     ): HierarchyRowAction[] => {
-      if (row.type === "individualPlan") return [];
+      if (row.type === "plantingPlan") return [];
       const detailPath = row.isNew ? null : getHierarchyDetailPath(row);
       const addIndividuals = individualPlantCreationForRow(row, t, onAddIndividualPlants);
       const { locationId, fieldId, bedId } = row;

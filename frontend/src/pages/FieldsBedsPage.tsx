@@ -48,8 +48,8 @@ import type { DimensionDraftStatus, GraphicalCameraState } from './graphicalFiel
 import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip';
 import type { IndividualCreationTarget } from '../planting-plans/individualPlantActions';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
-import { useGrowingAreaIndividualPlans } from '../components/hierarchy/hooks/useGrowingAreaIndividualPlans';
-import { indexIndividualHierarchy } from '../components/hierarchy/utils/individualHierarchyRows';
+import { useGrowingAreaPlans } from '../components/hierarchy/hooks/useGrowingAreaPlans';
+import { indexPlantingPlanHierarchy } from '../components/hierarchy/utils/plantingPlanHierarchyRows';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 const VIEW_MODE_STORAGE_KEY = 'fieldsBedsViewMode';
@@ -146,9 +146,9 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const theme = useTheme();
   const compactGraphicToolbar = useMediaQuery(theme.breakpoints.down('lg'));
   const activeSeason = outletContext?.activeSeason ?? undefined;
-  const individualList = useGrowingAreaIndividualPlans(effectiveViewMode === 'table' ? projectId : null, activeSeason?.id);
-  const individualHierarchy = useMemo(() => indexIndividualHierarchy(individualList.plans, fields, beds, locations.length > 0),
-    [individualList.plans, fields, beds, locations.length]);
+  const growingAreaPlans = useGrowingAreaPlans(effectiveViewMode === 'table' ? projectId : null, activeSeason?.id);
+  const plantingPlanHierarchy = useMemo(() => indexPlantingPlanHierarchy(growingAreaPlans.plans, locations, fields, beds),
+    [growingAreaPlans.plans, locations, fields, beds]);
   const preferenceKey = `growingAreas.graphic.displayMode:user:${userId ?? 'guest'}`;
   const [displayPreference, setDisplayPreference] = useState(() => ({
     key: preferenceKey, mode: savedDisplayMode(preferenceKey),
@@ -646,8 +646,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             {globalActionSuccess}
           </Alert>
         ) : null}
-        {individualList.failed && <Alert severity="error" sx={{ mb: 2 }}
-          action={<LoadRetryButton onClick={individualList.refresh} />}>{t('fields:individualPlants.loadFailed')}</Alert>}
+        {growingAreaPlans.failed && <Alert severity="error" sx={{ mb: 2 }}
+          action={<LoadRetryButton onClick={growingAreaPlans.refresh} />}>{t('hierarchy:plantCounts.loadFailed')}</Alert>}
         {!shouldShowProjectRequiredState && areaDataError ? (
           <Alert
             severity="error"
@@ -757,8 +757,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               onOpenDetails={openListDetails}
               restoredPosition={restoredListPosition}
               onAddIndividualPlants={onAddIndividualPlants}
-              individualHierarchy={individualHierarchy}
-              individualHierarchyLoading={individualList.loading}
+              plantingPlanHierarchy={plantingPlanHierarchy}
+              plantingPlanHierarchyLoading={growingAreaPlans.loading}
             />
           ) : (
             <FieldsBedsHierarchy
@@ -775,8 +775,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               restoredPosition={restoredListPosition}
               userId={userId}
               onAddIndividualPlants={onAddIndividualPlants}
-              individualHierarchy={individualHierarchy}
-              individualHierarchyLoading={individualList.loading}
+              plantingPlanHierarchy={plantingPlanHierarchy}
+              plantingPlanHierarchyLoading={growingAreaPlans.loading}
               activeSeasonId={activeSeason?.id}
             />
           )}</PageContainer>

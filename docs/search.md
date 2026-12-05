@@ -166,6 +166,12 @@ follows the same normalization, AND/OR rules, debounce and toolbar
 - Searched texts of a row: its own name, the names of its parent field and
   location, and its notes (plain text). A term in a location name therefore
   finds the whole location.
+- Each assigned planting plan contributes one row under its growing area.
+  The crop and variety are searchable, and the row shares the search texts
+  and site conditions of its parent. The optional **Pflanzen** column sums
+  the selected season, including successive plans. Collapsing and filtering
+  rows leave those totals intact. Estimates carry `≈`; incomplete totals
+  identify the known subtotal when available.
 - Filters: **Standort, Parzelle, Licht, Feuchtigkeit, Bewässerung verfügbar**
   (multi-select). Parzelle depends on Standort as above. The condition filters
   match the **effective (inherited) value**, also while the columns are hidden,

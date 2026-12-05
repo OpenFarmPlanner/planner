@@ -53,6 +53,7 @@
   "addBedToField": "Beet für diese Parzelle hinzufügen",
   "createPlantingPlan": "Anbauplan hinzufügen",
   "columns": {
+    "plants": "Pflanzen",
     "name": "Name",
     "location": "Standort",
     "field": "Parzelle",
@@ -486,6 +487,14 @@
       "geometry_undo_blocked": "Bestehende Anbaupläne passen nicht mehr zu den früheren Maßen.",
       "not_found": "Diese Fläche gibt es nicht mehr."
     }
+  },
+  "plantCounts": {
+    "crop": "Kultur",
+    "help": "Geplante Pflanzen in der gewählten Saison. Aufeinanderfolgende Anbaupläne gehen jeweils in die Summe ein.",
+    "label": "Geplante Pflanzen {{formatted}}",
+    "partial": "Pflanzzahl teilweise bekannt ({{formatted}})",
+    "unknown": "Pflanzzahl unbekannt",
+    "loadFailed": "Anbaupläne konnten nicht geladen werden."
   },
   "geometryStatus": {
     "reference": "Referenz",

@@ -53,6 +53,7 @@
   "addBedToField": "Add bed for this field",
   "createPlantingPlan": "Add planting plan",
   "columns": {
+    "plants": "Plants",
     "name": "Name",
     "location": "Location",
     "field": "Field",
@@ -486,6 +487,14 @@
       "geometry_undo_blocked": "Existing planting plans no longer fit the earlier measurements.",
       "not_found": "This area no longer exists."
     }
+  },
+  "plantCounts": {
+    "crop": "Crop",
+    "help": "Planned plants in the selected season, including each successive planting plan.",
+    "label": "Planned plants {{formatted}}",
+    "partial": "Partial plant count ({{formatted}})",
+    "unknown": "Plant count unknown",
+    "loadFailed": "Planting plans could not be loaded."
   },
   "geometryStatus": {
     "reference": "Reference",
