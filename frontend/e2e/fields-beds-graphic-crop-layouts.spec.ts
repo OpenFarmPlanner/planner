@@ -1014,7 +1014,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   for (const name of ['Seitlicher Rand (m)', 'Rand an den Kopfenden (m)']) {
     const margin = toolbar.getByRole('textbox', { name });
-    await margin.fill('0,3');
+    await margin.fill('0,29');
     await margin.blur();
   }
   await openSpacing.click();
@@ -1069,7 +1069,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   expect(response.status(), await response.text()).toBe(201);
   expect(await response.json()).toMatchObject({
     crop: crop.id, bed: bed.id, planting_date: `${year}-05-15`, plants_count: 1, area_usage_sqm: '0.81',
-    layout: { kind: 'rows', length_m: '0.90', width_m: '0.90', margin_width_m: '0.300', margin_length_m: '0.300' },
+    layout: { kind: 'rows', length_m: '0.90', width_m: '0.90', margin_width_m: '0.290', margin_length_m: '0.290' },
   });
   await expectGraphicDisplayMode(page, 'Kulturen');
   expect((await plans()).results).toHaveLength(1);

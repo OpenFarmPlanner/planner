@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { AxiosError, AxiosHeaders } from 'axios';
 import type { PlantingPlan } from '../api/types';
-import { useCropLayoutEdit } from '../pages/useCropLayoutEdit';
+import { cropLayoutFromEdit, useCropLayoutEdit } from '../pages/useCropLayoutEdit';
 
 const { previewMock, getMock } = vi.hoisted(() => ({ previewMock: vi.fn(), getMock: vi.fn() }));
 vi.mock('../api/api', () => ({ plantingPlanAPI: { previewCropLayoutPlacement: previewMock, get: getMock } }));
@@ -14,6 +14,20 @@ const plan = {
 } as unknown as PlantingPlan & { id: number };
 
 describe('crop-layout draft history', () => {
+  it('keeps a procedural area as saved until the grower edits its spacing', () => {
+    const { result } = renderHook(() => useCropLayoutEdit());
+    const area = { ...plan, layout: { ...plan.layout!, procedural: true },
+      layout_recommended_spacing: { in_row_m: 0.5, row_m: 0.5 } };
+    act(() => { result.current.start(area, { widthM: 2, lengthM: 4 }, 1); });
+    act(() => { result.current.change({ ...result.current.edit!.values, lengthM: 3 }); });
+    expect(cropLayoutFromEdit(result.current.edit!)?.kind).toBe('area');
+    act(() => { result.current.endTyping(); });
+    act(() => { result.current.change({ ...result.current.edit!.values, inRowSpacingM: 0.25 }); });
+    expect(cropLayoutFromEdit(result.current.edit!)).toMatchObject({ kind: 'rows', length_m: 3 });
+    act(() => { result.current.undo(); });
+    expect(cropLayoutFromEdit(result.current.edit!)).toMatchObject({ kind: 'area', length_m: 3 });
+  });
+
   it('counts a whole gesture and each typed field as one step', () => {
     const { result } = renderHook(() => useCropLayoutEdit());
     act(() => { result.current.start(plan, { widthM: 2, lengthM: 4 }, 1); });

@@ -104,19 +104,21 @@ export function invalidCropLayoutOptions(values: CropLayoutValues): boolean {
 
 /** Canvas and checked save use the same rectangle and optional layout settings. */
 export function cropLayoutFromEdit(edit: CropLayoutEdit): PlantLayout | null {
-  const { values, plan } = edit;
+  const { values, original, plan } = edit;
   const rect = cropLayoutRect(values);
   if (!plan.layout || !rect) return null;
-  const kind = plan.layout.procedural && cropLayoutSpacing(values) ? 'rows' : plan.layout.kind;
+  const changedSpacing = values.inRowSpacingM !== original.inRowSpacingM || values.rowSpacingM !== original.rowSpacingM;
+  const addsRows = plan.layout.procedural && (edit.creation || changedSpacing) && cropLayoutSpacing(values);
+  const kind = addsRows ? 'rows' : plan.layout.kind;
   return {
     ...plan.layout, kind, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
+    plant_diameter_m: values.plantDiameterM ?? undefined,
     ...(kind === 'rows' && {
       direction: values.direction ?? preferredRowDirection(rect.height, rect.width),
       angle_deg: values.angleDeg,
       margin_m: values.marginM ?? null,
       margin_width_m: values.marginWidthM ?? undefined,
       margin_length_m: values.marginLengthM ?? undefined,
-      plant_diameter_m: values.plantDiameterM ?? undefined,
       plant_limit: values.plantLimit ?? undefined,
     }),
   };

@@ -63,20 +63,20 @@ test('fills and saves the same bed grid alongside area and individual plans', as
   });
 
   await page.goto(`/app/fields-beds?individualPlan=${pending.id}&locationId=${site.id}`);
-  await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Positionen bearbeiten' }).click();
+  await expect(panel(page)).toHaveAccessibleName('Positionen bearbeiten');
 
   await configureBedFill(page);
-  // Nothing is generated before a deliberate fill.
-  await expect(panel(page).getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
+  const grid = panel(page).getByTestId('planting-area-summary');
+  await expect(panel(page).getByText('8 noch nicht positioniert', { exact: true })).toBeVisible();
+  await expect(grid).toHaveCount(0);
   await panel(page).getByRole('button', { name: fillTitle, exact: true }).press('Enter');
-  await expect(panel(page).getByText('8 Einzelpflanzen', { exact: true })).toBeVisible();
-  await expect(panel(page).getByTestId('planting-area-summary')).toHaveText('2 × 4 m · 8 Pflanzen');
+  await expect(grid).toHaveText('2 × 4 m · 8 Pflanzen');
   await testInfo.attach('bed-grid-fill', { body: await panel(page).screenshot(), contentType: 'image/png' });
   // Undo takes the whole fill back as one step; Redo restores it.
   await panel(page).getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(panel(page).getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
+  await expect(grid).toHaveCount(0);
   await panel(page).getByRole('button', { name: 'Wiederholen', exact: true }).click();
-  await expect(panel(page).getByText('8 Einzelpflanzen', { exact: true })).toBeVisible();
+  await expect(grid).toHaveText('2 × 4 m · 8 Pflanzen');
   const [response] = await Promise.all([
     page.waitForResponse(candidate => candidate.request().method() === 'POST'
       && new URL(candidate.url()).pathname === '/api/planting-plans/graphic-placement/'),

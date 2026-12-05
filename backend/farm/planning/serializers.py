@@ -227,9 +227,11 @@ class PlantLayoutSerializer(serializers.Serializer):
         else:
             for name in (
                 'direction', 'margin_m', 'angle_deg', 'margin_width_m', 'margin_length_m',
-                'plant_diameter_m', 'plant_limit',
+                'plant_limit',
             ):
                 attrs.pop(name, None)
+            if not attrs.get('procedural'):
+                attrs.pop('plant_diameter_m', None)
         return attrs
 
 

@@ -1025,6 +1025,90 @@ def test_diagonal_row_conversion_preserves_plan_tasks_and_stem_ids():
 
 
 @pytest.mark.django_db
+def test_checked_spacing_turns_a_procedural_area_into_rows_and_can_be_undone():
+    client, project, crop, bed = _inheritance_fixture('layout-area-spacing')
+    today = timezone.localdate()
+    season = Season.objects.create(project=project, start_date=today,
+                                   end_date=today + timedelta(days=180))
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '3', '5')
+    root = '/openfarmplanner/api/planting-plans/'
+    area = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 3, 'length_m': 5,
+            'procedural': True, 'plant_diameter_m': .4}
+    created = client.post(root, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
+        'cultivation_type': 'direct_sowing', 'layout': area,
+    }, format='json')
+    assert created.status_code == 201, created.content
+    before = created.json()
+    url = f"{root}{before['id']}/"
+    proposal = {
+        'expected_updated_at': before['updated_at'], 'in_row_spacing_m': .5, 'row_spacing_m': .5,
+        'layout': {**area, 'kind': 'rows', 'direction': 'along_length'},
+    }
+    rejected = client.post(f'{url}layout-placement/', {
+        **proposal, 'layout': {**proposal['layout'], 'procedural': False},
+    }, format='json')
+    assert rejected.status_code == 400
+    preview = client.post(f'{url}layout-placement/', proposal, format='json')
+    assert preview.status_code == 200, preview.content
+    assert preview.json()['after']['plants'] == 60
+    assert client.get(url).json()['layout'] == before['layout']
+    saved = client.post(f'{url}layout-placement/', {
+        **proposal, 'confirmed_allocation': preview.json()['after'],
+        'confirmation_token': preview.json()['confirmation_token'],
+    }, format='json')
+    assert saved.status_code == 200, saved.content
+    after = client.get(url).json()
+    assert after['layout']['kind'] == 'rows' and after['plants_count'] == 60
+    assert after['individual_positions'] == []
+    batch = saved.json()['undo_batch_id']
+    undo = client.post(f'/openfarmplanner/api/history/batch/{batch}/revert/')
+    assert undo.status_code == 200, undo.content
+    restored = client.get(url).json()
+    assert restored['layout'] == before['layout']
+    assert restored['row_count'] is None and restored['in_row_spacing_m'] is None
+    redo = client.post(f"/openfarmplanner/api/history/batch/{undo.json()['batch_id']}/revert/")
+    assert redo.status_code == 200, redo.content
+    assert client.get(url).json()['layout'] == after['layout']
+
+
+@pytest.mark.django_db
+def test_capped_row_layout_converts_only_the_previewed_centres():
+    client, project, crop, bed = _inheritance_fixture('layout-capped-conversion')
+    today = timezone.localdate()
+    season = Season.objects.create(project=project, start_date=today,
+                                   end_date=today + timedelta(days=180))
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '3', '5')
+    root = '/openfarmplanner/api/planting-plans/'
+    created = client.post(root, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
+        'cultivation_type': 'direct_sowing', 'in_row_spacing_m': .5, 'row_spacing_m': .5,
+        'layout': {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 3, 'length_m': 5,
+                   'procedural': True, 'plant_limit': 13, 'plant_diameter_m': .4},
+    }, format='json')
+    assert created.status_code == 201, created.content
+    before = created.json()
+    assert before['row_count'] == 2
+    assert before['plants_count'] == 13
+    assert before['planned_row_metres'] == 6.5
+    conversion_url = f"{root}{before['id']}/layout-conversion/"
+    checked = {'expected_updated_at': before['updated_at']}
+    preview = client.post(conversion_url, checked, format='json')
+    assert preview.status_code == 200 and preview.json()['plants'] == 13
+    confirmed = client.post(conversion_url, {
+        **checked, 'confirmation_token': preview.json()['confirmation_token'],
+    }, format='json')
+    assert confirmed.status_code == 200, confirmed.content
+    after = confirmed.json()['plan']
+    assert after['plants_count'] == 13 and float(after['estimated_canopy_diameter_m']) == .4
+    centres = {(stem['x_m'], stem['y_m']) for stem in after['individual_positions']}
+    assert centres == ({(1.25, .25 + .5 * i) for i in range(10)}
+                       | {(1.75, .25 + .5 * i) for i in range(3)})
+
+
+@pytest.mark.django_db
 def test_new_procedural_layout_undo_and_redo_preserve_plan_identity():
     client, project, crop, bed = _inheritance_fixture('new-layout-history')
     today = timezone.localdate()
