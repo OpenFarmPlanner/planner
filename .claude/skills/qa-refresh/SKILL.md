@@ -168,6 +168,12 @@ the checked-out tree as arguments.
    output, screenshot evidence and card data.
    Capture the full viewport at its original resolution so the reviewer can
    see the layout and use the dashboard viewer to zoom in on text.
+   Record the action that produced each screenshot while taking it. Write a
+   short German caption with the scenario, trigger and visible result. Include
+   the starting state, viewport or locale when they distinguish similar views.
+   Link the capture to the original acceptance criteria it illustrates. Use
+   the tested action or trace to distinguish automatic and manual entry points
+   that look similar in a still image.
    Recheck the app's commit after capturing evidence because the launcher can
    update the release during a check. Repeat any check affected by a change.
    Canvas/graphical UI renders via Konva, not DOM nodes — click by coordinate,
@@ -191,6 +197,15 @@ existing card first): `number`, `title`, `description`, `area`, `position`,
 verify every acceptance criterion and each one passes. Use `Partial` when any
 criterion fails, is blocked or remains unchecked. Record the affected criteria
 and their reasons in `problems`.
+
+For new captures use the [screenshot evidence format](../../../docs/testing-and-ci.md#screenshot-evidence).
+Keep the existing `screenshots` paths and give each original criterion a
+stable `id` that survives reordering. Add the caption and its `criterionIds`
+in `screenshotEvidence`, keyed by the existing path. Keep historical captures
+without recorded context visible as “Szenario nicht dokumentiert”. For a
+criterion with no screenshot, name its test or interaction evidence, or
+explicitly record what could not be verified. A screenshot does not record
+personal acceptance.
 
 Use `description` for the original problem. Draw on the owner-authorized issue
 or its verified implementation PR. Describe what someone encountered before
@@ -239,7 +254,11 @@ After writing:
 - Open each new screenshot from its card. Check the layout in the fitted
   view, then use the viewer’s zoom to read the message or value that decides
   acceptance. If the original is blurry, recapture the full viewport at
-  native resolution.
+  native resolution. Check that the gallery and the linked criterion name
+  the same capture. On #2138, use separate captures for the automatically
+  opened “OpenFarmPlanner wurde aktualisiert” and the manually opened
+  “Was ist neu?”. Confirm the release version and localized publication date
+  before recording each caption. Mark missing or ambiguous evidence in the card.
 - Verify `curl http://127.0.0.1:4174/api` shows the new cards with the
   expected statuses, and that re-running `build()` does not duplicate rows.
 - `.qa-review/dashboard/app.js`'s "Discuss with ChatGPT" links point to the
