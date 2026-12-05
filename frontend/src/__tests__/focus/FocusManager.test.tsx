@@ -10,16 +10,14 @@ function Region({
   order,
   label = id,
   buttonCount = 2,
-  trapTab,
 }: {
   id: string;
   order: number;
   label?: string;
   buttonCount?: number;
-  trapTab?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useFocusRegion(id, ref, { label, order, trapTab });
+  useFocusRegion(id, ref, { label, order });
 
   return (
     <div ref={ref} tabIndex={-1} data-testid={`region-${id}`}>
@@ -91,67 +89,62 @@ describe("FocusManager", () => {
     expect(screen.getByTestId("active-region")).toHaveTextContent("outer");
   });
 
-  it("wraps Tab from the last element back to the first instead of letting it escape the region", () => {
+  it("leaves Tab at a region's last element to the browser instead of wrapping inside the region", () => {
     render(
       <FocusManagerProvider>
         <Region id="a" order={0} buttonCount={2} />
+        <Region id="b" order={1} buttonCount={1} />
       </FocusManagerProvider>,
     );
 
-    const first = screen.getByTestId("region-a-btn-0");
-    const second = screen.getByTestId("region-a-btn-1");
-    act(() => second.focus());
-    expect(second).toHaveFocus();
+    const last = screen.getByTestId("region-a-btn-1");
+    act(() => last.focus());
 
-    fireEvent.keyDown(second, { key: "Tab" });
+    const event = fireEvent.keyDown(last, { key: "Tab" });
+    // Not prevented: native focus traversal (untestable in jsdom) moves on to
+    // the next region instead of being pulled back to the region's first button.
+    expect(event).toBe(true);
+    expect(last).toHaveFocus();
+  });
+
+  it("leaves Shift+Tab at a region's first element to the browser", () => {
+    render(
+      <FocusManagerProvider>
+        <Region id="a" order={0} buttonCount={1} />
+        <Region id="b" order={1} buttonCount={2} />
+      </FocusManagerProvider>,
+    );
+
+    const first = screen.getByTestId("region-b-btn-0");
+    act(() => first.focus());
+
+    const event = fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(event).toBe(true);
     expect(first).toHaveFocus();
   });
 
-  it("does not intercept Tab moving between elements inside the region (the browser's job)", () => {
+  it("follows focus that Tab moved into another region, so F6 continues from there", () => {
     render(
       <FocusManagerProvider>
-        <Region id="a" order={0} buttonCount={2} />
+        <ActiveRegionLabel />
+        <Region id="a" order={0} buttonCount={1} />
+        <Region id="b" order={1} buttonCount={1} />
+        <Region id="c" order={2} buttonCount={1} />
       </FocusManagerProvider>,
     );
 
-    const first = screen.getByTestId("region-a-btn-0");
-    const event = fireEvent.keyDown(first, { key: "Tab" });
-    // Not a boundary case, so the trap must leave the event alone and let
-    // native focus traversal (untestable in jsdom) handle it.
-    expect(event).toBe(true);
-  });
+    act(() => screen.getByTestId("region-a-btn-0").focus());
+    expect(screen.getByTestId("active-region")).toHaveTextContent("a");
 
-  it("wraps Shift+Tab from the first element to the last", () => {
-    render(
-      <FocusManagerProvider>
-        <Region id="a" order={0} buttonCount={2} />
-      </FocusManagerProvider>,
-    );
+    // The browser's Tab moves focus across the region boundary.
+    act(() => screen.getByTestId("region-b-btn-0").focus());
+    expect(screen.getByTestId("active-region")).toHaveTextContent("b");
 
-    const first = screen.getByTestId("region-a-btn-0");
-    const second = screen.getByTestId("region-a-btn-1");
-    act(() => first.focus());
+    fireEvent.keyDown(window, { key: "F6" });
+    expect(screen.getByTestId("region-c-btn-0")).toHaveFocus();
 
-    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
-    expect(second).toHaveFocus();
-  });
-
-  it("does not trap Tab when trapTab is disabled", () => {
-    render(
-      <FocusManagerProvider>
-        <Region id="a" order={0} buttonCount={2} trapTab={false} />
-      </FocusManagerProvider>,
-    );
-
-    const first = screen.getByTestId("region-a-btn-0");
-    const second = screen.getByTestId("region-a-btn-1");
-    act(() => first.focus());
-
-    const event = fireEvent.keyDown(first, { key: "Tab" });
-    // No trap handling means the event is left alone (not prevented) —
-    // actual focus movement across boundaries is the browser's job outside tests.
-    expect(event).toBe(true);
-    expect(second).not.toHaveFocus();
+    fireEvent.keyDown(window, { key: "F6", shiftKey: true });
+    expect(screen.getByTestId("region-b-btn-0")).toHaveFocus();
   });
 
   it("only marks a fallback region focus as visible for focus-manager navigation", () => {

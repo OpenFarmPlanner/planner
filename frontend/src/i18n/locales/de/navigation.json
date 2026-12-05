@@ -361,7 +361,7 @@
     "universalShortcuts": {
       "nextRegion": "Nächster Fokusbereich",
       "previousRegion": "Vorheriger Fokusbereich",
-      "withinRegion": "Innerhalb des Bereichs navigieren",
+      "nextControl": "Nächstes oder vorheriges Bedienelement",
       "closeDialog": "Dialog oder Menü schließen"
     },
     "currentRegionShortcutsTitle": "Aktueller Fokusbereich",

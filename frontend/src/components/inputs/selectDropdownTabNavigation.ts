@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { getTabbableNeighbour } from '../../focus/focusableElements';
+import { getTabbableNeighbour, MODAL_FOCUS_SCOPE_SELECTOR } from '../../focus/focusableElements';
 import type { SelectTypeaheadOption } from './selectTypeahead';
-
-/** Surfaces that own their focus order: Tab cycles inside them, so handing
- * focus from the last field back to the first one is the expected behaviour.
- * A plain page form is not such a surface — Tab has to be able to leave it. */
-const MODAL_FOCUS_SCOPE_SELECTOR = '[role="dialog"], [role="alertdialog"], .MuiPopover-paper';
 
 export const MENU_FOCUS_RESTORE_DELAY_MS = 0;
 

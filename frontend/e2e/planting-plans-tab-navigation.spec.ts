@@ -18,6 +18,24 @@ const focusedField = async (page: Page): Promise<string | null> =>
   page.evaluate(() =>
     document.activeElement?.closest('[role="gridcell"]')?.getAttribute('data-field') ?? null);
 
+type FocusPlacement = 'grid' | 'outside-grid-visible' | 'outside-grid-hidden' | 'none';
+
+const focusPlacement = async (page: Page): Promise<FocusPlacement> =>
+  page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || active === document.body) return 'none';
+    if (active.closest('.MuiDataGrid-root')) return 'grid';
+    const rect = active.getBoundingClientRect();
+    const visible = rect.width > 0 && rect.height > 0 && active.matches(':focus-visible');
+    return visible ? 'outside-grid-visible' : 'outside-grid-hidden';
+  });
+
+async function filterToSingleRow(page: Page, query: string, planId: number): Promise<void> {
+  await page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' }).fill(query);
+  await expect(page.locator('[role="row"][data-id]')).toHaveCount(1);
+  await expect(page.locator(`[role="row"][data-id="${planId}"]`)).toBeVisible();
+}
+
 // These fixtures run against the demo project, which already seeds its own
 // seasons (Jan–Dec, one per year of demo data). Creating another season for the
 // same period fails the overlap check, so reuse the existing season that
@@ -368,5 +386,81 @@ test.describe('planting plans tab navigation with hidden columns', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('Beetfläche: 7,00 m²');
     await expect(dialog).toContainText('Angefragt: 100,00 m²');
+  });
+
+  test('Shift+Tab on the first editable cell commits the row and leaves the table; Tab comes back', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const { planId } = await createMissingSpacingFixture(page);
+
+    await page.goto('/app/planting-plans');
+    await expect(page.getByRole('heading', { name: 'Anbaupläne' })).toBeVisible();
+    await filterToSingleRow(page, 'Abstandslos', planId);
+    const row = page.locator(`[role="row"][data-id="${planId}"]`);
+
+    await row.locator('[data-field="crop"]').dblclick();
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+    await expect.poll(() => focusedField(page)).toBe('crop');
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    await expect.poll(() => focusPlacement(page)).toBe('outside-grid-visible');
+
+    await page.keyboard.press('Tab');
+    await expect.poll(() => focusPlacement(page)).toBe('grid');
+  });
+
+  test('Tab on the last cell saves the row and stays on it when nothing follows the table', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const { planId } = await createPlantsAreaLimitFixture(page);
+
+    await page.goto('/app/planting-plans');
+    await expect(page.getByRole('heading', { name: 'Anbaupläne' })).toBeVisible();
+    await filterToSingleRow(page, 'Limit-Salat', planId);
+    const row = page.locator(`[role="row"][data-id="${planId}"]`);
+
+    await row.locator('[data-field="plants_count"]').dblclick();
+    const plantsInput = row.locator('[data-field="plants_count"] input');
+    await expect(plantsInput).toBeFocused();
+    await plantsInput.fill('30');
+
+    // The notes cell is the row's last stop; Tab there must not leave the
+    // row mid-edit.
+    await page.keyboard.press('Tab');
+    await expect.poll(() => focusedField(page)).toBe('notes');
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
+    await expect.poll(() => focusedField(page)).toBe('notes');
+    await expect.poll(async () => {
+      const projectId = await page.evaluate(() => window.localStorage.getItem('activeProjectId'));
+      const response = await page.request.get(`${apiBase}/planting-plans/${planId}/`, {
+        headers: { 'X-Project-Id': String(projectId) },
+      });
+      return ((await response.json()) as { plants_count: number }).plants_count;
+    }).toBe(30);
+  });
+
+  test('Tab on the last cell keeps the row in edit mode when saving fails', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const { planId } = await createPlantsAreaLimitFixture(page);
+
+    await page.goto('/app/planting-plans');
+    await expect(page.getByRole('heading', { name: 'Anbaupläne' })).toBeVisible();
+    await filterToSingleRow(page, 'Limit-Salat', planId);
+    const row = page.locator(`[role="row"][data-id="${planId}"]`);
+
+    await row.locator('[data-field="plants_count"]').dblclick();
+    const plantsInput = row.locator('[data-field="plants_count"] input');
+    await expect(plantsInput).toBeFocused();
+    await plantsInput.fill('1000');
+    await page.keyboard.press('Tab');
+    await expect.poll(() => focusedField(page)).toBe('notes');
+    await page.keyboard.press('Tab');
+
+    await expect(page.getByRole('dialog', {
+      name: 'Die angegebene Fläche überschreitet die Größe dieses Beets.',
+    })).toBeVisible();
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
   });
 });

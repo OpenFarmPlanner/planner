@@ -583,15 +583,14 @@ const CELL_FOCUS_RETRY_FRAMES = 30;
 const CELL_FOCUS_HOLD_FRAMES = 30;
 
 /**
- * True when nothing in the grid holds DOM focus any more — the state MUI's
- * page-change reset leaves behind. Focus that moved to another cell is a
- * deliberate move (a click, a newer navigation) and is left alone.
+ * True when nothing holds DOM focus any more — the state MUI's page-change
+ * reset leaves behind. Focus that moved anywhere else is a deliberate move and
+ * is left alone: another cell (a click, a newer navigation), or a control
+ * outside the grid reached with Tab, F6 or a click.
  */
-function focusWasDroppedOutsideGrid(cellElement: HTMLElement): boolean {
+function focusWasDropped(cellElement: HTMLElement): boolean {
   const activeElement = cellElement.ownerDocument.activeElement;
-  return !activeElement
-    || activeElement === cellElement.ownerDocument.body
-    || !activeElement.closest('[role="grid"]');
+  return !activeElement || activeElement === cellElement.ownerDocument.body;
 }
 
 /**
@@ -638,7 +637,7 @@ function settleCellFocus<Row extends GridValidRowModel>(
   const cellElement = api.getCellElement?.(cell.id, cell.field) ?? null;
   if (cellElement
     && !cellElement.contains(document.activeElement)
-    && (framesUntilLanded > 0 || focusWasDroppedOutsideGrid(cellElement))) {
+    && (framesUntilLanded > 0 || focusWasDropped(cellElement))) {
     cellElement.focus({ preventScroll: true });
   }
 

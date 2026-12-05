@@ -31,11 +31,18 @@ return <Box ref={containerRef} sx={{ ... }}>...</Box>;
   by each region's `order`. Landing in a region focuses its first focusable
   element (or the region container itself, which `useFocusRegion` makes
   focusable automatically).
-- **Tab / Shift+Tab only move within the currently active region.** Each
-  region traps Tab at its boundary and wraps (last → first, first → last)
-  instead of letting focus escape into the next region. Set `trapTab: false`
-  for a region that already has its own trap (e.g. an MUI `Dialog`, which
-  traps focus internally) to avoid two traps fighting each other.
+- **Tab / Shift+Tab follow the page's native focus order and cross region
+  boundaries freely** — sidebar → topbar → main content and back, without
+  wrapping inside a region. Nobody has to know F6 to leave a region; F6 is the
+  shortcut that skips a region's controls in one step. Regions do not trap
+  Tab (they did until #2155). Focus is contained only where a surface is
+  modal: MUI's `Dialog`/`Popover` keep their own trap and return focus on
+  close. Specialized widgets own Tab inside themselves — an editable table
+  moves cell to cell and hands Tab back at its dataset edge (see §4 and
+  [datagrid-architecture.md](./datagrid-architecture.md#tab-at-the-dataset-boundary)).
+- Hidden helper links stay out of the Tab order: the screen-reader navigation
+  links in `RootLayout` are `tabIndex={-1}`, so Tab runs from the sidebar
+  straight into the topbar instead of stopping on an invisible element.
 - The **active region** is tracked automatically: a single `focusin`
   listener on `document` finds which registered region contains
   `event.target`, picking the most deeply nested match when regions are
@@ -130,7 +137,9 @@ built but never wired to anything) showing:
 1. The action search as the primary shortcut (`Ctrl+K` / `Alt+K`), because it
    lets users discover commands and page navigation without memorizing the
    rest of the shortcut inventory.
-2. Universal keys (F6, Shift+F6, Tab/Shift+Tab, Esc) — always relevant.
+2. Universal keys (F6, Shift+F6, Tab/Shift+Tab, Esc) — always relevant. The
+   Tab row reads "next or previous control" (`universalShortcuts.nextControl`);
+   it no longer claims Tab stays within a region.
 3. The **current focus region's** single-key shortcuts (from
    `useRegionShortcuts`'s registry, filtered by `activeRegionId`).
 4. All commands active for the current page (grouped by context tag, same
@@ -178,6 +187,34 @@ Applying this same pattern to the Gantt calendar's bars (2D, collision-based
 layout) is future work — the reference implementation and this write-up are
 meant to make that a mechanical port rather than a fresh design exercise
 each time.
+
+### Leaving a table with Tab or F6
+
+Tables own Tab while focus is inside them and give it back at their edges:
+
+- **View mode.** Tab/Shift+Tab move cell to cell (wrapping rows) through the
+  complete dataset. On the dataset's first or last cell the key is left to the
+  browser, so focus continues to the control before or after the table.
+- **Row edit mode.** The grid keeps its cell-to-cell and row-to-row editing;
+  at the dataset's edge it commits the row first and only moves out once the
+  commit succeeded — details in
+  [datagrid-architecture.md](./datagrid-architecture.md#tab-at-the-dataset-boundary).
+- **Column header controls.** MUI redirects focus that lands on a column
+  header back to the header's first control, so Shift+Tab from a header
+  button (the hierarchy's expand/collapse toggles) used to loop and Tab
+  could not reach the cells. `handleHeaderControlTab`
+  (`useHierarchyGridKeyboard.ts`) sends Shift+Tab to the control before the
+  table and Tab into the first cell of the dataset.
+- **Window-level table keys.** The hierarchy's arrow keys, `Insert`,
+  `Ctrl`/`⌘`+`D` and the `ContextMenu` key act only while focus is inside the
+  table (or nowhere): once Tab or F6 moved focus to another control, that
+  control owns the keys, even though the table stays selected until the next
+  pointer press elsewhere.
+
+`getTabbableBeyond` (`focus/focusableElements.ts`) resolves "the control
+before/after the table": document order, never wrapping on the page, wrapping
+inside a modal surface, and skipping other overlays such as a preview popover
+the table opened in a portal.
 
 ### Continuous-scroll paging (Home/End/PageUp/PageDown)
 
@@ -234,8 +271,11 @@ swallows every following keypress. Two things keep that from happening:
 - `focusKeyboardNavigableCell` then re-asserts the scroll and the focus state
   each frame until DOM focus has actually landed on the cell (virtualization
   can still need a scroll pass first), and keeps watching briefly afterwards
-  to take focus back if it is dropped out of the grid. A newer focus request
-  — a fresh keypress or a click — supersedes an older one immediately.
+  to take focus back if it is dropped — left on `<body>` by MUI's page-change
+  reset. Focus that moved to another control (Tab past the table's edge, F6,
+  a click outside the grid) is a deliberate move and is left alone. A newer
+  focus request — a fresh keypress or a click — supersedes an older one
+  immediately.
 
 **At the dataset edge the keys are still consumed.** `PageDown` on the last
 row (and the mirrored cases) resolves to no target, but the handler still
@@ -349,8 +389,18 @@ without any extra wiring.
 ## 6. Testing
 
 - `frontend/src/__tests__/focus/FocusManager.test.tsx` — region
-  registration/cycling/Tab-trap/active-region-tracking, and
-  `useRegionShortcuts` scoping.
+  registration/cycling/active-region-tracking, Tab leaving a region to the
+  browser in both directions, and `useRegionShortcuts` scoping.
+- `frontend/src/__tests__/focusableElements.test.ts` — `getTabbableBeyond`
+  (where Tab lands after a widget, modal wrap, overlays skipped).
+- `frontend/e2e/focus-region-outline.spec.ts` — real-browser traversal across
+  sidebar, topbar and main content (1440 px and 375 px), F6/Shift+F6, the
+  account form, the shortcuts dialog's trap and focus return, and the Kulturen
+  list, all with visible focus in both directions.
+- `frontend/e2e/planting-plans-tab-navigation.spec.ts` and
+  `frontend/e2e/fields-beds-keyboard-focus.spec.ts` — Tab at the tables'
+  dataset edges, failed saves keeping the edit, the hierarchy header and
+  arrow keys after F6.
 - `frontend/src/__tests__/commandProvider.test.tsx` — Ctrl+K/Alt+K palette
   alias, `?` shortcuts-help dialog, Ctrl+B sidebar toggle as a command.
 - `frontend/src/__tests__/YieldOverview.test.tsx` — chart arrow-key/Enter/

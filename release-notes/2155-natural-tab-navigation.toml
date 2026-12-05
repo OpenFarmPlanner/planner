@@ -1,0 +1,31 @@
+id = "2155-natural-tab-navigation"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Tab und Umschalt+Tab führen jetzt der Reihe nach durch Seitenleiste, Kopfzeile und Seiteninhalt – F6 brauchst du dafür nicht mehr."
+details = "In Tabellen springt Tab weiter von Zelle zu Zelle und verlässt die Tabelle erst nach der letzten Zelle; eine Zeile in Bearbeitung wird vorher gespeichert. Im Anbauplan gehen Änderungen nicht mehr verloren, wenn du mit Tab bis zu den Notizen gehst."
+
+[text.en]
+summary = "Tab and Shift+Tab now move through the sidebar, top bar and page content in order – you no longer need F6 for that."
+details = "In tables, Tab still moves from cell to cell and leaves the table only after the last cell, saving a row you are editing first. In the planting plan, changes are no longer lost when you tab to the notes."
+
+[text.fr]
+summary = "Tab et Maj+Tab parcourent désormais dans l’ordre la barre latérale, la barre supérieure et le contenu de la page, sans passer par F6."
+details = "Dans les tableaux, Tab passe toujours de cellule en cellule et ne quitte le tableau qu’après la dernière cellule, en enregistrant d’abord la ligne en cours de modification. Dans le plan de culture, vos modifications ne se perdent plus quand vous allez jusqu’aux notes avec Tab."
+
+[text.es]
+summary = "Tab y Mayús+Tab recorren ahora en orden la barra lateral, la barra superior y el contenido de la página, sin necesidad de F6."
+details = "En las tablas, Tab sigue pasando de celda en celda y solo sale de la tabla tras la última celda, guardando antes la fila que estás editando. En el plan de cultivos, los cambios ya no se pierden cuando llegas a las notas con Tab."
+
+[text.it]
+summary = "Tab e Maiusc+Tab ora scorrono in ordine barra laterale, barra superiore e contenuto della pagina, senza bisogno di F6."
+details = "Nelle tabelle Tab passa ancora da una cella all’altra ed esce dalla tabella solo dopo l’ultima cella, salvando prima la riga che stai modificando. Nel piano colturale le modifiche non vanno più perse quando arrivi alle note con Tab."
+
+[text.pt]
+summary = "Tab e Shift+Tab percorrem agora, por ordem, a barra lateral, a barra superior e o conteúdo da página, sem ser preciso usar F6."
+details = "Nas tabelas, Tab continua a passar de célula em célula e só sai da tabela depois da última célula, guardando antes a linha em edição. No plano de cultivo, as alterações já não se perdem ao chegar às notas com Tab."
+
+[text.nl]
+summary = "Tab en Shift+Tab gaan nu op volgorde door zijbalk, bovenbalk en pagina-inhoud – F6 heb je daarvoor niet meer nodig."
+details = "In tabellen springt Tab nog steeds van cel naar cel en verlaat de tabel pas na de laatste cel; een rij die je bewerkt wordt eerst opgeslagen. In het teeltplan gaan wijzigingen niet meer verloren als je met Tab naar de notities gaat."

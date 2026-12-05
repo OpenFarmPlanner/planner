@@ -82,6 +82,64 @@ describe('keyboardNavigation', () => {
     cellElement.remove();
   });
 
+  describe('after focus has landed on the cell', () => {
+    const landOnCell = (): { cellElement: HTMLElement; outside: HTMLButtonElement } => {
+      const grid = document.createElement('div');
+      grid.setAttribute('role', 'grid');
+      const cellElement = document.createElement('div');
+      cellElement.tabIndex = 0;
+      grid.append(cellElement);
+      const outside = document.createElement('button');
+      document.body.append(grid, outside);
+
+      focusKeyboardNavigableCell({
+        api: {
+          getCellElement: vi.fn(() => cellElement),
+          getVisibleColumns: vi.fn(() => [{ field: 'name' }]),
+          getRowIndexRelativeToVisibleRows: vi.fn(() => 0),
+          scrollToIndexes: vi.fn(),
+          setCellFocus: vi.fn(),
+        },
+        cell: { id: 1, field: 'name' },
+      });
+      expect(document.activeElement).toBe(cellElement);
+      return { cellElement, outside };
+    };
+
+    const nextFrames = (count: number): Promise<void> => new Promise((resolve) => {
+      const step = (remaining: number): void => {
+        if (remaining === 0) {
+          resolve();
+          return;
+        }
+        window.requestAnimationFrame(() => step(remaining - 1));
+      };
+      step(count);
+    });
+
+    it('takes focus back when it was dropped to the page body', async () => {
+      const { cellElement, outside } = landOnCell();
+
+      cellElement.blur();
+      expect(document.activeElement).toBe(document.body);
+
+      await vi.waitFor(() => expect(document.activeElement).toBe(cellElement));
+      cellElement.parentElement?.remove();
+      outside.remove();
+    });
+
+    it('leaves focus that Tab or F6 moved to a control outside the grid', async () => {
+      const { cellElement, outside } = landOnCell();
+
+      outside.focus();
+      await nextFrames(5);
+
+      expect(document.activeElement).toBe(outside);
+      cellElement.parentElement?.remove();
+      outside.remove();
+    });
+  });
+
   it('focuses the edit input inside a focused editable cell', () => {
     const cellElement = document.createElement('div');
     const input = document.createElement('input');

@@ -251,6 +251,56 @@ test.describe('fields-beds keyboard focus after Enter save', () => {
   });
 });
 
+test.describe('fields-beds Tab and F6 around the hierarchy table', () => {
+  const focusIsIn = (page: Page, selector: string): Promise<boolean> =>
+    page.evaluate((target) => Boolean(document.activeElement?.closest(target)), selector);
+
+  test('Tab enters the table after the header toggle and Shift+Tab leaves it again', async ({ page, request }) => {
+    const errors = trackConsoleErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithFreshProject(page, request, 'fields-keyboard-tab-header');
+    await createFieldsBedsFixture(page);
+
+    await page.goto('/app/fields-beds');
+    await expect(page.getByText('Keyboard Focus Beet D')).toBeVisible();
+    const headerToggle = page.getByRole('button', { name: 'Eine Hierarchieebene ausblenden' });
+    const firstRowId = await page.locator('[role="row"][data-id]').first().getAttribute('data-id');
+    await headerToggle.focus();
+
+    await page.keyboard.press('Tab');
+    await expect.poll(() => readFocusedGridCell(page)).toMatchObject({ field: 'name', rowId: firstRowId });
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(headerToggle).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByRole('button', { name: 'Tabelle exportieren' })).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
+  test('arrow keys stay with the region F6 moved focus to', async ({ page, request }) => {
+    const errors = trackConsoleErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithFreshProject(page, request, 'fields-keyboard-f6-tree');
+    const fixture = await createFieldsBedsFixture(page);
+
+    await page.goto('/app/fields-beds');
+    await expect(page.getByText('Keyboard Focus Beet D')).toBeVisible();
+    await page.locator(`[role="row"][data-id="${fixture.bedB.id}"] [data-field="name"]`).click();
+    await expectFocusedCell(page, fixture.bedB.id, 'Keyboard Focus Beet B');
+
+    await page.keyboard.press('F6');
+    await expect.poll(() => focusIsIn(page, 'aside')).toBe(true);
+    const sidebarControl = await page.evaluate(() => document.activeElement?.textContent ?? '');
+
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => focusIsIn(page, 'aside')).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.textContent ?? '')).toBe(sidebarControl);
+    expect((await readFocusedGridCell(page)).field).toBeNull();
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('fields-beds fast bed creation', () => {
   test('"Beet hinzufügen" prefills the last bed\'s dimensions and counts its name up', async ({ page, request }) => {
     await loginWithFreshProject(page, request, 'fields-bed-prefill');
