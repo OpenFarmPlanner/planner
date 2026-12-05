@@ -198,7 +198,7 @@ import {
 import { previewMovedParcels, worsensAreaOverlap } from "./graphicalAreaMoves";
 import { raiseSelected } from "./graphicalDrawOrder";
 import { useAreaDrag, type AreaDragOptions, type DragSnapping } from "./graphicalAreaDrag";
-import { rememberGraphicStage } from './graphicalRemovalLayout';
+import { rememberGraphicParcels } from './graphicalRemovalLayout';
 import { getGraphicalPortalContainer, useGraphicControlHeight, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
 import LoadRetryButton from '../components/LoadRetryButton';
@@ -793,11 +793,6 @@ export default function GraphicalFields({
     locationCanvasRefs,
     toggleFullscreen,
   } = useGraphicalStageSize(activeLocationId, !loading && layoutReady && !layoutFailed);
-  useEffect(() => {
-    if (activeLocationId !== null && layoutReady && !loading && !layoutFailed) {
-      rememberGraphicStage(activeLocationId, { width: stageWidth, height: measuredStageHeight });
-    }
-  }, [activeLocationId, layoutReady, loading, layoutFailed, stageWidth, measuredStageHeight]);
   const focusGraphicWorkspace = useEventCallback(() => {
     const canvas = activeLocationId === null ? null : locationCanvasRefs.current[activeLocationId];
     (document.fullscreenElement && canvas ? canvas : graphicWorkspaceRef.current)?.focus({ preventScroll: true });
@@ -1049,6 +1044,18 @@ export default function GraphicalFields({
     const contentBounds = getContentBoundsFromRects([...(boundary ? [boundary] : []), ...fieldViewModels, ...bedBounds]);
     return { parcels, fieldRectsById, spacing, savedGeometry, contentBounds };
   }, [activeLayout, layoutBeds, layoutBedPositions]);
+  useEffect(() => {
+    if (!activeLayout || activeLocationId === null || !layoutReady || loading || layoutFailed
+      || areaDraft || dimensionPreview || movedArea || moveSaving || moveSelection.moved) return;
+    const revision = layoutMoveRevisions.current.get(activeLocationId);
+    if (!revision) return;
+    const shown = removalShownPositions('field', [], activeLayout, [], { fields: layoutsByField, beds: layoutsByBed });
+    rememberGraphicParcels(activeLocationId, {
+      season: activeSeasonId ?? null, revision, stage: { width: stageWidth, height: measuredStageHeight },
+      layout: shown ? { ...shown, scene_revision: revision } : undefined,
+    });
+  }, [activeLayout, activeLocationId, activeSeasonId, areaDraft, dimensionPreview, layoutReady, layoutsByBed,
+    layoutsByField, loading, layoutFailed, measuredStageHeight, movedArea, moveSaving, moveSelection.moved, stageWidth]);
   const hasMetricGeometry = Boolean(activeLayout?.boundary || activeScene?.parcels.some(parcel => parcel.layout.pixelsPerMeter));
   const hasApproximateGeometry = !activeLayout?.boundary || Boolean(activeScene?.parcels.some(({ layout }) =>
     !layout.pixelsPerMeter || layout.bedRects.some(bed => !bed.supportsMetricSpacing)));

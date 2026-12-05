@@ -5,11 +5,17 @@ import { getGraphicalBedLayout, getSchematicLocationLayout } from './graphicalAr
 import { WORKSPACE_MIN_HEIGHT, WORKSPACE_MIN_WIDTH } from './graphicalFieldsGeometry';
 import type { RectSize } from './graphicalLayoutUtils';
 
-const lastStages = new Map<number, RectSize>();
+interface ShownParcels {
+  season: number | null;
+  revision: string;
+  stage: RectSize;
+  layout?: AreaRemovalGraphicLayout;
+}
+const lastShownParcels = new Map<number, ShownParcels>();
 
-/** Preserve the canvas proportions when switching from Graphic to List in this tab. */
-export function rememberGraphicStage(locationId: number, stage: RectSize) {
-  lastStages.set(locationId, stage);
+/** Keep the exact automatic parcel positions shown before switching to List in this tab. */
+export function rememberGraphicParcels(locationId: number, scene: ShownParcels) {
+  lastShownParcels.set(locationId, scene);
 }
 
 /** Load a checked removal's Graphic positions even when its canvas is unmounted. */
@@ -27,6 +33,9 @@ export async function loadListRemovalGraphicLayout(
 
   const first = (await layoutAPI.listByLocation(locationId, signal)).data;
   if (!first.move_revision) throw new Error('The Graphic layout has no checked revision.');
+  const shownParcels = lastShownParcels.get(locationId);
+  if (kind === 'field' && shownParcels?.revision === first.move_revision
+    && shownParcels.season === (displayedSeason ?? null)) return shownParcels.layout;
   const [locations, fields, beds] = await Promise.all([
     locationAPI.listAll(displayedSeason, signal),
     fieldAPI.listAll(displayedSeason, signal),
@@ -45,7 +54,7 @@ export async function loadListRemovalGraphicLayout(
     fields: Object.fromEntries(current.field_layouts.map(layout => [layout.field, layout])),
     beds: Object.fromEntries(current.bed_layouts.map(layout => [layout.bed, layout])),
   };
-  const stage = lastStages.get(locationId) ?? { width: WORKSPACE_MIN_WIDTH, height: WORKSPACE_MIN_HEIGHT };
+  const stage = shownParcels?.stage ?? { width: WORKSPACE_MIN_WIDTH, height: WORKSPACE_MIN_HEIGHT };
   const scene = getSchematicLocationLayout(location, localFields, saved.fields, current.location_boundary ?? null,
     0, stage.width, stage.height);
   const parcels = kind === 'bed' ? localFields.filter(area => area.id === fieldId)
