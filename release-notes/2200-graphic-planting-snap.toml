@@ -1,0 +1,25 @@
+id = "2200-graphic-planting-snap"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Beim Verschieben und Ändern der Größe von Pflanzmustern in der Grafik helfen Einrastpunkte und kurz eingeblendete Hilfslinien."
+
+[text.en]
+summary = "Planting patterns in Graphic snap to nearby edges and rows as you move or resize them. Temporary guides show the alignment."
+
+[text.es]
+summary = "Los patrones de plantación se ajustan a bordes y filas cercanos al moverlos o cambiar su tamaño. Unas guías temporales muestran la alineación."
+
+[text.fr]
+summary = "Les motifs de plantation s’alignent sur les bords et les rangs proches lorsqu’on les déplace ou les redimensionne dans le graphique."
+
+[text.it]
+summary = "Gli schemi di piantagione si agganciano ai bordi e alle file vicini quando li sposti o li ridimensioni nel grafico."
+
+[text.nl]
+summary = "Plantpatronen lijnen bij het verplaatsen of schalen uit op nabije randen en rijen. Tijdelijke hulplijnen tonen de uitlijning."
+
+[text.pt]
+summary = "Ao mover ou redimensionar padrões de plantação no gráfico, estes alinham-se com bordas e linhas próximas."

@@ -4,16 +4,18 @@ import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numbe
 import type { GuideLine } from './graphicalFieldsGeometry';
 import type { PlantDistanceGuide } from './individualPlantSnapping';
 
-export function GraphicalSnapGuides({ guides, scale }: { guides: GuideLine[]; scale: number }) {
+export function GraphicalSnapGuides({ guides, scale, planting = false }: {
+  guides: GuideLine[]; scale: number; planting?: boolean;
+}) {
   const { palette } = useTheme();
   const locale = getActiveFormattingLocale();
-  const stroke = 1.5 / scale;
+  const stroke = (planting ? 1 : 1.5) / scale;
   return guides.map(guide => {
     const vertical = guide.orientation === 'vertical';
-    const color = guide.gapCm === undefined ? palette.error.main : palette.primary.main;
+    const color = !planting && guide.gapCm === undefined ? palette.error.main : palette.primary.main;
     const center = (guide.start + guide.end) / 2;
     return (
-      <Group key={guide.target} listening={false}>
+      <Group key={guide.target} listening={false} data-testid={planting ? 'planting-layout-snap-guide' : undefined}>
         <Rect
           x={vertical ? guide.value - stroke / 2 : guide.start}
           y={vertical ? guide.start : guide.value - stroke / 2}

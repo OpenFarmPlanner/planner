@@ -12,6 +12,7 @@ import {
   type LayoutRect, type RowDirection,
 } from '../planting-plans/plantLayouts';
 import { schematicDirectionOfAngle, schematicRowAngle, turnSchematicRow } from './schematicRowDirection';
+import type { PlantingPeriod } from './individualPlantGeneration';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
@@ -47,6 +48,7 @@ export interface CropLayoutCreation {
   bed: { widthM: number; lengthM: number };
   spacing?: PlantingPlan['layout_spacing'];
   recommendedSpacing?: PlantingPlan['layout_recommended_spacing'];
+  period?: PlantingPeriod | null;
   excluded?: readonly LayoutRect[];
   plantsPerSqm?: number | null;
   suggestDirection?: boolean;
