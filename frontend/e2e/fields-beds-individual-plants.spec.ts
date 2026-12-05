@@ -557,10 +557,10 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await plotTarget.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Pflanzen hinzufügen', exact: true }).press('Enter');
   await continueIndividualPlacement(page, 'Rhabarber');
-  // Adding plants is not plan administration: no location row and no plan section.
+  // Shared plan inputs have their own section in the planting inspector.
   await expect(panel).toHaveAccessibleName('Pflanzen hinzufügen');
   await expect(panel.getByTestId('individual-plants-parcel')).toHaveCount(0);
-  await expect(panel.getByRole('heading', { name: 'Anbauplan', level: 3 })).toHaveCount(0);
+  await expect(panel.getByRole('heading', { name: 'Anbauplan', level: 3 })).toBeVisible();
   await expect(panel.getByText(/Der Punkt zeigt die Stammposition/)).toHaveCount(0);
   await expect(panel.getByRole('heading', { name: 'Platzierung', level: 3 })).toBeVisible();
   // The plant diameter is directly editable (#2116), without a disclosure or an estimate action.
@@ -617,7 +617,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(manual).toHaveAttribute('aria-expanded', 'true');
 
   for (const [index, coordinates] of [['3,5', '3'], ['3,5', '6,4']].entries()) {
-    if (index) await panel.getByRole('button', { name: 'Neue Stammposition' }).click();
+    if (index) await panel.getByRole('button', { name: 'Weitere Pflanze setzen' }).click();
     await panel.getByRole('textbox', { name: 'X (m)', exact: true }).fill(coordinates[0]);
     await panel.getByRole('textbox', { name: 'Y (m)', exact: true }).fill(coordinates[1]);
     await panel.getByRole('button', { name: 'Position hinzufügen' }).focus();
@@ -631,9 +631,34 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   const firstRow = panel.getByRole('button', { name: 'Pflanze 1', exact: true });
   await firstRow.click();
   await expect(firstRow).toHaveAttribute('aria-pressed', 'true');
+  const properties = panel.getByTestId('selected-plant-properties');
+  await expect(properties).toHaveAccessibleName('Pflanze 1');
+  await expect(properties).toContainText('Relativ zu Obstparzelle');
+  const x = properties.getByRole('textbox', { name: 'X (m)', exact: true });
+  const saveButton = panel.getByRole('button', { name: 'Speichern', exact: true });
+  await x.fill('3,');
+  await x.blur();
+  await expect(saveButton).toBeDisabled();
+  await expect.poll(async () => (await shape(page, 'individual-stem-new-1'))?.x_m).toBe(3.5);
+  await expect(properties.getByRole('button', { name: 'Position übernehmen' })).toHaveCount(0);
+  await x.fill('3,75');
+  await x.press('Enter');
+  await expect.poll(async () => (await shape(page, 'individual-stem-new-1'))?.x_m).toBe(3.75);
+  await panel.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect.poll(async () => (await shape(page, 'individual-stem-new-1'))?.x_m).toBe(3.5);
+  await panel.getByRole('button', { name: 'Pflanze 2', exact: true }).click();
+  await expect(properties.getByRole('textbox', { name: 'Y (m)', exact: true })).toHaveValue('6,4');
+  await firstRow.click();
   await firstRow.press('Escape');
   await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'false');
-  const saveButton = panel.getByRole('button', { name: 'Speichern', exact: true });
+  const secondPreview = await canvasInteractionPoint(page, 'individual-stem-new-2');
+  await page.mouse.click(secondPreview.x, secondPreview.y);
+  const secondRow = panel.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Pflanze 2', exact: true }) });
+  await expect(secondRow.getByRole('button', { name: 'Pflanze 2', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(secondRow.getByTestId('selected-plant-properties')).toHaveCount(1);
+  await expect(properties).toHaveAccessibleName('Pflanze 2');
+  await expect(x).toBeInViewport({ ratio: 0.9 });
+  await page.screenshot({ path: testInfo.outputPath('selected-apple-properties.png'), animations: 'disabled' });
   const inspector = page.getByTestId('graphical-object-preview');
   const editPositions = inspector.getByRole('button', { name: 'Positionen bearbeiten' });
   const [creation] = await Promise.all([

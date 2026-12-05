@@ -222,7 +222,7 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu');
   const labels = [
-    'Anbauplan-Details', 'Zur Kultur', 'Einzelpflanzen bearbeiten', 'Neue Stammposition',
+    'Anbauplan-Details', 'Zur Kultur', 'Einzelpflanzen bearbeiten', 'Weitere Pflanze setzen',
     'Mehrere auswählen', 'Pflanze entfernen',
   ];
   await expect(menu.getByRole('menuitem')).toHaveText(labels);
@@ -257,7 +257,7 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   await removal.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(removal).toBeHidden();
   await clickStem(page, first.id, 'right');
-  await menu.getByRole('menuitem', { name: 'Neue Stammposition' }).click();
+  await menu.getByRole('menuitem', { name: 'Weitere Pflanze setzen' }).click();
   const panel = individualPlantsPanel(page);
   await pausePlacement(panel);
   await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'false');

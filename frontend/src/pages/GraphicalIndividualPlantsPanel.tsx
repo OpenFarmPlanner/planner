@@ -180,6 +180,18 @@ export function GraphicalIndividualPlantsPanel({
     if (reference?.kind === 'location') return reference.id === location.id ? location : undefined;
     return reference?.kind === 'bed' ? beds.find(bed => bed.id === reference.id) : fields.find(field => field.id === reference?.id);
   };
+  const [plantListExpanded, setPlantListExpanded] = useState(false);
+  const selectedPropertiesRef = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    const properties = selectedPropertiesRef.current;
+    const scroller = properties?.closest<HTMLElement>('[data-testid="graphic-planting-properties"]');
+    if (!properties || !scroller) return;
+    const card = properties.getBoundingClientRect();
+    const viewport = scroller.getBoundingClientRect();
+    const distance = card.top < viewport.top ? card.top - viewport.top
+      : Math.min(card.top - viewport.top, Math.max(0, card.bottom - viewport.bottom));
+    if (distance) scroller.scrollTop += distance;
+  }, [selectedKey, plantListExpanded]);
   const container = containerFor(parent);
   const path = parent?.kind === 'bed' && container && 'field' in container
     ? [fields.find(field => field.id === container.field)?.name, container.name].filter(Boolean).join(' · ')
@@ -284,6 +296,31 @@ export function GraphicalIndividualPlantsPanel({
       else addStem({ ...resolution.local, graphic: resolution.point });
     }
   };
+  const selectedProperties = draft && selected && coordinatesContainer && coordinateBounds && (
+    <Stack key={selected.key} component="fieldset" ref={selectedPropertiesRef}
+      aria-labelledby={plantListExpanded ? `${titleId}-plant-${selected.key}` : undefined} data-testid="selected-plant-properties" spacing={1}
+      sx={{ m: 0, px: 1.25, py: 1, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+      {!plantListExpanded && <Typography component="legend" variant="subtitle2" sx={sectionTitleSx}>
+        {t('fields:individualPlants.positionIndex', { index: number(stems.findIndex(stem => stem.key === selected.key) + 1, 0) })}
+      </Typography>}
+      <Typography variant="caption" color="text.secondary">
+        {t('fields:individualPlants.relativeTo', { name: coordinatesContainer.name })}
+      </Typography>
+      <Stack direction="row" spacing={1}>
+        <GraphicalMetricField label={tr('x')} value={selected.x_m} max={coordinateBounds.width} disabled={saving}
+          onCommit={x_m => commitCoordinates({ x_m, y_m: selected.y_m })}
+          onValidityChange={valid => setMetricValidityFor('plant:x', valid)} />
+        <GraphicalMetricField label={tr('y')} value={selected.y_m} max={coordinateBounds.height} disabled={saving}
+          onCommit={y_m => commitCoordinates({ x_m: selected.x_m, y_m })}
+          onValidityChange={valid => setMetricValidityFor('plant:y', valid)} />
+      </Stack>
+      <CoordinateHelp field={coordinatesContainer} />
+      <Button size="small" sx={{ alignSelf: 'flex-start', minHeight: 44 }} disabled={saving}
+        onClick={() => update({ selectedKey: null, ...(canAdd && { placing: 'add' }) })}>
+        {tr(canAdd ? 'newPosition' : 'selection.clear')}
+      </Button>
+    </Stack>
+  );
   const finalization = draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (
     <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
       <Button disabled={saving} onClick={closeEditor}>{t('common:actions.cancel')}</Button>
@@ -351,30 +388,7 @@ export function GraphicalIndividualPlantsPanel({
         {draft && !placementContext && <Alert severity="info">{tr('geometryUnknown')}</Alert>}
         {pending > 0 && <Typography role="status" variant="body2">{t('fields:individualPlants.pendingCount', { count: pending, formatted: number(pending, 0) })}</Typography>}
 
-        {draft && selected && coordinatesContainer && coordinateBounds && (
-          <Stack key={selected.key} component="fieldset" data-testid="selected-plant-properties" spacing={1}
-            sx={{ m: 0, px: 1.25, py: 1, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
-            <Typography component="legend" variant="subtitle2" sx={sectionTitleSx}>
-              {t('fields:individualPlants.positionIndex', { index: number(stems.findIndex(stem => stem.key === selected.key) + 1, 0) })}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {t('fields:individualPlants.relativeTo', { name: coordinatesContainer.name })}
-            </Typography>
-            <Stack direction="row" spacing={1}>
-              <GraphicalMetricField label={tr('x')} value={selected.x_m} max={coordinateBounds.width} disabled={saving}
-                onCommit={x_m => commitCoordinates({ x_m, y_m: selected.y_m })}
-                onValidityChange={valid => setMetricValidityFor('plant:x', valid)} />
-              <GraphicalMetricField label={tr('y')} value={selected.y_m} max={coordinateBounds.height} disabled={saving}
-                onCommit={y_m => commitCoordinates({ x_m: selected.x_m, y_m })}
-                onValidityChange={valid => setMetricValidityFor('plant:y', valid)} />
-            </Stack>
-            <CoordinateHelp field={coordinatesContainer} />
-            <Button size="small" sx={{ alignSelf: 'flex-start', minHeight: 44 }} disabled={saving}
-              onClick={() => update({ selectedKey: null, ...(canAdd && { placing: 'add' }) })}>
-              {tr(canAdd ? 'newPosition' : 'selection.clear')}
-            </Button>
-          </Stack>
-        )}
+        {!plantListExpanded && selectedProperties}
 
         <Stack component="section" aria-labelledby={`${titleId}-plan`} spacing={1.5}>
           <Typography id={`${titleId}-plan`} component="h3" variant="subtitle2" sx={sectionTitleSx}>{tr('planSection')}</Typography>
@@ -563,25 +577,30 @@ export function GraphicalIndividualPlantsPanel({
                 </Box>;
               })}
             </Box>}
-            <Disclosure label={t('fields:individualPlants.plantList', { formatted: number(stems.length, 0) })}>
+            <Disclosure label={t('fields:individualPlants.plantList', { formatted: number(stems.length, 0) })}
+              expanded={plantListExpanded} onExpandedChange={setPlantListExpanded}>
               <Box component="ul" aria-label={tr('position')}
-                sx={{ listStyle: 'none', p: 0, m: 0, maxHeight: 180, overflowY: 'auto' }}>
+                sx={{ listStyle: 'none', p: 0, m: 0 }}>
                 {stems.map((stem, index) => {
                   const label = t('fields:individualPlants.positionIndex', { index: number(index + 1, 0) });
                   const removalDisabled = saving
                     || Boolean(draft?.planId && !canRemoveIndividualStem(stems.length, draft.count));
-                  return <Stack key={stem.key} component="li" direction="row" sx={{ alignItems: 'center',
-                    contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' }}>
-                    <Button disabled={saving} aria-pressed={stem.key === selectedKey} onClick={() => update({ selectedKey: stem.key === selectedKey ? null : stem.key })}
-                      sx={{ flex: 1, justifyContent: 'flex-start', minHeight: 44,
-                        bgcolor: stem.key === selectedKey ? 'action.selected' : undefined }}>
-                      {label}
-                    </Button>
-                    {draft && <IconButton disabled={removalDisabled}
-                      color="error" aria-label={`${tr('removePosition')} · ${label}`}
-                      sx={{ width: 44, height: 44 }} onClick={() => changeStem(stem.key, null)}>
-                      <DeleteOutlineIcon fontSize="small" />
-                    </IconButton>}
+                  return <Stack key={stem.key} component="li" sx={{
+                    ...(stem.key !== selectedKey && { contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' }),
+                  }}>
+                    <Stack direction="row" sx={{ alignItems: 'center' }}>
+                      <Button id={`${titleId}-plant-${stem.key}`} disabled={saving} aria-pressed={stem.key === selectedKey} onClick={() => update({ selectedKey: stem.key === selectedKey ? null : stem.key })}
+                        sx={{ flex: 1, justifyContent: 'flex-start', minHeight: 44,
+                          bgcolor: stem.key === selectedKey ? 'action.selected' : undefined }}>
+                        {label}
+                      </Button>
+                      {draft && <IconButton disabled={removalDisabled}
+                        color="error" aria-label={`${tr('removePosition')} · ${label}`}
+                        sx={{ width: 44, height: 44 }} onClick={() => changeStem(stem.key, null)}>
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>}
+                    </Stack>
+                    {plantListExpanded && stem.key === selectedKey && selectedProperties}
                   </Stack>;
                 })}
               </Box>
