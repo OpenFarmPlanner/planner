@@ -1,0 +1,25 @@
+id = "mobile-library-filter-back"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Bibliotheksimport auf dem Handy schließt die Zurück-Taste zuerst den Filter. Die Suche und die gefilterten Ergebnisse bleiben geöffnet."
+
+[text.en]
+summary = "When importing from the library on a phone, Back closes the filter first and keeps the search and filtered results open."
+
+[text.fr]
+summary = "Lors d’un import depuis la bibliothèque sur téléphone, le bouton Retour ferme d’abord le filtre et conserve la recherche et les résultats filtrés."
+
+[text.es]
+summary = "Al importar desde la biblioteca en el móvil, el botón Atrás cierra primero el filtro y mantiene abiertas la búsqueda y los resultados filtrados."
+
+[text.it]
+summary = "Quando importi dalla biblioteca sul telefono, il pulsante Indietro chiude prima il filtro e mantiene aperti la ricerca e i risultati filtrati."
+
+[text.pt]
+summary = "Ao importar da biblioteca no telemóvel, o botão Voltar fecha primeiro o filtro e mantém a pesquisa e os resultados filtrados abertos."
+
+[text.nl]
+summary = "Bij het importeren uit de bibliotheek op je telefoon sluit de terugknop eerst het filter. De zoekopdracht en de gefilterde resultaten blijven zichtbaar."

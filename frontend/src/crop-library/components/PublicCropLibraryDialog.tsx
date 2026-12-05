@@ -73,6 +73,7 @@ const previewBadgeSx = {
 const PUBLIC_CROP_LIBRARY_HISTORY_KEY = 'openFarmPlannerPublicCropLibrary';
 const PUBLIC_CROP_LIBRARY_DETAIL_HISTORY_KEY = 'openFarmPlannerPublicCropLibraryDetail';
 const PUBLIC_CROP_LIBRARY_STACKED_DIALOG_HISTORY_KEY = 'openFarmPlannerPublicCropLibraryStackedDialog';
+const PUBLIC_CROP_LIBRARY_FILTER_HISTORY_KEY = 'openFarmPlannerPublicCropLibraryFilter';
 const FULL_LIBRARY_PATH = '/app/crop-library';
 
 function LibraryEmptyState({
@@ -167,6 +168,7 @@ export function PublicCropLibraryDialog({
   const [filters, setFilters] = useState<PublicCropFilterState>(EMPTY_PUBLIC_CROP_FILTERS);
   const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null);
   const isFilterPopoverOpen = Boolean(filterAnchorEl);
+  const closeFilterPopover = () => setFilterAnchorEl(null);
   const activeFilterCount = countActivePublicCropFilters(filters);
   const [mobileStep, setMobileStep] = useState<'list' | 'detail'>('list');
   const [focusSelectedResult, setFocusSelectedResult] = useState(false);
@@ -257,6 +259,12 @@ export function PublicCropLibraryDialog({
     open: open && stackedDialogOpen,
     onClose: () => onCloseStackedDialog?.(),
     historyKey: PUBLIC_CROP_LIBRARY_STACKED_DIALOG_HISTORY_KEY,
+    enabled: useMobileFilterLayout,
+  });
+  useOverlayHistory({
+    open: open && isFilterPopoverOpen,
+    onClose: closeFilterPopover,
+    historyKey: PUBLIC_CROP_LIBRARY_FILTER_HISTORY_KEY,
     enabled: useMobileFilterLayout,
   });
 
@@ -402,7 +410,10 @@ export function PublicCropLibraryDialog({
                   open={isFilterPopoverOpen}
                   popoverId="public-crop-filters-popover"
                   touch={useMobileFilterLayout}
-                  onClick={(event) => setFilterAnchorEl(event.currentTarget)}
+                  onClick={(event) => {
+                    if (useMobileFilterLayout) event.currentTarget.focus({ preventScroll: true });
+                    setFilterAnchorEl(event.currentTarget);
+                  }}
                 />
                 <PublicCropBatchSelectButton batch={batch} disabled={importingId !== null} onEnter={() => setMobileStep('list')} />
             </>}
@@ -412,13 +423,13 @@ export function PublicCropLibraryDialog({
 
         <PublicCropFiltersPopover
           anchorEl={filterAnchorEl}
-          onClose={() => setFilterAnchorEl(null)}
+          onClose={closeFilterPopover}
           filters={filters}
           onFilterChange={(key, value) => setFilters((prev) => ({ ...prev, [key]: value }))}
           options={filterOptions}
           onReset={() => {
             setFilters(EMPTY_PUBLIC_CROP_FILTERS);
-            setFilterAnchorEl(null);
+            closeFilterPopover();
           }}
         />
 
