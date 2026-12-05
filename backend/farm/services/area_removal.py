@@ -19,13 +19,14 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from typing import Any, Literal, TypedDict
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from django.core import serializers, signing
 from django.db import IntegrityError, transaction
 from django.db.models import Model, Q
 from django.utils import timezone
 
+from farm.history.linked_batches import LINKED_BATCHES, link_batches
 from farm.history.records import (
     _entity_display_name,
     _entity_type_for,
@@ -37,8 +38,10 @@ from farm.history.records import (
 from farm.models import (
     BatchOperation,
     Bed,
+    BedLayout,
     EntityRevision,
     Field,
+    FieldLayout,
     Location,
     Project,
     ProjectMembership,
@@ -509,111 +512,185 @@ def _require_current_membership(project: Project, user_id: int) -> None:
         raise PermissionDenied('You are no longer a member of this project.')
 
 
+@dataclass(frozen=True)
+class CheckedAreaRemoval:
+    payload: dict[str, Any]
+    items: list[RemovalItem]
+    season: Season | None
+    pins: GraphicPins | None
+
+
+def _check_area_removal(
+    project, token, user_id, graphic_layout,
+) -> CheckedAreaRemoval:
+    payload = _read_token(token, project, user_id)
+    season = project_season(project, payload['season']) if payload['season'] is not None else None
+    if payload['season'] is not None and season is None:
+        raise GeometryChangeConflict(
+            'geometry_preview_stale', 'The season changed since the preview.',
+        )
+    resolution = payload.get('resolution')
+    layout = _graphic_layout(graphic_layout)
+    items, conflicts = _build(
+        project, payload['kind'], payload['ids'], season, lock=True, resolution=resolution,
+    )
+    current = {
+        **_token_payload(project, payload['kind'], items, season, user_id),
+        'resolution': resolution, **_layout_digest(layout),
+    }
+    if current != payload:
+        raise GeometryChangeConflict(
+            'geometry_preview_stale',
+            'The areas, their plans or the checked layout changed; check again.',
+        )
+    if conflicts:
+        raise GeometryChangeConflict(
+            'geometry_change_blocked', 'The removal conflicts with existing records.',
+            conflicts=conflicts,
+        )
+    pins = _graphic_pins(payload['kind'], [item.area for item in items], layout, lock=True)
+    return CheckedAreaRemoval(payload, items, season, pins)
+
+
+def _commit_area_removal(
+    project, checked: CheckedAreaRemoval, token, request_id, *, user_id, actor_label,
+    allow_redo=False,
+) -> BatchOperation:
+    payload, items, season, pins = checked.payload, checked.items, checked.season, checked.pins
+    resolution = payload.get('resolution')
+    try:
+        with transaction.atomic():
+            batch = start_batch_operation(
+                project=project, operation_type=BatchOperation.TYPE_AREA_REMOVAL,
+                request_id=request_id, initiated_by_id=user_id, user_name=actor_label,
+            )
+    except IntegrityError as exc:
+        raise GeometryChangeConflict(
+            'geometry_request_changed', 'This request ID belongs to another change.',
+        ) from exc
+    retired: list[int] = []
+    replaced_setup: list[int] = []
+    deleted_versions: list[str] = []
+    targets = [
+        {'id': item.area.pk, 'name': item.area.name, 'outcome': item.outcome}
+        for item in items
+    ]
+    combined = RemovalEntries.combine([item.entries for item in items])
+    harvest_ids = (
+        {row.harvest_id for row in combined.allocations} if resolution == 'delete' else set()
+    )
+    entry_guards = []
+    with revision_batch(batch):
+        # Before any deletion, so a deleted target's position is restored with it.
+        shown = pins.apply(actor_label) if pins else None
+        entry_changes = (
+            apply_entries(combined, resolution, batch, actor_label) if resolution else []
+        )
+        for item in items:
+            if item.outcome == OUTCOME_RETIRE:
+                entry_guards.append({
+                    'area': item.area.pk, 'plans': [p.pk for p in item.entries.plans],
+                    'tasks': [t.pk for t in item.entries.tasks],
+                })
+                retired += [version.pk for version in _retire(item.retirement)]
+                replaced_setup += [
+                    setup.pk for setup in item.retirement.replaced_setup.values()
+                ]
+                changed = _sync_mirror_after(item.area, item.kind, actor_label=actor_label)
+                _record(project, item.area, changed, actor_label=actor_label, batch=batch)
+            else:
+                deleted_versions.append(_delete(project, item, batch, actor_label))
+    for guard in entry_guards:
+        guard['fingerprint'] = _entry_guard(project, payload['kind'], season, guard)
+    batch.context = {
+        '_harvest_ids': sorted(harvest_ids),
+        '_harvest_guard': harvest_guard(project, harvest_ids),
+        '_entry_changes': entry_changes, '_entry_guards': entry_guards,
+        'kind': payload['kind'],
+        'targets': targets,
+        'name': items[0].area.name if len(items) == 1 else '',
+        'count': len(items),
+        'season': season.pk if season else None,
+        'season_label': season.label if season else '',
+        'version_ids': retired,
+        '_superseded_setup_ids': replaced_setup,
+        '_deleted_versions': deleted_versions,
+        '_request_hash': _request_hash(token),
+        **({'_redo_resolution': resolution} if allow_redo else {}),
+        **({'_graphic_layout': shown} if shown else {}),
+    }
+    batch.completed_at = timezone.now()
+    batch.save(update_fields=['context', 'completed_at'])
+    return batch
+
+
+@transaction.atomic
 def confirm_area_removal(
     project: Project, token: str, request_id: UUID, *, user_id: int, actor_label: str,
     graphic_layout: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Recheck and remove every previewed area atomically, or replay its receipt.
-
-    `graphic_layout` repeats the previewed one, which the token names by its digest.
-    """
-    payload = _read_token(token, project, user_id)
+    """Recheck and remove every previewed area atomically, or replay its receipt."""
+    _read_token(token, project, user_id)
+    lock_crop_project(project.pk)
+    _require_current_membership(project, user_id)
     previous = BatchOperation.objects.filter(request_id=request_id).first()
     if previous is not None:
         return _replayed(previous, project, user_id, token)
-    season = None
-    if payload['season'] is not None:
-        season = project_season(project, payload['season'])
-        if season is None:
-            raise GeometryChangeConflict(
-                'geometry_preview_stale', 'The season changed since the preview.',
-            )
-    with transaction.atomic():
-        lock_crop_project(project.pk)
-        _require_current_membership(project, user_id)
-        resolution = payload.get('resolution')
-        layout = _graphic_layout(graphic_layout)
-        items, conflicts = _build(
-            project, payload['kind'], payload['ids'], season, lock=True, resolution=resolution
+    checked = _check_area_removal(project, token, user_id, graphic_layout)
+    return _receipt(_commit_area_removal(
+        project, checked, token, request_id, user_id=user_id, actor_label=actor_label,
+    ))
+
+
+@transaction.atomic
+def confirm_mixed_area_removal(project, requests, *, user_id, actor_label):
+    """Check both kinds against the original scene before removing any target."""
+    lock_crop_project(project.pk)
+    _require_current_membership(project, user_id)
+    ids = [request['request_id'] for request in requests]
+    previous = {
+        batch.request_id: batch for batch in BatchOperation.objects.filter(request_id__in=ids)
+    }
+    if previous:
+        matches = [previous.get(request_id) for request_id in ids]
+        if all(matches):
+            batch_ids = [batch.pk for batch in matches]
+            if all(batch.context.get(LINKED_BATCHES) == batch_ids for batch in matches):
+                return {
+                    'batch_id': batch_ids[-1],
+                    'removals': [_replayed(batch, project, user_id, request['token'])
+                                 for batch, request in zip(matches, requests, strict=True)],
+                }
+        raise GeometryChangeConflict(
+            'geometry_request_changed', 'Removal request IDs do not match one group.',
         )
-        current = {
-            **_token_payload(project, payload['kind'], items, season, user_id),
-            'resolution': resolution, **_layout_digest(layout),
-        }
-        if current != payload:
-            raise GeometryChangeConflict(
-                'geometry_preview_stale',
-                'The areas, their plans or the checked layout changed; check again.',
-            )
-        if conflicts:
-            raise GeometryChangeConflict(
-                'geometry_change_blocked', 'The removal conflicts with existing records.',
-                conflicts=conflicts,
-            )
-        pins = _graphic_pins(payload['kind'], [item.area for item in items], layout, lock=True)
-        try:
-            with transaction.atomic():
-                batch = start_batch_operation(
-                    project=project, operation_type=BatchOperation.TYPE_AREA_REMOVAL,
-                    request_id=request_id, initiated_by_id=user_id, user_name=actor_label,
-                )
-        except IntegrityError as exc:
-            raise GeometryChangeConflict(
-                'geometry_request_changed', 'This request ID belongs to another change.',
-            ) from exc
-        retired: list[int] = []
-        replaced_setup: list[int] = []
-        deleted_versions: list[str] = []
-        targets = [
-            {'id': item.area.pk, 'name': item.area.name, 'outcome': item.outcome}
-            for item in items
-        ]
-        combined = RemovalEntries.combine([item.entries for item in items])
-        harvest_ids = (
-            {row.harvest_id for row in combined.allocations} if resolution == 'delete' else set()
+
+    preparations = [
+        _check_area_removal(project, request['token'], user_id, request.get('graphic_layout'))
+        for request in requests
+    ]
+    areas = [item.area for checked in preparations for item in checked.items]
+    if ({checked.payload['kind'] for checked in preparations} != {'field', 'bed'}
+            or len({checked.payload['season'] for checked in preparations}) != 1
+            or len({measurement_location(area).pk for area in areas}) != 1):
+        raise GeometryChangeConflict(
+            'area_removal_invalid', 'Select parcels and beds at one site and use one season.',
         )
-        entry_guards = []
-        with revision_batch(batch):
-            # Before any deletion, so a deleted target's position is restored with it.
-            shown = pins.apply(actor_label) if pins else None
-            entry_changes = (
-                apply_entries(combined, resolution, batch, actor_label) if resolution else []
-            )
-            for item in items:
-                if item.outcome == OUTCOME_RETIRE:
-                    entry_guards.append({
-                        'area': item.area.pk, 'plans': [p.pk for p in item.entries.plans],
-                        'tasks': [t.pk for t in item.entries.tasks],
-                    })
-                    retired += [version.pk for version in _retire(item.retirement)]
-                    replaced_setup += [
-                        setup.pk for setup in item.retirement.replaced_setup.values()
-                    ]
-                    changed = _sync_mirror_after(item.area, item.kind, actor_label=actor_label)
-                    _record(project, item.area, changed, actor_label=actor_label, batch=batch)
-                else:
-                    deleted_versions.append(_delete(project, item, batch, actor_label))
-        for guard in entry_guards:
-            guard['fingerprint'] = _entry_guard(project, payload['kind'], season, guard)
-        batch.context = {
-            '_harvest_ids': sorted(harvest_ids),
-            '_harvest_guard': harvest_guard(project, harvest_ids),
-            '_entry_changes': entry_changes, '_entry_guards': entry_guards,
-            'kind': payload['kind'],
-            'targets': targets,
-            'name': items[0].area.name if len(items) == 1 else '',
-            'count': len(items),
-            'season': season.pk if season else None,
-            'season_label': season.label if season else '',
-            'version_ids': retired,
-            '_superseded_setup_ids': replaced_setup,
-            '_deleted_versions': deleted_versions,
-            '_request_hash': _request_hash(token),
-            **({'_graphic_layout': shown} if shown else {}),
-        }
-        batch.completed_at = timezone.now()
-        batch.save(update_fields=['context', 'completed_at'])
-    return _receipt(batch)
+    fields = {area.pk for area in areas if isinstance(area, Field)}
+    if any(isinstance(area, Bed) and area.field_id in fields for area in areas):
+        raise GeometryChangeConflict(
+            'area_removal_invalid', 'A removed parcel already contains its beds.',
+        )
+
+    batches = [
+        _commit_area_removal(
+            project, checked, request['token'], request['request_id'],
+            user_id=user_id, actor_label=actor_label, allow_redo=True,
+        )
+        for checked, request in zip(preparations, requests, strict=True)
+    ]
+    receipt = link_batches(batches)
+    return {'batch_id': receipt.pk, 'removals': [_receipt(batch) for batch in batches]}
 
 
 def _entry_guard(
@@ -627,7 +704,38 @@ def _entry_guard(
     ).fingerprint(eligibility=False)
 
 
-def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: str) -> None:
+AREA_REMOVAL_REDO = '_area_removal_redo'
+
+
+def _restored_area_removal(project, context):
+    kind, ids, season_id, resolution = (
+        context['kind'], context['ids'], context['season'], context['resolution'],
+    )
+    season = project_season(project, season_id) if season_id is not None else None
+    if season_id is not None and season is None:
+        raise GeometryChangeConflict('geometry_undo_changed', 'The removal season is unavailable.')
+    items, conflicts = _build(project, kind, ids, season, lock=True, resolution=resolution)
+    if conflicts:
+        raise GeometryChangeConflict(
+            'geometry_undo_changed', 'Removal dependencies changed.', conflicts=conflicts,
+        )
+    fields = set(ids) if kind == 'field' else set()
+    beds = set(ids) if kind == 'bed' else set()
+    for area in items:
+        child_fields, child_beds = _subtree(project, kind, area.area.pk)
+        fields.update(field.pk for field in child_fields)
+        beds.update(bed.pk for bed in child_beds)
+    layouts = [
+        list(model.objects.filter(pk__in=target_ids).order_by('pk').values_list(
+            'pk', 'x', 'y', 'updated_at',
+        ))
+        for model, target_ids in ((FieldLayout, fields), (BedLayout, beds))
+    ]
+    fingerprint = digest([(item.outcome, item.fingerprint) for item in items] + layouts)
+    return CheckedAreaRemoval(context, items, season, None), fingerprint
+
+
+def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: str) -> int | None:
     """Restore deleted areas with their geometry and make retired ones available again."""
     from farm.history.restore import _MODEL_BY_ENTITY_TYPE, revert_batch_operation
 
@@ -692,7 +800,36 @@ def undo_area_removal(project: Project, batch: BatchOperation, *, actor_label: s
                 changed = _sync_mirror_after(area, kind, actor_label=actor_label)
                 _record(project, area, changed, actor_label=actor_label, batch=revert)
         revert.completed_at = timezone.now()
-        revert.save(update_fields=['completed_at'])
+        if '_redo_resolution' in context:
+            redo = {
+                'kind': context['kind'], 'ids': [target['id'] for target in context['targets']],
+                'season': context['season'], 'resolution': context['_redo_resolution'],
+            }
+            _, redo['fingerprint'] = _restored_area_removal(project, redo)
+            revert.context[AREA_REMOVAL_REDO] = redo
+        revert.save(update_fields=['completed_at', 'context'])
+        return revert.pk if AREA_REMOVAL_REDO in revert.context else None
+
+
+@transaction.atomic
+def redo_area_removal(project, undo, *, user_id, actor_label):
+    lock_crop_project(project.pk)
+    undo = BatchOperation.objects.select_for_update().get(pk=undo.pk, project=project)
+    if undo.reverted_at is not None:
+        raise GeometryChangeConflict('geometry_undo_done', 'This removal was already redone.')
+    context = undo.context[AREA_REMOVAL_REDO]
+    checked, fingerprint = _restored_area_removal(project, context)
+    if context['fingerprint'] != fingerprint:
+        raise GeometryChangeConflict(
+            'geometry_undo_changed', 'Removal dependencies or layouts changed.',
+        )
+    batch = _commit_area_removal(
+        project, checked, f'redo:{undo.pk}', uuid4(), user_id=user_id, actor_label=actor_label,
+        allow_redo=True,
+    )
+    undo.reverted_at = timezone.now()
+    undo.save(update_fields=['reverted_at'])
+    return batch.pk
 
 
 def _checked_retirements(project: Project, batch: BatchOperation) -> list[tuple[AreaKind, Model]]:

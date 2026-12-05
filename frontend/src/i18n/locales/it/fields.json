@@ -226,7 +226,7 @@
       "count_one": "{{formatted}} superficie coltivata selezionata",
       "count_many": "{{formatted}} superfici coltivate selezionate",
       "count_other": "{{formatted}} superfici coltivate selezionate",
-      "hint": "Tocca o fai clic su superfici dello stesso tipo per selezionarle",
+      "hint": "Tocca o fai clic sulle aree per selezionarle",
       "remove": "Rimuovi superfici",
       "clear": "Annulla selezione",
       "start": "Seleziona più elementi"
@@ -244,6 +244,24 @@
       "apply": "Applica",
       "x": "X (m)",
       "y": "Y (m)"
+    },
+    "selectionKinds": {
+      "layout_one": "{{count}} schema di impianto",
+      "layout_many": "{{count}} schemi di impianto",
+      "layout_other": "{{count}} schemi di impianto",
+      "plant_one": "{{count}} pianta singola",
+      "plant_many": "{{count}} piante singole",
+      "plant_other": "{{count}} piante singole",
+      "bed_one": "{{count}} aiuola",
+      "bed_many": "{{count}} aiuole",
+      "bed_other": "{{count}} aiuole",
+      "field_one": "{{count}} parcella",
+      "field_many": "{{count}} parcelle",
+      "field_other": "{{count}} parcelle",
+      "remove": "Rimuovi selezione",
+      "duplicate": "Duplica una parcella o più aiuole della stessa parcella.",
+      "removeAreasTogether": "Queste aree saranno rimosse insieme. {{names}}",
+      "unplaceLayouts": "Le posizioni di questi schemi saranno rimosse. I piani di impianto saranno conservati. {{names}}"
     },
     "moveSelection": {
       "layouts": {

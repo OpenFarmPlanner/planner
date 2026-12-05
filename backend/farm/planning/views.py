@@ -55,6 +55,7 @@ from farm.planning.crop_layout_moves import (
     move_crop_layouts,
 )
 from farm.planning.crop_layout_writes import LAYOUT_FIELDS, SPACING_FIELDS, commit_crop_layout
+from farm.planning.graphic_group import GraphicGroupSerializer, commit_graphic_group
 from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
     GraphicPlacementRequestSerializer,
@@ -775,13 +776,15 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         return Response({**self.get_serializer(proposed).data, 'undo_batch_id': batch_id})
 
     def _validated_layout_placement(
-        self, plan: PlantingPlan, data: dict[str, Any],
+        self, plan: PlantingPlan, data: dict[str, Any], layout_input: Any = ...,
     ) -> tuple[PlantingPlanSerializer, dict[str, Any]] | Response:
         if plan.bed_id:
             plan.bed = Bed.objects.select_for_update().get(pk=plan.bed_id)
         spacing = {name: data[name] for name in SPACING_FIELDS if name in data}
+        if layout_input is ...:
+            layout_input = self.request.data['layout']
         serializer = self.get_serializer(
-            plan, data={'layout': self.request.data['layout'], **spacing}, partial=True,
+            plan, data={'layout': layout_input, **spacing}, partial=True,
         )
         season_id = resolve_season_id_from_request(self.request)
         if not serializer.get_layout_location_id(plan) or plan.season_id != season_id:
@@ -892,6 +895,24 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         )
         return Response({
             'plan': self.get_serializer(plan).data, 'batch_id': batch.pk if batch else None,
+        })
+
+    @extend_schema(request=GraphicGroupSerializer)
+    @action(detail=False, methods=['post'], url_path='graphic-group')
+    def graphic_group(self, request) -> Response:
+        """Move or remove a mixed or cross-parent selection in one checked step (#2152)."""
+        payload = GraphicGroupSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        batch, plan_ids, reassignment = commit_graphic_group(
+            self, payload.validated_data['operations'], resolve_season_id_from_request(request),
+            _current_actor_label(request),
+        )
+        plans = list(self.get_queryset().filter(pk__in=plan_ids).order_by('pk'))
+        return Response({
+            'batch_id': batch.pk if batch else None,
+            'plans': self.get_serializer(plans, many=True).data,
+            'retired_plans': sorted(plan_ids - {plan.pk for plan in plans}),
+            'reassignment': reassignment,
         })
 
     @extend_schema(request=IndividualRemovalRequestSerializer)

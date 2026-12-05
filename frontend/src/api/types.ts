@@ -1433,6 +1433,12 @@ export interface AreaRemovalGraphicLayout {
   location_boundary?: LocationBoundaryOrigin;
 }
 
+export interface AreaRemovalConfirmation {
+  token: string;
+  request_id: string;
+  graphic_layout?: AreaRemovalGraphicLayout;
+}
+
 export interface AreaRemovalReceipt {
   kind: GrowingAreaKind;
   name: string;
@@ -1603,15 +1609,35 @@ export interface LocationLayoutsResponse {
   move_revision?: string;
 }
 
-export interface GraphicAreaMovePayload {
+export interface GraphicAreaMoveGroup {
   kind: 'field' | 'bed';
   parent: number;
-  revision: string;
   ids: number[];
   inferred: { id: number; x: number; y: number }[];
   dx: number;
   dy: number;
 }
+
+export type GraphicAreaMovePayload = { revision: string } & (
+  GraphicAreaMoveGroup | { groups: GraphicAreaMoveGroup[] }
+);
+
+export type GraphicPlantingOperation =
+  | { type: 'layout_move'; data: {
+    bed: number; members: { id: number; updated_at: string }[]; dx_m: number; dy_m: number;
+  } }
+  | { type: 'layout_removal'; plan: number; data: { expected_updated_at: string } }
+  | { type: 'stem_translation'; plan: number; data: {
+    placement_updated_at: string; stems: string[]; dx_m: number; dy_m: number; scene?: GraphicPlacementScene;
+  } }
+  | { type: 'stem_move'; plan: number; data: {
+    placement_updated_at: string; scene: GraphicPlacementScene; consolidate: true;
+    points: (GraphicStemPoint & { id: string })[];
+  } }
+  | { type: 'stem_removal'; data: {
+    request_id: string; mode: 'plant' | 'position';
+    plans: { plan: number; placement_updated_at: string; stems: string[] }[];
+  } };
 
 export interface LocationLayoutsPayload {
   pin_missing_only?: boolean;

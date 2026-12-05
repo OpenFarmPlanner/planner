@@ -1,13 +1,14 @@
-import type { GraphicStemPoint, IndividualMoveReassignment } from '../api/types';
+import type { GraphicPlantingOperation, GraphicStemPoint, IndividualMoveReassignment } from '../api/types';
 import type { DraftStem, PointToAdd } from './useIndividualPlants';
 import type { GraphicPlacementContext, GraphicPlacementError } from './graphicalPlantPlacement';
 import { matchesPlacementParent, roundStemInside, type PlacementParent } from './individualPlantGeometry';
 import { FIELD_WORLD_PX_PER_METER, type Point } from './graphicalFieldsGeometry';
 import type { GraphicalRotation } from './graphicalLayoutUtils';
 import { storedDelta } from './useGraphicalMoveSelection';
+import { groupPlantsByPlan, type GraphicalIndividualPlant } from './graphicalIndividualPlants';
 
 export type StemMoveProposal = { error: GraphicPlacementError | 'geometryChanged' }
-  | { changes: Map<string, PointToAdd>; dx_m: number; dy_m: number };
+  | { changes: Map<string, PointToAdd>; dx_m: number; dy_m: number; operations?: GraphicPlantingOperation[] };
 
 /** Resolve every point from the same world delta before any selected stem moves. */
 export function proposeStemMove(stems: readonly DraftStem[], keys: readonly string[], parent: PlacementParent,
@@ -62,6 +63,38 @@ export function reparentPoints(changes: ReadonlyMap<string, PointToAdd>, parent:
     const resolved = value.graphic ? { point: value.graphic } : context.resolveLocal(parent, value);
     return 'point' in resolved && resolved.point ? [{ ...resolved.point, id }] : [];
   });
+}
+
+export function proposeStemGroupMove(plants: readonly GraphicalIndividualPlant[],
+  contextFor: (parent: PlacementParent) => GraphicPlacementContext | null,
+  delta: Point, rotation: GraphicalRotation): { error: GraphicPlacementError | 'geometryChanged' }
+  | { changes: Map<string, PointToAdd>; operations: GraphicPlantingOperation[] } {
+  const changes = new Map<string, PointToAdd>();
+  const operations: GraphicPlantingOperation[] = [];
+  for (const { plan, plants: members } of groupPlantsByPlan(plants)) {
+    if (plan.id === undefined || !plan.updated_at) return { error: 'geometryChanged' };
+    const parent = members[0].parent;
+    const context = contextFor(parent);
+    if (!context) return { error: 'geometryUnknown' };
+    const stems = members.map(plant => plant.stemId);
+    const positions = (plan.individual_positions ?? []).map(stem => ({ ...stem, key: stem.id }));
+    const proposal = proposeStemMove(positions, stems, parent, context, delta, rotation);
+    if ('error' in proposal) return proposal;
+    const placement_updated_at = plan.updated_at;
+    const points = reparentPoints(proposal.changes, parent, context);
+    if (points) {
+      if (!context.scene || points.length !== stems.length) return { error: 'geometryChanged' };
+      operations.push({ type: 'stem_move', plan: plan.id,
+        data: { placement_updated_at, points, scene: context.scene, consolidate: true },
+      });
+    } else if (proposal.dx_m || proposal.dy_m) {
+      operations.push({ type: 'stem_translation', plan: plan.id, data: {
+        placement_updated_at, stems, dx_m: proposal.dx_m, dy_m: proposal.dy_m, scene: context.scene,
+      } });
+    }
+    for (const [id, point] of proposal.changes) changes.set(id, point);
+  }
+  return { changes, operations };
 }
 
 /** Sentences of the notice after a saved-plant move split or merged plans or divided harvests (#2126). */

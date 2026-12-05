@@ -192,3 +192,64 @@ class GraphicAreaMoveTest(ProjectApiTestCase):
         stranger = get_user_model().objects.create_user(username='move-stranger')
         self.client.force_authenticate(user=stranger)
         self.assertEqual(self.move(5, revision=owner_move.data['move_revision']).status_code, 403)
+
+    def _bed_in(self, field, name, x):
+        bed = Bed.objects.create(
+            field=field, project=self.project, name=name, width_m=0.8, length_m=1.8,
+        )
+        return BedLayout.objects.create(
+            bed=bed, project=self.project, location=self.location, x=x, y=0,
+        )
+
+    def group_move(self, groups):
+        revision = self.client.get(self.url).data.get('move_revision')
+        return self.client.patch(self.url, {'revision': revision, 'groups': groups}, format='json')
+
+    def test_cross_parent_and_mixed_level_groups_move_atomically_with_one_undo(self):
+        """#2152: parcels and beds of other parcels move as one step and one Undo."""
+        self.bed.width_m, self.bed.length_m = 0.8, 1.8
+        self.bed.save()
+        own = BedLayout.objects.create(
+            bed=self.bed, project=self.project, location=self.location, x=0, y=0,
+        )
+        other = self._bed_in(self.second.field, 'Other parcel bed', 0)
+        moved = self.group_move([
+            {'kind': 'field', 'parent': self.location.pk, 'ids': [self.third.field_id],
+             'inferred': [], 'dx': 15, 'dy': 0},
+            {'kind': 'bed', 'parent': self.field.pk, 'ids': [self.bed.pk], 'inferred': [],
+             'dx': 6, 'dy': 0},
+            {'kind': 'bed', 'parent': self.second.field_id, 'ids': [other.bed_id],
+             'inferred': [], 'dx': 6, 'dy': 0},
+        ])
+        self.assertEqual(moved.status_code, 200, moved.data)
+        own.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual((self.positions(), own.x, other.x), ((0, 120, 295), 6, 6))
+        self.assertEqual(BatchOperation.objects.filter(
+            operation_type=BatchOperation.TYPE_AREA_MOVE).count(), 3)
+        undo = self.revert(moved)
+        self.assertEqual(undo.status_code, 200, undo.data)
+        own.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual((self.positions(), own.x, other.x), ((0, 120, 280), 0, 0))
+        redo = self.revert(undo)
+        self.assertEqual(redo.status_code, 200, redo.data)
+        other.refresh_from_db()
+        self.assertEqual((self.positions(), other.x), ((0, 120, 295), 6))
+        self.assertEqual(self.revert(moved).data['code'], 'graphic_area_move_undo_done')
+
+    def test_invalid_member_or_parent_with_its_child_rejects_the_whole_group(self):
+        other = self._bed_in(self.second.field, 'Other parcel bed', 0)
+        parcel = {'kind': 'field', 'parent': self.location.pk, 'ids': [self.third.field_id],
+                  'inferred': [], 'dx': 15, 'dy': 0}
+        child = {'kind': 'bed', 'parent': self.second.field_id, 'ids': [other.bed_id],
+                 'inferred': [], 'dx': 6, 'dy': 0}
+        outside = self.group_move([parcel, {**child, 'dx': -30}])
+        self.assertEqual(outside.data['code'], 'graphic_area_move_outside')
+        twice = self.group_move([{**parcel, 'ids': [self.second.field_id]}, child])
+        self.assertEqual(twice.data['code'], 'graphic_area_move_changed')
+        self.assertEqual(self.group_move([parcel, parcel]).status_code, 400)
+        other.refresh_from_db()
+        self.assertEqual((self.positions(), other.x), ((0, 120, 280), 0))
+        self.assertFalse(BatchOperation.objects.filter(
+            operation_type=BatchOperation.TYPE_AREA_MOVE).exists())

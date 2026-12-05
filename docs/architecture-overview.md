@@ -594,12 +594,14 @@ unplacing and other allocation changes retain their existing preview and
 confirmation. Undo and redo recheck the plan and the destination footprint
 before saving either inverse.
 
-Outside Edit areas, Shift or Ctrl/⌘+click selects placed crop layouts from the
-same bed. The rectangle tool can also select their footprints. Dragging one outline or holding the arrow
-keys previews the same translation for the whole group. Releasing the pointer or
-the last held arrow commits one checked move. Escape cancels before release.
-The move keeps each plan's allocation and uses the same Graphic history controls
-for Undo and Redo.
+In Planning, select visible crop layouts and saved individual plants across
+beds and parcels. Edit areas selects the physical areas. A marquee selects
+contained footprints and saved stem points. Shift or Ctrl/⌘ extends the
+selection, and Ctrl/⌘+A selects eligible objects in the current mode. An area
+can still be inspected in Planning. Dragging a selected member or holding the
+arrow keys previews a common world displacement, projected into each parent
+frame. The command normalizes selected descendants of moving parcels and
+validates every target on release. Escape cancels before release.
 
 Removing the selected plant or plants (trash, the last context-menu action,
 the bar, or Delete) opens one confirmation that groups them by plan with
@@ -608,10 +610,24 @@ each exact total, and "Remove position(s) only" keeps the plants planned
 and pending. `POST /planting-plans/individual-removal/` validates every
 plan first (version, stems, at least one remaining plant, and no recorded
 harvests or losses for a total correction) and saves all of them as one
-`individual_removal` batch operation, reversible in the version history, or
+`individual_removal` batch operation with checked Undo and Redo, or
 saves nothing. Request IDs make retries idempotent. The client checks the
 same rules for the active season; the server also sees losses and harvests
 from other seasons and rejects the batch with a clear message.
+
+A mixed or cross-parent selection (#2152) commits through
+`POST /planting-plans/graphic-group/` (`farm/planning/graphic_group.py`): a
+list of typed operations (`layout_move`, `layout_removal`, `stem_translation`,
+`stem_move`, `stem_removal`; either all moves or all removals), each running its
+existing checked operation in one transaction, so one rejected member saves
+nothing. Removing a selected layout clears its placement and preserves its
+planting plan. Area moves of several parents use `groups` on the layout PATCH.
+Mixed physical removals send both preview tokens to
+`POST /growing-area-removal/confirm-group/`. The service validates them against
+the original scene before committing either member. The member batches each
+record the whole group (`farm/history/linked_batches.py`), so Undo and Redo
+reverse the whole group in one transaction. If a checked member changed or
+its history is incomplete, the reversal saves nothing.
 
 The schematic camera caps measured geometry at 500 CSS pixels per metre and
 allows zooming back to the fitted overview of a large site. The lower canvas

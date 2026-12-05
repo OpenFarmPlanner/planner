@@ -9,8 +9,9 @@ import { groupPlantsByPlan, type GraphicalIndividualPlant } from './graphicalInd
 import { individualCountAfterRemoval, individualRemovalBlock, type IndividualRemovalMode } from './individualPlantGeometry';
 
 /** Confirms removing the selected plants: the plants themselves or only their positions (#1727). */
-export function IndividualPlantRemovalDialog({ plants, onCancel, onConfirm }: {
+export function IndividualPlantRemovalDialog({ plants, layoutNames = [], onCancel, onConfirm }: {
   plants: readonly GraphicalIndividualPlant[];
+  layoutNames?: readonly string[];
   onCancel: () => void;
   onConfirm: (mode: IndividualRemovalMode) => void;
 }) {
@@ -28,11 +29,15 @@ export function IndividualPlantRemovalDialog({ plants, onCancel, onConfirm }: {
   });
   const single = plants.length === 1 ? plants[0] : null;
   const count = { count: plants.length, formatted: number(plants.length) };
-  const title = single ? t('fields:individualPlants.removal.title') : t('fields:individualPlants.removal.titleMany', count);
+  const title = layoutNames.length ? t('fields:graphical.selectionKinds.remove')
+    : single ? t('fields:individualPlants.removal.title') : t('fields:individualPlants.removal.titleMany', count);
   const blockedPlan = plantBlock === 'actualRecords' && blocked.length === 1 ? blocked[0].group.plan.id : undefined;
   return (
     <ConfirmationDialog open title={title}
       message={<Stack spacing={1.5}>
+        {layoutNames.length > 0 && <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+          {t('fields:graphical.selectionKinds.unplaceLayouts', { names: layoutNames.join(', ') })}
+        </Typography>}
         {single ? (
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{`${single.name} · ${t('fields:individualPlants.positionInPlan', {
             index: number(single.index), total: number(single.count) })}`}</Typography>
@@ -72,7 +77,7 @@ export function IndividualPlantRemovalDialog({ plants, onCancel, onConfirm }: {
         </Alert>}
       </Stack>}
       cancelLabel={t('common:actions.cancel')}
-      confirmLabel={mode === 'plant'
+      confirmLabel={layoutNames.length ? title : mode === 'plant'
         ? t(single ? 'fields:individualPlants.removal.plant' : 'fields:individualPlants.removal.plants')
         : t(single ? 'fields:individualPlants.removal.position' : 'fields:individualPlants.removal.positions')}
       confirmButtonProps={{ color: 'error' }}

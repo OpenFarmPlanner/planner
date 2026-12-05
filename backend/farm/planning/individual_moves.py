@@ -155,13 +155,15 @@ def _loss_fact(loss: CropLoss) -> dict[str, Any]:
     }
 
 
-def _lock_candidates(source: PlantingPlan, key: ParentKey) -> list[PlantingPlan]:
+def _lock_candidates(
+    source: PlantingPlan, key: ParentKey, excluded_targets: frozenset[int],
+) -> list[PlantingPlan]:
     candidates = list(
         PlantingPlan.objects.select_for_update(of=('self',)).filter(
             _parent_filter(key), project_id=source.project_id, season_id=source.season_id,
             crop_id=source.crop_id, planting_date=source.planting_date,
             cultivation_type=source.cultivation_type,
-        ).exclude(pk=source.pk).order_by('pk')
+        ).exclude(pk__in=excluded_targets | {source.pk}).order_by('pk')
     )
     ids = [plan.pk for plan in candidates]
     # Lock the commitments as well, so eligibility cannot change before the write.
@@ -194,13 +196,13 @@ def _eligible(
 
 def _merge_target(
     source: PlantingPlan, group: _Group, canopy: Decimal | None,
-    allocations: list[HarvestAllocation],
+    allocations: list[HarvestAllocation], excluded_targets: frozenset[int],
 ) -> PlantingPlan | None:
     """The one compatible plan at the destination; none if there is none or several."""
     settings = {name: getattr(source, name) for name in matched_settings()}
     settings['estimated_canopy_diameter_m'] = canopy
     eligible = [
-        plan for plan in _lock_candidates(source, group.key)
+        plan for plan in _lock_candidates(source, group.key, excluded_targets)
         if _eligible(plan, settings, group, allocations)
     ]
     return eligible[0] if len(eligible) == 1 else None
@@ -360,6 +362,7 @@ def reassign_plants(
     view: Any, source: PlantingPlan, scene: GraphicScene, *,
     kept: list[dict[str, Any]], remaining: int, groups: dict[ParentKey, list[dict[str, Any]]],
     explicit: bool, canopy: Decimal | None, population_changed: bool, consolidate: bool,
+    excluded_targets: frozenset[int] = frozenset(),
 ) -> MoveResult:
     """Apply one cross-parent correction atomically and return its exact before/after state.
 
@@ -378,7 +381,7 @@ def reassign_plants(
         raise blocked.conflict([_harvest_fact(row, 'separateEdits') for row in allocations])
     moved = [_Group(key, stems, len(stems)) for key, stems in groups.items()]
     for group in moved:
-        group.target = _merge_target(source, group, canopy, allocations)
+        group.target = _merge_target(source, group, canopy, allocations, excluded_targets)
     kept_group = _Group(plan_parent_key(source), kept, remaining) if remaining else None
     retirable = consolidate and _retirable(losses, attachments, tasks)
     keeper = kept_group or _choose_keeper(moved, retirable)

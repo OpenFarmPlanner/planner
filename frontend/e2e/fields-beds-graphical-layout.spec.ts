@@ -665,6 +665,13 @@ test('keeps camera shortcuts and hides position editing with read-only access', 
   const camera = await activeCamera(page);
   await card.press('ArrowLeft');
   await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(camera.x);
+  const startPan = await activeCamera(page);
+  const point = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(point.x + 24, point.y + 16, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(startPan.x);
   expect(await apiRequest(page, 'GET', path)).toEqual(initial);
 });
 

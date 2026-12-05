@@ -230,6 +230,87 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(redone.status_code, 200, redone.data)
         self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
 
+    def test_graphic_group_does_not_merge_into_another_selected_source(self):
+        scene = self.graphic_scene()
+        first = self.create_plan(individual_positions=[{'x_m': 0.5, 'y_m': 3}]).json()
+        second = self.create_plan(
+            parcel=None, bed=self.bed.pk, placement_mode=PlantingPlan.PLACEMENT_BED,
+            individual_positions=[{'x_m': 1.5, 'y_m': 2}],
+        ).json()
+        stable = self.create_plan(individual_positions=[{'x_m': 7, 'y_m': 3}]).json()
+
+        def move(plan, parent, x):
+            return {'type': 'stem_move', 'plan': plan['id'], 'data': {
+                'scene': scene, 'placement_updated_at': plan['updated_at'], 'consolidate': True,
+                'stem': plan['individual_positions'][0]['id'],
+                'point': self.graphic_point(parent, x, 3),
+            }}
+
+        moved = self.client.post(f'{URL}graphic-group/', {'operations': [
+            move(first, self.bed, 1.5), move(second, self.field, 3.5),
+        ]}, format='json')
+
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual(moved.data['retired_plans'], [second['id']])
+        self.assertEqual(moved.data['reassignment'], {
+            'split': False, 'merged': True, 'harvest_shares': False,
+        })
+        plans = {plan['id']: plan for plan in moved.data['plans']}
+        self.assertEqual(plans[first['id']]['bed'], self.bed.pk)
+        self.assertEqual(plans[first['id']]['individual_positions'], [
+            {**first['individual_positions'][0], 'y_m': 2},
+        ])
+        self.assertEqual(plans[stable['id']]['individual_positions'], [
+            *stable['individual_positions'],
+            {**second['individual_positions'][0], 'x_m': 3.5, 'y_m': 3},
+        ])
+        undone = self.client.post(f"{HISTORY_BATCH_URL}{moved.data['batch_id']}/revert/")
+        self.assertEqual(undone.status_code, 200, undone.data)
+        for previous in (first, second, stable):
+            restored = self.client.get(f"{URL}{previous['id']}/").json()
+            self.assertEqual(restored['individual_positions'], previous['individual_positions'])
+            self.assertEqual(restored['placement_mode'], previous['placement_mode'])
+
+    def test_graphic_group_keeps_same_parent_point_move_in_undo_and_redo(self):
+        scene = self.graphic_scene()
+        original = self.create_plan(individual_positions=[{'x_m': 4, 'y_m': 8}]).json()
+        stem, = original['individual_positions']
+        layout = PlantingPlan.objects.create(
+            project=self.project, crop=self.apple, bed=self.bed, season=self.origin,
+            planting_date=date(2026, 4, 18), area_usage_sqm=Decimal('0.25'),
+            layout={'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 0.5},
+        )
+        operations = [
+            {'type': 'layout_move', 'data': {
+                'bed': self.bed.pk, 'dx_m': 1, 'dy_m': 0.5,
+                'members': [{'id': layout.pk, 'updated_at': layout.updated_at.isoformat()}],
+            }},
+            {'type': 'stem_move', 'plan': original['id'], 'data': {
+                'scene': scene, 'placement_updated_at': original['updated_at'], 'stem': stem['id'],
+                'point': self.graphic_point(self.field, 5, 8.5),
+            }},
+        ]
+
+        moved = self.client.post(f'{URL}graphic-group/', {'operations': operations}, format='json')
+
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual(moved.data['retired_plans'], [])
+        detail = f"{URL}{original['id']}/"
+        expected = [{**stem, 'x_m': 5, 'y_m': 8.5}]
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
+        layout.refresh_from_db()
+        self.assertEqual((layout.layout['x_m'], layout.layout['y_m']), (1, 0.5))
+        undone = self.client.post(f"{HISTORY_BATCH_URL}{moved.data['batch_id']}/revert/")
+        self.assertEqual(undone.status_code, 200, undone.data)
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], [stem])
+        layout.refresh_from_db()
+        self.assertEqual((layout.layout['x_m'], layout.layout['y_m']), (0, 0))
+        redone = self.client.post(f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/")
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual(self.client.get(detail).json()['individual_positions'], expected)
+        layout.refresh_from_db()
+        self.assertEqual((layout.layout['x_m'], layout.layout['y_m']), (1, 0.5))
+
     def test_legacy_same_parent_translation_rejects_stale_undo_without_moving_any_stem(self):
         original = self.create_plan().json()
         first, second = original['individual_positions']
@@ -535,7 +616,7 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         removed = self.removal(selection, mode='position')
         self.assertEqual(removed.status_code, 200, removed.data)
 
-    def test_checked_undo_restores_a_whole_removal_and_cannot_replay_it(self):
+    def test_checked_undo_and_redo_preserve_removal_history_and_idempotency(self):
         exact = self.create_plan(individual_count=5).json()
         derived = self.create_plan(individual_positions=[
             {'x_m': 5, 'y_m': 1}, {'x_m': 6, 'y_m': 2}, {'x_m': 7, 'y_m': 3},
@@ -553,7 +634,8 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(batch.context['_before'][str(derived['id'])]['removed'], [
             [0, derived['individual_positions'][0]], [2, derived['individual_positions'][2]],
         ])
-        self.assertEqual(self.client.post(undo_url).status_code, 200)
+        undone = self.client.post(undo_url)
+        self.assertEqual(undone.status_code, 200)
         for previous, removed in zip((exact, derived), receipt['plans'], strict=True):
             stored = self.client.get(f"{URL}{previous['id']}/").json()
             for field in (
@@ -571,8 +653,14 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(
             replay.json()['plans'][0]['individual_positions'], exact['individual_positions'],
         )
-        undo = BatchOperation.objects.get(operation_type=BatchOperation.TYPE_REVERTED)
-        self.assertEqual(self.client.post(f"{HISTORY_BATCH_URL}{undo.pk}/revert/").status_code, 422)
+        redo_url = f"{HISTORY_BATCH_URL}{undone.data['batch_id']}/revert/"
+        redone = self.client.post(redo_url)
+        self.assertEqual(redone.status_code, 200, redone.data)
+        self.assertEqual(self.client.post(redo_url).status_code, 409)
+        for removed in receipt['plans']:
+            stored = self.client.get(f"{URL}{removed['id']}/").json()
+            self.assertEqual(stored['individual_positions'], removed['individual_positions'])
+            self.assertEqual(stored['individual_count'], removed['individual_count'])
 
     def test_undo_position_removal_checks_permission_and_later_edits_for_the_whole_batch(self):
         first = self.create_plan(individual_count=5).json()

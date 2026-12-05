@@ -226,7 +226,7 @@
       "count_one": "{{formatted}} surface de culture sélectionnée",
       "count_many": "{{formatted}} surfaces de culture sélectionnées",
       "count_other": "{{formatted}} surfaces de culture sélectionnées",
-      "hint": "Touchez ou cliquez des surfaces du même type pour les sélectionner",
+      "hint": "Touche ou clique sur les zones pour les sélectionner",
       "remove": "Retirer les surfaces",
       "clear": "Effacer la sélection",
       "start": "Sélection multiple"
@@ -244,6 +244,24 @@
       "apply": "Appliquer",
       "x": "X (m)",
       "y": "Y (m)"
+    },
+    "selectionKinds": {
+      "layout_one": "{{count}} schéma de plantation",
+      "layout_many": "{{count}} schémas de plantation",
+      "layout_other": "{{count}} schémas de plantation",
+      "plant_one": "{{count}} plante individuelle",
+      "plant_many": "{{count}} plantes individuelles",
+      "plant_other": "{{count}} plantes individuelles",
+      "bed_one": "{{count}} planche",
+      "bed_many": "{{count}} planches",
+      "bed_other": "{{count}} planches",
+      "field_one": "{{count}} parcelle",
+      "field_many": "{{count}} parcelles",
+      "field_other": "{{count}} parcelles",
+      "remove": "Supprimer la sélection",
+      "duplicate": "Duplique une parcelle ou des planches de la même parcelle.",
+      "removeAreasTogether": "Ces zones seront supprimées ensemble. {{names}}",
+      "unplaceLayouts": "Les positions de ces schémas seront supprimées. Les plans de plantation seront conservés. {{names}}"
     },
     "moveSelection": {
       "layouts": {

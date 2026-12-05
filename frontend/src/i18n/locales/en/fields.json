@@ -217,7 +217,7 @@
       "label": "Growing area selection",
       "count_one": "{{formatted}} growing area selected",
       "count_other": "{{formatted}} growing areas selected",
-      "hint": "Tap or click areas of the same kind to select them",
+      "hint": "Tap or click areas to select them",
       "remove": "Remove areas",
       "clear": "Clear selection",
       "start": "Select multiple"
@@ -235,6 +235,20 @@
       "apply": "Apply",
       "x": "X (m)",
       "y": "Y (m)"
+    },
+    "selectionKinds": {
+      "layout_one": "{{count}} planting layout",
+      "layout_other": "{{count}} planting layouts",
+      "plant_one": "{{count}} individual plant",
+      "plant_other": "{{count}} individual plants",
+      "bed_one": "{{count}} bed",
+      "bed_other": "{{count}} beds",
+      "field_one": "{{count}} parcel",
+      "field_other": "{{count}} parcels",
+      "remove": "Remove selection",
+      "duplicate": "Duplicate one parcel or beds within the same parcel.",
+      "removeAreasTogether": "These areas will be removed together. {{names}}",
+      "unplaceLayouts": "The positions of these layouts will be removed. Their planting plans will remain. {{names}}"
     },
     "moveSelection": {
       "layouts": {

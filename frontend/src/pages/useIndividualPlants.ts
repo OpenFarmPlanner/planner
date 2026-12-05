@@ -259,6 +259,10 @@ export function useIndividualPlants(
     });
     return true;
   };
+  const applyConfirmedGroupPlans = (saved: readonly PlantingPlan[], retired: readonly number[]) => {
+    const individual = saved.filter(plan => plan.parcel != null || plan.site != null || plan.placement_mode === 'individual_bed');
+    return mergeConfirmedPlans(individual, scopeGeneration.current, true, retired);
+  };
   const mergeMoveResponse = (data: IndividualMoveResponse, generation: number) => {
     if (!mergeConfirmedPlans(data.plans, generation, true, data.retired_plans)) return false;
     const reassignment = data.reassignment;
@@ -562,7 +566,7 @@ export function useIndividualPlants(
     closeBlockedMove, plans, editor, canEdit, update, translate, purePositionEdit, refreshSavedStemDraft, removeSavedStems, updateDraft, select, startDraft, addStem, addStems, replaceStems, changeStem, changeStems, save,
     undoStems: () => stepStems('undo'), redoStems: () => stepStems('redo'),
     canUndoStems: Boolean(editor.draft?.history?.past.length), canRedoStems: Boolean(editor.draft?.history?.future.length),
-    movingPlans, moveSavedStems, showMoveError, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
+    movingPlans, moveSavedStems, applyConfirmedGroupPlans, showMoveError, moveError: moveFailure?.scope === scope ? moveFailure.error : null,
     moveErrorAction: moveFailure?.scope === scope ? moveFailure.action : undefined,
     loading: Boolean(scope) && !current, failed: current?.failed ?? false,
     refresh: () => setAttempt(value => value + 1),

@@ -71,10 +71,84 @@ async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof logi
     return shape && { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
   }));
   const toolbar = page.getByRole('region', { name: 'Ausgewählte Pflanzmuster' });
-  return { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar };
+  return { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar, field, season };
 }
 
 const layoutMovePath = /\/planting-plans\/layout-move\/$/;
+
+test('moves layouts in separate beds by one checked gesture', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plans, otherPlan, region, offset, toolbar } = await openPlacedLayoutGroup(page, request, 'graphic-layout-cross-bed');
+  const points = [plans[0].id, otherPlan.id];
+  const read = () => Promise.all(points.map(id => apiRequest<{ layout: { x_m: number; y_m: number } }>(
+    page, 'GET', `/planting-plans/${id}/`,
+  ).then(plan => plan.layout)));
+  const before = await read();
+  for (const id of points) {
+    const point = await canvasInteractionPoint(page, region(id));
+    await page.keyboard.down('Shift');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up('Shift');
+  }
+  await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
+  const { dx, dy } = await offset(0.1);
+  const arrow = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp');
+  const applied = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/planting-plans/graphic-group/'));
+  await page.keyboard.press(arrow);
+  const response = await applied;
+  expect(response.status(), await response.text()).toBe(200);
+  expect(response.request().postDataJSON().operations).toHaveLength(2);
+  expect(await read()).not.toEqual(before);
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(read).toEqual(before);
+});
+
+test('moves and removes a mixed Planning selection in single checked steps', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plans, region, offset, toolbar, field, season } = await openPlacedLayoutGroup(page, request, 'graphic-layout-and-stem');
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Apfel am Rand', life_cycle: 'perennial', standing_time_years: 15, cultivation_types: ['pre_cultivation'],
+  });
+  const stems = [{ x_m: 3.5, y_m: 7 }, { x_m: 4.5, y_m: 7 }];
+  const planting = await apiRequest<{ id: number; individual_positions: { id: string }[] }>(page, 'POST', '/planting-plans/', {
+    crop: crop.id, parcel: field.id, season: season.id, planting_date: `${new Date().getFullYear()}-01-02`,
+    cultivation_type: 'pre_cultivation', individual_count: 2, individual_positions: stems,
+  });
+  await page.reload();
+  await selectGraphicDisplay(page, 'Pflanzdetails');
+  const plant = planting.individual_positions[0].id;
+  const layout = plans[0].id;
+  for (const id of [region(layout), `individual-stem-${plant}`]) {
+    const point = await canvasInteractionPoint(page, id);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up('Shift');
+  }
+  await expect(toolbar.getByRole('heading')).toContainText('1 Pflanzmuster');
+  await expect(toolbar.getByRole('heading')).toContainText('1 Einzelpflanze');
+  const { dx, dy } = await offset(0.1);
+  const arrow = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp');
+  const move = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/planting-plans/graphic-group/'));
+  await page.keyboard.press(arrow);
+  const moved = await move;
+  expect(moved.status(), await moved.text()).toBe(200);
+  expect(moved.request().postDataJSON().operations.map((operation: { type: string }) => operation.type)).toEqual([
+    'layout_move', 'stem_translation',
+  ]);
+  await toolbar.getByRole('button', { name: 'Auswahl entfernen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Auswahl entfernen' });
+  await expect(dialog).toContainText('Die Anbaupläne bleiben erhalten');
+  const removal = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/planting-plans/graphic-group/'));
+  await dialog.getByRole('button', { name: 'Auswahl entfernen' }).click();
+  const saved = await removal;
+  expect(saved.status(), await saved.text()).toBe(200);
+  expect(await apiRequest(page, 'GET', `/planting-plans/${layout}/`)).toMatchObject({ layout: {} });
+  const remaining = await apiRequest<{ individual_positions: { id: string }[] }>(page, 'GET', `/planting-plans/${planting.id}/`);
+  expect(remaining.individual_positions.map(stem => stem.id)).toEqual([planting.individual_positions[1].id]);
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => (await apiRequest<{ layout: { kind: string } }>(page, 'GET', `/planting-plans/${layout}/`)).layout.kind)
+    .toBe('area');
+});
 
 test('moves two layouts with one checked keyboard or mouse write and exact Undo and Redo', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -96,7 +170,11 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   await page.keyboard.down('Shift');
   await page.mouse.click(foreign.x, foreign.y);
   await page.keyboard.up('Shift');
-  await expect(page.getByRole('alert').filter({ hasText: 'im selben Beet' })).toBeVisible();
+  await expect(toolbar).toContainText('3 Pflanzmuster ausgewählt');
+  await expect(page.getByRole('alert').filter({ hasText: 'im selben Beet' })).toHaveCount(0);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(foreign.x, foreign.y);
+  await page.keyboard.up('Shift');
   await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
 
   const writes: unknown[] = [];
@@ -253,7 +331,7 @@ test.describe('grouped planting layouts on a phone', () => {
 
   test('adds a second outline by tapping and moves the selection with one touch drag', async ({ browserName, page, request }, info) => {
     test.skip(browserName !== 'chromium', 'The touch drag uses Chromium CDP.');
-    const { plans, region, readPlans, offset, getGeometry, toolbar } =
+    const { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar } =
       await openPlacedLayoutGroup(page, request, 'graphic-group-layout-touch');
     await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
@@ -268,6 +346,11 @@ test.describe('grouped planting layouts on a phone', () => {
     await expect(toolbar).toContainText('1 Pflanzmuster ausgewählt');
     const second = await canvasInteractionPoint(page, region(plans[1].id));
     await page.touchscreen.tap(second.x, second.y);
+    await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
+    const third = await canvasInteractionPoint(page, region(otherPlan.id));
+    await page.touchscreen.tap(third.x, third.y);
+    await expect(toolbar).toContainText('3 Pflanzmuster ausgewählt');
+    await page.touchscreen.tap(third.x, third.y);
     await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
     await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
     const before = await getGeometry();

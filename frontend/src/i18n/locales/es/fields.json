@@ -226,7 +226,7 @@
       "count_one": "{{formatted}} superficie de cultivo seleccionada",
       "count_many": "{{formatted}} superficies de cultivo seleccionadas",
       "count_other": "{{formatted}} superficies de cultivo seleccionadas",
-      "hint": "Toca o haz clic en superficies del mismo tipo para seleccionarlas",
+      "hint": "Toca o haz clic en las zonas para seleccionarlas",
       "remove": "Quitar superficies",
       "clear": "Borrar selección",
       "start": "Seleccionar varios"
@@ -244,6 +244,24 @@
       "apply": "Aplicar",
       "x": "X (m)",
       "y": "Y (m)"
+    },
+    "selectionKinds": {
+      "layout_one": "{{count}} diseño de plantación",
+      "layout_many": "{{count}} diseños de plantación",
+      "layout_other": "{{count}} diseños de plantación",
+      "plant_one": "{{count}} planta individual",
+      "plant_many": "{{count}} plantas individuales",
+      "plant_other": "{{count}} plantas individuales",
+      "bed_one": "{{count}} bancal",
+      "bed_many": "{{count}} bancales",
+      "bed_other": "{{count}} bancales",
+      "field_one": "{{count}} parcela",
+      "field_many": "{{count}} parcelas",
+      "field_other": "{{count}} parcelas",
+      "remove": "Eliminar selección",
+      "duplicate": "Duplica una parcela o varios bancales de la misma parcela.",
+      "removeAreasTogether": "Estas zonas se eliminarán juntas. {{names}}",
+      "unplaceLayouts": "Se quitarán las posiciones de estos diseños. Se conservarán sus planes de plantación. {{names}}"
     },
     "moveSelection": {
       "layouts": {

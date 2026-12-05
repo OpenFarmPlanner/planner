@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import {
-  clampDelta, moveDeltaToStored, moveDeltaToView, moveFits, pickBoxedAreas, storedDelta, useGraphicalMoveSelection,
+  clampDelta, moveDeltaToStored, moveDeltaToView, moveFits, pickBoxedAreas, selectionGroups, storedDelta, useGraphicalMoveSelection,
 } from '../pages/useGraphicalMoveSelection';
 
 describe('storedDelta', () => {
@@ -95,17 +95,17 @@ describe('pickBoxedAreas', () => {
   const areas = [parcel(10, 0, 0), bed(101, 10, 5, 5), bed(102, 10, 30, 5), parcel(20, 100, 0), bed(201, 20, 105, 5)];
 
   it('picks only fully contained beds of one parcel', () => {
-    expect(pickBoxedAreas({ x: 0, y: 0, width: 41, height: 11 }, areas)).toEqual({ kind: 'bed', parentId: 10, ids: [101, 102] });
-    expect(pickBoxedAreas({ x: 0, y: 0, width: 39, height: 11 }, areas)).toEqual({ kind: 'bed', parentId: 10, ids: [101] });
+    expect(pickBoxedAreas({ x: 0, y: 0, width: 41, height: 11 }, areas).map(area => area.id)).toEqual([101, 102]);
+    expect(pickBoxedAreas({ x: 0, y: 0, width: 39, height: 11 }, areas).map(area => area.id)).toEqual([101]);
   });
 
-  it('prefers whole parcels over their beds', () => {
-    expect(pickBoxedAreas({ x: -1, y: -1, width: 52, height: 42 }, areas)).toEqual({ kind: 'field', parentId: 1, ids: [10] });
+  it('selects a whole parcel and its beds so intent can be resolved by the command', () => {
+    expect(pickBoxedAreas({ x: -1, y: -1, width: 52, height: 42 }, areas).map(area => area.id)).toEqual([10, 101, 102]);
   });
 
-  it('refuses beds of several parcels and picks nothing from an empty box', () => {
-    expect(pickBoxedAreas({ x: 0, y: 0, width: 120, height: 11 }, areas)).toEqual({ kind: 'bed', mixedParents: true });
-    expect(pickBoxedAreas({ x: 60, y: 60, width: 5, height: 5 }, areas)).toBeNull();
+  it('picks beds of several parcels and picks nothing from an empty box', () => {
+    expect(pickBoxedAreas({ x: 0, y: 0, width: 120, height: 11 }, areas).map(area => area.id)).toEqual([101, 102, 201]);
+    expect(pickBoxedAreas({ x: 60, y: 60, width: 5, height: 5 }, areas)).toEqual([]);
   });
 });
 
@@ -123,5 +123,16 @@ describe('select', () => {
     act(() => { replaced = result.current.select({ ...target, parentId: 11 }, [item(3, 0)]); });
     expect(replaced).toBe(false);
     expect(result.current.selection?.parentId).toBe(10);
+  });
+
+  it('selects across kinds and parents, including overlapping numeric IDs', () => {
+    const { result } = renderHook(() => useGraphicalMoveSelection());
+    act(() => { result.current.select(target, [item(1, 0)]); });
+    act(() => { result.current.toggle({ ...target, parentId: 11 }, item(2, 0)); });
+    act(() => { result.current.toggle({ ...target, kind: 'field', parentId: 1 }, item(1, 0)); });
+    expect(selectionGroups(result.current.selection).map(group => [group.kind, group.parentId, group.items[0].id]))
+      .toEqual([['bed', 10, 1], ['bed', 11, 2], ['field', 1, 1]]);
+    act(() => { result.current.toggle(target, item(1, 0)); });
+    expect(selectionGroups(result.current.selection).map(group => group.parentId)).toEqual([11, 1]);
   });
 });
