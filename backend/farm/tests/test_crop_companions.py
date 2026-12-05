@@ -571,6 +571,15 @@ class CompanionImportTests(CropCompanionTestCase):
         self.assertEqual(result['companions']['conflicts'], ['Tomate'])
         self.assertFalse(CropCompanion.objects.exists())
 
+    def test_preview_rejects_a_malformed_prior_companion_plan(self) -> None:
+        rows = [{'name': 'Tomate', 'good_companions': [{'name': 'Kartoffel'}]}]
+        for plan in ({'1:2': ['sideways', {}]}, {'1:2': ['good']}, {'1:2': ['good', {'xx': 'n'}]}, []):
+            with self.subTest(plan=plan):
+                response = self.client.post(
+                    PREVIEW_URL, {'items': rows, 'prior_companion_plan': plan}, format='json',
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+
     def test_apply_reciprocal_addition_skips_the_second_crop_write(self) -> None:
         from uuid import uuid4
 
