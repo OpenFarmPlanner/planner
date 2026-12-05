@@ -1,5 +1,5 @@
 import type { Crop, GraphicPlacementScene, PlantLayout, PlantingPlan, StemCoordinates } from '../api/types';
-import { layoutRowPattern, preferredRowDirection, rowFootprint, type RowDirection } from '../planting-plans/plantLayouts';
+import { layoutRowPattern, limitingRowClearance, preferredRowDirection, rowFootprint, type RowDirection } from '../planting-plans/plantLayouts';
 import type { CropLayoutCreation } from './useCropLayoutEdit';
 import type { GraphicPlacementContext, GraphicPlacementError } from './graphicalPlantPlacement';
 import type { Rect } from './graphicalLayoutUtils';
@@ -193,6 +193,10 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
   return {
     frame, geometry, plantSpacing, rowSpacing, marginWidth, marginLength, regularLayout, segment, resolve, areas,
     fillArea, areaLayout, layoutCreation,
+    limitingClearance: (rect: Rect) => {
+      const { marginWidth, marginLength } = marginsFor(rect);
+      return marginWidth === null || marginLength === null ? undefined : limitingRowClearance(rect, { marginWidth, marginLength });
+    },
     layoutInputProblem: settings.limit === null ? 'count'
       : settings.marginWidth === null || settings.marginLength === null ? 'margin'
       : settings.plantSpacing === null || settings.rowSpacing === null ? 'spacing' : null,

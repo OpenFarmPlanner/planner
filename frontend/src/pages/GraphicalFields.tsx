@@ -127,7 +127,7 @@ import { useBedTaskDateBounds } from "../components/tasks/useBedTaskDateBounds";
 import { orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrgency";
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
 import { isOpenTask } from "../components/tasks/taskBoard";
-import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction } from "./useIndividualPlants";
+import { readyForPlacement, useIndividualPlants, type IndividualPlacementAction, type ToolNotice } from "./useIndividualPlants";
 import { displayedStemPoint, matchesPlacementParent, parcelMeters, planPlacementParent, stemToCanvas, type IndividualRemovalMode, type PlacementDimensions, type PlacementParent } from "./individualPlantGeometry";
 import { individualCropSpacings, individualPlacementPeriod, individualPositionLimit, intersectsPlantingPeriod, type PlantingPeriod } from './individualPlantGeneration';
 import { snapIndividualStem, type PlantDistanceGuide, type PlantSnapResult } from './individualPlantSnapping';
@@ -4706,9 +4706,10 @@ export default function GraphicalFields({
               : t('fields:individualPlants.tools.areaLabel', {
                 width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height),
                 count: toolCount, formatted: meters(toolCount) })));
-          const toolProblem = (fill: { problem?: string; maxAdditional: number; freeSlots: bigint } | null, cap: number) => {
+          const toolProblem = (fill: { problem?: string; maxAdditional: number; freeSlots: bigint } | null, cap: number,
+            clearance?: ToolNotice['clearance']) => {
             individualPlants.update({ toolNotice: { problem: fill?.problem ?? 'noFit', max: fill?.maxAdditional ?? 0,
-              free: Number(fill?.freeSlots ?? 0), cap } });
+              free: Number(fill?.freeSlots ?? 0), cap, clearance } });
           };
           const addToolStems = (points: readonly StemCoordinates[], area?: { id: string; rect: PlacementRectM }, replacing?: ToolArea) => {
             if (!plantingTools) return;
@@ -4768,7 +4769,8 @@ export default function GraphicalFields({
             }
             const fill = plantingTools.fillArea(rect, replacing && new Set(replacing.keys));
             if (!fill || fill.problem || !fill.positions.length) {
-              toolProblem(fill, individualPositionLimit(stemDraft.count));
+              toolProblem(fill, individualPositionLimit(stemDraft.count),
+                fill?.problem === 'noFit' ? plantingTools.limitingClearance(rect) : undefined);
               return;
             }
             addToolStems(fill.positions, { id: replacing?.id ?? crypto.randomUUID(), rect }, replacing);
@@ -4792,7 +4794,9 @@ export default function GraphicalFields({
               return;
             }
             if (!segment.points.length) {
-              toolProblem({ problem: 'spacing', maxAdditional: 0, freeSlots: 0n }, 0);
+              const target = plantingTools.targetRect;
+              const clearance = target && plantingTools.limitingClearance(target);
+              toolProblem({ problem: clearance ? 'noFit' : 'spacing', maxAdditional: 0, freeSlots: 0n }, 0, clearance ?? undefined);
               return;
             }
             addToolStems(segment.points);

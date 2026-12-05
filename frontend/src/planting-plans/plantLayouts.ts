@@ -78,6 +78,30 @@ export function automaticRowMargins(
   );
 }
 
+export function rowLayoutMargins(size: { width: number; height: number } | null, direction: RowDirection,
+  spacing: { in_row_m: number; row_m: number },
+  { marginM, marginWidthM, marginLengthM, plantDiameterM }: {
+    marginM?: number | null;
+    marginWidthM?: number | null;
+    marginLengthM?: number | null;
+    plantDiameterM?: number;
+  }) {
+  const automatic = automaticRowMargins(size, direction, spacing, plantDiameterM);
+  return {
+    marginWidth: marginM ?? marginWidthM ?? automatic.marginWidth,
+    marginLength: marginM ?? marginLengthM ?? automatic.marginLength,
+  };
+}
+
+export interface PlantingClearance { axis: 'width' | 'length'; extent: number; required: number }
+
+export function limitingRowClearance(size: { width: number; height: number },
+  margins: { marginWidth: number; marginLength: number }): PlantingClearance | undefined {
+  const width: PlantingClearance = { axis: 'width', extent: size.width, required: 2 * margins.marginWidth };
+  const length: PlantingClearance = { axis: 'length', extent: size.height, required: 2 * margins.marginLength };
+  return [width, length].find(({ extent, required }) => required - extent > TOLERANCE);
+}
+
 export function generateRows({ widthM, lengthM, direction, inRowSpacingM, rowSpacingM, marginM = null,
   marginWidthM, marginLengthM, singleRow = false, plantDiameterM, plantLimit }: {
   widthM: number;
@@ -94,15 +118,14 @@ export function generateRows({ widthM, lengthM, direction, inRowSpacingM, rowSpa
 }): GeneratedRows {
   const alongLength = direction === 'along_length';
   const [along, across] = alongLength ? [lengthM, widthM] : [widthM, lengthM];
-  const automatic = automaticRowMargins(
-    { width: widthM, height: lengthM }, direction, { in_row_m: inRowSpacingM, row_m: rowSpacingM }, plantDiameterM,
+  const { marginWidth, marginLength } = rowLayoutMargins(
+    { width: widthM, height: lengthM }, direction, { in_row_m: inRowSpacingM, row_m: rowSpacingM },
+    { marginM, marginWidthM, marginLengthM, plantDiameterM },
   );
-  const widthMargin = marginWidthM ?? automatic.marginWidth;
-  const lengthMargin = marginLengthM ?? automatic.marginLength;
-  const alongMargin = alongLength ? lengthMargin : widthMargin;
-  const acrossMargin = alongLength ? widthMargin : lengthMargin;
-  const fittedPlants = fitting(along, inRowSpacingM, marginM ?? alongMargin);
-  const fittedRows = fitRowCount(across, rowSpacingM, marginM ?? acrossMargin);
+  const alongMargin = alongLength ? marginLength : marginWidth;
+  const acrossMargin = alongLength ? marginWidth : marginLength;
+  const fittedPlants = fitting(along, inRowSpacingM, alongMargin);
+  const fittedRows = fitRowCount(across, rowSpacingM, acrossMargin);
   const capacity = (singleRow ? Math.min(fittedRows, 1) : fittedRows) * fittedPlants;
   const plantCount = Math.min(capacity, plantLimit ?? capacity);
   if (!plantCount) return { rowCount: 0, plantsPerRow: 0, rowLengthM: 0, plantCount, capacity };

@@ -8,7 +8,7 @@ import { cropLayoutCorrectionMessage } from '../planting-plans/cropLayoutCorrect
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
 import {
-  generateRows, layoutExceedsBed, layoutIntersectsRect, layoutRect, preferredRowDirection, rowFootprint,
+  generateRows, layoutExceedsBed, layoutIntersectsRect, layoutRect, limitingRowClearance, preferredRowDirection, rowFootprint, rowLayoutMargins,
   type LayoutRect, type RowDirection,
 } from '../planting-plans/plantLayouts';
 import { schematicDirectionOfAngle, schematicRowAngle, turnSchematicRow } from './schematicRowDirection';
@@ -17,6 +17,7 @@ import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
+import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
 
 /** A layout rectangle in metres in the bed frame; null while an input does not parse. */
 interface CropLayoutDimensions {
@@ -329,13 +330,25 @@ export function useCropLayoutEdit() {
     if (edit.creation?.excluded?.some(child => layoutIntersectsRect(rect, child, edit.values.angleDeg))) {
       return t('fields:individualPlants.generation.layoutChildArea');
     }
+    const spacing = cropLayoutSpacing(edit.values);
     if ((edit.values.direction || hasCropLayoutRowOptions(edit.values)
-      || edit.values.inRowSpacingM === null || edit.values.rowSpacingM === null) && !cropLayoutSpacing(edit.values)) {
+      || edit.values.inRowSpacingM === null || edit.values.rowSpacingM === null) && !spacing) {
       return t('plantingPlans:placement.needsSpacing');
     }
     const rows = cropLayoutRows(edit);
-    return rows && !rows.rowCount ? t(edit.plan.layout?.procedural
-      ? 'fields:individualPlants.generation.noFit' : 'plantingPlans:placement.noFit') : null;
+    if (!rows || rows.rowCount) return null;
+    const layout = cropLayoutFromEdit(edit);
+    const clearance = layout && spacing && limitingRowClearance(rect, rowLayoutMargins(
+      rect, layout.direction ?? 'along_length', spacing,
+      { ...edit.values, plantDiameterM: edit.values.plantDiameterM ?? undefined },
+    ));
+    if (clearance) {
+      const number = (value: number) => formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 3 });
+      return t(`fields:individualPlants.diagnostics.noFit.${clearance.axis}`, {
+        extent: number(clearance.extent), required: number(clearance.required),
+      });
+    }
+    return t(edit.plan.layout?.procedural ? 'fields:individualPlants.generation.noFit' : 'plantingPlans:placement.noFit');
   })();
 
   const create = async (layout: PlantLayout, onCreated: (plan: PlantingPlan) => void) => {

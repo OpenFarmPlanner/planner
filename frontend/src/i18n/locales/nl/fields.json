@@ -328,7 +328,6 @@
       },
       "spacingInMetres": "{{name}} (m)",
       "margin": "Afstand tot de rand (m, optioneel)",
-      "tighterSpacing": "De afstand is kleiner dan aanbevolen voor dit gewas.",
       "spacing": "Plantafstanden",
       "editAction": "Plantpatroon bewerken",
       "editPlan": "Teeltplan bewerken",
@@ -554,7 +553,23 @@
     "resetCanopy": "Standaardwaarde herstellen ({{distance}} m)",
     "canopyInvalid": "Vul ten minste 0,01 m in of laat het veld leeg.",
     "spacing": "Aanbevolen plantafstand: {{distance}} m",
-    "shortSpacing": "De dichtstbijzijnde stammen staan {{distance}} m uit elkaar, minder dan de aanbevolen afstand.",
+    "diagnostics": {
+      "overlap": "De planten overlappen elkaar.",
+      "shortfall": "De planten staan dichter op elkaar dan aanbevolen.",
+      "both": "De planten overlappen elkaar en staan dichter op elkaar dan aanbevolen.",
+      "details": "Afstandsdetails",
+      "actual": "Werkelijke afstand",
+      "recommended": "Aanbevolen plantafstand",
+      "chosen": "Gekozen plantafstand",
+      "overlapFree": "Afstand zonder overlap",
+      "inRow": "In de rij",
+      "betweenRows": "Tussen de rijen",
+      "metres": "{{distance}} m",
+      "noFit": {
+        "width": "De breedte is {{extent}} m. Voor de twee marges is samen {{required}} m nodig.",
+        "length": "De lengte is {{extent}} m. Voor de twee marges is samen {{required}} m nodig."
+      }
+    },
     "position": "Stampositie",
     "x": "X (m)",
     "y": "Y (m)",

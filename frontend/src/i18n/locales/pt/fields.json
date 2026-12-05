@@ -344,7 +344,6 @@
       },
       "spacingInMetres": "{{name}} (m)",
       "margin": "Margem da borda (m, opcional)",
-      "tighterSpacing": "O espaçamento é menor do que o recomendado para esta cultura.",
       "spacing": "Espaçamentos de plantação",
       "editAction": "Editar a disposição da plantação",
       "editPlan": "Editar o plano de cultivo",
@@ -572,7 +571,23 @@
     "resetCanopy": "Repor o valor predefinido ({{distance}} m)",
     "canopyInvalid": "Introduza pelo menos 0,01 m ou deixe o campo em branco.",
     "spacing": "Distância de plantação recomendada: {{distance}} m",
-    "shortSpacing": "Os troncos mais próximos estão a {{distance}} m um do outro, abaixo da distância recomendada.",
+    "diagnostics": {
+      "overlap": "As plantas sobrepõem-se.",
+      "shortfall": "As plantas estão mais próximas do que o recomendado.",
+      "both": "As plantas sobrepõem-se e estão mais próximas do que o recomendado.",
+      "details": "Detalhes do espaçamento",
+      "actual": "Distância real",
+      "recommended": "Espaçamento recomendado",
+      "chosen": "Espaçamento escolhido",
+      "overlapFree": "Distância sem sobreposição",
+      "inRow": "Na linha",
+      "betweenRows": "Entre linhas",
+      "metres": "{{distance}} m",
+      "noFit": {
+        "width": "A largura é de {{extent}} m. As duas margens precisam de {{required}} m no total.",
+        "length": "O comprimento é de {{extent}} m. As duas margens precisam de {{required}} m no total."
+      }
+    },
     "position": "Posição do tronco",
     "x": "X (m)",
     "y": "Y (m)",

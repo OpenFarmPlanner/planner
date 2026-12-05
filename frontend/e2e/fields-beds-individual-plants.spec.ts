@@ -623,7 +623,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
     await panel.getByRole('button', { name: 'Position hinzufügen' }).focus();
     await page.keyboard.press('Enter');
   }
-  await expect(panel.getByText(/kleinste Stammabstand beträgt 3,4 m/)).toBeVisible();
+  await expect(panel.getByTestId('planting-spacing-notice')).toContainText('Pflanzen überlappen sich und stehen enger als empfohlen.');
   await expect(panel.getByText('2 Einzelpflanzen', { exact: true })).toBeVisible();
   // Undo preserves draft identity allocation: the preview stem had the first key.
   await expect.poll(() => shape(page, 'individual-stem-new-1')).not.toBeNull();

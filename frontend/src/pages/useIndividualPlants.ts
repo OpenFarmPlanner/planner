@@ -8,6 +8,7 @@ import type {
   GraphicAppendChoice, IndividualMoveAssessment, IndividualMoveReassignment, IndividualMoveResponse, GraphicPlacementInput, GraphicPlacementScene, GraphicStemPoint, IndividualPlacementInput, PlantingPlan, PlanCultivationType, Season, StemCoordinates,
 } from '../api/types';
 import { formatDateToAPI } from '../utils/isoDate';
+import type { PlantingClearance } from '../planting-plans/plantLayouts';
 import { readGraphicConflict, type GraphicConflict } from '../utils/graphicConflicts';
 import {
   canRemoveIndividualStem, individualRemovalBlock, matchesPlacementParent, placementParentFields, planPlacementParent,
@@ -86,7 +87,7 @@ export interface PlantingToolSettings {
   limit?: number | null;
 }
 
-export interface ToolNotice { problem: string; max: number; free: number; cap: number }
+export interface ToolNotice { problem: string; max: number; free: number; cap: number; clearance?: PlantingClearance }
 
 export const DEFAULT_TOOL_SETTINGS: PlantingToolSettings = {
   along: 'length',
