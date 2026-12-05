@@ -108,6 +108,10 @@ the visible crop name is not reported as a synonym hit.
   derived, and drafts without a status never match an active selection.
   Unlike the other filters it is never handed over on a season switch: it
   stays in memory only. See [crop-rotation.md](./crop-rotation.md#ui).
+- **Pflanzmuster** matches the plan's planting pattern: "Flächenanbau",
+  "Rechteck", "Reihen" or "Einzelpflanzen". Its options are fixed, plans
+  without a pattern never match an active selection, and like Fruchtfolge it
+  stays in memory only and is never handed over on a season switch.
 - Other options are **derived from the records being searched** (the plans of the
   active season), so a filter never offers a value that matches nothing.
 - **Parzelle depends on Standort:** with Standorte selected, only their
