@@ -102,6 +102,16 @@ describe('parseSpreadsheetFile', () => {
     expect(result.skippedRows).toBe(1);
   });
 
+  it('keeps an explicit false and reports a nameless row containing only false', async () => {
+    const flag = CROP_COLUMNS.find(column => column.type === 'boolean')!;
+    const result = await parseSpreadsheetFile(csvFile([
+      [NAME_HEADER, flag.headerKey], ['Tomate', 'false'], [' ', 'false'], [' ', ' '],
+    ]));
+
+    expect(result.entries).toEqual([{ name: 'Tomate', [flag.key]: false }]);
+    expect(result.skippedRows).toBe(1);
+  });
+
   it('warns about a column it does not recognise, and imports the rest', async () => {
     const result = await parseSpreadsheetFile(csvFile([
       [NAME_HEADER, 'Lieblingsfarbe'],
