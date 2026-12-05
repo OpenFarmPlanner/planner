@@ -14,15 +14,16 @@ describe('Graphic planting spacing', () => {
     expect(rest).toHaveLength(0);
     expect(diagnostic).toMatchObject({ recommended: 4, overlapFree: 10, shortfall: false, overlap: true });
     expect(diagnostic.actual).toBeCloseTo(4);
-    expect(spacingComparisonPrecision(diagnostic)).toBe(3);
+    expect(spacingComparisonPrecision(diagnostic, 'de-DE')).toBe(3);
   });
 
   it('distinguishes a genuine shortfall that would otherwise round to equality', () => {
     const [diagnostic] = individualSpacingDiagnostics([plant('a', 0, 0, 3), plant('b', 0.26, 3.99, 3)], [], 4, null);
     expect(diagnostic).toMatchObject({ recommended: 4, overlapFree: 3, shortfall: true, overlap: false });
     expect(diagnostic.actual.toFixed(2)).toBe('4.00');
-    expect(diagnostic.actual.toFixed(spacingComparisonPrecision(diagnostic))).toBe('3.998');
-    expect(spacingComparisonPrecision({ ...diagnostic, actual: 3.99997 })).toBe(5);
+    expect(diagnostic.actual.toFixed(spacingComparisonPrecision(diagnostic, 'de-DE'))).toBe('3.998');
+    expect(spacingComparisonPrecision({ ...diagnostic, actual: 3.99997 }, 'de-DE')).toBe(5);
+    expect(spacingComparisonPrecision({ ...diagnostic, actual: 3.9995 }, 'de-DE')).toBe(4);
   });
 
   it('uses the radii of the actual neighboring pair and omits unknown diameters', () => {

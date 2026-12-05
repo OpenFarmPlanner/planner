@@ -17,7 +17,7 @@ export function GraphicalPlantingSpacingNotice({ comparisons }: { comparisons: r
     <Disclosure label={tr('details')} buttonProps={{ color: 'inherit', sx: { minHeight: 44, px: 0, textAlign: 'start' } }}>
       <Stack spacing={1}>
         {comparisons.map((comparison, index) => {
-          const digits = spacingComparisonPrecision(comparison);
+          const digits = spacingComparisonPrecision(comparison, locale);
           const distances = [
             ['actual', comparison.actual], ['recommended', comparison.recommended],
             ['chosen', comparison.chosen], ['overlapFree', comparison.overlapFree],

@@ -1,5 +1,6 @@
 import type { StemCoordinates } from '../api/types';
 import type { GeneratedRows } from '../planting-plans/plantLayouts';
+import { formatLocalizedNumber } from '../utils/numberLocalization';
 
 // Positions are normally centimetre-precise, but projection and distance arithmetic introduce noise.
 const METRE_TOLERANCE = 1e-8;
@@ -89,10 +90,12 @@ export function rowSpacingDiagnostics(rows: GeneratedRows | null, spacing: { in_
 }
 
 /** Keep common values compact, but never round a real shortfall or overlap to apparent equality. */
-export function spacingComparisonPrecision({ actual, recommended, overlapFree, shortfall, overlap }: SpacingComparison) {
+export function spacingComparisonPrecision({ actual, recommended, overlapFree, shortfall, overlap }: SpacingComparison, locale: string) {
   const thresholds = [shortfall ? recommended : null, overlap ? overlapFree : null];
   for (let digits = 3; digits <= 9; digits += 1) {
-    if (thresholds.every(value => value === null || actual.toFixed(digits) !== value.toFixed(digits))) return digits;
+    const format = (value: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
+    const measured = format(actual);
+    if (thresholds.every(value => value === null || measured !== format(value))) return digits;
   }
   return 9;
 }
