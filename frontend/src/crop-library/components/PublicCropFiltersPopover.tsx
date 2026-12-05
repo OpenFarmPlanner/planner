@@ -101,6 +101,7 @@ export function PublicCropFiltersPopover({
       </FilterSelectField>
       <FilterSelectField
         id="public-crop-nutrient-filter"
+        SelectDisplayProps={{ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
         label={t('filters.nutrientDemand')}
         value={filters.nutrientDemand}
         onChange={(event) => onFilterChange('nutrientDemand', event.target.value as string)}

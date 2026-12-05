@@ -145,6 +145,7 @@ export function CropFiltersPopover({
       </FilterSelectField>
       <FilterSelectField
         id="crop-nutrient-filter"
+        SelectDisplayProps={{ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}
         label={t('filters.nutrientDemand')}
         value={filters.selectedNutrientFilter}
         onChange={(event) => onFilterChange('selectedNutrientFilter', event.target.value as PersistedCropFilters['selectedNutrientFilter'])}
