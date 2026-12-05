@@ -4,17 +4,18 @@ import { useTranslation } from '../i18n';
 import type { RowDirection } from '../planting-plans/plantLayouts';
 
 export function GraphicalRowDirectionField({ direction, disabled, onChange }: {
-  direction: RowDirection;
+  direction: RowDirection | null;
   disabled?: boolean;
   onChange: (direction: RowDirection) => void;
 }) {
   const { t } = useTranslation('plantingPlans');
   const id = useId();
   return (
-    <TextField id={id} select size="small" label={t('placement.direction.label')} value={direction}
+    <TextField id={id} select size="small" label={t('placement.direction.label')} value={direction ?? 'existing'}
       disabled={disabled} slotProps={{ select: { native: true } }}
       sx={{ minWidth: 140, maxWidth: '100%', alignSelf: 'flex-start' }}
       onChange={event => onChange(event.target.value === 'across_width' ? 'across_width' : 'along_length')}>
+      {direction === null && <option value="existing" disabled>{t('placement.direction.existingAngle')}</option>}
       <option value="along_length">{t('placement.direction.alongLength')}</option>
       <option value="across_width">{t('placement.direction.acrossWidth')}</option>
     </TextField>

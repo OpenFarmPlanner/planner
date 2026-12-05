@@ -8,6 +8,7 @@ import { cropLayoutCorrectionMessage } from '../planting-plans/cropLayoutCorrect
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
 import { generateRows, layoutExceedsBed, layoutRect, preferredRowDirection, rowFootprint, type RowDirection } from '../planting-plans/plantLayouts';
+import { schematicDirectionOfAngle, schematicRowAngle, turnSchematicRow } from './schematicRowDirection';
 import {
   emptyDraftHistory, recordDraftStep, redoDraftStep, undoDraftStep, type DraftHistory,
 } from './draftHistory';
@@ -23,6 +24,7 @@ interface CropLayoutDimensions {
 
 export interface CropLayoutValues extends CropLayoutDimensions {
   direction?: RowDirection;
+  angleDeg?: number;
   /** Until explicitly chosen, the direction of new rows follows the longer side of the draft. */
   suggestDirection?: boolean;
   inRowSpacingM?: number | null;
@@ -62,11 +64,15 @@ export interface CropLayoutEdit {
 
 const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
   a.xM === b.xM && a.yM === b.yM && a.widthM === b.widthM && a.lengthM === b.lengthM && a.direction === b.direction
-  && a.suggestDirection === b.suggestDirection
+  && a.angleDeg === b.angleDeg && a.suggestDirection === b.suggestDirection
   && a.inRowSpacingM === b.inRowSpacingM && a.rowSpacingM === b.rowSpacingM && a.marginM === b.marginM
 );
 
 export const cropLayoutChanged = (edit: CropLayoutEdit) => !sameValues(edit.values, edit.original);
+
+export function cropLayoutDirection(values: CropLayoutValues): RowDirection | null {
+  return values.angleDeg === undefined ? values.direction ?? null : schematicDirectionOfAngle(values.angleDeg);
+}
 
 function withSuggestedDirection(values: CropLayoutValues): CropLayoutValues {
   const { suggestDirection, lengthM, widthM } = values;
@@ -93,7 +99,7 @@ export function cropLayoutRows(edit: CropLayoutEdit) {
     marginM: edit.values.marginM,
     marginWidthM: layout.margin_width_m === undefined ? undefined : Number(layout.margin_width_m),
     marginLengthM: layout.margin_length_m === undefined ? undefined : Number(layout.margin_length_m),
-    singleRow: layout.angle_deg !== undefined,
+    singleRow: edit.values.angleDeg !== undefined,
   });
 }
 
@@ -117,6 +123,7 @@ function layoutValues(plan: PlantingPlan): CropLayoutValues | null {
     xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
     ...(plan.layout.kind === 'rows' && {
       direction: plan.layout.direction ?? 'along_length',
+      angleDeg: plan.layout.angle_deg === undefined ? undefined : Number(plan.layout.angle_deg),
       inRowSpacingM: plan.layout_spacing?.in_row_m ?? null,
       rowSpacingM: plan.layout_spacing?.row_m ?? null,
       marginM: plan.layout.margin_m == null ? undefined : Number(plan.layout.margin_m),
@@ -177,12 +184,22 @@ export function useCropLayoutEdit() {
   };
   const changeDirection = (direction: RowDirection | ((previous: RowDirection) => RowDirection)) => {
     typing.current = false;
-    setEdit(current => current?.plan.layout?.kind === 'rows'
-      ? withStep(current, current.values, {
-        ...current.values,
-        suggestDirection: undefined,
-        direction: typeof direction === 'function' ? direction(current.values.direction ?? 'along_length') : direction,
-      }) : current);
+    setEdit(current => {
+      if (current?.plan.layout?.kind !== 'rows') return current;
+      const { values, bed } = current;
+      const previous = cropLayoutDirection(values);
+      const chosen = typeof direction === 'function'
+        ? direction(previous ?? preferredRowDirection(bed.lengthM, bed.widthM)) : direction;
+      if (values.angleDeg === undefined) {
+        return withStep(current, values, { ...values, suggestDirection: undefined, direction: chosen });
+      }
+      const rect = cropLayoutRect(values);
+      if (previous === chosen || !rect) return current;
+      const angleDeg = schematicRowAngle(chosen);
+      return withStep(current, values, {
+        ...values, ...turnSchematicRow(rect, values.angleDeg, angleDeg, bed), angleDeg,
+      });
+    });
   };
   const endTyping = () => { typing.current = false; };
   const beginGesture = (kind: CropLayoutGestureKind = 'resize') => {
@@ -212,8 +229,7 @@ export function useCropLayoutEdit() {
     const rect = cropLayoutRect(active.values);
     if (!rect) return false;
     const round = (value: number) => Math.round(value * 100) / 100;
-    const angle = edit.plan.layout?.angle_deg;
-    const bounds = rowFootprint(rect, angle === undefined ? undefined : Number(angle)).bounds;
+    const bounds = rowFootprint(rect, active.values.angleDeg).bounds;
     changeByGesture({
       xM: Math.max(0, Math.min(Math.floor((edit.bed.widthM - bounds.width) * 100 + 1e-8) / 100, round(rect.x + dx))),
       yM: Math.max(0, Math.min(Math.floor((edit.bed.lengthM - bounds.height) * 100 + 1e-8) / 100, round(rect.y + dy))),
@@ -250,8 +266,7 @@ export function useCropLayoutEdit() {
     if (!edit) return null;
     const rect = cropLayoutRect(edit.values);
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-    const angle = edit.plan.layout?.angle_deg;
-    const bounds = rowFootprint(rect, angle === undefined ? undefined : Number(angle)).bounds;
+    const bounds = rowFootprint(rect, edit.values.angleDeg).bounds;
     if (rect.x < 0 || rect.y < 0 || layoutExceedsBed(bounds, { width: edit.bed.widthM, height: edit.bed.lengthM })) {
       if (edit.plan.layout?.procedural) return t('fields:individualPlants.generation.layoutOutside');
       return t('fields:graphical.cropLayout.outside');
@@ -393,7 +408,10 @@ export function useCropLayoutEdit() {
     if (!edit?.plan.layout || !rect || problem || edit.values.marginM === null) return Promise.resolve();
     const layout = {
       ...edit.plan.layout, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
-      ...(edit.plan.layout.kind === 'rows' && { direction: edit.values.direction ?? 'along_length', margin_m: edit.values.marginM ?? null }),
+      ...(edit.plan.layout.kind === 'rows' && {
+        direction: edit.values.direction ?? 'along_length', angle_deg: edit.values.angleDeg,
+        margin_m: edit.values.marginM ?? null,
+      }),
     };
     return onCreated && edit.creation ? create(layout, onCreated) : write(edit, layout, confirm, onSaved);
   };

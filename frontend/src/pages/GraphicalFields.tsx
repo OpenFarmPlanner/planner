@@ -4698,6 +4698,7 @@ export default function GraphicalFields({
           const cropLayoutDraft = cropLayout.edit && {
             planId: cropLayout.edit.plan.id, rect: cropLayoutRect(cropLayout.edit.values),
             direction: cropLayout.edit.values.direction,
+            angleDeg: cropLayout.edit.values.angleDeg,
             spacing: cropLayoutSpacing(cropLayout.edit.values),
             marginM: cropLayout.edit.values.marginM,
           };
@@ -4847,7 +4848,7 @@ export default function GraphicalFields({
             const { plan } = entry;
             const actions: HierarchyRowAction[] = [];
             const canManage = canEditPlacedCropLayout(entry);
-            const switching = canManage && plan.layout?.kind === 'rows' && plan.layout.angle_deg === undefined;
+            const switching = canManage && plan.layout?.kind === 'rows';
             if (!cropDraftActive) {
               if (onOpenIndividualPlan) actions.push({ id: 'plan-details', group: 'details',
                 label: t('plantingPlans:details.title'), icon: <InfoOutlinedIcon fontSize="small" />,

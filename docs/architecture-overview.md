@@ -318,10 +318,15 @@ opens its preview. *Edit planting pattern* opens the layout toolbar
 spacing and a live draft. Dragging or arrow keys move the pattern. *Remove
 placement* preserves the plan's area and rows. Rows run along the bed's
 length by default. Creation and editing can preview the across-width direction
-using the same row and in-row spacings. *Switch row direction* on the
-drawn rows opens the same draft with the other direction selected.
-The draft's direction is bed-relative,
-and the server regenerates and saves the rows on confirmation.
+using the same row and in-row spacings. *Switch row direction* opens the same
+draft with the other direction selected. The Row tool snaps the pointer's
+dominant displacement in the target's local metres. The longer side breaks
+ties, with the length axis winning on square targets. The same snapped end
+feeds the preview and the saved footprint. Camera rotation leaves the local
+direction alone. Existing angled rows retain their angle until a user chooses
+an axis. `schematicRowDirection.ts` holds this policy so georeferenced Map
+tools can use bearings without changing the saved angle format. The server
+regenerates and saves the rows on confirmation.
 The layout draft has the same local undo history (#1780): a whole drag or resize
 with the handles, each field's typed value and each direction change are one
 step each. Ctrl/⌘+Z,

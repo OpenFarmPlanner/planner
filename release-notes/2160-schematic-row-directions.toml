@@ -1,0 +1,24 @@
+id = "2160-schematic-row-directions"
+category = "improved"
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Neue Reihen rasten beim Zeichnen längs oder quer zur Anbaufläche ein."
+
+[text.en]
+summary = "New planting rows snap to the growing area’s axes when you draw them."
+
+[text.es]
+summary = "Al dibujar hileras nuevas, se ajustan a los ejes de la zona de cultivo."
+
+[text.fr]
+summary = "Les nouveaux rangs s’alignent sur les axes de la zone de culture quand vous les tracez."
+
+[text.it]
+summary = "Le nuove file si allineano agli assi dell’area di coltivazione quando le disegni."
+
+[text.nl]
+summary = "Nieuwe rijen lijnen tijdens het tekenen uit met de assen van het teeltgebied."
+
+[text.pt]
+summary = "Ao desenhares novas linhas, estas ajustam-se aos eixos da área de cultivo."

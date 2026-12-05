@@ -692,6 +692,7 @@
   "placement": {
     "rows": "Rijen",
     "direction": {
+      "existingAngle": "Bestaande hoek",
       "label": "Rijrichting",
       "alongLength": "In de lengte",
       "acrossWidth": "In de breedte"

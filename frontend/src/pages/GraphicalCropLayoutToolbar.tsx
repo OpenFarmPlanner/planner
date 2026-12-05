@@ -14,7 +14,8 @@ import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
-  cropLayoutChanged, cropLayoutRows, cropLayoutSpacing, type CropLayoutConfirmation, type CropLayoutEdit, type CropLayoutValues,
+  cropLayoutChanged, cropLayoutDirection, cropLayoutRows, cropLayoutSpacing,
+  type CropLayoutConfirmation, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
 
 const toInput = (value: number | null, locale: string) =>
@@ -88,7 +89,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const formId = useId();
   const [spacingAnchor, setSpacingAnchor] = useState<HTMLButtonElement | null>(null);
   const { values } = edit;
-  const isSingleRow = edit.plan.layout?.angle_deg !== undefined;
+  const isSingleRow = values.angleDeg !== undefined;
   const complete = Object.values(values).every(value => value !== null);
   const placing = edit.placingExisting || Boolean(edit.creation);
   const disclosure = useRef<HTMLButtonElement>(null);
@@ -150,7 +151,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         <MetreField label={t('hierarchy:columns.width')} value={values.widthM} disabled={inputsDisabled || isSingleRow}
           onChange={set('widthM')} />
         {values.direction && <>
-          {!isSingleRow && <GraphicalRowDirectionField direction={values.direction} disabled={inputsDisabled} onChange={onChangeDirection} />}
+          <GraphicalRowDirectionField direction={cropLayoutDirection(values)} disabled={inputsDisabled} onChange={onChangeDirection} />
           <Button size="small" sx={{ minHeight: 44 }} disabled={inputsDisabled} aria-haspopup="dialog"
             aria-expanded={Boolean(spacingAnchor)} aria-controls={spacingAnchor ? spacingId : undefined}
             onClick={event => setSpacingAnchor(event.currentTarget)}>{t('fields:graphical.cropLayout.spacing')}</Button>
