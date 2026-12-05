@@ -1459,14 +1459,24 @@ test.describe('numeric position and group movement on touch', () => {
     await tap(beds[1].id);
     await expect(toolbar).toContainText('1 Beet ausgewählt');
     await tap(beds[1].id);
+    await expect(toolbar).toContainText('2 Beete ausgewählt');
     const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`, true)));
     const before = await drawn();
     const start = await bedPoint(beds[0].id);
-    const move = page.waitForResponse(item => item.url().endsWith(path) && item.request().method() === 'PATCH');
+    const parcelInterior = await screenRect(page, `field-usable-area-${field.id}`);
+    const screenBeds = await Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`)));
+    const roomLeft = Math.min(...screenBeds.map(bed => bed.x)) - parcelInterior.x;
+    const roomRight = parcelInterior.x + parcelInterior.width - Math.max(...screenBeds.map(bed => bed.x + bed.width));
+    const distance = Math.min(24, Math.floor(Math.max(roomLeft, roomRight) / 2));
+    expect(distance).toBeGreaterThanOrEqual(16);
+    const dx = roomLeft > roomRight ? -distance : distance;
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
-    for (const offset of [8, 12]) {
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + offset, y: start.y + offset }] });
+    for (const fraction of [1 / 3, 2 / 3, 1]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + dx * fraction, y: start.y }] });
     }
+    await expect.poll(async () => (await drawn()).map((position, index) => position.x !== before[index].x))
+      .toEqual([true, true]);
+    const move = page.waitForResponse(item => item.url().endsWith(path) && item.request().method() === 'PATCH');
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     const moved = await move;
     expect(moved.ok()).toBe(true);

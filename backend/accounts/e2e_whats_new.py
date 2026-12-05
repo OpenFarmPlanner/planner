@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from django.conf import settings
@@ -72,12 +72,14 @@ def _backdate_users(emails: list[str]) -> None:
     )
 
 
+@transaction.atomic
 def publish(
     scenario: str,
     release: str,
     specs: list[dict[str, Any]],
     emails: list[str],
     version: str = '',
+    activated_at: str = '',
 ) -> dict[str, Any]:
     """Activate the scenario's next deployment containing exactly ``specs``.
 
@@ -87,6 +89,15 @@ def publish(
     """
     if version and not _is_release_version(version):
         raise ValidationError({'version': 'Use X.Y.Z.'})
+    activation_time = None
+    if activated_at:
+        invalid_time = {'activated_at': 'Use an ISO timestamp with a UTC offset.'}
+        try:
+            activation_time = datetime.fromisoformat(activated_at)
+        except ValueError as exc:
+            raise ValidationError(invalid_time) from exc
+        if timezone.is_naive(activation_time):
+            raise ValidationError(invalid_time)
     app_version = version or get_version()
     _backdate_users(emails)
     entries = sorted(
@@ -114,8 +125,13 @@ def publish(
         commit=manifest.commit,
     )
     running = RunningRelease(settings.DEPLOYMENT_ENVIRONMENT, app_version, checkout_commit=None)
+    result = activate_manifest(manifest, identity, running)
+    if activation_time is not None and result.status == 'activated':
+        # Order the synthetic deployment normally and control the visible publication time.
+        result.publication.activated_at = activation_time
+        result.publication.save(update_fields=['activated_at'])
     return {
-        'status': activate_manifest(manifest, identity, running).status,
+        'status': result.status,
         'entries': [e['id'] for e in entries],
     }
 
