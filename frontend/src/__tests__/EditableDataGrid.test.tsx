@@ -193,7 +193,7 @@ vi.mock('@mui/x-data-grid', async () => {
               }
 
               return (
-                <div key={`${row.id}-${col.field}`}>
+                <div key={`${row.id}-${col.field}`} role="gridcell" data-field={col.field}>
                   {col.renderEditCell && (
                     <span
                       data-testid={`edit-renderer-${row.id}-${col.field}`}
@@ -1387,6 +1387,25 @@ describe('EditableDataGrid', () => {
       await waitFor(() => expect(screen.getByRole('button', { name: 'Vor der Tabelle' })).toHaveFocus());
     });
 
+    it('leaves focus on another cell of the row the user moved to while the save was running', async () => {
+      const { updateSpy } = renderBetweenControls([createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })]);
+      let finishSave: () => void = () => undefined;
+      updateSpy.mockImplementationOnce((id, data) => new Promise((resolve) => {
+        finishSave = () => resolve({ data: createGridRow({ ...(data as Partial<TestGridRow>), id: Number(id) }) });
+      }));
+      const lastCell = await startEditOn(1, 'area_sqm');
+
+      fireEvent.keyDown(lastCell, { ...tabKey, shiftKey: false });
+      await waitFor(() => expect(updateSpy).toHaveBeenCalled());
+      const nameCell = screen.getByRole('button', { name: 'Zelle 1-name' });
+      act(() => nameCell.focus());
+      await act(async () => finishSave());
+
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
+      expect(nameCell).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Nach der Tabelle' })).not.toHaveFocus();
+    });
+
     it('keeps the row in edit mode and focus in the table when the save fails validation', async () => {
       const { updateSpy } = renderBetweenControls(
         [createGridRow({ id: 1, name: 'Beet A', area_sqm: 12 })],
@@ -1447,7 +1466,9 @@ describe('EditableDataGrid', () => {
 
       fireEvent.keyDown(nameCell, { ...tabKey, shiftKey: false });
       await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('1-notes'));
-      fireEvent.keyDown(screen.getByRole('button', { name: 'Zelle 1-notes' }), { ...tabKey, shiftKey: false });
+      const notesCell = screen.getByRole('button', { name: 'Zelle 1-notes' });
+      act(() => notesCell.focus());
+      fireEvent.keyDown(notesCell, { ...tabKey, shiftKey: false });
 
       await waitFor(() => expect(screen.getByRole('button', { name: 'Nach der Tabelle' })).toHaveFocus());
       expect(onBeforeSaveRow).toHaveBeenCalledWith(
@@ -1498,7 +1519,9 @@ describe('EditableDataGrid', () => {
       });
       fireEvent.keyDown(nameCell, { ...tabKey, shiftKey: false });
       await waitFor(() => expect(screen.getByTestId('focused-cell')).toHaveTextContent('1-notes'));
-      fireEvent.keyDown(screen.getByRole('button', { name: 'Zelle 1-notes' }), { ...tabKey, shiftKey: false });
+      const notesCell = screen.getByRole('button', { name: 'Zelle 1-notes' });
+      act(() => notesCell.focus());
+      fireEvent.keyDown(notesCell, { ...tabKey, shiftKey: false });
 
       await waitFor(() => expect(screen.getByRole('button', { name: 'Nach der Tabelle' })).toHaveFocus());
       expect(onBeforeSaveRow).toHaveBeenCalledWith(

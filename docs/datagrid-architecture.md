@@ -727,8 +727,9 @@ Tab inside a table belongs to the table, but it must not trap the user
   the dataset's last navigable cell (Shift+Tab: first)
   `handleEditedCellTabNavigation` saves the row, and only a successful save
   requests the exit. `useBoundaryTabExit` waits until the row has left edit
-  mode and checks that focus is still on that row (a click elsewhere during
-  the save wins), then focuses `getTabbableBeyond`: the control after
+  mode and checks that focus is still on the cell the Tab came from (a click
+  or key elsewhere during the save wins, even on another cell of the same
+  row), then focuses `getTabbableBeyond`: the control after
   (before) the table, wrapping inside a modal. At the page's edge — nothing
   follows the planting-plans table, whose notes column is the last stop —
   focus stays on the committed cell; the next Tab is a view-mode Tab and goes

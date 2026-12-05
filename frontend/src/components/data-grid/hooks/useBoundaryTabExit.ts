@@ -20,16 +20,19 @@ interface UseBoundaryTabExitParams {
   rowModesModel: GridRowModesModel;
 }
 
-/** Whether the user left focus where the committed row had it: on that row,
- * or nowhere (the edit input unmounted and nothing took focus). A click or
- * keypress elsewhere while the row was saving wins over the Tab. */
-function isFocusStillOnRow(root: HTMLElement, rowId: GridRowId): boolean {
+/** Whether the user left focus where the Tab committed the row: on that
+ * cell, or nowhere (the edit input unmounted and nothing took focus). A click
+ * or keypress elsewhere while the row was saving, even to another cell of the
+ * same row, wins over the Tab. */
+function isFocusStillOnCell(root: HTMLElement, cell: CellLocation): boolean {
   const activeElement = root.ownerDocument.activeElement;
   if (!activeElement || activeElement === root.ownerDocument.body) {
     return true;
   }
+  const cellElement = activeElement.closest('[role="gridcell"][data-field]');
   return root.contains(activeElement)
-    && activeElement.closest('[role="row"][data-id]')?.getAttribute('data-id') === String(rowId);
+    && cellElement?.getAttribute('data-field') === cell.field
+    && cellElement.closest('[role="row"][data-id]')?.getAttribute('data-id') === String(cell.id);
 }
 
 /**
@@ -58,7 +61,7 @@ export function useBoundaryTabExit({
 
     const api = gridApiRef.current;
     const root = api?.rootElementRef?.current;
-    if (!root || !isFocusStillOnRow(root, pendingExit.cell.id)) {
+    if (!root || !isFocusStillOnCell(root, pendingExit.cell)) {
       return;
     }
 
