@@ -843,7 +843,7 @@ def _record_restored_removal(
     )
     if history:
         redo['location_id'] = location_id
-        redo['before_logical'] = history['_after_logical']
+        redo['before_logical'] = history.get('_after_logical')
         revert.context.update(history)
     _, redo['fingerprint'] = _restored_area_removal(project, redo)
     revert.context[AREA_REMOVAL_REDO] = redo
