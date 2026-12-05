@@ -58,6 +58,7 @@
   "addBedToField": "Añadir bancal a esta parcela",
   "createPlantingPlan": "Añadir serie",
   "columns": {
+    "plants": "Plantas",
     "name": "Nombre",
     "location": "Ubicación",
     "field": "Parcela",
@@ -512,6 +513,14 @@
       "geometry_undo_blocked": "Las series existentes ya no encajan con las medidas anteriores.",
       "not_found": "Esta superficie ya no existe."
     }
+  },
+  "plantCounts": {
+    "crop": "Cultivo",
+    "help": "Plantas planificadas en la temporada seleccionada, con cada plan de cultivo sucesivo incluido en el total.",
+    "label": "Plantas planificadas {{formatted}}",
+    "partial": "Recuento parcial de plantas ({{formatted}})",
+    "unknown": "Número de plantas desconocido",
+    "loadFailed": "No se pudieron cargar los planes de cultivo."
   },
   "geometryStatus": {
     "reference": "Referencia",

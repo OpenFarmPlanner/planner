@@ -207,6 +207,10 @@
       "tests": 9,
       "duration_ms": 36620
     },
+    "e2e/fields-beds-planned-plant-counts.spec.ts": {
+      "tests": 2,
+      "duration_ms": 53400
+    },
     "e2e/fields-beds-site-conditions.spec.ts": {
       "tests": 5,
       "duration_ms": 28847

@@ -8,7 +8,7 @@
 import type { Bed, EffectiveSiteConditions, Field, Location } from '../../../api/types';
 import { getPlainExcerpt } from '../../data-grid/markdown';
 import { textContainsTerm, tokenizeSearchQuery } from '../../../search/searchText';
-import type { IndividualHierarchyRow } from './individualHierarchyRows';
+import type { PlantingPlanHierarchyRow } from './plantingPlanHierarchyRows';
 import {
   buildSiteConditionChain,
   INLINE_SITE_CONDITION_FIELDS,
@@ -147,14 +147,14 @@ export interface GrowingAreaSearchResult {
 }
 
 export function searchGrowingAreas(
-  entities: { locations: Location[]; fields: Field[]; beds: Bed[]; individualRows?: readonly IndividualHierarchyRow[] },
+  entities: { locations: Location[]; fields: Field[]; beds: Bed[]; plantingPlanRows?: readonly PlantingPlanHierarchyRow[] },
   query: string,
   filters: GrowingAreaFilters,
 ): GrowingAreaSearchResult {
   const records = buildRecords(entities.locations, entities.fields, entities.beds);
-  if (entities.individualRows?.length) {
+  if (entities.plantingPlanRows?.length) {
     const areas = new Map(records.map(record => [record.rowKey, record]));
-    for (const row of entities.individualRows) {
+    for (const row of entities.plantingPlanRows) {
       const parent = areas.get(row.parentId);
       if (parent) records.push({ ...parent, rowKey: row.id, parentKey: parent.rowKey, texts: [row.name, ...parent.texts] });
     }

@@ -994,6 +994,52 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             response = self.client.get(url, **headers)
         self.assertEqual(response.data['count'], 2 * ROW_COUNT)
 
+    def test_growing_area_plan_summaries_use_canonical_counts_with_constant_queries(self):
+        url = '/openfarmplanner/api/planting-plans/?growing_area_hierarchy=true'
+        season = self.seasons[0]
+        headers = {'HTTP_X_SEASON_ID': str(season.pk)}
+        crop = Crop.objects.create(
+            project=self.project, name='Abstandstest',
+            row_spacing_m=0.25, distance_within_row_m=0.4,
+        )
+        shared = {
+            'project': self.project, 'crop': crop, 'season': season,
+            'planting_date': date(2027, 4, 1),
+        }
+        orchard = PlantingPlan.objects.create(site=self.location, individual_count=176, **shared)
+        parcel = PlantingPlan.objects.create(parcel=self.field, individual_count=20, **shared)
+        rectangle = PlantingPlan.objects.create(
+            bed=self.bed, area_usage_sqm=4,
+            layout={'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 1, 'length_m': 4},
+            **shared,
+        )
+        rows = PlantingPlan.objects.create(
+            bed=self.bed, row_count=2, row_length_m=2, in_row_spacing_m=0.1, **shared,
+        )
+        unknown = PlantingPlan.objects.create(bed=self.bed, **shared)
+        unassigned = PlantingPlan.objects.create(**shared)
+        with CaptureQueriesContext(connection) as baseline:
+            response = self.client.get(url, **headers)
+        self.assertEqual(response.status_code, 200)
+        summaries = {row['id']: row for row in response.data['results']}
+        self.assertNotIn(unassigned.pk, summaries)
+        self.assertEqual(summaries[orchard.pk]['pending_plants_count'], 176)
+        self.assertEqual(summaries[orchard.pk]['site'], self.location.pk)
+        self.assertEqual(summaries[parcel.pk]['parcel'], self.field.pk)
+        for plan, method, count in (
+            (orchard, 'individual', 176), (parcel, 'individual', 20),
+            (rectangle, 'area', 40), (rows, 'rows', 40), (unknown, 'area', None),
+        ):
+            self.assertEqual(summaries[plan.pk]['plants_count'], count)
+            self.assertEqual(summaries[plan.pk]['plant_count_method'], method)
+            self.assertNotIn('individual_positions', summaries[plan.pk])
+        initial = response.data['count']
+        for crop in self.crops:
+            PlantingPlan.objects.create(**{**shared, 'crop': crop}, bed=self.bed, area_usage_sqm=4)
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url, **headers)
+        self.assertEqual(response.data['count'], initial + ROW_COUNT)
+
     def test_planting_plans_list_query_count_with_carried_over_plans(self):
         """Carried-over plans resolve their origin season label from the joined
         `season`, so their count must not grow the queries."""

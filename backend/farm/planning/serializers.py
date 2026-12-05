@@ -1385,7 +1385,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
 
 class IndividualPlantHierarchySerializer(PlantingPlanSerializer):
-    """One summary per planting plan for the Growing Areas hierarchy."""
+    """The compact projection used by individual-plant reads."""
 
     class Meta:
         model = PlantingPlan
@@ -1397,6 +1397,14 @@ class IndividualPlantHierarchySerializer(PlantingPlanSerializer):
 
     def get_plants_count(self, obj: PlantingPlan) -> int:
         return obj.individual_total
+
+
+class GrowingAreaPlanHierarchySerializer(PlantingPlanSerializer):
+    """One assigned plan and its canonical quantity for the Growing Areas list."""
+
+    class Meta:
+        model = PlantingPlan
+        fields = (*IndividualPlantHierarchySerializer.Meta.fields, 'plant_count_method')
 
 
 class PlantingPlanDetailSerializer(PlantingPlanSerializer):

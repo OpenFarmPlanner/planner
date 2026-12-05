@@ -1384,6 +1384,9 @@ for (const touch of [false, true]) {
         return record.allocations.map(row => [row.planting_plan, row.quantity]).sort(([a], [b]) => Number(a) - Number(b));
       };
       const read = () => apiRequest<Plan>(page, 'GET', `/planting-plans/${plan.id}/`);
+      const readHierarchy = async () => (await apiRequest<{
+        results: { id: number; bed: number | null; site: number | null; plants_count: number }[];
+      }>(page, 'GET', '/planting-plans/?growing_area_hierarchy=true', undefined, season.id)).results;
       const tree = plan.individual_positions[0].id;
       const marker = `individual-stem-${tree}`;
       const target = page.locator(`[data-graphical-object-target="plant:${tree}"]`);
@@ -1456,6 +1459,10 @@ for (const touch of [false, true]) {
       const [source, created] = split.plans;
       expect(source).toMatchObject({ id: plan.id, plants_count: 2, individual_positions: [plan.individual_positions[1]] });
       expect(created).toMatchObject({ bed: bed.id, plants_count: 1, individual_positions: [{ id: tree }] });
+      expect(await readHierarchy()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: plan.id, site: site.id, plants_count: 2 }),
+        expect.objectContaining({ id: created.id, bed: bed.id, plants_count: 1 }),
+      ]));
       const notice = page.getByRole('alert').filter({ hasText: 'Anbauplan aufgeteilt. Ernteanteile wurden nach Pflanzenzahl verteilt.' });
       await expect(notice).toBeVisible();
       expect(await notice.evaluate(element => document.fullscreenElement?.contains(element) ?? true)).toBe(true);
@@ -1479,6 +1486,9 @@ for (const touch of [false, true]) {
       expect(back.reassignment).toEqual({ split: false, merged: true, harvest_shares: false });
       expect(back.retired_plans).toEqual([created.id]);
       expect(back.plans).toMatchObject([{ id: plan.id, plants_count: 3 }]);
+      expect((await readHierarchy()).filter(row => row.id === plan.id || row.id === created.id)).toEqual([
+        expect.objectContaining({ id: plan.id, site: site.id, plants_count: 3 }),
+      ]);
       await expect(page.getByRole('alert').filter({ hasText: 'Pflanzen dem passenden Anbauplan hinzugefügt.' })).toBeVisible();
       expect(await shares()).toEqual([[plan.id, '5.000']]);
 

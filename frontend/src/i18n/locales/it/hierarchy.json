@@ -58,6 +58,7 @@
   "addBedToField": "Aggiungi aiuola a questo appezzamento",
   "createPlantingPlan": "Aggiungi serie",
   "columns": {
+    "plants": "Piante",
     "name": "Nome",
     "location": "Sito",
     "field": "Appezzamento",
@@ -512,6 +513,14 @@
       "geometry_undo_blocked": "Le serie esistenti non sono più compatibili con le misure precedenti.",
       "not_found": "Questa superficie non esiste più."
     }
+  },
+  "plantCounts": {
+    "crop": "Coltura",
+    "help": "Piante previste nella stagione selezionata, compresi tutti i piani di coltivazione successivi.",
+    "label": "Piante previste {{formatted}}",
+    "partial": "Numero parziale di piante ({{formatted}})",
+    "unknown": "Numero di piante sconosciuto",
+    "loadFailed": "Impossibile caricare i piani di coltivazione."
   },
   "geometryStatus": {
     "reference": "Riferimento",

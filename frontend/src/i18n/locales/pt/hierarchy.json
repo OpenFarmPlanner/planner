@@ -58,6 +58,7 @@
   "addBedToField": "Adicionar canteiro a esta parcela",
   "createPlantingPlan": "Adicionar série",
   "columns": {
+    "plants": "Plantas",
     "name": "Nome",
     "location": "Exploração",
     "field": "Parcela",
@@ -512,6 +513,14 @@
       "geometry_undo_blocked": "As séries existentes já não são compatíveis com as medidas anteriores.",
       "not_found": "Esta área já não existe."
     }
+  },
+  "plantCounts": {
+    "crop": "Cultura",
+    "help": "Plantas previstas na época selecionada, incluindo cada plano de cultivo sucessivo.",
+    "label": "Plantas previstas {{formatted}}",
+    "partial": "Contagem parcial de plantas ({{formatted}})",
+    "unknown": "Número de plantas desconhecido",
+    "loadFailed": "Não foi possível carregar os planos de cultivo."
   },
   "geometryStatus": {
     "reference": "Referência",

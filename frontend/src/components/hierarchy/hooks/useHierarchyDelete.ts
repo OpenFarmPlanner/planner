@@ -30,7 +30,7 @@ export function useHierarchyDelete({
   const season = context ? context.activeSeason?.id ?? null : undefined;
 
   const deleteHierarchyRowWithUndo = useCallback(async (row: HierarchyRow): Promise<void> => {
-    if (row.type === 'individualPlan') return;
+    if (row.type === 'plantingPlan') return;
     const targetId = { location: row.locationId, field: row.fieldId, bed: row.bedId }[row.type];
     if (typeof targetId !== 'number') return;
 

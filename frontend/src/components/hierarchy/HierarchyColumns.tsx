@@ -34,7 +34,9 @@ import { HierarchyLevelButtons } from './HierarchyLevelToggle';
 import { FullCellTooltip, FULL_CELL_TOOLTIP_CELL_CLASS } from '../data-grid/FullCellTooltip';
 import { dataGridHeaderLabelSx } from '../data-grid/dataGridHeaderLabelSx';
 import { widthForHeaderTitles } from '../data-grid/columnHeaderWidth';
-import { INDIVIDUAL_PLANT_COUNT_FIELD } from './utils/individualHierarchyRows';
+import { PLANNED_PLANT_COUNT_FIELD } from './utils/plantingPlanHierarchyRows';
+import { describePlannedPlantCount, formatPlannedPlantQuantity } from './utils/plannedPlantCount';
+import { AppTooltip } from '../AppTooltip';
 import { formatLocalizedNumberForInput, getActiveFormattingLocale } from '../../utils/numberLocalization';
 import { bedDimensionInputFormat } from './utils/bedDimensions';
 import { DEFAULT_GRAPHICAL_ROTATION, isGraphicalLengthHorizontal } from '../../pages/graphicalLayoutUtils';
@@ -193,7 +195,7 @@ const renderDimensionCell = (
 const renderCalculatedValueCell = (
   params: GridRenderCellParams<HierarchyRow>, t: TFunction,
 ): ReactElement | null => {
-  if (params.row.type === 'individualPlan') return null;
+  if (params.row.type === 'plantingPlan') return null;
   const status = params.row.geometryStatus;
   if (status === 'retired' || status === 'not_yet_available') {
     // Out of use in the selected season (#1634): the status, not a size.
@@ -377,12 +379,25 @@ export function createHierarchyColumns(
       renderCell: (params: GridRenderCellParams<HierarchyRow>) => renderCalculatedValueCell(params, t),
     },
     {
-      field: INDIVIDUAL_PLANT_COUNT_FIELD,
-      headerName: t('fields:individualPlants.title'),
+      field: PLANNED_PLANT_COUNT_FIELD,
+      headerName: t('hierarchy:columns.plants'),
       type: 'number',
-      width: widthForHeaderTitles([t('fields:individualPlants.title')], { baseWidth: 128, allowance: 30, maxWidth: 240 }),
+      width: widthForHeaderTitles([t('hierarchy:columns.plants')], { baseWidth: 128, allowance: 30, maxWidth: 240 }),
       sortable: false,
-      editable: false,
+      ...getCalculatedColumnProps<HierarchyRow>({
+        headerName: t('hierarchy:columns.plants'),
+        tooltip: t('hierarchy:plantCounts.help'),
+      }),
+      renderCell: ({ row, hasFocus }) => {
+        const count = row.plannedPlantCount;
+        if (!count) return null;
+        const locale = getActiveFormattingLocale();
+        const value = formatPlannedPlantQuantity(count, locale);
+        if (!count.hasUnknown) return value;
+        return <AppTooltip title={describePlannedPlantCount(count, t, locale)} cellHasFocus={hasFocus} describeChild>
+          <Box component="span">{value ? `${value} + …` : '—'}</Box>
+        </AppTooltip>;
+      },
     },
     {
       field: 'notes',
@@ -393,7 +408,7 @@ export function createHierarchyColumns(
       editable: false,
       cellClassName: () => getNotesCellClassName(),
       renderCell: (params) => {
-        if (params.row.type === 'individualPlan') return null;
+        if (params.row.type === 'plantingPlan') return null;
         const value = (params.value as string) || '';
         const hasValue = value.trim().length > 0;
         const excerpt = hasValue ? getPlainExcerpt(value, 120) : '';

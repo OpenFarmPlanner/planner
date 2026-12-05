@@ -606,8 +606,8 @@ export const plantingPlanAPI = {
     fetchAllPaginated<PlantingPlan>(`/planting-plans/?${type}=${id}`, signal),
   listIndividualAtLocation: (id: number, signal?: AbortSignal) =>
     fetchAllPaginated<PlantingPlan>(`/planting-plans/?individual_location=${id}`, signal),
-  listIndividualPlans: (signal?: AbortSignal) =>
-    fetchAllPaginated<import('./types').IndividualPlantPlanSummary>('/planting-plans/?individual_only=true', signal),
+  listGrowingAreaPlans: (signal?: AbortSignal) =>
+    fetchAllPaginated<import('./types').GrowingAreaPlanSummary>('/planting-plans/?growing_area_hierarchy=true', signal),
   get: (id: number) => http.get<PlantingPlan>(`/planting-plans/${id}/`),
   getAcrossSeasons: (id: number, signal?: AbortSignal, harvestYear?: number, recordSeasonId?: number) =>
     http.get<import('./types').PlantingPlanDetail>(`/planting-plans/${id}/`, {

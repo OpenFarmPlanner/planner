@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { ColumnText } from '../../data-grid/gridContentWidths';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../../../utils/numberLocalization';
 import type { HierarchyRow } from './types';
+import { describePlannedPlantCount } from './plannedPlantCount';
 
 export const HIERARCHY_NAME_INDENT_PX = 24;
 export const HIERARCHY_EXPAND_SLOT_PX = 32;
@@ -13,10 +14,10 @@ export const getHierarchyNameTextOffsetPx = (level: number) =>
   level * HIERARCHY_NAME_INDENT_PX + HIERARCHY_EXPAND_SLOT_PX + HIERARCHY_EXPAND_MARGIN_PX;
 
 export function hierarchyNameText(row: HierarchyRow, value: unknown, t: TFunction, showInlineCount: boolean) {
-  const count = row.individualPlantCount;
+  const count = row.plannedPlantCount;
   const pending = row.individualPendingCount;
-  const countLabel = row.type === 'individualPlan' && showInlineCount && count !== undefined
-    ? t('fields:individualPlants.count', { count, formatted: formatLocalizedNumber(count, getActiveFormattingLocale()) }) : '';
+  const countLabel = row.type === 'plantingPlan' && showInlineCount && count
+    ? describePlannedPlantCount(count, t, getActiveFormattingLocale()) : '';
   const pendingLabel = pending ? t('fields:individualPlants.pendingCount', {
     count: pending, formatted: formatLocalizedNumber(pending, getActiveFormattingLocale()),
   }) : '';
@@ -24,7 +25,7 @@ export function hierarchyNameText(row: HierarchyRow, value: unknown, t: TFunctio
 }
 
 export function measureHierarchyName(row: HierarchyRow, t: TFunction, showInlineCount: boolean): ColumnText {
-  const leading = row.type === 'individualPlan' ? 24 : 0;
+  const leading = row.type === 'plantingPlan' ? 24 : 0;
   const labelPadding = row.type === 'bed' ? 8 : 0;
   return {
     text: hierarchyNameText(row, row.name, t, showInlineCount),

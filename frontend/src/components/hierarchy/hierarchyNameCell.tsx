@@ -38,7 +38,7 @@ export function renderNameCell(
   const baseIndent = row.level * HIERARCHY_NAME_INDENT_PX;
   const hasChildren = row.hasChildren === true;
   const hasExpandToggle = hasChildren && (row.type === 'location' || row.type === 'field'
-    || (row.type === 'bed' && row.individualPlantCount !== undefined));
+    || (row.type === 'bed' && row.plannedPlantCount !== undefined));
   const isStandaloneRender = params.api === undefined;
   const inlineActions = renderInlineActions(row, callbacks, t, options, isStandaloneRender);
   const persistentContextMenuButton = options.showPersistentContextMenuButton
@@ -60,7 +60,7 @@ export function renderNameCell(
         },
       })
     : null;
-  const text = hierarchyNameText(row, params.value, t, Boolean(options.showInlineIndividualCount));
+  const text = hierarchyNameText(row, params.value, t, Boolean(options.showInlinePlantCount));
   const quickActionsMinWidth = getHierarchyNameTextOffsetPx(row.level) + HIERARCHY_NAME_GAP_PX + actionsWidth;
 
   return (
@@ -119,8 +119,8 @@ export function renderNameCell(
           callbacks.onOpenContextMenu(event, row);
         }}
       >
-        {row.type === 'individualPlan' && <IndividualPlantIcon fontSize="small"
-          titleAccess={t('fields:individualPlants.title')} sx={{ flexShrink: 0, mr: 0.5, color: 'text.secondary' }} />}
+        {row.type === 'plantingPlan' && <IndividualPlantIcon fontSize="small"
+          titleAccess={t('hierarchy:plantCounts.crop')} sx={{ flexShrink: 0, mr: 0.5, color: 'text.secondary' }} />}
         <TruncatedTextWithTooltip
           text={text}
           data-testid="hierarchy-name-text"

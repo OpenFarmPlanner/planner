@@ -1805,10 +1805,10 @@ export interface GraphicPlacementInput {
   append_choices?: GraphicAppendChoice[];
 }
 
-export type IndividualPlantPlanSummary = Pick<PlantingPlan,
+export type GrowingAreaPlanSummary = Pick<PlantingPlan,
   'id' | 'crop_name' | 'crop_display_name' | 'crop_variety' | 'bed' | 'parcel' | 'site' | 'placement_mode' | 'carried_over'
-  | 'pending_plants_count' | 'positioned_plants_count'>
-  & { plants_count: number };
+  | 'pending_plants_count' | 'positioned_plants_count' | 'plant_count_method'>
+  & { plants_count: number | null };
 
 export interface PlantingPlan extends PlantingPlanActualDates {
   undo_batch_id?: number | null;

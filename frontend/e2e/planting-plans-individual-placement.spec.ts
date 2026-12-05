@@ -166,7 +166,7 @@ test('previews a bed plan, cancels without writing, and saves exact stems beside
   await expect(panel.getByText('3 Einzelpflanzen', { exact: true })).toBeVisible();
 });
 
-test('projects a direct orchard and an annual bed plan with exact ancestor counts', async ({ page, request }) => {
+test('projects a direct orchard and an annual bed plan with exact individual counts', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'plans-individual-list-counts', {
     demoProject: true, demoYear: 2026, loginAsAdmin: true,
@@ -181,15 +181,12 @@ test('projects a direct orchard and an annual bed plan with exact ancestor count
   const search = page.getByRole('searchbox', { name: 'Anbauflächen durchsuchen' });
   await search.fill(ITEM);
   const plan = grid.locator(`[data-id="individual-plan-${annual.id}"]`);
-  await expect(plan).toContainText('2 Einzelpflanzen');
+  await expect(plan).toContainText('Geplante Pflanzen 2');
   for (const dim of ['length_m', 'width_m', 'area_sqm']) await expect(plan.locator(`[data-field="${dim}"]`)).toHaveText('');
   await page.getByRole('button', { name: 'Spalten', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Einzelpflanzen', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'Pflanzen', exact: true }).check();
   await search.click();
   const count = (rowId: string | number) => grid.locator(`[data-id="${rowId}"] [data-field="individualPlantCount"]`);
-  await expect(count(bed.id!)).toHaveText('2');
-  await expect(count(`field-${field.id}`)).toHaveText('5');
-  await expect(count(`location-${field.location}`)).toHaveText('6');
   await expect(count(`individual-plan-${annual.id}`)).toHaveText('2');
 
   await plan.locator('[data-field="name"]').click({ button: 'right' });
@@ -199,7 +196,6 @@ test('projects a direct orchard and an annual bed plan with exact ancestor count
   await search.fill('Topaz');
   await expect(grid.getByText('Apfel (Topaz)', { exact: true })).toHaveCount(2);
   await expect(plan).toHaveCount(0);
-  await expect(count(`field-${field.id}`)).toHaveText('5');
 
   await search.clear();
   await grid.locator(`[data-id="${bed.id}"] [data-field="name"]`).click({ button: 'right' });

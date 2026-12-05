@@ -45,7 +45,7 @@ function renderSiteConditionCell(
   field: InlineSiteConditionField,
   t: TFunction,
 ): ReactElement | null {
-  if (params.row.type === 'individualPlan') return null;
+  if (params.row.type === 'plantingPlan') return null;
   const effective = params.row.effectiveSiteConditions?.[field];
   const inheritedFrom = getInheritedSourceLabel(t, effective, params.row.type);
   const label = effective?.value ? getSiteConditionValueLabel(t, field, effective.value) : '—';
@@ -98,7 +98,7 @@ export function createSiteConditionColumns(t: TFunction): GridColDef<HierarchyRo
       sortable: false,
       valueGetter: (_value, row: HierarchyRow) => row[field] ?? INHERIT_VALUE,
       valueFormatter: (_value, row: HierarchyRow) => {
-        if (row.type === 'individualPlan') return '';
+        if (row.type === 'plantingPlan') return '';
         const value = row.effectiveSiteConditions?.[field]?.value;
         return value ? getSiteConditionValueLabel(t, field, value) : '—';
       },

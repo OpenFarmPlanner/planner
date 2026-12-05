@@ -143,10 +143,10 @@ import {
 import { HIGHLIGHT_FLASH_DURATION_MS } from "../components/feedback/highlightFlashStyles";
 import type { CommandSpec } from "../commands/types";
 import { ParcelRotationContext } from "../components/hierarchy/rotation/parcelRotationContext";
-import { individualPlanRowActions, individualPlantCreationForRow, type IndividualCreationTarget } from '../planting-plans/individualPlantActions';
+import { plantingPlanRowActions, individualPlantCreationForRow, type IndividualCreationTarget } from '../planting-plans/individualPlantActions';
 import {
-  EMPTY_INDIVIDUAL_HIERARCHY, INDIVIDUAL_PLANT_COUNT_FIELD, type indexIndividualHierarchy, projectIndividualHierarchyRows,
-} from '../components/hierarchy/utils/individualHierarchyRows';
+  EMPTY_PLANTING_PLAN_HIERARCHY, PLANNED_PLANT_COUNT_FIELD, type indexPlantingPlanHierarchy, projectPlantingPlanHierarchyRows,
+} from '../components/hierarchy/utils/plantingPlanHierarchyRows';
 import {
   createParcelRotationColumn,
   PARCEL_ROTATION_COLUMN_FIELD,
@@ -168,14 +168,14 @@ interface FieldsBedsHierarchyProps {
   graphicalRotation?: GraphicalRotation;
   graphicalRotations?: Readonly<Record<number, GraphicalRotation>>;
   onAddIndividualPlants?: (target: IndividualCreationTarget) => void;
-  individualHierarchy?: ReturnType<typeof indexIndividualHierarchy>;
-  individualHierarchyLoading?: boolean;
+  plantingPlanHierarchy?: ReturnType<typeof indexPlantingPlanHierarchy>;
+  plantingPlanHierarchyLoading?: boolean;
   activeSeasonId?: number;
   onOpenDetails?: (path: string, position: GrowingAreaListPosition) => void;
   restoredPosition?: GrowingAreaListPosition;
 }
 
-const DEFAULT_HIDDEN_COLUMN_FIELDS = [PARCEL_ROTATION_COLUMN_FIELD, ...SITE_CONDITION_COLUMN_FIELDS, INDIVIDUAL_PLANT_COUNT_FIELD];
+const DEFAULT_HIDDEN_COLUMN_FIELDS = [PARCEL_ROTATION_COLUMN_FIELD, ...SITE_CONDITION_COLUMN_FIELDS, PLANNED_PLANT_COUNT_FIELD];
 
 const hierarchyGridSlots = {
   row: GridRowWithSaveStatus,
@@ -196,8 +196,8 @@ function FieldsBedsHierarchy({
   graphicalRotation,
   graphicalRotations,
   onAddIndividualPlants,
-  individualHierarchy = EMPTY_INDIVIDUAL_HIERARCHY,
-  individualHierarchyLoading = false,
+  plantingPlanHierarchy = EMPTY_PLANTING_PLAN_HIERARCHY,
+  plantingPlanHierarchyLoading = false,
   activeSeasonId,
   onOpenDetails,
   restoredPosition,
@@ -268,7 +268,7 @@ function FieldsBedsHierarchy({
     fetchData,
     fetchGeneration,
   } = hierarchyData ?? internalHierarchyData;
-  const growingAreaSearch = useGrowingAreaSearch(projectId, { locations, fields, beds, individualRows: individualHierarchy.rows });
+  const growingAreaSearch = useGrowingAreaSearch(projectId, { locations, fields, beds, plantingPlanRows: plantingPlanHierarchy.rows });
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
   const [columnsAnchorEl, setColumnsAnchorEl] = useState<HTMLButtonElement | null>(null);
@@ -387,12 +387,12 @@ function FieldsBedsHierarchy({
   // draft rows always stay so an edit in progress never disappears.
   const { isActive: isSearchActive, visibleRowKeys: searchVisibleRowKeys } = growingAreaSearch;
   const rows = useMemo<GridRowsProp<HierarchyRow>>(() => {
-    const projected = projectIndividualHierarchyRows(projectRows(expandedRows), individualHierarchy, expandedRows, hierarchySortConfig);
+    const projected = projectPlantingPlanHierarchyRows(projectRows(expandedRows), plantingPlanHierarchy, expandedRows, hierarchySortConfig);
     if (!isSearchActive) {
       return projected;
     }
     return projected.filter((row) => row.isNew === true || searchVisibleRowKeys.has(row.id));
-  }, [projectRows, individualHierarchy, expandedRows, hierarchySortConfig, isSearchActive, searchVisibleRowKeys]);
+  }, [projectRows, plantingPlanHierarchy, expandedRows, hierarchySortConfig, isSearchActive, searchVisibleRowKeys]);
 
   const { ancestorRowKeys: searchAncestorRowKeys } = growingAreaSearch;
   useEffect(() => {
@@ -527,7 +527,7 @@ function FieldsBedsHierarchy({
   const restoreListPosition = useRef(restoredPosition?.layout === 'grid' ? restoredPosition : null);
   useEffect(() => {
     const saved = restoreListPosition.current;
-    if (!saved || loading || individualHierarchyLoading || rows.length === 0) return;
+    if (!saved || loading || plantingPlanHierarchyLoading || rows.length === 0) return;
     if (hierarchyRowWindow.ensureRowIndexVisible(Math.min(saved.firstRowIndex ?? 0, rows.length - 1))) return;
     const frame = requestAnimationFrame(() => {
       const grid = gridApiRef.current;
@@ -537,7 +537,7 @@ function FieldsBedsHierarchy({
       if (saved.rowId !== null && rows.some(row => row.id === saved.rowId)) selectRow(saved.rowId);
     });
     return () => cancelAnimationFrame(frame);
-  }, [gridApiRef, hierarchyRowWindow, individualHierarchyLoading, loading, rows, selectRow]);
+  }, [gridApiRef, hierarchyRowWindow, plantingPlanHierarchyLoading, loading, rows, selectRow]);
 
   const { deleteHierarchyRowWithUndo } = useHierarchyDelete({
     fields, beds, fetchData, setLocations, setFields, setBeds, setSelectedRowId, setError,
@@ -806,8 +806,8 @@ function FieldsBedsHierarchy({
       nodes.push({ id: bed.id, parentId: `field-${bed.field}` });
     });
 
-    return [...nodes, ...individualHierarchy.rows];
-  }, [beds, fields, showsLocationRows, locations, individualHierarchy.rows]);
+    return [...nodes, ...plantingPlanHierarchy.rows];
+  }, [beds, fields, showsLocationRows, locations, plantingPlanHierarchy.rows]);
 
   const hierarchyLevelToggle = useHierarchyLevelToggle(hierarchyTreeNodes, expandedRows, expandAll);
 
@@ -1025,11 +1025,11 @@ function FieldsBedsHierarchy({
   );
 
   const isHierarchyCellAction = useCallback((params: GridCellParams<HierarchyRow>): boolean => (
-    params.field === "notes" && params.row.type !== 'individualPlan'
+    params.field === "notes" && params.row.type !== 'plantingPlan'
   ), []);
 
   const isCellEditable = useCallback((params: { row: HierarchyRow; field: string }) => {
-    if (params.row.type === 'individualPlan') return false;
+    if (params.row.type === 'plantingPlan') return false;
     if ((SITE_CONDITION_COLUMN_FIELDS as readonly string[]).includes(params.field)) {
       return !params.row.isNew;
     }
@@ -1051,7 +1051,7 @@ function FieldsBedsHierarchy({
   }, []);
 
   const isHierarchyCellFocusable = useCallback((row: HierarchyRow, field: string): boolean => (
-    row.type === 'individualPlan' ? field === 'name' : field === 'notes' || isCellEditable({ row, field })
+    row.type === 'plantingPlan' ? field === 'name' : field === 'notes' || isCellEditable({ row, field })
   ), [isCellEditable]);
 
   // Stable ref so getHierarchyFocusableField doesn't change on every expand/collapse.
@@ -1067,7 +1067,7 @@ function FieldsBedsHierarchy({
     if (!row) {
       return null;
     }
-    if (row.type === 'individualPlan') return 'name';
+    if (row.type === 'plantingPlan') return 'name';
 
     const visibleConditionFields = row.isNew
       ? []
@@ -1459,7 +1459,7 @@ function FieldsBedsHierarchy({
 
   const handleEditSelected = useCallback(() => {
     const row = rowsRef.current.find((r) => r.id === selectedRowIdRef.current);
-    if (!row || row.type === 'individualPlan') return;
+    if (!row || row.type === 'plantingPlan') return;
     rememberRowSnapshot(row.id);
     setRowModesModel((previous) => ({
       ...previous,
@@ -1479,7 +1479,7 @@ function FieldsBedsHierarchy({
   });
 
   const getHierarchyRowActions = useCallback((row: HierarchyRow): HierarchyRowAction[] => {
-    if (row.type === "individualPlan") return individualPlanRowActions(row, t, navigate, Boolean(onAddIndividualPlants));
+    if (row.type === "plantingPlan") return plantingPlanRowActions(row, t, navigate, Boolean(onAddIndividualPlants));
     const detailPath = row.isNew ? null : getHierarchyDetailPath(row);
     const addIndividuals = individualPlantCreationForRow(row, t, onAddIndividualPlants);
     const { locationId, fieldId, bedId } = row;
@@ -1649,8 +1649,8 @@ function FieldsBedsHierarchy({
   const sizingRows = useMemo(() => {
     const expanded = new Set(hierarchyTreeNodes.map(node => node.id));
     const allRows = createHierarchyRowsProjector(hierarchyIndex)(expanded);
-    return projectIndividualHierarchyRows(allRows, individualHierarchy, expanded).filter(row => !row.isNew);
-  }, [hierarchyIndex, hierarchyTreeNodes, individualHierarchy]);
+    return projectPlantingPlanHierarchyRows(allRows, plantingPlanHierarchy, expanded).filter(row => !row.isNew);
+  }, [hierarchyIndex, hierarchyTreeNodes, plantingPlanHierarchy]);
 
   const handleContextMenuButtonOpen = useEventCallback((row: HierarchyRow, origin: HTMLElement): void => {
     const rect = origin.getBoundingClientRect();
@@ -1673,7 +1673,7 @@ function FieldsBedsHierarchy({
   const openNameCellMenu = useEventCallback(handleNameCellContextMenu);
   const expandOneLevel = useEventCallback(hierarchyLevelToggle.expandOneLevel);
   const collapseOneLevel = useEventCallback(hierarchyLevelToggle.collapseOneLevel);
-  const showInlineIndividualCount = columnVisibilityModel[INDIVIDUAL_PLANT_COUNT_FIELD] === false;
+  const showInlinePlantCount = columnVisibilityModel[PLANNED_PLANT_COUNT_FIELD] === false;
 
   /**
    * Create columns with callbacks
@@ -1699,7 +1699,7 @@ function FieldsBedsHierarchy({
         disableInlineHoverActions: showPersistentContextMenuButton,
         onOpenContextMenuFromButton: handleContextMenuButtonOpen,
         showPersistentContextMenuButton,
-        showInlineIndividualCount,
+        showInlinePlantCount,
         // Embedded directly in the "Name" column header instead of a
         // dedicated row above the table (see HierarchyLevelButtons).
         // Desktop-only, matching the toggle's previous placement.
@@ -1734,7 +1734,7 @@ function FieldsBedsHierarchy({
     t,
     graphicalRotation,
     showPersistentContextMenuButton,
-    showInlineIndividualCount,
+    showInlinePlantCount,
     isMobileViewport,
     hierarchyLevelToggle.canExpand,
     hierarchyLevelToggle.canCollapse,
@@ -1745,11 +1745,11 @@ function FieldsBedsHierarchy({
   ]);
   const sizingContents = useMemo<GridSizingContents<HierarchyRow>>(() => ({
     rows: sizingRows,
-    ready: !loading && !individualHierarchyLoading && rotationStatus !== 'loading',
-    scope: `${gridLocale}:${activeSeasonId ?? ''}:${isMobileViewport}:${showInlineIndividualCount}`,
+    ready: !loading && !plantingPlanHierarchyLoading && rotationStatus !== 'loading',
+    scope: `${gridLocale}:${activeSeasonId ?? ''}:${isMobileViewport}:${showInlinePlantCount}`,
     measurements: {
       name: {
-        cell: row => measureHierarchyName(row, t, showInlineIndividualCount),
+        cell: row => measureHierarchyName(row, t, showInlinePlantCount),
         headerExtra: isMobileViewport ? 0 : 72,
         defaultMax: 420,
       },
@@ -1757,14 +1757,14 @@ function FieldsBedsHierarchy({
       width_m: { headerExtra: 24 },
       notes: {
         cell: row => ({
-          text: row.type === 'individualPlan' ? '' : row.notes?.trim()
+          text: row.type === 'plantingPlan' ? '' : row.notes?.trim()
             ? formatNotesCellExcerpt(getPlainExcerpt(row.notes, 120)) : t('common:notes.empty'),
-          extra: row.type === 'individualPlan' ? 0 : 32,
+          extra: row.type === 'plantingPlan' ? 0 : 32,
         }),
       },
     },
-  }), [sizingRows, loading, individualHierarchyLoading, rotationStatus, gridLocale, activeSeasonId,
-    showInlineIndividualCount, isMobileViewport, t]);
+  }), [sizingRows, loading, plantingPlanHierarchyLoading, rotationStatus, gridLocale, activeSeasonId,
+    showInlinePlantCount, isMobileViewport, t]);
   const columnSizing = useGridColumnSizing(columns, "fieldsBedsHierarchy", userId, projectId, sizingContents);
   useGridColumnAutoFit(gridApiRef, columnSizing.autoFit);
 
@@ -1989,7 +1989,7 @@ function FieldsBedsHierarchy({
     return formatHierarchyValue(row.area_sqm);
   }, [formatHierarchyValue]);
 
-  const getHierarchyRowClipboardValues = useCallback((row: HierarchyRow): string[] => row.type === 'individualPlan'
+  const getHierarchyRowClipboardValues = useCallback((row: HierarchyRow): string[] => row.type === 'plantingPlan'
     ? [row.name ?? '', '', '', '', ''] : [
     row.name ?? "",
     row.type === "location" ? "—" : formatHierarchyValue(row.length_m),
