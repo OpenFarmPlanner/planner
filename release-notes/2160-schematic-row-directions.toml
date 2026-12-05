@@ -1,5 +1,6 @@
 id = "2160-schematic-row-directions"
 category = "improved"
+highlight = false
 link = "/app/fields-beds"
 
 [text.de]
