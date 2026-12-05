@@ -2,7 +2,6 @@ import { useTheme } from '@mui/material/styles';
 import { Circle, Group, Rect } from 'react-konva';
 import type { Rect as PlacementRect } from './graphicalLayoutUtils';
 
-const SELECTION_COLOR = '#6326a3';
 const MIN_RECT_PX = 10;
 const STEM_RADIUS_PX = 8;
 const drawingOrder = { location: 0, field: 1, bed: 2, layout: 3, stem: 4 } as const;
@@ -50,7 +49,7 @@ export function GraphicalSelectionLayer({ targets, scale }: {
   const markers = [...targets].sort((a, b) => drawingOrder[a.kind] - drawingOrder[b.kind])
     .map(target => ({ target, rect: markerBounds(target, scale) }));
   const group = selectionBounds(markers.map(marker => marker.rect));
-  const edge = { stroke: SELECTION_COLOR, strokeWidth: 3, strokeScaleEnabled: false };
+  const edge = { stroke: theme.palette.graphicSelection, strokeWidth: 3, strokeScaleEnabled: false };
   const halo = { stroke: theme.palette.common.white, strokeWidth: 6, strokeScaleEnabled: false };
   const invalid = { stroke: theme.palette.error.dark, strokeWidth: 2.5, strokeScaleEnabled: false, dash: [4 / scale, 4 / scale] };
   const corners = 3 / scale;
@@ -59,7 +58,7 @@ export function GraphicalSelectionLayer({ targets, scale }: {
     <Group listening={false} data-testid="graphical-selection-layer">
       {group && (
         <Rect {...pad(group, 6 / scale)} cornerRadius={corners}
-          stroke={SELECTION_COLOR} opacity={0.65} strokeWidth={1.5} strokeScaleEnabled={false}
+          stroke={edge.stroke} opacity={0.65} strokeWidth={1.5} strokeScaleEnabled={false}
           data-testid="graphical-selection-group-outline" />
       )}
       {markers.map(({ target, rect }) => {
