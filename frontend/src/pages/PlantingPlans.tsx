@@ -2815,8 +2815,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                   </AppTooltip>
                 </Stack>
               )}
-              renderDetails={(item) => {
-                return <Stack spacing={0.75}>
+              renderDetails={(item) => (
+                <Stack spacing={0.75}>
                   <SiteSuitabilityHints findings={item.site_suitability_findings} scope={item.parcel ? 'field' : 'bed'} />
                   <GerminationInfo
                     {...item}
@@ -2845,8 +2845,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                       : "—"}
                   </Typography>
                   <Typography variant="body2"><strong>{t("common:fields.notes")}:</strong> {item.notes?.trim() ? item.notes : "—"}</Typography>
-                </Stack>;
-              }}
+                </Stack>
+              )}
               renderActions={(item) => (
                 <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", }} >
                   <Button
