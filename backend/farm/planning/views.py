@@ -481,7 +481,7 @@ class YieldComparisonView(generics.GenericAPIView):
         ),
         OpenApiParameter(
             'growing_area_hierarchy', bool,
-            description='Return compact summaries of crop plans assigned to a growing area in the selected season.',
+            description='Summarize crop plans assigned to an area in the selected season.',
         ),
     ]),
     retrieve=extend_schema(parameters=[SEASON_HEADER_PARAMETER, OpenApiParameter(
@@ -527,7 +527,10 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         return self.action == 'list' and self.request.query_params.get('individual_only') == 'true'
 
     def _is_growing_area_hierarchy_read(self) -> bool:
-        return self.action == 'list' and self.request.query_params.get('growing_area_hierarchy') == 'true'
+        return (
+            self.action == 'list'
+            and self.request.query_params.get('growing_area_hierarchy') == 'true'
+        )
 
     def get_serializer_class(self):
         if self.action == 'retrieve':
@@ -575,21 +578,16 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         elif across_seasons:
             queryset = queryset.filter(season__deleted_at__isnull=True)
         individual_hierarchy = self._is_individual_hierarchy_read()
-        area_hierarchy = self._is_growing_area_hierarchy_read()
+        if not individual_hierarchy and self._is_growing_area_hierarchy_read():
+            return self._growing_area_hierarchy_queryset(queryset, season_id)
         if self.action in self.graphical_placement_actions or individual_hierarchy:
             if season_id is None:
                 return queryset.none()
             queryset = queryset.filter(PlantingPlan.individual_placements())
-        elif area_hierarchy:
-            if season_id is None:
-                return queryset.none()
-            queryset = queryset.filter(
-                PlantingPlan.assigned_growing_area(), crop__isnull=False,
-            ).order_by('-planting_date', 'pk')
         if self.action == 'list':
             queryset = self._filter_by_growing_area(queryset)
         if (self.action in {'list', 'retrieve'} | self.graphical_placement_actions
-                and not (individual_hierarchy or area_hierarchy)):
+                and not individual_hierarchy):
             allocations = HarvestAllocation.objects.filter(
                 project=self.request.active_project,
             ).select_related('harvest').only(
@@ -606,6 +604,16 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             ))
             queryset = self._with_crop_loss_count(queryset, season)
         return queryset
+
+    def _growing_area_hierarchy_queryset(
+        self, queryset: QuerySet[PlantingPlan], season_id: int | None,
+    ) -> QuerySet[PlantingPlan]:
+        if season_id is None:
+            return queryset.none()
+        assigned = queryset.filter(
+            PlantingPlan.assigned_growing_area(), crop__isnull=False,
+        ).order_by('-planting_date', 'pk')
+        return self._filter_by_growing_area(assigned)
 
     def _filter_by_growing_area(self, queryset: QuerySet[PlantingPlan]) -> QuerySet[PlantingPlan]:
         for name, lookup in (

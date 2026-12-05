@@ -1002,7 +1002,10 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             project=self.project, name='Abstandstest',
             row_spacing_m=0.25, distance_within_row_m=0.4,
         )
-        shared = {'project': self.project, 'crop': crop, 'season': season, 'planting_date': date(2027, 4, 1)}
+        shared = {
+            'project': self.project, 'crop': crop, 'season': season,
+            'planting_date': date(2027, 4, 1),
+        }
         orchard = PlantingPlan.objects.create(site=self.location, individual_count=176, **shared)
         parcel = PlantingPlan.objects.create(parcel=self.field, individual_count=20, **shared)
         rectangle = PlantingPlan.objects.create(
