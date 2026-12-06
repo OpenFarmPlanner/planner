@@ -495,7 +495,7 @@ test('resumes outstanding plants in another bed from Single and hides them while
   const { meadow, bed, season, lettuce } = await setUp(page, request, 'resume-pending-from-parcel');
   await apiRequest(page, 'POST', '/planting-plans/', {
     season: season.id, crop: lettuce.id, bed: bed.id, planting_date: '2026-05-01', cultivation_type: 'pre_cultivation',
-    individual_count: 2, individual_positions: [],
+    placement_mode: 'individual_bed', individual_count: 2, individual_positions: [],
   });
   await page.reload();
   await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
