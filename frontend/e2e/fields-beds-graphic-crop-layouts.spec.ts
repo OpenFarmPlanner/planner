@@ -1411,7 +1411,10 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(direction).toHaveValue('along_length');
   await direction.selectOption('across_width');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  const directionSaved = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname === `/api/planting-plans/${plan.id}/layout-placement/`);
   await allocation.getByRole('button', { name: 'Speichern' }).click();
+  expect((await directionSaved).status()).toBe(200);
   await expect(toolbar).toBeHidden();
   const rotated = await apiRequest<{ plants_count: number; layout: { direction: string } }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
@@ -1721,9 +1724,10 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
     expect(await visibleDenseStems()).toHaveLength(0);
     expect(await shapes(page, `bed-rect-${bed.id}`)).toHaveLength(1);
-    // A bed allocation gets a schematic strip in crop views (#2283), independent of the stem count.
+    // The automatic area strip also has an overdue planting task. It never contributes individual stems.
     const areas = await shapes(page, `crop-layout-region-${areaOnly.id}`);
-    expect(areas.map(area => area.kind)).toEqual(mode === 'Aufgaben' ? [] : ['area']);
+    expect(areas.map(area => area.kind)).toEqual(['area']);
+    expect(areas[0].urgency).toBe(mode.includes('Aufgaben') ? 'overdue' : undefined);
     const canopyKeys = new Set(orchard.individual_positions.map(stem => `individual-canopy-${stem.id}`));
     expect((await groups('individual-canopy-')).filter(node => canopyKeys.has(node.id))).toHaveLength(2);
     const orchardStemKeys = new Set(orchard.individual_positions.map(stem => `individual-stem-${stem.id}`));
