@@ -926,6 +926,28 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/planting-plans/', 16, expected_rows=2 * ROW_COUNT,
         )
 
+    def test_planting_plans_list_bed_layout_period_has_constant_queries(self):
+        """The bed layout period resolves the project's succession rule and crop
+        index once, however many dated bed plans the page lists."""
+        url = '/openfarmplanner/api/planting-plans/'
+
+        def add(index: int) -> None:
+            PlantingPlan.objects.create(
+                crop=self.crops[index], bed=self.beds[index], planting_date=date(2027, 4, 1),
+                actual_sowing_date=date(2027, 3, 1), clearing_date=date(2027, 8, 1),
+                area_usage_sqm=2, project=self.project, season=self.seasons[index],
+            )
+
+        add(0)
+        with CaptureQueriesContext(connection) as baseline:
+            first = self.client.get(url)
+        self.assertTrue(any(row['bed_layout_period'] for row in first.data['results']))
+        for index in range(1, ROW_COUNT):
+            add(index)
+        with self.assertNumQueries(len(baseline)):
+            response = self.client.get(url)
+        self.assertEqual(len(response.data['results']), 2 * ROW_COUNT)
+
     def test_individual_plans_use_joined_bed_and_parcel_ancestry(self):
         url = f'/openfarmplanner/api/planting-plans/?individual_location={self.location.pk}'
         layouts_url = f'/openfarmplanner/api/planting-plans/?location={self.location.pk}'
