@@ -17,6 +17,7 @@ interface WhatsNewOverviewDialogProps {
   /** The publications the entries come from, newest first. */
   releases: WhatsNewPublication[];
   onClose: () => void;
+  onExited: () => void;
   onReadMore: () => void;
 }
 
@@ -32,7 +33,7 @@ function groupByRelease(entries: WhatsNewEntry[]): [number, WhatsNewEntry[]][] {
  * come from several publications, each group names its own version and date,
  * so earlier highlights are never attributed to the latest update.
  */
-export function WhatsNewOverviewDialog({ open, entries, releases, onClose, onReadMore }: WhatsNewOverviewDialogProps) {
+export function WhatsNewOverviewDialog({ open, entries, releases, onClose, onExited, onReadMore }: WhatsNewOverviewDialogProps) {
   const { t, i18n } = useTranslation(['navigation', 'common']);
   const language = whatsNewLanguage(i18n.language);
   const releaseText = useWhatsNewReleaseText();
@@ -41,7 +42,8 @@ export function WhatsNewOverviewDialog({ open, entries, releases, onClose, onRea
   const groups = groupByRelease(entries);
   const attributed = groups.length > 1;
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" aria-labelledby={TITLE_ID}
+    <Dialog open={open} onClose={onClose} disableRestoreFocus slotProps={{ transition: { onExited } }}
+      fullWidth maxWidth="xs" aria-labelledby={TITLE_ID}
       aria-describedby={metadata ? METADATA_ID : undefined}>
       <DialogTitle component="div" id="whats-new-overview-header" sx={{ pr: 6 }}>
         <Typography id={TITLE_ID} component="h2" variant="inherit">{t('navigation:whatsNew.updatedTitle')}</Typography>

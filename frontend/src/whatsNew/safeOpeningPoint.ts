@@ -29,6 +29,10 @@ function isTyping(element: Element | null): boolean {
   return element instanceof HTMLInputElement && element.value !== '';
 }
 
+export function hasOpenAppLayer(): boolean {
+  return Boolean(document.querySelector(OPEN_LAYER_SELECTOR));
+}
+
 /**
  * Whether an app-level overview may open now without interrupting the user:
  * no unsaved edits, drag, open dialog/menu or typing, and the tab is visible.
@@ -36,6 +40,6 @@ function isTyping(element: Element | null): boolean {
 export function isSafeAppOpeningPoint(): boolean {
   if (typeof document === 'undefined' || document.visibilityState !== 'visible') return false;
   if (hasUnsavedWork() || pressedPointers > 0) return false;
-  if (document.querySelector(OPEN_LAYER_SELECTOR) || document.querySelector(ACTIVE_EDIT_SELECTOR)) return false;
+  if (hasOpenAppLayer() || document.querySelector(ACTIVE_EDIT_SELECTOR)) return false;
   return !isTyping(document.activeElement);
 }

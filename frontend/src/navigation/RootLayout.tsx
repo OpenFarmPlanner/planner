@@ -224,6 +224,7 @@ function RootLayout() {
   const seasonSetupPrompt = useSeasonSetupPrompt(activeProjectId, location.pathname);
   const whatsNew = useWhatsNew();
   const whatsNewUnread = (whatsNew?.status?.unread ?? 0) > 0;
+  const globalMenuButtonRef = React.useRef<HTMLButtonElement>(null);
   const [globalMenuAnchor, setGlobalMenuAnchor] = useState<null | HTMLElement>(null);
   const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false);
   const [projectMenuAnchor, setProjectMenuAnchor] = useState<null | HTMLElement>(null);
@@ -1488,6 +1489,7 @@ function RootLayout() {
           <NotificationBell controller={notifications} buttonSize={TOPBAR_STATUS_ICON_SIZE} />
           </Box>
           <IconButton
+            ref={globalMenuButtonRef}
             aria-label={whatsNewUnread
               ? t('navigation:globalMenu.moreActionsWithUpdates')
               : t('navigation:globalMenu.moreActions')}
@@ -1801,6 +1803,7 @@ function RootLayout() {
                   />
                 ) : null}
                 <IconButton
+                  ref={globalMenuButtonRef}
                   aria-label={notifications.unreadCount > 0
                     ? tNotifications('bell.unreadAriaLabel', { unread: notifications.unreadCount })
                     : whatsNewUnread ? t('globalMenu.moreActionsWithUpdates') : t('globalMenu.moreActions')}
@@ -2176,6 +2179,7 @@ function RootLayout() {
       <WhatsNewHost
         autoOpenAllowed={hasActiveProject && !isGuestDemoSession && !seasonSetupPrompt.status
           && !isProjectIndependentRoute(location.pathname)}
+        fallbackFocusRef={globalMenuButtonRef}
       />
       <FeedbackDialog
         open={feedbackDialogOpen}

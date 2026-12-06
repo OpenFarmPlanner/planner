@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useLocation } from 'react-router';
 import type { WhatsNewSummary } from './types';
-import { isSafeAppOpeningPoint } from './safeOpeningPoint';
+import { hasOpenAppLayer, isSafeAppOpeningPoint } from './safeOpeningPoint';
 import { useWhatsNew } from './whatsNewContext';
 import { WhatsNewHistoryDialog } from './WhatsNewHistoryDialog';
 import { WhatsNewOverviewDialog } from './WhatsNewOverviewDialog';
@@ -13,6 +14,19 @@ export const OPENING_WINDOW_MS = 20000;
 interface WhatsNewHostProps {
   /** The workspace is open with a project and no onboarding or setup prompt is pending. */
   autoOpenAllowed: boolean;
+  /** Visible shell control used when there is no previous focus to return to. */
+  fallbackFocusRef?: RefObject<HTMLElement | null>;
+}
+
+function focusIfVisible(element: HTMLElement | null | undefined): boolean {
+  if (!element?.isConnected || element === document.body || element === document.documentElement
+    || element.matches(':disabled, [aria-disabled="true"]') || element.closest('[inert], [hidden], [aria-hidden="true"]')
+    || element.checkVisibility?.({ opacityProperty: true }) === false) return false;
+  const { top, bottom, left, right, width, height } = element.getBoundingClientRect();
+  if (!width || !height || bottom <= 0 || top >= window.innerHeight || right <= 0 || left >= window.innerWidth
+    || getComputedStyle(element).visibility !== 'visible') return false;
+  element.focus({ preventScroll: true });
+  return document.activeElement === element;
 }
 
 /**
@@ -20,22 +34,49 @@ interface WhatsNewHostProps {
  * the compact overview may appear. A check that is not safe at that moment
  * defers to the next opening instead of interrupting later.
  */
-export function WhatsNewHost({ autoOpenAllowed }: WhatsNewHostProps) {
+export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHostProps) {
   const whatsNew = useWhatsNew();
   const latest = useRef(whatsNew);
+  const routeKey = useLocation().key;
+  const currentRoute = useRef(routeKey);
   const [overviewOpen, setOverviewOpen] = useState(false);
+  const [historyFromOverview, setHistoryFromOverview] = useState(false);
   // Kept while the dialog closes, so its content does not collapse during the transition.
   const [overview, setOverview] = useState<Pick<WhatsNewSummary, 'entries' | 'releases'>>({ entries: [], releases: [] });
   const openingStartedAt = useRef<{ account: number; at: number } | null>(null);
   const account = whatsNew?.account ?? null;
   const openingStatus = whatsNew?.openingStatus ?? null;
+  const previousFocus = useRef<{ element: HTMLElement | null; routeKey: string; account: number } | null>(null);
+  const restoreFrame = useRef(0);
 
   const mounted = useRef(true);
-  useEffect(() => { latest.current = whatsNew; });
+  useEffect(() => {
+    latest.current = whatsNew;
+    currentRoute.current = routeKey;
+  });
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+      cancelAnimationFrame(restoreFrame.current);
+    };
   }, []);
+
+  function restoreFocus() {
+    const previous = previousFocus.current;
+    previousFocus.current = null;
+    const owner = previous?.account ?? account;
+    if (owner === null) return;
+
+    // Let MUI finish unmounting the portal and release its focus scope.
+    restoreFrame.current = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!mounted.current || latest.current?.account !== owner || hasOpenAppLayer()
+        || (active && active !== document.body && active !== document.documentElement)) return;
+      if (previous?.routeKey === currentRoute.current && focusIfVisible(previous.element)) return;
+      focusIfVisible(fallbackFocusRef?.current);
+    });
+  }
 
   useEffect(() => {
     if (account === null || !openingStatus) return;
@@ -55,6 +96,12 @@ export function WhatsNewHost({ autoOpenAllowed }: WhatsNewHostProps) {
       context.claimSummary().then(summary => {
         // Already recorded as presented, so a later effect run must not drop it.
         if (!mounted.current || !summary.shown || summary.entries.length === 0) return;
+        const active = document.activeElement;
+        previousFocus.current = {
+          element: active instanceof HTMLElement ? active : null,
+          routeKey: currentRoute.current,
+          account,
+        };
         setOverview({ entries: summary.entries, releases: summary.releases });
         setOverviewOpen(true);
       }, () => undefined);
@@ -70,12 +117,22 @@ export function WhatsNewHost({ autoOpenAllowed }: WhatsNewHostProps) {
         entries={overview.entries}
         releases={overview.releases}
         onClose={() => setOverviewOpen(false)}
+        onExited={() => {
+          if (!historyFromOverview) restoreFocus();
+        }}
         onReadMore={() => {
+          setHistoryFromOverview(true);
           setOverviewOpen(false);
           whatsNew.openHistory();
         }}
       />
-      <WhatsNewHistoryDialog open={whatsNew.historyOpen} onClose={whatsNew.closeHistory} />
+      <WhatsNewHistoryDialog open={whatsNew.historyOpen} onClose={whatsNew.closeHistory}
+        disableRestoreFocus={historyFromOverview}
+        onExited={() => {
+          setHistoryFromOverview(false);
+          restoreFocus();
+        }}
+      />
     </>
   );
 }
