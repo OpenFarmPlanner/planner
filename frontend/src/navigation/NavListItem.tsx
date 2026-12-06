@@ -27,6 +27,7 @@ type ListItemTextPrimaryProps = NonNullable<ComponentProps<typeof ListItemText>[
 export interface NavListItemProps {
   to: string;
   label: string;
+  accessibleLabel?: string;
   icon: React.ReactNode;
   isActive: boolean;
   disabled: boolean;
@@ -44,6 +45,7 @@ export interface NavListItemProps {
 export default function NavListItem({
   to,
   label,
+  accessibleLabel,
   icon,
   isActive,
   disabled,
@@ -60,6 +62,8 @@ export default function NavListItem({
       component={disabled ? 'div' : (RouterLink as React.ElementType)}
       {...(disabled ? {} : { to })}
       disabled={disabled}
+      aria-label={accessibleLabel ?? label}
+      aria-current={isActive ? 'page' : undefined}
       selected={isActive}
       onClick={disabled ? undefined : onNavigate}
       sx={itemSx}

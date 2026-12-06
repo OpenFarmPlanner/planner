@@ -438,8 +438,8 @@
     }
   },
   "commands": {
-    "showList": "Mostrar vista de lista",
-    "showGraphical": "Mostrar vista gráfica",
+    "showList": "Superficies de cultivo",
+    "showGraphical": "Planificación gráfica de cultivos",
     "keywords": {
       "showList": "lista, tabla, superficies de cultivo",
       "showGraphical": "gráfico, plano, superficies de cultivo"

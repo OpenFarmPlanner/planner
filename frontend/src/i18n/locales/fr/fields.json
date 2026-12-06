@@ -438,8 +438,8 @@
     }
   },
   "commands": {
-    "showList": "Afficher la vue liste",
-    "showGraphical": "Afficher la vue graphique",
+    "showList": "Surfaces de culture",
+    "showGraphical": "Planification graphique des cultures",
     "keywords": {
       "showList": "liste, tableau, surfaces de culture",
       "showGraphical": "graphique, plan, surfaces de culture"

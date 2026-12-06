@@ -266,8 +266,8 @@
       }
     },
     "graphical": {
-      "title": "Hulp: Teeltoppervlakken - grafische weergave",
-      "intro": "Kies een locatie in de werkbalk boven de grafische weergave. Elke locatie behoudt haar zoomniveau en positie. Plan planten in Teeltplanning en gebruik Oppervlakten bewerken om de indeling te wijzigen.",
+      "title": "Grafische teeltplanning",
+      "intro": "Kies een locatie in de werkbalk boven de grafische weergave. Bij het wisselen van locatie past de kaart zich aan de gekozen locatie aan. Plan planten in Teeltplanning en gebruik Oppervlakten bewerken om de indeling te wijzigen.",
       "sections": [
         {
           "title": "Zo gebruik je het",

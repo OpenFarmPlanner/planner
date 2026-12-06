@@ -6,6 +6,8 @@
  * snackbar/help/history dialogs. Extracted verbatim from App.tsx.
  */
 
+import { ResponsiveToolbarAction } from '../components/buttons/ResponsiveToolbarAction';
+import { Fragment } from 'react';
 import { Navigate, Outlet, Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import {
   AppBar,
@@ -31,12 +33,12 @@ import {
 import { useTheme } from '@mui/material/styles';
 import { useTranslation } from '../i18n';
 import { useCommandContext, useRegisterCommands } from '../commands/useCommandContext';
+import type { CommandSpec } from '../commands/types';
 import { createRootCommands } from '../commands/commands';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import MenuIcon from '@mui/icons-material/Menu';
 import { CompactViewSwitch } from '../components/buttons/CompactViewSwitch';
-import ViewListOutlinedIcon from '@mui/icons-material/ViewListOutlined';
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import LocalFloristOutlinedIcon from '@mui/icons-material/LocalFloristOutlined';
 import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
@@ -250,8 +252,11 @@ function RootLayout() {
     // Dashboard stays reachable even without a project: it is the "home" nav
     // entry and already shows the same project-required empty state/CTA as
     // other pages, so disabling it would be a dead end rather than a guide.
-    { to: '/app/dashboard', label: t('dashboard'), shortLabel: t('short.dashboard'), activeAliases: [], keywords: ['übersicht', 'dashboard'], icon: <NavEmojiIcon emoji={getNavItemEmoji('/app/dashboard')} />, requiresProject: false },
-    ...MAIN_NAV_ITEMS.map((item) => ({
+    { to: '/app/dashboard', planningLeaf: false, accessibleLabel: undefined, startsGroup: false, label: t('dashboard'), shortLabel: t('short.dashboard'), activeAliases: [], keywords: ['übersicht', 'dashboard'], icon: <NavEmojiIcon emoji={getNavItemEmoji('/app/dashboard')} />, requiresProject: false },
+    ...MAIN_NAV_ITEMS.map((item, index) => ({
+      planningLeaf: item.planningLeaf,
+      accessibleLabel: item.planningLeaf ? `${t('planningGroup')} · ${t(`short.${item.labelKey}`)}` : undefined,
+      startsGroup: item.planningLeaf && !MAIN_NAV_ITEMS[index - 1]?.planningLeaf,
       to: item.to,
       label: t(item.labelKey),
       shortLabel: t(`short.${item.labelKey}`),
@@ -480,7 +485,8 @@ function RootLayout() {
     setMobileActionsOverflowAnchor(null);
   };
   const isCropsPage = location.pathname.startsWith('/app/crops');
-  const isFieldsBedsPage = location.pathname.startsWith('/app/fields-beds');
+  const isGraphicPlanningPage = currentKeyboardRoute === '/app/graphic-planning';
+  const isFieldsBedsPage = location.pathname.startsWith('/app/fields-beds') || isGraphicPlanningPage;
   const isCalendarPage = location.pathname.startsWith('/app/gantt-chart');
   const isPublicCropLibraryPage = location.pathname.startsWith('/app/crop-library');
   // Growing Areas keeps its single-row topbar with compact controls (#1884,
@@ -528,10 +534,6 @@ function RootLayout() {
   );
   const reserveFieldsAddActionSpace = fieldsGlobalAddSlot?.hidden === true;
   const fieldsGlobalAddAction = reserveFieldsAddActionSpace ? null : fieldsGlobalAddSlot;
-  const isFieldsBedsGraphicalViewActive = useMemo(
-    () => topbarTitleActions.some((action) => action.id === 'fields-view-mode-graphical' && action.active),
-    [topbarTitleActions],
-  );
   const genericTopbarContextActions = useMemo(
     () => (isCropsPage
       ? []
@@ -743,6 +745,14 @@ function RootLayout() {
     toggleSidebarCollapsed,
   ]);
 
+  const destinationCommands = useMemo<CommandSpec[]>(() => navItems.map(item => ({
+    id: `navigation.open.${item.to.split('/').pop()}`, group: 'navigation' as const,
+    label: item.accessibleLabel ?? item.label,
+    keywords: [item.label, ...item.keywords], contextTags: ['global'],
+    isEnabled: () => !shouldDisableNavItem(item, hasActiveProject),
+    action: () => { void navigate(item.to); },
+  })), [navItems, hasActiveProject, navigate]);
+  useRegisterCommands('main-destinations', destinationCommands);
   useRegisterCommands('global-app', globalCommands);
 
   const sidebarWidth = sidebarCollapsed ? 64 : 240;
@@ -786,11 +796,8 @@ function RootLayout() {
   const topbarHelpConfig = useMemo(() => {
     if (location.pathname.startsWith('/app/dashboard')) return { pageKey: 'dashboard' as const, label: t('pageHelp.dashboard') };
     if (location.pathname.startsWith('/app/locations')) return { pageKey: 'locations' as const, label: t('pageHelp.locations') };
-    if (location.pathname.startsWith('/app/fields-beds')) {
-      return isFieldsBedsGraphicalViewActive
-        ? { pageKey: 'graphical' as const, label: t('pageHelp.areas') }
-        : { pageKey: 'areas' as const, label: t('pageHelp.areas') };
-    }
+    if (isGraphicPlanningPage) return { pageKey: 'graphical' as const, label: t('pageHelp.graphicPlanning') };
+    if (location.pathname.startsWith('/app/fields-beds')) return { pageKey: 'areas' as const, label: t('pageHelp.areas') };
     if (location.pathname.startsWith('/app/crops')) return { pageKey: 'crops' as const, label: t('pageHelp.crops') };
     if (location.pathname.startsWith('/app/crop-library')) return { pageKey: 'cropLibrary' as const, label: t('pageHelp.cropLibrary') };
     if (location.pathname.startsWith('/app/anbauplaene') || location.pathname.startsWith('/app/planting-plans')) return { pageKey: 'plantingPlans' as const, label: t('pageHelp.plantingPlans') };
@@ -800,14 +807,14 @@ function RootLayout() {
     if (location.pathname.startsWith('/app/young-plant-demand')) return { pageKey: 'youngPlantDemand' as const, label: t('pageHelp.youngPlantDemand') };
     if (location.pathname.startsWith('/app/suppliers')) return { pageKey: 'suppliers' as const, label: t('pageHelp.suppliers') };
     return null;
-  }, [isFieldsBedsGraphicalViewActive, location.pathname, t]);
+  }, [isGraphicPlanningPage, location.pathname, t]);
   const topbarPrimaryAction = useMemo(() => {
     // The fields-beds "add" action carries a `menuActions` entry for the
     // other hierarchy level (split button), which the generic
     // activeCreateActions path below doesn't model — so it takes priority
     // on this route. The Alt+Shift+N shortcut itself still runs through
     // CommandProvider's own runPrimaryCreateAction independent of this.
-    if (location.pathname.startsWith('/app/fields-beds')) {
+    if (isFieldsBedsPage) {
       return fieldsGlobalAddSlot ? {
         label: fieldsGlobalAddSlot.label,
         tooltip: `${fieldsGlobalAddSlot.label} (Alt+Shift+N)`,
@@ -828,7 +835,7 @@ function RootLayout() {
       };
     }
     return null;
-  }, [activeCreateActions, fieldsGlobalAddAction, fieldsGlobalAddSlot, location.pathname, runPrimaryCreateAction, t]);
+  }, [activeCreateActions, fieldsGlobalAddAction, fieldsGlobalAddSlot, isFieldsBedsPage, runPrimaryCreateAction, t]);
   const handleTopbarPrimaryAction = useCallback((): void => {
     if (!topbarPrimaryAction) {
       return;
@@ -918,7 +925,11 @@ function RootLayout() {
           ) : null
   );
   const titleActionButtons = (
-    topbarTitleActions.length > 0 ? (
+    topbarTitleActions[0]?.id === 'fields-edit-graphically' ? (
+      <ResponsiveToolbarAction label={topbarTitleActions[0].label} icon={<MapOutlinedIcon fontSize="small" />}
+        labelQuery="@container growing-areas-topbar (min-width: 60rem)" variant="outlined"
+        onClick={topbarTitleActions[0].onClick} />
+    ) : topbarTitleActions.length > 0 ? (
               isCompactTopbar || (isFieldsBedsPage && !isLargeDesktop) ? (
                 <CompactViewSwitch
                   actions={topbarTitleActions}
@@ -1247,19 +1258,22 @@ function RootLayout() {
                 const isActive = isNavItemActive(item, location.pathname);
                 const disabled = shouldDisableNavItem(item, hasActiveProject);
                 return (
-                  <NavListItem
-                    key={item.to}
-                    to={item.to}
-                    label={item.shortLabel}
-                    icon={item.icon}
-                    isActive={isActive}
-                    disabled={disabled}
-                    disabledTooltip={t('disabledNoProjectTooltip')}
-                    itemSx={getNavigationItemSx(isActive, sidebarCollapsed, disabled)}
-                    iconSx={getNavigationIconSx(sidebarCollapsed, disabled)}
-                    textProps={!sidebarCollapsed ? getNavigationTextProps(isActive, disabled) : undefined}
-                    enabledTooltip={sidebarCollapsed ? item.label : undefined}
-                  />
+                  <Fragment key={item.to}>
+                    {item.startsGroup && !sidebarCollapsed && <Typography component="li" variant="caption" sx={{ px: 1.5, pt: 1, color: 'text.secondary' }}>{t('planningGroup')}</Typography>}
+                    <NavListItem
+                      to={item.to}
+                      label={item.shortLabel}
+                      accessibleLabel={item.accessibleLabel}
+                      icon={item.icon}
+                      isActive={isActive}
+                      disabled={disabled}
+                      disabledTooltip={t('disabledNoProjectTooltip')}
+                      itemSx={getNavigationItemSx(isActive, sidebarCollapsed, disabled, item.planningLeaf)}
+                      iconSx={getNavigationIconSx(sidebarCollapsed, disabled)}
+                      textProps={!sidebarCollapsed ? getNavigationTextProps(isActive, disabled) : undefined}
+                      enabledTooltip={sidebarCollapsed ? item.label : undefined}
+                    />
+                  </Fragment>
                 );
               })}
             </List>
@@ -1315,7 +1329,7 @@ function RootLayout() {
             // horizontal scrollbar; nothing here needs its own clip.
           }}
         >
-          {!isDesktopUp ? <IconButton aria-label={t('globalMenu.openMobileMenu')} onClick={() => setMobileNavOpen(true)} sx={{ width: COMPACT_TOPBAR_TOGGLE_SIZE, height: COMPACT_TOPBAR_TOGGLE_SIZE }}><MenuIcon /></IconButton> : null}
+          {!isDesktopUp ? <IconButton data-testid="mobile-navigation-trigger" aria-label={t('globalMenu.openMobileMenu')} onClick={() => setMobileNavOpen(true)} sx={{ width: COMPACT_TOPBAR_TOGGLE_SIZE, height: COMPACT_TOPBAR_TOGGLE_SIZE }}><MenuIcon /></IconButton> : null}
           <Box ref={topbarTitleGroupRef} sx={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -1676,22 +1690,9 @@ function RootLayout() {
                       }}
                     >
                       {mobileTopbarViewActions.map((action) => {
-                        const isListViewAction = action.id === 'fields-view-mode-list';
-                        const isGraphicalViewAction = action.id === 'fields-view-mode-graphical';
-                        const isCalendarOccupancyAction = action.id === 'calendar-view-mode-occupancy';
-                        const isCalendarSeedlingsAction = action.id === 'calendar-view-mode-seedlings';
-                        const icon = isListViewAction
-                          ? <ViewListOutlinedIcon fontSize="small" />
-                          : isGraphicalViewAction
-                            ? <MapOutlinedIcon fontSize="small" />
-                            : isCalendarOccupancyAction
-                              ? <EventNoteOutlinedIcon fontSize="small" />
-                              : isCalendarSeedlingsAction
-                                ? <LocalFloristOutlinedIcon fontSize="small" />
-                                : null;
-                        if (!icon) {
-                          return null;
-                        }
+                        const icon = action.id === 'calendar-view-mode-occupancy'
+                          ? <EventNoteOutlinedIcon fontSize="small" />
+                          : action.id === 'calendar-view-mode-seedlings' ? <LocalFloristOutlinedIcon fontSize="small" /> : null;
                         return (
                           <AppTooltip key={action.id} title={action.tooltip ?? action.label} describeChild enterTouchDelay={0}>
                             <ToggleButton
@@ -2072,21 +2073,25 @@ function RootLayout() {
             const isActive = isNavItemActive(item, location.pathname);
             const disabled = shouldDisableNavItem(item, hasActiveProject);
             return (
-              <ListItem key={item.to} disablePadding>
-                <NavListItem
-                  to={item.to}
-                  label={item.shortLabel}
-                  icon={item.icon}
-                  isActive={isActive}
-                  disabled={disabled}
-                  disabledTooltip={t('disabledNoProjectTooltip')}
-                  itemSx={getMobileNavigationItemSx(isActive, disabled)}
-                  iconSx={getMobileNavigationIconSx(disabled)}
-                  textProps={getMobileNavigationTextProps(isActive, disabled)}
-                  enabledTooltipPlacement="top"
-                  onNavigate={closeMobileNav}
-                />
-              </ListItem>
+              <Fragment key={item.to}>
+                {item.startsGroup && <Typography component="li" variant="caption" sx={{ px: 2, pt: 1, color: 'text.secondary' }}>{t('planningGroup')}</Typography>}
+                <ListItem disablePadding>
+                  <NavListItem
+                    to={item.to}
+                    label={item.shortLabel}
+                    accessibleLabel={item.accessibleLabel}
+                    icon={item.icon}
+                    isActive={isActive}
+                    disabled={disabled}
+                    disabledTooltip={t('disabledNoProjectTooltip')}
+                    itemSx={getMobileNavigationItemSx(isActive, disabled, item.planningLeaf)}
+                    iconSx={getMobileNavigationIconSx(disabled)}
+                    textProps={getMobileNavigationTextProps(isActive, disabled)}
+                    enabledTooltipPlacement="top"
+                    onNavigate={closeMobileNav}
+                  />
+                </ListItem>
+              </Fragment>
             );
           })}
         </List>
@@ -2099,8 +2104,8 @@ function RootLayout() {
           width: '100%',
           // Global outer page gutter (single source of truth for workspace pages).
           // Uses smaller desktop gutters on wide monitors while keeping clear edge spacing.
-          px: isFieldsBedsGraphicalViewActive ? { xs: 1, md: 2 } : { xs: 0, sm: isLowHeightNarrowViewport ? 0 : 2, md: 2.5, lg: 2.25, xl: 2 },
-          py: isFieldsBedsGraphicalViewActive ? { xs: 1, md: 2 } : { xs: 1.5, md: 2.5 },
+          px: isGraphicPlanningPage ? { xs: 1, md: 2 } : { xs: 0, sm: isLowHeightNarrowViewport ? 0 : 2, md: 2.5, lg: 2.25, xl: 2 },
+          py: isGraphicPlanningPage ? { xs: 1, md: 2 } : { xs: 1.5, md: 2.5 },
           display: 'flex',
           flexDirection: 'column',
           gap: 2,

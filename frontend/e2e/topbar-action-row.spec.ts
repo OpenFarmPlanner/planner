@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   apiRequest,
@@ -241,15 +242,13 @@ test.describe('shared topbar action row', () => {
         await openRoute(page, '/app/fields-beds', { width, height: 900 });
         await expect(actionRow(page)).toHaveCount(0);
         expect((await box(banner(page))).height).toBeLessThanOrEqual(64);
-        for (const name of ['Liste', 'Grafik']) {
-          await expect(banner(page).getByRole('button', { name, exact: true })).toBeVisible();
-        }
+        await expect(banner(page).getByRole('button', { name: 'Grafisch bearbeiten' })).toBeVisible();
         await expect(banner(page).getByRole('button', { name: /^Standort hinzufügen/ })).toBeVisible();
         await expectTopbarControlsSeparate(page);
         await expectNoHorizontalPageOverflow(page);
       });
     }
-    await banner(page).getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     await expect(page.getByRole('main').getByTestId('graphical-workspace-controls')).toBeVisible();
     await expect(actionRow(page)).toHaveCount(0);
     await expectTopbarControlsSeparate(page);

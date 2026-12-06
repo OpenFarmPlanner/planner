@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { PaginatedResponse, PlantingPlan, Task } from '../src/api/types';
 import { apiRequest, canvasInteractionPoint, loginWithDeterministicProject, selectGraphicDisplay } from './utils';
@@ -44,7 +45,7 @@ async function seed(page: Page, request: APIRequestContext, scenario: string) {
     await apiRequest(page, 'POST', '/tasks/', { title, due_date, planting_plan, season: season.id });
   }
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Aufgabengarten', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen & Aufgaben');

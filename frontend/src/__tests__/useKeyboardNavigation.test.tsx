@@ -60,7 +60,7 @@ describe('useKeyboardNavigation', () => {
   });
 
 
-  it('navigates from gantt to yield overview on Ctrl+Shift+ArrowDown', () => {
+  it('navigates from the calendar to Graphic on Ctrl+Shift+ArrowDown', () => {
     window.history.pushState({}, '', '/gantt-chart');
     render(<TestComponent />);
 
@@ -73,7 +73,7 @@ describe('useKeyboardNavigation', () => {
       })
     );
 
-    expect(navigateMock).toHaveBeenCalledWith('/app/yield-overview');
+    expect(navigateMock).toHaveBeenCalledWith('/app/graphic-planning');
   });
 
   it('navigates from yield overview to harvests on Ctrl+Shift+ArrowDown', () => {
@@ -284,7 +284,7 @@ describe('useKeyboardNavigation', () => {
       })
     );
 
-    expect(navigateMock).toHaveBeenCalledWith('/app/yield-overview');
+    expect(navigateMock).toHaveBeenCalledWith('/app/graphic-planning');
   });
 
   it('uses nested app routes to determine the active navigation item', () => {

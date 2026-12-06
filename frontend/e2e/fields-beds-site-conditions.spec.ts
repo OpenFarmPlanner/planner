@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
@@ -272,7 +273,7 @@ test.describe('growing areas site conditions', () => {
     await expect(row).toBeVisible();
     await expect(row).toContainText('SC Details Schattenbeet neu');
 
-    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     await page.goto(`/app/fields-beds/beds/${shadyBed.id}`);
     await page.getByRole('button', { name: 'Zurück zur Liste', exact: true }).click();
     await expect(row).toBeVisible();

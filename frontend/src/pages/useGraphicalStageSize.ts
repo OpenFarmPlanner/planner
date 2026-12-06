@@ -53,7 +53,8 @@ export function useGraphicControlHeight() {
 export function useGraphicalStageSize(selectedLocationId?: number | null, ready = true): GraphicalStageSize {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const locationCanvasRefs = useRef<Record<number, HTMLDivElement | null>>({});
-  const [fullscreenLocationId, setFullscreenLocationId] = useState<number | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const fullscreenLocationId = fullscreen ? selectedLocationId ?? null : null;
   const [stageWidth, setStageWidth] = useState(() => Math.max(MIN_STAGE_SIZE, window.innerWidth - FALLBACK_GUTTER * 2));
   const [stageHeight, setStageHeight] = useState(() => Math.max(MIN_USABLE_STAGE_HEIGHT, window.innerHeight - FALLBACK_GUTTER * 2));
 
@@ -76,7 +77,7 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
       const borders = target ? Math.max(0, target.offsetHeight - target.clientHeight) : 0;
       setStageWidth(Math.max(MIN_STAGE_SIZE, Math.floor(width)));
       setStageHeight(fullscreenCanvas
-        ? Math.max(MIN_STAGE_SIZE, Math.min(viewport?.height ?? Infinity, document.fullscreenElement?.clientHeight ?? fullscreenCanvas.clientHeight))
+        ? Math.max(MIN_STAGE_SIZE, Math.floor(available - top - borders))
         : Math.max(MIN_USABLE_STAGE_HEIGHT, Math.floor(available - top - bottomGutter - borders)));
     };
     measure();
@@ -95,15 +96,7 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
 
   useEffect(() => {
     const handleFullscreenChange = (): void => {
-      const element = document.fullscreenElement;
-      if (!element) {
-        setFullscreenLocationId(null);
-        return;
-      }
-      const matchingLocationId = Object.entries(locationCanvasRefs.current).find(
-        ([, node]) => node === element || node?.closest('[data-graphical-workspace]') === element,
-      )?.[0];
-      setFullscreenLocationId(matchingLocationId ? Number(matchingLocationId) : null);
+      setFullscreen(Boolean(containerRef.current && document.fullscreenElement === containerRef.current));
     };
 
     document.addEventListener('fullscreenchange', handleFullscreenChange);
@@ -113,7 +106,7 @@ export function useGraphicalStageSize(selectedLocationId?: number | null, ready 
 
   const toggleFullscreen = useCallback(async (locationId: number): Promise<void> => {
     const canvas = locationCanvasRefs.current[locationId];
-    const target = canvas?.closest<HTMLElement>('[data-graphical-workspace]') ?? canvas;
+    const target = containerRef.current ?? canvas;
     if (!target) {
       return;
     }

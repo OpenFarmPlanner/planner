@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
-import { MAIN_NAV_ITEMS, isNavItemActive, shouldDisableNavItem } from '../mainNavigation';
+import { KEYBOARD_NAV_ROUTES, getKeyboardNavigationRouteFromPathname, MAIN_NAV_ITEMS, isNavItemActive, shouldDisableNavItem } from '../mainNavigation';
 
 describe('shouldDisableNavItem', () => {
   it('disables project-dependent items when there is no active project', () => {
@@ -31,6 +31,7 @@ describe('isNavItemActive', () => {
     '/app/anbauplaene/42',
   ])('keeps Planting plans as the only active item on %s', (pathname) => {
     expect(activeItems(pathname)).toEqual(['plantingPlans']);
+    expect(getKeyboardNavigationRouteFromPathname(pathname)).toBe('/app/planting-plans');
   });
 
   it('keeps Growing Areas active on its detail routes', () => {
@@ -48,6 +49,14 @@ describe('isNavItemActive', () => {
 });
 
 describe('MAIN_NAV_ITEMS', () => {
+  it('cycles in displayed leaf order through the planning group', () => {
+    expect(KEYBOARD_NAV_ROUTES).toEqual(['dashboard', 'fields-beds', 'crops', 'crop-library', 'planting-plans',
+      'gantt-chart', 'graphic-planning', 'yield-overview', 'harvests', 'seed-demand', 'young-plant-demand', 'suppliers']
+      .map(route => `/app/${route}`));
+    expect(MAIN_NAV_ITEMS.filter(item => item.planningLeaf).map(item => item.labelKey))
+      .toEqual(['plantingPlans', 'ganttChart', 'graphicPlanning']);
+  });
+
   it('marks every current main navigation destination as project-dependent', () => {
     // All of fields-beds/crops/planting-plans/gantt-chart/yield-overview/
     // seed-demand/suppliers only render real content with an active project
@@ -63,7 +72,7 @@ describe('MAIN_NAV_ITEMS', () => {
 describe('navigation menu labels', () => {
   const labelKeys = ['dashboard', ...MAIN_NAV_ITEMS.map((item) => item.labelKey)];
 
-  it.each(['de', 'en', 'fr', 'es'])('gives every menu entry its own short label in %s', (language) => {
+  it.each(['de', 'en', 'fr', 'es', 'it', 'nl', 'pt'])('gives every menu entry its own short label in %s', (language) => {
     const t = i18n.getFixedT(language, 'navigation');
     for (const key of labelKeys) {
       expect(i18n.exists(`navigation:short.${key}`, { lng: language })).toBe(true);

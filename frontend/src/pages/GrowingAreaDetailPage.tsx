@@ -1,3 +1,4 @@
+import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useLocation, useNavigate, useNavigationType, useOutletContext, useParams } from 'react-router';
 import {
@@ -59,7 +60,7 @@ import {
 import {
   getEntityDetailPath,
   getGrowingAreaListPath,
-  GROWING_AREAS_PATH,
+  GRAPHIC_PLANNING_PATH, graphicAreaEditPath, GROWING_AREAS_PATH,
   type HierarchyEntityType,
 } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import { getGrowingAreaDetailOrigin, relatedGrowingAreaDetail } from '../components/hierarchy/details/growingAreaWorkspaceNavigation';
@@ -275,7 +276,7 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     }
   };
 
-  const backPath = !fromGraphic && resolved && type && id !== null ? getGrowingAreaListPath(type, id) : GROWING_AREAS_PATH;
+  const backPath = !fromGraphic && resolved && type && id !== null ? getGrowingAreaListPath(type, id) : fromGraphic ? GRAPHIC_PLANNING_PATH : GROWING_AREAS_PATH;
   const backLabel = t(fromGraphic ? 'fields:graphical.objects.backToGraphic' : 'hierarchy:details.backToAreaList');
   const goBack = (): void => {
     if (origin) void navigate(-origin.steps);
@@ -360,6 +361,9 @@ function GrowingAreaDetail({ type, id }: { type: HierarchyEntityType | undefined
     ]
     : activeProjectMembership ? [
       { label: t('common:actions.edit'), icon: <EditIcon fontSize="small" />, onClick: startEditing },
+      { label: t('navigation:editGraphically'), icon: <MapOutlinedIcon fontSize="small" />,
+        disabled: seasonPending, onClick: () => { void navigate(graphicAreaEditPath(type, id ?? undefined,
+          type === 'location' ? id ?? undefined : resolved.location?.id)); } },
       {
         label: t('hierarchy:removal.confirm'), icon: <DeleteOutlineIcon fontSize="small" />,
         disabled: seasonPending,

@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import type Konva from 'konva';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -14,7 +15,7 @@ const PARCEL = 'Aktionsparzelle';
 async function openGraphic(page: Page, locationId: number) {
   await page.goto('/app/fields-beds');
   const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${locationId}/layouts/`));
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: LOCATION, exact: true }).click();
   await layouts;
@@ -161,7 +162,7 @@ test('removes an unused bed with Delete and removes a late-observed bed from the
   const saved = await apiRequest(page, 'GET', `/growing-area-geometry/?season=${current.id}&kind=bed&ids=${used.id}`);
   expect(saved).toMatchObject({ results: [{ id: used.id, status: 'retired' }] });
   await expect(page.getByRole('combobox', { name: /^Standort/ })).toHaveText(LOCATION);
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
   await expect(page.getByText('Genutztes Beet', { exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.getByText('Genutztes Beet', { exact: true })).toHaveCount(0);
@@ -694,8 +695,8 @@ test('keeps the remaining areas where Graphic showed them through removal, Undo,
   await history.getByRole('button', { name: 'Wiederholen', exact: true }).click();
   await expectShown(remaining);
   expect(await planStates()).toEqual(retained);
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
+  await openPlanningDestination(page, 'graphic-planning');
   await expectShown(remaining);
   await page.reload();
   await openGraphic(page, location.id);
@@ -737,7 +738,7 @@ test('List removal preserves Graphic positions and rechecks a layout changed in 
   const otherTab = await page.context().newPage();
   try {
     await otherTab.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    await openPlanningDestination(page, 'fields-beds');
     let changed = false;
     await page.route('**/growing-area-removal/confirm/', async route => {
       if (!changed) {
@@ -757,7 +758,7 @@ test('List removal preserves Graphic positions and rechecks a layout changed in 
     await dialog.getByRole('button', { name: 'Entfernen', exact: true }).click();
 
     await expect(row).toHaveCount(0);
-    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     await expect(page.locator(`[data-graphical-object-target="bed:${survivor.id}"]`)).toHaveCount(1);
     await expect.poll(() => drawn(survivor.id)).toEqual(before);
     const persisted = await readLayouts();
@@ -806,7 +807,7 @@ for (const listEntry of ['after reloading List', 'without first opening Graphic'
     const before = await drawn(page);
 
     if (!listFirst) {
-      await list.getByRole('button', { name: 'Liste', exact: true }).click();
+      await openPlanningDestination(list, 'fields-beds');
       await expect(row).toBeVisible();
       await list.reload();
     }
@@ -814,7 +815,7 @@ for (const listEntry of ['after reloading List', 'without first opening Graphic'
     await list.getByRole('menuitem', { name: 'Entfernen', exact: true }).click();
     await expect(row).toHaveCount(0);
     if (listFirst) await openGraphic(list, site.id);
-    else await list.getByRole('button', { name: 'Grafik', exact: true }).click();
+    else await openPlanningDestination(list, 'graphic-planning');
     await expect(list.locator(`[data-graphical-object-target="field:${remaining[0].id}"]`)).toHaveCount(1);
     await expect.poll(() => drawn(list)).toEqual(before);
     const layouts = await apiRequest<{ field_layouts: { field: number }[]; location_boundary: object }>(

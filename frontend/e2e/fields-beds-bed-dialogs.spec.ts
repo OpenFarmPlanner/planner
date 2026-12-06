@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { VIEWPORTS, apiRequest, loginWithDeterministicProject, setViewportPreset } from './utils';
@@ -152,7 +153,7 @@ for (const mobile of [false, true]) {
           beds: selected.beds.map(rect => relativeBed(rect, selected.parcel)) });
       }
 
-      await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+      await openPlanningDestination(page, 'graphic-planning');
       await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
       await page.getByRole('option', { name: locationName, exact: true }).click();
       await page.reload();
@@ -227,7 +228,7 @@ test('previews with the keyboard, retries a failed save and draws the saved orie
   const newLayouts = after.bed_layouts.slice(2);
   expect(newLayouts).toHaveLength(3);
   expect(newLayouts.every(layout => layout.runs_across_parcel)).toBe(true);
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: 'Standort', exact: true }).click();
   await page.getByRole('option', { name: 'Keyboard Bulk Standort', exact: true }).click();
   await expect.poll(() => page.evaluate(ids => {

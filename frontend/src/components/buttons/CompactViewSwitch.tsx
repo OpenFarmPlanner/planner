@@ -1,15 +1,11 @@
 import { ToggleButton, ToggleButtonGroup } from '@mui/material';
 import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
 import LocalFloristOutlinedIcon from '@mui/icons-material/LocalFloristOutlined';
-import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
-import ViewListOutlinedIcon from '@mui/icons-material/ViewListOutlined';
 import type { TopbarContextAction } from '../../navigation/topbarTypes';
 import { AppTooltip } from '../AppTooltip';
 import { TOOLBAR_ACTION_MIN_HEIGHT } from './ResponsiveToolbarAction';
 
 const viewIcons = new Map([
-  ['fields-view-mode-list', <ViewListOutlinedIcon fontSize="small" />],
-  ['fields-view-mode-graphical', <MapOutlinedIcon fontSize="small" />],
   ['calendar-view-mode-occupancy', <EventNoteOutlinedIcon fontSize="small" />],
   ['calendar-view-mode-seedlings', <LocalFloristOutlinedIcon fontSize="small" />],
 ]);

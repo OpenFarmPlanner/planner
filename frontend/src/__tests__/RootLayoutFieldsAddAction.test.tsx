@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 import { CommandProvider } from '../commands/CommandProvider';
@@ -33,6 +33,13 @@ vi.mock('../api/api', async () => {
   const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
   return {
     ...actual,
+    seasonAPI: {
+      ...actual.seasonAPI,
+      list: async () => ({ data: { results: [] } }),
+      dueSuggestion: async () => ({ data: null }),
+      creationOptions: async () => ({ data: { preferred_active_season_id: null } }),
+    },
+    seasonSetupAPI: { ...actual.seasonSetupAPI, status: async () => ({ data: null }) },
     locationAPI: {
       ...actual.locationAPI,
       list: locationListMock,
@@ -52,6 +59,10 @@ vi.mock('../api/api', async () => {
 });
 
 describe('RootLayout fields-beds topbar "add location" action', () => {
+  // The route lazy-loads the full graphical editor. Load the module before
+  // measuring how long the rendered topbar takes to receive its actions.
+  beforeAll(async () => { await import('../pages/FieldsBedsPage'); });
+
   beforeEach(async () => {
     authState.user = createTestUser();
     authState.activeProjectId = 1;
@@ -71,10 +82,10 @@ describe('RootLayout fields-beds topbar "add location" action', () => {
   it('renders a single plain "Standort hinzufügen" button when multiple locations exist', async () => {
     render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
 
-    await screen.findByText('Hofgarten', {}, { timeout: 10000 });
+    await waitFor(() => expect(locationListMock).toHaveBeenCalled(), { timeout: 10000 });
 
     const topbar = within(screen.getByRole('banner'));
-    expect(topbar.getAllByRole('button', { name: /Standort hinzufügen/ })).toHaveLength(1);
+    expect(await topbar.findAllByRole('button', { name: /Standort hinzufügen/ })).toHaveLength(1);
     // Plots are added from the location rows, not from a topbar dropdown.
     expect(topbar.queryByRole('button', { name: 'Weitere Optionen' })).not.toBeInTheDocument();
     expect(topbar.queryByRole('button', { name: /Parzelle hinzufügen/ })).not.toBeInTheDocument();
@@ -102,7 +113,7 @@ describe('RootLayout fields-beds topbar "add location" action', () => {
     stubCompactTopbarViewport();
     render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
 
-    await screen.findByText('Hofgarten', {}, { timeout: 10000 });
+    await waitFor(() => expect(locationListMock).toHaveBeenCalled(), { timeout: 10000 });
 
     // Regression: HIERARCHY_CREATE_LOCATION_ACTION_ID used to flow into
     // both fieldsGlobalAddAction/mobileFieldsAddLocationAction *and* the

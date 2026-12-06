@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import {
@@ -68,7 +69,7 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   // The project's own first location (named after the project, #1190) is
   // preselected, so pick the one this test fills.
   const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${location.id}/layouts/`));
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, 'Grafik913');
   await layouts;
   await page.waitForLoadState('networkidle');
@@ -183,7 +184,7 @@ test('fits unsaved plots together and shows readable beds in the schematic view'
   const preview = page.getByRole('region', { name: 'Beet 1 mit einem langen lesbaren Namen', exact: true });
   await expect(preview).toBeVisible();
   await expect(preview).toContainText('2 × 15 m');
-  await expect(page).toHaveURL(/fields-beds$/);
+  await expect(page).toHaveURL(/graphic-planning$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const camera = await activeCamera(page);
   await preview.getByRole('button', { name: 'Beetdetails öffnen' }).click();
@@ -229,7 +230,7 @@ async function selectionFixture(page: Page) {
     name: 'Lernbeet', field: parcel.id, width_m: 2, length_m: 4,
   });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, 'Lernhof');
   const card = page.getByRole('region', { name: 'Standort: Lernhof' });
   await card.scrollIntoViewIfNeeded();
@@ -269,7 +270,7 @@ test('keeps growing-area annotations clear of dense beds and preserves access to
   });
   const saved = await apiRequest(page, 'GET', layoutsPath);
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, 'Beschriftungsfläche');
   const card = page.getByRole('region', { name: 'Standort: Beschriftungsfläche' });
   await card.scrollIntoViewIfNeeded();
@@ -357,7 +358,7 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   await expect(preview).toContainText('2 × 4 m');
   await expect(preview).toContainText('Lernparzelle');
   await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await expect(page).toHaveURL(/fields-beds$/);
+  await expect(page).toHaveURL(/graphic-planning$/);
 
   const parcelPoint = await at(`field-rect-${parcel.id}`, 0.9, 0.17);
   await page.mouse.click(parcelPoint.x, parcelPoint.y);
@@ -418,7 +419,7 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   expect(await activeCamera(page)).toEqual(beforeDoubleClick);
   await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
-  await expect(page).toHaveURL(/fields-beds$/);
+  await expect(page).toHaveURL(/graphic-planning$/);
   await selectGraphicDisplay(page, 'Aufgaben');
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   await page.keyboard.press('ArrowLeft');
@@ -449,7 +450,7 @@ test('selects the deepest object, keeps the native blank-canvas menu and support
   await page.goBack();
   await expect(heading).toHaveText('Lernparzelle');
   await back.click();
-  await expect(page).toHaveURL(/fields-beds$/);
+  await expect(page).toHaveURL(/graphic-planning$/);
   await expect(card).toBeVisible();
   await expectGraphicDisplayMode(page, 'Aufgaben');
   await expect.poll(() => activeCamera(page)).toEqual(cameraBeforeDetails);
@@ -479,7 +480,7 @@ test.describe('graphical object touch gestures', () => {
       await expect(preview).toHaveAccessibleName(name);
       if (name === 'Lernbeet') await page.screenshot({ path: testInfo.outputPath('graphical-bed-preview-phone.png') });
       await expect(page.getByRole('tooltip')).toHaveCount(0);
-      await expect(page).toHaveURL(/fields-beds$/);
+      await expect(page).toHaveURL(/graphic-planning$/);
       await page.keyboard.press('Escape');
       await expect(preview).toHaveCount(0);
 
@@ -617,12 +618,12 @@ test('uses the Graphic camera commands only with the appropriate workspace focus
   expect(writes).toEqual([]);
   expect(await apiRequest(page, 'GET', path)).toEqual(original);
 
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
   await page.keyboard.press('Alt+k');
   await search.fill('Alles einpassen');
   await expect(page.getByText('Alles einpassen', { exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await page.getByRole('complementary').getByRole('link', { name: 'Anbaukalender', exact: true }).click();
+  await page.getByRole('complementary').getByRole('link', { name: 'Anbauplanung · Kalender', exact: true }).click();
   const occupancy = page.getByRole('button', { name: 'Feldbelegung', exact: true });
   const seedlings = page.getByRole('button', { name: 'Anzucht', exact: true });
   await expect(occupancy).toBeVisible();
@@ -686,7 +687,7 @@ test.describe('responsive canvas tools', () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await loginWithDeterministicProject(page, request, 'responsive-canvas-tools', { demoProject: true, loginAsAdmin: true });
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+    await openPlanningDestination(page, 'graphic-planning');
     await selectLocation(page, 'Hofgarten');
     const toolbar = page.getByTestId('graphical-canvas-tools');
     const trigger = toolbar.getByRole('button', { name: 'Weitere Grafikwerkzeuge' });
@@ -775,7 +776,7 @@ test.describe('responsive canvas tools', () => {
     await expect(plants).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toBeEnabled();
     await expect(directRotation).toBeVisible();
-    await page.getByRole('heading', { name: 'Anbauflächen', exact: true }).hover();
+    await page.getByRole('heading', { name: 'Grafische Anbauplanung', exact: true }).hover();
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('canvas-tools-wide.png'), animations: 'disabled' });
 
@@ -791,7 +792,7 @@ test.describe('responsive canvas tools', () => {
     const fullscreenSettings = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
     await expect.poll(async () => {
       const [settingsBounds, toolsBounds] = await Promise.all([fullscreenSettings.boundingBox(), toolbar.boundingBox()]);
-      return Boolean(settingsBounds && toolsBounds && settingsBounds.x + settingsBounds.width <= toolsBounds.x);
+      return Boolean(settingsBounds && toolsBounds && (settingsBounds.y + settingsBounds.height <= toolsBounds.y || settingsBounds.x + settingsBounds.width <= toolsBounds.x));
     }).toBe(true);
     await toolbar.getByRole('button', { name: 'Vollbild schließen' }).tap();
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
@@ -842,7 +843,7 @@ test.describe('location spacing in a touch-capable browser', () => {
     const layouts = `/locations/${hofgarten.id}/layouts/`;
     const originalGeometry = await apiRequest(page, 'GET', layouts);
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     await selectLocation(page, 'Hofgarten');
     await expect(page.getByTestId('graphical-geometry-warnings')).toHaveCount(0);
     const trigger = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
@@ -1020,7 +1021,7 @@ test('snaps real bed and parcel edges and permits closer placement with Shift or
   });
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await activateCanvasTool(page, 'Ansicht um 90° nach links drehen');
   await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
   const findRect = async (id: string) => (await canvasRects(page, id)).find(rect => rect.id === id)!;
@@ -1099,7 +1100,7 @@ test('retains selected location, camera and rotation through representation chan
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphical-workspace-camera', { demoProject: true, loginAsAdmin: true });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, 'Hofgarten');
   await expect(page.locator('.konvajs-content')).toHaveCount(1);
   await expect(page.locator('.MuiAccordion-root')).toHaveCount(0);
@@ -1119,22 +1120,25 @@ test('retains selected location, camera and rotation through representation chan
   for (let count = 0; count < 5; count++) await activateCanvasTool(page, 'Hineinzoomen');
   await page.keyboard.press('ArrowLeft');
   await expect.poll(layersInset).toEqual(initialInset);
-  const camera = await activeCamera(page);
+  const zoomedCamera = await activeCamera(page);
   await page.getByRole('combobox', { name: 'Standort', exact: true }).focus();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('listbox')).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Escape');
-  expect(await activeCamera(page)).toEqual(camera);
-  const field = (await canvasRects(page, 'field-rect-'))[0];
+  expect(await activeCamera(page)).toEqual(zoomedCamera);
   await page.getByRole('button', { name: 'Flächen bearbeiten', exact: true }).click();
-  await expect.poll(() => activeCamera(page)).toEqual(camera);
+  await expect.poll(() => activeCamera(page)).toEqual(zoomedCamera);
   await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
   await selectLocation(page, 'Acker am Bach');
-  expect(await activeCamera(page)).not.toEqual(camera);
+  expect(await activeCamera(page)).not.toEqual(zoomedCamera);
   await selectLocation(page, 'Hofgarten');
-  expect(await activeCamera(page)).toEqual(camera);
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  // Explicit site changes fit the destination. Leaving the workspace retains its camera.
+  await expect.poll(() => activeCamera(page)).not.toEqual(zoomedCamera);
+  await activateCanvasTool(page, 'Hineinzoomen');
+  const camera = await activeCamera(page);
+  const field = (await canvasRects(page, 'field-rect-'))[0];
+  await openPlanningDestination(page, 'fields-beds');
   await expect(page.getByRole('combobox', { name: 'Standort', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toHaveCount(0);
   let releaseLayouts: () => void = () => {};
@@ -1149,7 +1153,7 @@ test('retains selected location, camera and rotation through representation chan
     await route.continue();
     finishLayoutRequest();
   });
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await expect(page.getByRole('combobox', { name: 'Standort', exact: true })).toHaveText('Hofgarten');
   await expect.poll(() => layoutIntercepted).toBe(true);
   await expect(page.locator('main').getByRole('progressbar')).toBeVisible();
@@ -1185,6 +1189,7 @@ test('retains selected location, camera and rotation through representation chan
 });
 
 test('keeps the shared header in one row and Graphic controls above the canvas', async ({ page, request }, testInfo) => {
+  test.slow(); // Visit both routes at every viewport.
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphical-workspace-responsive', { demoProject: true, loginAsAdmin: true });
   const { results: locations } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
@@ -1192,7 +1197,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
   const longLocationName = 'Hofgarten mit besonders langem Namen für die schmale Grafik-Werkzeugleiste';
   await apiRequest(page, 'PATCH', `/locations/${hofgarten.id}/`, { name: longLocationName });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, longLocationName);
   const contextHint = page.getByRole('note').filter({ hasText: /Kontextmenü öffnen|öffnet das Kontextmenü/ });
   await dismissOptionalPlanningHint(page.locator('body'));
@@ -1207,8 +1212,6 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     await page.setViewportSize(viewport);
     const toolbar = graphicWorkspaceToolbar(page);
     const banner = page.getByRole('banner');
-    const list = banner.getByRole('button', { name: 'Liste', exact: true });
-    const graphic = banner.getByRole('button', { name: 'Grafik', exact: true });
     const addLocation = banner.getByRole('button', { name: /^Standort hinzufügen/ });
     const modes = toolbar.getByTestId('graphical-mode-selector');
     const edit = modes.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
@@ -1221,7 +1224,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     const display = graphicDisplayButton(page);
     const canvas = page.locator('.konvajs-content');
     const topbarPositions = () => Promise.all([
-      banner, list, graphic,
+      banner,
       banner.getByRole('button', { name: 'Aktive Saison wechseln', exact: true }),
       ...(viewport.width >= 600 ? [banner.getByRole('button', { name: 'Aktives Projekt wechseln', exact: true })] : []),
       banner.getByRole('button', { name: /^(Benachrichtigungen|Mehr)$/ }).first(),
@@ -1244,7 +1247,7 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     }).toBe(true);
     await expect.poll(async () => {
       const [row, drawing, ...controls] = await Promise.all([
-        toolbar, canvas, location, modes, date, settings,
+        toolbar, canvas, modes, location, date, settings,
       ].map(control => control.boundingBox()));
       return Boolean(row && drawing && row.y + row.height <= drawing.y + 1
         && controls.every((control, index) => {
@@ -1265,12 +1268,13 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       && document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await expect.poll(async () => (await canvasRects(page, 'field-rect-'))[0]?.stage.height ?? 0).toBeGreaterThan(96);
     const topbar = await topbarPositions();
-    expect(topbar.every(box => box && box.x >= 0 && box.x + box.width <= viewport.width + 1
-      && box.y >= 0 && box.y + box.height <= topbar[0]!.height + 1)).toBe(true);
-    expect(topbar.slice(1).every((box, index, controls) => {
-      const next = controls[index + 1];
-      return box && (!next || box.x + box.width <= next.x + 2);
-    })).toBe(true);
+    const fitsHeader = (boxes: typeof topbar) => boxes.every(box => box && box.x >= 0
+      && box.x + box.width <= viewport.width + 1 && box.y >= 0 && box.y + box.height <= topbar[0]!.height + 1)
+      && boxes.slice(1).every((box, index, controls) => {
+        const next = controls[index + 1];
+        return box && (!next || box.x + box.width <= next.x + 2);
+      });
+    expect(fitsHeader(topbar)).toBe(true);
 
     if ([1440, 768, 375, 320, 800].includes(viewport.width)) {
       const survivors = [edit, settings, location, canvas];
@@ -1307,17 +1311,22 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     await page.mouse.move(1, viewport.height - 1);
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`workspace-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-    await list.press('Enter');
+    await openPlanningDestination(page, 'fields-beds');
     await expect(toolbar).toHaveCount(0);
     await expect(display).toHaveCount(0);
-    await expect.poll(topbarPositions).toEqual(topbar);
+    // The table has a different title and different page actions. Both routes
+    // must keep every control in a single row of the same height.
+    await expect.poll(async () => {
+      const boxes = await topbarPositions();
+      return boxes[0]?.height === topbar[0]!.height && fitsHeader(boxes);
+    }).toBe(true);
     if ([1440, 320].includes(viewport.width)) {
       await addLocation.press('Enter');
       await expect(page.getByRole('dialog', { name: 'Weiteren Standort hinzufügen', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
     }
     if (viewport.width === 1024) await page.screenshot({ path: testInfo.outputPath(`list-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
-    await graphic.press('Enter');
+    await openPlanningDestination(page, 'graphic-planning');
     await expect(canvas).toHaveCount(1);
     await expect.poll(topbarPositions).toEqual(topbar);
     if ([1440, 320].includes(viewport.width)) {
@@ -1369,7 +1378,7 @@ test.describe('Graphic location selection on a phone', () => {
     const longName = 'Acker am Bach hinter der alten Brücke und der Streuobstwiese';
     await apiRequest(page, 'PATCH', `/locations/${otherLocation.id}/`, { name: longName });
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+    await openPlanningDestination(page, 'graphic-planning');
 
     const toolbar = graphicWorkspaceToolbar(page);
     const selector = toolbar.getByRole('combobox', { name: /^Standort · / });
@@ -1543,10 +1552,11 @@ test.describe('crop time on a touch-capable phone', () => {
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
     await expect.poll(async () => {
       const settings = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
-      const [date, gear, layers] = await Promise.all([trigger.boundingBox(), settings.boundingBox(),
-        graphicDisplayButton(page).boundingBox()]);
-      return Boolean(date && gear && layers && Math.abs(date.y - gear.y) <= 1 && Math.abs(date.y - layers.y) <= 1
-        && date.x + date.width <= gear.x && gear.x + gear.width <= layers.x);
+      const [date, gear, layers, canvas] = await Promise.all([trigger.boundingBox(), settings.boundingBox(),
+        graphicDisplayButton(page).boundingBox(), page.locator('.konvajs-content').boundingBox()]);
+      return Boolean(date && gear && layers && canvas && Math.abs(date.y - gear.y) <= 1
+        && date.x + date.width <= gear.x + 1 && gear.y + gear.height <= canvas.y + 1
+        && layers.y >= canvas.y - 1 && layers.x + layers.width <= canvas.x + canvas.width + 1);
     }).toBe(true);
     const settings = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
     await settings.tap();
@@ -1654,7 +1664,7 @@ test('draws a sized location boundary and flags plots that cross it', async ({ p
     name: 'Beet außerhalb der Parzelle', field: inside.id, width_m: 2, length_m: 45,
   });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, 'Grenzhof');
   await expect.poll(async () => (await canvasRects(page, `location-boundary-${location.id}`)).length).toBe(1);
   await page.locator(`[data-graphical-object-target="location:${location.id}"]`).press('Enter');
@@ -1744,7 +1754,7 @@ test('keeps a dragged plot inside the location boundary at any zoom and viewport
   for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }]) {
     await page.setViewportSize(viewport);
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     await selectLocation(page, 'Klemmhof');
     await expect.poll(async () => (await canvasRects(page, `location-boundary-${location.id}`)).length).toBe(1);
     await toggleGraphicEdit(page);
@@ -1768,7 +1778,7 @@ test('keeps a dragged plot inside the location boundary at any zoom and viewport
   // After a reload the boundary and the plot are still where they were left.
   const [plotBefore, siteBefore] = [(await fieldRect()), (await boundaryRect())];
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, 'Klemmhof');
   await expect.poll(async () => (await canvasRects(page, `location-boundary-${location.id}`)).length).toBe(1);
   const [plotAfter, siteAfter] = [(await fieldRect()), (await boundaryRect())];
@@ -1815,13 +1825,8 @@ for (const input of ['mouse', 'touch'] as const) {
           }));
       };
 
-      const activate = async (name: string) => {
-        const button = page.getByRole('button', { name, exact: true });
-        if (input === 'touch') await button.tap();
-        else await button.click();
-      };
       await page.goto('/app/fields-beds');
-      await activate('Grafik');
+      await openPlanningDestination(page, 'graphic-planning');
       await toggleGraphicEdit(page, input);
       await waitForParcelDragTarget(page, field.id);
       await expect.poll(async () => (await bedOffsets()).length).toBe(2);
@@ -1876,8 +1881,8 @@ for (const input of ['mouse', 'touch'] as const) {
       expect(response.request().postDataJSON()).toMatchObject({ kind: 'field', ids: [field.id] });
       const saved = await apiRequest<{ bed_layouts: unknown[] }>(page, 'GET', layoutsPath);
       expect(saved.bed_layouts).toEqual(initialLayouts.bed_layouts);
-      await activate('Liste');
-      await activate('Grafik');
+      await openPlanningDestination(page, 'fields-beds');
+      await openPlanningDestination(page, 'graphic-planning');
       await expect.poll(async () => (await plot())?.x ?? NaN).toBeCloseTo(droppedX, 7);
       await expect.poll(bedOffsets).toEqual(offsets);
       await page.reload();
@@ -1899,7 +1904,6 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
   });
   await page.goto('/app/fields-beds');
 
-  const show = (view: string) => page.getByRole('button', { name: view, exact: true }).click();
   const row = page.locator(`[role="row"][data-id="location-${location.id}"]`);
   const arrowIsHorizontal = (label: string) => page.getByText(label, { exact: true }).locator('..')
     .locator('svg[aria-hidden="true"] path').evaluate(node => {
@@ -1915,7 +1919,7 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
   await expectDimensions(true);
   const headers = page.locator('.MuiDataGrid-columnHeaders');
   await headers.screenshot({ path: testInfo.outputPath('dimension-headers-default.png') });
-  await show('Grafik');
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, location.name);
   for (const lengthHorizontal of [false, true, false, true]) {
     await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
@@ -1928,15 +1932,15 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
       await page.keyboard.press('ArrowLeft');
       await activateCanvasTool(page, 'Alles einpassen');
     }
-    await show('Liste');
+    await openPlanningDestination(page, 'fields-beds');
     await expectDimensions(lengthHorizontal);
     if (!lengthHorizontal) await headers.screenshot({ path: testInfo.outputPath('dimension-headers-rotated.png') });
-    await show('Grafik');
+    await openPlanningDestination(page, 'graphic-planning');
     if (!lengthHorizontal) {
       await selectLocation(page, otherLocation.name);
-      await show('Liste');
+      await openPlanningDestination(page, 'fields-beds');
       await expectDimensions(true);
-      await show('Grafik');
+      await openPlanningDestination(page, 'graphic-planning');
       await selectLocation(page, location.name);
     }
   }
@@ -1959,7 +1963,7 @@ test('uses one metric zoom range for fitting a large site and working on a small
   const layoutURL = `/locations/${location.id}/layouts/`;
   const layoutBefore = await apiRequest(page, 'GET', layoutURL);
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, location.name);
   await activateCanvasTool(page, 'Alles einpassen');
   const overview = await activeCamera(page);
@@ -2023,7 +2027,13 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await expect(scale).toContainText('Schematische Darstellung');
   await expect(page.getByTestId('graphical-metric-scale-bar')).toHaveCount(0);
   await selectLocation(page, location.name);
-  await expect.poll(async () => (await activeCamera(page)).scale).toBeCloseTo(detail.scale, 8);
+  await expect.poll(async () => {
+    const [boundary] = await canvasRects(page, `location-boundary-${location.id}`);
+    if (!boundary) return false;
+    const { bounds, stage } = boundary;
+    return bounds.x >= -1 && bounds.y >= -1 && bounds.x + bounds.width <= stage.width + 1
+      && bounds.y + bounds.height <= stage.height + 1;
+  }).toBe(true);
   await activateCanvasTool(page, 'Alles einpassen');
   await expect.poll(async () => (await activeCamera(page)).scale).toBeLessThan(0.035);
   await page.reload();
@@ -2048,7 +2058,7 @@ test.describe('metric zoom on a touch-capable phone', () => {
       }
     });
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     await selectLocation(page, 'Doppeltipp');
     const canvas = page.locator('.konvajs-content');
     const blankPoint = async () => {
@@ -2103,7 +2113,7 @@ test.describe('metric zoom on a touch-capable phone', () => {
       }
     });
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+    await openPlanningDestination(page, 'graphic-planning');
     await activateCanvasTool(page, 'Alles einpassen', 'touch');
     await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Grafikeinstellungen', exact: true })).toHaveCount(0);
     await page.keyboard.press('Alt+e');
@@ -2171,9 +2181,9 @@ test('shows the only location with its name and gross area in the list and the g
     await page.screenshot({ path: testInfo.outputPath(`single-location-list-${viewport.width}x${viewport.height}.png`), animations: 'disabled' });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await expect(page.getByRole('combobox', { name: 'Standort', exact: true })).toHaveCount(0);
-  await expect(graphicWorkspaceToolbar(page).getByText(location.name, { exact: false })).toHaveCount(0);
+  await expect(graphicWorkspaceToolbar(page).getByTestId('graphical-location-name')).toHaveText(location.name);
   await expect.poll(async () => (await canvasRects(page, `location-boundary-${location.id}`)).length).toBe(1);
   await expect.poll(async () => (await canvasRects(page, `location-boundary-label-${location.id}`))[0]?.text).toContain(location.name);
   await expect(page.getByTestId('location-boundary-overflow-hint')).toHaveCount(0);
@@ -2186,12 +2196,12 @@ test('shows the location selector only while there is a choice of locations', as
   const { results: [location] } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
   await page.goto('/app/fields-beds');
   await expect(page.getByRole('heading', { name: 'Parzelle fehlt', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   const workspace = graphicWorkspaceToolbar(page);
   const selector = workspace.getByRole('combobox', { name: 'Standort', exact: true });
   const addLocation = page.getByRole('button', { name: /^Standort hinzufügen(?: \(|$)/ });
   await expect(selector).toHaveCount(0);
-  await expect(workspace.getByText(location.name, { exact: false })).toHaveCount(0);
+  await expect(workspace.getByTestId('graphical-location-name')).toHaveText(location.name);
   await expect(addLocation).toHaveCount(0);
   await expect(page.getByText(/Dieser Standort hat noch keine Parzellen/)).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Parzelle fehlt', exact: true })).toHaveCount(0);
@@ -2215,9 +2225,9 @@ test('shows the location selector only while there is a choice of locations', as
   await selectLocation(page, 'Zweiter Hof');
   await selectLocation(page, location.name);
   await selectLocation(page, 'Zweiter Hof');
-  await expect(addLocation).toHaveCount(0);
+  await expect(addLocation).toBeVisible();
 
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
   const addedRow = page.locator(`[role="row"][data-id="location-${addedId}"]`);
   await addedRow.click({ button: 'right' });
   const deleted = page.waitForResponse(response => response.url().endsWith('/growing-area-removal/confirm/')
@@ -2227,7 +2237,7 @@ test('shows the location selector only while there is a choice of locations', as
   expect(receipt.ok()).toBe(true);
   expect(await receipt.json()).toMatchObject({ targets: [{ id: addedId, outcome: 'delete' }] });
   await expect(addedRow).toHaveCount(0);
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await expect(page.getByRole('region', { name: `Standort: ${location.name}`, exact: true })).toBeVisible();
   await expect(selector).toHaveCount(0);
   await expect(addLocation).toHaveCount(0);
@@ -2281,7 +2291,7 @@ test('projects demo crops by date, preserves real task urgency and remembers the
       /\/(planting-plans|seasons|tasks)\//.test(url.pathname)) writes.push(url.pathname);
   });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, site.name);
   const display = graphicDisplayButton(page);
   await expectGraphicDisplayMode(page, 'Kulturen & Aufgaben');
@@ -2434,7 +2444,7 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
     }
   });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Kompakthof', exact: true }).click();
   await page.waitForLoadState('networkidle');
@@ -2471,7 +2481,7 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveAttribute('aria-pressed', 'true');
   await expect(addLocation).toBeVisible();
   await expect(addLocation).toHaveClass(/MuiButton-outlined/);
-  await page.getByRole('button', { name: 'Anbauplanung' }).click();
+  await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
   await expect(plants).toBeVisible();
   await expect(date).toBeVisible();
 
@@ -2486,17 +2496,16 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await page.reload();
   const banner = page.getByRole('banner');
   const frenchAdd = banner.getByRole('button', { name: /^Ajouter un site/ });
-  const graphic = banner.getByRole('button', { name: 'Graphique', exact: true });
   await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Modifier les surfaces', exact: true })).toBeVisible();
   await expect(page.getByTestId('graphical-sidebar').getByRole('button', { name: 'Ajouter des plants', exact: true })).toBeVisible();
   const header = await banner.boundingBox();
   await expect(frenchAdd).toHaveCount(0);
-  await banner.getByRole('button', { name: 'Liste', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
   await expect(graphicWorkspaceToolbar(page)).toHaveCount(0);
   await expect.poll(() => banner.boundingBox()).toEqual(header);
   const addPosition = await frenchAdd.boundingBox();
   expect(addPosition).not.toBeNull();
-  await graphic.click();
+  await openPlanningDestination(page, 'graphic-planning');
   await expect(graphicWorkspaceToolbar(page).getByRole('button', { name: 'Paramètres du graphique', exact: true })).toBeVisible();
   await expect(frenchAdd).toHaveCount(0);
   await graphicWorkspaceToolbar(page).getByRole('button', { name: 'Modifier les surfaces', exact: true }).click();

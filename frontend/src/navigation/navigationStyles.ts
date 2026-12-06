@@ -75,11 +75,13 @@ export const getNavigationItemSx = (
   isActive: boolean,
   sidebarCollapsed: boolean,
   disabled = false,
+  grouped = false,
 ): SxProps<Theme> => (theme) => ({
   minHeight: 44,
   borderRadius: 1.5,
   mb: 0.75,
   px: 1.25,
+  pl: grouped && !sidebarCollapsed ? 2.5 : 1.25,
   justifyContent: sidebarCollapsed ? 'center' : 'initial',
   color: isActive ? theme.palette.navigation.activeText : theme.palette.navigation.inactiveText,
   bgcolor: isActive ? theme.palette.navigation.activeBackground : 'transparent',
@@ -147,10 +149,11 @@ export const mobileNavigationDrawerPaperSx: SxProps<Theme> = (theme) => ({
   overflow: 'hidden',
 });
 
-export const getMobileNavigationItemSx = (isActive: boolean, disabled = false): SxProps<Theme> => (theme) => ({
+export const getMobileNavigationItemSx = (isActive: boolean, disabled = false, grouped = false): SxProps<Theme> => (theme) => ({
   justifyContent: 'flex-start',
   borderRadius: 0,
   px: 2,
+  pl: grouped ? 3.5 : 2,
   py: 1.5,
   color: isActive ? theme.palette.navigation.activeText : theme.palette.navigation.inactiveText,
   bgcolor: isActive ? theme.palette.navigation.activeBackground : 'transparent',

@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
@@ -12,7 +13,7 @@ const LOCATION = 'Maßhof';
 async function openGraphic(page: Page, locationId: number) {
   await page.goto('/app/fields-beds');
   const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${locationId}/layouts/`));
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: LOCATION, exact: true }).click();
   await layouts;
@@ -48,8 +49,7 @@ test('edits the dimensions of a parcel and a site with a live preview', async ({
   const secondTab = await context.newPage();
   await secondTab.setViewportSize({ width: 1440, height: 900 });
   await secondTab.goto('/app/fields-beds');
-  const graphic = secondTab.getByRole('button', { name: 'Grafik', exact: true });
-  if (await graphic.getAttribute('aria-pressed') !== 'true') await graphic.click();
+  await openPlanningDestination(secondTab, 'graphic-planning');
   await secondTab.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await secondTab.getByRole('option', { name: LOCATION, exact: true }).click();
   await toggleGraphicEdit(secondTab);
@@ -246,18 +246,18 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   const length = panel.getByRole('textbox', { name: 'Länge (m)' });
   const width = panel.getByRole('textbox', { name: 'Breite (m)' });
   const undo = panel.getByRole('button', { name: 'Rückgängig' });
-  const list = page.getByRole('button', { name: 'Liste', exact: true });
-  const graphic = page.getByRole('button', { name: 'Grafik', exact: true });
+  const list = page.locator('a[href="/app/fields-beds"][aria-label]:not([tabindex="-1"])');
+  const graphic = page.getByRole('link', { name: 'Anbauplanung · Grafik' });
   const edit = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
   const planning = page.getByRole('button', { name: 'Anbauplanung', exact: true });
   const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
   await expect(undo).toHaveCount(0);
 
   await list.click();
-  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(list).toHaveAttribute('aria-current', 'page');
   await expect(discard).toHaveCount(0);
   await page.keyboard.press('g');
-  await expect(graphic).toHaveAttribute('aria-pressed', 'true');
+  await expect(graphic).toHaveAttribute('aria-current', 'page');
   await openDimensions(page, `field:${field.id}`, 'Rückgängigparzelle');
 
   await length.fill('17,5');
@@ -275,7 +275,7 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   await list.focus();
   await page.keyboard.press('l');
   await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
-  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(list).toHaveAttribute('aria-current', 'page');
   await expect(panel).toHaveCount(0);
   expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ length_m: 20, width_m: 10 });
   await graphic.click();
@@ -306,6 +306,6 @@ test('undoes and redoes typed measurements as one step each (#1780)', async ({ p
   await expect(panel.getByRole('button', { name: 'Speichern' })).toBeEnabled();
   await panel.getByRole('button', { name: 'Abbrechen' }).click();
   await list.click();
-  await expect(list).toHaveAttribute('aria-pressed', 'true');
+  await expect(list).toHaveAttribute('aria-current', 'page');
   await expect(discard).toHaveCount(0);
 });

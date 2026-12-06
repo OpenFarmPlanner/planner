@@ -421,8 +421,8 @@
     }
   },
   "commands": {
-    "showList": "Listenansicht anzeigen",
-    "showGraphical": "Grafikansicht anzeigen",
+    "showList": "Anbauflächen",
+    "showGraphical": "Grafische Anbauplanung",
     "keywords": {
       "showList": "liste, tabelle, anbauflächen",
       "showGraphical": "grafik, grafisch, anbauflächen"

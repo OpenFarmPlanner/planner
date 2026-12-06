@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, loginWithDeterministicProject } from './utils';
@@ -13,7 +14,7 @@ const LOCATION = 'Griffhof';
 async function openGraphicEditor(page: Page, locationId: number) {
   await page.goto('/app/fields-beds');
   const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${locationId}/layouts/`));
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: LOCATION, exact: true }).click();
   await layouts;
@@ -323,7 +324,7 @@ test('selecting an area opens the dimension editor in the sidebar without moving
   const bedNow = (await shapeBox(page, `bed-rect-${bed.id}`))!;
   await page.mouse.click(bedNow.x + bedNow.width / 2, bedNow.y + bedNow.height / 2);
   await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toBeVisible();
-  await page.getByRole('button', { name: 'Anbauplanung' }).click();
+  await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toHaveCount(0);
   expect(writes).toBe(0);
 });
@@ -386,13 +387,13 @@ test.describe('compact physical history', () => {
 test('keeps every measurement visible on narrow screens and in fullscreen', async ({ page, request }, testInfo) => {
   const { field } = await setup(page, request, 'graphic-resize-toolbar-phone');
   const profiles = [
-    { language: 'de', width: 320, height: 800, graphic: 'Grafik', site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
+    { language: 'de', width: 320, height: 800, site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
       length: 'Länge (m)', widthLabel: 'Breite (m)', area: 'Fläche: 200 m²', cancel: 'Abbrechen' },
-    { language: 'fr', width: 375, height: 800, graphic: 'Graphique', site: 'Site', mode: 'Modifier les surfaces', edit: 'Modifier les dimensions',
+    { language: 'fr', width: 375, height: 800, site: 'Site', mode: 'Modifier les surfaces', edit: 'Modifier les dimensions',
       length: 'Longueur (m)', widthLabel: 'Largeur (m)', area: 'Surface : 200 m²', cancel: 'Annuler' },
-    { language: 'es', width: 375, height: 800, graphic: 'Gráfico', site: 'Ubicación', mode: 'Editar superficies', edit: 'Editar medidas',
+    { language: 'es', width: 375, height: 800, site: 'Ubicación', mode: 'Editar superficies', edit: 'Editar medidas',
       length: 'Longitud (m)', widthLabel: 'Anchura (m)', area: 'Superficie: 200 m²', cancel: 'Cancelar' },
-    { language: 'de', width: 667, height: 320, graphic: 'Grafik', site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
+    { language: 'de', width: 667, height: 320, site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
       length: 'Länge (m)', widthLabel: 'Breite (m)', area: 'Fläche: 200 m²', cancel: 'Abbrechen' },
   ];
   for (const profile of profiles) {
@@ -400,7 +401,7 @@ test('keeps every measurement visible on narrow screens and in fullscreen', asyn
       await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: profile.language });
       await page.setViewportSize({ width: profile.width, height: profile.height });
       await page.goto('/app/fields-beds');
-      await page.getByRole('button', { name: profile.graphic, exact: true }).click();
+      await openPlanningDestination(page, 'graphic-planning');
       await page.getByRole('combobox', { name: new RegExp(`^${profile.site}(?: · .+)?$`) }).click();
       await page.getByRole('option', { name: LOCATION, exact: true }).click();
       await page.getByRole('button', { name: profile.mode, exact: true }).click();
@@ -444,7 +445,7 @@ test('keeps every measurement visible on narrow screens and in fullscreen', asyn
             await toolbar.getByRole('button', { name: profile.cancel }).focus();
             await page.keyboard.press('l');
           } else {
-            await page.getByRole('button', { name: 'Liste', exact: true }).click();
+            await openPlanningDestination(page, 'fields-beds');
           }
           const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
           await expect(discard).toBeVisible();

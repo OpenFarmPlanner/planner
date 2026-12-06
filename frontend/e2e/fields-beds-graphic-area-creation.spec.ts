@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import { activateCanvasTool, apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
@@ -11,7 +12,7 @@ const LOCATION = 'Planungshof';
 async function openGraphic(page: Page, locationId: number) {
   await page.goto('/app/fields-beds');
   const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${locationId}/layouts/`));
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: LOCATION, exact: true }).click();
   await layouts;

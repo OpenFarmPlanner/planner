@@ -266,8 +266,8 @@
       }
     },
     "graphical": {
-      "title": "Aide : Surfaces de culture - vue graphique",
-      "intro": "Choisissez un site dans la barre d’outils au-dessus du graphique. Chaque site conserve son zoom et son déplacement. Planifiez les plantes dans Planification et utilisez Modifier les surfaces pour changer sa disposition.",
+      "title": "Planification graphique des cultures",
+      "intro": "Choisissez un site dans la barre d’outils au-dessus du graphique. Changer de site ajuste la vue au site choisi. Planifiez les plantes dans Planification et utilisez Modifier les surfaces pour changer sa disposition.",
       "sections": [
         {
           "title": "Utilisation",

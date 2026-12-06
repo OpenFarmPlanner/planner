@@ -1,6 +1,8 @@
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import { useBeforeUnloadProtection } from '../hooks/useBeforeUnloadProtection';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, useMediaQuery } from '@mui/material';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useLocation, useNavigate, useOutletContext } from 'react-router';
+import { Navigate, useBlocker, useLocation, useNavigate, useNavigationType, useOutletContext } from 'react-router';
 import FieldsBedsHierarchy from './FieldsBedsHierarchy';
 import FieldsBedsHierarchyMobile from './FieldsBedsHierarchyMobile';
 import GraphicalFields from './GraphicalFields';
@@ -23,7 +25,7 @@ import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { locationAPI } from '../api/api';
 import type { LocationPathSpacing } from '../api/types';
 import { useParcelRotationGroups } from '../components/hierarchy/rotation/useParcelRotationGroups';
-import { getEntityDetailPath, type HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
+import { GRAPHIC_PLANNING_PATH, GROWING_AREAS_PATH, graphicAreaEditPath, getEntityDetailPath, type HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import {
   beginGrowingAreaDetail, getGrowingAreaWorkspacePosition, type GrowingAreaListPosition,
 } from '../components/hierarchy/details/growingAreaWorkspaceNavigation';
@@ -50,9 +52,9 @@ import type { IndividualCreationTarget } from '../planting-plans/individualPlant
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
 import { useGrowingAreaPlans } from '../components/hierarchy/hooks/useGrowingAreaPlans';
 import { indexPlantingPlanHierarchy } from '../components/hierarchy/utils/plantingPlanHierarchyRows';
+import { consumeIndividualCreation, getIndividualCreation, requestIndividualCreation } from '../planting-plans/individualPlantRoutes';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
-const VIEW_MODE_STORAGE_KEY = 'fieldsBedsViewMode';
 const CROP_TIME_SWITCH_KEY = 'growingAreasCropTime';
 const ADD_PARCEL_ACTION = 'add-parcel';
 const GRAPHIC_PHONE_TOOLBAR_QUERY = '@container growing-areas-toolbar (width < 25rem)';
@@ -88,36 +90,70 @@ type ViewMode = 'table' | 'graphical';
 
 export default function FieldsBedsPage() {
   const { activeProjectId } = useProjectRequirement();
-  return <FieldsBedsWorkspace key={activeProjectId ?? 'no-project'} projectId={activeProjectId} />;
+  const location = useLocation();
+  const graphic = location.pathname.replace(/\/$/, '') === GRAPHIC_PLANNING_PATH;
+  const query = new URLSearchParams(location.search);
+  const listIntent = query.has('highlight') || query.has('action') || query.has('create');
+  const navigationType = useNavigationType();
+  const [legacyPreferenceKey] = useState(() => {
+    if (navigationType !== 'POP' || location.pathname.replace(/\/$/, '') !== GROWING_AREAS_PATH || listIntent) return null;
+    try { return localStorage.getItem('fieldsBedsViewMode') === 'graphical' ? location.key : null; }
+    catch { return null; }
+  });
+  useEffect(() => {
+    try { localStorage.removeItem('fieldsBedsViewMode'); } catch { /* Storage may be disabled. */ }
+  }, []);
+  const savedView = graphic ? undefined : getGrowingAreaWorkspacePosition(activeProjectId, location.key)?.view;
+  if (!graphic && !listIntent && (query.has('individualPlan') || query.has('cropLayoutPlan')
+    || savedView === 'graphic' || (!savedView && legacyPreferenceKey === location.key))) {
+    return <Navigate replace to={{ pathname: GRAPHIC_PLANNING_PATH, search: location.search, hash: location.hash }}
+      state={{ ...location.state, legacyGraphicOrigin: { projectId: activeProjectId, key: location.key } }} />;
+  }
+  return <FieldsBedsWorkspace key={`${activeProjectId}:${graphic ? location.key : 'list'}`}
+    projectId={activeProjectId} effectiveViewMode={graphic ? 'graphical' : 'table'} />;
 }
 
-function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
+function DiscardGraphicDraft({ open, onCancel, onConfirm }: { open: boolean; onCancel: () => void; onConfirm: () => void }) {
+  const { t } = useTranslation('hierarchy');
+  return <ConfirmationDialog open={open} container={getGraphicalPortalContainer}
+    title={t('mobile.sheet.discardTitle')} message={t('mobile.sheet.discardMessage')}
+    cancelLabel={t('mobile.sheet.discardKeep')} confirmLabel={t('mobile.sheet.discardConfirm')}
+    cancelButtonProps={{ variant: 'contained' }} confirmButtonProps={{ color: 'error' }}
+    disableBackdropClose onCancel={onCancel} onConfirm={onConfirm} />;
+}
+
+function GraphicNavigationGuard({ status }: { status: DimensionDraftStatus }) {
+  const { t } = useTranslation('hierarchy');
+  useBeforeUnloadProtection(status !== 'clean', t('mobile.sheet.discardMessage'));
+  const blocker = useBlocker(status !== 'clean');
+  useEffect(() => {
+    if (blocker.state === 'blocked' && status === 'saving') blocker.reset();
+  }, [blocker, status]);
+  return blocker.state === 'blocked' && status !== 'saving'
+    ? <DiscardGraphicDraft open onCancel={blocker.reset} onConfirm={blocker.proceed} /> : null;
+}
+
+function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: number | null; effectiveViewMode: ViewMode }) {
   const { t } = useTranslation(['fields', 'hierarchy', 'common']);
   const navigate = useNavigate();
   const location = useLocation();
-  const [restoredWorkspace] = useState(() => getGrowingAreaWorkspacePosition(projectId, location.key));
+  const [restoredWorkspace] = useState(() => {
+    const current = getGrowingAreaWorkspacePosition(projectId, location.key);
+    const origin = location.state?.legacyGraphicOrigin;
+    if (current || effectiveViewMode !== 'graphical' || origin?.projectId !== projectId || typeof origin?.key !== 'string') {
+      return current;
+    }
+    const previous = getGrowingAreaWorkspacePosition(projectId, origin.key);
+    return previous?.view === 'graphic' ? previous : null;
+  });
+  const previousGraphic = restoredWorkspace?.view === 'graphic' ? restoredWorkspace : null;
   const query = new URLSearchParams(location.search);
   const requestedIndividualPlan = Number(query.get('individualPlan')) || undefined;
   const requestedCropLayoutPlan = Number(query.get('cropLayoutPlan')) || undefined;
   const requestedPlanLocation = requestedIndividualPlan || requestedCropLayoutPlan ? Number(query.get('locationId')) || null : null;
   const editRequestedIndividualPlan = query.get('editIndividualPlan') === 'true';
-  const [viewMode, setViewMode] = useState<ViewMode>(() => {
-    const stored = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
-    if (restoredWorkspace) return restoredWorkspace.view === 'graphic' ? 'graphical' : 'table';
-    return requestedIndividualPlan || requestedCropLayoutPlan || stored === 'graphical' ? 'graphical' : 'table';
-  });
-  // A `?highlight=` deep link (e.g. "Beet/Parzelle/Standort öffnen" from the
-  // Gantt calendar) only has scroll-to/flash support in the table view
-  // (FieldsBedsHierarchy). Keep the list visible until the user explicitly
-  // changes view. The hierarchy removes the parameter as the highlight starts.
-  const [forceTableViewForDeepLink, setForceTableViewForDeepLink] = useState(
-    () => new URLSearchParams(window.location.search).has('highlight'),
-  );
-  const effectiveViewMode: ViewMode = forceTableViewForDeepLink ? 'table' : viewMode;
-  const showGraphicalView = useCallback(() => {
-    setForceTableViewForDeepLink(false);
-    setViewMode('graphical');
-  }, []);
+  const showGraphicalView = useCallback(() => { void navigate(GRAPHIC_PLANNING_PATH); }, [navigate]);
+  const listPositionRef = useRef<(() => GrowingAreaListPosition) | null>(null);
   const [globalActionError, setGlobalActionError] = useState<string>('');
   const [globalActionSuccess, setGlobalActionSuccess] = useState<string>('');
   const [createFieldRequest, setCreateFieldRequest] = useState(0);
@@ -209,8 +245,11 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   }), [activeProjectMembership, openRotationGroups, rotationMemberships, rotationStatus]);
   const setTopbarContextActions = outletContext?.setTopbarContextActions;
   const setTopbarTitleActions = outletContext?.setTopbarTitleActions;
+  const creationKey = location.state?.individualCreationKey;
+  const creationTarget = getIndividualCreation(creationKey, projectId, activeSeason?.id);
   const [locationSelection, setLocationSelection] = useState(() => {
-    let id = requestedPlanLocation;
+    let id: number | null = previousGraphic?.locationId ?? (Number(query.get('locationId'))
+      || creationTarget?.locationId || null);
     try { const stored = Number(sessionStorage.getItem(`graphicalLocation.${projectId}`)); id ??= stored > 0 ? stored : null; }
     catch { /* Storage may be disabled. */ }
     return { locations, id };
@@ -218,14 +257,42 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const cameraKey = `graphicalCamera.${projectId}`;
   const [cameraState, setCameraState] = useState<GraphicalCameraState>(() => {
     try {
-      const stored = JSON.parse(sessionStorage.getItem(cameraKey) ?? 'null') as GraphicalCameraState | null;
-      if (stored?.viewports && stored.rotations) return stored;
+      const stored = JSON.parse(sessionStorage.getItem(cameraKey) ?? 'null') as
+        (GraphicalCameraState & { width?: number; height?: number }) | null;
+      if (stored?.viewports && stored.rotations) {
+        const sameSize = stored.width === window.innerWidth && stored.height === window.innerHeight;
+        return { rotations: stored.rotations, viewports: sameSize ? stored.viewports : {} };
+      }
     } catch { /* Storage may be disabled. */ }
     return { viewports: {}, rotations: {} };
   });
+  const lastCamera = useRef({ ...cameraState, width: window.innerWidth, height: window.innerHeight });
+  useEffect(() => {
+    // Camera offsets use pixels. On another viewport keep the orientation
+    // and let the canvas fit the site to its new bounds.
+    lastCamera.current = { ...cameraState, width: window.innerWidth, height: window.innerHeight };
+  }, [cameraState]);
+  const rememberCamera = useCallback(() => {
+    try { sessionStorage.setItem(cameraKey, JSON.stringify(lastCamera.current)); } catch { /* Storage may be disabled. */ }
+  }, [cameraKey]);
+  // The table reads the site's orientation on mount, before Graphic's unmount
+  // cleanup runs. Persist turns immediately, without writing on every pan.
+  useEffect(() => {
+    if (effectiveViewMode === 'graphical') rememberCamera();
+  }, [cameraState.rotations, effectiveViewMode, rememberCamera]);
+  useEffect(() => {
+    if (effectiveViewMode !== 'graphical') return;
+    window.addEventListener('pagehide', rememberCamera);
+    return () => {
+      window.removeEventListener('pagehide', rememberCamera);
+      rememberCamera();
+    };
+  }, [effectiveViewMode, rememberCamera]);
   const openGraphicalDetails = (type: HierarchyEntityType, id: number): void => {
-    try { sessionStorage.setItem(cameraKey, JSON.stringify(cameraState)); } catch { /* Storage may be disabled. */ }
-    const state = beginGrowingAreaDetail(projectId, location.key, { view: 'graphic', cropDate });
+    const state = beginGrowingAreaDetail(projectId, location.key, {
+      view: 'graphic', cropDate, locationId: selectedLocation?.id,
+      editTarget: graphicEditing ? `${type}:${id}` : undefined,
+    });
     void navigate(getEntityDetailPath(type, id), { state });
   };
   const openListDetails = useCallback((path: string, position: GrowingAreaListPosition) => {
@@ -233,9 +300,10 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     void navigate(path, { state });
   }, [location.key, navigate, projectId]);
   const restoredListPosition = restoredWorkspace?.view === 'list' ? restoredWorkspace.position : undefined;
-  const [isEditingGraphic, setIsEditingGraphic] = useState(false);
+  const [isEditingGraphic, setIsEditingGraphic] = useState(previousGraphic ? Boolean(previousGraphic.editTarget) : query.get('mode') === 'areas');
   const [removedGraphicLocation, setRemovedGraphicLocation] = useState<{ id: number; season: number | undefined } | null>(null);
   const [cropDraftActive, setCropDraftActive] = useState(false);
+  const [discardedDrafts, setDiscardedDrafts] = useState(0);
   const [dimensionDraftStatus, setDimensionDraftStatus] = useState<DimensionDraftStatus>('clean');
   const [historyToolbarTarget, setHistoryToolbarTarget] = useState<HTMLDivElement | null>(null);
   const [saveStatus, setSaveStatus] = useState<GraphicSaveStatus | null>(null);
@@ -250,7 +318,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
       && removedGraphicLocation.season === activeSeason?.id && selectedLocation;
     const id = keepGraphicLocation ? locationSelection.id : selectedLocation?.id ?? null;
     setLocationSelection({ locations, id });
-    if (locationSelection.id !== id) setIsEditingGraphic(false);
+    if (locationSelection.id != null && id !== locationSelection.id) setIsEditingGraphic(false);
   }
   const keepRemovedGraphicLocation = (id: number) => {
     setRemovedGraphicLocation(current => current && current.season === activeSeason?.id && current.id === locationSelection.id
@@ -259,40 +327,33 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const selectLocation = useCallback((id: number) => {
     setRemovedGraphicLocation(null);
     setLocationSelection(current => ({ ...current, id }));
-    setIsEditingGraphic(false);
-    try { sessionStorage.setItem(`graphicalLocation.${projectId}`, String(id)); } catch { /* Storage may be disabled. */ }
-  }, [projectId]);
+    setCameraState(current => {
+      const viewports = { ...current.viewports };
+      delete viewports[id];
+      return { ...current, viewports };
+    });
+  }, []);
   useEffect(() => {
-    if (!requestedPlanLocation) return;
-    selectLocation(requestedPlanLocation);
-    showGraphicalView();
-  }, [requestedIndividualPlan, requestedCropLayoutPlan, requestedPlanLocation, editRequestedIndividualPlan, selectLocation, showGraphicalView]);
-  const switchToTable = useCallback(() => {
-    setRemovedGraphicLocation(null);
-    setIsEditingGraphic(false);
-    setViewMode('table');
-    if (requestedIndividualPlan || requestedCropLayoutPlan) {
-      const next = new URLSearchParams(location.search);
-      next.delete('individualPlan');
-      next.delete('editIndividualPlan');
-      next.delete('cropLayoutPlan');
-      next.delete('locationId');
-      void navigate({ search: next.toString() }, { replace: true });
-    }
-  }, [requestedIndividualPlan, requestedCropLayoutPlan, location.search, navigate]);
+    if (effectiveViewMode !== 'graphical' || !selectedLocation?.id || !hierarchyData.hasCurrentSeasonData) return;
+    try { sessionStorage.setItem(`graphicalLocation.${projectId}`, String(selectedLocation.id)); } catch { /* Storage may be disabled. */ }
+  }, [effectiveViewMode, hierarchyData.hasCurrentSeasonData, projectId, selectedLocation?.id]);
+  const switchToTable = useCallback(() => { void navigate(GROWING_AREAS_PATH); }, [navigate]);
   const leaveMeasurementDraft = useCallback((action: () => void) => {
     if (dimensionDraftStatus === 'saving') return;
     if (dimensionDraftStatus === 'dirty') setPendingMeasurementNavigation(() => action);
     else action();
-  }, [dimensionDraftStatus]);
-  const showTableView = useCallback(() => leaveMeasurementDraft(switchToTable), [leaveMeasurementDraft, switchToTable]);
-  const [individualCreationTarget, setIndividualCreationTarget] = useState<IndividualCreationTarget | null>(null);
+  }, [dimensionDraftStatus, setPendingMeasurementNavigation]);
+  const showTableView = switchToTable;
+  const [individualCreationTarget, setIndividualCreationTarget] = useState<IndividualCreationTarget | null>(creationTarget);
   const openIndividualCreation = useCallback((target: IndividualCreationTarget) => {
-    selectLocation(target.locationId);
-    setIndividualCreationTarget(target);
-    showGraphicalView();
-  }, [selectLocation, showGraphicalView]);
-  const finishIndividualCreationRequest = useCallback(() => setIndividualCreationTarget(null), []);
+    if (!activeSeason) return;
+    const key = requestIndividualCreation(projectId, activeSeason.id, target);
+    void navigate(GRAPHIC_PLANNING_PATH, { state: { individualCreationKey: key } });
+  }, [activeSeason, navigate, projectId]);
+  const finishIndividualCreationRequest = useCallback(() => {
+    consumeIndividualCreation(creationKey);
+    setIndividualCreationTarget(null);
+  }, [creationKey]);
   const onAddIndividualPlants = activeProjectMembership && activeSeason ? openIndividualCreation : undefined;
   const saveLocationPathSpacing = useCallback(async (id: number, spacing: LocationPathSpacing): Promise<void> => {
     const { data } = await locationAPI.updatePathSpacing(id, spacing);
@@ -304,20 +365,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const canEditGraphic = Boolean(activeProjectMembership);
   const graphicEditing = isEditingGraphic && canEditGraphic;
   const canCreatePhysicalAreas = effectiveViewMode === 'table' || graphicEditing;
-  const fullscreenWorkspaceControls = useMemo(() => selectedLocation && (activeProjectMembership || cropDateControl) ? (
-    <Stack direction="row" spacing={1}>
-      {cropDateControl && !graphicEditing && <GraphicalCropDateControl {...cropDateControl} fullscreen />}
-      {activeProjectMembership && <GraphicalSaveStatus status={saveStatus} />}
-      {activeProjectMembership && (
-        <GraphicalSettingsControl key={selectedLocation.id} compact={false}
-          location={selectedLocation} onSave={saveLocationPathSpacing} />
-      )}
-    </Stack>
-  ) : null, [activeProjectMembership, cropDateControl, graphicEditing, saveLocationPathSpacing, saveStatus, selectedLocation]);
-
-
   useCommandContextTag('areas');
-
   const commands = useMemo<CommandSpec[]>(() => [
     {
       id: 'areas.showListView',
@@ -357,7 +405,6 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
     }
 
     leaveMeasurementDraft(() => {
-      setViewMode('table');
       if (!hasActiveFieldDraft && createFieldRequest === 0) {
         setCreateFieldRequest((currentRequest) => currentRequest + 1);
       }
@@ -455,10 +502,6 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   ]);
 
 
-  useEffect(() => {
-    window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, viewMode);
-  }, [viewMode]);
-
   const hasLocations = locations.length > 0;
   const persistedFieldIds = useMemo(
     () => new Set(fields.map((field) => field.id).filter(hasPersistedEntityId)),
@@ -474,7 +517,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   const shouldShowAreasEmptyState = hasAreaDataLoaded && !isAreaDataLoading && !areaDataError && !hasLocations;
   const toggleGraphicEditing = useCallback(() => {
     if (canEditGraphic && !cropDraftActive) leaveMeasurementDraft(() => setIsEditingGraphic(value => !value));
-  }, [canEditGraphic, cropDraftActive, leaveMeasurementDraft]);
+  }, [canEditGraphic, cropDraftActive, leaveMeasurementDraft, setIsEditingGraphic]);
   const shouldShowMissingFieldsState = hasLocations
     && (effectiveViewMode === 'graphical' ? !hasSelectedGraphicalFields : !hasFields)
     && !hasUnsavedFields && createFieldRequest <= 0;
@@ -502,23 +545,19 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         : []
   ), [canCreatePhysicalAreas, openAddLocationDialog, shouldShowMissingFieldsState, t]);
 
-  const viewModeActions = useMemo<TopbarContextAction[]>(() => ([
-    {
-      id: 'fields-view-mode-list',
-      label: t('fields:representation.table'),
-      onClick: showTableView,
-      disabled: dimensionDraftStatus === 'saving',
-      active: effectiveViewMode === 'table',
-      groupId: 'fields-view-mode',
-    },
-    {
-      id: 'fields-view-mode-graphical',
-      label: t('fields:representation.graphical'),
-      onClick: showGraphicalView,
-      active: effectiveViewMode === 'graphical',
-      groupId: 'fields-view-mode',
-    },
-  ]), [effectiveViewMode, dimensionDraftStatus, showGraphicalView, showTableView, t]);
+  const editGraphically = useCallback(() => {
+    const position = listPositionRef.current?.();
+    const row = position?.rowId;
+    if (position) beginGrowingAreaDetail(projectId, location.key, { view: 'list', position });
+    const kind = typeof row === 'number' ? 'bed' : row?.startsWith('field-') ? 'field' : row?.startsWith('location-') ? 'location' : undefined;
+    const id = typeof row === 'number' ? row : Number(row?.split('-')[1]);
+    const fieldId = kind === 'bed' ? beds.find(bed => bed.id === id)?.field : id;
+    const locationId = kind === 'location' ? id : fields.find(field => field.id === fieldId)?.location;
+    void navigate(graphicAreaEditPath(kind, id, locationId));
+  }, [beds, fields, location.key, navigate, projectId]);
+  const titleActions = useMemo<TopbarContextAction[]>(() => effectiveViewMode === 'table' && canEditGraphic
+    ? [{ id: 'fields-edit-graphically', label: t('navigation:editGraphically'), onClick: editGraphically }] : [],
+  [effectiveViewMode, canEditGraphic, t, editGraphically]);
 
   const contextActions = useMemo<TopbarContextAction[]>(() => (
     shouldShowProjectRequiredState || (!canCreatePhysicalAreas && !canEditGraphic)
@@ -538,20 +577,25 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
   ), [canCreatePhysicalAreas, canEditGraphic, openAddLocationDialog, shouldShowProjectRequiredState, t]);
 
   useTopbarContextActions(setTopbarContextActions, contextActions);
-  useTopbarTitleActions(setTopbarTitleActions, viewModeActions);
+  useTopbarTitleActions(setTopbarTitleActions, titleActions);
   const locationLabel = t('fields:graphical.locationSelector');
   const hasLocationChoice = graphicalLocations.length > 1;
   const workspaceDate = graphicEditing ? null : cropDateControl;
   const showAreaActions = Boolean(activeProjectMembership);
-  const graphicToolbar = !graphicFullscreen
-    && (hasLocationChoice || workspaceDate || activeProjectMembership) && (
+  const graphicToolbar = (selectedLocation || workspaceDate || activeProjectMembership) && (
     <Stack direction="row" role="toolbar" aria-label={t('fields:representation.graphical')}
       data-testid="graphical-workspace-controls"
       sx={{ alignItems: 'center', gap: 0.75, minHeight: 44, minWidth: 0, mb: 1,
         containerType: 'inline-size', containerName: 'growing-areas-toolbar' }}>
-      {(hasLocationChoice || showAreaActions) && <Stack direction="row"
+      {(selectedLocation || showAreaActions) && <Stack direction="row"
         sx={{ alignItems: 'center', gap: 0.75, minWidth: 0,
           '& .MuiButton-contained': { border: '1px solid transparent' } }}>
+        {showAreaActions && <GraphicalModeSelector mode={graphicEditing ? 'areas' : 'planning'}
+          areasDisabledReason={cropDraftActive ? t('fields:graphical.mode.draftOpen') : null}
+          onChange={mode => { if ((mode === 'areas') !== graphicEditing) toggleGraphicEditing(); }} />}
+        {selectedLocation && !hasLocationChoice && <Stack direction="row" spacing={0.25}
+          sx={{ minWidth: 0, maxWidth: 200, alignItems: 'center' }}><LocationOnOutlinedIcon fontSize="small" />
+          <TruncatedTextWithTooltip data-testid="graphical-location-name" text={selectedLocation.name} /></Stack>}
         {hasLocationChoice && selectedLocation && (
           <TextField select label={locationLabel} value={selectedLocation.id}
             disabled={dimensionDraftStatus === 'saving'}
@@ -561,13 +605,15 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             }}
             size="small"
             slotProps={{ select: {
-              renderValue: () => <TruncatedTextWithTooltip data-testid="graphical-location-name" text={selectedLocation.name} />,
+              MenuProps: { container: getGraphicalPortalContainer },
+              renderValue: () => <Stack direction="row" spacing={0.25} sx={{ alignItems: 'center' }}><LocationOnOutlinedIcon fontSize="small" />
+                <TruncatedTextWithTooltip data-testid="graphical-location-name" text={selectedLocation.name} /></Stack>,
               SelectDisplayProps: compactGraphicToolbar ? {
                 'aria-labelledby': undefined, 'aria-label': `${locationLabel} · ${selectedLocation.name}`,
               } : undefined,
             } }}
             // Reserve the mode buttons, date, save indicator, settings and gaps in both modes.
-            sx={{ width: { xs: 'clamp(44px, calc(100cqw - 232px), 180px)', sm: 180, md: 200 }, minWidth: 0,
+            sx={{ width: { xs: 'clamp(44px, calc(100cqw - 214px), 180px)', sm: 180, md: 200 }, minWidth: 0,
               ...(compactGraphicToolbar && {
                 '@container growing-areas-toolbar (min-width: 25rem)': {
                   width: { xs: 'clamp(44px, calc(100cqw - 286px), 180px)', sm: 180, md: 200 },
@@ -575,7 +621,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
                 [GRAPHIC_PHONE_TOOLBAR_QUERY]: {
                   '& .MuiInputLabel-root': { display: 'none' },
                   '& .MuiOutlinedInput-notchedOutline legend': { maxWidth: 0 },
-                  '&& .MuiSelect-select.MuiSelect-select': { pl: 0.75, pr: 3, fontSize: '0.875rem' },
+                  '&& .MuiSelect-select.MuiSelect-select': { pl: 0.5, pr: 2.5, fontSize: '0.875rem' },
+                  '& .MuiSelect-select .MuiSvgIcon-root': { fontSize: 16 },
                   '& .MuiSelect-icon': { right: 4, fontSize: 18 },
                 },
               }),
@@ -587,9 +634,6 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             ))}
           </TextField>
         )}
-        {showAreaActions && <GraphicalModeSelector mode={graphicEditing ? 'areas' : 'planning'}
-          areasDisabledReason={cropDraftActive ? t('fields:graphical.mode.draftOpen') : null}
-          onChange={mode => { if ((mode === 'areas') !== graphicEditing) toggleGraphicEditing(); }} />}
         {showAreaActions && !compactGraphicToolbar && (
           <Box ref={setHistoryToolbarTarget} data-testid="graphical-history-tools" role="group"
             aria-label={t('fields:graphical.workspaceTools')}
@@ -605,8 +649,8 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
             [`@container growing-areas-toolbar (min-width: ${hasLocationChoice ? 25 : 22}rem)`]: { width: 98 },
             ...(hasLocationChoice && {
               [GRAPHIC_PHONE_DATE_LABEL_QUERY]: {
-                // Share 82px between the date and the save status (32px plus a 6px gap).
-                width: saveStatus ? 44 : 82,
+                // Leave enough room beside the mode buttons for a short site name and its pin.
+                width: saveStatus ? 44 : 64,
                 '& > button': { height: 44, px: 0.25, py: 0.25, fontSize: '0.875rem' },
                 ...(saveStatus || workspaceDate.reference.kind === 'range' ? {
                   '& > button > span': { display: 'none' },
@@ -725,7 +769,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
           <Alert severity="info" sx={{ mb: 1 }}>{t('fields:graphical.noFields')}</Alert>
         ) : null}
         {!shouldShowProjectRequiredState && !isAreaDataLoading && effectiveViewMode === 'graphical'
-          && !selectedLocation && graphicToolbar}
+          && !selectedLocation && !graphicFullscreen && graphicToolbar}
         {!shouldShowProjectRequiredState && !isAreaDataLoading
           && (shouldShowAreasEmptyState || (shouldShowMissingFieldsState && !showEmptyGraphicalLocation)) ? (
           <EmptyStateCard
@@ -742,8 +786,11 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         {!shouldShowProjectRequiredState && !isAreaDataLoading && shouldRenderHierarchy
           && selectedLocation && effectiveViewMode === 'graphical' ? (
           <>
-            {graphicToolbar}
-            <GraphicalFields projectId={projectId}
+            {!graphicFullscreen && graphicToolbar}
+            <GraphicNavigationGuard status={dimensionDraftStatus} />
+            <GraphicalFields key={discardedDrafts} projectId={projectId}
+              requestedAreaKey={previousGraphic ? (previousGraphic.locationId === selectedLocation.id ? previousGraphic.editTarget : null)
+                : query.get('mode') === 'areas' && selectedLocation.id === Number(query.get('locationId')) ? query.get('area') : null}
               selectedLocationId={locationSelection.id ?? selectedLocation?.id}
               onLocationRemovedWithHistory={keepRemovedGraphicLocation}
               cameraState={cameraState}
@@ -757,7 +804,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               displayMode={displayMode}
               onDisplayModeChange={setDisplayMode}
               cropReference={projectedCropReference}
-              fullscreenWorkspaceControls={fullscreenWorkspaceControls}
+              fullscreenWorkspaceControls={graphicToolbar}
               historyToolbarTarget={historyToolbarTarget}
               onFullscreenChange={setGraphicFullscreen}
               onSaveStatusChange={setSaveStatus}
@@ -796,6 +843,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               bedDefaults={bedDefaults}
               graphicalRotations={cameraState.rotations}
               onOpenDetails={openListDetails}
+              listPositionRef={listPositionRef}
               restoredPosition={restoredListPosition}
               onAddIndividualPlants={onAddIndividualPlants}
               plantingPlanHierarchy={plantingPlanHierarchy}
@@ -813,6 +861,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
               graphicalRotation={selectedLocation?.id ? cameraState.rotations[selectedLocation.id] : undefined}
               graphicalRotations={cameraState.rotations}
               onOpenDetails={openListDetails}
+              listPositionRef={listPositionRef}
               restoredPosition={restoredListPosition}
               userId={userId}
               onAddIndividualPlants={onAddIndividualPlants}
@@ -824,19 +873,11 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
         ) : null}
       </Box>
       </Box>
-      <ConfirmationDialog
-        open={pendingMeasurementNavigation !== null}
-        container={getGraphicalPortalContainer}
-        title={t('hierarchy:mobile.sheet.discardTitle')}
-        message={t('hierarchy:mobile.sheet.discardMessage')}
-        cancelLabel={t('hierarchy:mobile.sheet.discardKeep')}
-        confirmLabel={t('hierarchy:mobile.sheet.discardConfirm')}
-        cancelButtonProps={{ variant: 'contained' }}
-        confirmButtonProps={{ color: 'error' }}
-        disableBackdropClose
+      <DiscardGraphicDraft open={pendingMeasurementNavigation !== null}
         onCancel={() => setPendingMeasurementNavigation(null)}
         onConfirm={() => {
           setPendingMeasurementNavigation(null);
+          setDiscardedDrafts(value => value + 1);
           pendingMeasurementNavigation?.();
         }}
       />

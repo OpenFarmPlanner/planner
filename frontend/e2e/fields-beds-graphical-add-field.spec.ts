@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test } from '@playwright/test';
 import { apiRequest, graphicZoom, loginWithDeterministicProject, tabSaveHierarchyRow } from './utils';
 import type Konva from 'konva';
@@ -13,10 +14,10 @@ test('adding a field in the list view keeps the graphical view zoomed to the fie
   // Read the automatic fit once the selected location's saved layout has arrived.
   const showGraphicalView = async (): Promise<void> => {
     const layouts = page.waitForResponse((response) => /\/locations\/\d+\/layouts\/$/.test(new URL(response.url()).pathname));
-    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     await layouts;
     await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('button', { name: 'Grafik', exact: true })).toBeEnabled();
+    await expect(page).toHaveURL(/\/app\/graphic-planning$/);
     await expect(card).toBeVisible();
   };
   const zoomOf = (): Promise<number> => graphicZoom(page);
@@ -25,7 +26,7 @@ test('adding a field in the list view keeps the graphical view zoomed to the fie
   const zoomBefore = await zoomOf();
   expect(zoomBefore).toBeGreaterThan(0.1);
 
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
   const row = page.getByRole('gridcell', { name: /Acker am Bach/ });
   await row.hover();
   await row.getByRole('button', { name: 'Parzelle', exact: true }).click({ force: true });

@@ -2,17 +2,11 @@ import { createElement } from 'react';
 import GrassOutlinedIcon from '@mui/icons-material/GrassOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import type { TFunction } from 'i18next';
-import type { PlacementParent } from '../pages/individualPlantGeometry';
 import type { HierarchyRow } from '../components/hierarchy/utils/types';
-import { individualPlantGraphicPath } from './individualPlantRoutes';
+import { individualPlantGraphicPath, type IndividualCreationTarget } from './individualPlantRoutes';
 import { plantingPlanDetailPath } from './plantingPlanDetailRoutes';
 
-export interface IndividualCreationTarget {
-  parent: PlacementParent;
-  locationId: number;
-  /** Free placement from the workspace toolbar: keeps the camera and allows no count-only plan. */
-  free?: boolean;
-}
+export type { IndividualCreationTarget } from './individualPlantRoutes';
 
 export const IndividualPlantIcon = GrassOutlinedIcon;
 

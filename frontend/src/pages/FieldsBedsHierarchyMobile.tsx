@@ -61,6 +61,7 @@ interface FieldsBedsHierarchyMobileProps {
   viewSwitch?: ReactNode;
   onOpenDetails?: (path: string, position: GrowingAreaListPosition) => void;
   restoredPosition?: GrowingAreaListPosition;
+  listPositionRef?: React.RefObject<(() => GrowingAreaListPosition) | null>;
 }
 
 type SheetState =
@@ -81,6 +82,7 @@ function FieldsBedsHierarchyMobile({
   viewSwitch,
   onOpenDetails,
   restoredPosition,
+  listPositionRef,
 }: FieldsBedsHierarchyMobileProps) {
   const { manage: manageRotationGroups } = useContext(ParcelRotationContext);
   const { t } = useTranslation(["hierarchy", "common"]);
@@ -97,6 +99,13 @@ function FieldsBedsHierarchyMobile({
   // therefore this component mounted, for as long as the sheet is open.
   const createFieldRequestSheetOpenRef = useRef(false);
   const [selectedRowId, setSelectedRowId] = useState<string | number | null>(restoredPosition?.rowId ?? null);
+  useEffect(() => {
+    if (!listPositionRef) return;
+    listPositionRef.current = () => {
+      return { layout: 'mobile', rowId: selectedRowId, top: window.scrollY };
+    };
+    return () => { listPositionRef.current = null; };
+  }, [listPositionRef, selectedRowId]);
   const restoreListPosition = useRef(restoredPosition?.layout === 'mobile' ? restoredPosition : null);
 
   const internalHierarchyData = useHierarchyData(hierarchyData === undefined);

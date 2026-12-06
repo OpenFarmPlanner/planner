@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import type { LocationLayoutsResponse, PaginatedResponse, YoungPlantDemand } from '../src/api/types';
@@ -107,7 +108,7 @@ test('previews adding fresh stems to a compatible plan while preserving its pend
     individual_positions: [{ x_m: 1, y_m: 1 }, { x_m: 2, y_m: 1 }, { x_m: 3, y_m: 1 }],
   });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   const panel = individualPlantsPanel(page);
   const append = panel.getByRole('checkbox', { name: 'Zum bestehenden Anbauplan hinzufügen' });
   const place = async (positions: number[]) => {
@@ -189,7 +190,7 @@ test('snaps and moves an individual stem with centimetre precision at the metric
   });
   const [anchor] = reference.individual_positions;
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   const bedTarget = page.getByRole('button', { name: 'Beet · Pflanzbeet' });
   const focusBed = async () => {
     await bedTarget.press('Shift+F10');
@@ -268,7 +269,7 @@ test('places stems at three actual parents in one operation and lets a dragged s
     name: 'Einzelpflanzen für freie Platzierung', life_cycle: 'annual', cultivation_types: ['direct_sowing'],
   });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Hofgarten', exact: true }).click();
   await openAddIndividualPlants(page, 'Einzelpflanzen für freie Platzierung');
@@ -455,8 +456,14 @@ test('creates a count-only plan from a location row and shows its pending count 
   const plan = await response.json() as Plan;
   expect(plan).toMatchObject({ crop: crop.id, site: site.id, bed: null, parcel: null, plants_count: 4,
     individual_positions: [], pending_plants_count: 4 });
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
   await expect(page.locator(`[role="row"][data-id="individual-plan-${plan.id}"]`)).toContainText('4 noch nicht positioniert');
+  await page.goBack();
+  await expect(page.getByTestId('graphical-workspace-controls')).toBeVisible();
+  await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('graphical-workspace-controls')).toBeVisible();
+  await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toHaveCount(0);
 });
 
 test('places a pending stem in a measured parcel of an unmeasured location', async ({ page, request }) => {
@@ -551,7 +558,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
     .results.find(row => row.crop_id === apple.id);
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   const panel = individualPlantsPanel(page);
   const plotTarget = page.locator(`[data-graphical-object-target="field:${plot.id}"]`);
   await plotTarget.press('Shift+F10');
@@ -874,7 +881,7 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
   });
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.locator(`[data-graphical-object-target="field:${parcel.id}"]`).press('Enter');
   await openAddIndividualPlants(page, 'Birne mit Reihenabstand');
   const panel = individualPlantsPanel(page);
@@ -995,7 +1002,7 @@ test('places annual beans in a mixed bed and moves the bed separately from parce
   const singleId = single.individual_positions[0].id;
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   const target = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
   await target.press('Enter');
   const surfaceId = 'individual-free-placement-surface';
@@ -1133,7 +1140,7 @@ test('moves the exact saved stem in Edit graphic and in Edit positions', async (
   const bedId = `bed-rect-${bed.id}`;
   const parcelId = `field-rect-${plot.id}`;
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await toggleGraphicEdit(page);
   await activateCanvasTool(page, 'Alles einpassen');
   const start = await canvasInteractionPoint(page, stemId);
@@ -1257,7 +1264,7 @@ test('keeps a long-bed drag on the bed inside its parcel', async ({ page, reques
   });
   const layoutPath = `/locations/${location.id}/layouts/`;
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await toggleGraphicEdit(page);
   await activateCanvasTool(page, 'Alles einpassen');
   const marker = `bed-rect-${bed.id}`;
@@ -1332,7 +1339,7 @@ test('Delete on a mouse-selected saved plant matches the inspector and supports 
     await page.mouse.click(point.x, point.y);
   };
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectGraphicDisplay(page, 'Kulturen');
   await activateCanvasTool(page, 'Alles einpassen');
   await select();
@@ -1378,7 +1385,7 @@ test('keeps canopy hits on their area and moves saved parcel and location stems 
   const bareMarker = `individual-stem-${bare.id}`;
   const bedMarker = `bed-rect-${bed.id}`;
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await toggleGraphicEdit(page);
   await activateCanvasTool(page, 'Alles einpassen');
   const origin = await canvasInteractionPoint(page, siteMarker);
@@ -1460,7 +1467,7 @@ test('nudges an entire annual plan across the bed boundary with its original ID'
     individual_positions: [{ x_m: 1.98, y_m: 1 }, { x_m: 1.98, y_m: 5 }],
   });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectGraphicDisplay(page, 'Kulturen');
   await activateCanvasTool(page, 'Alles einpassen');
   await page.keyboard.down('Shift');
@@ -1524,7 +1531,7 @@ for (const touch of [false, true]) {
         if (item.method() === 'POST' && /\/graphic-(move|translation)\/$/.test(item.url())) writes.push(item.url());
       });
       const openPlanning = async () => {
-        await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+        await openPlanningDestination(page, 'graphic-planning');
         await selectGraphicDisplay(page, 'Kulturen');
         if (touch) await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
         await activateCanvasTool(page, 'Alles einpassen', touch ? 'touch' : 'mouse');
@@ -1668,7 +1675,7 @@ test.describe('individual plants on a phone', () => {
     const marker = `individual-stem-${stem.id}`;
     const url = `/planting-plans/${plan.id}/`;
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+    await openPlanningDestination(page, 'graphic-planning');
     await toggleGraphicEdit(page, 'touch');
     await activateCanvasTool(page, 'Alles einpassen', 'touch');
     const start = await canvasInteractionPoint(page, marker);
@@ -1893,7 +1900,7 @@ test('keeps a pending stem in place and handles failed direct and draft edits', 
   });
   const [tree] = created.individual_positions;
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Obsthof', exact: true }).click();
   const panel = await openStemDraft(page, tree.id);
@@ -2034,7 +2041,7 @@ test('commits several selected stems together on arrow key release in Edit posit
   const [first, second, third] = plan.individual_positions;
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await activateCanvasTool(page, 'Alles einpassen');
   const firstMarker = await canvasInteractionPoint(page, `individual-stem-${first.id}`);
   await page.mouse.click(firstMarker.x, firstMarker.y);
@@ -2140,7 +2147,7 @@ test('selects the plants whose stems lie inside a Shift+drag box (#1779)', async
   });
   const [first, second, third] = plan.individual_positions;
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await canvasInteractionPoint(page, `individual-stem-${first.id}`);
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   await activateCanvasTool(page, 'Alles einpassen');

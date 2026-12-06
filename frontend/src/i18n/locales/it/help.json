@@ -266,8 +266,8 @@
       }
     },
     "graphical": {
-      "title": "Guida: superfici coltivate - vista grafica",
-      "intro": "Scegli un sito nella barra degli strumenti sopra il grafico. Ogni sito conserva lo zoom e lo spostamento. Pianifica le piante in Pianificazione e usa Modifica superfici per cambiarne la disposizione.",
+      "title": "Pianificazione grafica delle colture",
+      "intro": "Scegli un sito nella barra degli strumenti sopra il grafico. Quando cambi sito, la vista si adatta al sito scelto. Pianifica le piante in Pianificazione e usa Modifica superfici per cambiarne la disposizione.",
       "sections": [
         {
           "title": "Come usarlo",

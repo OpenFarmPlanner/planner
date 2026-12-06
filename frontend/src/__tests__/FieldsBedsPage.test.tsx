@@ -3,19 +3,18 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FieldsBedsPage from '../pages/FieldsBedsPage';
 import { GraphicalLayersControl } from '../pages/GraphicalDisplayControls';
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { createMemoryRouter, RouterProvider, Link, MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { useContext, useState, type ReactNode } from 'react';
 import { ParcelRotationContext } from '../components/hierarchy/rotation/parcelRotationContext';
 import type { GraphicalFieldsProps } from '../pages/graphicalFieldsGeometry';
 
-const { locationListMock, locationCreateMock, fieldListMock, bedListMock, addFieldMock, navigateMock, rotationListMock } = vi.hoisted(() => ({
+const { locationListMock, locationCreateMock, fieldListMock, bedListMock, addFieldMock, rotationListMock } = vi.hoisted(() => ({
   rotationListMock: vi.fn(),
   locationListMock: vi.fn(),
   locationCreateMock: vi.fn(),
   fieldListMock: vi.fn(),
   bedListMock: vi.fn(),
   addFieldMock: vi.fn(),
-  navigateMock: vi.fn(),
 }));
 const projectRequirementState = vi.hoisted(() => ({
   activeProjectId: 1 as number | null,
@@ -129,14 +128,6 @@ vi.mock('../hooks/useTopbarContextActions', () => ({
   },
 }));
 
-vi.mock('react-router', async () => {
-  const actual = await vi.importActual<typeof import('react-router')>('react-router');
-  return {
-    ...actual,
-    useNavigate: () => navigateMock,
-  };
-});
-
 describe('FieldsBedsPage', () => {
   const renderPage = (): void => {
     render(
@@ -166,7 +157,6 @@ describe('FieldsBedsPage', () => {
     fieldListMock.mockResolvedValue({ data: { results: [{ id: 11, name: 'Nord', location: 1 }] } });
     bedListMock.mockResolvedValue({ data: { results: [{ id: 21, name: 'A', field: 11 }] } });
     addFieldMock.mockReset();
-    navigateMock.mockReset();
     window.localStorage.clear();
     window.sessionStorage.clear();
   });
@@ -238,13 +228,12 @@ describe('FieldsBedsPage', () => {
     expect(screen.queryByRole('button', { name: 'Probe: manage rotation' })).not.toBeInTheDocument();
   });
 
-  it('restores graphical view from persisted state', async () => {
+  it('opens an explicit table link even after using the former graphic preference', async () => {
     window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
+    render(<MemoryRouter initialEntries={['/app/fields-beds?highlight=bed:7']}><FieldsBedsPage /></MemoryRouter>);
 
-    renderPage();
-
-    expect(await screen.findByText('EditMode-view')).toBeInTheDocument();
-    expect(screen.queryByText('Hierarchieansicht')).not.toBeInTheDocument();
+    expect(await screen.findByText('Hierarchieansicht')).toBeInTheDocument();
+    expect(screen.queryByText('EditMode-view')).not.toBeInTheDocument();
   });
 
   it('shows a neutral project-required state when no project is available', async () => {
@@ -412,14 +401,13 @@ describe('FieldsBedsPage', () => {
   });
   function WorkspaceShell() {
     const [controls, setControls] = useState<ReactNode>(null);
-    return <><div data-testid="test-workspace-controls">{controls}</div><Outlet context={{ setTopbarWorkspaceControls: setControls }} /></>;
+    return <><Link to="/app/fields-beds">Open areas</Link><Link to="/app/graphic-planning">Open planner</Link><div data-testid="test-workspace-controls">{controls}</div><Outlet context={{ setTopbarWorkspaceControls: setControls }} /></>;
   }
-  const workspace = () => <MemoryRouter><Routes><Route element={<WorkspaceShell />}>
-    <Route index element={<FieldsBedsPage />} />
-  </Route></Routes></MemoryRouter>;
+  const workspace = () => <RouterProvider router={createMemoryRouter([{
+    element: <WorkspaceShell />, children: [{ path: '*', element: <FieldsBedsPage /> }],
+  }], { initialEntries: ['/app/graphic-planning'] })} />;
 
   it('migrates the former planting detail preference for the account that chose it', async () => {
-    window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
     const preference = 'growingAreas.graphic.displayMode:user:71';
     window.localStorage.setItem(preference, 'areas');
     const view = render(workspace());
@@ -440,16 +428,15 @@ describe('FieldsBedsPage', () => {
     projectRequirementState.activeProjectMembership = { project_id: 1 };
     locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof Nord' }, { id: 2, name: 'Hof Süd' }] } });
     fieldListMock.mockResolvedValue({ data: { results: [{ id: 11, name: 'Nord', location: 1 }, { id: 21, name: 'Süd', location: 2 }] } });
-    window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
     const user = userEvent.setup();
     render(workspace());
     await user.click(await screen.findByRole('combobox', { name: 'Standort' }));
     await user.click(screen.getByRole('option', { name: 'Hof Süd' }));
     expect(screen.getByTestId('selected-graphical-location')).toHaveTextContent('2');
-    act(() => registeredUiState.titleActions.find(action => action.id === 'fields-view-mode-list')?.onClick?.());
+    await user.click(screen.getByRole('link', { name: 'Open areas' }));
     expect(screen.queryByRole('combobox', { name: 'Standort' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('location-order')).toHaveTextContent('Hof Nord, Hof Süd');
-    act(() => registeredUiState.titleActions.find(action => action.id === 'fields-view-mode-graphical')?.onClick?.());
+    expect(await screen.findByTestId('location-order')).toHaveTextContent('Hof Nord, Hof Süd');
+    await user.click(screen.getByRole('link', { name: 'Open planner' }));
     expect(await screen.findByTestId('selected-graphical-location')).toHaveTextContent('2');
     await user.click(await screen.findByRole('button', { name: 'Flächen bearbeiten' }));
     expect(screen.getByText('EditMode-edit')).toBeInTheDocument();
@@ -468,7 +455,6 @@ describe('FieldsBedsPage', () => {
 
   it('resets graphic editing and location data when the active project changes', async () => {
     projectRequirementState.activeProjectMembership = { project_id: 1 };
-    window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
     const user = userEvent.setup();
     const view = render(workspace());
     await user.click(await screen.findByRole('button', { name: 'Flächen bearbeiten' }));
@@ -487,7 +473,6 @@ describe('FieldsBedsPage', () => {
 
   it('switches between Planning and Edit areas in one mode selector and shows the save status (#1993)', async () => {
     projectRequirementState.activeProjectMembership = { project_id: 1 };
-    window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
     const user = userEvent.setup();
     render(workspace());
     const modes = await screen.findByRole('group', { name: 'Modus' });
@@ -520,7 +505,6 @@ describe('FieldsBedsPage', () => {
   });
 
   it('keeps the graphic read-only when there is no active project membership', async () => {
-    window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
     render(workspace());
     expect(await screen.findByText('EditMode-view')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Flächen bearbeiten' })).not.toBeInTheDocument();

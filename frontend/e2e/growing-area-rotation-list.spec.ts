@@ -147,13 +147,10 @@ test('fits search, active filters and rotation management in the compact list to
       if (viewport.width === 1440) await expect(action.locator('[data-toolbar-action-label]')).toBeVisible();
     }
     if (compact) {
-      const viewSwitch = page.getByRole('group', { name: 'Darstellung auswählen' });
-      const list = await box(viewSwitch.getByRole('button', { name: 'Liste', exact: true }));
-      const graphic = await box(viewSwitch.getByRole('button', { name: 'Grafik', exact: true }));
-      expect(Math.abs(list.y - graphic.y)).toBeLessThanOrEqual(1);
+      const graphicEntry = await box(page.getByRole('button', { name: 'Grafisch bearbeiten' }));
       const targets = await Promise.all([search.locator('..'), filter, workspace].map(box));
       expect(targets[0].width).toBeGreaterThanOrEqual(104);
-      expect(list.y).toBeLessThan(targets[0].y);
+      expect(graphicEntry.y).toBeLessThan(targets[0].y);
       expect(targets.every(target => Math.abs(target.y - targets[0].y) <= 1)).toBe(true);
     }
     await testInfo.attach(`rotation-list-${viewport.width}`, {

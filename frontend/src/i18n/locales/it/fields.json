@@ -438,8 +438,8 @@
     }
   },
   "commands": {
-    "showList": "Mostra vista elenco",
-    "showGraphical": "Mostra vista grafica",
+    "showList": "Superfici coltivate",
+    "showGraphical": "Pianificazione grafica delle colture",
     "keywords": {
       "showList": "elenco, tabella, superfici coltivate",
       "showGraphical": "grafica, grafico, superfici coltivate"

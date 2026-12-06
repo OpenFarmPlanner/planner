@@ -55,7 +55,7 @@ test.describe('app shell', () => {
     }
     // The navigation is a list of links; the app also renders a separate
     // single "Anbaupläne" link outside it, which is not under test here.
-    const navigationLink = page.getByRole('list').getByRole('link', { name: 'Anbaupläne', exact: true })
+    const navigationLink = page.getByRole('list').getByRole('link', { name: 'Anbauplanung · Tabelle', exact: true })
       .locator('visible=true');
     await expect(navigationLink).toBeVisible();
     // The mobile drawer slides in; measure once it has arrived.

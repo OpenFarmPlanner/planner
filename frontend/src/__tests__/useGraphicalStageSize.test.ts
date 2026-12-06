@@ -123,10 +123,12 @@ describe('useGraphicalStageSize', () => {
     const { result } = renderHook(() => useGraphicalStageSize(7));
     const canvas = canvasNode(1920, 1080, 100);
     result.current.locationCanvasRefs.current[7] = canvas;
-    act(() => fullscreen(canvas));
+    const workspace = canvasNode(1920, 1080);
+    result.current.containerRef.current = workspace;
+    act(() => fullscreen(workspace));
     expect(result.current.fullscreenLocationId).toBe(7);
     expect(result.current.stageWidth).toBe(1920);
-    expect(result.current.stageHeight).toBe(1080);
+    expect(result.current.stageHeight).toBe(800);
     act(() => fullscreen(null));
     expect(result.current.fullscreenLocationId).toBeNull();
     expect(result.current.stageHeight).toBe(792);

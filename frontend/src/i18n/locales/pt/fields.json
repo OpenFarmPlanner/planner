@@ -438,8 +438,8 @@
     }
   },
   "commands": {
-    "showList": "Mostrar vista de lista",
-    "showGraphical": "Mostrar vista gráfica",
+    "showList": "Áreas de cultivo",
+    "showGraphical": "Planeamento gráfico de culturas",
     "keywords": {
       "showList": "lista, tabela, áreas de cultivo",
       "showGraphical": "gráfico, vista gráfica, áreas de cultivo"

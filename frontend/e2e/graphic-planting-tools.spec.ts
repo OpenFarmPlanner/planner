@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import type Konva from 'konva';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { PlantingPlan } from '../src/api/types';
@@ -58,7 +59,7 @@ async function setUp(page: Page, request: APIRequestContext, scenario: string) {
     distance_within_row_cm: 150, row_spacing_cm: 200, estimated_canopy_diameter_m: 1.2,
   });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await expect(page.locator(`[data-graphical-object-target="field:${meadow.id}"]`)).toBeAttached();
   return { location, meadow, garden, bed, season, lettuce, currant };
 }
@@ -414,7 +415,7 @@ test('snaps a diagonal gesture on a parcel and lets the row turn and extend afte
   expect(await plansOf(page, lettuce.id)).toHaveLength(1);
 
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Grafik', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/\/app\/graphic-planning/);
   const region = await screenRect(page, `crop-layout-region-${row.id}`);
   await page.mouse.click(region.x + region.width / 2, region.y + region.height / 2);
   await screenRect(page, `graphical-layout-selection-${row.id}`);

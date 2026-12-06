@@ -266,8 +266,8 @@
       }
     },
     "graphical": {
-      "title": "Help: Growing areas - graphical view",
-      "intro": "Choose a location in the toolbar above Graphic. Each location keeps its zoom and pan. Plan plants in Planning, and use Edit areas to change its layout.",
+      "title": "Graphical planting planner",
+      "intro": "Choose a location in the toolbar above Graphic. Switching locations fits the new location in the drawing. Plan plants in Planning, and use Edit areas to change its layout.",
       "sections": [
         {
           "title": "How to use it",

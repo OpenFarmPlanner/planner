@@ -1,6 +1,7 @@
 export interface MainNavigationItem {
   to: string;
   labelKey: string;
+  planningLeaf?: true;
   keywords: string[];
   activeAliases?: string[];
   /** Nested routes that keep the item active, e.g. detail pages below its list. */
@@ -18,8 +19,9 @@ export const MAIN_NAV_ITEMS: MainNavigationItem[] = [
   { to: '/app/fields-beds', labelKey: 'fieldsAndBeds', activePathPrefixes: ['/app/fields-beds/'], keywords: ['anbauflächen', 'felder', 'beete'], requiresProject: true },
   { to: '/app/crops', labelKey: 'crops', keywords: ['kulturen', 'kultur'], requiresProject: true },
   { to: '/app/crop-library', labelKey: 'cropLibrary', keywords: ['kulturbibliothek', 'öffentliche kulturen', 'crop library'], requiresProject: true },
-  { to: '/app/planting-plans', labelKey: 'plantingPlans', activeAliases: ['/app/anbauplaene'], activePathPrefixes: ['/app/planting-plans/', '/app/anbauplaene/'], keywords: ['anbaupläne', 'pläne', 'planung'], requiresProject: true },
-  { to: '/app/gantt-chart', labelKey: 'ganttChart', keywords: ['anbaukalender', 'kalender', 'gantt'], requiresProject: true },
+  { to: '/app/planting-plans', planningLeaf: true, labelKey: 'plantingPlans', activeAliases: ['/app/anbauplaene'], activePathPrefixes: ['/app/planting-plans/', '/app/anbauplaene/'], keywords: ['anbaupläne', 'pläne', 'planung'], requiresProject: true },
+  { to: '/app/gantt-chart', planningLeaf: true, labelKey: 'ganttChart', keywords: ['anbaukalender', 'kalender', 'gantt'], requiresProject: true },
+  { to: '/app/graphic-planning', planningLeaf: true, labelKey: 'graphicPlanning', keywords: ['grafik', 'graphic', 'spatial'], requiresProject: true },
   { to: '/app/yield-overview', labelKey: 'yieldOverview', keywords: ['ertragsübersicht', 'ertrag', 'ernte'], requiresProject: true },
   { to: '/app/harvests', labelKey: 'harvests', keywords: ['ernten', 'erntemenge', 'harvests'], requiresProject: true },
   { to: '/app/seed-demand', labelKey: 'seedDemand', keywords: ['saatgutbedarf', 'saatgut'], requiresProject: true },
@@ -31,9 +33,11 @@ export const MAIN_NAV_ITEMS: MainNavigationItem[] = [
 export const isNavItemActive = (
   item: { to: string; activeAliases: readonly string[]; activePathPrefixes?: readonly string[] },
   pathname: string,
-): boolean => pathname === item.to
-  || item.activeAliases.includes(pathname)
-  || (item.activePathPrefixes ?? []).some((prefix) => pathname.startsWith(prefix));
+): boolean => {
+  const path = pathname.replace(/\/$/, '');
+  return path === item.to || item.activeAliases.includes(path)
+    || (item.activePathPrefixes ?? []).some(prefix => path.startsWith(prefix));
+};
 
 /** Whether a nav item should render disabled given the current project state. */
 export const shouldDisableNavItem = (
@@ -84,15 +88,10 @@ export const normalizeMainRoutePath = (pathname: string): string => {
 
 export const getActiveMainRouteFromPathname = (pathname: string): string | null => {
   const normalizedPath = normalizeMainRoutePath(pathname);
-  const aliasedPath = normalizedPath === '/app/anbauplaene'
-    ? '/app/planting-plans'
-    : normalizedPath;
-
-  const matchingRoute = KEYBOARD_NAV_ROUTES
-    .filter((route) => aliasedPath === route || aliasedPath.startsWith(`${route}/`))
-    .sort((first, second) => second.length - first.length)[0];
-
-  return matchingRoute ?? null;
+  if (normalizedPath === '/app/dashboard') return normalizedPath;
+  return MAIN_NAV_ITEMS.find(item =>
+    isNavItemActive({ ...item, activeAliases: item.activeAliases ?? [] }, normalizedPath)
+    || normalizedPath.startsWith(`${item.to}/`))?.to ?? null;
 };
 
 export const getKeyboardNavigationRouteFromPathname = (pathname: string): string | null => {
