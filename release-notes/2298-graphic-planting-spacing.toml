@@ -1,0 +1,25 @@
+id = "2298-graphic-planting-spacing"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Für eine einzelne Pflanzreihe genügt jetzt der Pflanzabstand. Fehlende Abstände kannst du direkt unter dem gewählten Werkzeug eingeben."
+
+[text.en]
+summary = "Draw a single row using only the distance between plants. Enter any missing spacing directly below the selected planting tool."
+
+[text.fr]
+summary = "Tracez un rang avec le seul espacement entre les plants. Saisissez les distances manquantes sous l’outil de plantation choisi."
+
+[text.es]
+summary = "Dibuja una fila con solo la distancia entre plantas. Introduce las distancias que falten debajo de la herramienta de plantación seleccionada."
+
+[text.it]
+summary = "Per disegnare una fila basta la distanza tra le piante. Inserisci le distanze mancanti sotto lo strumento di piantagione selezionato."
+
+[text.nl]
+summary = "Teken een enkele rij met alleen de afstand tussen de planten. Vul ontbrekende afstanden direct onder het gekozen plantgereedschap in."
+
+[text.pt]
+summary = "Desenhe uma fila apenas com a distância entre plantas. Introduza as distâncias em falta por baixo da ferramenta de plantação selecionada."

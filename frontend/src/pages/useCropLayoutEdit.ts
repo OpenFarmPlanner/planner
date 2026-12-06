@@ -356,7 +356,8 @@ export function useCropLayoutEdit() {
     const spacing = cropLayoutSpacing(edit.values);
     if ((edit.values.direction || hasCropLayoutRowOptions(edit.values)
       || edit.values.inRowSpacingM === null || edit.values.rowSpacingM === null) && !spacing) {
-      return t('plantingPlans:placement.needsSpacing');
+      return edit.values.angleDeg !== undefined ? t('fields:individualPlants.tools.positiveSpacing')
+        : t('plantingPlans:placement.needsSpacing');
     }
     const rows = cropLayoutRows(edit);
     if (edit.values.requestedRows && rows && edit.values.requestedRows > rows.rowCount) return t('plantingPlans:placement.noFit');

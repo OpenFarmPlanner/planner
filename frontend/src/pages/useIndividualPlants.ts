@@ -33,6 +33,7 @@ interface Draft {
   date: string;
   cultivation: PlanCultivationType | '';
   canopy: number | string | null | undefined;
+  invalidCanopy?: boolean;
   count?: number | null;
   allowCountOnly: boolean;
   requestId: string;
@@ -68,8 +69,12 @@ function saveError(error: unknown): PlacementFailure {
   return key && Object.hasOwn(collisionErrors, key) ? collisionErrors[key] : 'saveFailed';
 }
 
+export function validIndividualCanopy(canopy: Draft['canopy'], invalidInput = false) {
+  return !invalidInput && (canopy == null || Number(canopy) >= 0.01 && Number(canopy) <= 99999.99);
+}
+
 export function readyForPlacement(draft: Draft, season: Season) {
-  return Boolean(draft.planId || (draft.crop && draft.cultivation
+  return validIndividualCanopy(draft.canopy, draft.invalidCanopy) && Boolean(draft.planId || (draft.crop && draft.cultivation
     && draft.date >= season.start_date && draft.date <= season.end_date));
 }
 

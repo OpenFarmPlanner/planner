@@ -1829,10 +1829,9 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expectGraphicDisplayMode(page, 'Kulturen');
   // Without the crop's spacing, a row needs an explicit value instead of an invented default.
   await placementTool(panel, 'Reihe').click();
-  await panel.getByRole('button', { name: 'Weitere Optionen' }).click();
   const spacing = panel.getByRole('textbox', { name: 'Pflanzabstand (m)' });
   await expect(spacing).toHaveValue('');
-  await expect(panel.getByText('Für diese Kultur gibt es keine Abstandsempfehlung. Gib einen Pflanzabstand ein.')).toBeVisible();
+  await expect(spacing).toHaveAccessibleDescription('Einen positiven Abstand in Metern eingeben.');
   await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toContainText('Einzelkohl');
   await expect(panel.getByRole('combobox', { name: 'Anbauart' })).toContainText('Pflanzung mit gekauften Pflanzen');
   const plans = await apiRequest<{ results: unknown[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);

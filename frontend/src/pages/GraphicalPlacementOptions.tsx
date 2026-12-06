@@ -13,15 +13,30 @@ const marginValue = (value: number | null): OptionalNumber => {
     && Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-8 ? value : null;
 };
 
-/** A blank limit is unlimited, and a blank edge margin uses its automatic clearance. */
-export function GraphicalPlacementOptions({
-  spacing, disabled, onSpacingChange, onSpacingReset, limit, onLimitChange,
-  margins, effectiveMargins, onMarginChange, onMarginsReset,
-}: {
+export function GraphicalPlacementSpacing({ spacing, singleRow, disabled, onSpacingChange, onSpacingReset }: {
   spacing: RowSpacingDraft;
+  singleRow: boolean;
   disabled: boolean;
   onSpacingChange: (field: keyof RowSpacingDraft, value: number | null) => void;
   onSpacingReset?: () => void;
+}) {
+  const { t } = useTranslation('fields');
+  return <Stack sx={{ width: '100%', minWidth: 0 }}>
+    <GraphicalRowSpacingFields compact singleRow={singleRow} requiredHint={t('individualPlants.tools.positiveSpacing')}
+      values={spacing} disabled={disabled} onChange={onSpacingChange}
+      plantSpacingLabel={t('individualPlants.tools.plantSpacing')} />
+    {onSpacingReset && <Button size="small" disabled={disabled} onClick={onSpacingReset}
+      sx={{ alignSelf: 'flex-start', minHeight: 44 }}>
+      {t('individualPlants.tools.resetSpacing')}
+    </Button>}
+  </Stack>;
+}
+
+/** A blank limit is unlimited, and a blank edge margin uses its automatic clearance. */
+export function GraphicalPlacementOptions({
+  disabled, limit, onLimitChange, margins, effectiveMargins, onMarginChange, onMarginsReset,
+}: {
+  disabled: boolean;
   limit: OptionalNumber;
   onLimitChange: (value: OptionalNumber) => void;
   margins: EdgeMargins;
@@ -31,18 +46,12 @@ export function GraphicalPlacementOptions({
 }) {
   const { t } = useTranslation('fields');
   return <Stack spacing={1.5}>
-    <GraphicalRowSpacingFields values={spacing} disabled={disabled} onChange={onSpacingChange}
-      plantSpacingLabel={t('individualPlants.tools.plantSpacing')} />
-    {onSpacingReset && <Button size="small" disabled={disabled} onClick={onSpacingReset}
-      sx={{ alignSelf: 'flex-start', minHeight: 44 }}>
-      {t('individualPlants.tools.resetSpacing')}
-    </Button>}
     <LocalizedDecimalField size="small" inputMode="numeric" label={t('individualPlants.tools.limit')}
       disabled={disabled} value={limit} error={limit === null}
       onValueChange={value => onLimitChange(value === null ? undefined
         : Number.isInteger(value) && value > 0 && value <= 2147483647 ? value : null)}
       onInvalidValue={() => onLimitChange(null)} />
-    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+    <Stack spacing={1}>
       {(['marginWidth', 'marginLength'] as const).map(field => (
         <LocalizedDecimalField key={field} size="small" fullWidth disabled={disabled}
           label={t(`individualPlants.generation.${field}`)} value={effectiveMargins[field]}

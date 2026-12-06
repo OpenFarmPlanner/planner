@@ -632,6 +632,8 @@
       "plantSpacing": "Plantafstand (m)",
       "resetSpacing": "Aanbevolen afstanden herstellen",
       "resetMargins": "Automatische marges gebruiken",
+      "keyboardEndpoints": "Verplaats het punt met de pijltjestoetsen. Druk op Enter om het begin en het einde vast te leggen.",
+      "positiveSpacing": "Voer een positieve afstand in meters in.",
       "noSpacingRecommendation": "Voor dit gewas is geen afstand aanbevolen. Voer een plantafstand in.",
       "invalidOptions": "Controleer de diameter, randafstanden en het maximale aantal planten.",
       "cappedPreview": "Ruimte voor {{capacity}} planten · Limiet {{count}}",

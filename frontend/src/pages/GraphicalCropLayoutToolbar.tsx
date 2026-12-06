@@ -14,7 +14,7 @@ import { GraphicalPlantingSpacingNotice } from './GraphicalPlantingSpacingNotice
 import { ReuseRowSettings } from '../planting-plans/ReuseRowSettings';
 import { CropLayoutCorrectionContent } from '../planting-plans/CropLayoutCorrectionContent';
 import { preferredRowDirection, rowLayoutMargins, type RowDirection } from '../planting-plans/plantLayouts';
-import { GraphicalPlacementOptions } from './GraphicalPlacementOptions';
+import { GraphicalPlacementSpacing, GraphicalPlacementOptions } from './GraphicalPlacementOptions';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
 import { positiveMetres, rowSpacingDiagnostics } from './plantingSpacingDiagnostics';
@@ -149,7 +149,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const recommendedRowSpacing = edit.plan.layout_recommended_spacing?.row_m ?? null;
   const spacingDiagnostics = rowSpacingDiagnostics(rows, spacing,
     { in_row_m: recommendedPlantSpacing, row_m: recommendedRowSpacing }, positiveMetres(values.plantDiameterM));
-  const linkedSpacing = (recommendedRowSpacing === null || recommendedRowSpacing === recommendedPlantSpacing)
+  const linkedSpacing = (recommendedRowSpacing !== null && recommendedRowSpacing === recommendedPlantSpacing)
     && (values.rowSpacingM === values.inRowSpacingM || values.rowSpacingM === undefined);
   const effectiveMargins = rowLayoutMargins(cropLayoutRect(values), layout?.direction ?? 'along_length',
     { in_row_m: values.inRowSpacingM ?? 0, row_m: values.rowSpacingM ?? 0 },
@@ -159,7 +159,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     marginLength: values.marginLengthM === undefined ? values.marginM : values.marginLengthM,
   };
   const canResetSpacing = recommendedPlantSpacing !== null && values.inRowSpacingM !== recommendedPlantSpacing
-    || recommendedRowSpacing !== null && values.rowSpacingM !== recommendedRowSpacing;
+    || !isSingleRow && recommendedRowSpacing !== null && values.rowSpacingM !== recommendedRowSpacing;
   const count = rows && rows.rowCount > 0 ? <span data-testid="crop-layout-rows">
     {t('plantingPlans:placement.rowsPreview', {
       count: rows.rowCount, rows: number(rows.rowCount, 0), length: number(rows.rowLengthM), plants: number(rows.plantCount, 0),
@@ -173,7 +173,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         <MetreField label={t('hierarchy:columns.width')} {...metric('widthM')} disabled={inputsDisabled || isSingleRow} />
   </Stack>;
   return <>
-    <GraphicalPlantingEditor ref={ref} stableActions={optionalRows} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
+    <GraphicalPlantingEditor ref={ref} stableActions={optionalRows || hasPlacementOptions} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
       primaryControl={optionalRows ? expand => <FormControlLabel
           control={<Checkbox slotProps={{ input: { ref: rowCheckbox } }} checked={rowsEnabled} disabled={inputsDisabled}
             onChange={(_, checked) => {
@@ -275,32 +275,31 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           {edit.plan.planting_date && <Typography variant="body2" color="text.secondary">
             {formatSeasonDate(edit.plan.planting_date, locale)}
           </Typography>}
-          {hasPlacementOptions && <>
+          {hasPlacementOptions && recommendedPlantSpacing !== null && <Typography variant="body2" color="text.secondary">
+            {t('fields:individualPlants.spacing', { distance: number(recommendedPlantSpacing, 3) })}
+          </Typography>}
+        </Stack>}
+        {hasPlacementOptions && <Stack spacing={0.75} sx={{ width: '100%', minWidth: 0 }}>
+          <GraphicalPlacementSpacing singleRow={isSingleRow}
+            spacing={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
+            disabled={inputsDisabled}
+            onSpacingChange={(field, value) => onChange({ ...values, [field]: value,
+              ...(field === 'inRowSpacingM' && !isSingleRow && linkedSpacing && { rowSpacingM: value }) })}
+            onSpacingReset={canResetSpacing ? () => onChange({
+              ...values,
+              inRowSpacingM: recommendedPlantSpacing ?? values.inRowSpacingM,
+              rowSpacingM: isSingleRow ? values.rowSpacingM : recommendedRowSpacing ?? values.rowSpacingM,
+            }) : undefined}
+          />
+          <Disclosure label={t('fields:individualPlants.tools.options')} buttonProps={{ sx: { minHeight: 44 } }}>
+            <Stack spacing={1.5}>
               <LocalizedDecimalField size="small" label={t('fields:individualPlants.canopy')} disabled={inputsDisabled}
                 value={values.plantDiameterM || null} error={values.plantDiameterM === null}
                 onValueChange={value => onChange({ ...values, plantDiameterM: value === null ? 0
                   : value >= 0.01 && value <= 99999.99
                     && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8 ? value : null })}
                 onInvalidValue={() => onChange({ ...values, plantDiameterM: null })} />
-          <Typography variant="body2" color="text.secondary">
-            {recommendedPlantSpacing === null ? t('fields:individualPlants.tools.noSpacingRecommendation')
-              : t('fields:individualPlants.spacing', { distance: number(recommendedPlantSpacing, 3) })}
-          </Typography>
-          </>}
-        </Stack>}
-        {hasPlacementOptions && <Stack spacing={0.75} sx={{ width: '100%', minWidth: 0 }}>
-          <Disclosure label={t('fields:individualPlants.tools.options')} buttonProps={{ sx: { minHeight: 44 } }}>
-            <Stack spacing={1.5}>
-              <GraphicalPlacementOptions
-                spacing={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
-                disabled={inputsDisabled}
-                onSpacingChange={(field, value) => onChange({ ...values, [field]: value,
-                  ...(field === 'inRowSpacingM' && linkedSpacing && { rowSpacingM: value }) })}
-                onSpacingReset={canResetSpacing ? () => onChange({
-                  ...values,
-                  inRowSpacingM: recommendedPlantSpacing ?? values.inRowSpacingM,
-                  rowSpacingM: recommendedRowSpacing ?? (linkedSpacing ? recommendedPlantSpacing : null) ?? values.rowSpacingM,
-                }) : undefined}
+              <GraphicalPlacementOptions disabled={inputsDisabled}
                 limit={values.plantLimit} onLimitChange={plantLimit => onChange({ ...values, plantLimit })}
                 margins={margins}
                 effectiveMargins={effectiveMargins}
@@ -310,7 +309,6 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
                 onMarginsReset={() => onChange({ ...values, marginM: undefined,
                   marginWidthM: undefined, marginLengthM: undefined })}
               />
-
             </Stack>
           </Disclosure>
         </Stack>}
