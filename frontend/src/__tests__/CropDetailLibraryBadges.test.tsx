@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CropDetail } from '../crops/CropDetail';
@@ -184,7 +185,7 @@ describe('CropDetail list library status icons', () => {
     expect(onPublishCrop).toHaveBeenCalledTimes(1);
   });
 
-  it('explains a disabled library action from the keyboard row menu', async () => {
+  it('lets the selected row’s status explain a pending action directly from the keyboard', async () => {
     const pending = { ...tomatoSibling, public_crop_species_pending: true };
     const onPublishCrop = vi.fn();
     render(
@@ -192,20 +193,21 @@ describe('CropDetail list library status icons', () => {
       { wrapper: MemoryRouter },
     );
 
-    expect(rowIcon('Roma')).toHaveAttribute('tabindex', '-1');
-    fireEvent.click(screen.getByRole('button', { name: 'Weitere Aktionen — Tomate (Roma)' }));
-    const menu = screen.getByRole('menu');
-    const select = within(menu).getByRole('menuitem', { name: 'Kultur auswählen' });
-    const disabled = within(menu).getByRole('menuitem', { name: 'Kultur aktualisieren' });
-    expect(disabled).toHaveAttribute('aria-disabled', 'true');
-    expect(disabled).toHaveAccessibleDescription(
+    const user = userEvent.setup();
+    const status = rowIcon('Roma');
+    expect(rowIcon('Matina')).toHaveAttribute('tabindex', '-1');
+    expect(status).toHaveAttribute('aria-disabled', 'true');
+    expect(status).toHaveAccessibleName(
       'Diese Funktion ist erst verfügbar, sobald der Kulturart-Vorschlag von einem Moderator geprüft wurde.',
     );
-    await waitFor(() => expect(select).toHaveFocus());
-    fireEvent.keyDown(select, { key: 'ArrowDown' });
-    expect(disabled).toHaveFocus();
-    fireEvent.keyDown(disabled, { key: 'Enter' });
-    expect(menu).toBeVisible();
+    screen.getByRole('option', { name: /Roma/ }).focus();
+    await user.tab();
+    expect(status).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Diese Funktion ist erst verfügbar, sobald der Kulturart-Vorschlag von einem Moderator geprüft wurde.',
+    );
+    await user.keyboard('{Enter}');
+    expect(status).toHaveFocus();
     expect(apiMocks.publicUpdate).not.toHaveBeenCalled();
     expect(onPublishCrop).not.toHaveBeenCalled();
   });

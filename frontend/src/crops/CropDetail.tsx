@@ -24,7 +24,6 @@ import { CropSelectionButton } from './CropSelectionButton';
 import { CropSearchFilterButton, CropSearchToolbar } from './CropSearchToolbar';
 import type { ProjectCropSelection } from './useProjectCropSelection';
 import { CropHeaderActionsMenu } from './CropHeaderActionsMenu';
-import { CropRowActionsMenu } from './CropRowActionsMenu';
 import { CropTitleSelectorButton } from './CropTitleSelectorButton';
 import CloseIcon from '@mui/icons-material/Close';
 import EditIcon from '@mui/icons-material/Edit';
@@ -37,7 +36,7 @@ import { CropLibraryPinnedChip } from './CropLibraryPinnedChip';
 import { LibraryPinIndicator, ValueWithLibraryPin } from './LibraryPinIndicator';
 import { getLibraryPinnedValueLabel, isLibraryFieldPinned, type LibraryPinFormField } from './libraryFieldPin';
 import { CropLibraryStatusIcon } from './CropLibraryStatusIcon';
-import { canUnlinkPublicCrop, resolveCropLibraryAction, type CropLibraryTrigger } from './cropLibraryAction';
+import { canUnlinkPublicCrop, type CropLibraryTrigger } from './cropLibraryAction';
 import { CropSpeciesPendingChip } from './CropSpeciesPendingChip';
 import { getSeedTypeLabel, matchesSeedTypeFilter } from './seedType';
 import { usePublicCropUpdate } from './usePublicCropUpdate';
@@ -60,7 +59,7 @@ import { useCropListKeyboardNavigation } from './useCropListKeyboardNavigation';
 import { useSearchExpandedGroups } from './useSearchExpandedGroups';
 import { DetailPageActions } from '../components/layout/DetailPageActions';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
-import { formatCropDisplayName, getCropDisplayName } from './cropDisplay';
+import { getCropDisplayName } from './cropDisplay';
 import {
   type ProjectCropHierarchyItem,
   buildCropHierarchy,
@@ -900,8 +899,6 @@ const detailSectionGridSx = {
                 };
                 const expanded = expandedCropRows.has(node.id);
                 const toggleRow = () => toggleCropRow(node.id);
-                const libraryAction = onPublishCrop && crop ? resolveCropLibraryAction(crop) : null;
-                const libraryTrigger = libraryAction?.disabled ? null : libraryAction?.trigger;
 
                 return (
                   <CropBulkSelectionRow key={node.id} selection={bulkSelection} crop={crop}>
@@ -915,6 +912,7 @@ const detailSectionGridSx = {
                         isExpanded={expanded}
                         onToggleExpand={toggleRow}
                         expandTabIndex={-1}
+                        keyboardExpand
                         expandLabel={t('hierarchy.expandCrop')}
                         collapseLabel={t('hierarchy.collapseCrop')}
                         isSelected={isRowSelected}
@@ -932,7 +930,7 @@ const detailSectionGridSx = {
                             <CropLibraryStatusIcon
                               crop={crop}
                               onActivate={(trigger) => handleListLibraryAction(node, trigger)}
-                              tabIndex={-1}
+                              tabIndex={itemProps.tabIndex}
                             />
                           ) : (
                             // A Kultur header without its own entry has nothing to
@@ -940,16 +938,6 @@ const detailSectionGridSx = {
                             <Box component="span" />
                           )
                         ) : undefined}
-                        onKeyboardActivate={() => {
-                          // Enter on a Kultur group header opens or closes the
-                          // group and leaves the selection alone; the Sorte rows
-                          // keep Enter as "select this Sorte".
-                          if (node.kind !== 'species' || !hasChildren) {
-                            return false;
-                          }
-                          toggleRow();
-                          return true;
-                        }}
                         onClick={selectRow}
                         onDoubleClick={(event) => {
                           if (!hasChildren) {
@@ -959,17 +947,6 @@ const detailSectionGridSx = {
                           event.stopPropagation();
                           toggleRow();
                         }}
-                      />
-                      <CropRowActionsMenu
-                        name={node.kind === 'variety' && crop ? formatCropDisplayName(crop) : node.label}
-                        onSelect={isClickable ? selectRow : undefined}
-                        expanded={expanded}
-                        onToggle={hasChildren ? toggleRow : undefined}
-                        libraryLabel={libraryAction && (libraryTrigger || libraryAction.disabled)
-                          ? t(`library.${libraryAction.labelKey}`) : undefined}
-                        libraryReason={libraryAction?.disabled && libraryAction.tooltipKey
-                          ? t(`library.${libraryAction.tooltipKey}`) : undefined}
-                        onLibraryAction={libraryTrigger ? () => handleListLibraryAction(node, libraryTrigger) : undefined}
                       />
                     </Box>
                   </CropBulkSelectionRow>

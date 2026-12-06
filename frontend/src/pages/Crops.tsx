@@ -412,6 +412,7 @@ function Crops() {
   });
 
   const [publishWizardOpen, setPublishWizardOpen] = useState(false);
+  const publishWizardOriginRef = useRef<HTMLElement | null>(null);
   const [unlinkCrop, setUnlinkCrop] = useState<Crop | null>(null);
   // "Verknüpfte Sorten bleiben verknüpft." is only worth saying when there are some.
   const unlinkCropHasLinkedVarieties = useMemo(() => {
@@ -472,9 +473,22 @@ function Crops() {
     if (selectedCrop?.can_republish_public_crop) {
       setRepublishOpen(true);
     } else {
+      publishWizardOriginRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPublishWizardOpen(true);
     }
   }, [blockInGuestDemo, selectedCrop?.can_republish_public_crop, setRepublishOpen, setPublishWizardOpen]);
+
+  const restorePublishWizardFocus = useCallback(() => {
+    const origin = publishWizardOriginRef.current;
+    publishWizardOriginRef.current = null;
+    // The loading and comparison screens can exchange their focus traps.
+    // Restore the original opener if the final trap left focus on the document.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body && origin?.isConnected && !origin.matches(':disabled, [aria-disabled="true"]')) {
+        origin.focus({ preventScroll: true });
+      }
+    });
+  }, []);
 
   const handleRequestUnlinkPublicCrop = useCallback((crop: Crop) => {
     if (!blockInGuestDemo('unlinkPublicCrop')) {
@@ -1076,6 +1090,7 @@ function Crops() {
         termsAlreadyAccepted={Boolean(user?.public_library_terms_accepted)}
         publishing={Boolean(selectedCrop && publishingCropId === selectedCrop.id)}
         onClose={() => setPublishWizardOpen(false)}
+        onExited={restorePublishWizardFocus}
         onCropMapped={saved => {
           setCrops(previous => previous.map(crop => crop.id === saved.id ? saved : crop));
           void fetchCrops();
