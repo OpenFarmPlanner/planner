@@ -12,6 +12,11 @@ export const ACTION_MENU_ICON_PROPS = { fontSize: 'small' } as const;
 // `overflow` can't be the fix instead.
 export const TOPBAR_BADGE_SX = { '& .MuiBadge-badge': { top: 6 } } as const;
 
+export const MORE_MENU_BUTTON_SX = {
+  color: 'text.primary',
+  '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
+} as const;
+
 // Section label rows inside the topbar menus ("APP", "ACCOUNT",
 // "BENACHRICHTIGUNGEN", "PROJEKTAKTIONEN"). They are `MenuItem`s only so MUI
 // keeps them in the list it renders; as labels they are never a touch target,

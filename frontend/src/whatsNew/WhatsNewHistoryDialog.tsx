@@ -15,6 +15,9 @@ import { WHATS_NEW_CATEGORIES, whatsNewLanguage } from './whatsNewText';
 interface WhatsNewHistoryDialogProps {
   open: boolean;
   onClose: () => void;
+  /** The automatic overview owns focus restoration when history is opened from it. */
+  disableRestoreFocus: boolean;
+  onExited: () => void;
 }
 
 interface ReleaseSectionProps {
@@ -79,13 +82,14 @@ function WhatsNewHistoryContent({ onClose }: { onClose: () => void }) {
 }
 
 /** The history per publication (version and date), grouped into New / Improved / Fixed; always in the app menu. */
-export function WhatsNewHistoryDialog({ open, onClose }: WhatsNewHistoryDialogProps) {
+export function WhatsNewHistoryDialog({ open, onClose, disableRestoreFocus, onExited }: WhatsNewHistoryDialogProps) {
   const { t } = useTranslation(['navigation', 'common']);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={isMobile}
+      disableRestoreFocus={disableRestoreFocus} slotProps={{ transition: { onExited } }}
       aria-labelledby="whats-new-history-title">
       <DialogTitle id="whats-new-history-title" sx={{ pr: 6 }}>
         {t('navigation:whatsNew.title')}

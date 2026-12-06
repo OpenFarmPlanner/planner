@@ -1,7 +1,8 @@
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import {
   fillLoginForm, invokeE2EAction, resetE2EScenario, submitLoginFormAndAwaitApp, type LoginCredentials,
 } from './utils';
+import crops from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 
 // Synthetic publication timeline through the real activation service
 // (accounts/e2e_whats_new.py); two accounts and two browser contexts.
@@ -24,8 +25,8 @@ async function publish(request: APIRequestContext, release: string, entries: obj
 const releaseName = (version: string) =>
   new RegExp(`^Version ${version.replaceAll('.', '[.]')} · \\d{1,2}\\. \\p{L}+ \\d{4}(?: um \\d{2}:\\d{2}(?::\\d{2}(?: \\([1-9]\\d*\\))?)?)?$`, 'u');
 
-async function signIn(browser: Browser, user: LoginCredentials): Promise<Page> {
-  const context = await browser.newContext({ locale: 'de-DE', timezoneId: 'UTC' });
+async function signIn(browser: Browser, user: LoginCredentials, options: { serviceWorkers?: 'block' } = {}): Promise<Page> {
+  const context = await browser.newContext({ locale: 'de-DE', timezoneId: 'UTC', ...options });
   const page = await context.newPage();
   await page.goto('/login');
   await fillLoginForm(page, user);
@@ -48,6 +49,21 @@ async function openHistory(page: Page) {
   return history(page);
 }
 
+async function expectFocusAndTab(page: Page, target: Locator) {
+  await expect(target).toBeFocused();
+  await expect(target).toBeInViewport();
+  await expect.poll(() => target.evaluate(element => element instanceof HTMLButtonElement
+    ? getComputedStyle(element).outlineStyle === 'solid'
+    : Boolean(element.closest('.Mui-focused')))).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect(target).not.toBeFocused();
+  await expect.poll(() => page.evaluate(() => {
+    const active = document.activeElement;
+    return active !== document.body && Boolean(active?.getClientRects().length)
+      && !active?.closest('[role="dialog"]');
+  })).toBe(true);
+}
+
 test('overview, history, cooldown and account isolation follow the activated timeline', async ({ browser, request }) => {
   test.setTimeout(240_000);
   await resetE2EScenario(request, SCENARIO);
@@ -68,6 +84,7 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await first.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(menuButton(first)).toHaveAccessibleName('Mehr, neue Updates verfügbar');
+    await expectFocusAndTab(first, menuButton(first));
 
     // A restored session and a second browser context of the same account see no repeat.
     await first.reload();
@@ -81,8 +98,9 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await expect(firstHistory.getByRole('heading', { name: 'Behoben' })).toBeVisible();
     await expect(firstHistory.getByText('Neuerung delta (de)')).toBeVisible();
     await expect(firstHistory.getByText('Ungelesen')).toHaveCount(2);
-    await firstHistory.getByRole('button', { name: 'Schließen' }).click();
+    await firstHistory.getByRole('button', { name: 'Schließen' }).press('Enter');
     await expect(menuButton(second)).toHaveAccessibleName('Mehr');
+    await expectFocusAndTab(second, menuButton(second));
     await first.reload();
     await expect(menuButton(first)).toHaveAccessibleName('Mehr');
 
@@ -168,6 +186,92 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await expect(latest).toHaveCount(3);
     await expect(latest.nth(0)).toHaveAccessibleName(releaseName('1.9.0'));
     await expect(latest.nth(0).getByText('Neuerung zeta (de)')).toBeVisible();
+  } finally {
+    await resetE2EScenario(request, SCENARIO);
+  }
+});
+
+test('restored sessions return focus to an existing control after the overview and history', async ({ browser, request }) => {
+  test.setTimeout(100_000);
+  await resetE2EScenario(request, SCENARIO);
+  const { admin } = await invokeE2EAction(request, 'setup_demo', {
+    scenario_id: SCENARIO, invitation_state: 'accepted',
+  }) as { admin: LoginCredentials };
+  try {
+    const page = await signIn(browser, admin, { serviceWorkers: 'block' });
+    await page.goto('/app/crops');
+    const search = page.getByPlaceholder(crops.searchPlaceholder, { exact: true });
+    const entries: { key: string }[] = [];
+    async function openRestored(key: string, priorFocus?: Locator) {
+      entries.push({ key });
+      await publish(request, key, entries, '1.8.0');
+      await invokeE2EAction(request, 'whats_new_expire_cooldown', { scenario_id: SCENARIO });
+      if (priorFocus) {
+        let resume!: () => void;
+        const gate = new Promise<void>(resolve => { resume = resolve; });
+        await page.route(/\/auth\/account\/whats-new\/summary\/$/, async route => {
+          await gate;
+          await route.continue();
+        }, { times: 1 });
+        try {
+          await page.reload();
+          await priorFocus.focus();
+          await expect(priorFocus).toBeFocused();
+        } finally {
+          resume();
+        }
+      } else {
+        await page.reload();
+      }
+      const dialog = overview(page);
+      await expect(dialog).toBeVisible({ timeout: 15_000 });
+      await expect(dialog.getByRole('button', { name: 'Mehr lesen' })).toBeFocused();
+      return dialog;
+    }
+
+    const withPrior = await openRestored('close', search);
+    const before = await page.evaluate(() => window.scrollY);
+    await withPrior.getByRole('button', { name: 'Schließen', exact: true }).last().press('Enter');
+    await expect(withPrior).toBeHidden();
+    await expect(search).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    await expectFocusAndTab(page, search);
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    const withoutPrior = await openRestored('icon');
+    await withoutPrior.getByRole('button', { name: 'Schließen', exact: true }).first().press('Enter');
+    await expect(withoutPrior).toBeHidden();
+    await expectFocusAndTab(page, menuButton(page));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const withHistory = await openRestored('history', search);
+    await withHistory.getByRole('button', { name: 'Mehr lesen' }).press('Enter');
+    await expect(withHistory).toBeHidden();
+    const timeline = history(page);
+    await expect(timeline).toBeVisible();
+    await expect.poll(() => timeline.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect.poll(() => timeline.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(timeline).toBeHidden();
+    await expectFocusAndTab(page, search);
+
+    await page.goto('/app/planting-plans');
+    const planSearch = page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' });
+    const withLink = await openRestored('link', planSearch);
+    await withLink.getByRole('button', { name: 'Mehr lesen' }).press('Enter');
+    await timeline.getByRole('link', { name: 'Ansehen' }).first().press('Enter');
+    await expect(page).toHaveURL(/\/app\/crops$/);
+    await expect(timeline).toBeHidden();
+    await expect(planSearch).toHaveCount(0);
+    await expectFocusAndTab(page, menuButton(page));
+
+    const manualHistory = await openHistory(page);
+    await expect(manualHistory).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await manualHistory.getByRole('button', { name: 'Schließen' }).press('Enter');
+    await expect(manualHistory).toBeHidden();
+    await expectFocusAndTab(page, menuButton(page));
   } finally {
     await resetE2EScenario(request, SCENARIO);
   }

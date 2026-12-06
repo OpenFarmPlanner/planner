@@ -119,7 +119,7 @@ import AppIcon from '../components/layout/AppIcon';
 import { AppTooltip } from '../components/AppTooltip';
 import { OverflowTooltip } from '../components/OverflowTooltip';
 import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip';
-import { TOPBAR_BADGE_SX } from './topbarMenuStyles';
+import { MORE_MENU_BUTTON_SX, TOPBAR_BADGE_SX } from './topbarMenuStyles';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 const HIERARCHY_CREATE_LOCATION_ACTION_ID = 'fields-global-add-location';
@@ -224,6 +224,7 @@ function RootLayout() {
   const seasonSetupPrompt = useSeasonSetupPrompt(activeProjectId, location.pathname);
   const whatsNew = useWhatsNew();
   const whatsNewUnread = (whatsNew?.status?.unread ?? 0) > 0;
+  const globalMenuButtonRef = React.useRef<HTMLButtonElement>(null);
   const [globalMenuAnchor, setGlobalMenuAnchor] = useState<null | HTMLElement>(null);
   const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false);
   const [projectMenuAnchor, setProjectMenuAnchor] = useState<null | HTMLElement>(null);
@@ -1488,6 +1489,7 @@ function RootLayout() {
           <NotificationBell controller={notifications} buttonSize={TOPBAR_STATUS_ICON_SIZE} />
           </Box>
           <IconButton
+            ref={globalMenuButtonRef}
             aria-label={whatsNewUnread
               ? t('navigation:globalMenu.moreActionsWithUpdates')
               : t('navigation:globalMenu.moreActions')}
@@ -1495,7 +1497,7 @@ function RootLayout() {
             aria-haspopup="true"
             onClick={handleGlobalMenuOpen}
             size="small"
-            sx={{ color: 'text.primary' }}
+            sx={MORE_MENU_BUTTON_SX}
           >
             <Badge variant="dot" color="primary" overlap="circular" invisible={!whatsNewUnread}>
               <MoreVertIcon fontSize="small" />
@@ -1801,13 +1803,14 @@ function RootLayout() {
                   />
                 ) : null}
                 <IconButton
+                  ref={globalMenuButtonRef}
                   aria-label={notifications.unreadCount > 0
                     ? tNotifications('bell.unreadAriaLabel', { unread: notifications.unreadCount })
                     : whatsNewUnread ? t('globalMenu.moreActionsWithUpdates') : t('globalMenu.moreActions')}
                   aria-controls={globalMenuAnchor ? 'global-actions-menu' : undefined}
                   aria-haspopup="true"
                   onClick={handleGlobalMenuOpen}
-                  sx={{ color: 'text.primary', width: COMPACT_TOPBAR_TOGGLE_SIZE, height: COMPACT_TOPBAR_TOGGLE_SIZE }}
+                  sx={{ ...MORE_MENU_BUTTON_SX, width: COMPACT_TOPBAR_TOGGLE_SIZE, height: COMPACT_TOPBAR_TOGGLE_SIZE }}
                 >
                   {/* The compact topbar has no room for its own bell, so the
                       unread signal rides on the menu that holds the entries. */}
@@ -2176,6 +2179,7 @@ function RootLayout() {
       <WhatsNewHost
         autoOpenAllowed={hasActiveProject && !isGuestDemoSession && !seasonSetupPrompt.status
           && !isProjectIndependentRoute(location.pathname)}
+        fallbackFocusRef={globalMenuButtonRef}
       />
       <FeedbackDialog
         open={feedbackDialogOpen}

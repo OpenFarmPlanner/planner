@@ -1,0 +1,24 @@
+id = "2156-whats-new-keyboard-focus"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Nach „Was ist neu?“ kehrt der Tastaturfokus zum vorherigen Bedienelement zurück. War keines aktiv, landet er auf „Mehr“."
+
+[text.en]
+summary = "Closing the automatic What's New overview returns keyboard focus to the previous control, or to the More menu if no control was focused."
+
+[text.es]
+summary = "Al cerrar el resumen automático de novedades, el foco del teclado vuelve al control anterior o al menú Más si no había ningún control enfocado."
+
+[text.fr]
+summary = "En fermant l’aperçu automatique des nouveautés, le focus clavier revient à la commande précédente ou au menu Plus si aucune commande n’avait le focus."
+
+[text.it]
+summary = "Chiudendo il riepilogo automatico delle novità, il focus della tastiera torna al controllo precedente o al menu Altro se nessun controllo era attivo."
+
+[text.nl]
+summary = "Na het sluiten van het automatische overzicht met nieuws gaat de toetsenbordfocus terug naar het vorige bedieningselement of naar het menu Meer."
+
+[text.pt]
+summary = "Ao fechar a vista geral automática das novidades, o foco do teclado regressa ao controlo anterior ou ao menu Mais quando nenhum controlo tinha o foco."
