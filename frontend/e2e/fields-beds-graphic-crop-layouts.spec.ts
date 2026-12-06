@@ -1012,6 +1012,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Blockhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
+  const bedTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
   const editor = individualPlantsPanel(page);
   const toolbar = page.getByTestId('graphical-crop-layout');
   const chooseCrop = () => continueIndividualPlacement(page, 'Beetblocktomate');
@@ -1024,9 +1025,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
 
   // Filling the bed with a vegetable opens its rows footprint in the crop layout editor (#2117).
   const openNewFootprint = async () => {
-    const bedTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
-    await bedTarget.evaluate(element => (element as HTMLElement).focus({ preventScroll: true }));
-    await page.keyboard.press('Shift+F10');
+    await bedTarget.press('Shift+F10');
     await page.getByRole('menu', { name: 'Blockbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
     await chooseCrop();
     await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
@@ -1047,22 +1046,26 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await activateCanvasTool(page, 'Vollbild schließen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
-  // Measure the normal workspace independently of fullscreen focus restoration and its resize.
-  await page.reload();
-  await expect(page.locator(`[data-graphical-object-target="bed:${bed.id}"]`)).toBeAttached();
   const banner = page.getByRole('banner');
   const sharedControls = ['Liste', 'Grafik'].map(name => banner.getByRole('button', { name }));
-  const sharedPositions = () => Promise.all([banner, ...sharedControls].map(control => control.boundingBox()));
+  // Playwright may horizontally scroll the application shell when it focuses a sidebar control.
+  // Compare exact layout positions in that same shell, including the header and settings button.
+  const layoutBox = (control: typeof banner) => control.evaluate(element => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const shell = document.getElementById('root')!.firstElementChild!;
+    return { x: x + shell.scrollLeft, y, width, height };
+  });
+  const sharedPositions = () => Promise.all([banner, ...sharedControls].map(layoutBox));
   const graphicControls = page.getByTestId('graphical-workspace-controls');
   const editAreas = graphicControls.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
   const settings = graphicControls.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
   const browsePositions = await sharedPositions();
-  const settingsPosition = await settings.boundingBox();
+  const settingsPosition = await layoutBox(settings);
   await openNewFootprint();
   // Edit areas stays in the mode selector, disabled while the draft is open (#1993).
   await expect(editAreas).toBeDisabled();
   await expect.poll(sharedPositions).toEqual(browsePositions);
-  await expect.poll(() => settings.boundingBox()).toEqual(settingsPosition);
+  await expect.poll(() => layoutBox(settings)).toEqual(settingsPosition);
 
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(1);
   const openSpacing = toolbar.getByRole('button', { name: 'Weitere Optionen', exact: true });
