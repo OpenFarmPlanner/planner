@@ -1230,7 +1230,6 @@
     "importProjectChanged": "Das aktive Projekt hat sich geändert. Starte den Import im gewünschten Projekt neu.",
     "importMatchChanged": "Die passenden Kulturen im Projekt haben sich geändert. Starte den Import erneut, um Ziel und Werte zu prüfen.",
     "importUpdateButton": "Im Projekt aktualisieren",
-    "importUpToDateTooltip": "Bereits aktuell – keine Änderungen vorhanden",
     "importing": "Importiere…",
     "importSuccess": "„{{name}}“ wurde in dieses Projekt importiert.",
     "importError": "Die öffentliche Kultur konnte nicht importiert werden.",
@@ -1923,6 +1922,10 @@
       }
     },
     "varietyImport": {
+      "availableCount_one": "{{count}} Sorte verfügbar",
+      "availableCount_other": "{{count}} Sorten verfügbar",
+      "unlinkedCount_one": "{{count}} noch nicht verknüpft",
+      "unlinkedCount_other": "{{count}} noch nicht verknüpft",
       "action": "Sorten importieren",
       "title": "Sorten auswählen",
       "parentIncluded": "Die allgemeine Kultur wird mit importiert.",

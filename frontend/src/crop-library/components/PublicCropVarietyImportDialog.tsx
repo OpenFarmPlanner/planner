@@ -16,7 +16,7 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
   parent: PublicCrop;
   onClose: () => void;
   onComplete: (result: PublicCropSelectionImportResult) => Promise<void>;
-  onWithoutVarieties: () => void;
+  onWithoutVarieties: (parent: PublicCrop) => void;
   termsAlreadyAccepted?: boolean;
 }) {
   const { t, i18n } = useTranslation(['crops', 'common']);
@@ -41,12 +41,13 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
     publicCropAPI.listAll({ crop_species: parent.crop_species }).then(({ results }) => {
       if (cancelled) return;
       const varieties = results.filter(entry => Boolean(entry.variety?.trim()));
+      const currentParent = results.find(entry => entry.id === parent.id) ?? parent;
       if (!varieties.length) {
-        emptyCallback.current();
+        emptyCallback.current(currentParent);
         return;
       }
       // Use the fresh parent snapshot as well as every variety, independent of browser filters.
-      setEntries([results.find(entry => entry.id === parent.id) ?? parent, ...varieties]);
+      setEntries([currentParent, ...varieties]);
       setSelected(new Set(varieties.filter(entry => !entry.project_import_status).map(entry => entry.id)));
     }).catch(() => { if (!cancelled) setError(t('library.loadError')); });
     return () => { cancelled = true; };

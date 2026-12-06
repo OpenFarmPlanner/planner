@@ -1,4 +1,6 @@
 import { PublicCropVarietyImportDialog } from '../components/PublicCropVarietyImportDialog';
+import { PublicCropLinkStatus, PublicCropVarietySummary } from '../components/PublicCropImportMetadata';
+import { countPublicCropVarieties, getPublicCropImportAction, PUBLIC_CROP_IMPORT_LABELS } from '../publicCropImportActions';
 import { PublicCropBatchImportDialog } from '../components/PublicCropBatchImportDialog';
 import { PublicCropBatchActions, PublicCropBatchSelectButton } from '../components/PublicCropBatchSelection';
 import { usePublicCropBatchSelection } from '../hooks/usePublicCropBatchSelection';
@@ -541,7 +543,11 @@ export default function PublicCropLibraryPage() {
     () => findSpeciesCrop(selectedCrop, crops),
     [crops, selectedCrop],
   );
-  const varietyImportParent = isSelectedSpeciesEntry ? selectedCrop : selectedSpeciesCrop;
+  // The full page loads the entire catalog with listAll. Its filters only affect the browser.
+  const varietyCounts = useMemo(() => isSelectedSpeciesEntry
+    ? countPublicCropVarieties(crops, selectedCrop?.crop_species) : undefined, [crops, isSelectedSpeciesEntry, selectedCrop?.crop_species]);
+  const primaryImport = getPublicCropImportAction(selectedCrop, varietyCounts?.unlinked);
+  const hasSeparateUpdate = primaryImport === 'varieties' && !selectedCrop?.project_import_status?.is_up_to_date;
   const getPublicFieldValue = useCallback(<TValue,>(field: keyof PublicCrop, value: TValue): TValue => {
     if (
       selectedCrop?.variety
@@ -605,7 +611,6 @@ export default function PublicCropLibraryPage() {
   // click. Derived from `selectedCrop`, so a library entry that changes while
   // the page is open — a refetch, an edit, or the row `performImport` writes
   // back — re-enables or re-disables the button on its own.
-  const isSelectedCropUpToDate = Boolean(selectedCrop?.project_import_status?.is_up_to_date);
   const publicActiveCultivationTypes: CultivationType[] = useMemo(() => (selectedCrop
     ? (
       selectedCrop.cultivation_types && selectedCrop.cultivation_types.length > 0
@@ -1045,11 +1050,7 @@ export default function PublicCropLibraryPage() {
       } else if (mode === 'new') {
         showGlobalSnackbar({ message: t('library.importedAsNew', { name }), severity: 'success' });
       } else if (response.data.operation === 'unchanged') {
-        // The button and the Alt+I command are disabled on
-        // `project_import_status.is_up_to_date`, so this is now only reachable
-        // from a stale snapshot -- someone reverting the library entry between
-        // this page's last fetch and the click. Rare, but reporting it as a
-        // successful import would be a lie.
+        // The project copy may have caught up since this page last fetched it.
         showGlobalSnackbar({ message: t('library.importUnchanged', { name }), severity: 'info' });
       } else if (response.data.operation === 'updated') {
         showGlobalSnackbar({ message: t('library.importUpdated', { name }), severity: 'success' });
@@ -1090,17 +1091,20 @@ export default function PublicCropLibraryPage() {
 
   const [varietyImport, setVarietyImport] = useState<PublicCrop | null>(null);
 
+  const importSelectedEntry = useCallback(async (): Promise<void> => {
+    if (!selectedCrop) return;
+    await performImport(selectedCrop.id, getCropTitle(selectedCrop, t, language),
+      undefined, selectedCrop.project_import_status ? undefined : selectedCrop);
+  }, [language, performImport, selectedCrop, t]);
+
   const handleImport = useCallback(async (): Promise<void> => {
-    if (!selectedCrop) {
-      return;
-    }
-    if (!selectedCrop.variety?.trim() && selectedCrop.crop_species && !selectedCrop.project_import_status) {
+    if (!selectedCrop || !primaryImport) return;
+    if (primaryImport === 'varieties' || (primaryImport === 'culture' && Boolean(varietyCounts?.total))) {
       setVarietyImport(selectedCrop);
       return;
     }
-    await performImport(selectedCrop.id, getCropTitle(selectedCrop, t, language),
-      undefined, selectedCrop.project_import_status ? undefined : selectedCrop);
-  }, [language, performImport, selectedCrop, setVarietyImport, t]);
+    await importSelectedEntry();
+  }, [importSelectedEntry, primaryImport, selectedCrop, setVarietyImport, varietyCounts?.total]);
 
   const closeImportConflictDialog = useCallback((): void => {
     if (importingId !== null) {
@@ -1248,9 +1252,10 @@ export default function PublicCropLibraryPage() {
       handleImport: () => void handleImport(),
       openEditDialog,
       selectedCrop,
-      importing: importingId !== null,
+      importAction: primaryImport,
+      importing: importingId !== null || isSelectedSpeciesPending || Boolean(varietyImport),
     })
-  ), [crops, focusSearch, goToRelativeCrop, handleImport, importingId, openEditDialog, selectedCrop, t]);
+  ), [crops, focusSearch, goToRelativeCrop, handleImport, importingId, isSelectedSpeciesPending, openEditDialog, primaryImport, selectedCrop, t, varietyImport]);
 
   useRegisterCommands('public-crop-library-page', commandSpecs);
 
@@ -1582,40 +1587,33 @@ export default function PublicCropLibraryPage() {
           disabled: Boolean(guestDemoEditReason),
           tooltip: guestDemoEditReason,
         },
-        {
-          label: importingId
-            ? t('library.importing')
-            : isSelectedCropUpToDate
-              ? t('library.linkExisting.alreadyLinked')
-            : selectedCrop.project_import_status
-              ? t('library.importUpdateButton')
-              : t('library.importButton'),
-          icon: selectedCrop.project_import_status
-            ? <SyncOutlinedIcon fontSize="small" />
-            : <DownloadOutlinedIcon fontSize="small" />,
+        ...(hasSeparateUpdate ? [{
+          label: importingId !== null ? t('library.importing') : t(PUBLIC_CROP_IMPORT_LABELS.update),
+          icon: <SyncOutlinedIcon fontSize="small" />,
+          onClick: () => void importSelectedEntry(),
+          disabled: importingId !== null || isSelectedSpeciesPending,
+          tooltip: isSelectedSpeciesPending ? t('library.badges.speciesPendingTooltip') : undefined,
+        }] : []),
+        ...(primaryImport ? [{
+          label: importingId !== null && !hasSeparateUpdate ? t('library.importing') : t(PUBLIC_CROP_IMPORT_LABELS[primaryImport]),
+          icon: primaryImport === 'update' ? <SyncOutlinedIcon fontSize="small" /> : <DownloadOutlinedIcon fontSize="small" />,
           onClick: () => void handleImport(),
-          // Import and the library-update sync both copy an entry whose
-          // species is not settled yet; they wait for the moderator. An
-          // imported copy that already matches the library has nothing to
-          // pull, so the update is a no-op and stays disabled too.
-          disabled: importingId !== null || isSelectedSpeciesPending || isSelectedCropUpToDate,
-          tooltip: isSelectedSpeciesPending
-            ? t('library.badges.speciesPendingTooltip')
-            : isSelectedCropUpToDate
-              ? t('library.importUpToDateTooltip')
-              : undefined,
-          variant: 'contained',
-        },
+          disabled: importingId !== null || isSelectedSpeciesPending,
+          tooltip: isSelectedSpeciesPending ? t('library.badges.speciesPendingTooltip') : undefined,
+          variant: 'contained' as const,
+        }] : []),
       ]}
     />
   ) : null), [
     activeTab,
     guestDemoEditReason,
     handleImport,
+    hasSeparateUpdate,
     importingId,
-    isSelectedCropUpToDate,
+    importSelectedEntry,
     isSelectedSpeciesPending,
     openEditDialog,
+    primaryImport,
     selectedCrop,
     t,
     useCompactLibraryLayout,
@@ -1889,6 +1887,7 @@ export default function PublicCropLibraryPage() {
                           <Stack direction="row" spacing={0.75} sx={{ mt: 1,
                             flexWrap: "wrap", }}  useFlexGap >
                             {isSelectedSpeciesPending ? <CropSpeciesPendingChip /> : null}
+                            {selectedCrop.project_import_status ? <PublicCropLinkStatus /> : null}
                             <Chip size="small" label={t('library.page.byAuthor', { author: selectedCrop.created_by_label || anonymousLabel })} variant="outlined" />
                           </Stack>
                         </Box>
@@ -1952,8 +1951,7 @@ export default function PublicCropLibraryPage() {
                               key="varieties"
                               publicLibrary
                               varieties={publicVarietyRows}
-                              action={publicVarietyRows.length && varietyImportParent && !varietyImportParent.variety?.trim() ? <Button startIcon={<DownloadOutlinedIcon />} disabled={Boolean(varietyImport) || importingId !== null}
-                                onClick={() => setVarietyImport(varietyImportParent)}>{t('library.varietyImport.action')}</Button> : undefined}
+                              summary={varietyCounts ? <PublicCropVarietySummary counts={varietyCounts} /> : undefined}
                               cropCrop={editFormCrop}
                               onSelect={(crop) => {
                                 if (crop.id !== undefined) {
@@ -2530,10 +2528,10 @@ export default function PublicCropLibraryPage() {
       </Dialog>
       {varietyImport ? <PublicCropVarietyImportDialog key={varietyImport.id} parent={varietyImport}
         termsAlreadyAccepted={Boolean(user?.public_library_terms_accepted)} onClose={() => setVarietyImport(null)}
-        onWithoutVarieties={() => {
+        onWithoutVarieties={(parent) => {
           setVarietyImport(null);
-          void performImport(varietyImport.id, getCropTitle(varietyImport, t, language), undefined,
-            varietyImport.project_import_status ? undefined : varietyImport);
+          if (!parent.project_import_status) void performImport(parent.id, getCropTitle(parent, t, language), undefined, parent);
+          else void loadCrops({ preserveExisting: true });
         }}
         onComplete={async result => {
           showGlobalSnackbar({ message: t('library.varietyImport.success', { count: result.entries.filter(entry => entry.operation !== 'unchanged').length }), severity: 'success' });

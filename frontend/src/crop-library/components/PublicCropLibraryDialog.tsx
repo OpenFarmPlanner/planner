@@ -1,5 +1,5 @@
 import { alpha } from '@mui/material/styles';
-import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 import { Trans } from 'react-i18next';
 import { useTranslation } from '../../i18n';
@@ -36,6 +36,9 @@ import { PublicCropFiltersPopover } from './PublicCropFiltersPopover';
 import { PublicCropBatchImportDialog } from './PublicCropBatchImportDialog';
 import { PublicCropBatchActions, PublicCropBatchSelectButton } from './PublicCropBatchSelection';
 import { usePublicCropBatchSelection } from '../hooks/usePublicCropBatchSelection';
+import { usePublicCropVarietyCounts } from '../hooks/usePublicCropVarietyCounts';
+import { getPublicCropImportAction, PUBLIC_CROP_IMPORT_LABELS } from '../publicCropImportActions';
+import { PublicCropLinkStatus, PublicCropVarietySummary } from './PublicCropImportMetadata';
 import {
   EMPTY_PUBLIC_CROP_FILTERS,
   countActivePublicCropFilters,
@@ -304,6 +307,21 @@ export function PublicCropLibraryDialog({
     () => filteredCrops.find((entry) => entry.id === selectedId) ?? null,
     [filteredCrops, selectedId],
   );
+  const isGeneralCrop = Boolean(selectedCrop && !selectedCrop.variety?.trim());
+  const { counts: varietyCounts, retry: retryVarietyCounts } = usePublicCropVarietyCounts(open ? selectedCrop : null, activeProjectId);
+  const varietySummaryRef = useRef<HTMLDivElement>(null);
+  const primaryImport = getPublicCropImportAction(selectedCrop, onImportVarieties ? varietyCounts?.unlinked : 0);
+  const hasSeparateUpdate = primaryImport === 'varieties' && !selectedCrop?.project_import_status?.is_up_to_date;
+  const compactUpdateActions = isMobile && hasSeparateUpdate;
+  const isCheckingVarieties = primaryImport === 'culture' && varietyCounts === undefined;
+  const importPrimary = () => {
+    if (!selectedCrop) return;
+    if (onImportVarieties && (primaryImport === 'varieties' || (primaryImport === 'culture' && varietyCounts?.total !== 0))) {
+      onImportVarieties(selectedCrop);
+    } else {
+      onImport(selectedCrop);
+    }
+  };
   const selectedParent = useMemo(() => findSpeciesCrop(selectedCrop, crops), [selectedCrop, crops]);
   const isPerennial = (selectedCrop?.life_cycle || selectedParent?.life_cycle) === 'perennial';
   const annualWindow = selectedCrop?.annual_harvest_window || selectedParent?.annual_harvest_window;
@@ -476,9 +494,12 @@ export function PublicCropLibraryDialog({
             <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: useMobileFilterLayout ? 1.5 : 2, minHeight: useMobileFilterLayout ? '100%' : 420, maxHeight: useMobileFilterLayout ? 'none' : 420, overflowY: 'auto', scrollbarGutter: 'stable' }}>
             {selectedCrop ? (
               <>
-                <Typography variant="h6" sx={{ lineHeight: 1.25 }}>
-                  {getPublicCropTitle(selectedCrop, language, t('library.translation.missingName'))}
-                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                  <Typography variant="h6" sx={{ lineHeight: 1.25, minWidth: 0, overflowWrap: 'anywhere' }}>
+                    {getPublicCropTitle(selectedCrop, language, t('library.translation.missingName'))}
+                  </Typography>
+                  {selectedCrop.project_import_status ? <PublicCropLinkStatus /> : null}
+                </Box>
                 {selectedCrop.variety ? (
                   <Typography color="text.secondary" sx={{ mb: 0.75, lineHeight: 1.35 }}>{selectedCrop.variety}</Typography>
                 ) : null}
@@ -517,10 +538,17 @@ export function PublicCropLibraryDialog({
                     </Typography>
                   ) : null}
                 </Box>
-                {!selectedCrop.variety?.trim() && selectedCrop.crop_species && onImportVarieties
-                  && crops.some(entry => entry.crop_species === selectedCrop.crop_species && entry.variety?.trim()) ? (
+                {isGeneralCrop ? (
                   <DetailSection title={t('hierarchy.varietiesTitle')} outlined>
-                    <Button disabled={importingId !== null} onClick={() => onImportVarieties(selectedCrop)}>{t('library.varietyImport.action')}</Button>
+                    <Box ref={varietySummaryRef} tabIndex={-1}>
+                      <PublicCropVarietySummary counts={varietyCounts} />
+                    </Box>
+                    {varietyCounts === null ? <Button size="small" onClick={() => {
+                      varietySummaryRef.current?.focus({ preventScroll: true });
+                      retryVarietyCounts();
+                    }}>
+                      {t('common:runtime.retryAction')}
+                    </Button> : null}
                   </DetailSection>
                 ) : null}
                 <DetailSection title={t('library.page.sections.notes')} outlined showHeaderDivider>
@@ -545,29 +573,36 @@ export function PublicCropLibraryDialog({
           ) : null}
         </Box>
       </DialogContent>
-      <DialogActions sx={{ px: isMobile ? 1.25 : useMobileFilterLayout ? 1.5 : 3, py: isMobile ? 1 : 1.5, flexShrink: 0, bgcolor: 'background.paper', gap: 1, flexWrap: 'wrap' }}>
-        <Button component={RouterLink} to={FULL_LIBRARY_PATH} onClick={openFullLibrary} sx={{ mr: 'auto' }}>
+      <DialogActions disableSpacing={compactUpdateActions} sx={[
+        { px: isMobile ? 1.25 : useMobileFilterLayout ? 1.5 : 3, py: isMobile ? 1 : 1.5, flexShrink: 0, bgcolor: 'background.paper', gap: 1, flexWrap: 'wrap' },
+        compactUpdateActions && { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'stretch' },
+      ]}>
+        <Button component={RouterLink} to={FULL_LIBRARY_PATH} onClick={openFullLibrary}
+          sx={compactUpdateActions ? { justifySelf: 'start', minWidth: 0 } : { mr: 'auto' }}>
           {t('library.openFullPage')}
         </Button>
-        <Button onClick={closeDialog}>{t('form.cancel')}</Button>
-        <DisabledActionTooltip
+        <Button onClick={closeDialog} sx={compactUpdateActions ? { justifySelf: 'end' } : undefined}>{t('form.cancel')}</Button>
+        {hasSeparateUpdate && selectedCrop ? <Button
+          disabled={importingId !== null}
+          onClick={() => onImport(selectedCrop)}
+        >
+          {importingId === selectedCrop.id ? t('library.importing') : t(PUBLIC_CROP_IMPORT_LABELS.update)}
+        </Button> : null}
+        {primaryImport || !selectedCrop ? <DisabledActionTooltip
           title={!selectedCrop
             ? t('disabledReasons.selectEntry')
-            : importingId !== null
-              ? t('common:disabledReasons.busy')
-              : selectedCrop.project_import_status?.is_up_to_date
-                ? t('library.importUpToDateTooltip') : ''}
+            : importingId !== null || isCheckingVarieties ? t('common:disabledReasons.busy') : ''}
         >
           <Button
             variant="contained"
-            onClick={() => selectedCrop && onImport(selectedCrop)}
-            disabled={!selectedCrop || importingId !== null || Boolean(selectedCrop.project_import_status?.is_up_to_date)}
+            fullWidth={compactUpdateActions}
+            onClick={importPrimary}
+            disabled={!selectedCrop || importingId !== null || isCheckingVarieties}
           >
-            {importingId === selectedCrop?.id ? t('library.importing')
-              : selectedCrop?.project_import_status?.is_up_to_date ? t('library.linkExisting.alreadyLinked')
-                : selectedCrop?.project_import_status ? t('library.importUpdateButton') : t('library.importButton')}
+            {importingId === selectedCrop?.id && !hasSeparateUpdate ? t('library.importing')
+              : t(primaryImport ? PUBLIC_CROP_IMPORT_LABELS[primaryImport] : 'library.importButton')}
           </Button>
-        </DisabledActionTooltip>
+        </DisabledActionTooltip> : null}
       </DialogActions>
     </Dialog>
     {batch.preview && onBatchComplete && <PublicCropBatchImportDialog open={open && batch.preview.open}

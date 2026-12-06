@@ -19,6 +19,7 @@ function buildOptions(
     handleImport: vi.fn(),
     openEditDialog: vi.fn(),
     selectedCrop: CROP as PublicCrop | null,
+    importAction: 'variety' as const,
     importing: false,
     ...overrides,
   };
@@ -137,6 +138,7 @@ describe('createPublicCropLibraryCommandSpecs', () => {
     ])('labels an outdated linked crop as an update in %s', (language, label) => {
       const command = commandById({
         t: i18n.getFixedT(language) as TFunction,
+        importAction: 'update',
         selectedCrop: { ...CROP, project_import_status: {
           crop_id: 42, is_up_to_date: false, is_modified_from_source: false,
         } },
@@ -147,11 +149,19 @@ describe('createPublicCropLibraryCommandSpecs', () => {
     });
 
     it('keeps an up-to-date linked crop unavailable with its linked label', () => {
-      const command = commandById({ selectedCrop: { ...CROP, project_import_status: {
+      const command = commandById({ importAction: null, selectedCrop: { ...CROP, project_import_status: {
         crop_id: 42, is_up_to_date: true, is_modified_from_source: false,
       } } }, 'publicCropLibrary.import');
       expect(command?.label).toBe('Bereits verknüpft');
       expect(command?.isEnabled?.()).toBe(false);
+    });
+
+    it('uses the same variety action as the header for a linked parent with unlinked varieties', () => {
+      const command = commandById({ importAction: 'varieties', selectedCrop: { ...CROP, project_import_status: {
+        crop_id: 42, is_up_to_date: true, is_modified_from_source: false,
+      } } }, 'publicCropLibrary.import');
+      expect(command?.label).toBe('Sorten importieren');
+      expect(command?.isEnabled?.()).toBe(true);
     });
 
     it('triggers the import', () => {

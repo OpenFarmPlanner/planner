@@ -1230,7 +1230,6 @@
     "importProjectChanged": "Het actieve project is gewijzigd. Start de import opnieuw in het bedoelde project.",
     "importMatchChanged": "Overeenkomende gewassen in dit project zijn gewijzigd. Importeer opnieuw om het doel en de waarden te beoordelen.",
     "importUpdateButton": "In project bijwerken",
-    "importUpToDateTooltip": "Al actueel, geen wijzigingen beschikbaar",
     "importing": "Importeren…",
     "importSuccess": "‘{{name}}’ is in dit project geïmporteerd.",
     "importError": "Het openbare gewas kon niet worden geïmporteerd.",
@@ -1923,6 +1922,10 @@
       }
     },
     "varietyImport": {
+      "availableCount_one": "{{count}} ras beschikbaar",
+      "availableCount_other": "{{count}} rassen beschikbaar",
+      "unlinkedCount_one": "{{count}} nog niet gekoppeld",
+      "unlinkedCount_other": "{{count}} nog niet gekoppeld",
       "action": "Rassen importeren",
       "title": "Rassen kiezen",
       "parentIncluded": "Het algemene gewas wordt ook geïmporteerd.",
