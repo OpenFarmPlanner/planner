@@ -1060,7 +1060,7 @@ test.describe('selected library varieties', () => {
         published.push(await publishVariety(page, species, `${name} ${scenario}`));
       }
       await apiRequest(page, 'POST', '/auth/logout/', {});
-      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
       try {
         await page.setViewportSize({ width, height: width === 375 ? 800 : 900 });
         await page.goto(surface === 'page' ? `/app/crop-library?cropId=${parent.id}` : '/app/crops?library=true');
@@ -1108,6 +1108,20 @@ test.describe('selected library varieties', () => {
         expect(first).toHaveLength(3);
         const general = first.find(row => row.source_public_crop === parent.id)!;
         expect(first.filter(row => row.source_public_crop !== parent.id).map(row => row.source_public_crop).sort()).toEqual(published.slice(0, 2).map(row => row.publicCropId).sort());
+        if (surface === 'dialog') {
+          await apiRequest(page, 'PATCH', `/public-crops/${parent.id}/`, {
+            base_version: parent.version, notes: 'New library note available to update separately',
+          });
+          await page.goto('/app/crops?library=true');
+          await search.fill(parent.name);
+          await browser.getByRole('option', { name: parent.name, exact: true }).click();
+          await expect(browser.getByText('3 Sorten verfügbar · 1 noch nicht verknüpft')).toBeVisible();
+          const update = browser.getByRole('button', { name: 'Im Projekt aktualisieren', exact: true });
+          const importVarieties = browser.getByRole('button', { name: 'Sorten importieren', exact: true });
+          await expect(update).toBeEnabled();
+          await expect(importVarieties).toBeEnabled();
+          expect((await update.boundingBox())!.y).toBeCloseTo((await importVarieties.boundingBox())!.y, 0);
+        }
         // The last missing variety already exists privately and must keep its ID and plan.
         const local = await apiRequest<LinkedCrop>(page, 'POST', '/crops/', { name: parent.name, crop_species: species.id,
           variety: published[2].crop.variety, notes: 'Private selected variety note', growth_duration_days: 105 });

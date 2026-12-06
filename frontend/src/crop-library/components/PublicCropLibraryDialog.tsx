@@ -311,6 +311,7 @@ export function PublicCropLibraryDialog({
   const varietyCounts = usePublicCropVarietyCounts(open ? selectedCrop : null, activeProjectId);
   const primaryImport = getPublicCropImportAction(selectedCrop, onImportVarieties ? varietyCounts?.unlinked : 0);
   const hasSeparateUpdate = primaryImport === 'varieties' && !selectedCrop?.project_import_status?.is_up_to_date;
+  const compactUpdateActions = isMobile && hasSeparateUpdate;
   const isCheckingVarieties = primaryImport === 'culture' && varietyCounts === undefined;
   const importPrimary = () => {
     if (!selectedCrop) return;
@@ -563,11 +564,15 @@ export function PublicCropLibraryDialog({
           ) : null}
         </Box>
       </DialogContent>
-      <DialogActions sx={{ px: isMobile ? 1.25 : useMobileFilterLayout ? 1.5 : 3, py: isMobile ? 1 : 1.5, flexShrink: 0, bgcolor: 'background.paper', gap: 1, flexWrap: 'wrap' }}>
-        <Button component={RouterLink} to={FULL_LIBRARY_PATH} onClick={openFullLibrary} sx={{ mr: 'auto' }}>
+      <DialogActions disableSpacing={compactUpdateActions} sx={[
+        { px: isMobile ? 1.25 : useMobileFilterLayout ? 1.5 : 3, py: isMobile ? 1 : 1.5, flexShrink: 0, bgcolor: 'background.paper', gap: 1, flexWrap: 'wrap' },
+        compactUpdateActions && { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'stretch' },
+      ]}>
+        <Button component={RouterLink} to={FULL_LIBRARY_PATH} onClick={openFullLibrary}
+          sx={compactUpdateActions ? { justifySelf: 'start', minWidth: 0 } : { mr: 'auto' }}>
           {t('library.openFullPage')}
         </Button>
-        <Button onClick={closeDialog}>{t('form.cancel')}</Button>
+        <Button onClick={closeDialog} sx={compactUpdateActions ? { justifySelf: 'end' } : undefined}>{t('form.cancel')}</Button>
         {hasSeparateUpdate && selectedCrop ? <Button
           disabled={importingId !== null}
           onClick={() => onImport(selectedCrop)}
@@ -581,6 +586,7 @@ export function PublicCropLibraryDialog({
         >
           <Button
             variant="contained"
+            fullWidth={compactUpdateActions}
             onClick={importPrimary}
             disabled={!selectedCrop || importingId !== null || isCheckingVarieties}
           >
