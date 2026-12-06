@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject, waitForPageStable } from './utils';
+import { apiRequest, expectNoHorizontalElementOverflow, loginWithDeterministicProject, waitForPageStable } from './utils';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
 import frSuppliers from '../src/i18n/locales/fr/suppliers.json' with { type: 'json' };
@@ -619,7 +619,11 @@ test('supplier editor identifies an invalid product link and saves the corrected
   expect(saved.supplier_data[0].supplier_product_url).toBe(validLink);
 });
 
-test('supplier editor retains failed drafts and explicitly clears all supplier rows', async ({ page, request }, testInfo) => {
+// The production service worker's NetworkOnly request bypasses page.route.
+const mockedSupplierTest = test.extend({ serviceWorkers: 'block' });
+
+mockedSupplierTest('phone supplier editor protects a saving draft, retains errors and can clear all offers', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await loginWithDeterministicProject(page, request, `supplier-independent-${testInfo.workerIndex}`, { loginAsAdmin: true });
   const supplier = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Draft supplier' });
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
@@ -630,22 +634,38 @@ test('supplier editor retains failed drafts and explicitly clears all supplier r
   await selectSupplierOfferAction(page, 'Draft supplier', 'Lieferantendaten bearbeiten: Draft supplier');
   const dialog = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
   const product = dialog.getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' });
+  const cancel = dialog.getByRole('button', { name: 'Abbrechen', exact: true });
+  const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
   await product.fill('Retained draft');
-  await page.route(`**/api/crops/${crop.id}/`, (route) => route.fulfill({ status: 500, body: 'Unavailable' }), { times: 1 });
-  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  let releaseSave!: () => void;
+  const saveResponseGate = new Promise<void>(resolve => { releaseSave = resolve; });
+  await page.route(`**/api/crops/${crop.id}/`, async route => {
+    await saveResponseGate;
+    await route.fulfill({ status: 500, body: 'Unavailable' });
+  }, { times: 1 });
+  try {
+    await save.click();
+    await expect(cancel).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await page.goBack();
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Änderungen verwerfen?' })).toHaveCount(0);
+  } finally {
+    releaseSave();
+  }
   await expect(dialog.getByRole('alert')).toBeVisible();
   await expect(product).toHaveValue('Retained draft');
+  await expectNoHorizontalElementOverflow(dialog);
+  await expect(cancel).toBeInViewport({ ratio: 1 });
+  await expect(save).toBeInViewport({ ratio: 1 });
   await dialog.getByRole('button', { name: 'Lieferantendaten entfernen: Draft supplier', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await save.click();
   await expect(dialog).not.toBeVisible();
   const saved = await apiRequest<{ name: string; notes: string; supplier_data: unknown[] }>(page, 'GET', `/crops/${crop.id}/`);
   expect(saved).toMatchObject({ name: 'Keep identity', notes: 'Keep notes', supplier_data: [] });
 });
 
-// The production service worker's NetworkOnly request bypasses page.route.
-const mockedSupplierTest = test.extend({ serviceWorkers: 'block' });
-
-mockedSupplierTest('phone supplier editor confirms Close and Back from Cultures and returns focus', async ({ page, request }, testInfo) => {
+mockedSupplierTest('phone supplier editor confirms Cancel, Escape and Back from Cultures and returns focus', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await loginWithDeterministicProject(page, request, `supplier-editor-close-${testInfo.workerIndex}`);
   const supplier = await apiRequest<{ id: number; name: string }>(page, 'POST', '/suppliers/', { name: 'Mobile test supplier' });
@@ -658,26 +678,43 @@ mockedSupplierTest('phone supplier editor confirms Close and Back from Cultures 
   const opener = page.getByRole('listitem').filter({ has: page.getByText(supplier.name, { exact: true }) }).getByRole('button');
   const edit = () => selectSupplierOfferAction(page, supplier.name, `Lieferantendaten bearbeiten: ${supplier.name}`);
   const editor = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
-  const close = editor.getByRole('button', { name: 'Schließen', exact: true });
+  const cancel = editor.getByRole('button', { name: 'Abbrechen', exact: true });
+  const save = editor.getByRole('button', { name: 'Speichern', exact: true });
   const product = editor.getByRole('textbox', { name: 'Artikelbezeichnung beim Lieferanten' });
   const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
 
   await edit();
-  await close.click();
+  await expect(editor.getByRole('button', { name: 'Schließen', exact: true })).toHaveCount(0);
+  await expectNoHorizontalElementOverflow(editor);
+  expect((await inputBox(cancel)).y).toBeCloseTo((await inputBox(save)).y, 0);
+  await cancel.click();
   await expect(editor).toBeHidden();
   await expect(opener).toBeFocused();
   await edit();
-  await expect(close).toBeVisible();
+  await expect(cancel).toBeVisible();
   await page.goBack();
   await expect(editor).toBeHidden();
   await expect(opener).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`/app/crops\\?cropId=${crop.id}$`));
 
   await edit();
+  await product.press('Escape');
+  await expect(editor).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  await edit();
   await product.fill('Discard this');
-  await close.click();
+  const editorBounds = await editor.boundingBox();
+  await cancel.click();
   await expect(discard).toBeVisible();
   await discard.getByRole('button', { name: 'Weiter bearbeiten', exact: true }).click();
+  await expect(product).toHaveValue('Discard this');
+  await expectNoHorizontalElementOverflow(editor);
+  expect(await editor.boundingBox()).toEqual(editorBounds);
+  await product.press('Escape');
+  await expect(discard).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(discard).toBeHidden();
   await expect(product).toHaveValue('Discard this');
   await page.goBack();
   await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
@@ -690,7 +727,7 @@ mockedSupplierTest('phone supplier editor confirms Close and Back from Cultures 
   await page.goBack();
   await discard.getByRole('button', { name: 'Weiter bearbeiten', exact: true }).click();
   await expect(product).toHaveValue('Saved article');
-  await editor.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await save.click();
   await expect(editor).toBeHidden();
   await expect(opener).toBeFocused();
   await expect(page.getByText('Saved article', { exact: true })).toBeVisible();
@@ -736,6 +773,59 @@ mockedSupplierTest('phone supplier editor confirms Close and Back from Cultures 
   await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
   await expect(editor).toBeHidden();
   await expect(opener).toBeFocused();
+});
+
+test('phone supplier editor fits enlarged French text while a long offer scrolls', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await loginWithDeterministicProject(page, request, `supplier-mobile-large-text-${testInfo.workerIndex}`, { loginAsAdmin: true });
+  const supplier = await apiRequest<{ id: number }>(page, 'POST', '/suppliers/', { name: 'Ferme des maraîchers de la grande vallée' });
+  const crop = await apiRequest<{ id: number; supplier_data: { id: number }[] }>(page, 'POST', '/crops/', {
+    name: 'Haricot grimpant de la grande vallée',
+    supplier_data_input: [{
+      supplier_id: supplier.id,
+      packaging_sizes: Array.from({ length: 10 }, (_, index) => ({ size_value: (index + 1) * 25, size_unit: 'g' })),
+    }],
+  });
+  await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
+  await page.goto(`/app/crops?cropId=${crop.id}&offer=${crop.supplier_data[0].id}`);
+  const editor = page.getByRole('dialog', { name: fr.form.supplierDataSectionTitle });
+  await expect(editor).toBeVisible();
+  await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; });
+  const title = editor.getByRole('heading', { name: fr.form.supplierDataSectionTitle });
+  const cancel = editor.getByRole('button', { name: fr.form.cancel, exact: true });
+  const save = editor.getByRole('button', { name: fr.form.save, exact: true });
+  const draftStatus = editor.getByText(fr.messages.unsavedChanges, { exact: true });
+  const content = editor.locator('.MuiDialogContent-root');
+  const product = editor.getByRole('textbox', { name: fr.form.supplierProductNameLabel });
+  await product.fill('Brouillon à conserver');
+  for (const viewport of [{ width: 320, height: 720 }, { width: 375, height: 800 }, { width: 800, height: 375 }]) {
+    await page.setViewportSize(viewport);
+    await content.evaluate(element => { element.scrollTop = 0; });
+    const footerPosition = await cancel.boundingBox();
+    await content.evaluate(element => { element.scrollTop = element.scrollHeight; });
+    expect(await content.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    expect(await cancel.boundingBox()).toEqual(footerPosition);
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(draftStatus).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalElementOverflow(title);
+    await expectNoHorizontalElementOverflow(content);
+    await expectNoHorizontalElementOverflow(editor);
+
+    await cancel.click();
+    const discard = page.getByRole('dialog', { name: fr.form.discardChangesTitle });
+    const continueEditing = discard.getByRole('button', { name: fr.form.discardCancel });
+    const discardChanges = discard.getByRole('button', { name: fr.form.discardConfirm });
+    await expect(continueEditing).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalElementOverflow(discardChanges);
+    await expectNoHorizontalElementOverflow(discard);
+    await continueEditing.click();
+    await expect(discard).toBeHidden();
+    await expect(product).toHaveValue('Brouillon à conserver');
+    expect(await cancel.boundingBox()).toEqual(footerPosition);
+    await expectNoHorizontalElementOverflow(editor);
+  }
 });
 
 test('supplier section adds, edits and deletes one offer without changing other crop data', async ({ page, request }, testInfo) => {
