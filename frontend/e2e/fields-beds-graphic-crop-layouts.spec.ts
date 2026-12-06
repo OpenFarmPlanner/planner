@@ -2057,3 +2057,219 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
   await page.mouse.click(wholePlanMarker.x, wholePlanMarker.y);
   await expect(page).toHaveURL(new RegExp(`/app/planting-plans/${separated.id}$`));
 });
+
+/** A point of the drawing on no shape and under no overlay control: a press there is on the empty canvas. */
+const emptyCanvasPoint = async (page: Page) => {
+  const point = await page.evaluate(() => {
+    const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+      .find(item => item.container().isConnected)!;
+    const box = stage.container().getBoundingClientRect();
+    for (let y = 0.2; y < 0.85; y += 0.05) {
+      for (let x = 0.1; x < 0.9; x += 0.05) {
+        const local = { x: box.width * x, y: box.height * y };
+        const element = document.elementFromPoint(box.x + local.x, box.y + local.y);
+        if (!stage.getIntersection(local) && element?.tagName === 'CANVAS') return { x: box.x + local.x, y: box.y + local.y };
+      }
+    }
+    return null;
+  });
+  expect(point, 'an empty spot of the drawing').not.toBeNull();
+  return point!;
+};
+
+/** A point where a press reaches the shape itself, beside anything drawn over its centre. */
+const exposedPoint = async (page: Page, testId: string) => {
+  const point = await page.evaluate(id => {
+    const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+      .find(item => item.container().isConnected)!;
+    const shape = stage.findOne((node: import('konva').default.Node) => node.getAttr('data-testid') === id);
+    if (!shape) return null;
+    const box = stage.container().getBoundingClientRect();
+    const rect = shape.getClientRect();
+    for (let y = 0.1; y < 1; y += 0.1) {
+      for (let x = 0.1; x < 1; x += 0.1) {
+        const local = { x: rect.x + rect.width * x, y: rect.y + rect.height * y };
+        const element = document.elementFromPoint(box.x + local.x, box.y + local.y);
+        if (stage.getIntersection(local) === shape && element?.tagName === 'CANVAS') return { x: box.x + local.x, y: box.y + local.y };
+      }
+    }
+    return null;
+  }, testId);
+  expect(point, `an exposed point of ${testId}`).not.toBeNull();
+  return point!;
+};
+
+/** The planting layouts the canvas outlines as selected. */
+const selectedLayouts = (page: Page) => page.evaluate(() => {
+  const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+    .find(item => item.container().isConnected)!;
+  return stage.find((node: import('konva').default.Node) => /^graphical-layout-selection-\d+$/.test(String(node.getAttr('data-testid') ?? '')))
+    .map(node => Number(String(node.getAttr('data-testid')).split('-').at(-1))).sort((a, b) => a - b);
+});
+
+test('keeps the selected layout through zoom and fit until it is deselected on purpose (#2300)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plans, region, toolbar } = await openPlacedLayoutGroup(page, request, 'graphic-selection-camera');
+  const writes: string[] = [];
+  page.on('request', item => {
+    if (item.method() !== 'GET' && item.url().includes('/api/')) writes.push(item.url());
+  });
+  const layout = plans[1].id;
+  const point = await canvasInteractionPoint(page, region(layout));
+  await page.mouse.click(point.x, point.y);
+  await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
+  const details = page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true });
+  await expect(details).toBeVisible();
+  const keepsSelection = async () => {
+    await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
+    await expect(details).toBeVisible();
+  };
+  const overview = await graphicZoom(page);
+
+  // The wheel zooms across the footprint, row and plant-point detail levels, also with the layout off-screen.
+  const empty = await emptyCanvasPoint(page);
+  await page.mouse.move(empty.x, empty.y);
+  for (let step = 0; step < 6; step++) await page.mouse.wheel(0, -120);
+  await expect.poll(() => graphicZoom(page)).toBeGreaterThan(overview * 1.5);
+  await keepsSelection();
+  for (let step = 0; step < 3; step++) await page.mouse.wheel(0, 120);
+  await keepsSelection();
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await activateCanvasTool(page, 'Herauszoomen');
+  await keepsSelection();
+  await page.keyboard.press('+');
+  await page.keyboard.press('-');
+  await keepsSelection();
+
+  // Middle-button and Space + drag pans (#2115) move the camera, not the selection.
+  const cameraPosition = () => page.evaluate(() => {
+    const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+      .find(item => item.container().isConnected)!;
+    return { x: stage.x(), y: stage.y() };
+  });
+  const pan = async (button: 'middle' | 'left') => {
+    const from = await emptyCanvasPoint(page);
+    const start = await cameraPosition();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down({ button });
+    await page.mouse.move(from.x - 30, from.y - 20, { steps: 4 });
+    await page.mouse.up({ button });
+    await expect.poll(async () => {
+      const current = await cameraPosition();
+      return Math.hypot(current.x - start.x, current.y - start.y);
+    }).toBeGreaterThan(10);
+  };
+  await pan('middle');
+  await keepsSelection();
+  await page.keyboard.down('Space');
+  await pan('left');
+  await page.keyboard.up('Space');
+  await keepsSelection();
+
+  // A plain mouse drag over free canvas draws a selection box (#1779) instead of panning.
+  const before = await graphicZoom(page);
+  await activateCanvasTool(page, 'Alles einpassen');
+  await expect.poll(() => graphicZoom(page)).not.toBe(before);
+  await keepsSelection();
+  expect(writes).toEqual([]);
+
+  // Only an intentional action ends the selection: Escape, then a click on the empty canvas.
+  await page.keyboard.press('Escape');
+  await expect.poll(() => selectedLayouts(page)).toEqual([]);
+  await page.mouse.click(point.x, point.y);
+  await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
+  const free = await emptyCanvasPoint(page);
+  await page.mouse.click(free.x, free.y);
+  await expect.poll(() => selectedLayouts(page)).toEqual([]);
+
+  // A multi-selection keeps its members through the same camera moves.
+  for (const plan of plans) {
+    const member = await canvasInteractionPoint(page, region(plan.id));
+    await page.keyboard.down('Shift');
+    await page.mouse.click(member.x, member.y);
+    await page.keyboard.up('Shift');
+  }
+  await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
+  const members = plans.map(plan => plan.id).sort((a, b) => a - b);
+  await expect.poll(() => selectedLayouts(page)).toEqual(members);
+  await page.mouse.move(free.x, free.y);
+  await page.mouse.wheel(0, -240);
+  await activateCanvasTool(page, 'Herauszoomen');
+  await page.keyboard.press('+');
+  await activateCanvasTool(page, 'Alles einpassen');
+  await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
+  await expect.poll(() => selectedLayouts(page)).toEqual(members);
+  expect(writes).toEqual([]);
+});
+
+test('keeps the selected bed in Edit areas through zoom and fit (#2300)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { field } = await openPlacedLayoutGroup(page, request, 'graphic-selection-camera-edit');
+  await toggleGraphicEdit(page, true);
+  const beds = await apiRequest<{ results: { id: number; name: string; field: number }[] }>(page, 'GET', '/beds/');
+  const bed = beds.results.find(item => item.field === field.id && item.name === 'Anderes Beet')!;
+  await expect.poll(() => page.evaluate(id => Boolean((window as unknown as { Konva: { stages: import('konva').default.Stage[] } })
+    .Konva.stages.find(item => item.container().isConnected)?.findOne((node: import('konva').default.Node) => node.getAttr('data-testid') === id)),
+  `bed-rect-${bed.id}`)).toBe(true);
+  const point = await exposedPoint(page, `bed-rect-${bed.id}`);
+  await page.mouse.click(point.x, point.y);
+  // A selected area shows its dimensions on the canvas and in the inspector.
+  const marker = () => graphicSelectionMarker(page, 'graphical-dimension-preview');
+  const inspector = page.getByRole('region', { name: 'Abmessungen von „Anderes Beet“', exact: true });
+  await expect.poll(marker).not.toBeNull();
+  await expect(inspector).toBeVisible();
+  const empty = await emptyCanvasPoint(page);
+  await page.mouse.move(empty.x, empty.y);
+  await page.mouse.wheel(0, -360);
+  await page.mouse.wheel(0, 120);
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await page.keyboard.press('-');
+  await activateCanvasTool(page, 'Alles einpassen');
+  await expect.poll(marker).not.toBeNull();
+  await expect(inspector).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect.poll(marker).toBeNull();
+});
+
+test.describe('selection and the camera on a phone', () => {
+  test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
+
+  test('keeps a tapped layout through pinch and one-finger pan until another object is tapped (#2300)', async ({
+    browserName, page, request,
+  }) => {
+    test.skip(browserName !== 'chromium', 'The pinch uses Chromium CDP.');
+    const { plans, region, field } = await openPlacedLayoutGroup(page, request, 'graphic-selection-camera-touch');
+    const layout = plans[1].id;
+    const point = await canvasInteractionPoint(page, region(layout));
+    await page.touchscreen.tap(point.x, point.y);
+    const preview = page.getByTestId('graphical-object-preview');
+    await expect(preview).toContainText('Mustermöhre');
+    await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
+    const overview = await graphicZoom(page);
+    const center = await emptyCanvasPoint(page);
+    const fingers = (separation: number) => [{ id: 0, x: center.x - separation, y: center.y },
+      { id: 1, x: center.x + separation, y: center.y }];
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(20) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(35) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(50) });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => graphicZoom(page)).toBeGreaterThan(overview * 1.3);
+    await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
+    await expect(preview).toContainText('Mustermöhre');
+    const from = await emptyCanvasPoint(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    for (const dx of [10, 20, 30]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + dx, y: from.y }] });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await activateCanvasTool(page, 'Herauszoomen', 'touch');
+    await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
+    await expect(preview).toContainText('Mustermöhre');
+    // Tapping another object replaces the selection.
+    const parcel = await exposedPoint(page, `field-rect-${field.id}`);
+    await page.touchscreen.tap(parcel.x, parcel.y);
+    await expect.poll(() => selectedLayouts(page)).toEqual([]);
+    await expect(preview).toContainText('Musterparzelle');
+  });
+});

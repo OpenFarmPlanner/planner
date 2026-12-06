@@ -272,7 +272,8 @@ export function GraphicalObjectOverlays({
     if (!selection) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!(event.target instanceof Element) || preview.current?.contains(event.target)) return;
-      if (event.target.closest('[data-graphical-crop-time], [role="menu"], [role="dialog"], [data-graphical-sidebar]')) return;
+      // Zooming, fitting and disclosing the navigation tools are camera moves, not a click away (#2300).
+      if (event.target.closest('[data-graphical-crop-time], [role="menu"], [role="dialog"], [data-graphical-sidebar], [data-graphical-camera]')) return;
       keyboardPreview.current = null;
       if (!event.target.closest('.konvajs-content, [data-graphical-object-target]')) close();
     };

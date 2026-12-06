@@ -122,7 +122,10 @@ search and shortcut help show the same commands. Arrows pan the camera unless
 an eligible object selection owns them. Holding Space under the same focus
 guard turns a primary mouse drag into a pan (#2115); controls that use Space
 themselves keep it. Input and menu focus keeps its own keys, and Calendar
-retains its separate bindings.
+retains its separate bindings. Camera moves (wheel, pinch, pan, the zoom keys
+and buttons, fit) keep the current selection and close only a context menu
+anchored to the old view; Escape, a click on empty canvas or another object
+changes it (#2300).
 
 In **Edit areas**, clicking or tapping a location, parcel or bed gives Graphic
 focus. `Delete` starts the same checked removal as the area menu or selection
