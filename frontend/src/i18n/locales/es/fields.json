@@ -267,6 +267,7 @@
         "title_many": "{{count}} disposiciones de plantación seleccionadas",
         "title_other": "{{count}} disposiciones de plantación seleccionadas",
         "sameBed": "Selecciona disposiciones del mismo bancal.",
+        "destination": "Coloca la disposición de plantación completa dentro de un solo bancal medido.",
         "outside": "Mantén las disposiciones seleccionadas dentro de su bancal.",
         "changed": "Las disposiciones o el bancal cambiaron. Revisa las posiciones actuales e inténtalo de nuevo.",
         "overlap": "Otro cultivo ocupa parte del destino durante el mismo periodo."

@@ -65,6 +65,8 @@ class GraphicGroupOperationSerializer(serializers.Serializer):
             raise serializers.ValidationError({'plan': 'Name the plan of this operation.'})
         payload = OPERATION_SERIALIZERS[attrs['type']](data=attrs['data'])
         payload.is_valid(raise_exception=True)
+        if {'proposed_y_m', 'destination_bed'} & payload.validated_data.keys():
+            raise serializers.ValidationError('Place or transfer one layout at a time.')
         attrs['data'] = payload.validated_data
         return attrs
 

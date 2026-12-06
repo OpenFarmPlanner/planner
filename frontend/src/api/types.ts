@@ -1635,6 +1635,8 @@ export interface CropLayoutMoveInput {
   parcel?: number;
   site?: number;
   graphic_scene?: GraphicPlacementScene;
+  destination_bed?: number;
+  proposed_y_m?: number;
   members: { id: number; updated_at: string }[];
   dx_m: number;
   dy_m: number;

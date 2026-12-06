@@ -451,7 +451,9 @@ def calculate_bed_capacity(
     return capacities[bed.pk]
 
 
-def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRule) -> str | None:
+def crop_layout_capacity_issue(
+    plan: PlantingPlan, bed: Bed, rule: SuccessionRule, *, check_unplaced=False,
+) -> str | None:
     """Check exclusive space and measured area against the same succession calendar."""
     if not plan.planting_date:
         return None
@@ -476,7 +478,7 @@ def crop_layout_capacity_issue(plan: PlantingPlan, bed: Bed, rule: SuccessionRul
             has_placed_plan = True
             if plan.layout and layouts_intersect(plan.layout, existing.layout):
                 return 'layout_overlapping_footprint'
-    if not has_placed_plan:
+    if not has_placed_plan and not check_unplaced:
         return None
     capacity = calculate_bed_capacity(
         bed, start=start, end=end, harvest_start=harvest_start, exclude_plan_id=plan.pk, rule=rule,

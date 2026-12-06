@@ -593,11 +593,13 @@ checks the plan revision, parent geometry and every selected stem in one write.
 Changes to plant count, parent, or other plan details keep explicit Save and
 Cancel and use local draft history.
 
-A clean move of one placed crop layout saves on release through the checked
-allocation endpoint and keeps its dimensions and plant allocation. Resizing,
-unplacing and other allocation changes retain their existing preview and
-confirmation. Undo and redo recheck the plan and the destination footprint
-before saving either inverse.
+In Planning, drag a single crop layout to reposition it. On touch, select
+the layout first. A whole layout that fits in one other measured bed in the
+same location moves to that bed on release. The server checks its geometry,
+overlapping plantings and available area for the planting period. Dragging
+an automatic area strip establishes its first explicit position. Both moves
+keep the plan ID and allocation. Undo and redo recheck and restore the bed
+and geometry together. The layout editor also supports resizing and unplacing.
 
 In Planning, select visible crop layouts and saved individual plants across
 beds and parcels. Edit areas selects the physical areas. A marquee selects

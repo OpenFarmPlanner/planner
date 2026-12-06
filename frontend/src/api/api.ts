@@ -647,7 +647,7 @@ export const plantingPlanAPI = {
   saveGraphicPlacement: (data: import('./types').GraphicPlacementInput) =>
     http.post<import('./types').IndividualMoveResponse>('/planting-plans/graphic-placement/', { ...data, ...CONSOLIDATING_MOVE }),
   moveCropLayouts: (data: import('./types').CropLayoutMoveInput) => http.post<{
-    batch_id: number; members: { id: number; layout: import('./types').PlantLayout; updated_at: string }[];
+    batch_id: number; members: { id: number; bed: number | null; layout: import('./types').PlantLayout; updated_at: string }[];
   }>('/planting-plans/layout-move/', data),
   previewCropLayoutConversion: (id: number, expected_updated_at: string, graphic_scene?: import('./types').GraphicPlacementScene) =>
     http.post<{ plants: number; area_sqm: number | string; confirmation_token: string }>(

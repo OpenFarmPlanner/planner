@@ -253,6 +253,7 @@
         "title_one": "{{count}} planting layout selected",
         "title_other": "{{count}} planting layouts selected",
         "sameBed": "Select layouts from the same bed.",
+        "destination": "Drop the whole planting layout inside a single measured bed.",
         "outside": "Keep all selected layouts inside their bed.",
         "changed": "The layouts or their bed changed. Check the current positions and try again.",
         "overlap": "Another crop occupies part of the destination during the same period."

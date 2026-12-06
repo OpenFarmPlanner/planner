@@ -790,7 +790,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         return Response({
             'batch_id': batch.pk,
             'members': [
-                {'id': plan.pk, 'layout': plan.layout, 'updated_at': plan.updated_at}
+                {'id': plan.pk, 'bed': plan.bed_id, 'layout': plan.layout, 'updated_at': plan.updated_at}
                 for plan in plans
             ],
         })

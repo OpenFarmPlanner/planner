@@ -320,7 +320,7 @@ export function GraphicalCropLayouts({
   onDraft?: DraftLayoutGesture;
   onGesture?: LayoutGestureLifecycle;
   moveSelection?: MoveSelection<'layout'> | null;
-  moveEvents?: (planId: number, selected: boolean) => KonvaNodeEvents;
+  moveEvents?: (entry: CropLayoutEntry, selected: boolean) => KonvaNodeEvents;
   coarse?: boolean;
 }) {
   const theme = useTheme();
@@ -343,7 +343,8 @@ export function GraphicalCropLayouts({
   const renderOrder = movingItems.size || activeId !== undefined
     ? [...entries.filter(entry => !isHighlighted(entry.plan.id)), ...entries.filter(entry => isHighlighted(entry.plan.id))]
     : entries;
-  return <>{renderOrder.map(({ plan, phase, taskOnly, proposed }) => {
+  return <>{renderOrder.map(entry => {
+    const { plan, phase, taskOnly, proposed } = entry;
     if (!plan.layout) return null;
     const task = taskSummaries.get(plan.id);
     const urgency = taskLayer && task?.outstanding ? task.urgency : null;
@@ -377,7 +378,7 @@ export function GraphicalCropLayouts({
     // Crop names share the collision-aware annotation layer, including while editing.
     const showTaskLabel = (mode === 'tasks' || taskOnly) && taskLabel
       && region.width * scale >= 30 && region.height * scale >= 20;
-    const events = moveEvents?.(plan.id, Boolean(moving));
+    const events = moveEvents?.(entry, Boolean(moving));
     const draggable = Boolean(events?.onDragStart);
     const regionProps = {
       fill: taskColors?.fill ?? alpha(color, succession ? 0.08 : taskLayer ? 0.18 : 0.4),

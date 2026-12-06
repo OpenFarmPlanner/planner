@@ -8,6 +8,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
 from farm.models import Bed, BedLayout, Field, FieldLayout, Location
+from farm.services.growing_area_geometry import geometry_view_date, resolve_geometry
 
 WORLD_UNITS_PER_METER = 18
 METRIC_TOLERANCE = 0.0001
@@ -205,7 +206,23 @@ def _check_bed(bed, rect, layout, parcel):
     return Area(bed, rect, size is not None, across)
 
 
-def lock_graphic_scene(project, submitted):
+def _season_scene_areas(project, season, site, fields, beds, frames):
+    dated = resolve_geometry(project, geometry_view_date(season), loaded=[site, *fields, *beds])
+    if not dated.get('location', site.pk).assignable:
+        raise geometry_changed()
+    for kind, entities in [('location', [site]), ('field', fields), ('bed', beds)]:
+        for entity in entities:
+            version = dated.get(kind, entity.pk)
+            if version.version_id is not None:
+                entity.width_m, entity.length_m = version.width_m, version.length_m
+    # Inactive reference areas may still be drawn. An omitted active area makes
+    # the scene stale, since it could occupy the proposed destination.
+    fields = [f for f in fields if dated.get('field', f.pk).assignable or ('field', f.pk) in frames]
+    beds = [b for b in beds if dated.get('bed', b.pk).assignable or ('bed', b.pk) in frames]
+    return fields, beds
+
+
+def lock_graphic_scene(project, submitted, *, season=None):
     """Recheck site/parent membership, dimensions, and stored offsets under the layout locks.
 
     A footprint without a saved offset uses the current automatic layout seen
@@ -235,6 +252,8 @@ def lock_graphic_scene(project, submitted):
         (row['kind'], row['id']): Footprint(row['x'], row['y'], row['width'], row['height'])
         for row in frame_rows
     }
+    if season is not None:
+        fields, beds = _season_scene_areas(project, season, site, fields, beds, frames)
     required = {('field', field.pk) for field in fields} | {('bed', bed.pk) for bed in beds}
     if len(frames) != len(frame_rows) or frames.keys() != required:
         raise geometry_changed()

@@ -89,6 +89,108 @@ async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof logi
 
 const layoutMovePath = /\/planting-plans\/layout-move\/$/;
 
+async function openWholeLayoutTransfer(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], scenario: string, proposal = false) {
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Wechselgarten', width_m: 18, length_m: 12, snap_to_path_spacing: false,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: location.id, name: 'Südparzelle', width_m: 12, length_m: 9,
+  });
+  const createBed = (name: string) => apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    field: field.id, name, width_m: 2, length_m: 4,
+  });
+  const source = await createBed('Frühbeet');
+  const target = await createBed('Spätbeet');
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 }, field_layouts: [{ field: field.id, x: 18, y: 18 }],
+    bed_layouts: [{ bed: source.id, x: 15, y: 12 }, { bed: target.id, x: 90, y: 12 }],
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Karotte', cultivation_type: 'direct_sowing', growth_duration_days: 180,
+    row_spacing_m: 0.25, distance_within_row_m: 0.1,
+  });
+  const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, bed: source.id, crop: crop.id, planting_date: `${year}-04-20`, cultivation_type: 'direct_sowing',
+    ...(proposal ? { area_usage_sqm: 4 } : { layout: { kind: 'rows', x_m: 0.5, y_m: 1, width_m: 1, length_m: 2 } }),
+  });
+  const read = () => apiRequest<{ id: number; bed: number; layout: { kind: string; width_m: string; length_m: string };
+    plants_count: number; row_count: number }>(page, 'GET', `/planting-plans/${plan.id}/`);
+  const original = await read();
+  await page.clock.setFixedTime(new Date(year, 4, 15, 12));
+  await page.goto('/app/fields-beds');
+  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Wechselgarten', exact: true }).click();
+  await selectGraphicDisplay(page, 'Kulturen');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  return { plan, source, target, original, read };
+}
+
+test('drags a saved four-row layout straight to another bed and reverses the transfer', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plan, source, target, original, read } = await openWholeLayoutTransfer(page, request, 'graphic-whole-layout-transfer');
+  expect(original).toMatchObject({ plants_count: 80, row_count: 4 });
+  const from = await canvasInteractionPoint(page, `crop-layout-region-${plan.id}`);
+  const to = await canvasInteractionPoint(page, `bed-rect-${target.id}`);
+  await page.mouse.click(from.x, from.y);
+  await expect(page.getByTestId('graphical-object-preview')).toContainText('Karotte');
+  // The footprint follows the pointer across the gap. Cancelling leaves the plan in its source bed.
+  const shapeId = `crop-layout-region-${plan.id}`;
+  const [initialShape] = await shapes(page, shapeId);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 14 });
+  await expect.poll(async () => {
+    const [preview] = await shapes(page, shapeId);
+    return Math.hypot(preview.x - initialShape.x - (to.x - from.x), preview.y - initialShape.y - (to.y - from.y));
+  }).toBeLessThan(3);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect(await read()).toMatchObject({ bed: source.id, layout: original.layout });
+  const moved = page.waitForResponse(item => item.request().method() === 'POST' && layoutMovePath.test(item.url()));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 14 });
+  await page.mouse.up();
+  const response = await moved;
+  expect(response.status(), await response.text()).toBe(200);
+  expect(response.request().postDataJSON().destination_bed).toBe(target.id);
+  await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
+  const movedPlan = await read();
+  expect(movedPlan).toMatchObject({ id: plan.id, bed: target.id, row_count: 4, plants_count: 80,
+    layout: { kind: 'rows', width_m: original.layout.width_m, length_m: original.layout.length_m } });
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(read).toMatchObject({ bed: source.id, layout: original.layout, plants_count: 80 });
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(read).toMatchObject({ bed: target.id, layout: movedPlan.layout, plants_count: 80 });
+  await page.reload();
+  await expect.poll(read).toMatchObject({ id: plan.id, bed: target.id, layout: movedPlan.layout });
+});
+
+test('drags an automatic area directly into another bed and restores its unplaced state', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plan, source, target, original, read } = await openWholeLayoutTransfer(page, request, 'graphic-whole-layout-proposal', true);
+  expect(original.layout).toBeNull();
+  const from = await canvasInteractionPoint(page, `crop-layout-region-${plan.id}`);
+  const to = await canvasInteractionPoint(page, `bed-rect-${target.id}`);
+  const moved = page.waitForResponse(item => item.request().method() === 'POST' && layoutMovePath.test(item.url()));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 14 });
+  await page.mouse.up();
+  const response = await moved;
+  expect(response.status(), await response.text()).toBe(200);
+  expect(await read()).toMatchObject({ id: plan.id, bed: target.id, layout: { kind: 'area' }, plants_count: original.plants_count });
+  await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(read).toMatchObject({ id: plan.id, bed: source.id, layout: null, plants_count: original.plants_count });
+});
+
 test('moves layouts in separate beds by one checked gesture', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { plans, otherPlan, region, offset, toolbar } = await openPlacedLayoutGroup(page, request, 'graphic-layout-cross-bed');
@@ -369,6 +471,30 @@ test.describe('rectangle selection on hybrid hardware', () => {
 
 test.describe('grouped planting layouts on a phone', () => {
   test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
+
+  test('moves a selected whole layout between beds by touch', async ({ browserName, page, request }) => {
+    test.skip(browserName !== 'chromium', 'The touch drag uses Chromium CDP.');
+    const { plan, target, read } = await openWholeLayoutTransfer(page, request, 'graphic-whole-layout-touch');
+    await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
+    const id = `crop-layout-region-${plan.id}`;
+    const from = await canvasInteractionPoint(page, id);
+    await page.touchscreen.tap(from.x, from.y);
+    await expect(page.getByTestId('graphical-object-preview')).toContainText('Karotte');
+    const origin = await canvasInteractionPoint(page, id);
+    const destination = await canvasInteractionPoint(page, `bed-rect-${target.id}`);
+    const touch = await page.context().newCDPSession(page);
+    const moved = page.waitForResponse(item => item.request().method() === 'POST' && layoutMovePath.test(item.url()));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [origin] });
+    for (let step = 1; step <= 12; step++) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{
+        x: origin.x + (destination.x - origin.x) * step / 12, y: origin.y + (destination.y - origin.y) * step / 12,
+      }] });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const result = await moved;
+    expect(result.status(), await result.text()).toBe(200);
+    expect(await read()).toMatchObject({ id: plan.id, bed: target.id, plants_count: 80, row_count: 4 });
+  });
 
   for (const staggered of [false, true]) {
     test(staggered ? 'rejects a shared snap blocked during a different member’s occupancy'
