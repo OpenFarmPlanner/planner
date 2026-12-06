@@ -144,13 +144,13 @@ describe('crop export mapping', () => {
 
   it('buildSingleCropFilename uses crop name and variety, not supplier', () => {
     const date = new Date('2026-06-29T00:00:00Z');
-    expect(buildSingleCropFilename(crop, de, date)).toBe('kultur_tomate_roma_2026-06-29.json');
+    expect(buildSingleCropFilename(crop, de, 'Sonnenacker', date)).toBe('Sonnenacker_Kultur_tomate_roma_2026-06-29.json');
   });
 
   it('buildSingleCropFilename uses "unbekannt" for empty variety but never for the name itself', () => {
     const noVariety: Crop = { ...crop, variety: undefined };
     const date = new Date('2026-06-29T00:00:00Z');
-    expect(buildSingleCropFilename(noVariety, de, date)).toBe('kultur_tomate_unbekannt_2026-06-29.json');
+    expect(buildSingleCropFilename(noVariety, de, 'Sonnenacker', date)).toBe('Sonnenacker_Kultur_tomate_unbekannt_2026-06-29.json');
   });
 
   it('slugifyFilenamePart handles german umlauts and special chars', () => {

@@ -49,7 +49,7 @@ test('exports every matching planting plan across server pages and preserves the
     await route.continue({ url: url.href });
   });
   const ods = await submit(page);
-  expect(ods.suggestedFilename()).toBe('Anbauplane.ods');
+  expect(ods.suggestedFilename()).toMatch(/^Solawi_Sonnenacker_Anbauplane_\d{4}-\d{2}-\d{2}\.ods$/);
   // A finished export closes the dialog and hands focus back to its trigger.
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('button', { name: exportLabel, exact: true })).toBeFocused();
@@ -99,6 +99,7 @@ test('phone area menu exports matching descendants and hidden site conditions in
   await dialog.getByRole('radio', { name: crops.export.formatXlsx }).check();
   await page.screenshot({ path: info.outputPath('mobile-area-dialog.png') });
   const xlsx = await submit(page);
+  expect(xlsx.suggestedFilename()).toMatch(/^E2E_Project_area-table-exports_Anbauflachen_\d{4}-\d{2}-\d{2}\.xlsx$/);
   const sheet = await content(xlsx, 'xl/worksheets/sheet1.xml');
   for (const expected of ['Exportgarten', 'West', 'Rucola', 'Licht', 'Sonnig']) expect(sheet).toContain(expected);
   expect(sheet).not.toContain('Spinat');
@@ -122,11 +123,21 @@ test('the existing crop exporter offers the filtered list and keeps its crop-spe
   await dialog.getByRole('radio', { name: 'Aktuelle Ansicht (gefiltert)' }).check();
   // Crops writes its CSV choice as a ZIP of its tables (#2000).
   await dialog.getByRole('radio', { name: crops.export.formatCsvZip }).check();
-  const archive = unzipSync(await readFile((await (await submit(page)).path())!));
+  const download = await submit(page);
+  expect(download.suggestedFilename()).toMatch(/^E2E_Project_filtered-crop-export_Kulturen_\d{4}-\d{2}-\d{2}\.zip$/);
+  const archive = unzipSync(await readFile((await download.path())!));
   const csv = Object.values(archive).map(entry => strFromU8(entry)).join('\n');
   expect(csv).toContain('Mangold');
   expect(csv).toContain('Ruby');
   expect(csv).not.toContain('Kresse');
+
+  await page.getByRole('button', { name: navigation.cropActions.openImportExport, exact: true }).click();
+  await page.getByRole('menuitem', { name: navigation.commandPalette.allPageShortcuts.crops.exportAll }).click();
+  await dialog.getByRole('radio', { name: crops.export.scopeCurrent }).check();
+  await dialog.getByRole('radio', { name: crops.export.formatJson }).check();
+  const json = await submit(page);
+  expect(json.suggestedFilename()).toMatch(/^E2E_Project_filtered-crop-export_Kultur_mangold_unbekannt_\d{4}-\d{2}-\d{2}\.json$/);
+  expect(JSON.parse(await content(json))).toMatchObject({ type: 'crop', crop: { name: 'Mangold' } });
 });
 
 test('language change localizes the filename and columns, and project permissions apply at download', async ({ page, request }) => {
@@ -143,7 +154,7 @@ test('language change localizes the filename and columns, and project permission
   const dialog = page.getByRole('dialog', { name: 'Export table' });
   await dialog.getByRole('radio', { name: 'CSV (.csv)' }).check();
   const file = await submit(page, 'Export');
-  expect(file.suggestedFilename()).toBe('Suppliers.csv');
+  expect(file.suggestedFilename()).toMatch(/^E2E_Project_supplier-export-scope_Suppliers_\d{4}-\d{2}-\d{2}\.csv$/);
   expect(await content(file)).toContain('Allowed domains');
   expect(await content(file)).toContain('seeds.example');
   await page.getByRole('row', { name: /Table Export Seeds/ }).click({ button: 'right' });
@@ -180,6 +191,15 @@ test('language change localizes the filename and columns, and project permission
 test('all records in an empty second project keep the first project’s supplier private', async ({ page, request }) => {
   await loginWithDeterministicProject(page, request, 'other-export-project', { loginAsAdmin: true });
   await apiRequest(page, 'POST', '/suppliers/', { name: 'Only in first project' });
+  const firstName = 'E2E Project other-export-project';
+  const firstFilename = /^E2E_Project_other-export-project_Lieferanten_\d{4}-\d{2}-\d{2}\.csv$/;
+  await page.goto('/app/suppliers');
+  const firstDialog = await openExport(page);
+  await firstDialog.getByRole('radio', { name: crops.export.formatCsv }).check();
+  const first = await submit(page);
+  expect(first.suggestedFilename()).toMatch(firstFilename);
+  expect(await content(first)).toContain('Only in first project');
+
   const target = await apiRequest<{ id: number; slug: string }>(page, 'POST', '/projects/', { name: 'Empty export project' });
   try {
     await apiRequest(page, 'POST', '/projects-switch/', { project_id: target.id });
@@ -189,6 +209,21 @@ test('all records in an empty second project keep the first project’s supplier
     await dialog.getByRole('radio', { name: 'Alle Datensätze dieser Tabelle' }).check();
     await dialog.getByRole('button', { name: 'Exportieren', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('keine Datensätze');
+
+    await apiRequest(page, 'POST', '/suppliers/', { name: 'Only in second project' });
+    await dialog.getByRole('radio', { name: crops.export.formatCsv }).check();
+    const download = await submit(page);
+    expect(download.suggestedFilename()).toMatch(/^Empty_export_project_Lieferanten_\d{4}-\d{2}-\d{2}\.csv$/);
+    const csv = await content(download);
+    expect(csv).toContain('Only in second project');
+    expect(csv).not.toContain('Only in first project');
+
+    await apiRequest(page, 'PATCH', '/projects/' + target.id + '/', { name: firstName });
+    await page.reload();
+    await openExport(page);
+    const duplicate = await submit(page);
+    expect(duplicate.suggestedFilename()).toBe(first.suggestedFilename());
+    expect(await content(duplicate)).toBe(csv);
   } finally {
     await resetE2EScenario(request, target.slug);
   }

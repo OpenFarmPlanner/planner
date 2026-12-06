@@ -1,5 +1,6 @@
 import type { NotificationsController } from '../notifications/useNotifications';
 import type { Season } from '../api/types';
+import type { ProjectMembershipInfo } from '../auth/types';
 import type { ReactNode } from 'react';
 
 /**
@@ -35,6 +36,7 @@ export interface TopbarContextAction {
 }
 
 export interface RootLayoutOutletContext {
+  activeProject?: Pick<ProjectMembershipInfo, 'project_id' | 'project_name'> | null;
   setTopbarContextActions: (actions: TopbarContextAction[]) => void;
   setTopbarTitleActions: (actions: TopbarContextAction[]) => void;
   /** Extra labelled controls placed beside title actions, or together in a shared wrapped row. */

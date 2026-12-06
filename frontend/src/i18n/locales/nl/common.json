@@ -291,9 +291,10 @@
     "label": "Secties"
   },
   "downloadFilenames": {
+    "project": "Project",
     "cropTemplate": "gewassen_sjabloon",
-    "cropExport": "gewassen_export",
-    "crop": "gewas",
+    "cropExport": "Gewassen",
+    "crop": "Gewas",
     "unknown": "onbekend",
     "accountDataExport": "openfarmplanner-gegevensexport",
     "projectExport": "projectgegevens"

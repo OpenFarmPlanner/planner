@@ -2103,6 +2103,7 @@ function RootLayout() {
         {/* A page mounted before the active season is known would load planting
             plans without `X-Season-Id`, i.e. every season's, and keep them. */}
         {activeSeason.isResolvingActiveSeason && !isProjectIndependentRoute(location.pathname) ? null : <Outlet context={{
+          activeProject: activeMembership,
           setTopbarContextActions,
           setTopbarTitleActions,
           setTopbarWorkspaceControls,

@@ -3,7 +3,7 @@ import { HISTORY_FIELD_LABEL_KEYS } from '../crops/historyFieldLabels';
 import { assertActiveProject } from '../api/projectRequestScope';
 import type { TabularFormat } from '../export/tabularFormats';
 import { distinctHeadings, tabularSheetNames, type TabularCell, type TabularSheet } from '../export/tabularSheet';
-import { buildDownloadFilename } from '../utils/downloadFilename';
+import { buildProjectDownloadFilename } from '../utils/downloadFilename';
 import { domainFieldLabels, domainLabels, fieldLabels } from './projectExportLabels';
 import { projectValueLabels } from './projectExportValues';
 
@@ -27,6 +27,15 @@ export interface ProjectDataset {
 }
 
 type Translate = (key: string) => string;
+
+function datasetProjectName(dataset: ProjectDataset): string | undefined {
+  const project = dataset.domains.project;
+  if (!project) return undefined;
+  const idIndex = project.columns.findIndex(({ key }) => key === 'id');
+  const nameIndex = project.columns.findIndex(({ key }) => key === 'name');
+  const name = project.rows.find(row => String(row[idIndex]) === dataset.project_id)?.[nameIndex];
+  return typeof name === 'string' ? name : undefined;
+}
 
 function cell(value: unknown, column: Column, labels?: Readonly<Record<string, string>>): TabularCell {
   if (value == null) return null;
@@ -159,6 +168,8 @@ export async function downloadProjectSpreadsheet(projectId: number, format: Tabu
   const { downloadTabularFile } = await import('../export/tabularFile');
   assertActiveProject(projectId);
   const extension = format === 'csv' ? 'zip' : format;
-  const filename = buildDownloadFilename(t, 'projectExport', extension, [data.project_id, data.timestamp.slice(0, 10)]);
+  const filename = buildProjectDownloadFilename(t, t('common:downloadFilenames.projectExport'), extension, {
+    projectName: datasetProjectName(data), date: new Date(data.timestamp),
+  });
   downloadTabularFile(projectSheets(data, format, t), extension, filename);
 }

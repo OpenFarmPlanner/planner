@@ -362,6 +362,7 @@ function Crops() {
   } = useCropImportExport({
     exportViewRef,
     activeProjectId,
+    projectName: activeProjectMembership?.project_name,
     selectedCrop,
     refreshCropsAfterImport: (projectId) => loadCrops(undefined, projectId),
     showSnackbar,

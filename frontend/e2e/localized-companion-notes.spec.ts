@@ -283,7 +283,7 @@ for (const format of ['csv', 'xlsx', 'ods'] as const) {
       page.waitForEvent('download'), dialog.getByRole('button', { name: fr.export.submit, exact: true }).click(),
     ]);
     expect(download.suggestedFilename()).toMatch(
-      new RegExp(`^${frCommon.downloadFilenames.cropExport}_\\d{4}-\\d{2}-\\d{2}\\.${extension}$`),
+      new RegExp(`^E2E_Project_export-notes-${format}_${frCommon.downloadFilenames.cropExport}_\\d{4}-\\d{2}-\\d{2}\\.${extension}$`),
     );
     const path = testInfo.outputPath(`export.${extension}`);
     await download.saveAs(path);

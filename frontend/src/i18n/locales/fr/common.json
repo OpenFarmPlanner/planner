@@ -292,9 +292,10 @@
     "label": "Sections"
   },
   "downloadFilenames": {
+    "project": "Projet",
     "cropTemplate": "modèle_cultures",
-    "cropExport": "export_cultures",
-    "crop": "culture",
+    "cropExport": "Cultures",
+    "crop": "Culture",
     "unknown": "inconnu",
     "accountDataExport": "openfarmplanner-export-données",
     "projectExport": "donnees_projet"

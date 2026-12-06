@@ -1,3 +1,5 @@
+import { formatIsoDate } from './isoDate';
+
 /**
  * Names of files the app generates for download. The application-owned words
  * come from `common:downloadFilenames.*` in the active UI language at the
@@ -10,6 +12,7 @@ export type DownloadFilenameKey =
   | 'crop'
   | 'unknown'
   | 'projectExport'
+  | 'project'
   | 'accountDataExport';
 
 type FilenameT = (key: string) => string;
@@ -59,4 +62,35 @@ export function buildLocalizedDownloadFilename(title: string, extension: string,
   let stem = fullStem.slice(0, read).replace(/[. ]+$/g, '') || 'export';
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(stem)) stem = '_' + stem;
   return `${stem}.${extension}`;
+}
+
+interface ProjectFilenameOptions {
+  projectName: string | null | undefined;
+  parts?: readonly string[];
+  date?: Date;
+}
+
+/** Project and scope names use filesystem-safe ASCII without changing the source text. */
+function projectFilenamePart(value: string): string {
+  return sanitizeWord(value.replace(/ß/g, 'ss'))
+    .replace(/[^a-z0-9._-]+/gi, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[._-]+|[._-]+$/g, '');
+}
+
+/** <project>_<localized subject>[_<scope>…]_<ISO date>.<extension>. */
+export function buildProjectDownloadFilename(
+  t: FilenameT,
+  subject: string,
+  extension: string,
+  { projectName, parts = [], date }: ProjectFilenameOptions,
+): string {
+  const name = projectFilenamePart(projectName ?? '')
+    || projectFilenamePart(t('common:downloadFilenames.project'));
+  const subjectPart = projectFilenamePart(subject).slice(0, 48) || 'export';
+  const scope = parts.map(part => projectFilenamePart(part).slice(0, 40)).filter(Boolean).join('_').slice(0, 122);
+  const suffix = [subjectPart, scope, formatIsoDate(date)].filter(Boolean);
+  // Size the project name last so long names cannot consume the subject, scope, date or extension.
+  const available = 253 - extension.length - suffix.join('_').length - 1;
+  return buildLocalizedDownloadFilename(name.slice(0, available).replace(/[._-]+$/g, ''), extension, suffix);
 }

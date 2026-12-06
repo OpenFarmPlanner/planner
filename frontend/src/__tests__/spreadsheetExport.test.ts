@@ -191,19 +191,19 @@ describe('buildSpreadsheetFilename', () => {
   const today = new Date().toISOString().slice(0, 10);
 
   it('names an all-crops export by date', () => {
-    expect(buildSpreadsheetFilename('csv', 'all', de)).toBe(`kulturen_export_${today}.zip`);
+    expect(buildSpreadsheetFilename('csv', 'all', de, 'Sonnenacker')).toBe(`Sonnenacker_Kulturen_${today}.zip`);
   });
 
   it('uses the chosen format as the extension', () => {
-    expect(buildSpreadsheetFilename('xlsx', 'all', de)).toBe(`kulturen_export_${today}.xlsx`);
-    expect(buildSpreadsheetFilename('ods', 'all', de)).toBe(`kulturen_export_${today}.ods`);
+    expect(buildSpreadsheetFilename('xlsx', 'all', de, 'Sonnenacker')).toBe(`Sonnenacker_Kulturen_${today}.xlsx`);
+    expect(buildSpreadsheetFilename('ods', 'all', de, 'Sonnenacker')).toBe(`Sonnenacker_Kulturen_${today}.ods`);
   });
 
-  it('names a single-crop export after its supplier and variety', () => {
+  it('includes the crop, supplier and variety in a single-crop export', () => {
     const single = crop({ supplier: { id: 1, name: 'Bingenheimer' }, selected_seed_demand_supplier: 1, variety: 'Roma' } as Partial<Crop>);
 
-    expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
-      `kultur_bingenheimer_roma_${today}.zip`,
+    expect(buildSpreadsheetFilename('csv', 'single', de, 'Sonnenacker', single)).toBe(
+      `Sonnenacker_Kultur_tomate_bingenheimer_roma_${today}.zip`,
     );
   });
 
@@ -212,16 +212,16 @@ describe('buildSpreadsheetFilename', () => {
       supplier: { id: 1, name: 'Müller & Söhne GmbH' }, selected_seed_demand_supplier: 1, variety: 'Grüner Zwerg',
     } as Partial<Crop>);
 
-    expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
-      `kultur_muller_sohne_gmbh_gruner_zwerg_${today}.zip`,
+    expect(buildSpreadsheetFilename('csv', 'single', de, 'Sonnenacker', single)).toBe(
+      `Sonnenacker_Kultur_tomate_muller_sohne_gmbh_gruner_zwerg_${today}.zip`,
     );
   });
 
   it('falls back to the free-text supplier when no supplier record is linked', () => {
     const single = crop({ seed_supplier: 'Sativa', variety: 'Roma' } as Partial<Crop>);
 
-    expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
-      `kultur_sativa_roma_${today}.zip`,
+    expect(buildSpreadsheetFilename('csv', 'single', de, 'Sonnenacker', single)).toBe(
+      `Sonnenacker_Kultur_tomate_sativa_roma_${today}.zip`,
     );
   });
 
@@ -231,26 +231,26 @@ describe('buildSpreadsheetFilename', () => {
       seed_supplier: 'Sativa', variety: 'Roma',
     } as Partial<Crop>);
 
-    expect(buildSpreadsheetFilename('csv', 'single', de, single)).toContain('bingenheimer');
+    expect(buildSpreadsheetFilename('csv', 'single', de, 'Sonnenacker', single)).toContain('bingenheimer');
   });
 
   it('never names the file after the retired legacy supplier (#1999)', () => {
     const single = crop({ supplier: { id: 1, name: 'Bingenheimer' }, variety: 'Roma' } as Partial<Crop>);
 
-    expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
-      `kultur_unbekannt_roma_${today}.zip`,
+    expect(buildSpreadsheetFilename('csv', 'single', de, 'Sonnenacker', single)).toBe(
+      `Sonnenacker_Kultur_tomate_unbekannt_roma_${today}.zip`,
     );
   });
 
   it('uses a placeholder rather than an empty segment when a part is missing', () => {
     const single = crop({ variety: undefined } as Partial<Crop>);
 
-    expect(buildSpreadsheetFilename('csv', 'single', de, single)).toBe(
-      `kultur_unbekannt_unbekannt_${today}.zip`,
+    expect(buildSpreadsheetFilename('csv', 'single', de, 'Sonnenacker', single)).toBe(
+      `Sonnenacker_Kultur_tomate_unbekannt_unbekannt_${today}.zip`,
     );
   });
 
   it('falls back to the all-crops name when single scope has no crop', () => {
-    expect(buildSpreadsheetFilename('csv', 'single', de)).toBe(`kulturen_export_${today}.zip`);
+    expect(buildSpreadsheetFilename('csv', 'single', de, 'Sonnenacker')).toBe(`Sonnenacker_Kulturen_${today}.zip`);
   });
 });
