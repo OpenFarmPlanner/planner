@@ -331,6 +331,8 @@
       "retry": "Riprova"
     },
     "cropLayout": {
+      "automatic": "Disposizione automatica",
+      "unresolved": "Non è stato possibile individuare una striscia continua per questa superficie.",
       "conversion": {
         "title": "Converti in piante singole",
         "preview": "{{plants}} piante avranno posizioni modificabili singolarmente. L’assegnazione precedente di {{area}} m² verrà rimossa.",

@@ -66,6 +66,7 @@ export interface CropLayoutEdit {
   original: CropLayoutValues;
   values: CropLayoutValues;
   placingExisting?: boolean;
+  proposed?: boolean;
   creation?: CropLayoutCreation;
   /** A deliberate command, not a selection, moves the focus to the inputs. */
   focusInputs: boolean;
@@ -117,7 +118,7 @@ export function cropLayoutFromEdit(edit: CropLayoutEdit): PlantLayout | null {
   const changedSpacing = values.inRowSpacingM !== original.inRowSpacingM || values.rowSpacingM !== original.rowSpacingM;
   const addsRows = plan.layout.procedural && cropLayoutSpacing(values)
     && (edit.creation || changedSpacing || hasCropLayoutRowOptions(values));
-  const kind = addsRows ? 'rows' : plan.layout.kind;
+  const kind = addsRows || values.direction ? 'rows' : plan.layout.kind;
   return {
     ...plan.layout, kind, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
     plant_diameter_m: values.plantDiameterM ?? undefined,
@@ -159,7 +160,7 @@ export function cropLayoutSpacing({ inRowSpacingM, rowSpacingM }: CropLayoutValu
  * values above the canvas and writes nothing; Save sends the moved or resized
  * rectangle, Remove placement keeps the plan with its area and rows.
  */
-type SavedCropLayout = (batchId: number | null, message: string, canReapply?: boolean) => void;
+type SavedCropLayout = (batchId: number | null, message: string, quiet?: boolean, canReapply?: boolean) => void;
 export type CropLayoutGestureKind = 'move' | 'resize';
 const NEW_CROP_LAYOUT_ID = -1;
 
@@ -204,7 +205,7 @@ export function useCropLayoutEdit() {
 
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
     locationId: number, focusInputs = false, placingExisting = false, creation?: CropLayoutCreation,
-    scene?: GraphicPlacementScene) => {
+    scene?: GraphicPlacementScene, proposed = false) => {
     if (placingExisting) plan = { ...plan, layout: proposeCropLayout(plan, bed) };
     if (!plan.layout) return;
     if (edit?.plan.id === plan.id) {
@@ -220,7 +221,7 @@ export function useCropLayoutEdit() {
     setRecovery(null);
     setConfirmation(null);
     setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, scene, original, values: original,
-      focusInputs, placingExisting, creation });
+      focusInputs, placingExisting, proposed, creation });
   };
   const startCreation = (creation: CropLayoutCreation, locationId: number) => {
     const { input, layout, spacing, recommendedSpacing, bed } = creation;
@@ -447,12 +448,12 @@ export function useCropLayoutEdit() {
         if (automatic) {
           const values = layoutValues(result.data) ?? currentEdit.values;
           setEdit(current => current?.plan.id === id ? {
-            ...current, plan: { ...result.data, id }, original: values, values, history: undefined,
+            ...current, proposed: false, plan: { ...result.data, id }, original: values, values, history: undefined,
           } : current);
         } else close();
       }
-      const reversible = automatic || Boolean(layout.procedural || currentEdit.plan.parcel || currentEdit.plan.site);
-      onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: currentEdit.name }), reversible);
+      const quiet = automatic || Boolean(layout.procedural || currentEdit.plan.parcel || currentEdit.plan.site);
+      onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: currentEdit.name }), quiet, currentEdit.plan.bed != null);
     } catch (failure) {
       if (editGeneration.current !== generation) return;
       const response = isAxiosError<{

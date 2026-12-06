@@ -315,6 +315,8 @@
       "retry": "Opnieuw proberen"
     },
     "cropLayout": {
+      "automatic": "Automatisch ingedeeld",
+      "unresolved": "Voor deze oppervlakte kan geen aaneengesloten strook worden bepaald.",
       "conversion": {
         "title": "Omzetten naar losse planten",
         "preview": "{{plants}} planten krijgen afzonderlijk bewerkbare posities. De eerdere toewijzing van {{area}} m² vervalt.",

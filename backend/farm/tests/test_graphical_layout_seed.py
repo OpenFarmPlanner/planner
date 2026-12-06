@@ -128,3 +128,16 @@ class GraphicalLayoutSeedTests(TestCase):
         self.seed(planting_editors=True, apply=True)
         apple.refresh_from_db()
         self.assertEqual(apple.notes, 'Local acceptance note')
+
+    def test_automatic_bed_fixture_keeps_existing_plans(self):
+        before = Project.objects.count()
+        self.seed(automatic_bed_layouts=True)
+        self.assertEqual(Project.objects.count(), before)
+        self.seed(automatic_bed_layouts=True, apply=True)
+        bed = Bed.objects.get(project__slug=f'local-automatic-bed-layouts-{self.user.pk}')
+        plans = PlantingPlan.objects.filter(bed=bed).order_by('pk')
+        self.assertEqual([float(p.area_usage_sqm) for p in plans], [6, 3, 3])
+        self.assertTrue(all(not p.layout and p.harvest_date for p in plans))
+        plans.update(notes='Reviewed locally')
+        self.seed(automatic_bed_layouts=True, apply=True)
+        self.assertEqual(plans.filter(notes='Reviewed locally').count(), 3)

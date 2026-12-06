@@ -29,6 +29,7 @@ import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { useTranslation } from '../i18n';
 import { isIndividualPlacement, planPlacementParent } from "../pages/individualPlantGeometry";
 import { individualPlantGraphicPath } from './individualPlantRoutes';
+import { isBedAreaPlan } from './automaticBedLayouts';
 import { canModifyCropLayout, canPlaceCropLayout, cropLayoutGraphicPath, type EditableCropLayoutPlan } from './cropLayoutPlacement';
 import { CropLayoutRemovalDialog } from './CropLayoutRemovalDialog';
 import { useCommittedGraphicUndo } from '../pages/useCommittedGraphicUndo';
@@ -340,7 +341,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
               )}
               {!loadedPlan.historical_area && activeProjectMembership && loadedPlan.layout_location_id && canPlaceCropLayout(loadedPlan, activeSeasonId) && (
                 <Button component={RouterLink} to={cropLayoutGraphicPath(loadedPlan.id, loadedPlan.layout_location_id)}>
-                  {t('fields:graphical.cropLayout.place')}
+                  {t(isBedAreaPlan(loadedPlan) ? 'fields:graphical.cropLayout.editAction' : 'fields:graphical.cropLayout.place')}
                 </Button>
               )}
               {!loadedPlan.historical_area && activeProjectMembership && loadedPlan.layout && canModifyCropLayout(loadedPlan, activeSeasonId) && (

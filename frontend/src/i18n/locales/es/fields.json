@@ -331,6 +331,8 @@
       "retry": "Volver a intentar"
     },
     "cropLayout": {
+      "automatic": "Distribución automática",
+      "unresolved": "No se ha podido determinar una franja continua para esta superficie.",
       "conversion": {
         "title": "Convertir en plantas individuales",
         "preview": "{{plants}} plantas tendrán posiciones editables. Se eliminará la asignación anterior de {{area}} m².",

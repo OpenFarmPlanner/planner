@@ -26,6 +26,7 @@ export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
   phase: BedCultivationEntry['phase'];
   taskOnly?: boolean;
+  proposed?: boolean;
 }
 
 type DraftLayoutGesture = (rect: LayoutRect, motion: CropLayoutSnapGesture, bypass: boolean) => LayoutRect;
@@ -344,7 +345,7 @@ export function GraphicalCropLayouts({
   const renderOrder = movingItems.size || activeId !== undefined
     ? [...entries.filter(entry => !isHighlighted(entry.plan.id)), ...entries.filter(entry => isHighlighted(entry.plan.id))]
     : entries;
-  return <>{renderOrder.map(({ plan, phase, taskOnly }) => {
+  return <>{renderOrder.map(({ plan, phase, taskOnly, proposed }) => {
     if (!plan.layout) return null;
     const task = taskSummaries.get(plan.id);
     const urgency = taskLayer && task?.outstanding ? task.urgency : null;
@@ -386,7 +387,7 @@ export function GraphicalCropLayouts({
       ...events, draggable, name: draggable ? 'graphical-editable' : undefined,
       dragBoundFunc: draggable ? function (this: Konva.Node) { return this.absolutePosition(); } : undefined,
       stroke: alpha(color, 0.9), strokeWidth: (highlighted ? 3 : 1.5) / scale,
-      dash: layout.kind === 'area' || succession ? [6 / scale, 4 / scale] : undefined,
+      dash: proposed ? [1 / scale, 3 / scale] : layout.kind === 'area' || succession ? [6 / scale, 4 / scale] : undefined,
       'data-graphical-object-key': objectKey, 'data-crop-layout-plan': plan.id,
       'data-testid': `crop-layout-region-${plan.id}`, 'data-layout-kind': layout.kind,
       'data-task-urgency': urgency ?? undefined, 'data-task-count': urgency ? task?.outstanding : undefined,

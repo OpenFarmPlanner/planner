@@ -289,6 +289,17 @@ def _occupancy_start(plan: PlantingPlan, crop_indexes: dict[int, GeneralCropInde
     return schedule.occupied_from if schedule is not None else planted
 
 
+def firm_bed_period(plan: PlantingPlan, rule: SuccessionRule,
+                    crop_indexes: dict[int, GeneralCropIndex]) -> tuple[date, date] | None:
+    """Inclusive ground occupancy, when the plan supplies both bounds."""
+    end = plan.clearing_date or plan.harvest_end_date or plan.harvest_date
+    if not plan.planting_date or not end:
+        return None
+    start = _occupancy_start(plan, crop_indexes)
+    harvest_start = None if plan.clearing_date else plan.harvest_date
+    return start, rule.firm_end(start, harvest_start, max(start, end))
+
+
 def same_bed_occupancy_start(before: PlantingPlan, after: PlantingPlan) -> bool:
     """Whether both versions of a plan occupy the bed from the same day."""
     if not before.planting_date or not after.planting_date:

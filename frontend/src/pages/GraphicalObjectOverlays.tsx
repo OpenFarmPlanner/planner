@@ -90,7 +90,7 @@ function CropLayoutFacts({ crop, bed, phase }: { crop: CropLayoutEntry; bed: str
       ? t('plantingPlans:rows.estimate', { value: format(plan.plants_count, 0) }) : format(plan.plants_count, 0),
   });
   return <SelectionLines lines={[
-    joinFacts(t('graphical.objects.layoutType'), bed),
+    joinFacts(crop.proposed ? t('graphical.cropLayout.automatic') : t('graphical.objects.layoutType'), bed),
     joinFacts(width !== null && length !== null
       && t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) }),
     plan.area_usage_sqm != null && `${format(plan.area_usage_sqm, 2)} ${t('common:units.squareMeters')}`),

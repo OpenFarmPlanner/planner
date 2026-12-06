@@ -2013,3 +2013,46 @@ def test_individual_plants_take_no_explicit_rows():
     )
     assert response.status_code == 400
     assert 'row_count' in response.json()
+
+
+@pytest.mark.django_db
+def test_promote_fractional_bed_strip_then_preview_optional_rows():
+    client, project, crop, bed = _inheritance_fixture('automatic-bed-strip')
+    _with_season(client, project)
+    _measured_bed(bed)
+    root = '/openfarmplanner/api/planting-plans/'
+    created = client.post(root, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': '2026-03-01',
+        'area_usage_sqm': '1.00',
+    }, format='json').json()
+    url = f"{root}{created['id']}/"
+    assert created['layout'] is None
+    assert created['bed_layout_period']['start'] == '2026-03-01'
+    strip = {'kind': 'area', 'x_m': 0, 'y_m': 1, 'width_m': 1.2, 'length_m': 0.833333333}
+    data = {'layout': strip, 'expected_updated_at': created['updated_at']}
+    preview = client.post(f'{url}layout-placement/', data, format='json').json()
+    assert preview['before'] == preview['after']
+    saved = client.post(f'{url}layout-placement/', {
+        **data, 'confirmed_allocation': preview['after'],
+    }, format='json').json()
+    assert saved['id'] == created['id']
+    assert saved['plants_count'] == created['plants_count']
+    assert saved['area_usage_sqm'] == '1.00'
+    assert saved['layout']['length_m'] == '0.833333333'
+    history = "/openfarmplanner/api/history/batch/"
+    undo = client.post(f"{history}{saved['undo_batch_id']}/revert/").json()
+    assert client.get(url).json()['layout'] is None
+    assert client.post(f"{history}{undo['batch_id']}/revert/").status_code == 200
+    current = client.get(url).json()
+    assert current['layout'] == saved['layout']
+    rows = {'layout': {**strip, 'kind': 'rows', 'direction': 'along_length'},
+            'expected_updated_at': current['updated_at']}
+    preview = client.post(f'{url}layout-placement/', rows, format='json').json()
+    assert preview['after']['row_count'] > 0
+    assert client.get(url).json()['layout']['kind'] == 'area'
+    saved_rows = client.post(f'{url}layout-placement/', {
+        **rows, 'confirmed_allocation': preview['after'],
+    }, format='json')
+    assert saved_rows.status_code == 200, saved_rows.content
+    assert saved_rows.json()['individual_positions'] == []
+    assert PlantingPlan.objects.filter(project=project).count() == 1

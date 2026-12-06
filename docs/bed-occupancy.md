@@ -13,6 +13,21 @@ the inline bed picker (see [crop-rotation.md](./crop-rotation.md#bed-capacity)),
 the live info in the planting-plan dialog and the overlap infos on saved plans
 all use it, so a bed that is offered is never rejected on save.
 
+## Automatically arranged bed plans in Graphic
+
+Graphic shows ordinary area allocations as dotted, full-width strips in measured beds.
+The strips are calculated in the bed’s local frame, before the date filter, using
+the firm occupancy periods below. Successive plans can use the same strip.
+Explicit footprints and individual stems stay fixed. Missing geometry or dates,
+fragmentation and insufficient capacity are shown in the bed’s planting list.
+Selecting a strip or opening the layout from plan details lets the grower move
+or resize it, or configure rows. Only a checked edit stores a position on the plan.
+
+To prepare the example locally, use the [local test data procedure](work-execution-queue.md#local-test-data-handoff)
+with `seed_graphical_layout_acceptance --automatic-bed-layouts --username USER --database-name LOCAL_DATABASE`.
+Preview before adding `--apply`. Open **Automatic bed layouts** in Graphic on today’s date.
+The 10 × 1.2 m bed shows 5, 2.5 and 2.5 m strips for carrot, lettuce and radish.
+
 ## Firm and soft occupancy
 
 A plan occupies its bed from its planting date (the planting date for

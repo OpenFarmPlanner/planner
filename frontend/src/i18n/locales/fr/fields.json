@@ -331,6 +331,8 @@
       "retry": "Réessayer"
     },
     "cropLayout": {
+      "automatic": "Disposition automatique",
+      "unresolved": "Aucune bande continue n’a pu être déterminée pour cette surface.",
       "conversion": {
         "title": "Convertir en plants individuels",
         "preview": "{{plants}} plants auront des positions modifiables individuellement. La surface attribuée de {{area}} m² sera supprimée.",

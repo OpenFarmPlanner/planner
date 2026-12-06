@@ -315,6 +315,8 @@
       "retry": "Erneut versuchen"
     },
     "cropLayout": {
+      "automatic": "Automatisch angeordnet",
+      "unresolved": "Für diese Belegung lässt sich kein durchgehender Streifen bestimmen.",
       "conversion": {
         "title": "In Einzelpflanzen umwandeln",
         "preview": "{{plants}} Pflanzen erhalten einzeln bearbeitbare Positionen. Die bisherige Flächenzuordnung von {{area}} m² entfällt.",
