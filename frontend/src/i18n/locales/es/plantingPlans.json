@@ -682,6 +682,8 @@
       "rowLength": "Falta: longitud de fila"
     },
     "add": "Definir filas",
+    "positionDimensions": "Posición y dimensiones",
+    "reuse": "Reutilizar los ajustes de filas ({{source}})",
     "edit": "Editar filas",
     "remove": "Quitar filas",
     "fields": {

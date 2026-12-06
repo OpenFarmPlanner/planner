@@ -249,6 +249,19 @@ class PlantLayoutSerializer(serializers.Serializer):
         return attrs
 
 
+class PreviousRowSettingsSerializer(serializers.ModelSerializer):
+    direction = serializers.ChoiceField(
+        choices=('along_length', 'across_width'), allow_null=True, read_only=True,
+    )
+
+    class Meta:
+        model = PlantingPlan
+        fields = (
+            'id', 'planting_date', 'row_count', 'row_length_m',
+            'row_spacing_m', 'in_row_spacing_m', 'direction',
+        )
+
+
 class CropLayoutAllocationSerializer(serializers.Serializer):
     area_sqm = serializers.DecimalField(max_digits=10, decimal_places=2, allow_null=True)
     row_count = serializers.IntegerField(allow_null=True)

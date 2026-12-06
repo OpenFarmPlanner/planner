@@ -682,6 +682,8 @@
       "rowLength": "Manca: lunghezza della fila"
     },
     "add": "Imposta le file",
+    "positionDimensions": "Posizione e dimensioni",
+    "reuse": "Riutilizza le impostazioni delle file ({{source}})",
     "edit": "Modifica le file",
     "remove": "Rimuovi le file",
     "fields": {

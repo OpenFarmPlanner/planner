@@ -682,6 +682,8 @@
       "rowLength": "Manquant : longueur de rang"
     },
     "add": "Définir les rangs",
+    "positionDimensions": "Position et dimensions",
+    "reuse": "Reprendre les réglages des rangs ({{source}})",
     "edit": "Modifier les rangs",
     "remove": "Supprimer les rangs",
     "fields": {

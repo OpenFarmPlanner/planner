@@ -39,18 +39,20 @@ function SpacingField({ label, value, disabled, automatic = false, minimumFracti
     }} />;
 }
 
-export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, margin, plantSpacingLabel }: {
+export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, margin, plantSpacingLabel, compact }: {
   values: RowSpacingDraft;
   disabled?: boolean;
   onChange: (field: keyof RowSpacingDraft, value: number | null) => void;
   onBlur?: () => void;
   plantSpacingLabel?: string;
+  compact?: boolean;
   margin?: { value: number | null | undefined; onChange: (value: number | null | undefined) => void };
 }) {
   const { t } = useTranslation(['plantingPlans', 'fields']);
   const label = (name: 'rows.inRowSpacing' | 'rows.rowSpacing') => t('fields:graphical.cropLayout.spacingInMetres', { name: t(name) });
   const minimumFractionDigits = plantSpacingLabel ? 2 : undefined;
-  return <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap sx={{ py: 0.75 }} onBlur={onBlur}>
+  return <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap sx={{ py: 0.75, ...(compact && { width: '100%', display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 212px), 1fr))' }) }} onBlur={onBlur}>
     <SpacingField label={plantSpacingLabel ?? label('rows.inRowSpacing')} value={values.inRowSpacingM} disabled={disabled}
       minimumFractionDigits={minimumFractionDigits}
       onChange={value => onChange('inRowSpacingM', value ?? null)} />

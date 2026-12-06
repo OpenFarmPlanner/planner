@@ -682,6 +682,8 @@
       "rowLength": "Em falta: comprimento da linha"
     },
     "add": "Definir linhas",
+    "positionDimensions": "Posição e dimensões",
+    "reuse": "Reutilizar as definições das linhas ({{source}})",
     "edit": "Editar linhas",
     "remove": "Remover linhas",
     "fields": {

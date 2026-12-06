@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { PlantingPlanDetail } from '../api/types';
 import { PlantingPlanRows } from '../planting-plans/PlantingPlanRows';
 
-const api = vi.hoisted(() => ({ patch: vi.fn() }));
+const api = vi.hoisted(() => ({ patch: vi.fn(), previousRowSettings: vi.fn() }));
 vi.mock('../api/api', () => ({ plantingPlanAPI: api }));
 
 const areaPlan: PlantingPlanDetail = {
@@ -34,7 +34,7 @@ it('shows an area plan as an estimate and sets rows with a live result', async (
   expect(screen.getByText('Flächenschätzung')).toBeInTheDocument();
   expect(screen.getByTestId('plan-plants-count')).toHaveTextContent('≈ 320');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Reihen festlegen' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
   expect(form.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' })).toHaveValue('5');
@@ -62,12 +62,12 @@ it('returns focus to the rows action after saving even when a frame runs before 
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0; });
   try {
     renderRows(areaPlan);
-    fireEvent.click(screen.getByRole('button', { name: 'Reihen festlegen' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
     const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
     fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '3' } });
     fireEvent.change(form.getByRole('textbox', { name: 'Reihenlänge (m)' }), { target: { value: '5' } });
     fireEvent.click(form.getByRole('button', { name: 'Speichern' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Reihen festlegen' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Reihen festlegen' })).toHaveFocus());
   } finally {
     vi.unstubAllGlobals();
   }
@@ -75,7 +75,7 @@ it('returns focus to the rows action after saving even when a frame runs before 
 
 it('validates a whole row count and a positive length before saving', () => {
   renderRows(areaPlan);
-  fireEvent.click(screen.getByRole('button', { name: 'Reihen festlegen' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '2,5' } });
   fireEvent.change(form.getByRole('textbox', { name: 'Reihenlänge (m)' }), { target: { value: '5' } });
@@ -115,7 +115,7 @@ it('keeps a saved millimetre-precise row length when editing another field', asy
 it('fits suggestions to the allocated area and saves inherited distances as null', async () => {
   const { onSaved } = renderRows({ ...areaPlan, area_usage_sqm: 16, crop_in_row_spacing_m: 0.04,
     bed_dimensions: { length_m: 10, width_m: 1.88 } });
-  const add = screen.getByRole('button', { name: 'Reihen festlegen' });
+  const add = screen.getByRole('checkbox', { name: 'Reihen festlegen' });
   fireEvent.click(add);
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
   const field = (name: string) => form.getByRole('textbox', { name });
@@ -139,7 +139,7 @@ it('fits suggestions to the allocated area and saves inherited distances as null
   fireEvent.click(form.getByRole('button', { name: 'Abbrechen' }));
   expect(api.patch).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Reihen festlegen' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(api.patch).toHaveBeenCalledWith(7, {
@@ -149,7 +149,7 @@ it('fits suggestions to the allocated area and saves inherited distances as null
 
 it('defaults to the wider named side and switches using the edited row spacing', () => {
   renderRows({ ...areaPlan, area_usage_sqm: 3.6, bed_dimensions: { length_m: 1.2, width_m: 3 } });
-  fireEvent.click(screen.getByRole('button', { name: 'Reihen festlegen' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
   const spacing = form.getByRole('textbox', { name: 'Reihenabstand (cm)' });
   expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('3');
@@ -164,7 +164,7 @@ it('defaults to the wider named side and switches using the edited row spacing',
 
 it('leaves a very small allocation open for a shorter manually entered row', () => {
   renderRows({ ...areaPlan, area_usage_sqm: 0.2, bed_dimensions: { length_m: 10, width_m: 1.88 } });
-  fireEvent.click(screen.getByRole('button', { name: 'Reihen festlegen' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   const form = within(screen.getByRole('form', { name: 'Reihen festlegen' }));
   expect(form.getByRole('alert')).toHaveTextContent('Keine Reihe passt in voller Länge.');
   expect(form.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveValue('');
@@ -199,13 +199,13 @@ it('marks a missing in-row spacing instead of guessing a count', () => {
 
 it('previews the area estimate before removing the rows', async () => {
   const { onSaved } = renderRows(rowPlan);
-  fireEvent.click(screen.getByRole('button', { name: 'Reihen entfernen' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Reihen entfernen?' }));
   expect(dialog.getByText('Die Pflanzenanzahl wird danach wieder aus der Fläche geschätzt: ≈ 320 statt 48.')).toBeInTheDocument();
   fireEvent.click(dialog.getByRole('button', { name: 'Abbrechen' }));
   expect(api.patch).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Reihen entfernen' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Reihen festlegen' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Reihen entfernen?' })).getByRole('button', { name: 'Reihen entfernen' }));
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(api.patch).toHaveBeenCalledWith(7, { row_count: null }, undefined);
@@ -216,4 +216,31 @@ it('offers no row actions on a read-only plan and none for individual plants', (
   expect(screen.queryByRole('button', { name: 'Reihen bearbeiten' })).not.toBeInTheDocument();
   renderRows({ ...areaPlan, id: 8, plant_count_method: 'individual' });
   expect(screen.getAllByText('Pflanzenanzahl')).toHaveLength(1);
+});
+
+it('offers the latest fitting earlier planting of this crop and applies only editable numeric settings', async () => {
+  const source = { row_count: 2, row_length_m: 4, row_spacing_m: 0.25, in_row_spacing_m: 0.1, direction: null };
+  api.previousRowSettings.mockResolvedValue({ results: [
+    { ...source, id: 8, planting_date: '2026-09-01' },
+    { ...source, id: 7, planting_date: '2026-04-01' },
+    { ...source, id: 6, planting_date: '2026-03-20', row_length_m: 15 },
+    { ...source, id: 5, planting_date: '2026-03-03' },
+    { ...source, id: 4, planting_date: '2026-01-05' },
+  ] });
+  render(<PlantingPlanRows plan={{ ...areaPlan, bed_dimensions: { length_m: 10, width_m: 1.1 } }}
+    projectId={9} editable locale="de-DE" onSaved={vi.fn()} onDirtyChange={vi.fn()} />);
+  expect(api.previousRowSettings).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Reihen festlegen' }));
+  const reuse = await screen.findByRole('button', { name: /Reiheneinstellungen übernehmen/ });
+  expect(reuse.textContent).toMatch(/03\.03\.2026|3\.3\.2026/);
+  expect(api.previousRowSettings).toHaveBeenCalledWith(2, 9, expect.any(AbortSignal));
+  fireEvent.click(reuse);
+  expect(screen.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveValue('2');
+  expect(screen.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('4');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Reihenanzahl' }), { target: { value: '1' } });
+  expect(api.patch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(api.patch).toHaveBeenCalledWith(7, {
+    row_count: 1, row_length_m: 4, row_spacing_m: 0.25, in_row_spacing_m: 0.1,
+  }, undefined));
 });

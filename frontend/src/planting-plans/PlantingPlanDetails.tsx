@@ -47,6 +47,7 @@ import { PerennialHarvestWindows } from './PerennialHarvestWindows';
 import { CropLosses } from './CropLosses';
 import { PreviousSeasonReference } from './PreviousSeasonReference';
 import { PlantingPlanTasks } from './PlantingPlanTasks';
+import { PlacedPlanRows } from './PlacedPlanRows';
 import { PlantingPlanRows } from './PlantingPlanRows';
 
 interface PlantingPlanDetailsProps {
@@ -188,6 +189,27 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   const editSeasonId = editableOrigin ?? activeSeasonId;
   const otherSeason = Boolean(loadedPlan && (loadedPlan.season ?? null) !== (editSeasonId ?? null));
   const canEditPlan = Boolean(loadedPlan && !otherSeason);
+  const afterLayoutChange = (batchId: number | null, message: string) => {
+    setAttempt(value => value + 1);
+    onChanged();
+    showGlobalSnackbar({
+      severity: 'success', message,
+      ...(canUndoCropLayout && batchId !== null ? {
+        autoHideDuration: DELETE_UNDO_DURATION_MS,
+        actionLabel: t('common:actions.undo'),
+        onAction: async () => {
+          const result = await cropLayoutUndo.revert(batchId);
+          if (result === 'busy') return;
+          showGlobalSnackbar({
+            severity: result === 'undone' ? 'success' : result === 'alreadyUndone' ? 'info' : 'error',
+            message: t(`fields:graphical.committedUndo.${result}`),
+          });
+          setAttempt(value => value + 1);
+          onChanged();
+        },
+      } : {}),
+    });
+  };
   const canDeletePlan = canEditPlan && Boolean(activeProjectMembership) && !loadedPlan?.carried_over;
   const cropName = loadedPlan ? formatCropDisplayName(loadedPlan) : '';
   const loadedRecordSeasonId = result && 'plan' in result ? result.recordSeasonId : undefined;
@@ -357,25 +379,7 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
               <CropLayoutRemovalDialog plan={removingCropLayout} onCancel={() => setRemovingCropLayout(null)}
                 onRemoved={(batchId, message) => {
                   setRemovingCropLayout(null);
-                  setAttempt(value => value + 1);
-                  onChanged();
-                  showGlobalSnackbar({
-                    severity: 'success', message,
-                    ...(canUndoCropLayout && batchId !== null ? {
-                      autoHideDuration: DELETE_UNDO_DURATION_MS,
-                      actionLabel: t('common:actions.undo'),
-                      onAction: async () => {
-                        const result = await cropLayoutUndo.revert(batchId);
-                        if (result === 'busy') return;
-                        showGlobalSnackbar({
-                          severity: result === 'undone' ? 'success' : result === 'alreadyUndone' ? 'info' : 'error',
-                          message: t(`fields:graphical.committedUndo.${result}`),
-                        });
-                        setAttempt(value => value + 1);
-                        onChanged();
-                      },
-                    } : {}),
-                  });
+                  afterLayoutChange(batchId, message);
                 }} />
             )}
             {otherSeason && season && (
@@ -398,12 +402,20 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                 </Box>)}
               </Box>
             </DetailSection>}
-            <PlantingPlanRows key={`rows:${loadedPlan.id}`} plan={loadedPlan} editable={canEditPlan} locale={locale}
-              sourceSeasonId={editableOrigin} demandField={demandField} onCloseDemandField={clearDemandField}
-              onDirtyChange={setRowsDirty} onSaved={() => {
-                setAttempt(value => value + 1);
-                onChanged();
-              }} />
+            {activeProjectId && activeProjectMembership && !loadedPlan.historical_area && loadedPlan.bed
+              && loadedPlan.layout && !loadedPlan.layout.procedural && loadedPlan.layout.angle_deg === undefined
+              && canModifyCropLayout(loadedPlan, activeSeasonId) ? (
+              <PlacedPlanRows key={`${loadedPlan.id}:${loadedPlan.updated_at}`} plan={loadedPlan} projectId={activeProjectId}
+                onDirtyChange={setRowsDirty} onSaved={afterLayoutChange} />
+            ) : (
+              <PlantingPlanRows projectId={activeProjectId} key={`rows:${loadedPlan.id}`} plan={loadedPlan}
+                editable={canEditPlan && Boolean(activeProjectMembership) && !loadedPlan.historical_area && !loadedPlan.carried_over} locale={locale}
+                sourceSeasonId={editableOrigin} demandField={demandField} onCloseDemandField={clearDemandField}
+                onDirtyChange={setRowsDirty} onSaved={() => {
+                  setAttempt(value => value + 1);
+                  onChanged();
+                }} />
+            )}
             {isIndividualPlacement(loadedPlan) && loadedPlan.parcel_location_id && (
               <DetailSection title={t('fields:individualPlants.title')} outlined>
                 <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>

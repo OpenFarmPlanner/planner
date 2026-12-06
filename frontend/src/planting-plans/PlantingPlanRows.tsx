@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Alert, Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Stack, TextField, Typography } from '@mui/material';
 import Rotate90DegreesCcwIcon from '@mui/icons-material/Rotate90DegreesCcw';
 import { plantingPlanAPI } from '../api/api';
 import type { PlantingPlan, PlantingPlanDetail } from '../api/types';
@@ -10,10 +10,12 @@ import { DetailGrid, DetailRow, DetailSection } from '../components/layout/Detai
 import { useTranslation } from '../i18n';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { hasExplicitRows, plantsInRows, suggestNumericRows, toPositiveNumber } from './explicitRows';
+import { ReuseRowSettings } from './ReuseRowSettings';
 import { preferredRowDirection, type RowDirection } from './plantLayouts';
 
 interface PlantingPlanRowsProps {
   plan: PlantingPlanDetail;
+  projectId?: number | null;
   editable: boolean;
   demandField?: string | null;
   onCloseDemandField?: () => void;
@@ -66,7 +68,7 @@ const parseRowCount = (value: string): number | null => {
  * an opt-in editor with a live result, and an explicit, previewed way back to
  * the area estimate. Individual plants have their own section.
  */
-export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSaved, onDirtyChange, demandField, onCloseDemandField }: PlantingPlanRowsProps) {
+export function PlantingPlanRows({ plan, projectId, editable, sourceSeasonId, locale, onSaved, onDirtyChange, demandField, onCloseDemandField }: PlantingPlanRowsProps) {
   const { t } = useTranslation(['plantingPlans', 'common', 'fields']);
   const [editor, setEditor] = useState<RowEditor | null>(() => {
     if (!editable || !hasExplicitRows(plan) || !['row_length_m', 'row_spacing_m', 'in_row_spacing_m'].includes(demandField ?? '')) return null;
@@ -79,7 +81,7 @@ export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSav
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const actionRef = useRef<HTMLButtonElement>(null);
+  const actionRef = useRef<HTMLInputElement>(null);
   // Focus returns to the action once the render that shows it again has committed and it is enabled;
   // an animation frame can run before that commit.
   const focusAction = useRef(false);
@@ -194,7 +196,8 @@ export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSav
   const remove = async () => {
     setConfirmRemove(false);
     focusAction.current = true;
-    if (!(await patch({ row_count: null }))) focusAction.current = false;
+    if (await patch({ row_count: null })) close();
+    else focusAction.current = false;
   };
 
   const preview = (() => {
@@ -240,6 +243,15 @@ export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSav
             <DetailRow label={t('rows.plants')} value={plantsLabel(plan.plants_count)} testId="plan-plants-count" />
           </DetailGrid>
         </Box>
+        {editable && !plan.layout && <FormControlLabel
+          control={<Checkbox checked={rows || Boolean(editor)} disabled={saving}
+            slotProps={{ input: { ref: actionRef } }}
+            onChange={(_, checked) => {
+              if (checked) open();
+              else if (rows) setConfirmRemove(true);
+              else close();
+            }} />}
+          label={t('rows.add')} />}
         {draft && editable && !plan.layout ? (
           <Stack component="form" spacing={1.5} sx={{ width: '100%' }} onSubmit={event => { void save(event); }}
             aria-label={t(rows ? 'rows.edit' : 'rows.add')}>
@@ -273,6 +285,13 @@ export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSav
                 helperText={positiveError(ownRowM) ? t('rows.invalid.positive') : undefined}
                 onValueChange={value => changeSpacing('rowSpacingCm', value, cropRowCm)} />
             </Box>
+            {!rows && editor && projectId && <ReuseRowSettings plan={plan} projectId={projectId} disabled={saving}
+              target={{ length: bedLength, width: bedWidth, area: allocation, direction: editor.direction,
+                cropRowSpacing: cropRowM, cropPlantSpacing: cropInRowM }}
+              onApply={source => changeEditor({ direction: source.direction,
+                values: { rowCount: String(source.count), rowLength: source.length,
+                  inRowSpacingCm: toCentimetres(source.ownPlantSpacing), rowSpacingCm: toCentimetres(source.ownRowSpacing) },
+                inherited: { inRowSpacingCm: source.ownPlantSpacing === null, rowSpacingCm: source.ownRowSpacing === null } })} />}
             {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
             {noRowsFit && <Alert severity="info">{t('rows.noFullRow')}</Alert>}
             <Typography role="status" variant="body2">{preview}</Typography>
@@ -289,11 +308,8 @@ export function PlantingPlanRows({ plan, editable, sourceSeasonId, locale, onSav
           </Stack>
         ) : editable && plan.layout ? (
           <Typography variant="body2" color="text.secondary">{t('rows.placed')}</Typography>
-        ) : editable && (
-          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-            <Button ref={actionRef} disabled={saving} onClick={open}>{t(rows ? 'rows.edit' : 'rows.add')}</Button>
-            {rows && <Button disabled={saving} onClick={() => setConfirmRemove(true)}>{t('rows.remove')}</Button>}
-          </Stack>
+        ) : editable && rows && (
+          <Button disabled={saving} onClick={open}>{t('rows.edit')}</Button>
         )}
         {!draft && saveError && <Alert severity="error">{saveError}</Alert>}
       </Stack>

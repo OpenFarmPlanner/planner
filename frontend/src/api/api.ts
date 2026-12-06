@@ -597,6 +597,10 @@ interface CalendarHarvestPage {
 const CONSOLIDATING_MOVE = { consolidate: true } as const;
 
 export const plantingPlanAPI = {
+  previousRowSettings: (cropId: number, projectId: number, signal: AbortSignal) =>
+    fetchAllPaginated<import('./types').PreviousRowSettings>(
+      `/planting-plans/row-settings/?crop=${cropId}`, signal, undefined, projectId,
+    ),
   list: () => http.get<PaginatedResponse<PlantingPlan>>('/planting-plans/'),
   listAll: (signal?: AbortSignal, sourceSeason?: number | null) =>
     fetchAllPaginated<PlantingPlan>('/planting-plans/', signal, sourceSeason),

@@ -29,6 +29,9 @@ interface CropLayoutDimensions {
 
 export interface CropLayoutValues extends CropLayoutDimensions {
   direction?: RowDirection;
+  rowsDisabled?: true;
+  /** A manually chosen number of complete rows, resolved at the current spacing. */
+  requestedRows?: number | null;
   angleDeg?: number;
   /** Until explicitly chosen, the direction of new rows follows the longer side of the draft. */
   suggestDirection?: boolean;
@@ -76,13 +79,20 @@ export interface CropLayoutEdit {
 
 const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
   a.xM === b.xM && a.yM === b.yM && a.widthM === b.widthM && a.lengthM === b.lengthM && a.direction === b.direction
-  && a.angleDeg === b.angleDeg && a.suggestDirection === b.suggestDirection
+  && a.rowsDisabled === b.rowsDisabled && a.requestedRows === b.requestedRows && a.angleDeg === b.angleDeg && a.suggestDirection === b.suggestDirection
   && a.inRowSpacingM === b.inRowSpacingM && a.rowSpacingM === b.rowSpacingM && a.marginM === b.marginM
   && a.marginWidthM === b.marginWidthM && a.marginLengthM === b.marginLengthM
   && a.plantDiameterM === b.plantDiameterM && a.plantLimit === b.plantLimit
 );
 
-export const cropLayoutChanged = (edit: CropLayoutEdit) => !sameValues(edit.values, edit.original);
+export function cropLayoutChanged(edit: CropLayoutEdit): boolean {
+  if (edit.values.rowsDisabled && edit.plan.layout?.kind === 'area') {
+    // Switching an area draft back keeps its row inputs for the next opt-in,
+    // but does not create an allocation change.
+    return (['xM', 'yM', 'widthM', 'lengthM'] as const).some(key => edit.values[key] !== edit.original[key]);
+  }
+  return !sameValues(edit.values, edit.original);
+}
 
 export function cropLayoutDirection(values: CropLayoutValues): RowDirection | null {
   return values.angleDeg === undefined ? values.direction ?? null : schematicDirectionOfAngle(values.angleDeg);
@@ -103,11 +113,24 @@ export function cropLayoutRect(values: CropLayoutValues) {
 
 export function invalidCropLayoutOptions(values: CropLayoutValues): boolean {
   return values.marginM === null || values.marginWidthM === null || values.marginLengthM === null
-    || values.plantDiameterM === null || values.plantLimit === null;
+    || values.plantDiameterM === null || values.plantLimit === null || values.requestedRows === null;
 }
 
 function hasCropLayoutRowOptions(values: CropLayoutValues): boolean {
   return values.plantLimit !== undefined || values.marginWidthM !== undefined || values.marginLengthM !== undefined;
+}
+
+function generateDraftRows(values: CropLayoutValues, direction: RowDirection, plantLimit?: number) {
+  const spacing = cropLayoutSpacing(values);
+  const rect = cropLayoutRect(values);
+  if (!spacing || !rect) return null;
+  return generateRows({
+    widthM: rect.width, lengthM: rect.height, direction,
+    inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m,
+    marginM: values.marginM, marginWidthM: values.marginWidthM ?? undefined,
+    marginLengthM: values.marginLengthM ?? undefined, plantDiameterM: values.plantDiameterM ?? undefined,
+    singleRow: values.angleDeg !== undefined, plantLimit,
+  });
 }
 
 /** Canvas and checked save use the same rectangle and optional layout settings. */
@@ -115,40 +138,34 @@ export function cropLayoutFromEdit(edit: CropLayoutEdit): PlantLayout | null {
   const { values, original, plan } = edit;
   const rect = cropLayoutRect(values);
   if (!plan.layout || !rect) return null;
+  if (values.rowsDisabled) return { kind: 'area', x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height };
   const changedSpacing = values.inRowSpacingM !== original.inRowSpacingM || values.rowSpacingM !== original.rowSpacingM;
   const addsRows = plan.layout.procedural && cropLayoutSpacing(values)
     && (edit.creation || changedSpacing || hasCropLayoutRowOptions(values));
   const kind = addsRows || values.direction ? 'rows' : plan.layout.kind;
+  const direction = values.direction ?? preferredRowDirection(rect.height, rect.width);
+  const capacity = values.requestedRows ? generateDraftRows(values, direction) : null;
+  const plantLimit = values.requestedRows && capacity
+    ? values.requestedRows * capacity.plantsPerRow : values.plantLimit;
   return {
     ...plan.layout, kind, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
     plant_diameter_m: values.plantDiameterM ?? undefined,
     ...(kind === 'rows' && {
-      direction: values.direction ?? preferredRowDirection(rect.height, rect.width),
+      direction,
       angle_deg: values.angleDeg,
       margin_m: values.marginM ?? null,
       margin_width_m: values.marginWidthM ?? undefined,
       margin_length_m: values.marginLengthM ?? undefined,
-      plant_limit: values.plantLimit ?? undefined,
+      plant_limit: plantLimit ?? undefined,
     }),
   };
 }
 
 /** The generated rows of a rows layout at the edited size, or null for an area layout. */
 export function cropLayoutRows(edit: CropLayoutEdit) {
-  const rect = cropLayoutRect(edit.values);
-  const spacing = cropLayoutSpacing(edit.values);
   const layout = cropLayoutFromEdit(edit);
-  if (layout?.kind !== 'rows' || !rect || !spacing || invalidCropLayoutOptions(edit.values)) return null;
-  return generateRows({
-    widthM: rect.width, lengthM: rect.height, direction: layout.direction ?? 'along_length',
-    inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m,
-    marginM: edit.values.marginM,
-    marginWidthM: edit.values.marginWidthM ?? undefined,
-    marginLengthM: edit.values.marginLengthM ?? undefined,
-    plantDiameterM: edit.values.plantDiameterM ?? undefined,
-    plantLimit: edit.values.plantLimit ?? undefined,
-    singleRow: edit.values.angleDeg !== undefined,
-  });
+  if (layout?.kind !== 'rows' || invalidCropLayoutOptions(edit.values)) return null;
+  return generateDraftRows(edit.values, layout.direction ?? 'along_length', layout.plant_limit);
 }
 
 export function cropLayoutSpacing({ inRowSpacingM, rowSpacingM }: CropLayoutValues) {
@@ -185,6 +202,10 @@ function layoutValues(plan: PlantingPlan): CropLayoutValues | null {
       rowSpacingM: plan.layout_recommended_spacing?.row_m ?? undefined,
     }),
   };
+  if (plan.bed && !plan.layout.procedural && original.angleDeg === undefined && original.plantLimit && plan.row_count) {
+    const capacity = generateDraftRows(original, original.direction ?? 'along_length');
+    if (capacity && original.plantLimit === plan.row_count * capacity.plantsPerRow) original.requestedRows = plan.row_count;
+  }
   return original;
 }
 
@@ -320,7 +341,7 @@ export function useCropLayoutEdit() {
   };
   const problem = (() => {
     if (!edit) return null;
-    if (invalidCropLayoutOptions(edit.values)) return t('fields:individualPlants.tools.invalidOptions');
+    if (!edit.values.rowsDisabled && invalidCropLayoutOptions(edit.values)) return t('fields:individualPlants.tools.invalidOptions');
     const rect = cropLayoutRect(edit.values);
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
     const bounds = rowFootprint(rect, edit.values.angleDeg).bounds;
@@ -331,12 +352,14 @@ export function useCropLayoutEdit() {
     if (edit.creation?.excluded?.some(child => layoutIntersectsRect(rect, child, edit.values.angleDeg))) {
       return t('fields:individualPlants.generation.layoutChildArea');
     }
+    if (edit.values.rowsDisabled) return null;
     const spacing = cropLayoutSpacing(edit.values);
     if ((edit.values.direction || hasCropLayoutRowOptions(edit.values)
       || edit.values.inRowSpacingM === null || edit.values.rowSpacingM === null) && !spacing) {
       return t('plantingPlans:placement.needsSpacing');
     }
     const rows = cropLayoutRows(edit);
+    if (edit.values.requestedRows && rows && edit.values.requestedRows > rows.rowCount) return t('plantingPlans:placement.noFit');
     if (!rows || rows.rowCount) return null;
     const layout = cropLayoutFromEdit(edit);
     const clearance = layout && spacing && limitingRowClearance(rect, rowLayoutMargins(
@@ -417,10 +440,10 @@ export function useCropLayoutEdit() {
     const spacing: CropLayoutSpacingInput = {};
     const { inRowSpacingM, rowSpacingM } = currentEdit.values;
     const recommended = currentEdit.plan.layout_recommended_spacing;
-    if (inRowSpacingM && inRowSpacingM !== currentEdit.original.inRowSpacingM) {
+    if (layout.kind === 'rows' && inRowSpacingM && inRowSpacingM !== currentEdit.original.inRowSpacingM) {
       spacing.in_row_spacing_m = inRowSpacingM === recommended?.in_row_m ? null : inRowSpacingM;
     }
-    if (rowSpacingM && rowSpacingM !== currentEdit.original.rowSpacingM) {
+    if (layout.kind === 'rows' && rowSpacingM && rowSpacingM !== currentEdit.original.rowSpacingM) {
       spacing.row_spacing_m = rowSpacingM === recommended?.row_m ? null : rowSpacingM;
     }
     pendingWrite.current = true;

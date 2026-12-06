@@ -12,6 +12,7 @@ from django.db.models import (
     BooleanField,
     Case,
     Count,
+    F,
     OuterRef,
     Prefetch,
     Q,
@@ -20,6 +21,7 @@ from django.db.models import (
     Value,
     When,
 )
+from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -146,6 +148,7 @@ from .serializers import (
     IndividualPlantHierarchySerializer,
     PlantingPlanDetailSerializer,
     PlantingPlanSerializer,
+    PreviousRowSettingsSerializer,
     TaskFilterSerializer,
     TaskSerializer,
     YieldComparisonQuerySerializer,
@@ -523,6 +526,31 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         'individual_removal',
     }
 
+    @extend_schema(
+        parameters=[OpenApiParameter('crop', int, required=True)],
+        responses=PreviousRowSettingsSerializer(many=True),
+    )
+    @action(detail=False, methods=['get'], url_path='row-settings')
+    def row_settings(self, request):
+        """Previous row settings for this project crop across seasons."""
+        crop_id = serializers.IntegerField(min_value=1).run_validation(
+            request.query_params.get('crop'),
+        )
+        sources = (
+            PlantingPlan.objects.filter(
+                project=request.active_project, crop_id=crop_id,
+                crop__project=request.active_project,
+                season__deleted_at__isnull=True, row_count__gt=0, row_length_m__gt=0,
+            ).exclude(PlantingPlan.individual_placements())
+            .exclude(layout__has_key='angle_deg')
+            .filter(~Q(layout__has_key='procedural') | Q(layout__procedural=False))
+            .order_by(F('planting_date').desc(nulls_last=True), '-created_at', '-pk')
+            .annotate(direction=KeyTextTransform('direction', 'layout'))
+            .values(*PreviousRowSettingsSerializer.Meta.fields)
+        )
+        page = self.paginate_queryset(sources)
+        return self.get_paginated_response(PreviousRowSettingsSerializer(page, many=True).data)
+
     def _is_individual_hierarchy_read(self) -> bool:
         return self.action == 'list' and self.request.query_params.get('individual_only') == 'true'
 
@@ -839,12 +867,21 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     ) -> tuple[PlantingPlanSerializer, dict[str, Any]] | Response:
         if plan.bed_id:
             plan.bed = Bed.objects.select_for_update().get(pk=plan.bed_id)
-        spacing = {name: data[name] for name in SPACING_FIELDS if name in data}
+        options = {name: data[name] for name in (*SPACING_FIELDS, 'graphic_scene') if name in data}
         if layout_input is ...:
             layout_input = self.request.data['layout']
-        payload = {'layout': layout_input, **spacing}
-        if 'graphic_scene' in data:
-            payload['graphic_scene'] = data['graphic_scene']
+        payload = {'layout': layout_input, **options}
+        previous = plan.layout or {}
+        to_area = (
+            plan.bed_id and not plan.is_individual and previous.get('kind') == 'rows'
+            and not previous.get('procedural') and 'angle_deg' not in previous
+            and data['layout'] is not None and data['layout']['kind'] == 'area'
+            and not data['layout'].get('procedural')
+        )
+        if to_area:
+            # Only this checked placement endpoint clears the row prescription. The
+            # consequence preview, revision check and undo batch below apply together.
+            payload['row_count'] = None
         serializer = self.get_serializer(plan, data=payload, partial=True)
         season_id = resolve_season_id_from_request(self.request)
         if not serializer.get_layout_location_id(plan) or plan.season_id != season_id:
@@ -864,14 +901,13 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                     status_code=status.HTTP_409_CONFLICT,
                 )
         if layout is not None and layout['kind'] != ('rows' if plan.row_count else 'area'):
-            previous = plan.layout or {}
             enables_procedural_rows = (
                 previous.get('kind') == 'area' and previous.get('procedural')
                 and layout['kind'] == 'rows' and layout.get('procedural')
             )
             enables_bed_rows = (plan.bed_id and not plan.is_individual and not plan.row_count
                                 and layout['kind'] == 'rows' and not previous.get('procedural'))
-            if not (enables_procedural_rows or enables_bed_rows):
+            if not (enables_procedural_rows or enables_bed_rows or to_area):
                 raise serializers.ValidationError({
                     'layout': 'Place the existing area or rows representation.',
                 })

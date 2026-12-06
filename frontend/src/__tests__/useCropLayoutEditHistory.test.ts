@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { AxiosError, AxiosHeaders } from 'axios';
 import type { PlantingPlan } from '../api/types';
-import { cropLayoutFromEdit, useCropLayoutEdit } from '../pages/useCropLayoutEdit';
+import { cropLayoutFromEdit, cropLayoutRows, useCropLayoutEdit } from '../pages/useCropLayoutEdit';
 
 const { previewMock, getMock } = vi.hoisted(() => ({ previewMock: vi.fn(), getMock: vi.fn() }));
 vi.mock('../api/api', () => ({ plantingPlanAPI: { previewCropLayoutPlacement: previewMock, get: getMock } }));
@@ -14,6 +14,28 @@ const plan = {
 } as unknown as PlantingPlan & { id: number };
 
 describe('crop-layout draft history', () => {
+  it('keeps a chosen number of complete rows while spacing changes and rejects incompatible counts', () => {
+    const { result } = renderHook(() => useCropLayoutEdit());
+    const area = { ...plan, bed: 2, layout: { kind: 'area' as const, x_m: 0, y_m: 0, width_m: 0.75, length_m: 25 } };
+    act(() => result.current.start(area, { widthM: 0.75, lengthM: 25 }, 1));
+    const change = (values: Partial<NonNullable<typeof result.current.edit>['values']>) => {
+      act(() => result.current.change({ ...result.current.edit!.values, ...values }));
+    };
+    change({ direction: 'along_length', rowSpacingM: 0.3, inRowSpacingM: 0.08 });
+    expect(cropLayoutRows(result.current.edit!)).toMatchObject({ rowCount: 2, plantCount: 624 });
+    change({ requestedRows: 1, inRowSpacingM: 0.1 });
+    expect(cropLayoutRows(result.current.edit!)).toMatchObject({ rowCount: 1, plantCount: 250 });
+    change({ inRowSpacingM: 0.05 });
+    expect(cropLayoutFromEdit(result.current.edit!)?.plant_limit).toBe(500);
+    change({ requestedRows: 3 });
+    expect(result.current.problem).toBe('plantingPlans:placement.noFit');
+    change({ requestedRows: null });
+    expect(result.current.problem).toBeTruthy();
+    change({ rowsDisabled: true });
+    expect(result.current.problem).toBeNull();
+    expect(cropLayoutFromEdit(result.current.edit!)).toEqual(area.layout);
+  });
+
   it('keeps a procedural area as saved until the grower edits its spacing', () => {
     const { result } = renderHook(() => useCropLayoutEdit());
     const area = { ...plan, layout: { ...plan.layout!, procedural: true },
