@@ -36,6 +36,7 @@ async function publishUniquePublicCrop(
     cultivation_type: 'pre_cultivation',
     cultivation_types: ['pre_cultivation'],
     nutrient_demand: nutrientDemand,
+    propagation_duration_days: 24,
     growth_duration_days: 42,
     harvest_duration_days: 14,
     thousand_kernel_weight_g: 1.2,
@@ -133,6 +134,9 @@ test('public crop library supports quick import, direct edit, versions, discussi
     await expect(page.getByRole('heading', { name: 'Zeitplanung' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Saatgut' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Bibliotheksdaten' })).toBeVisible();
+    const durations = page.getByText(/^(Anzuchtdauer|Wachstumsdauer|Erntedauer) \(Tage\)$/);
+    await expect(durations).toHaveText(['Anzuchtdauer (Tage)', 'Wachstumsdauer (Tage)', 'Erntedauer (Tage)']);
+    await expect(page.getByText('24 Tage')).toBeVisible();
     await expect(page.getByText('42 Tage')).toBeVisible();
     await expect(page.getByText('14 Tage')).toBeVisible();
     await expect(page.getByText('Bestehende öffentliche Notiz.')).toBeVisible();
@@ -180,6 +184,10 @@ test('public crop library supports quick import, direct edit, versions, discussi
     await page.getByTestId('public-crop-detail-header').getByRole('button', { name: 'Bearbeiten' }).click();
     const editDialog = page.getByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' });
     await expect(editDialog).toBeVisible();
+    const durationInputs = editDialog.getByRole('spinbutton', { name: /^(Anzuchtdauer|Wachstumsdauer|Erntedauer) \(Tage\)$/ });
+    for (const [index, value] of ['24', '42', '14'].entries()) {
+      await expect(durationInputs.nth(index)).toHaveValue(value);
+    }
     const growthDurationInput = editDialog.getByLabel('Wachstumsdauer (Tage)', { exact: true });
     await expect(growthDurationInput).toHaveValue('42');
     await growthDurationInput.fill('48');
