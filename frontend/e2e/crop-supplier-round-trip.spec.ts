@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
+import supplierLabels from '../src/i18n/locales/de/suppliers.json' with { type: 'json' };
 import navigation from '../src/i18n/locales/de/navigation.json' with { type: 'json' };
 import type { CropHistoryEntry } from '../src/api/types';
 import { apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
@@ -373,3 +374,57 @@ for (const format of ['xlsx', 'ods'] as const) {
     }
   });
 }
+
+test('supplier creation and editing recover from field length errors', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginWithDeterministicProject(page, request, 'supplier-length-limits', { loginAsAdmin: true });
+  await page.goto('/app/suppliers?create=true');
+  const dialog = page.getByRole('dialog', { name: supplierLabels.create, exact: true });
+  const name = dialog.getByRole('textbox', { name: supplierLabels.name, exact: true });
+  const website = dialog.getByRole('textbox', { name: supplierLabels.homepage, exact: true });
+  const save = dialog.getByRole('button', { name: supplierLabels.save, exact: true });
+  const bareHomepage = 'example.com/' + 'a'.repeat(2029);
+  const supplierName = 'Grenzlieferant';
+  await name.fill('n'.repeat(201));
+  await website.fill(bareHomepage);
+  await save.click();
+
+  await expect(name).toHaveAccessibleDescription('Bitte gib höchstens 200 Zeichen ein.');
+  await expect(website).toHaveAccessibleDescription('Bitte gib höchstens 2048 Zeichen ein.');
+  await expect(name).toHaveValue('n'.repeat(201));
+  await expect(website).toHaveValue(bareHomepage);
+  await page.screenshot({path: info.outputPath('supplier-length-fields-phone.png'), animations: 'disabled'});
+
+  await name.fill(supplierName);
+  await website.fill(bareHomepage.slice(0, -1));
+  const [created] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/suppliers/')),
+    save.click(),
+  ]);
+  expect(created.status()).toBe(201);
+  const supplier = (await created.json()) as Supplier;
+  expect(supplier.homepage_url).toBe('https://' + bareHomepage.slice(0, -1));
+  await expect(dialog).toBeHidden();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const row = page.getByRole('row', { name: /Grenzlieferant/ });
+  await row.press('Enter');
+  const editor = page.getByRole('dialog', { name: supplierLabels.edit, exact: true });
+  const editWebsite = editor.getByRole('textbox', { name: supplierLabels.homepage, exact: true });
+  await expect(editWebsite).toHaveValue(supplier.homepage_url!);
+  await editWebsite.fill('https://' + bareHomepage);
+  await editor.getByRole('button', { name: supplierLabels.save, exact: true }).click();
+  await expect(editWebsite).toHaveAccessibleDescription('Bitte gib höchstens 2048 Zeichen ein.');
+  const shorterHomepage = 'https://example.com/' + 'a'.repeat(181);
+  await editWebsite.fill(shorterHomepage);
+  const [updated] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'PUT'
+      && response.url().endsWith('/api/suppliers/' + supplier.id + '/')),
+    editor.getByRole('button', { name: supplierLabels.save, exact: true }).click(),
+  ]);
+  expect(updated.ok()).toBe(true);
+  await expect(editor).toBeHidden();
+  expect(await apiRequest<Supplier>(page, 'GET', '/suppliers/' + supplier.id + '/')).toMatchObject({
+    name: supplierName, homepage_url: shorterHomepage,
+  });
+});
