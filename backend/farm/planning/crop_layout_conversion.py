@@ -13,7 +13,7 @@ from farm.services.plant_count import (
     effective_in_row_spacing_m,
     effective_row_spacing_m,
 )
-from farm.services.plant_layouts import generate_rows, layout_bounds
+from farm.services.plant_layouts import generate_rows, layout_bounds, layout_parts
 
 from .crop_layout_consequences import (
     assess_crop_layout,
@@ -53,6 +53,21 @@ def _generated_positions(plan):
     pitch = effective_row_spacing_m(plan)
     if layout.get('kind') != 'rows' or not spacing or not pitch:
         raise ConversionConflict('pattern')
+    positions = []
+    for part in layout_parts(layout):
+        positions.extend(_part_positions(part, spacing, pitch))
+    count = len(positions)
+    if not count or count != compute_plan_plant_count(plan).count:
+        raise ConversionConflict('pattern')
+    if count > MAX_INDIVIDUAL_POSITIONS:
+        raise ConversionConflict('limit')
+    if len(set(positions)) != count:
+        raise ConversionConflict('precision')
+    return [{'id': str(uuid4()), 'x_m': x, 'y_m': y} for x, y in positions]
+
+
+def _part_positions(layout, spacing, pitch):
+    """The plant centres of one rows layout, in its bed frame."""
     width, length = _decimal(layout['width_m']), _decimal(layout['length_m'])
     direction = layout.get('direction', 'along_length')
     along_length = direction == 'along_length'
@@ -70,8 +85,6 @@ def _generated_positions(plan):
         plant_limit=layout.get('plant_limit'),
     )
     count = pattern.plant_count
-    if not count or count != compute_plan_plant_count(plan).count:
-        raise ConversionConflict('pattern')
     if count > MAX_INDIVIDUAL_POSITIONS:
         raise ConversionConflict('limit')
     rows = (width if along_length else length) - (pattern.row_count - 1) * pitch
@@ -90,9 +103,7 @@ def _generated_positions(plan):
             positions.append(
                 (round(left + x * cosine + y * sine, 2), round(top - x * sine + y * cosine, 2))
             )
-    if len(set(positions)) != count:
-        raise ConversionConflict('precision')
-    return [{'id': str(uuid4()), 'x_m': x, 'y_m': y} for x, y in positions]
+    return positions
 
 
 def convert_crop_layout(view, plan, data):

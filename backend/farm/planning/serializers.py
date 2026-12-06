@@ -83,10 +83,15 @@ from farm.services.plant_layouts import (
     DIRECTION_ALONG_LENGTH,
     LAYOUT_KINDS,
     LAYOUT_ROWS,
+    MAX_LAYOUT_PARTS,
     ROW_DIRECTIONS,
     generate_rows,
     layout_footprint,
     layout_inside,
+    layout_parts,
+    layouts_intersect,
+    parts_bounding_box,
+    translate_layout,
 )
 from farm.services.seasonal_harvest import (
     HarvestActualOccurrencePayload,
@@ -126,6 +131,8 @@ LAYOUT_ERRORS = {
     'layout_crosses_child_area': 'The crop layout crosses a nested growing area.',
     'layout_needs_spacing': 'Generated rows need an in-row spacing and a row spacing.',
     'layout_does_not_fit': 'No whole row fits this area with the chosen spacing and margin.',
+    'layout_parts_overlap': 'The layouts of one plan must not overlap each other.',
+    'layout_parts_resized': 'Resize each layout of a multi-part plan separately.',
     **LAYOUT_CAPACITY_ERRORS,
     'layout_area_needs_area_plan': (
         'A plan with explicit rows is placed as rows; remove the rows to place it as an area.'
@@ -152,6 +159,44 @@ class PlannedHarvestDateInvalid(APIException):
 
 def _layout_error(code: str) -> LayoutRejected:
     return LayoutRejected({'code': code, 'detail': LAYOUT_ERRORS[code]})
+
+
+_DECIMAL_LAYOUT_FIELDS = (
+    'x_m', 'y_m', 'width_m', 'length_m', 'margin_width_m', 'margin_length_m', 'plant_diameter_m',
+    'margin_m',
+)
+
+
+def _decimal_layout(layout: dict[str, Any]) -> dict[str, Any]:
+    """A stored layout with the validated serializer's decimal values, parts included."""
+    def decimals(item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            **item,
+            **{
+                name: None if item[name] is None else Decimal(str(item[name]))
+                for name in _DECIMAL_LAYOUT_FIELDS if name in item
+            },
+        }
+
+    converted = decimals(layout)
+    converted.setdefault('margin_m', None)
+    if layout.get('parts'):
+        converted['parts'] = [decimals(part) for part in layout['parts']]
+    return converted
+
+
+def _stored_layout(layout: dict[str, Any]) -> dict[str, Any]:
+    """The JSON form of a validated layout, parts included."""
+    def floats(item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            name: float(value) if isinstance(value, Decimal) else value
+            for name, value in item.items()
+        }
+
+    stored = floats(layout)
+    if layout.get('parts'):
+        stored['parts'] = [floats(part) for part in layout['parts']]
+    return stored
 
 
 def _planned_bed_allocation_changed(before: PlantingPlan | None, after: PlantingPlan) -> bool:
@@ -187,8 +232,8 @@ class StripMetresField(serializers.DecimalField):
         return f"{whole}.{fraction.rstrip('0').ljust(2, '0')}"
 
 
-class PlantLayoutSerializer(serializers.Serializer):
-    """A crop layout in the bed frame: x across the width, y along the length (#1582)."""
+class PlantLayoutPartSerializer(serializers.Serializer):
+    """One rows layout in the bed frame: x across the width, y along the length (#1582)."""
 
     kind = serializers.ChoiceField(choices=LAYOUT_KINDS)
     x_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0'))
@@ -196,7 +241,6 @@ class PlantLayoutSerializer(serializers.Serializer):
     width_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'))
     length_m = StripMetresField(min_value=Decimal('0.000000001'))
     direction = serializers.ChoiceField(choices=ROW_DIRECTIONS, required=False)
-    procedural = serializers.BooleanField(required=False)
     angle_deg = serializers.DecimalField(
         max_digits=5,
         decimal_places=2,
@@ -221,10 +265,6 @@ class PlantLayoutSerializer(serializers.Serializer):
         ),
     )
 
-    def get_attribute(self, instance: Any) -> Any:
-        # An unplaced plan stores an empty object and is served as null.
-        return super().get_attribute(instance) or None
-
     def to_representation(self, instance: Any) -> dict[str, Any]:
         data = super().to_representation(instance)
         if data.get('kind') != LAYOUT_ROWS:
@@ -233,11 +273,45 @@ class PlantLayoutSerializer(serializers.Serializer):
         return data
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs['kind'] != LAYOUT_ROWS:
+            raise serializers.ValidationError({'kind': 'Each part of a layout is a rows layout.'})
+        return _with_row_defaults(attrs)
+
+
+def _with_row_defaults(attrs: dict[str, Any]) -> dict[str, Any]:
+    attrs.setdefault('direction', DIRECTION_ALONG_LENGTH)
+    attrs.setdefault('margin_m', None)
+    if 'angle_deg' in attrs:
+        attrs['direction'] = DIRECTION_ALONG_LENGTH
+    return attrs
+
+
+class PlantLayoutSerializer(PlantLayoutPartSerializer):
+    """A crop layout in the bed frame: x across the width, y along the length (#1582).
+
+    A generated layout drawn in several pieces (#2299) lists them in ``parts``.
+    Its own rectangle is then their bounding box, and its ``plant_limit`` is the
+    total of the parts' plants, both derived on save.
+    """
+
+    procedural = serializers.BooleanField(required=False)
+    parts = PlantLayoutPartSerializer(
+        many=True, required=False,
+        help_text=(
+            'Independently placed rows layouts of one plan, drawn in one session; '
+            'the layout rectangle is their bounding box.'
+        ),
+    )
+
+    def get_attribute(self, instance: Any) -> Any:
+        # An unplaced plan stores an empty object and is served as null.
+        return super().get_attribute(instance) or None
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if 'parts' in attrs:
+            return self._validate_parts(attrs)
         if attrs['kind'] == LAYOUT_ROWS:
-            attrs.setdefault('direction', DIRECTION_ALONG_LENGTH)
-            attrs.setdefault('margin_m', None)
-            if 'angle_deg' in attrs:
-                attrs['direction'] = DIRECTION_ALONG_LENGTH
+            _with_row_defaults(attrs)
         else:
             for name in (
                 'direction', 'margin_m', 'angle_deg', 'margin_width_m', 'margin_length_m',
@@ -246,6 +320,44 @@ class PlantLayoutSerializer(serializers.Serializer):
                 attrs.pop(name, None)
             if not attrs.get('procedural'):
                 attrs.pop('plant_diameter_m', None)
+        return attrs
+
+    @staticmethod
+    def _validate_parts(attrs: dict[str, Any]) -> dict[str, Any]:
+        parts = attrs['parts']
+        if attrs['kind'] != LAYOUT_ROWS or not attrs.get('procedural'):
+            raise serializers.ValidationError({
+                'parts': 'Only a generated rows layout consists of parts.',
+            })
+        if not 2 <= len(parts) <= MAX_LAYOUT_PARTS:
+            raise serializers.ValidationError({
+                'parts': f'A multi-part layout has 2 to {MAX_LAYOUT_PARTS} parts.',
+            })
+        if any(
+            layouts_intersect(part, other)
+            for index, part in enumerate(parts) for other in parts[index + 1:]
+        ):
+            raise _layout_error('layout_parts_overlap')
+        box = parts_bounding_box(parts)
+        # The rectangle is derived; a centimetre of rounding between clients is not a resize.
+        if max(abs(attrs['width_m'] - box['width_m']), abs(attrs['length_m'] - box['length_m'])) > (
+            Decimal('0.01')
+        ):
+            raise _layout_error('layout_parts_resized')
+        if (attrs['x_m'], attrs['y_m']) != (box['x_m'], box['y_m']):
+            # A client that moves the whole layout by its rectangle moves every part.
+            moved = translate_layout(
+                {'x_m': box['x_m'], 'y_m': box['y_m'], 'parts': parts},
+                attrs['x_m'] - box['x_m'], attrs['y_m'] - box['y_m'],
+            )['parts']
+            parts = [
+                {**part, 'x_m': Decimal(str(item['x_m'])), 'y_m': Decimal(str(item['y_m']))}
+                for part, item in zip(parts, moved, strict=True)
+            ]
+            box = parts_bounding_box(parts)
+        for name in ('angle_deg', 'margin_m', 'margin_width_m', 'margin_length_m', 'plant_limit'):
+            attrs.pop(name, None)
+        attrs.update(box, direction=DIRECTION_ALONG_LENGTH, parts=parts)
         return attrs
 
 
@@ -903,15 +1015,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             if bed is None or value('individual_bed'):
                 raise _layout_error('layout_needs_bed')
             self._check_inside_bed(layout, bed)
-        attrs['area_usage_sqm'] = (layout['width_m'] * layout['length_m']).quantize(Decimal('0.01'))
+        # A multi-part layout (#2299) claims its parts, not the space between them.
+        attrs['area_usage_sqm'] = sum(
+            (part['width_m'] * part['length_m'] for part in layout_parts(layout)), Decimal(0),
+        ).quantize(Decimal('0.01'))
         if layout['kind'] == LAYOUT_ROWS:
             self._generate_layout_rows(attrs, layout, value)
         elif value('row_count') is not None:
             raise _layout_error('layout_area_needs_area_plan')
-        attrs['layout'] = {
-            name: float(item) if isinstance(item, Decimal) else item
-            for name, item in layout.items()
-        }
+        attrs['layout'] = _stored_layout(layout)
 
     def _requested_layout(self, attrs: dict[str, Any]) -> dict[str, Any] | None:
         """The layout to validate, or None when there is nothing to (re)check.
@@ -936,15 +1048,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         regenerate = any(name in attrs for name in ('row_spacing_m', 'in_row_spacing_m', 'crop'))
         if current.get('kind') != LAYOUT_ROWS or not regenerate:
             return None
-        margin = current.get('margin_m')
-        return {
-            **current,
-            **{name: Decimal(str(current[name])) for name in (
-                'x_m', 'y_m', 'width_m', 'length_m', 'margin_width_m', 'margin_length_m',
-                'plant_diameter_m',
-            ) if name in current},
-            'margin_m': None if margin is None else Decimal(str(margin)),
-        }
+        return _decimal_layout(current)
 
     def check_layout_occupancy(self, project: Project, locked_bed: Bed | None = None) -> None:
         """Verify changed bed allocations, including unplaced plans sharing a measured bed."""
@@ -1053,23 +1157,30 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         between = effective_row_spacing_m(probe)
         if not in_row or not between or in_row <= 0 or between <= 0:
             raise _layout_error('layout_needs_spacing')
-        rows = generate_rows(
-            width_m=layout['width_m'],
-            length_m=layout['length_m'],
-            direction=layout['direction'],
-            in_row_spacing_m=in_row,
-            row_spacing_m=between,
-            margin_m=layout.get('margin_m'),
-            margin_width_m=layout.get('margin_width_m'),
-            margin_length_m=layout.get('margin_length_m'),
-            single_row='angle_deg' in layout,
-            plant_diameter_m=layout.get('plant_diameter_m'),
-            plant_limit=layout.get('plant_limit'),
-        )
-        if not rows.fits:
-            raise _layout_error('layout_does_not_fit')
-        attrs['row_count'] = rows.row_count
-        attrs['row_length_m'] = rows.row_length_m
+        generated = []
+        for part in layout_parts(layout):
+            rows = generate_rows(
+                width_m=part['width_m'],
+                length_m=part['length_m'],
+                direction=part['direction'],
+                in_row_spacing_m=in_row,
+                row_spacing_m=between,
+                margin_m=part.get('margin_m'),
+                margin_width_m=part.get('margin_width_m'),
+                margin_length_m=part.get('margin_length_m'),
+                single_row='angle_deg' in part,
+                plant_diameter_m=part.get('plant_diameter_m'),
+                plant_limit=part.get('plant_limit'),
+            )
+            if not rows.fits:
+                raise _layout_error('layout_does_not_fit')
+            generated.append(rows)
+        # Parts of different lengths share one plan (#2299): all rows at the longest row's
+        # length, capped at the parts' exact plants, keep the count and row metres exact.
+        attrs['row_count'] = sum(rows.row_count for rows in generated)
+        attrs['row_length_m'] = max(rows.row_length_m for rows in generated)
+        if 'parts' in layout:
+            layout['plant_limit'] = sum(rows.plant_count for rows in generated)
 
     def _resolve_clearing_date(self, attrs: dict[str, Any]) -> None:
         current = self.instance

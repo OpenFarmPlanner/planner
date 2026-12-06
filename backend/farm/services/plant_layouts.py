@@ -9,6 +9,11 @@ numeric rule (``floor(length / spacing)`` plants per row). A generated layout
 therefore stores ``row_count`` and ``row_length_m = plants per row × in-row
 spacing``, and ``plants_in_rows()`` stays the one count authority.
 
+A layout drawn in several pieces in one Graphic session (#2299) lists them in
+``parts``: each part is a complete rows layout of its own, and the layout's own
+rectangle is only their bounding box. Every geometric check goes through
+``layout_parts()``, so a plan never claims the space between its parts.
+
 The frontend twin (``planting-plans/plantLayouts.ts``) is pinned to this by
 ``tests/fixtures/plant_layouts.json``.
 """
@@ -26,7 +31,11 @@ LAYOUT_TOLERANCE_M = Decimal('0.005')
 DIRECTION_ALONG_LENGTH = 'along_length'
 DIRECTION_ACROSS_WIDTH = 'across_width'
 ROW_DIRECTIONS = (DIRECTION_ALONG_LENGTH, DIRECTION_ACROSS_WIDTH)
+# The pieces of one multi-part layout (#2299); more belong in separate plans.
+MAX_LAYOUT_PARTS = 50
 _TOLERANCE = Decimal('1e-9')
+_CENTIMETRE = Decimal('0.01')
+_STRIP_PRECISION = Decimal('0.000000001')
 
 
 @dataclass(frozen=True)
@@ -109,8 +118,12 @@ def generate_rows(
     return GeneratedRows(rows, per_row, in_row_spacing_m, plant_limit)
 
 
-def layout_bounds(layout: dict) -> tuple[Decimal, Decimal, Decimal, Decimal]:
-    """The two corners of a placed rectangle in the bed's frame."""
+def layout_parts(layout: dict) -> list[dict]:
+    """The independently placed pieces of a layout: its parts, otherwise the layout itself."""
+    return list(layout.get('parts') or ()) or [layout]
+
+
+def _part_bounds(layout: dict) -> tuple[Decimal, Decimal, Decimal, Decimal]:
     x, y, width, length = (
         Decimal(str(layout[key])) for key in ('x_m', 'y_m', 'width_m', 'length_m')
     )
@@ -119,6 +132,45 @@ def layout_bounds(layout: dict) -> tuple[Decimal, Decimal, Decimal, Decimal]:
         sine, cosine = Decimal(str(abs(math.sin(angle)))), Decimal(str(abs(math.cos(angle))))
         width, length = width * cosine + length * sine, width * sine + length * cosine
     return x, y, x + width, y + length
+
+
+def layout_bounds(layout: dict) -> tuple[Decimal, Decimal, Decimal, Decimal]:
+    """The two corners of a placed rectangle, or of all its parts, in the bed's frame."""
+    corners = [_part_bounds(part) for part in layout_parts(layout)]
+    return (
+        min(corner[0] for corner in corners),
+        min(corner[1] for corner in corners),
+        max(corner[2] for corner in corners),
+        max(corner[3] for corner in corners),
+    )
+
+
+def parts_bounding_box(parts: list[dict]) -> dict[str, Decimal]:
+    """The stored rectangle of a multi-part layout, rounded outwards to its field precision."""
+    left, top, right, bottom = layout_bounds({'parts': parts})
+    # The tolerance keeps the floating-point remainder of a quarter turn from adding a centimetre.
+    width = ((right - left - _TOLERANCE) / _CENTIMETRE).to_integral_value(
+        rounding=ROUND_CEILING,
+    ) * _CENTIMETRE
+    length = ((bottom - top - _TOLERANCE * _STRIP_PRECISION) / _STRIP_PRECISION).to_integral_value(
+        rounding=ROUND_CEILING,
+    ) * _STRIP_PRECISION
+    return {'x_m': left, 'y_m': top, 'width_m': width, 'length_m': length}
+
+
+def translate_layout(layout: dict, dx: object, dy: object) -> dict:
+    """The same layout moved by ``dx`` × ``dy`` metres, all of its parts included."""
+    def shifted(item: dict) -> dict:
+        return {
+            **item,
+            'x_m': float(Decimal(str(item['x_m'])) + Decimal(str(dx))),
+            'y_m': float(Decimal(str(item['y_m'])) + Decimal(str(dy))),
+        }
+
+    moved = shifted(layout)
+    if layout.get('parts'):
+        moved['parts'] = [shifted(part) for part in layout['parts']]
+    return moved
 
 
 def layout_inside(layout: dict, width_m: object, length_m: object) -> bool:
@@ -131,19 +183,26 @@ def layout_inside(layout: dict, width_m: object, length_m: object) -> bool:
 
 def layout_footprint(layout: dict) -> tuple[Decimal, ...]:
     """Compare the shape and orientation, even when two bounding boxes coincide."""
-    values = (
-        layout['x_m'],
-        layout['y_m'],
-        layout['width_m'],
-        layout['length_m'],
-        layout.get('angle_deg') or 0,
+    return tuple(
+        Decimal(str(value))
+        for part in layout_parts(layout)
+        for value in (
+            part['x_m'], part['y_m'], part['width_m'], part['length_m'],
+            part.get('angle_deg') or 0,
+        )
     )
-    return tuple(Decimal(str(value)) for value in values)
 
 
 def layouts_intersect(a: dict, b: dict) -> bool:
-    left, top, right, bottom = layout_bounds(a)
-    other_left, other_top, other_right, other_bottom = layout_bounds(b)
+    """Whether any part of one layout overlaps any part of the other."""
+    return any(
+        _parts_intersect(part, other) for part in layout_parts(a) for other in layout_parts(b)
+    )
+
+
+def _parts_intersect(a: dict, b: dict) -> bool:
+    left, top, right, bottom = _part_bounds(a)
+    other_left, other_top, other_right, other_bottom = _part_bounds(b)
     if not (
         left < other_right and other_left < right and top < other_bottom and other_top < bottom
     ):

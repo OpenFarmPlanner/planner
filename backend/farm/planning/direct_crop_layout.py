@@ -4,7 +4,7 @@ from farm.models import BedLayout, FieldLayout, Location, PlantingPlan
 from farm.planning.individual_graphic import IndividualGraphicConflict, lock_graphic_scene
 from farm.services.bed_layouts import create_bed_layout, create_field_layout, save_location_boundary
 from farm.services.graphic_child_placement import WORLD_UNITS_PER_METER, area_units_per_meter
-from farm.services.plant_layouts import layout_bounds, layouts_intersect
+from farm.services.plant_layouts import layout_bounds, layouts_intersect, translate_layout
 
 
 def direct_layout_geometry_issue(
@@ -35,7 +35,7 @@ def direct_layout_geometry_issue(
         *(area for key, area in scene.parcels.items() if key != plan.parcel_id),
         *scene.beds_by_field.get(plan.parcel_id, ()),
     ]
-    translated = {**plan.layout, 'x_m': left, 'y_m': top}
+    translated = translate_layout(plan.layout, target.footprint.x, target.footprint.y)
     for child in excluded:
         box = child.footprint
         if layouts_intersect(translated, {

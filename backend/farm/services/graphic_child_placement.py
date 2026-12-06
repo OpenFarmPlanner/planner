@@ -6,7 +6,7 @@ from django.db.models import Q
 
 from farm.history.graphic_conflicts import GraphicMutationConflict
 from farm.models import Field, Location, PlantingPlan
-from farm.services.plant_layouts import layout_bounds, layouts_intersect
+from farm.services.plant_layouts import layout_bounds, layout_parts, layouts_intersect
 
 WORLD_UNITS_PER_METER = 18
 
@@ -126,7 +126,9 @@ def automatic_child_position(parent, area, crops):
         raise GraphicMutationConflict({'code': 'graphic_area_move_layout_unmeasured'})
     sx, sy = area_units_per_meter('field' if site else 'bed', parent_size)
     siblings = parent.fields if site else parent.beds
-    occupied = [tuple(map(float, layout_bounds(crop))) for crop in crops]
+    occupied = [
+        tuple(map(float, layout_bounds(part))) for crop in crops for part in layout_parts(crop)
+    ]
     siblings = siblings.filter(project_id=parent.project_id).exclude(pk=area.pk)
     for sibling in siblings.select_related('layout'):
         layout = getattr(sibling, 'layout', None)
