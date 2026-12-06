@@ -1798,8 +1798,13 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     await expect.poll(() => graphicSelectionMarker(page, `graphical-stem-selection-${selectedStem.id}`))
       .toMatchObject({ width: 3, scalesStroke: false, listening: false, dash: [] });
     expect(await graphicSelectionMarker(page, `graphical-stem-selection-${neighbour.id}`)).toBeNull();
-    expect((await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
-    expect(await visibleDenseStems()).toHaveLength(0);
+    if (mode === 'Aufgaben') {
+      expect((await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
+      expect(await visibleDenseStems()).toHaveLength(0);
+    } else {
+      await expect.poll(() => groups(`individual-stem-${selectedStem.id}`)).toHaveLength(1);
+      expect(await groups(`individual-aggregate-${plan.id}`)).toHaveLength(0);
+    }
     await page.keyboard.press('Escape');
     await expect(selected).toHaveAttribute('aria-pressed', 'false');
   }
