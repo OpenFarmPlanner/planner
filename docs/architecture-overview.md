@@ -273,12 +273,12 @@ urgency mark on the right. On a bed with several plantings each task names
 its planting. The first three open tasks show and "+N more" expands the rest
 in the same sidebar; completion, load errors and a new selection keep the
 count and rows in step. The Path spacing section in Graphic settings shows the Shift hint
-for keyboard interaction. The canvas Layers button opens the four display
-modes and shows the current choice. Planting details (stored as `areas`, the
-former Growing areas mode, so saved preferences carry over) shows placed plants
-over the physical areas; Edit areas keeps its geometry-only legend. The
-crop-date navigator stays in the workspace toolbar for every mode with plants,
-that is all except Tasks (#1582). The first visit to Graphic shows a one-time
+for keyboard interaction. The canvas Layers button offers Crops, Crops & tasks (the default)
+and Tasks. A saved `areas` preference migrates to Crops. Both crop views use
+the toolbar's crop-date navigator and show the footprint of a saved layout.
+Zooming in reveals its rows and then its planned plant centres at their actual
+spacing. Each layout has one crop and variety label wherever space permits.
+Tasks shows urgency. Edit areas has its own geometry legend. The first visit to Graphic shows a one-time
 note that graphical planning is optional, in a row above the drawing area
 (#1778): the canvas is shorter by that row for layout and fit until the note
 is closed (short phone landscape defers the unread note to a taller view), and the context-menu gesture hint only follows afterwards, so the
@@ -312,7 +312,7 @@ independent of selection; unsaved drafts keep their own draft undo in their
 editor. Undo and Redo sit in the toolbar's icon group on wide layouts and inside
 the canvas tools disclosure on compact layouts. Ctrl/⌘+Z, Ctrl/⌘+Y and
 Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo.
-In Planting details (outside Edit areas), clicking a placed crop layout (#1582)
+In either crop view, clicking a placed crop layout (#1582)
 opens its preview. *Edit planting pattern* opens the layout toolbar
 (`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`) with length, width, planting
 spacing and a live draft. Dragging or arrow keys move the pattern. *Remove
@@ -332,17 +332,15 @@ with the handles, each field's typed value and each direction change are one
 step each. Ctrl/⌘+Z,
 Ctrl/⌘+Y or Ctrl/⌘+Shift+Z and the toolbar's Undo/Redo step through them, and
 Escape drops the values with their history.
-At low zoom, twelve or more genuine plants of one plan that would sit closer than
-about 6 screen pixels apart are drawn as one marker with their count (#1582);
-clicking it zooms to them. A plan being edited, dragged, saved or with a selected
-plant is always drawn in full, and nothing is stored.
-*Plan bed* temporarily shows Planting details and zooms the canvas to that bed.
-*Fit to view* or Escape returns to the whole location and the previous layers.
-Adding plants, editing a layout and editing individual positions also show
-Planting details for the draft, with the edited layout visible even outside the
-selected crop date. The temporary date and layer leave the browsing preference
-alone. Saving or canceling restores the browsing view, and a failed save keeps
-the draft and its preview.
+In the crop views, twelve or more genuine plants of one plan that are closer
+than about 6 screen pixels on average share a count marker. Zoom in to see
+individual stems. Selecting a stem keeps it visible. The Tasks view groups
+annual individual plants by plan and shows their task count once.
+*Plan bed* zooms the canvas to that bed. *Fit to view* or Escape returns to the
+whole location. Adding plants or editing a layout keeps the active crop view.
+Starting from Tasks temporarily shows Crops. The edited layout stays visible
+outside the selected crop date. Saving or canceling restores the browsing view
+and date. A failed save keeps the draft and its preview.
 The bed's context menu offers the same per layout (*Edit layout of …*), which
 focuses the length input, so the route also works by keyboard and touch.
 While open, the layout can also be dragged and resized on the canvas: a proxy
