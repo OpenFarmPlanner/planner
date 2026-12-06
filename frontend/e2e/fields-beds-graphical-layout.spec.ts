@@ -2248,11 +2248,18 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   // These examples exercise bed-level summaries. A bed with only a known area
   // has no proposed strip taking ownership of its phase, tasks or pointer target.
   for (const bedId of [growth, harvest, mixed]) {
-    const bed = await apiRequest<{ area_sqm: string }>(page, 'GET', `/beds/${bedId}/`);
-    await apiRequest(page, 'PATCH', `/beds/${bedId}/`, {
+    const bed = await apiRequest<{ area_sqm: string; geometry: { version_id: number; revision: number } }>(
+      page, 'GET', `/beds/${bedId}/`);
+    const change = await apiRequest<{ token: string }>(page, 'POST', '/growing-area-geometry/preview/', {
+      kind: 'bed', id: bedId, action: 'correction', version_id: bed.geometry.version_id, revision: bed.geometry.revision,
       length_m: null, width_m: null, area_sqm: bed.area_sqm,
     });
+    await apiRequest(page, 'POST', '/growing-area-geometry/confirm/', { token: change.token, request_id: crypto.randomUUID() });
   }
+  await apiRequest(page, 'PUT', `/locations/${site.id}/layouts/`, {
+    bed_layouts: [{ bed: growth, x: 8, y: 310 }, { bed: harvest, x: 110, y: 310 }, { bed: mixed, x: 8, y: 432 }],
+    field_layouts: [],
+  });
   const { results: mixedPlans } = await apiRequest<{ results: {
     crop_name: string; crop_display_name: string | null; crop_variety: string | null; planting_date: string;
   }[] }>(page, 'GET', `/planting-plans/?bed=${mixed}`);
@@ -2300,7 +2307,7 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   expect(combinedHarvest.fill).not.toBe(normalFill);
   expect((await shape(growth)).fill).toBe(normalFill);
   const hover = page.getByRole('tooltip').filter({ hasText: 'Erntebeet' });
-  const harvestPoint = shapePoint((await canvasRects(page, `bed-rect-${harvest}`))[0]);
+  const harvestPoint = await canvasInteractionPoint(page, `bed-rect-${harvest}`);
   await page.mouse.move(harvestPoint.x, harvestPoint.y);
   await expect(hover).toHaveCount(0);
   await page.mouse.click(harvestPoint.x, harvestPoint.y);
