@@ -593,19 +593,26 @@ test('keeps an existing diagonal row until a direction is explicitly chosen', as
       ],
     },
   }, season.id);
+  await apiRequest(page, 'PATCH', `/crops/${lettuce.id}/`, { row_spacing_cm: null });
+  await expect.poll(async () => (await plansOf(page, lettuce.id))[0].layout_spacing).toBeNull();
   await page.reload();
   await screenRect(page, `crop-layout-region-${row.id}`);
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   const point = at(await screenRect(page, `crop-layout-region-${row.id}`), 0.5, 0.5);
   await page.mouse.click(point.x, point.y);
   await page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true }).click();
-  const direction = layoutToolbar(page).getByLabel('Reihenrichtung');
+  const toolbar = layoutToolbar(page);
+  await expect(toolbar.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,50');
+  await expect(toolbar.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveCount(0);
+  const direction = toolbar.getByLabel('Reihenrichtung');
   await expect(direction).toHaveValue('existing');
   const readLayout = async () => (await plansOf(page, lettuce.id))[0].layout;
   expect(await readLayout()).toEqual(row.layout);
   await direction.selectOption('along_length');
   await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(async () => Number((await readLayout())!.angle_deg)).toBe(0);
+  await expect.poll(async () => Number((await plansOf(page, lettuce.id))[0].row_spacing_m)).toBe(0.5);
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect.poll(readLayout).toEqual(row.layout);
 });

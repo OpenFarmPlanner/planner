@@ -168,8 +168,11 @@ export function cropLayoutRows(edit: CropLayoutEdit) {
   return generateDraftRows(edit.values, layout.direction ?? 'along_length', layout.plant_limit);
 }
 
-export function cropLayoutSpacing({ inRowSpacingM, rowSpacingM }: CropLayoutValues) {
-  return inRowSpacingM && rowSpacingM ? { in_row_m: inRowSpacingM, row_m: rowSpacingM } : null;
+export function cropLayoutSpacing({ inRowSpacingM, rowSpacingM, angleDeg, widthM }: CropLayoutValues) {
+  // Older single rows may have lost their inherited pitch. Keep the saved footprint while repairing it.
+  const pitch = rowSpacingM ?? (angleDeg !== undefined && inRowSpacingM && widthM
+    ? Math.min(inRowSpacingM, widthM) : null);
+  return inRowSpacingM && pitch ? { in_row_m: inRowSpacingM, row_m: pitch } : null;
 }
 
 /**
@@ -184,6 +187,8 @@ const NEW_CROP_LAYOUT_ID = -1;
 function layoutValues(plan: PlantingPlan): CropLayoutValues | null {
   if (!plan.layout) return null;
   const rect = layoutRect(plan.layout);
+  const singleRow = plan.layout.angle_deg !== undefined;
+  const inherited = plan.layout_recommended_spacing;
   const original: CropLayoutValues = {
     xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
     marginWidthM: plan.layout.margin_width_m === undefined ? undefined : Number(plan.layout.margin_width_m),
@@ -193,8 +198,8 @@ function layoutValues(plan: PlantingPlan): CropLayoutValues | null {
     ...(plan.layout.kind === 'rows' && {
       direction: plan.layout.direction ?? 'along_length',
       angleDeg: plan.layout.angle_deg === undefined ? undefined : Number(plan.layout.angle_deg),
-      inRowSpacingM: plan.layout_spacing?.in_row_m ?? null,
-      rowSpacingM: plan.layout_spacing?.row_m ?? null,
+      inRowSpacingM: plan.layout_spacing?.in_row_m ?? (singleRow ? Number(plan.in_row_spacing_m ?? inherited?.in_row_m) || null : null),
+      rowSpacingM: plan.layout_spacing?.row_m ?? (singleRow ? Number(plan.row_spacing_m ?? inherited?.row_m) || undefined : null),
       marginM: plan.layout.margin_m == null ? undefined : Number(plan.layout.margin_m),
     }),
     ...(plan.layout.kind === 'area' && plan.layout.procedural && {
@@ -439,7 +444,8 @@ export function useCropLayoutEdit() {
     const { id, updated_at } = currentEdit.plan;
     const generation = editGeneration.current;
     const spacing: CropLayoutSpacingInput = {};
-    const { inRowSpacingM, rowSpacingM } = currentEdit.values;
+    const { inRowSpacingM } = currentEdit.values;
+    const rowSpacingM = cropLayoutSpacing(currentEdit.values)?.row_m;
     const recommended = currentEdit.plan.layout_recommended_spacing;
     if (layout.kind === 'rows' && inRowSpacingM && inRowSpacingM !== currentEdit.original.inRowSpacingM) {
       spacing.in_row_spacing_m = inRowSpacingM === recommended?.in_row_m ? null : inRowSpacingM;

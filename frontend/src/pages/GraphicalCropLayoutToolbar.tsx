@@ -152,7 +152,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const linkedSpacing = (recommendedRowSpacing !== null && recommendedRowSpacing === recommendedPlantSpacing)
     && (values.rowSpacingM === values.inRowSpacingM || values.rowSpacingM === undefined);
   const effectiveMargins = rowLayoutMargins(cropLayoutRect(values), layout?.direction ?? 'along_length',
-    { in_row_m: values.inRowSpacingM ?? 0, row_m: values.rowSpacingM ?? 0 },
+    spacing ?? { in_row_m: values.inRowSpacingM ?? 0, row_m: values.rowSpacingM ?? 0 },
     { ...values, plantDiameterM: values.plantDiameterM ?? undefined });
   const margins = {
     marginWidth: values.marginWidthM === undefined ? values.marginM : values.marginWidthM,
