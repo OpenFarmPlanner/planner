@@ -16,6 +16,7 @@ import type Konva from "konva";
 import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
+import { trackGraphicalMouseBox } from './trackGraphicalMouseBox';
 import { useGraphicalExplicitPan } from './useGraphicalExplicitPan';
 import { createPlantingTools, type ToolArea } from './graphicalPlantingTools';
 import { GraphicalPlantingToolLayer } from './GraphicalPlantingToolLayer';
@@ -611,10 +612,7 @@ export default function GraphicalFields({
   // The selection box (#1779): a mouse drag from free canvas space (#2115), or one box from the touch tool.
   const [boxToolLocation, setBoxToolLocation] = useState<number | null>(null);
   const consumedBox = useRef(false);
-  /** A primary mouse press on free space; it becomes the selection box after the drag distance. */
-  const pendingBox = useRef<{
-    locationId: number; screen: Point; start: Point; additive: boolean; target: 'move' | 'select';
-  } | null>(null);
+  const cancelMouseBox = useRef<(() => void) | null>(null);
   const [selectionBox, setSelectionBox] = useState<{
     locationId: number; start: Point; current: Point; additive: boolean;
     /** In Edit graphic the box feeds the move selection, otherwise the plant or area multi-selection. */
@@ -802,7 +800,7 @@ export default function GraphicalFields({
     acceptsSpace: target => acceptsGraphicKeys(target),
     canStart: locationId => !activePinches.current.has(locationId),
     onStart: (locationId, pointer) => {
-      pendingBox.current = null;
+      cancelMouseBox.current?.();
       savedStemPress.current = null;
       objects.cancelPress();
       endPanSession(locationId);
@@ -3750,12 +3748,11 @@ export default function GraphicalFields({
     viewport: ViewportState,
     event: KonvaEventObject<MouseEvent>,
   ): void => {
+    cancelMouseBox.current?.();
     consumedBox.current = false;
-    pendingBox.current = null;
     if (drawPointerDown(locationId, event)) return;
-    if (boxPointerDown(locationId, event)) return;
     captureSavedStemPress(objects.beginStage(event));
-    if (beginPendingBox(locationId, event)) return;
+    if (beginMouseBox(locationId, event)) return;
     // An active row or area tool draws with the mouse instead of panning (#2117).
     const tool = individualPlants.editor.placing;
     if ((tool === 'row' || tool === 'area') && (event.target as Konva.Node).hasName?.('individual-placement-surface')) return;
@@ -3768,8 +3765,7 @@ export default function GraphicalFields({
     event: KonvaEventObject<MouseEvent>,
   ): void => {
     if (drawPointerMove(locationId)) return;
-    if (boxPointerMove(locationId)) return;
-    if (promotePendingBox(locationId, event)) return;
+    if (cancelMouseBox.current) return;
     objects.moveStage(event);
     if (editingAreas && hoverPointer && !event.evt.buttons) {
       const key = graphicalObjectAt(event);
@@ -3783,9 +3779,7 @@ export default function GraphicalFields({
   };
 
   const handleStageMouseUp = (locationId: number): void => {
-    pendingBox.current = null;
     drawPointerUp();
-    finishSelectionBox();
     endPanSession(locationId);
   };
 
@@ -3809,8 +3803,8 @@ export default function GraphicalFields({
   };
 
   const boxPoint = (locationId: number) => stageRefs.current[locationId]?.getRelativePointerPosition() ?? null;
-  const boxPointerDown = (locationId: number, event: KonvaEventObject<MouseEvent | TouchEvent>): boolean => {
-    if (drawing || ('button' in event.evt && event.evt.button !== 0)) return false;
+  const boxPointerDown = (locationId: number, event: KonvaEventObject<TouchEvent>): boolean => {
+    if (drawing) return false;
     const editing = isLocationEditMode(locationId);
     if (boxToolLocation !== locationId || !canBoxSelect(locationId)) return false;
     const point = boxPoint(locationId);
@@ -3840,38 +3834,40 @@ export default function GraphicalFields({
     }
     return canStartPanSession(event);
   };
-  const beginPendingBox = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
-    if (event.evt.button !== 0 || !areaInteractionEnabled || cropLayout.edit
-      || !canBoxSelect(locationId) || !isFreeBoxSpace(event)) return false;
-    const screen = stageRefs.current[locationId]?.getPointerPosition();
+  const beginMouseBox = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
+    const explicit = boxToolLocation === locationId;
+    if (event.evt.button !== 0 || !canBoxSelect(locationId)
+      || (!explicit && (!areaInteractionEnabled || cropLayout.edit || !isFreeBoxSpace(event)))) return false;
+    const stage = stageRefs.current[locationId];
     const start = boxPoint(locationId);
-    if (!screen || !start) return false;
-    pendingBox.current = {
-      locationId, screen, start, additive: isAdditiveClick(event.evt),
-      target: isLocationEditMode(locationId) ? 'move' : 'select',
-    };
+    if (!stage || !start) return false;
+    const box = { locationId, start, current: start, additive: isAdditiveClick(event.evt),
+      target: isLocationEditMode(locationId) ? 'move' as const : 'select' as const };
+    cancelMouseBox.current = trackGraphicalMouseBox(stage, event.evt, explicit, {
+      start: () => {
+        consumedBox.current = true;
+        savedStemPress.current = null;
+        objects.cancelPress();
+        endPanSession(locationId);
+        setSelectionBox(box);
+      },
+      move: current => setSelectionBox({ ...box, current }),
+      end: current => {
+        cancelMouseBox.current = null;
+        if (current) finishSelectionBox({ ...box, current });
+      },
+      cancel: () => {
+        cancelMouseBox.current = null;
+        consumedBox.current = true;
+        savedStemPress.current = null;
+        objects.cancelPress();
+        setSelectionBox(null);
+        setBoxToolLocation(null);
+      },
+    });
     return true;
   };
-  /** A short press stays a click; past the drag distance the press draws the box instead. */
-  const promotePendingBox = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
-    const pending = pendingBox.current;
-    if (pending?.locationId !== locationId) return false;
-    // A release outside the stage never reaches mouseup; a move without the button must not start a box.
-    if (!(event.evt.buttons & 1)) {
-      pendingBox.current = null;
-      return false;
-    }
-    const pointer = stageRefs.current[locationId]?.getPointerPosition();
-    const point = boxPoint(locationId);
-    if (!pointer || !point
-      || Math.hypot(pointer.x - pending.screen.x, pointer.y - pending.screen.y) <= GRAPHICAL_DRAG_DISTANCE) return false;
-    pendingBox.current = null;
-    consumedBox.current = true;
-    savedStemPress.current = null;
-    objects.cancelPress();
-    setSelectionBox({ locationId, start: pending.start, current: point, additive: pending.additive, target: pending.target });
-    return true;
-  };
+  useEffect(() => () => cancelMouseBox.current?.(), [moveScope]);
   const insideBox = (rect: PlacementRect, point: Point) => point.x >= rect.x && point.y >= rect.y
     && point.x <= rect.x + rect.width && point.y <= rect.y + rect.height;
   const visibleAreaTargets = (rect?: PlacementRect) => {
@@ -3967,8 +3963,7 @@ export default function GraphicalFields({
     width: Math.abs(box.current.x - box.start.x), height: Math.abs(box.current.y - box.start.y),
   });
   /** Selects the fully contained beds of one parcel, or parcels; nothing is written. */
-  const finishSelectionBox = (): boolean => {
-    const box = selectionBox;
+  const finishSelectionBox = useEventCallback((box: typeof selectionBox = selectionBox): boolean => {
     if (!box) return false;
     setSelectionBox(null);
     setBoxToolLocation(null);
@@ -4000,14 +3995,14 @@ export default function GraphicalFields({
     setDimensionEdit(null);
     moveSelection.selectGroups(groupMoveTargets(described), box.additive);
     return true;
-  };
+  });
   const toggleSelectionBoxTool = (locationId: number) => {
     setSelectionBox(null);
     setBoxToolLocation(current => (current === locationId ? null : locationId));
   };
   // Escape first ends the selection-box tool, before it reaches the move draft.
   useEffect(() => {
-    if (boxToolLocation === null && !selectionBox) return;
+    if (cancelMouseBox.current || (boxToolLocation === null && !selectionBox)) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as Element | null;
       if (event.key !== 'Escape' || isTypingInEditableElement(target)
@@ -5563,8 +5558,10 @@ export default function GraphicalFields({
                     }
                     onMouseUp={() => handleStageMouseUp(locationId)}
                     onMouseLeave={() => {
-                      handleStageMouseUp(locationId);
-                      objects.cancelPress();
+                      if (!cancelMouseBox.current) {
+                        handleStageMouseUp(locationId);
+                        objects.cancelPress();
+                      }
                       const stage = stageRefs.current[locationId];
                       if (stage) stage.container().style.cursor = '';
                     }}

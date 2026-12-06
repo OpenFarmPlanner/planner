@@ -1241,7 +1241,6 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   const rects = (await Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`))))
     .sort((a, b) => a.y - b.y);
   const left = Math.min(...rects.map(rect => rect.x)) - 8;
-  const right = Math.max(...rects.map(rect => rect.x + rect.width)) + 8;
   const parcel = await screenRect(page, `field-rect-${field.id}`);
   const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
     // The closing tool menu keeps its backdrop over the canvas for its transition.
@@ -1259,8 +1258,36 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   await expect(page.getByRole('button', { name: 'Mit Rahmen auswählen' })).toHaveCount(0);
   // The parcel itself drags in Edit graphic, so the box starts in the free location area beside it.
   expect(left).toBeGreaterThan(parcel.x);
-  await drag({ x: parcel.x - 12, y: rects[0].y - 8 }, { x: right, y: (rects[1].y + rects[1].height + rects[2].y) / 2 });
+  const anchor = { x: parcel.x - 12, y: rects[0].y - 8 };
+  const lowerEdge = (rects[1].y + rects[1].height + rects[2].y) / 2;
+  const canvas = (await page.locator('.konvajs-content:visible').boundingBox())!;
+  const outside = { x: canvas.x + canvas.width + 20, y: lowerEdge };
+  const boxVisible = () => page.evaluate(() => (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+    .some(stage => stage.container().isConnected && Boolean(stage.findOne(node => node.getAttr('data-testid') === 'graphical-selection-box'))));
   const bedToolbar = page.getByRole('region', { name: 'Ausgewählte Beete' });
+  for (const reason of ['Escape', 'pointercancel', 'lostpointercapture', 'blur', 'visibilitychange', 'release']) {
+    await expect.poll(() => page.evaluate(p => document.elementFromPoint(p.x, p.y)?.tagName, anchor)).toBe('CANVAS');
+    await page.mouse.move(anchor.x, anchor.y);
+    await page.mouse.down();
+    await page.mouse.move(outside.x, outside.y, { steps: 4 });
+    await expect.poll(boxVisible).toBe(true);
+    if (reason === 'Escape') await page.keyboard.press('Escape');
+    if (reason === 'pointercancel' || reason === 'lostpointercapture') {
+      await page.evaluate(type => window.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse', isPrimary: true })), reason);
+    }
+    if (reason === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    if (reason === 'visibilitychange') await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Reflect.deleteProperty(document, 'hidden');
+    });
+    if (reason !== 'release') {
+      await expect.poll(boxVisible).toBe(false);
+      await expect(bedToolbar).toHaveCount(0);
+    }
+    await page.mouse.up();
+    await expect.poll(boxVisible).toBe(false);
+  }
   await expect(bedToolbar).toContainText('2 Beete ausgewählt');
   await page.keyboard.press('Escape');
   await expect(bedToolbar).toHaveCount(0);
