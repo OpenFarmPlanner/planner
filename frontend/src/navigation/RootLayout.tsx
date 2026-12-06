@@ -1340,7 +1340,7 @@ function RootLayout() {
                   noWrap={!isCalendarPage && !wrapsPageTitle}
                   sx={{
                     minWidth: isCalendarPage ? 'min-content' : 0,
-                    maxWidth: { xs: 180, sm: 220 },
+                    maxWidth: { xs: wrapsPageTitle ? 240 : 180, sm: wrapsPageTitle ? 280 : 220 },
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: isCalendarPage || wrapsPageTitle ? 'normal' : 'nowrap',

@@ -27,12 +27,13 @@ test('moderation and notification history have one fully readable heading', asyn
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(main.getByText(title, { exact: true })).toHaveCount(0);
       expect(await heading.evaluate(element => element.scrollWidth <= element.clientWidth + 1
-        && element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+        && element.scrollHeight <= element.clientHeight + 1
+        && element.clientHeight <= 2 * parseFloat(getComputedStyle(element).lineHeight) + 1)).toBe(true);
       await expect(page).toHaveTitle(title + ' – OpenFarmPlanner');
       if (route === 'public-library-moderation') {
-        await expect(main.getByRole('heading', {
-          level: 2, name: frCrops.library.moderation.contributions.title, exact: true,
-        })).toBeVisible();
+        const contributions = frCrops.library.moderation.contributions.title;
+        const queue = main.getByRole('region', { name: contributions, exact: true });
+        await expect(queue.getByRole('heading', { level: 2, name: contributions, exact: true })).toBeVisible();
       } else {
         await expect(main.getByRole('button', { name: frNotifications.history.back, exact: true })).toBeVisible();
         await expect(main.getByRole('button', { name: frNotifications.markAllRead.label, exact: true })).toBeDisabled();
