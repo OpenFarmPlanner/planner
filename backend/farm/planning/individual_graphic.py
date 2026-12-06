@@ -3,11 +3,12 @@
 from dataclasses import dataclass
 from math import floor, isclose, isfinite
 
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
-from farm.models import Bed, BedLayout, Field, FieldLayout, Location
+from farm.models import Bed, BedLayout, Field, FieldLayout, GrowingAreaGeometryVersion, Location
 from farm.services.growing_area_geometry import geometry_view_date, resolve_geometry
 
 WORLD_UNITS_PER_METER = 18
@@ -206,19 +207,43 @@ def _check_bed(bed, rect, layout, parcel):
     return Area(bed, rect, size is not None, across)
 
 
+def _scene_rows(project, site, season):
+    fields = Field.objects.filter(project=project)
+    beds = Bed.objects.filter(project=project, field__project=project)
+    if season is None:
+        return fields.filter(location=site), beds.filter(field__location=site)
+    versions = GrowingAreaGeometryVersion.objects.applicable().filter(
+        project=project, effective_from__lte=geometry_view_date(season),
+    )
+    fields = fields.filter(
+        Q(location=site) | Q(pk__in=versions.filter(parent_location=site).values('field_id')),
+    )
+    beds = beds.filter(
+        Q(field__in=fields) | Q(pk__in=versions.filter(parent_field__in=fields).values('bed_id')),
+    )
+    return fields, beds
+
+
 def _season_scene_areas(project, season, site, fields, beds, frames):
     dated = resolve_geometry(project, geometry_view_date(season), loaded=[site, *fields, *beds])
     if not dated.get('location', site.pk).assignable:
         raise geometry_changed()
-    for kind, entities in [('location', [site]), ('field', fields), ('bed', beds)]:
-        for entity in entities:
-            version = dated.get(kind, entity.pk)
-            if version.version_id is not None:
-                entity.width_m, entity.length_m = version.width_m, version.length_m
-    # Inactive reference areas may still be drawn. An omitted active area makes
-    # the scene stale, since it could occupy the proposed destination.
-    fields = [f for f in fields if dated.get('field', f.pk).assignable or ('field', f.pk) in frames]
-    beds = [b for b in beds if dated.get('bed', b.pk).assignable or ('bed', b.pk) in frames]
+    # Check membership against the date drawn on the canvas. Only these in-memory
+    # copies use dated parents and dimensions, including visible inactive references.
+    def visible(kind, entity):
+        version = dated.get(kind, entity.pk)
+        if version.version_id is not None:
+            entity.width_m, entity.length_m = version.width_m, version.length_m
+        if kind == 'field':
+            entity.location_id = version.parent_id
+        elif kind == 'bed':
+            entity.field_id = version.parent_id
+        return version.assignable or (kind, entity.pk) in frames
+
+    visible('location', site)
+    fields = [f for f in fields if visible('field', f) and f.location_id == site.pk]
+    field_ids = {f.pk for f in fields}
+    beds = [b for b in beds if visible('bed', b) and b.field_id in field_ids]
     return fields, beds
 
 
@@ -237,16 +262,9 @@ def lock_graphic_scene(project, submitted, *, season=None):
         _verified(origin[0], site.boundary_x)
         _verified(origin[1], site.boundary_y)
     # Match save_location_layouts: evaluate the bed locks before locking fields.
-    beds = list(
-        Bed.objects.select_for_update(no_key=True, of=('self',))
-        .filter(project=project, field__project=project, field__location=site)
-        .order_by('pk')
-    )
-    fields = list(
-        Field.objects.select_for_update(no_key=True)
-        .filter(project=project, location=site)
-        .order_by('pk')
-    )
+    field_rows, bed_rows = _scene_rows(project, site, season)
+    beds = list(bed_rows.select_for_update(no_key=True, of=('self',)).order_by('pk'))
+    fields = list(field_rows.select_for_update(no_key=True).order_by('pk'))
     frame_rows = submitted['footprints']
     frames = {
         (row['kind'], row['id']): Footprint(row['x'], row['y'], row['width'], row['height'])
@@ -261,10 +279,11 @@ def lock_graphic_scene(project, submitted, *, season=None):
         layout.field_id: layout
         for layout in FieldLayout.objects.filter(project=project, location=site)
     }
-    bed_layouts = {
-        layout.bed_id: layout
-        for layout in BedLayout.objects.filter(project=project, bed_id__in=[bed.pk for bed in beds])
-    }
+    layouts = BedLayout.objects.filter(project=project, bed_id__in=[bed.pk for bed in beds])
+    if season is not None:
+        # The schematic location endpoint only returns offsets for its present beds.
+        layouts = layouts.filter(bed__field__location=site)
+    bed_layouts = {layout.bed_id: layout for layout in layouts}
     parcels = {
         field.pk: _check_parcel(
             field, frames['field', field.pk], field_layouts.get(field.pk), origin

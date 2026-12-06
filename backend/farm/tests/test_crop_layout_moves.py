@@ -13,7 +13,9 @@ from farm.models import (
     Bed,
     BedLayout,
     CropLoss,
+    Field,
     GrowingAreaGeometryVersion,
+    Location,
     PlantingPlan,
     ProjectMembership,
     Season,
@@ -326,6 +328,44 @@ class WholeLayoutTransferTest(CropLayoutFixture):
         occupied.save()
         response = self.transfer()
         self.assertEqual(response.status_code, 200, response.data)
+
+    def test_season_scene_uses_the_dated_field_and_bed_parents(self):
+        later_site = Location.objects.create(project=self.project, name='New site')
+        later_field = Field.objects.create(
+            project=self.project, location=later_site, name='New field',
+        )
+        self.season.start_date += timedelta(days=210)
+        self.season.end_date += timedelta(days=210)
+        self.season.save()
+        self.rows.planting_date = self.season.start_date
+        self.rows.save()
+        for owner, current_parent, season_parent, size in [
+            ({'field': self.field}, {'parent_location': later_site},
+             {'parent_location': self.location}, (20, 20)),
+            ({'bed': self.target}, {'parent_field': later_field},
+             {'parent_field': self.field}, (4, 8)),
+        ]:
+            width, length = size
+            timeline = [(self.today, current_parent), (self.season.start_date, season_parent)]
+            for day, parent in timeline:
+                GrowingAreaGeometryVersion.objects.update_or_create(
+                    project=self.project, effective_from=day, **owner,
+                    defaults={**parent, 'length_m': length, 'width_m': width,
+                              'confirmed_area_sqm': Decimal(length * width),
+                              'measurement_basis': GrowingAreaGeometryVersion.BASIS_DIMENSIONS,
+                              'origin': GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE},
+                )
+        Field.objects.filter(pk=self.field.pk).update(location=later_site)
+        Bed.objects.filter(pk=self.target.pk).update(field=later_field)
+        moved = self.transfer()
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.rows.refresh_from_db()
+        self.assertEqual(self.rows.bed_id, self.target.pk)
+        self.assertEqual(self.revert(moved.data['batch_id']).status_code, 200)
+        self.target.refresh_from_db()
+        self.field.refresh_from_db()
+        self.assertEqual((self.target.field_id, self.field.location_id),
+                         (later_field.pk, later_site.pk))
 
     def test_equal_width_area_reaches_bed_with_a_fractional_centimetre_origin(self):
         self.scene['footprints'][-1]['x'] = 5.003
