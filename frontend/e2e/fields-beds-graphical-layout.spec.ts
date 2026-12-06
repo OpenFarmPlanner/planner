@@ -1360,7 +1360,10 @@ test.describe('Graphic location selection on a phone', () => {
 
   test('shows an ordinary location name at 375px and opens full names at 320px', async ({ page, request }) => {
     await page.setViewportSize({ width: 375, height: 800 });
-    await loginWithDeterministicProject(page, request, 'graphic-phone-location-name', { loginAsAdmin: true, demoProject: true });
+    await page.clock.setFixedTime(new Date(2026, 8, 24, 12));
+    await loginWithDeterministicProject(page, request, 'graphic-phone-location-name', {
+      loginAsAdmin: true, demoProject: true, demoYear: 2026,
+    });
     const { results: locations } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
     const otherLocation = locations.find(({ name }) => name === 'Hofgarten')!;
     const longName = 'Acker am Bach hinter der alten Brücke und der Streuobstwiese';
@@ -1403,6 +1406,19 @@ test.describe('Graphic location selection on a phone', () => {
     await expect(today).toBeVisible();
     await expect.poll(() => today.evaluate(element => element.scrollWidth - element.clientWidth))
       .toBeLessThanOrEqual(1);
+    expect((await toolbar.boundingBox())?.height).toBe(44);
+
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'es' });
+    await page.reload();
+    const date = toolbar.getByTestId('graphical-crop-date');
+    await date.tap();
+    const picker = page.getByRole('dialog', { name: 'Fecha de referencia de los cultivos' });
+    await picker.getByRole('button', { name: 'Intervalo de fechas', exact: true }).tap();
+    await picker.getByLabel('Desde', { exact: true }).fill('2026-09-01');
+    await picker.getByLabel('Hasta', { exact: true }).fill('2026-10-31');
+    await page.keyboard.press('Escape');
+    await expect(date).toHaveAccessibleName(/Intervalo de fechas · Del 0?1\/0?9\/2026 al 31\/10\/2026/);
+    await expect(date.getByText(/^Del .* al /)).toBeHidden();
     expect((await toolbar.boundingBox())?.height).toBe(44);
   });
 });
