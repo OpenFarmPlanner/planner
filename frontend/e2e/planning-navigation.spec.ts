@@ -165,7 +165,35 @@ test('cycles through every navigation leaf in both directions and keeps the sele
   await row.getByText('Bohnenbeet').click();
   await page.getByRole('button', { name: 'Grafisch bearbeiten' }).click();
   await expect(page.getByTestId('graphical-location-name')).toHaveText('Westgarten');
-  await expect(page.getByRole('region', { name: 'Abmessungen von „Bohnenbeet“' })).toBeVisible();
+  const dimensions = page.getByRole('region', { name: 'Abmessungen von „Bohnenbeet“' });
+  await expect(dimensions).toBeVisible();
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Beetdetails' }).click();
+  await expect(page).toHaveURL(url => url.pathname.endsWith(`/beds/${bed.id}`));
+  await page.goBack();
+  await expect(dimensions).toBeVisible();
   await page.goBack();
   await expect(row).toBeVisible();
+  // Reopen without selecting again: the table kept its own selection through both Back steps.
+  await page.getByRole('button', { name: 'Grafisch bearbeiten' }).click();
+  await expect(dimensions).toBeVisible();
+});
+
+test('restores a pre-migration Graphic history entry with its original crop date', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'graphic-planning-legacy-history', { loginAsAdmin: true });
+  const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Historischer Garten' });
+  const year = new Date().getFullYear();
+  await apiRequest(page, 'POST', '/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+  await page.goto('/app/fields-beds');
+  await page.evaluate(({ id, year }) => {
+    const key = 'legacy-graphic-entry';
+    window.history.replaceState({ ...window.history.state, key }, '');
+    sessionStorage.setItem(`growingAreaDetailOrigin.${localStorage.getItem('activeProjectId')}`, JSON.stringify({
+      key, workspace: { view: 'graphic', locationId: id, cropDate: { kind: 'date', date: `${year}-04-09` } },
+    }));
+  }, { id: site.id, year });
+  await page.reload();
+  await expect(page).toHaveURL(url => url.pathname === '/app/graphic-planning');
+  await expect(page.getByTestId('graphical-location-name')).toHaveText('Historischer Garten');
+  await expect(page.getByTestId('graphical-crop-date')).toHaveAccessibleName(new RegExp(`0?9\\.0?4\\.${year}`));
 });

@@ -23,7 +23,7 @@ const storageKey = (projectId: number) => `growingAreaDetailOrigin.${projectId}`
 /** The workspace entry stays in browser history while related details are opened. */
 export function beginGrowingAreaDetail(projectId: number | null, key: string, workspace: GrowingAreaWorkspacePosition) {
   if (projectId !== null) {
-    try { sessionStorage.setItem(storageKey(projectId), JSON.stringify({ key, workspace })); }
+    try { sessionStorage.setItem(`${storageKey(projectId)}.${key}`, JSON.stringify(workspace)); }
     catch { /* Storage may be disabled. */ }
   }
   return relatedGrowingAreaDetail({ projectId, view: workspace.view, steps: 0 });
@@ -42,6 +42,9 @@ export function getGrowingAreaDetailOrigin(state: unknown, projectId: number | n
 export function getGrowingAreaWorkspacePosition(projectId: number | null, key: string): GrowingAreaWorkspacePosition | null {
   if (projectId === null) return null;
   try {
+    const entry = sessionStorage.getItem(`${storageKey(projectId)}.${key}`);
+    if (entry !== null) return JSON.parse(entry) as GrowingAreaWorkspacePosition;
+    // Open tabs from before the separate Graphic route used one record per project.
     const stored = JSON.parse(sessionStorage.getItem(storageKey(projectId)) ?? 'null') as
       { key: string; workspace: GrowingAreaWorkspacePosition } | null;
     return stored?.key === key ? stored.workspace : null;

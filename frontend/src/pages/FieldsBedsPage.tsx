@@ -96,7 +96,8 @@ export default function FieldsBedsPage() {
   const listIntent = query.has('highlight') || query.has('action') || query.has('create');
   if (!graphic && !listIntent && (query.has('individualPlan') || query.has('cropLayoutPlan')
     || getGrowingAreaWorkspacePosition(activeProjectId, location.key)?.view === 'graphic')) {
-    return <Navigate replace to={{ pathname: GRAPHIC_PLANNING_PATH, search: location.search, hash: location.hash }} state={location.state} />;
+    return <Navigate replace to={{ pathname: GRAPHIC_PLANNING_PATH, search: location.search, hash: location.hash }}
+      state={{ ...location.state, legacyGraphicOrigin: { projectId: activeProjectId, key: location.key } }} />;
   }
   return <FieldsBedsWorkspace key={`${activeProjectId}:${graphic ? location.key : 'list'}`}
     projectId={activeProjectId} effectiveViewMode={graphic ? 'graphical' : 'table'} />;
@@ -126,7 +127,15 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const { t } = useTranslation(['fields', 'hierarchy', 'common']);
   const navigate = useNavigate();
   const location = useLocation();
-  const [restoredWorkspace] = useState(() => getGrowingAreaWorkspacePosition(projectId, location.key));
+  const [restoredWorkspace] = useState(() => {
+    const current = getGrowingAreaWorkspacePosition(projectId, location.key);
+    const origin = location.state?.legacyGraphicOrigin;
+    if (current || effectiveViewMode !== 'graphical' || origin?.projectId !== projectId || typeof origin?.key !== 'string') {
+      return current;
+    }
+    const previous = getGrowingAreaWorkspacePosition(projectId, origin.key);
+    return previous?.view === 'graphic' ? previous : null;
+  });
   const previousGraphic = restoredWorkspace?.view === 'graphic' ? restoredWorkspace : null;
   const query = new URLSearchParams(location.search);
   const requestedIndividualPlan = Number(query.get('individualPlan')) || undefined;
