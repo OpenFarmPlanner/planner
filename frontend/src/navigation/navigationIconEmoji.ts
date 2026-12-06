@@ -12,6 +12,7 @@ export const NAV_ITEM_EMOJI: Record<string, string> = {
   '/app/crop-library': '🌐',
   '/app/planting-plans': '📋',
   '/app/gantt-chart': '📆',
+  '/app/graphic-planning': '🗺️',
   '/app/yield-overview': '📈',
   '/app/harvests': '🧺',
   '/app/seed-demand': '🌾',

@@ -266,8 +266,8 @@
       }
     },
     "graphical": {
-      "title": "Ayuda: Superficies de cultivo - vista gráfica",
-      "intro": "Elige una ubicación en la barra de herramientas sobre el gráfico. Cada ubicación conserva el zoom y el desplazamiento. Planifica las plantas en Planificación y usa Editar superficies para cambiar su distribución.",
+      "title": "Planificación gráfica de cultivos",
+      "intro": "Elige una ubicación en la barra de herramientas sobre el gráfico. Al cambiar de ubicación, la vista se ajusta a la ubicación elegida. Planifica las plantas en Planificación y usa Editar superficies para cambiar su distribución.",
       "sections": [
         {
           "title": "Cómo se usa",

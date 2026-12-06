@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { activateCanvasTool, apiRequest, loginWithDeterministicProject } from './utils';
@@ -42,7 +43,7 @@ test('shows free shapes and the matching area figures without changing bed fills
     }
   });
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, 'Hofgarten');
   // The default combined view starts with plain beds until its demo tasks arrive.
   await expect.poll(async () => (await rectangles(page, 'bed-rect-')).some(bed => bed.taskUrgency)).toBe(true);
@@ -90,7 +91,7 @@ test('shows free shapes and the matching area figures without changing bed fills
   await activateCanvasTool(page, 'Vollbild schließen');
   await expect.poll(async () => (await free(page, 'parcel')).length).toBe(parcelShapes.length);
 
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
   await page.locator(`[role="row"][data-id="location-${hofgarten.id}"]`).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Standortdetails' }).click();
   await expect(page.getByTestId('detail-area')).toContainText('1.008 m²');
@@ -111,7 +112,7 @@ test.describe('free areas on touch', () => {
       name: 'Fläche ohne Maße', location: incomplete.id, area_sqm: 48,
     });
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+    await openPlanningDestination(page, 'graphic-planning');
     await selectLocation(page, 'Messbarer Leerstand', true);
     await expect.poll(async () => (await free(page, 'site')).length).toBe(1);
     expect(await free(page, 'parcel')).toEqual([]);
@@ -137,7 +138,7 @@ test.describe('free areas on touch', () => {
     await page.goto(`/app/fields-beds/fields/${parcel.id}`);
     await expect(page.getByText('Für die Flächenberechnung fehlen Maße der Parzelle oder ihrer Beete.')).toBeVisible();
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+    await openPlanningDestination(page, 'graphic-planning');
     await selectLocation(page, 'Unvollständiger Standort', true);
     await expect.poll(async () => (await free(page, 'site')).length).toBeGreaterThan(0);
     expect(await free(page, 'parcel')).toEqual([]);

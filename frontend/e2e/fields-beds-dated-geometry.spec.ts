@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   apiRequest, canvasInteractionPoint, expectNoHorizontalPageOverflow, loginWithDeterministicProject,
@@ -135,12 +136,12 @@ test('a late observation does not block removing a used bed from the selected se
   await expect(row).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText(`„${BED}“ ab Saison ${year} entfernt.`)).toBeVisible();
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   const graphicBed = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
   await expect(graphicBed).toHaveCount(0);
   await page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(graphicBed).toHaveCount(1);
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
   await expect(row).toBeVisible();
 
   await selectSeason(page, previous.id);
@@ -187,7 +188,7 @@ test('a later-created bed is absent from both earlier views and its direct link 
     const row = (id: number) => page.locator(`[role="row"][data-id="${id}"]`);
     await expect(row(currentBed.id)).toBeVisible();
     await expect(row(futureBed.id)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
     await expect(target(currentBed.id)).toHaveCount(1);
     await expect(target(futureBed.id)).toHaveCount(0);
@@ -244,7 +245,7 @@ for (const graphic of [false, true]) test(`a protected season keeps its measures
   await selectSeason(page, current.id);
   await expect(bedCell(page, 'area_sqm')).toContainText('10');
   if (graphic) {
-    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     await toggleGraphicEdit(page);
     const point = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
     await page.mouse.click(point.x, point.y);
@@ -266,7 +267,7 @@ for (const graphic of [false, true]) test(`a protected season keeps its measures
   await expect(dialog).toBeHidden();
   if (graphic) {
     await expect(width).toHaveValue('1');
-    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    await openPlanningDestination(page, 'fields-beds');
   }
   await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0);
   await expect(bedCell(page, 'area_sqm')).toContainText('10');
@@ -409,7 +410,7 @@ test('recorded use links to the exact plan and task and survives removal from Gr
     await expect(remove).toBeEnabled();
     await removal.getByRole('button', { name: 'Abbrechen' }).click();
 
-    await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+    await openPlanningDestination(page, 'graphic-planning');
     await toggleGraphicEdit(page);
     const point = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
     await page.mouse.click(point.x, point.y);

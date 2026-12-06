@@ -200,6 +200,7 @@ function createAppRouter(basename: string) {
                 },
                 { path: 'dashboard', element: withLazyFallback(<Dashboard />) },
                 { path: 'locations', element: withLazyFallback(<Locations />) },
+                { path: 'graphic-planning', element: withLazyFallback(<FieldsBedsPage />) },
                 { path: 'fields-beds', element: withLazyFallback(<FieldsBedsPage />) },
                 {
                   path: 'fields-beds/:entityType/:entityId',

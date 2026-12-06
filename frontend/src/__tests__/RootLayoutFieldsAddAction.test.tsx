@@ -33,6 +33,13 @@ vi.mock('../api/api', async () => {
   const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
   return {
     ...actual,
+    seasonAPI: {
+      ...actual.seasonAPI,
+      list: async () => ({ data: { results: [] } }),
+      dueSuggestion: async () => ({ data: null }),
+      creationOptions: async () => ({ data: { preferred_active_season_id: null } }),
+    },
+    seasonSetupAPI: { ...actual.seasonSetupAPI, status: async () => ({ data: null }) },
     locationAPI: {
       ...actual.locationAPI,
       list: locationListMock,

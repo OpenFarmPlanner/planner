@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, loginWithDeterministicProject } from './utils';
@@ -13,7 +14,7 @@ const LOCATION = 'Griffhof';
 async function openGraphicEditor(page: Page, locationId: number) {
   await page.goto('/app/fields-beds');
   const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${locationId}/layouts/`));
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: LOCATION, exact: true }).click();
   await layouts;
@@ -444,7 +445,7 @@ test('keeps every measurement visible on narrow screens and in fullscreen', asyn
             await toolbar.getByRole('button', { name: profile.cancel }).focus();
             await page.keyboard.press('l');
           } else {
-            await page.getByRole('button', { name: 'Liste', exact: true }).click();
+            await openPlanningDestination(page, 'fields-beds');
           }
           const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
           await expect(discard).toBeVisible();

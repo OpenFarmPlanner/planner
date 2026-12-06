@@ -1,3 +1,4 @@
+import { GRAPHIC_PLANNING_PATH } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import type { PlantLayout, PlantingPlan } from '../api/types';
 import type { PlacementParent } from '../pages/individualPlantGeometry';
 import { generateRows, preferredRowDirection, type RowDirection } from './plantLayouts';
@@ -27,7 +28,7 @@ export function canPlaceCropLayout(plan: PlantingPlan, seasonId: number | undefi
 
 export function cropLayoutGraphicPath(planId: number, locationId: number) {
   const query = new URLSearchParams({ cropLayoutPlan: String(planId), locationId: String(locationId) });
-  return `/app/fields-beds?${query}`;
+  return `${GRAPHIC_PLANNING_PATH}?${query}`;
 }
 
 /** Propose a footprint in the bed's frame without implying that the plan had positions before. */

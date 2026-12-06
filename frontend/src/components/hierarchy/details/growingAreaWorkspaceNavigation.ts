@@ -10,7 +10,7 @@ export interface GrowingAreaListPosition {
 
 export type GrowingAreaWorkspacePosition =
   | { view: 'list'; position: GrowingAreaListPosition }
-  | { view: 'graphic'; cropDate: CropDateSelection | null };
+  | { view: 'graphic'; cropDate: CropDateSelection | null; locationId?: number; editTarget?: string };
 
 interface GrowingAreaDetailOrigin {
   projectId: number | null;

@@ -266,8 +266,8 @@
       }
     },
     "graphical": {
-      "title": "Ajuda: áreas de cultivo – vista gráfica",
-      "intro": "Seleciona uma exploração na barra de ferramentas acima do gráfico. Cada exploração conserva o zoom e o deslocamento. Planeia as plantas em Planeamento e usa Editar áreas para mudar a disposição.",
+      "title": "Planeamento gráfico de culturas",
+      "intro": "Seleciona uma exploração na barra de ferramentas acima do gráfico. Ao mudar de exploração, a vista ajusta-se à exploração selecionada. Planeia as plantas em Planeamento e usa Editar áreas para mudar a disposição.",
       "sections": [
         {
           "title": "Como utilizar",

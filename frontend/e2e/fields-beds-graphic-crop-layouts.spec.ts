@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
@@ -65,7 +66,7 @@ async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof logi
   if (staggered) await createPlan('area', bed.id, 0.92, `${year}-08-01`, 0.06);
   await page.clock.setFixedTime(new Date(year, staggered ? 4 : 0, 15, 12));
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Musterhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
@@ -123,7 +124,7 @@ async function openWholeLayoutTransfer(page: Page, request: Parameters<typeof lo
   const original = await read();
   await page.clock.setFixedTime(new Date(year, 4, 15, 12));
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Wechselgarten', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
@@ -816,7 +817,7 @@ test('draws a generated row layout at its spacing in both crop views', async ({ 
 
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
@@ -912,7 +913,7 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   const initial = await readPlan();
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Punktgarten', exact: true }).click();
   // Collapse the sidebar so the drawing keeps the width these zoom levels were measured with (#1993).
@@ -1080,7 +1081,7 @@ test('asks which succession layout to inspect and deletes only the selected plan
   const second = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', { ...planData, planting_date: `${year}-03-01` });
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Überlappungshof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
@@ -1169,7 +1170,7 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   });
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Aufgaben');
@@ -1229,7 +1230,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   const plans = () => apiRequest<{ results: { id: number }[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Blockhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
@@ -1466,7 +1467,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
 
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
@@ -1728,7 +1729,7 @@ test('temporarily shows crops from Tasks for a layout opened from the bed menu',
 
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
@@ -1802,7 +1803,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   });
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Aufgaben');
@@ -1854,7 +1855,7 @@ test('plans a bed from its menu: crops, zoomed to that bed', async ({ page, requ
   });
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
@@ -1935,7 +1936,7 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
 
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
   const groups = (prefix: string) => page.evaluate(start => {

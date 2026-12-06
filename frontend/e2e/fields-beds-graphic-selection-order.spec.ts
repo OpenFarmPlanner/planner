@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { activateCanvasTool, apiRequest, graphicSelectionMarker, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
@@ -118,7 +119,7 @@ async function openOverlapGraphic(page: Page, input: 'mouse' | 'touch') {
     else await locator.click();
   };
   await page.goto('/app/fields-beds');
-  await activate(page.getByRole('button', { name: 'Grafik', exact: true }));
+  await openPlanningDestination(page, 'graphic-planning');
   await activate(page.getByRole('combobox', { name: /^Standort/ }));
   await activate(page.getByRole('option', { name: 'Überlappungshof' }));
   await activateCanvasTool(page, 'Alles einpassen', input);

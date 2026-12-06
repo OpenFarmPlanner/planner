@@ -421,8 +421,8 @@
     }
   },
   "commands": {
-    "showList": "Lijstweergave tonen",
-    "showGraphical": "Grafische weergave tonen",
+    "showList": "Teeltoppervlakken",
+    "showGraphical": "Grafische teeltplanning",
     "keywords": {
       "showList": "lijst, tabel, teeltoppervlakken",
       "showGraphical": "grafiek, grafisch, teeltoppervlakken"

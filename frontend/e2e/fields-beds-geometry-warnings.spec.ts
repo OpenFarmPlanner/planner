@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { activateCanvasTool, apiRequest, expandCompactCanvasTools, canvasInteractionPoint, expectGraphicDisplayMode, graphicDisplayButton, graphicLegendButton, loginWithDeterministicProject, openGraphicLegend, selectGraphicDisplay, toggleGraphicEdit } from './utils';
@@ -49,7 +50,7 @@ test.describe('read-only plant and bed previews', () => {
       await route.fulfill({ response, json: { ...user, memberships } });
     });
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+    await openPlanningDestination(page, 'graphic-planning');
     await expect(page.getByRole('button', { name: 'Grafikeinstellungen', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Arbeitsbereichsmenü', exact: true })).toHaveCount(0);
     const locations = page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ });
@@ -166,7 +167,7 @@ test('shows scoped open task titles, dates and urgency as the task state and zoo
   page.on('request', request => {
     if (request.method() === 'GET' && tasksUrl(new URL(request.url()))) reads += 1;
   });
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   const getBed = () => findShape(page, `bed-rect-${bedId}`);
   const hoverBed = async () => {
     await expect.poll(getBed).not.toBeNull();
@@ -285,7 +286,7 @@ for (const mobile of [false, true]) {
       });
 
       await page.goto('/app/fields-beds');
-      await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+      await openPlanningDestination(page, 'graphic-planning');
       const getBed = () => findShape(page, `bed-rect-${bedId}`);
       const getNeighbor = () => findShape(page, `bed-rect-${neighborId}`);
       const display = graphicDisplayButton(page);

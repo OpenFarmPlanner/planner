@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import type { Crop, Field, IndividualPlantPosition, PaginatedResponse, PlantingPlan, Task } from '../src/api/types';
@@ -59,7 +60,7 @@ async function fixture(page: Page, request: APIRequestContext, scenario: string,
 
 async function openGraphic(page: Page) {
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Hofgarten', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Standort: Hofgarten' })).toBeVisible();

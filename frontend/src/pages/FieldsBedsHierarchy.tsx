@@ -173,6 +173,7 @@ interface FieldsBedsHierarchyProps {
   activeSeasonId?: number;
   onOpenDetails?: (path: string, position: GrowingAreaListPosition) => void;
   restoredPosition?: GrowingAreaListPosition;
+  listPositionRef?: React.RefObject<(() => GrowingAreaListPosition) | null>;
 }
 
 const DEFAULT_HIDDEN_COLUMN_FIELDS = [PARCEL_ROTATION_COLUMN_FIELD, ...SITE_CONDITION_COLUMN_FIELDS, PLANNED_PLANT_COUNT_FIELD];
@@ -201,6 +202,7 @@ function FieldsBedsHierarchy({
   activeSeasonId,
   onOpenDetails,
   restoredPosition,
+  listPositionRef,
 }: FieldsBedsHierarchyProps) {
   const LOCATION_ROW_HEIGHT = 46;
   const FIELD_ROW_HEIGHT = 42;
@@ -524,6 +526,15 @@ function FieldsBedsHierarchy({
     expandedRows,
     rows,
   });
+  useEffect(() => {
+    if (!listPositionRef) return;
+    listPositionRef.current = () => {
+      const { top, left } = gridApiRef.current?.getScrollPosition() ?? { top: 0, left: 0 };
+      const { page, pageSize } = hierarchyRowWindowRef.current;
+      return { layout: 'grid', rowId: selectedRowIdRef.current, top, left, firstRowIndex: page * pageSize };
+    };
+    return () => { listPositionRef.current = null; };
+  }, [listPositionRef, gridApiRef, hierarchyRowWindowRef, selectedRowIdRef]);
   const restoreListPosition = useRef(restoredPosition?.layout === 'grid' ? restoredPosition : null);
   useEffect(() => {
     const saved = restoreListPosition.current;

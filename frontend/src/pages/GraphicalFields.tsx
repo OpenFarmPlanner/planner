@@ -297,7 +297,7 @@ export default function GraphicalFields({
   displayMode: browsingMode = 'cropsAndTasks',
   onDisplayModeChange,
   cropReference,
-  fullscreenWorkspaceControls,
+  requestedAreaKey, fullscreenWorkspaceControls,
   historyToolbarTarget,
   onFullscreenChange,
   onCropDraftChange,
@@ -411,12 +411,6 @@ export default function GraphicalFields({
   const [drawing, setDrawing] = useState<{
     kind: AreaDraft['kind']; locationId: number; parentId: number; start: Point | null; current: Point | null;
   } | null>(null);
-  const dimensionDraftStatus = dimensionSaving || draftSaving ? 'saving'
-    : areaDraft || drawing || (dimensionEdit && dimensionEditChanged(dimensionEdit)) ? 'dirty' : 'clean';
-  useEffect(() => {
-    onDimensionDraftChange?.(dimensionDraftStatus);
-  }, [dimensionDraftStatus, onDimensionDraftChange]);
-  useEffect(() => () => onDimensionDraftChange?.('clean'), [onDimensionDraftChange]);
   const [boundaryOriginByLocation, setBoundaryOriginByLocation] = useState<
     Record<number, LocationBoundaryOrigin | null>
   >({});
@@ -3284,6 +3278,11 @@ export default function GraphicalFields({
     setWritingTracked(workspaceWriting);
     if (workspaceWriting) setHistoryFailed(false);
   }
+  const workspaceDraft = Boolean(areaDraft || drawing || dimensionUnresolved || areaPositionDraft || cropLayoutHasDraft
+    || (activeDraft && !individualPlants.purePositionEdit) || individualPlants.canRedoStems);
+  const navigationStatus = workspaceWriting || geometryChangeOpen ? 'saving' : workspaceDraft ? 'dirty' : 'clean';
+  useEffect(() => { onDimensionDraftChange?.(navigationStatus); }, [navigationStatus, onDimensionDraftChange]);
+  useEffect(() => () => onDimensionDraftChange?.('clean'), [onDimensionDraftChange]);
   const saveState = useGraphicSaveStatus({
     acknowledgedWrites,
     writing: workspaceWriting,
@@ -3291,8 +3290,7 @@ export default function GraphicalFields({
       || draftError || individualPlants.moveError || individualPlants.editor.error || activeDraft?.conflict || historyFailed),
     confirmation: Boolean(geometryChangeOpen || cropLayout.confirmation || individualPlants.blockedMove || areaRemoval || removingPlants.length
       || removingCropLayout || deletingCropLayoutPlan || convertingCropLayout),
-    draft: Boolean(areaDraft || drawing || dimensionUnresolved || areaPositionDraft || cropLayoutHasDraft
-      || (activeDraft && !individualPlants.purePositionEdit) || individualPlants.canRedoStems),
+    draft: workspaceDraft,
   });
   const saveStatus = canEditAreas || individualPlants.canEdit ? saveState : null;
   useEffect(() => { onSaveStatusChange?.(saveStatus); }, [onSaveStatusChange, saveStatus]);
@@ -3592,7 +3590,6 @@ export default function GraphicalFields({
   const editorToolbarRef = wideSidebar ? undefined : contextToolbarRef;
   // A placement still fits its bed when it opens in the sidebar, as it did when it shortened the drawing.
   const placementSignal = wideSidebar ? (cropLayout.edit || layoutMoveSelection?.group ? 1 : 0) : contextToolbarHeight;
-  const fullscreenWorkspaceRight = stageWidth >= theme.breakpoints.values.lg ? 110 : 64;
   const drawingHeight = Math.max(1, stageHeight - contextToolbarHeight);
   // While the toolbar is open the drawing starts lower. The camera follows, so the picture
   // stays where it was, except that a selected area near the top moves down just enough to
@@ -4148,6 +4145,16 @@ export default function GraphicalFields({
     });
     return () => window.clearTimeout(timer);
   }, [areaObjects, canEditPhysicalAreas, layoutReady, selectGraphicEditTarget]);
+  const focusedAreaRequest = useRef<string | null>(null);
+  useEffect(() => {
+    if (!requestedAreaKey || focusedAreaRequest.current === requestedAreaKey || !layoutReady
+      || !canEditPhysicalAreas || activeLocationId === null) return;
+    const area = areaObjects.get(requestedAreaKey);
+    if (!area) return;
+    focusedAreaRequest.current = requestedAreaKey;
+    selectGraphicEditTarget(area.key, false, false);
+    if (area.rect) zoomToAreaAtLocation(activeLocationId, area.rect);
+  }, [activeLocationId, areaObjects, canEditPhysicalAreas, layoutReady, requestedAreaKey, selectGraphicEditTarget, zoomToAreaAtLocation]);
   const claimSavedStemDrag = useEventCallback((stem: CanvasStem, event: KonvaEventObject<Event>) => {
     const press = savedStemPress.current;
     if (activeLocationId === null || !press || press.source.key !== stem.key
@@ -4649,8 +4656,9 @@ export default function GraphicalFields({
   return (
     <Box
       ref={containerRef}
-      sx={{ minWidth: 0 }}
+      sx={{ minWidth: 0, '&:fullscreen': { bgcolor: 'background.paper', overflow: 'auto', p: 1 } }}
     >
+      {fullscreenLocationId !== null && fullscreenWorkspaceControls}
       {showTitle || showModeToggle ? <Stack
         direction={{ xs: "column", sm: "row" }}
         sx={{ mb: 2,
@@ -5567,7 +5575,6 @@ export default function GraphicalFields({
               }}>
                 <Box data-graphical-workspace sx={{
                   '--graphic-available-height': `${measuredStageHeight}px`,
-                  '&:fullscreen': { bgcolor: 'background.paper', overflow: 'auto', alignContent: 'start' },
                   display: "grid", alignItems: "start", gap: { xs: 0, md: showWideSidebar ? 1.5 : 0 },
                   gridTemplateColumns: { xs: "minmax(0, 1fr)", md: showWideSidebar
                     ? `minmax(0, 1fr) ${sidebarOpen ? GRAPHICAL_SIDEBAR_WIDTH : GRAPHICAL_SIDEBAR_RAIL_WIDTH}px` : "minmax(0, 1fr)" },
@@ -5623,7 +5630,7 @@ export default function GraphicalFields({
                     width={showWideSidebar ? stageWidth + sidebarColumnWidth : stageWidth} height={drawingHeight}
                     fullscreen={fullscreenLocationId === locationId}
                     history={canEditAreas || individualPlants.canEdit ? workspaceHistory : undefined}
-                    wideHistoryTarget={fullscreenLocationId === locationId ? null : historyToolbarTarget}
+                    wideHistoryTarget={historyToolbarTarget}
                     layers={onDisplayModeChange && <GraphicalLayersControl mode={displayMode} locked={cropDraftActive}
                       onMode={mode => {
                         if (cropDraftActive) return;
@@ -5649,12 +5656,6 @@ export default function GraphicalFields({
                       add: !cropDraftActive ? () => startCropPlan() : undefined,
                     } : undefined}
                   />
-                  {fullscreenLocationId === locationId && fullscreenWorkspaceControls && (
-                    <Box data-graphical-annotation-obstacle sx={{ position: 'absolute', zIndex: 2, top: 12, right: fullscreenWorkspaceRight,
-                      width: 'max-content', maxWidth: `calc(100% - ${105 + fullscreenWorkspaceRight}px)`, bgcolor: 'background.paper' }}>
-                      {fullscreenWorkspaceControls}
-                    </Box>
-                  )}
                   {!locationIsEditable && ((showCrops && (locationPlans.loading || locationPlans.failed))
                     || (showTasks && (bedTasks.loading || bedTasks.failed))) && (
                     <Stack data-graphical-annotation-obstacle sx={{ position: 'absolute', zIndex: 2, left: 12, right: 110, top: 54,

@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import { apiRequest, expectGraphicDisplayMode, loginWithDeterministicProject, selectGraphicDisplay } from './utils';
 
@@ -25,10 +26,10 @@ test('shows the optional-planning note once on the first visit to Graphic', asyn
   await loginWithDeterministicProject(page, request, 'graphic-optional-planning', { loginAsAdmin: true });
   await seed(page);
   await page.goto('/app/fields-beds');
-  await expect(page.getByRole('button', { name: 'Liste', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Grafisch bearbeiten' })).toBeVisible();
   await expect(page.getByText(NOTE)).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await expect(optionalNote(page)).toContainText('Du kannst deinen gesamten Anbau auch ohne grafische Ansicht planen.');
   // Above the drawing area, never over the geometry, legend or navigation (#1778).
   const canvas = page.locator('.konvajs-content').first();
@@ -55,8 +56,8 @@ test('shows the optional-planning note once on the first visit to Graphic', asyn
   await page.reload();
   await expectGraphicDisplayMode(page, 'Aufgaben');
   await expect(page.getByText(NOTE)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'fields-beds');
+  await openPlanningDestination(page, 'graphic-planning');
   await expect(page.getByText(NOTE)).toHaveCount(0);
 });
 
@@ -67,7 +68,7 @@ test('a saved Growing areas preference opens as Crops', async ({ page, request }
   const user = await apiRequest<{ id: number }>(page, 'GET', '/auth/me/');
   await page.evaluate(id => localStorage.setItem(`growingAreas.graphic.displayMode:user:${id}`, 'areas'), user.id);
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await expectGraphicDisplayMode(page, 'Kulturen');
   expect(await page.evaluate(id => localStorage.getItem(`growingAreas.graphic.displayMode:user:${id}`), user.id)).toBe('crops');
 });
@@ -79,7 +80,7 @@ test.describe('on a phone', () => {
     await loginWithDeterministicProject(page, request, 'graphic-optional-planning-phone', { loginAsAdmin: true });
     await seed(page);
     await page.goto('/app/fields-beds');
-    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+    await openPlanningDestination(page, 'graphic-planning');
     const note = optionalNote(page);
     await expect(note).toBeVisible();
     const box = (await note.boundingBox())!;

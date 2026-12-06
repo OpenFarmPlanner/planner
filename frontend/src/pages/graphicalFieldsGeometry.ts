@@ -67,6 +67,7 @@ export interface GraphicalFieldsProps {
   displayMode?: GraphicalDisplayMode;
   onDisplayModeChange?: (mode: GraphicalDisplayMode) => void;
   cropReference?: CropReference;
+  requestedAreaKey?: string | null;
   fullscreenWorkspaceControls?: ReactNode;
   historyToolbarTarget?: HTMLElement | null;
   onFullscreenChange?: (fullscreen: boolean) => void;

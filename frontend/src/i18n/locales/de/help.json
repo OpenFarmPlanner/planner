@@ -266,8 +266,8 @@
       }
     },
     "graphical": {
-      "title": "Hilfe: Anbauflächen – Grafische Ansicht",
-      "intro": "Wähle den Standort in der Werkzeugleiste über der Grafik. Zoom und Verschiebung bleiben je Standort erhalten. In „Anbauplanung“ planst du Pflanzen, mit „Flächen bearbeiten“ änderst du seine Anordnung.",
+      "title": "Grafische Anbauplanung",
+      "intro": "Wähle den Standort in der Werkzeugleiste über der Grafik. Beim Standortwechsel passt sich die Grafik an den gewählten Standort an. In „Anbauplanung“ planst du Pflanzen, mit „Flächen bearbeiten“ änderst du seine Anordnung.",
       "sections": [
         {
           "title": "Bedienung",

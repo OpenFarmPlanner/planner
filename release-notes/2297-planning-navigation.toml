@@ -1,0 +1,25 @@
+id = "2297-planning-navigation"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Tabelle, Kalender und Grafik findest du unter Anbauplanung. Über „Grafisch bearbeiten“ öffnest du die ausgewählte Anbaufläche direkt in der Grafik."
+
+[text.en]
+summary = "Table, Calendar and Graphic now sit together under Planting planning. Use Edit graphically to open the selected growing area in the planner."
+
+[text.fr]
+summary = "Le tableau, le calendrier et le graphique sont réunis sous Planification des cultures. « Modifier graphiquement » ouvre la surface sélectionnée."
+
+[text.es]
+summary = "La tabla, el calendario y el gráfico están en Planificación de cultivos. «Editar gráficamente» abre la zona de cultivo seleccionada."
+
+[text.it]
+summary = "Tabella, calendario e grafica sono riuniti in Pianificazione colturale. «Modifica nella vista grafica» apre la superficie selezionata."
+
+[text.nl]
+summary = "Tabel, kalender en kaart staan samen onder Teeltplanning. Met Grafisch bewerken open je het geselecteerde teeltoppervlak op de kaart."
+
+[text.pt]
+summary = "A tabela, o calendário e o gráfico estão em Planeamento de culturas. «Editar graficamente» abre a área de cultivo selecionada."

@@ -1,3 +1,4 @@
+import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
 import { GLOBAL_SNACKBAR_EVENT, type GlobalSnackbarDetail } from '../src/utils/globalSnackbar';
@@ -27,7 +28,7 @@ test('replays a saved bed resize quietly from desktop, shortcuts and touch, and 
   });
 
   await page.goto('/app/fields-beds');
-  await page.getByRole('button', { name: 'Grafik', exact: true }).click();
+  await openPlanningDestination(page, 'graphic-planning');
   await page.getByRole('combobox', { name: /^Standort/ }).click();
   await page.getByRole('option', { name: 'Verlaufshof' }).click();
   await toggleGraphicEdit(page);

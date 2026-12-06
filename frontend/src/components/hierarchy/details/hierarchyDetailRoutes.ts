@@ -4,6 +4,17 @@ export type HierarchyEntityType = 'location' | 'field' | 'bed';
 
 export const GROWING_AREAS_PATH = '/app/fields-beds';
 
+export const GRAPHIC_PLANNING_PATH = '/app/graphic-planning';
+
+export function graphicAreaEditPath(type?: HierarchyEntityType, id?: number, locationId?: number) {
+  const query = new URLSearchParams({ mode: 'areas' });
+  if (type && id && locationId) {
+    query.set('area', `${type}:${id}`);
+    query.set('locationId', String(locationId));
+  }
+  return `${GRAPHIC_PLANNING_PATH}?${query}`;
+}
+
 const SEGMENTS: Record<HierarchyEntityType, string> = {
   location: 'locations',
   field: 'fields',

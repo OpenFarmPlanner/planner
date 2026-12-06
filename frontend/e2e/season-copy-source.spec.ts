@@ -339,7 +339,7 @@ test('guided creation refreshes the rotated preview before accepting changed dat
   await expect(order.getByText('1. Nord', { exact: true })).toBeVisible();
   await groups.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(groups).toHaveCount(0);
-  await page.getByRole('link', { name: 'Anbaupläne', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Anbauplanung · Tabelle', exact: true }).click();
   const switcher = page.getByRole('button', { name: 'Aktive Saison wechseln' });
   await switcher.click();
   await page.getByRole('menuitem').filter({ hasText: 'Saison 26/27 anlegen' }).click();

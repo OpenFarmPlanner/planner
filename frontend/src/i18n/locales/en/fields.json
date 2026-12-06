@@ -421,8 +421,8 @@
     }
   },
   "commands": {
-    "showList": "Show list view",
-    "showGraphical": "Show graphical view",
+    "showList": "Fields",
+    "showGraphical": "Graphical planting planner",
     "keywords": {
       "showList": "list, table, growing areas",
       "showGraphical": "graphic, graphical, growing areas"

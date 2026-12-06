@@ -1,0 +1,125 @@
+import { expect, test, type Page } from '@playwright/test';
+import { activateCanvasTool, apiRequest, loginWithDeterministicProject } from './utils';
+import { openPlanningDestination } from './planning-navigation';
+
+test.use({ serviceWorkers: 'block' });
+
+async function expectToolbarOrder(page: Page) {
+  const toolbar = page.getByTestId('graphical-workspace-controls');
+  const mode = toolbar.getByTestId('graphical-mode-selector');
+  const name = toolbar.getByTestId('graphical-location-name');
+  await expect(mode).toBeVisible();
+  await expect(name).toBeVisible();
+  await expect.poll(async () => {
+    const [modeBox, nameBox] = await Promise.all([mode.boundingBox(), name.boundingBox()]);
+    return Boolean(modeBox && nameBox && modeBox.x + modeBox.width <= nameBox.x
+      && nameBox.y >= modeBox.y - 2 && nameBox.y < modeBox.y + modeBox.height);
+  }).toBe(true);
+}
+
+test('opens the selected parcel in Graphic and preserves its draft on cancelled Back', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-planning-area-origin', { loginAsAdmin: true });
+  const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Südgarten', width_m: 20, length_m: 30,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: site.id, name: 'Kräuter', width_m: 5, length_m: 8,
+  });
+  await page.goto(`/app/fields-beds/fields/${field.id}`);
+  await page.getByRole('button', { name: 'Grafisch bearbeiten' }).click();
+  await expect(page).toHaveTitle(/^Grafische Anbauplanung/);
+  const toolbar = page.getByTestId('graphical-workspace-controls');
+  await expect(toolbar.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(toolbar.getByTestId('graphical-location-name')).toHaveText('Südgarten');
+  await expectToolbarOrder(page);
+  const width = page.getByRole('region', { name: 'Abmessungen von „Kräuter“' }).getByRole('textbox', { name: 'Breite (m)' });
+  await expect(width).toHaveValue('5');
+  await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
+  await width.fill('6');
+  await page.evaluate(() => history.back());
+  const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Weiter bearbeiten' }).click();
+  await expect(width).toHaveValue('6');
+  await page.evaluate(() => history.back());
+  await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/fields-beds/fields/${field.id}$`));
+  expect(await apiRequest(page, 'GET', `/fields/${field.id}/`)).toMatchObject({ width_m: 5 });
+  await page.goForward();
+  await expect(width).toHaveValue('5');
+  await openPlanningDestination(page, 'graphic-planning');
+  await expect(toolbar.getByRole('button', { name: 'Anbauplanung', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+for (const width of [1440, 375]) {
+  test(`keeps the location beside the mode at ${width}px and remembers an explicit switch`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await loginWithDeterministicProject(page, request, `graphic-planning-site-${width}`, { loginAsAdmin: true });
+    await page.goto('/app/fields-beds');
+    await openPlanningDestination(page, 'graphic-planning');
+    const toolbar = page.getByTestId('graphical-workspace-controls');
+    const name = toolbar.getByTestId('graphical-location-name');
+    await expect(name).toBeVisible();
+    const original = await name.innerText();
+    expect(original.trim()).toBeTruthy();
+    await expect(toolbar.getByRole('combobox')).toHaveCount(0);
+    await expectToolbarOrder(page);
+    await apiRequest(page, 'POST', '/locations/', { name: 'Am langen Felsenweg' });
+    await page.reload();
+    await toolbar.getByRole('button', { name: 'Flächen bearbeiten' }).click();
+    await toolbar.getByRole('combobox').click();
+    await page.getByRole('option', { name: 'Am langen Felsenweg' }).click();
+    await expect(toolbar.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveAttribute('aria-pressed', 'true');
+    await expectToolbarOrder(page);
+    await page.reload();
+    await expect(name).toHaveText('Am langen Felsenweg');
+    await expect(toolbar.getByRole('button', { name: 'Anbauplanung', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await toolbar.getByRole('combobox').click();
+    await page.getByRole('option', { name: original, exact: true }).click();
+    await expect(name).toHaveText(original);
+    await activateCanvasTool(page, 'Vollbild öffnen');
+    await expect.poll(() => toolbar.evaluate(node => document.fullscreenElement?.contains(node))).toBe(true);
+    await expectToolbarOrder(page);
+    await toolbar.getByRole('combobox').click();
+    await page.getByRole('option', { name: 'Am langen Felsenweg' }).click();
+    await expect(name).toHaveText('Am langen Felsenweg');
+    await expect.poll(() => toolbar.evaluate(node => document.fullscreenElement?.contains(node))).toBe(true);
+    await activateCanvasTool(page, 'Vollbild schließen');
+  });
+}
+
+test('cycles through every navigation leaf in both directions and keeps the selected bed on return', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-planning-cycle', { loginAsAdmin: true });
+  const routes = ['dashboard', 'fields-beds', 'crops', 'crop-library', 'planting-plans', 'gantt-chart',
+    'graphic-planning', 'yield-overview', 'harvests', 'seed-demand', 'young-plant-demand', 'suppliers'];
+  await page.goto('/app/dashboard');
+  for (const [key, order] of [['ArrowDown', [...routes.slice(1), routes[0]]],
+    ['ArrowUp', [...routes.slice(1).reverse(), routes[0]]]] as const) {
+    for (const route of order) {
+      await page.getByRole('banner').click({ position: { x: 2, y: 2 } });
+      await page.keyboard.press(`Control+Shift+${key}`);
+      await expect(page).toHaveURL(url => url.pathname === `/app/${route}`);
+      await expect(page.locator(`a[href="/app/${route}"][aria-current="page"]`)).toHaveCount(1);
+    }
+  }
+  const site = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Westgarten', width_m: 20, length_m: 20,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    location: site.id, name: 'Gemüse', width_m: 10, length_m: 10,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    field: field.id, name: 'Bohnenbeet', width_m: 2, length_m: 4,
+  });
+  await page.goto(`/app/fields-beds?highlight=bed:${bed.id}`);
+  const row = page.locator(`[role="row"][data-id="${bed.id}"]`);
+  await row.getByText('Bohnenbeet').click();
+  await page.getByRole('button', { name: 'Grafisch bearbeiten' }).click();
+  await expect(page.getByTestId('graphical-location-name')).toHaveText('Westgarten');
+  await expect(page.getByRole('region', { name: 'Abmessungen von „Bohnenbeet“' })).toBeVisible();
+  await page.goBack();
+  await expect(row).toBeVisible();
+});
