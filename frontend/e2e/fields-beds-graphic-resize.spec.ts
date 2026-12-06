@@ -324,7 +324,7 @@ test('selecting an area opens the dimension editor in the sidebar without moving
   const bedNow = (await shapeBox(page, `bed-rect-${bed.id}`))!;
   await page.mouse.click(bedNow.x + bedNow.width / 2, bedNow.y + bedNow.height / 2);
   await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toBeVisible();
-  await page.getByRole('button', { name: 'Anbauplanung' }).click();
+  await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Abmessungen von „Griffbeet“' })).toHaveCount(0);
   expect(writes).toBe(0);
 });

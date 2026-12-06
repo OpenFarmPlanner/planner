@@ -52,6 +52,7 @@ import type { IndividualCreationTarget } from '../planting-plans/individualPlant
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
 import { useGrowingAreaPlans } from '../components/hierarchy/hooks/useGrowingAreaPlans';
 import { indexPlantingPlanHierarchy } from '../components/hierarchy/utils/plantingPlanHierarchyRows';
+import { consumeIndividualCreation, getIndividualCreation, requestIndividualCreation } from '../planting-plans/individualPlantRoutes';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 const CROP_TIME_SWITCH_KEY = 'growingAreasCropTime';
@@ -225,9 +226,11 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   }), [activeProjectMembership, openRotationGroups, rotationMemberships, rotationStatus]);
   const setTopbarContextActions = outletContext?.setTopbarContextActions;
   const setTopbarTitleActions = outletContext?.setTopbarTitleActions;
+  const creationKey = location.state?.individualCreationKey;
+  const creationTarget = getIndividualCreation(creationKey, projectId, activeSeason?.id);
   const [locationSelection, setLocationSelection] = useState(() => {
     let id: number | null = previousGraphic?.locationId ?? (Number(query.get('locationId'))
-      || Number(location.state?.individualCreationTarget?.locationId) || null);
+      || creationTarget?.locationId || null);
     try { const stored = Number(sessionStorage.getItem(`graphicalLocation.${projectId}`)); id ??= stored > 0 ? stored : null; }
     catch { /* Storage may be disabled. */ }
     return { locations, id };
@@ -300,13 +303,18 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
     if (dimensionDraftStatus === 'saving') return;
     if (dimensionDraftStatus === 'dirty') setPendingMeasurementNavigation(() => action);
     else action();
-  }, [dimensionDraftStatus]);
+  }, [dimensionDraftStatus, setPendingMeasurementNavigation]);
   const showTableView = switchToTable;
-  const [individualCreationTarget, setIndividualCreationTarget] = useState<IndividualCreationTarget | null>(location.state?.individualCreationTarget ?? null);
+  const [individualCreationTarget, setIndividualCreationTarget] = useState<IndividualCreationTarget | null>(creationTarget);
   const openIndividualCreation = useCallback((target: IndividualCreationTarget) => {
-    void navigate(GRAPHIC_PLANNING_PATH, { state: { individualCreationTarget: target } });
-  }, [navigate]);
-  const finishIndividualCreationRequest = useCallback(() => setIndividualCreationTarget(null), []);
+    if (!activeSeason) return;
+    const key = requestIndividualCreation(projectId, activeSeason.id, target);
+    void navigate(GRAPHIC_PLANNING_PATH, { state: { individualCreationKey: key } });
+  }, [activeSeason, navigate, projectId]);
+  const finishIndividualCreationRequest = useCallback(() => {
+    consumeIndividualCreation(creationKey);
+    setIndividualCreationTarget(null);
+  }, [creationKey]);
   const onAddIndividualPlants = activeProjectMembership && activeSeason ? openIndividualCreation : undefined;
   const saveLocationPathSpacing = useCallback(async (id: number, spacing: LocationPathSpacing): Promise<void> => {
     const { data } = await locationAPI.updatePathSpacing(id, spacing);
@@ -470,7 +478,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const shouldShowAreasEmptyState = hasAreaDataLoaded && !isAreaDataLoading && !areaDataError && !hasLocations;
   const toggleGraphicEditing = useCallback(() => {
     if (canEditGraphic && !cropDraftActive) leaveMeasurementDraft(() => setIsEditingGraphic(value => !value));
-  }, [canEditGraphic, cropDraftActive, leaveMeasurementDraft]);
+  }, [canEditGraphic, cropDraftActive, leaveMeasurementDraft, setIsEditingGraphic]);
   const shouldShowMissingFieldsState = hasLocations
     && (effectiveViewMode === 'graphical' ? !hasSelectedGraphicalFields : !hasFields)
     && !hasUnsavedFields && createFieldRequest <= 0;

@@ -315,6 +315,10 @@
       "tests": 23,
       "duration_ms": 89383
     },
+    "e2e/planning-navigation.spec.ts": {
+      "tests": 4,
+      "duration_ms": 65000
+    },
     "e2e/planting-plan-actual-dates.spec.ts": {
       "tests": 2,
       "duration_ms": 17561

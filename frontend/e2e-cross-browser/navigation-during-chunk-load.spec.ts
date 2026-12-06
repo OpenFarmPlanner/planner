@@ -25,7 +25,7 @@ test.describe('leaving a page while a route chunk loads', () => {
     if (isMobileProject(testInfo)) {
       await page.getByRole('banner').getByRole('button', { name: 'Menü öffnen' }).click();
     }
-    await page.getByRole('list').getByRole('link', { name: 'Anbaukalender', exact: true })
+    await page.getByRole('list').getByRole('link', { name: 'Anbauplanung · Kalender', exact: true })
       .locator('visible=true').click();
     await expect.poll(() => heldRequests).toBeGreaterThan(0);
 

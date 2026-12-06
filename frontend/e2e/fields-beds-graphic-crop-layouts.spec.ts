@@ -1269,7 +1269,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
   const banner = page.getByRole('banner');
-  const sharedControls = ['Liste', 'Grafik'].map(name => banner.getByRole('button', { name }));
+  const sharedControls = ['Aktive Saison wechseln', 'Mehr'].map(name => banner.getByRole('button', { name, exact: true }));
   // Playwright may horizontally scroll the application shell when it focuses a sidebar control.
   // Compare exact layout positions in that same shell, including the header and settings button.
   const layoutBox = (control: typeof banner) => control.evaluate(element => {

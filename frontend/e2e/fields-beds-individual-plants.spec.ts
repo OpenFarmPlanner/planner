@@ -458,6 +458,12 @@ test('creates a count-only plan from a location row and shows its pending count 
     individual_positions: [], pending_plants_count: 4 });
   await openPlanningDestination(page, 'fields-beds');
   await expect(page.locator(`[role="row"][data-id="individual-plan-${plan.id}"]`)).toContainText('4 noch nicht positioniert');
+  await page.goBack();
+  await expect(page.getByTestId('graphical-workspace-controls')).toBeVisible();
+  await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('graphical-workspace-controls')).toBeVisible();
+  await expect(panel.getByRole('combobox', { name: 'Kultur (Sorte)' })).toHaveCount(0);
 });
 
 test('places a pending stem in a measured parcel of an unmeasured location', async ({ page, request }) => {

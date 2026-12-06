@@ -37,7 +37,9 @@ test('opens the selected parcel in Graphic and preserves its draft on cancelled 
   await expect(width).toHaveValue('5');
   await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Abmessungen bearbeiten' }).click();
+  await expect(page.getByRole('textbox', { name: 'Länge (m)' })).toBeFocused();
   await width.fill('6');
+  await expect(width).toHaveValue('6');
   await page.evaluate(() => history.back());
   const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
   await expect(discard).toBeVisible();

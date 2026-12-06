@@ -2473,7 +2473,7 @@ test('keeps the Graphic workspace toolbar compact and focused on the current mod
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten' })).toHaveAttribute('aria-pressed', 'true');
   await expect(addLocation).toBeVisible();
   await expect(addLocation).toHaveClass(/MuiButton-outlined/);
-  await page.getByRole('button', { name: 'Anbauplanung' }).click();
+  await page.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
   await expect(plants).toBeVisible();
   await expect(date).toBeVisible();
 
