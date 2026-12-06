@@ -2122,6 +2122,7 @@ export default function GraphicalFields({
       setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, 'move') }
         : { locationId, message: reason ? t(`fields:graphical.moveSelection.layouts.${reason}`)
           : t(code === 'crop_layout_move_capacity' ? 'fields:graphical.cropLayout.capacity'
+            : code === 'crop_layout_move_unavailable' ? 'fields:individualPlants.parentUnavailable'
             : code === 'crop_layout_move_geometry' ? 'fields:graphical.cropLayout.conversion.geometry'
               : code === 'individual_geometry_changed' ? 'fields:graphical.moveSelection.layouts.changed'
             : code === 'layout_allocation_busy' ? 'fields:graphical.moveSelection.busy' : 'fields:graphical.moveSelection.saveError') });

@@ -367,6 +367,35 @@ class WholeLayoutTransferTest(CropLayoutFixture):
         self.assertEqual((self.target.field_id, self.field.location_id),
                          (later_field.pk, later_site.pk))
 
+    def test_plan_date_availability_is_checked_on_transfer_undo_and_redo(self):
+        self.rows.planting_date = self.today + timedelta(days=30)
+        self.rows.save()
+
+        def retire(bed):
+            return GrowingAreaGeometryVersion.objects.create(
+                project=self.project, bed=bed, parent_field=self.field,
+                effective_from=self.rows.planting_date,
+                state=GrowingAreaGeometryVersion.STATE_RETIRED,
+                origin=GrowingAreaGeometryVersion.ORIGIN_RETIREMENT,
+            )
+
+        retired = retire(self.target)
+        self.assertEqual(self.transfer().data['code'], 'crop_layout_move_unavailable')
+        retired.delete()
+        moved = self.transfer()
+        self.assertEqual(moved.status_code, 200, moved.data)
+        retired = retire(self.bed)
+        rejected = self.revert(moved.data['batch_id'])
+        self.assertEqual(rejected.data['code'], 'crop_layout_undo_changed')
+        retired.delete()
+        undo = self.revert(moved.data['batch_id'])
+        self.assertEqual(undo.status_code, 200, undo.data)
+        retire(self.target)
+        rejected = self.revert(undo.data['batch_id'])
+        self.assertEqual(rejected.data['code'], 'crop_layout_undo_changed')
+        self.rows.refresh_from_db()
+        self.assertEqual(self.rows.bed_id, self.bed.pk)
+
     def test_equal_width_area_reaches_bed_with_a_fractional_centimetre_origin(self):
         self.scene['footprints'][-1]['x'] = 5.003
         self.area.layout = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 4, 'length_m': 0.5}

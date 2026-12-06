@@ -30,7 +30,11 @@ from farm.services.bed_capacity import (
     lock_crop_layout_project,
     translated_crop_layouts_overlap,
 )
-from farm.services.growing_area_geometry import geometry_view_date, resolve_geometry
+from farm.services.growing_area_geometry import (
+    AvailabilityIndex,
+    geometry_view_date,
+    resolve_geometry,
+)
 from farm.services.plant_layouts import layout_inside
 from farm.services.usage_capture import observe_entity_revision
 
@@ -99,6 +103,7 @@ class CropLayoutMoveConflict(GraphicMutationConflict):
             'changed': 'A selected layout or its bed changed. Review the current positions.',
             'outside': 'The whole layout must fit inside one measured growing area.',
             'capacity': 'The destination has insufficient area during this planting.',
+            'unavailable': 'The destination is unavailable on the planting date.',
             'geometry': 'The selected layout no longer fits the current growing areas.',
             'overlap': 'Another crop occupies part of the destination during the same period.',
         }
@@ -270,14 +275,20 @@ def _apply(
     return batch
 
 
-def _with_destination(project, selection, bed, season):
-    dated = resolve_geometry(project, geometry_view_date(season), loaded=[bed]).get('bed', bed.pk)
+def _with_destination(project, selection, bed, *, inverse=False):
+    plan, = selection.plans
+    day = plan.planting_date or plan.season.start_date
+    if not AvailabilityIndex(project, beds=[bed.pk]).available('bed', bed.pk, day):
+        raise CropLayoutUndoConflict() if inverse else CropLayoutMoveConflict('unavailable')
+    dated = resolve_geometry(project, geometry_view_date(plan.season), loaded=[bed]).get(
+        'bed', bed.pk,
+    )
     if not dated or not dated.assignable or dated.parent_id != bed.field_id:
-        raise CropLayoutMoveConflict('geometry')
+        raise CropLayoutUndoConflict() if inverse else CropLayoutMoveConflict('geometry')
     width, length = ((bed.width_m, bed.length_m) if dated.version_id is None
                      else (dated.width_m, dated.length_m))
     if not width or not length:
-        raise CropLayoutMoveConflict('geometry')
+        raise CropLayoutUndoConflict() if inverse else CropLayoutMoveConflict('geometry')
     selected_bed = copy(bed)
     selected_bed.width_m, selected_bed.length_m = width, length
     return replace(selection, parent=selected_bed, width_m=width, length_m=length)
@@ -323,7 +334,7 @@ def move_crop_layouts(project, season_id, data, *, user, actor_label):
         target, layouts[plan.pk] = transfer
         if layouts[plan.pk] is None:
             raise CropLayoutMoveConflict('geometry')
-        selection = _with_destination(project, selection, target, plan.season)
+        selection = _with_destination(project, selection, target)
     batch = _apply(
         project,
         selection,
@@ -367,7 +378,7 @@ def revert_crop_layout_move(project, batch, *, user, actor_label):
         target = scene.area(('bed', move['source_bed']))
         if not target.measured:
             raise CropLayoutUndoConflict()
-        selection = _with_destination(project, selection, target.entity, selection.plans[0].season)
+        selection = _with_destination(project, selection, target.entity, inverse=True)
     return _apply(
         project, selection, layouts, previous, before,
         user=user, actor_label=actor_label, scene=move.get('graphic_scene'),
