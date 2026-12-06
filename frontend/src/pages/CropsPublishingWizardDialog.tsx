@@ -65,6 +65,7 @@ interface CropsPublishingWizardDialogProps {
   termsAlreadyAccepted: boolean;
   publishing: boolean;
   onClose: () => void;
+  onExited?: () => void;
   onCropMapped?: (crop: Crop) => void;
   onPublish: (data: {
     acceptedPublicLibraryTerms: boolean;
@@ -136,11 +137,13 @@ export function CropsPublishingWizardDialog({
   termsAlreadyAccepted,
   publishing,
   onClose,
+  onExited,
   onPublish,
   onLinkPublicCrop,
   onSyncPublicCrop,
 }: CropsPublishingWizardDialogProps) {
   const { t, i18n } = useTranslation(['crops', 'common']);
+  const dialogProps = { open, maxWidth: 'sm' as const, fullWidth: true, slotProps: { transition: { onExited } } };
   const originalLanguageCode = normalizeLanguageTag(i18n.resolvedLanguage ?? i18n.language) ?? FALLBACK_LANGUAGE;
   const [selectedSpecies, setSelectedSpecies] = useState<CropSpecies | null>(null);
   const [publicCropOptions, setPublicCropOptions] = useState<PublicCrop[]>([]);
@@ -843,7 +846,7 @@ export function CropsPublishingWizardDialog({
 
   if (showLinkConfirmation && selectedPublicCrop) {
     return (
-      <Dialog open={open} onClose={linkConfirmSubmitting || publishing || healthMappingBusy ? undefined : onClose} maxWidth="sm" fullWidth>
+      <Dialog {...dialogProps} onClose={linkConfirmSubmitting || publishing || healthMappingBusy ? undefined : onClose}>
         <DialogTitle>{t('library.linkExisting.title')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2.25} sx={{ pt: 0.5 }}>
@@ -908,7 +911,7 @@ export function CropsPublishingWizardDialog({
             ? t('library.sync.acceptLicenseFirst')
             : '';
     return (
-      <Dialog open={open} onClose={publishing || syncSubmitting || healthMappingBusy ? undefined : onClose} maxWidth="sm" fullWidth>
+      <Dialog {...dialogProps} onClose={publishing || syncSubmitting || healthMappingBusy ? undefined : onClose}>
         <DialogTitle>{t('library.sync.dialogTitle')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2.25} sx={{ pt: 0.5 }}>
@@ -945,7 +948,7 @@ export function CropsPublishingWizardDialog({
     && (speciesLoading || (automaticSpecies && entryLookupKey !== entryRequestKey));
   if (checkingAutomaticLink) {
     return (
-      <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+      <Dialog {...dialogProps} onClose={onClose}>
         <DialogTitle>{publicationTitle}</DialogTitle>
         <DialogContent dividers>
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }} role="status">
@@ -961,7 +964,7 @@ export function CropsPublishingWizardDialog({
   }
 
   return (
-    <Dialog open={open} onClose={publishing || syncSubmitting || healthMappingBusy ? undefined : onClose} maxWidth="sm" fullWidth>
+    <Dialog {...dialogProps} onClose={publishing || syncSubmitting || healthMappingBusy ? undefined : onClose}>
       <DialogTitle>{publicationTitle}</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2.25} sx={{ pt: 0.5 }}>

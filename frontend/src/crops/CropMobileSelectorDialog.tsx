@@ -14,12 +14,11 @@ import type { TFunction } from 'i18next';
 
 import type { Crop } from '../api/api';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
-import { formatCropDisplayName, getCropDisplayName } from './cropDisplay';
+import { getCropDisplayName } from './cropDisplay';
 import { buildCropHierarchy, getFirstVarietyItem, type CropHierarchyItemKind } from './cropHierarchy';
 import { flattenTreeRows } from '../components/hierarchy/utils/treeRows';
 import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
 import { CropHierarchyExpandToggle } from './CropHierarchyExpandToggle';
-import { CropRowActionsMenu } from './CropRowActionsMenu';
 import {
   MOBILE_ROW_MIN_HEIGHT,
   MOBILE_TOUCH_TARGET_SIZE,
@@ -28,6 +27,7 @@ import {
 import { HighlightedText } from '../components/HighlightedText';
 import { useSearchExpandedGroups } from './useSearchExpandedGroups';
 import { CropBulkSelectionActions, CropBulkSelectionRow } from './CropBulkSelectionControls';
+import { handleCropHierarchyExpandKey, useCropListKeyboardNavigation } from './useCropListKeyboardNavigation';
 import type { ProjectCropSelection } from './useProjectCropSelection';
 
 const EMPTY_MATCHED_GROUP_ROW_IDS: ReadonlySet<string> = new Set();
@@ -108,6 +108,12 @@ export function CropMobileSelectorDialog({
     [expandedRows, hierarchyItems],
   );
   const bulkSelecting = Boolean(bulkSelection?.selected);
+  const navigableRows = useMemo(() => visibleRows.map(({ node }) => node), [visibleRows]);
+  const listNavigation = useCropListKeyboardNavigation({
+    items: navigableRows,
+    selectedId: selectedCropId === undefined ? undefined : navigableRows.find(node => node.crop?.id === selectedCropId)?.id,
+    getId: node => node.id,
+  });
 
   return (
     <Dialog fullScreen open={open} onClose={onClose}>
@@ -123,7 +129,8 @@ export function CropMobileSelectorDialog({
             {t('noOptionsEnhanced')}
           </Typography>
         ) : null}
-        <List dense sx={{ py: 0.5, px: 0.25, overflowY: 'auto' }}>
+        <List {...listNavigation.getListProps()} dense role={bulkSelecting ? 'list' : 'listbox'} aria-label={t('title')}
+          sx={{ py: 0.5, px: 0.25, overflowY: 'auto' }}>
           {visibleRows.map(({ node, depth, hasChildren }) => {
             const crop = node.crop;
             // A species row with no dedicated varietyless entry has nothing of its own
@@ -154,16 +161,24 @@ export function CropMobileSelectorDialog({
             };
             const expanded = expandedRows.has(node.id);
             const toggleRow = () => toggleExpand(node.id);
+            const itemProps = listNavigation.getItemProps(node);
             return (
               <CropBulkSelectionRow key={`mobile-${node.id}`} selection={bulkSelection} crop={crop}>
-                <Box component={bulkSelecting ? 'div' : 'li'} sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
+                <Box component={bulkSelecting ? 'div' : 'li'} role={bulkSelecting ? undefined : 'presentation'}
+                  sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
                   <ListItemButton
+                    {...itemProps}
                     role={isClickable ? (bulkSelecting ? 'button' : 'option') : 'presentation'}
                     aria-label={node.kind === 'species' ? node.label : undefined}
                     aria-selected={isClickable && !bulkSelecting ? isRowSelected : undefined}
                     aria-current={bulkSelecting && isRowSelected ? 'true' : undefined}
+                    aria-expanded={hasChildren ? expanded : undefined}
                     selected={isRowSelected}
                     disabled={!isClickable}
+                    onKeyDown={(event) => {
+                      itemProps.onKeyDown(event);
+                      if (hasChildren) handleCropHierarchyExpandKey(event, expanded, toggleRow);
+                    }}
                     onClick={selectRow}
                     onDoubleClick={(event) => {
                       if (!hasChildren) {
@@ -198,12 +213,6 @@ export function CropMobileSelectorDialog({
                         primary: { sx: { fontSize: '0.95rem', fontWeight: node.kind === 'species' ? 700 : 500 } },
                       }} />
                   </ListItemButton>
-                  <CropRowActionsMenu
-                    name={node.kind === 'variety' && crop ? formatCropDisplayName(crop) : rowLabel}
-                    onSelect={isClickable ? selectRow : undefined}
-                    expanded={expanded}
-                    onToggle={hasChildren ? toggleRow : undefined}
-                  />
                 </Box>
               </CropBulkSelectionRow>
             );

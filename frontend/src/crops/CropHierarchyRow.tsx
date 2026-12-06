@@ -5,7 +5,7 @@ import { alpha, type Theme } from '@mui/material/styles';
 import { CropHierarchyExpandToggle } from './CropHierarchyExpandToggle';
 import { HighlightedText } from '../components/HighlightedText';
 import { compactCropChevronButtonSx, CROP_LIBRARY_STATUS_ICON_SLOT } from './cropHierarchyRowSx';
-import type { CropListItemProps } from './useCropListKeyboardNavigation';
+import { handleCropHierarchyExpandKey, type CropListItemProps } from './useCropListKeyboardNavigation';
 
 interface CropHierarchyRowProps {
   depth: number;
@@ -28,8 +28,9 @@ interface CropHierarchyRowProps {
    * uncounted.
    */
   showZeroVarietyCount?: boolean;
-  /** Private crop rows offer expansion from their separate actions menu. */
+  /** Rows with horizontal arrow navigation do not need a separate chevron Tab stop. */
   expandTabIndex?: number;
+  keyboardExpand?: boolean;
   /**
    * Lower-cased needle whose occurrences are marked inside `primary`. Left
    * unset, the row renders plain text.
@@ -84,6 +85,7 @@ export function CropHierarchyRow({
   varietyCount,
   showZeroVarietyCount = false,
   expandTabIndex,
+  keyboardExpand = false,
   highlightQuery,
   ariaLabel,
   onClick,
@@ -127,6 +129,7 @@ export function CropHierarchyRow({
       disabled={!isClickable}
       onKeyDown={(event) => {
         itemOnKeyDown?.(event);
+        if (keyboardExpand && hasChildren) handleCropHierarchyExpandKey(event, isExpanded, onToggleExpand);
         // Only the row's own key presses count; Enter on the nested chevron
         // bubbles through here but is the chevron's to handle.
         if (event.target !== event.currentTarget) {

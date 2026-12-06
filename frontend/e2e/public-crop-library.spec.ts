@@ -304,6 +304,48 @@ const libraryHistoryKeys = (page: Page): Promise<string[]> => page.evaluate(
   () => Object.keys(window.history.state ?? {}).filter((key) => key.startsWith('openFarmPlannerPublicCropLibrary')),
 );
 
+test('publication returns keyboard focus to the crop row when its status changes', async ({ page, request }) => {
+  const scenarioId = `publish-row-focus-${Date.now()}`;
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
+    await publishUniquePublicCrop(page, `Terms fixture ${scenarioId}`);
+    const { results: [species] } = await apiRequest<{ results: CropSpecies[] }>(page, 'GET', '/crop-species/');
+    const variety = `Tastatursorte ${scenarioId}`;
+    const crop = await apiRequest<Crop>(page, 'POST', '/crops/', {
+      name: species.name,
+      variety,
+      crop_species: species.id,
+      growth_duration_days: 42,
+      harvest_duration_days: 14,
+    });
+    await page.goto(`/app/crops?cropId=${crop.id}`);
+
+    const list = page.getByRole('listbox', { name: 'Kulturen' });
+    const row = list.getByRole('option', { name: new RegExp(variety) });
+    const status = row.getByTestId('crop-list-library-status');
+    await row.focus();
+    await page.keyboard.press('Tab');
+    await expect(status).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const dialog = page.getByRole('dialog', { name: `Sorte „${variety}“ veröffentlichen` });
+    const submit = dialog.getByRole('button', { name: /Jetzt veröffentlichen|Zur Prüfung einreichen/ });
+    await expect(submit).toBeEnabled();
+    const [published] = await Promise.all([
+      page.waitForResponse(response => response.url().endsWith(`/api/crops/${crop.id}/publish-public/`)
+        && response.request().method() === 'POST'),
+      submit.press('Enter'),
+    ]);
+    expect(published.ok()).toBeTruthy();
+    await expect(dialog).toBeHidden();
+    await expect(status).toHaveRole('img');
+    await expect(row).toBeFocused();
+  } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
+});
+
 test.describe('quick import dialog on touch phones', () => {
   test.use({ hasTouch: true });
 

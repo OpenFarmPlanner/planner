@@ -179,6 +179,7 @@ export function CropLibraryStatusIcon({ crop, onActivate, tabIndex }: CropLibrar
           minWidth: CROP_LIBRARY_STATUS_ICON_SLOT,
           p: 0,
           flexShrink: 0,
+          '&:focus-visible': { outline: (theme) => `2px solid ${theme.palette.primary.main}` },
         }}
       >
         {circle}

@@ -601,7 +601,7 @@ describe('CropDetail Component', () => {
       expect(searchInput).toHaveValue('ka');
     });
 
-    it('toggles a group with Enter on its header without changing the selection', async () => {
+    it('uses the horizontal arrows for group expansion and Enter for selection', async () => {
       const user = userEvent.setup();
       const { list, onCropSelect } = renderSearchList();
 
@@ -609,16 +609,20 @@ describe('CropDetail Component', () => {
       karotteHeader.focus();
       expect(karotteHeader).toHaveAttribute('aria-expanded', 'false');
 
-      await user.keyboard('{Enter}');
+      await user.keyboard('{ArrowRight}');
 
       expect(onCropSelect).not.toHaveBeenCalled();
       expect(within(list).getByRole('option', { name: 'Nantaise' })).toBeInTheDocument();
       expect(within(list).getByRole('option', { name: 'Karotte' })).toHaveAttribute('aria-expanded', 'true');
 
-      await user.keyboard('{Enter}');
+      await user.keyboard('{ArrowLeft}');
 
       expect(onCropSelect).not.toHaveBeenCalled();
       expect(within(list).queryByRole('option', { name: 'Nantaise' })).not.toBeInTheDocument();
+
+      await user.keyboard('{Enter}');
+      expect(onCropSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 100 }));
+      expect(karotteHeader).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('keeps Enter on a Kultur without Sorten as a selection', async () => {

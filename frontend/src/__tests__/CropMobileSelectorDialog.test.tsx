@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Crop } from '../api/api';
@@ -82,5 +83,42 @@ describe('CropMobileSelectorDialog', () => {
     const toggle = screen.getByRole('button', { name: /hierarchy\.(expand|collapse)Crop/ });
     expect(pixelValue(toggle, 'width')).toBeGreaterThanOrEqual(44);
     expect(pixelValue(toggle, 'height')).toBeGreaterThanOrEqual(44);
+  });
+
+  it('uses one list Tab stop and lets the keyboard open a group without choosing a variety', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <CropMobileSelectorDialog
+        open
+        onClose={vi.fn()}
+        selectorControl={<input aria-label="Kulturen suchen" />}
+        crops={[crop, secondVariety]}
+        selectedCropId={undefined}
+        onSelect={onSelect}
+        t={((key: string) => key) as never}
+      />,
+    );
+
+    await user.click(screen.getByRole('textbox'));
+    await user.tab();
+    const group = screen.getByRole('option', { name: 'Tomate', exact: true });
+    expect(group).toHaveFocus();
+    expect(screen.queryByRole('button', { name: /moreActions|Weitere Aktionen/ })).not.toBeInTheDocument();
+
+    await user.keyboard('{ArrowLeft}');
+    expect(group).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard('{ArrowRight}');
+    expect(group).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('option').filter(row => row.tabIndex === 0)).toEqual([group]);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    await user.keyboard('{ArrowDown}');
+    const variety = screen.getByRole('option', { name: 'Roma', exact: true });
+    expect(variety).toHaveFocus();
+    expect(screen.getAllByRole('option').filter(row => row.tabIndex === 0)).toEqual([variety]);
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.keyboard(' ');
+    expect(onSelect).toHaveBeenCalledWith(crop, 'variety', expect.any(String));
   });
 });

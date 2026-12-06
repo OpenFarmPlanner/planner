@@ -1,12 +1,21 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 
 type CropListItemId = number | string;
+
+export function handleCropHierarchyExpandKey(event: KeyboardEvent<HTMLElement>, expanded: boolean, toggle: () => void): void {
+  if (event.target !== event.currentTarget || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (expanded !== (event.key === 'ArrowRight')) toggle();
+}
 
 interface CropListKeyboardNavigationOptions<TItem> {
   items: TItem[];
   selectedId: CropListItemId | null | undefined;
   getId: (item: TItem) => CropListItemId | null | undefined;
-  onSelect: (item: TItem) => void;
+  /** Omit this for pickers where moving focus should leave the choice uncommitted. */
+  onSelect?: (item: TItem) => void;
   autoFocusSelected?: boolean;
 }
 
@@ -16,6 +25,7 @@ export interface CropListItemProps {
   role: 'option';
   'aria-selected': boolean;
   tabIndex: number;
+  onFocus?: (event: FocusEvent<HTMLElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 }
 
@@ -37,14 +47,22 @@ export function useCropListKeyboardNavigation<TItem>({
   const listDomId = useId().replace(/[^a-zA-Z0-9_-]/g, '-');
   const itemRefs = useRef<Map<CropListItemId, HTMLElement>>(new Map());
   const pendingFocusIdRef = useRef<CropListItemId | null>(null);
+  const [focusedPickerRow, setFocusedPickerRow] = useState<{
+    id: CropListItemId;
+    selectedId: typeof selectedId;
+  }>();
 
   const fallbackFocusId = useMemo(() => {
+    if (!onSelect && focusedPickerRow && focusedPickerRow.selectedId === selectedId
+      && items.some(item => getId(item) === focusedPickerRow.id)) {
+      return focusedPickerRow.id;
+    }
     if (selectedId !== null && selectedId !== undefined && items.some((item) => getId(item) === selectedId)) {
       return selectedId;
     }
     const [firstItem] = items;
     return firstItem ? getId(firstItem) : null;
-  }, [getId, items, selectedId]);
+  }, [focusedPickerRow, getId, items, onSelect, selectedId]);
 
   const focusItem = useCallback((id: CropListItemId): void => {
     const element = itemRefs.current.get(id);
@@ -91,7 +109,7 @@ export function useCropListKeyboardNavigation<TItem>({
     if (id === null || id === undefined) {
       return;
     }
-    onSelect(item);
+    onSelect?.(item);
     const schedule = window.requestAnimationFrame ?? ((callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 0));
     schedule(() => {
       const element = itemRefs.current.get(id);
@@ -143,7 +161,7 @@ export function useCropListKeyboardNavigation<TItem>({
 
     const nextItem = items[nextIndex];
     const nextId = nextItem ? getId(nextItem) : null;
-    if (!nextItem || nextId === null || nextId === undefined || nextId === selectedId) {
+    if (!nextItem || nextId === null || nextId === undefined || nextId === selectedId || !onSelect) {
       if (nextId !== null && nextId !== undefined) {
         focusItem(nextId);
       }
@@ -151,7 +169,7 @@ export function useCropListKeyboardNavigation<TItem>({
     }
 
     selectItem(nextItem);
-  }, [focusItem, getId, items, selectItem, selectedId]);
+  }, [focusItem, getId, items, onSelect, selectItem, selectedId]);
 
   const handleKeyDown = useCallback((event: KeyboardEvent<HTMLElement>, focusedId: CropListItemId | null | undefined): void => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) {
@@ -188,9 +206,12 @@ export function useCropListKeyboardNavigation<TItem>({
       role: 'option',
       'aria-selected': isSelected,
       tabIndex: id !== null && id !== undefined && id === fallbackFocusId ? 0 : -1,
+      onFocus: !onSelect && id != null ? (event) => {
+        if (event.target === event.currentTarget) setFocusedPickerRow({ id, selectedId });
+      } : undefined,
       onKeyDown: (event) => handleKeyDown(event, id),
     };
-  }, [fallbackFocusId, focusItem, getId, handleKeyDown, listDomId, selectedId]);
+  }, [fallbackFocusId, focusItem, getId, handleKeyDown, listDomId, onSelect, selectedId]);
 
   const getListProps = useCallback((): CropListProps => ({
     onKeyDown: (event) => {

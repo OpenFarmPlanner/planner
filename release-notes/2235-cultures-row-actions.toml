@@ -1,0 +1,25 @@
+id = "2235-cultures-row-actions"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "In Kulturen wählst du Kultur oder Sorte direkt über den Namen. Gruppen öffnen sich über den Pfeil oder mit den Pfeiltasten."
+
+[text.en]
+summary = "Select a crop or variety by name in Crops. Open or close groups with the chevron or arrow keys."
+
+[text.fr]
+summary = "Sélectionnez une culture ou une variété par son nom. Ouvrez ou fermez les groupes avec le chevron ou les touches fléchées."
+
+[text.es]
+summary = "Selecciona un cultivo o una variedad por su nombre. Abre o cierra los grupos con el indicador o las teclas de flecha."
+
+[text.it]
+summary = "Seleziona una coltura o una varietà dal nome. Apri o chiudi i gruppi con il simbolo a freccia o con i tasti freccia."
+
+[text.nl]
+summary = "Selecteer een teelt of ras via de naam. Open of sluit groepen met het pijltje of de pijltjestoetsen."
+
+[text.pt]
+summary = "Selecione uma cultura ou variedade pelo nome. Abra ou feche os grupos com a seta ou com as teclas de seta."
