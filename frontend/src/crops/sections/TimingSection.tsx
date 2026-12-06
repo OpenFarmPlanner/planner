@@ -104,7 +104,7 @@ export function TimingSection({
         </FormControl>
       </Box>
       <Box sx={formGridSx}>
-        {isPerennial ? (
+        {isPerennial && (
           <>
             <YearlessDateField
               {...yearlessDateProps}
@@ -138,7 +138,31 @@ export function TimingSection({
               }}
             />
           </>
-        ) : (
+        )}
+        <TextField
+          sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('propagation_duration_days'), propagationDurationPin?.fieldSx)}
+          type="number"
+          label={t('form.propagationDurationDays')}
+          value={formData.propagation_duration_days ?? ''}
+          onChange={e => onChange('propagation_duration_days', e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
+          disabled={isDirectSowingOnly}
+          error={Boolean(errors.propagation_duration_days) || propagationTooLong}
+          helperText={errors.propagation_duration_days || (propagationTooLong ? t('form.propagationDurationDaysTooLong') : undefined)}
+          slotProps={{
+            inputLabel: { shrink: true },
+            htmlInput: { min: 0, step: 1, inputMode: 'numeric' },
+            input: {
+              endAdornment: buildFieldEndAdornment(
+                infoButton(
+                  'form.propagationDurationDays',
+                  isDirectSowingOnly ? 'form.directSowingPropagationDisabledHelp' : 'form.propagationDurationDaysHelp',
+                ),
+                isDirectSowingOnly ? undefined : propagationDurationPin,
+              ),
+            },
+          }}
+        />
+        {!isPerennial && (
           <>
             <TextField
               sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('growth_duration_days'), growthDurationPin?.fieldSx)}
@@ -150,6 +174,7 @@ export function TimingSection({
               error={Boolean(errors.growth_duration_days)}
               helperText={errors.growth_duration_days}
               slotProps={{
+                inputLabel: { shrink: true },
                 htmlInput: { min: 1, step: 1, inputMode: 'numeric' },
                 input: {
                   endAdornment: buildFieldEndAdornment(
@@ -169,34 +194,13 @@ export function TimingSection({
               error={Boolean(errors.harvest_duration_days)}
               helperText={errors.harvest_duration_days}
               slotProps={{
+                inputLabel: { shrink: true },
                 htmlInput: { min: 0, step: 1, inputMode: 'numeric' },
                 input: { endAdornment: harvestDurationPin?.endAdornment },
               }}
             />
           </>
         )}
-        <TextField
-          sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('propagation_duration_days'), propagationDurationPin?.fieldSx)}
-          type="number"
-          label={t('form.propagationDurationDays')}
-          value={formData.propagation_duration_days ?? ''}
-          onChange={e => onChange('propagation_duration_days', e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
-          disabled={isDirectSowingOnly}
-          error={Boolean(errors.propagation_duration_days) || propagationTooLong}
-          helperText={errors.propagation_duration_days || (propagationTooLong ? t('form.propagationDurationDaysTooLong') : undefined)}
-          slotProps={{
-            htmlInput: { min: 0, step: 1, inputMode: 'numeric' },
-            input: {
-              endAdornment: buildFieldEndAdornment(
-                infoButton(
-                  'form.propagationDurationDays',
-                  isDirectSowingOnly ? 'form.directSowingPropagationDisabledHelp' : 'form.propagationDurationDaysHelp',
-                ),
-                isDirectSowingOnly ? undefined : propagationDurationPin,
-              ),
-            },
-          }}
-        />
       </Box>
     </>
   );

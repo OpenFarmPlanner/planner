@@ -16,10 +16,40 @@ async function switchToDirectSowingOnly(page: Page, crop: CropRow): Promise<void
   await page.goto(`/app/crops?cropId=${crop.id}&action=edit`);
   const dialog = page.getByRole('dialog', { name: crop.variety ? 'Sorte bearbeiten' : 'Kultur bearbeiten' });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('combobox', { name: 'Anbauart' }).click();
+  const cultivation = dialog.getByRole('combobox', { name: 'Anbauart', exact: true });
+  const propagation = dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true });
+  const growth = dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true });
+  const harvest = dialog.getByLabel('Erntedauer (Tage)', { exact: true });
+  const propagationHelp = dialog.getByRole('button', { name: 'Info zu Anzuchtdauer (Tage)', exact: true });
+  const growthHelp = dialog.getByRole('button', { name: 'Info zu Wachstumsdauer (Tage)', exact: true });
+  await propagation.fill('28');
+  await growth.fill('60');
+  await harvest.fill('21');
+
+  await cultivation.click();
   if (!crop.cultivation_types.includes('direct_sowing')) {
     await page.getByRole('option', { name: 'Direktsaat' }).click();
   }
+  await page.getByRole('option', { name: 'Pflanzung' }).click();
+  await page.keyboard.press('Escape');
+  await expect(propagation).toBeDisabled();
+  await expect(propagation).toHaveValue('28');
+  await cultivation.focus();
+  for (const control of [propagationHelp, growth, growthHelp, harvest]) {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+  }
+
+  await cultivation.click();
+  await page.getByRole('option', { name: 'Pflanzung' }).click();
+  await page.keyboard.press('Escape');
+  await expect(propagation).toBeEnabled();
+  await expect(propagation).toHaveValue('28');
+  await cultivation.focus();
+  await page.keyboard.press('Tab');
+  await expect(propagation).toBeFocused();
+
+  await cultivation.click();
   await page.getByRole('option', { name: 'Pflanzung' }).click();
   await page.keyboard.press('Escape');
   const saved = page.waitForResponse((response) => response.url().includes(`/api/crops/${crop.id}/`)
@@ -27,6 +57,11 @@ async function switchToDirectSowingOnly(page: Page, crop: CropRow): Promise<void
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   expect((await saved).status()).toBe(200);
   await expect(dialog).toBeHidden();
+  await page.goto(`/app/crops?cropId=${crop.id}&action=edit`);
+  await expect(propagation).toBeDisabled();
+  await expect(propagation).toHaveValue('28');
+  await expect(growth).toHaveValue('60');
+  await expect(harvest).toHaveValue('21');
 }
 
 test.beforeEach(async ({ page, request }, testInfo) => {
@@ -46,6 +81,7 @@ test('a Kultur with stored seed rates switches from transplanting to direct sowi
 });
 
 test('a Sorte with inherited tags switches from transplanting to direct sowing', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
   const crop = await findCrop(page, 'Gurke', 'Arola');
   expect(crop.cultivation_types).toEqual(['pre_cultivation']);
   await switchToDirectSowingOnly(page, crop);

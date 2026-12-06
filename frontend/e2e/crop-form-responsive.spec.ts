@@ -269,9 +269,11 @@ test.describe('crop edit dialog compact layout', () => {
     const nameBox = await inputBox(dialog.getByLabel(/^Name/));
     const botanicalBox = await inputBox(dialog.getByLabel('Lateinischer Name'));
     expect(botanicalBox.y).toBeGreaterThan(nameBox.y + nameBox.height);
-    const harvest = await fieldBox(dialog.getByLabel('Erntedauer (Tage)', { exact: true }));
     const propagation = await fieldBox(dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true }));
-    expect(propagation.y).toBeGreaterThan(harvest.y + harvest.height);
+    const growth = await fieldBox(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true }));
+    const harvest = await fieldBox(dialog.getByLabel('Erntedauer (Tage)', { exact: true }));
+    expect(growth.y).toBeGreaterThan(propagation.y + propagation.height);
+    expect(harvest.y).toBeGreaterThan(growth.y + growth.height);
     expect(propagation.width).toBeCloseTo(harvest.width, 0);
     await expect(dialog.getByRole('button', { name: /Speichern/ })).toBeInViewport();
   });
@@ -300,9 +302,9 @@ test.describe('crop edit dialog compact layout', () => {
     // The three durations share one row beneath cultivation type.
     const cultivationBox = await fieldBox(dialog.getByRole('combobox', { name: 'Anbauart' }));
     const durationBoxes = [
+      await fieldBox(dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true })),
       await fieldBox(dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true })),
       await fieldBox(dialog.getByLabel('Erntedauer (Tage)', { exact: true })),
-      await fieldBox(dialog.getByLabel('Anzuchtdauer (Tage)', { exact: true })),
     ];
     await expectOneRow(durationBoxes);
     expect(durationBoxes[0].y).toBeGreaterThan(cultivationBox.y + cultivationBox.height);
@@ -387,6 +389,14 @@ test('keeps every variety form row on the shared three-column grid', async ({ pa
     await page.screenshot({ path: testInfo.outputPath(`crop-form-germination-${viewport.width}.png`) });
     await dialog.getByLabel('Saattiefe von (cm)').scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`crop-form-spacing-${viewport.width}.png`) });
+  }
+  await page.setViewportSize({ width: 800, height: 375 });
+  const growth = dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true });
+  const harvest = dialog.getByLabel('Erntedauer (Tage)', { exact: true });
+  await expect(growth).toHaveValue('');
+  await expect(harvest).toHaveValue('');
+  for (const input of [propagation, growth, harvest]) {
+    await expectFloatingLabel(input);
   }
 });
 

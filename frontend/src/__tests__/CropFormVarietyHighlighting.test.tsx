@@ -380,9 +380,10 @@ describe('CropForm section order', () => {
     await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
     const ordered = [
       screen.getByRole('heading', { name: 'form.sectionTiming' }),
+      screen.getByRole('combobox', { name: 'form.cultivationType' }),
+      screen.getByLabelText('form.propagationDurationDays'),
       screen.getByLabelText('form.growthDurationDays'),
       screen.getByLabelText('form.harvestDurationDays'),
-      screen.getByLabelText('form.propagationDurationDays'),
       screen.getByRole('heading', { name: 'form.sectionPlanting' }),
       screen.getByRole('heading', { name: 'germination.title' }),
       screen.getByRole('combobox', { name: 'germination.fields.germination_temperature_requirement' }),
