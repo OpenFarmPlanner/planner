@@ -284,11 +284,17 @@ test('undoes a saved removal with Ctrl+Z through the checked revert, and only on
   await expect(page.getByText('„Kurzes Beet“ entfernt.')).toBeHidden();
   await expect(snackbarUndo).toHaveCount(0);
   expect(reverts).toHaveLength(1);
-  // This removal leaves no undo or redo receipt.
+  // There is no second change to undo. The checked revert did create a Redo receipt (#2217).
+  const history = page.getByTestId('graphical-history-tools');
+  await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeDisabled();
+  await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   await page.keyboard.press('ControlOrMeta+Z');
-  await page.keyboard.press('ControlOrMeta+Y');
   expect(reverts).toHaveLength(1);
   await expect(target(removed.id)).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+Y');
+  await expect(target(removed.id)).toHaveCount(0);
+  expect(reverts).toHaveLength(2);
+  expect(reverts[1]).not.toBe(reverts[0]);
 });
 
 /** A location with free canvas around its parcel and the helpers for history without a selection (#2129). */
