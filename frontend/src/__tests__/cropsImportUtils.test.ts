@@ -1,4 +1,6 @@
 import i18n from '../i18n/config';
+import { SUPPORTED_LANGUAGES } from '../i18n/languages';
+import { formatHistoryChangeValue } from '../pages/cropsHistoryUtils';
 import {
   analyzeCropImportJson,
   partitionImportEntries,
@@ -53,6 +55,24 @@ it('makes a plant-health import diff reviewable and distinguishes a clear from i
   ] } }, translate, 'de')).toBe(`Schädlinge und Krankheiten: ${translate('plantHealth.unspecified')} → Private, with; delimiters · Privater Name; Official snapshot · Katalogeintrag (${identity})`);
   expect(formatImportDiffChange({ field: 'plant_health', current: { entries: [] }, new: null }, translate, 'de'))
     .toBe(`Schädlinge und Krankheiten: ${translate('plantHealth.emptySelection')} → ${translate('plantHealth.unspecified')}`);
+});
+
+it.each(SUPPORTED_LANGUAGES)('uses the crop detail labels in import diffs and history in $code', ({ code }) => {
+  const translate = i18n.getFixedT(code, 'crops');
+  const empty = translate('history.emptyValue');
+  for (const [field, raw, labelKey, valueKey] of [
+    ['water_requirement', 'high', 'siteHealth.fields.water_requirement', 'siteHealth.values.water_requirement.high'],
+    ['life_cycle', 'annual', 'siteHealth.fields.life_cycle', 'siteHealth.values.life_cycle.annual'],
+    ['life_cycle', 'biennial', 'siteHealth.fields.life_cycle', 'siteHealth.values.life_cycle.biennial'],
+    ['winter_hardiness', 'not_hardy', 'siteHealth.fields.winter_hardiness', 'siteHealth.values.winter_hardiness.not_hardy'],
+    ['default_harvest_unit', 'piece', 'form.defaultHarvestUnit', 'form.harvestUnits.piece'],
+  ]) {
+    const label = translate(valueKey);
+    expect(formatHistoryChangeValue(raw, field, translate)).toBe(label);
+    expect(formatHistoryChangeValue(null, field, translate)).toBe(empty);
+    expect(formatImportDiffChange({ field, current: '', new: raw }, translate, code))
+      .toBe(`${translate(labelKey)}: ${empty} → ${label}`);
+  }
 });
 
 it('shows image operations and the names of changed crop references without database IDs', () => {

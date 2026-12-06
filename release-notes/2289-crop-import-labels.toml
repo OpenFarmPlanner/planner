@@ -1,0 +1,25 @@
+id = "2289-crop-import-labels"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Importvorschau und Kulturverlauf zeigen Wasserbedarf, Lebensdauer, Winterhärte und Ernteeinheit in deiner Sprache."
+
+[text.en]
+summary = "The crop import preview and crop history show water needs, life cycle, winter hardiness and harvest units in your language."
+
+[text.fr]
+summary = "L’aperçu de l’import et l’historique des cultures affichent les besoins en eau, le cycle de vie, la rusticité et l’unité de récolte dans ta langue."
+
+[text.es]
+summary = "La vista previa y el historial de cultivos muestran las necesidades de agua, el ciclo de vida, la resistencia al frío y la unidad de cosecha en tu idioma."
+
+[text.it]
+summary = "L’anteprima e la cronologia delle colture mostrano il fabbisogno idrico, il ciclo di vita, la resistenza al freddo e l’unità di raccolta nella tua lingua."
+
+[text.pt]
+summary = "A pré-visualização e o histórico das culturas mostram as necessidades de água, o ciclo de vida, a resistência ao frio e a unidade de colheita no teu idioma."
+
+[text.nl]
+summary = "Het importvoorbeeld en de gewasgeschiedenis tonen de waterbehoefte, levenscyclus, winterhardheid en oogsteenheid in je eigen taal."
