@@ -228,10 +228,9 @@ describe('FieldsBedsPage', () => {
     expect(screen.queryByRole('button', { name: 'Probe: manage rotation' })).not.toBeInTheDocument();
   });
 
-  it('opens the hierarchy from Growing Areas even after using the former graphic preference', async () => {
+  it('opens an explicit table link even after using the former graphic preference', async () => {
     window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
-
-    renderPage();
+    render(<MemoryRouter initialEntries={['/app/fields-beds?highlight=bed:7']}><FieldsBedsPage /></MemoryRouter>);
 
     expect(await screen.findByText('Hierarchieansicht')).toBeInTheDocument();
     expect(screen.queryByText('EditMode-view')).not.toBeInTheDocument();

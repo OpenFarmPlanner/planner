@@ -2,7 +2,7 @@ import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import { useBeforeUnloadProtection } from '../hooks/useBeforeUnloadProtection';
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, useMediaQuery } from '@mui/material';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Navigate, useBlocker, useLocation, useNavigate, useOutletContext } from 'react-router';
+import { Navigate, useBlocker, useLocation, useNavigate, useNavigationType, useOutletContext } from 'react-router';
 import FieldsBedsHierarchy from './FieldsBedsHierarchy';
 import FieldsBedsHierarchyMobile from './FieldsBedsHierarchyMobile';
 import GraphicalFields from './GraphicalFields';
@@ -94,8 +94,18 @@ export default function FieldsBedsPage() {
   const graphic = location.pathname.replace(/\/$/, '') === GRAPHIC_PLANNING_PATH;
   const query = new URLSearchParams(location.search);
   const listIntent = query.has('highlight') || query.has('action') || query.has('create');
+  const navigationType = useNavigationType();
+  const [legacyPreferenceKey] = useState(() => {
+    if (navigationType !== 'POP' || location.pathname.replace(/\/$/, '') !== GROWING_AREAS_PATH || listIntent) return null;
+    try { return localStorage.getItem('fieldsBedsViewMode') === 'graphical' ? location.key : null; }
+    catch { return null; }
+  });
+  useEffect(() => {
+    try { localStorage.removeItem('fieldsBedsViewMode'); } catch { /* Storage may be disabled. */ }
+  }, []);
+  const savedView = graphic ? undefined : getGrowingAreaWorkspacePosition(activeProjectId, location.key)?.view;
   if (!graphic && !listIntent && (query.has('individualPlan') || query.has('cropLayoutPlan')
-    || getGrowingAreaWorkspacePosition(activeProjectId, location.key)?.view === 'graphic')) {
+    || savedView === 'graphic' || (!savedView && legacyPreferenceKey === location.key))) {
     return <Navigate replace to={{ pathname: GRAPHIC_PLANNING_PATH, search: location.search, hash: location.hash }}
       state={{ ...location.state, legacyGraphicOrigin: { projectId: activeProjectId, key: location.key } }} />;
   }

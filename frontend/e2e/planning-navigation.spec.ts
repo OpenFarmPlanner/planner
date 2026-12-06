@@ -197,3 +197,16 @@ test('restores a pre-migration Graphic history entry with its original crop date
   await expect(page.getByTestId('graphical-location-name')).toHaveText('Historischer Garten');
   await expect(page.getByTestId('graphical-crop-date')).toHaveAccessibleName(new RegExp(`0?9\\.0?4\\.${year}`));
 });
+
+test('migrates the former graphic preference once and keeps Growing Areas in the table afterwards', async ({ page, request }) => {
+  await loginWithDeterministicProject(page, request, 'graphic-planning-legacy-preference', { loginAsAdmin: true });
+  await page.goto('/app/dashboard');
+  await page.evaluate(() => localStorage.setItem('fieldsBedsViewMode', 'graphical'));
+  await page.goto('/app/fields-beds');
+  await expect(page).toHaveURL(url => url.pathname === '/app/graphic-planning');
+  await expect(page.getByTestId('graphical-workspace-controls')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('fieldsBedsViewMode'))).toBeNull();
+  await openPlanningDestination(page, 'fields-beds');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Anbauflächen', exact: true })).toBeVisible();
+});
