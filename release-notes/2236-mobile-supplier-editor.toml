@@ -1,0 +1,25 @@
+id = "2236-mobile-supplier-editor"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Am Handy bleiben Abbrechen und Speichern beim Scrollen im Lieferanteneditor sichtbar. Vor dem Verwerfen fragt die App nach."
+
+[text.en]
+summary = "Cancel and Save stay visible while scrolling through a supplier offer on your phone. The app asks before discarding changes."
+
+[text.fr]
+summary = "Annuler et Enregistrer restent visibles pendant le défilement d’une offre fournisseur sur mobile. L’application demande avant d’abandonner les modifications."
+
+[text.es]
+summary = "Cancelar y Guardar quedan visibles al desplazar una oferta de proveedor en el móvil. La aplicación pide confirmación antes de descartar los cambios."
+
+[text.it]
+summary = "Annulla e Salva restano visibili mentre scorri un’offerta del fornitore sul telefono. L’app chiede conferma prima di scartare le modifiche."
+
+[text.pt]
+summary = "Cancelar e Guardar ficam visíveis ao percorrer uma oferta de fornecedor no telemóvel. A aplicação pede confirmação antes de descartar as alterações."
+
+[text.nl]
+summary = "Annuleren en Opslaan blijven zichtbaar als je op je telefoon door een leveranciersaanbod scrolt. De app vraagt het voordat wijzigingen worden verworpen."

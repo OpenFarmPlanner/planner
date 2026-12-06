@@ -28,6 +28,8 @@ These principles apply when drafting/reviewing issues and implementing user-faci
 
 Give controls space and prominence in proportion to their importance and frequency of use. Before adding a persistent row, panel, toolbar, card, large button or explanation, look for room in an existing structure. Vertical space above tables, lists and calendars is especially valuable because extra controls can push records below the fold.
 
+Editing dialogs use a readily accessible Cancel action as the default exit. Keep it reachable while the form scrolls and use the same draft protection for Cancel, Escape and Back where supported. Informational dialogs may use a labelled Close icon.
+
 For occasional settings such as a table's date display mode, consider a useful default and a compact selector alongside Search, Filter or Columns. Use an established contextual menu when users can still find the action easily. Keep primary actions visible and allow controls to wrap or use an extra row when the viewport, readable translations or accessible touch and keyboard targets need the space.
 
 ## Pragmatic accessibility
