@@ -73,8 +73,6 @@
   "restoreDescription": "Je kunt de verwijdering binnen deze termijn ongedaan maken.",
   "deleteButton": "Account verwijderen…",
   "dialogTitle": "Account voor verwijdering inplannen",
-  "dialogWarning": "Bevestig met je huidige wachtwoord en de tekst ‘{{phrase}}’. Je account wordt gedeactiveerd en na 14 dagen geanonimiseerd. Projecten zonder overgebleven leden worden dan verwijderd.",
-  "dialogWarningWithoutPassword": "Bevestig met de tekst ‘{{phrase}}’. Je account wordt gedeactiveerd en na 14 dagen geanonimiseerd. Projecten zonder overgebleven leden worden dan verwijderd.",
   "currentPassword": "Huidig wachtwoord",
   "deletePhrase": "VERWIJDEREN",
   "deletePhraseLabel": "Bevestigingstekst",

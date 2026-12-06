@@ -73,8 +73,6 @@
   "restoreDescription": "Puoi annullare l'eliminazione entro questo periodo.",
   "deleteButton": "Elimina account…",
   "dialogTitle": "Programma eliminazione account",
-  "dialogWarning": "Conferma con la password attuale e il testo «{{phrase}}». L'account verrà disattivato e anonimizzato dopo 14 giorni. I progetti senza altri membri verranno poi eliminati.",
-  "dialogWarningWithoutPassword": "Conferma con il testo «{{phrase}}». L'account viene disattivato e anonimizzato dopo 14 giorni. I progetti senza altri membri vengono poi eliminati.",
   "currentPassword": "Password attuale",
   "deletePhrase": "ELIMINA",
   "deletePhraseLabel": "Testo di conferma",

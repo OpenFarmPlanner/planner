@@ -41,7 +41,6 @@ import type {
 } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
 import PageContainer from '../../components/layout/PageContainer';
-import PageHeader from '../../components/layout/PageHeader';
 import { useTranslation } from '../../i18n';
 import { getLanguageDisplayName, normalizeLanguageTag, SUPPORTED_LANGUAGES } from '../../i18n/languages';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
@@ -491,7 +490,6 @@ export default function PublicLibraryModerationPage() {
   return (
     <PageContainer variant="wide" mobileInset>
       <Stack spacing={2.5}>
-        <PageHeader title={t('library.moderation.title')} />
         {error ? <Alert severity="error">{error}</Alert> : null}
         {loading ? (
           <Box sx={{ minHeight: 240, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -515,7 +513,7 @@ export default function PublicLibraryModerationPage() {
               <Stack direction="row" spacing={1} sx={{ mb: 1.5,
                 alignItems: "center", }}  >
                 <GavelOutlinedIcon color="primary" />
-                <Typography variant="h6">{t('library.moderation.species.title')}</Typography>
+                <Typography component="h2" variant="h6">{t('library.moderation.species.title')}</Typography>
               </Stack>
               {speciesProposals.length > 0 ? (
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap
@@ -679,7 +677,7 @@ export default function PublicLibraryModerationPage() {
             </Paper>
 
             <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-              <Typography variant="h6" sx={{ mb: 0.5 }}>{t('library.moderation.speciesAliases.title')}</Typography>
+              <Typography component="h2" variant="h6" sx={{ mb: 0.5 }}>{t('library.moderation.speciesAliases.title')}</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
                 {t('library.moderation.speciesAliases.intro')}
               </Typography>
@@ -754,7 +752,7 @@ export default function PublicLibraryModerationPage() {
 
             {canManageRequests ? (
               <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-                <Typography variant="h6" sx={{ mb: 1.5 }}>{t('library.moderation.requests.title')}</Typography>
+                <Typography component="h2" variant="h6" sx={{ mb: 1.5 }}>{t('library.moderation.requests.title')}</Typography>
                 {moderatorRequests.length === 0 ? (
                   <Typography color="text.secondary">{t('library.moderation.requests.empty')}</Typography>
                 ) : (
@@ -811,7 +809,7 @@ export default function PublicLibraryModerationPage() {
             ) : null}
 
             <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-              <Typography variant="h6" sx={{ mb: 1.5 }}>{t('library.moderation.removed.title')}</Typography>
+              <Typography component="h2" variant="h6" sx={{ mb: 1.5 }}>{t('library.moderation.removed.title')}</Typography>
               {removedCrops.length === 0 ? (
                 <Typography color="text.secondary">{t('library.moderation.removed.empty')}</Typography>
               ) : (

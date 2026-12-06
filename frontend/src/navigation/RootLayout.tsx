@@ -752,6 +752,8 @@ function RootLayout() {
   useEffect(() => {
     rememberProjectRoute(location.pathname, location.search, location.hash);
   }, [location.hash, location.pathname, location.search]);
+  const wrapsPageTitle = location.pathname.startsWith('/app/public-library-moderation')
+    || location.pathname.startsWith(NOTIFICATION_HISTORY_ROUTE);
   const currentPageTitle = useMemo(() => {
     const activeItem = navItems.find((item) => isNavItemActive(item, location.pathname));
     if (!activeItem && location.pathname.startsWith('/app/locations')) {
@@ -1335,13 +1337,14 @@ function RootLayout() {
                   ref={controlsTitleRef}
                   component="h1"
                   variant="subtitle1"
-                  noWrap={!isCalendarPage}
+                  noWrap={!isCalendarPage && !wrapsPageTitle}
                   sx={{
                     minWidth: isCalendarPage ? 'min-content' : 0,
                     maxWidth: { xs: 180, sm: 220 },
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    whiteSpace: isCalendarPage ? 'normal' : 'nowrap',
+                    whiteSpace: isCalendarPage || wrapsPageTitle ? 'normal' : 'nowrap',
+                    overflowWrap: wrapsPageTitle ? 'anywhere' : undefined,
                     fontSize: { xs: '0.98rem', sm: '1.02rem' },
                     fontWeight: 600,
                     lineHeight: 1.2,
@@ -1357,13 +1360,14 @@ function RootLayout() {
                   ref={controlsTitleRef}
                   component="h1"
                   variant="h5"
-                  noWrap
+                  noWrap={!wrapsPageTitle}
                   sx={{
                     minWidth: 0,
                     maxWidth: { sm: 260, md: 360, lg: 440 },
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
+                    whiteSpace: wrapsPageTitle ? 'normal' : 'nowrap',
+                    overflowWrap: wrapsPageTitle ? 'anywhere' : undefined,
                     fontSize: { xs: '1rem', md: '1.25rem' },
                     fontWeight: 600,
                     lineHeight: 1.15,

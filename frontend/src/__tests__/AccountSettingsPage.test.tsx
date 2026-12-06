@@ -206,8 +206,14 @@ describe('AccountSettingsPage', () => {
     expect(within(dangerSection).getByText(/veröffentlichte Kulturbibliotheks-Einträge bleiben bestehen/)).toBeInTheDocument();
 
     fireEvent.click(within(dangerSection).getByRole('button', { name: 'Konto löschen …' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/Projekte ohne verbleibende Mitglieder werden dann gelöscht/)).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Konto zur Löschung vormerken' });
+    const warning = within(dialog).getByRole('alert');
+    expect(warning).toHaveTextContent('sofort deaktiviert und nach 14 Tagen anonymisiert');
+    expect(warning).toHaveTextContent('Projekte ohne verbleibende Mitglieder werden dann einschließlich Projektdaten gelöscht');
+    expect(warning).toHaveTextContent('veröffentlichte Kulturbibliotheks-Einträge bleiben bestehen');
+    expect(warning).toHaveTextContent('Innerhalb dieser Frist kannst du die Löschung rückgängig machen.');
+    expect(dialog).toHaveAccessibleDescription(warning.textContent ?? '');
+    expect(within(dialog).getAllByText(/nach 14 Tagen anonymisiert/)).toHaveLength(1);
     const confirmButton = within(dialog).getByRole('button', { name: 'Konto zur Löschung vormerken' });
     expect(confirmButton).toBeDisabled();
 
@@ -216,6 +222,24 @@ describe('AccountSettingsPage', () => {
     expect(confirmButton).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText('Bestätigungstext'), { target: { value: 'LÖSCHEN' } });
     expect(confirmButton).toBeEnabled();
+  });
+
+  it('keeps the warning and exact phrase for an account without a password', async () => {
+    const user = authState.user;
+    authState.user = { ...user, has_password: false };
+    try {
+      render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+      fireEvent.click(screen.getByRole('button', { name: 'Konto löschen …' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Konto zur Löschung vormerken' });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('nach 14 Tagen anonymisiert');
+      expect(within(dialog).queryByLabelText('Aktuelles Passwort')).not.toBeInTheDocument();
+      const confirm = within(dialog).getByRole('button', { name: 'Konto zur Löschung vormerken' });
+      expect(confirm).toBeDisabled();
+      fireEvent.change(within(dialog).getByLabelText('Bestätigungstext'), { target: { value: 'LÖSCHEN' } });
+      expect(confirm).toBeEnabled();
+    } finally {
+      authState.user = user;
+    }
   });
 
   it('links back to the last visited project page', () => {

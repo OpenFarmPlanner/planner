@@ -86,6 +86,7 @@ export default function AccountSettingsPage() {
   // instead (see accounts/views.py `_password_confirmation_is_valid`).
   const hasPassword = user?.has_password ?? true;
   const deletePhrase = t('deletePhrase');
+  const deleteConsequences = `${t('deleteDescription')} ${t('restoreDescription')}`;
   const requiresDeletePhrase = deleteConfirmationText.trim() === deletePhrase;
   const canDelete = (!hasPassword || deletePassword.trim().length > 0) && requiresDeletePhrase;
 
@@ -539,7 +540,7 @@ export default function AccountSettingsPage() {
             id="delete-account"
             tone="danger"
             title={t('sections.deleteAccount')}
-            description={`${t('deleteDescription')} ${t('restoreDescription')}`}
+            description={deleteConsequences}
           >
             <Button
               color="error"
@@ -553,17 +554,12 @@ export default function AccountSettingsPage() {
         </SettingsLayout>
       </Stack>
 
-      <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{t('dialogTitle')}</DialogTitle>
+      <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} fullWidth maxWidth="sm"
+        aria-labelledby="account-deletion-title" aria-describedby="account-deletion-consequences">
+        <DialogTitle id="account-deletion-title">{t('dialogTitle')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <Alert severity="warning">
-              {hasPassword
-                ? t('dialogWarning', { phrase: deletePhrase })
-                : t('dialogWarningWithoutPassword', { phrase: deletePhrase })}
-            </Alert>
-            <Typography>{t('deleteDescription')}</Typography>
-            <Typography>{t('restoreDescription')}</Typography>
+            <Alert id="account-deletion-consequences" severity="warning">{deleteConsequences}</Alert>
             {hasPassword ? (
               <TextField
                 sx={mediumStackedFieldSx}

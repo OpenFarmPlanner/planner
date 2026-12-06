@@ -73,8 +73,6 @@
   "restoreDescription": "É possível anular a eliminação durante este período.",
   "deleteButton": "Eliminar conta…",
   "dialogTitle": "Agendar eliminação da conta",
-  "dialogWarning": "Confirme com a palavra-passe atual e o texto «{{phrase}}». A conta será desativada e anonimizada após 14 dias. Os projetos sem membros restantes serão então eliminados.",
-  "dialogWarningWithoutPassword": "Confirme com o texto «{{phrase}}». A conta será desativada e anonimizada após 14 dias. Os projetos sem membros restantes serão então eliminados.",
   "currentPassword": "Palavra-passe atual",
   "deletePhrase": "ELIMINAR",
   "deletePhraseLabel": "Texto de confirmação",

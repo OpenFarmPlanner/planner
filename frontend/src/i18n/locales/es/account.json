@@ -73,8 +73,6 @@
   "restoreDescription": "Puedes deshacer la eliminación durante este periodo.",
   "deleteButton": "Eliminar cuenta…",
   "dialogTitle": "Programar la eliminación de la cuenta",
-  "dialogWarning": "Confirma con tu contraseña actual y el texto «{{phrase}}». Tu cuenta se desactivará y se anonimizará al cabo de 14 días. Los proyectos sin miembros restantes se eliminarán entonces.",
-  "dialogWarningWithoutPassword": "Confirma con el texto «{{phrase}}». Tu cuenta se desactivará y se anonimizará al cabo de 14 días. Los proyectos sin miembros restantes se eliminarán entonces.",
   "currentPassword": "Contraseña actual",
   "deletePhrase": "ELIMINAR",
   "deletePhraseLabel": "Texto de confirmación",

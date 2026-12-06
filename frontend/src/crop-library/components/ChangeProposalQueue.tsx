@@ -106,7 +106,7 @@ export default function ChangeProposalQueue({
 
   return (
     <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-      <Typography variant="h6" sx={{ mb: 0.5 }}>
+      <Typography component="h2" variant="h6" sx={{ mb: 0.5 }}>
         {t('library.moderation.contributions.title')}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>

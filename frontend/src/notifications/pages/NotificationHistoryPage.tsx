@@ -1,9 +1,8 @@
-import { Alert, Box, Button, CircularProgress, List, ListItemButton, Pagination, Paper } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, List, ListItemButton, Pagination, Paper, Typography } from '@mui/material';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import { useLocation, useNavigate, useOutletContext } from 'react-router';
 import type { ReactElement } from 'react';
 import PageContainer from '../../components/layout/PageContainer';
-import PageHeader from '../../components/layout/PageHeader';
 import EmptyStateCard from '../../components/project/EmptyStateCard';
 import { useTranslation } from '../../i18n';
 import type { RootLayoutOutletContext } from '../../navigation/topbarTypes';
@@ -81,29 +80,23 @@ export default function NotificationHistoryPage(): ReactElement {
 
   return (
     <PageContainer variant="standardCenteredPage">
-      <Button
-        size="small"
-        variant="text"
-        startIcon={<ArrowBackOutlinedIcon />}
-        sx={{ mb: 1 }}
-        onClick={handleBack}
-      >
-        {t('history.back')}
-      </Button>
-      <Box sx={{ px: { xs: 2, sm: 0 } }}>
-        <PageHeader
-          title={t('history.title')}
-          description={history.unreadCount > 0
-            ? t('history.unreadSubtitle', { unread: history.unreadCount })
-            : undefined}
-          actions={(
-            <MarkAllNotificationsReadButton
-              unreadCount={unreadCount}
-              isPending={controller?.isMarkingAllRead ?? false}
-              onClick={() => { void handleMarkAllRead(); }}
-            />
-          )}
-        />
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap',
+        gap: 1, mb: 2, px: { xs: 2, sm: 0 } }}>
+        <Button size="small" variant="text" startIcon={<ArrowBackOutlinedIcon />} onClick={handleBack}>
+          {t('history.back')}
+        </Button>
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+          {history.unreadCount > 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              {t('history.unreadSubtitle', { unread: history.unreadCount })}
+            </Typography>
+          ) : null}
+          <MarkAllNotificationsReadButton
+            unreadCount={unreadCount}
+            isPending={controller?.isMarkingAllRead ?? false}
+            onClick={() => { void handleMarkAllRead(); }}
+          />
+        </Box>
       </Box>
 
       {history.hasError ? <Alert severity="error">{t('bell.loadError')}</Alert> : null}

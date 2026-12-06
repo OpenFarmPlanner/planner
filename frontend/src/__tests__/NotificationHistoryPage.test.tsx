@@ -102,8 +102,8 @@ describe('NotificationHistoryPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('Alle Benachrichtigungen')).toBeInTheDocument();
-    expect(screen.getByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.')).toBeInTheDocument();
+    expect(await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Alle Benachrichtigungen' })).not.toBeInTheDocument();
     expect(screen.getByText('Dein Vorschlag für die Kulturart „Rote Bete“ wurde abgelehnt.')).toBeInTheDocument();
     expect(screen.getByText('1 ungelesen')).toBeInTheDocument();
   });
