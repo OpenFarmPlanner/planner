@@ -115,8 +115,9 @@ The public Crop Library follows an open-data model:
   can call the identity change out explicitly instead of blending it into a
   generic warning).
 - Initial imports first check project identities and unclassified name/alias
-  suggestions. A name-only match requires explicit target selection and
-  confirmation; it never silently links or merges rows. An explicit new-copy
+  suggestions. A name-only match is preselected only as the sole candidate
+  and still requires explicit confirmation; it never silently links or merges
+  rows. An explicit new-copy
   choice can use a free name ("Paprika (2)"). Importing a variety leaves out
   its general crop when that name belongs to another general culture.
 - Library sync, initial link/copy and library updates use the same project
@@ -2445,9 +2446,15 @@ examples rather than silently leaving blank columns.
 The existing status icon opens the publish/link wizard. Existing public entries
 are offered inside that dialog. Library imports first call `import-preview` for
 project-scoped candidates: stable species identity first, followed by unclassified
-crops matching a localized name, synonym or regional name. A single stable, unlinked match is shown as the selected target; confirmation
-is still explicit. Multiple and name-only matches require target selection;
-names never link automatically. Already-linked targets cannot
+crops matching a localized name, synonym or regional name. The comparison
+preselects an unambiguous target (`preselectedImportTarget`, #2308): the only
+candidate, even when it matches only by name, or the only species match among
+name-only suggestions. Two species matches, two name-only suggestions, or a
+species match already linked elsewhere stay unselected; ties are never broken
+by order, ID or a linked row. A preselected target only fills the dropdown:
+the field comparison, the explicit confirmation and every server guard stay as
+before, and the user can still choose another culture or, where allowed, a new
+copy. Names never link automatically. Already-linked targets cannot
 be claimed by a different entry.
 
 Both entry points reuse `PublicCropSyncPanel` without publishing private fields

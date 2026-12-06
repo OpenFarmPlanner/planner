@@ -100,6 +100,41 @@ describe('selected library variety import', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(commit).not.toHaveBeenCalled(); expect(link).not.toHaveBeenCalled();
   });
+  it('preselects the only existing general culture in the first comparison and stages it on Next (#2308)', async () => {
+    preview.mockImplementation(async (id: number) => ({ data: { candidates: id === 1 ? [
+      { id: 90, name: 'Carrot', variety: '', species_match: false, source_public_crop: null },
+    ] : [] } }));
+    setup(); await submit();
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Carrot'));
+    expect(screen.getByText(t('library.varietyImport.reviewProgress', { current: 1, total: 4 }))).toBeVisible();
+    expect(screen.getByText(t('library.importDecision.existing'))).toBeVisible();
+    const next = screen.getByRole('button', { name: t('library.varietyImport.continue') });
+    await waitFor(() => expect(next).toBeEnabled());
+    expect(commit).not.toHaveBeenCalled();
+    fireEvent.click(next);
+    await waitFor(() => expect(commit).toHaveBeenCalledWith(1, expect.objectContaining({ decisions: [
+      { ...decision(parent), target_id: 90, expected_updated_at: '2026-11-15T12:00:00Z', pull_fields: [], pin_fields: ['notes'], push_fields: [] },
+      ...varieties.map(decision),
+    ] })));
+    expect(link).not.toHaveBeenCalled();
+  });
+  it('recomputes the preselection when the import is opened again (#2308)', async () => {
+    const general = { id: 90, name: 'Carrot', variety: '', species_match: false, source_public_crop: null };
+    let candidates = [general];
+    preview.mockImplementation(async (id: number) => ({ data: { candidates: id === 1 ? candidates : [] } }));
+    const first = setup(); await submit();
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('Carrot'));
+    fireEvent.click(screen.getByRole('button', { name: i18n.getFixedT('de', 'common')('actions.cancel') }));
+    expect(first.onClose).toHaveBeenCalledTimes(1);
+    first.unmount();
+    sync.mockClear();
+    candidates = [general, { ...general, id: 91, name: 'Möhre' }];
+    setup(); await submit();
+    expect(await screen.findByText(t('library.importDecision.chooseExisting'))).toBeVisible();
+    expect(screen.getByRole('button', { name: t('library.varietyImport.continue') })).toBeDisabled();
+    expect(sync).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+  });
   it('stages private field decisions and commits them with every selected entry', async () => {
     preview.mockImplementation(async (id: number) => ({ data: { candidates: id === 4 ? [
       { id: 99, name: 'Carrot', variety: 'Rodelika', species_match: true, source_public_crop: null },

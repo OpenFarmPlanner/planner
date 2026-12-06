@@ -1048,7 +1048,7 @@ function Crops() {
           if (!parent.project_import_status) void handleImportPublicCrop(parent);
           else void refreshPublicCrops();
         }} /> : null}
-      {importLink ? <ExistingCropLinkDialog publicCrop={importLink.publicCrop} candidates={importLink.candidates}
+      {importLink ? <ExistingCropLinkDialog key={importLink.publicCrop.id} publicCrop={importLink.publicCrop} candidates={importLink.candidates}
         termsAlreadyAccepted={Boolean(user?.public_library_terms_accepted)} onTermsAccepted={refreshUser}
         onClose={() => setImportLink(null)} onLinked={(crop) => void handleImportLinkSuccess(crop)} /> : null}
       <ConfirmationDialog
