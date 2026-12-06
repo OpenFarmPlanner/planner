@@ -267,6 +267,7 @@
         "title_many": "{{count}} dispositions de plantation sélectionnées",
         "title_other": "{{count}} dispositions de plantation sélectionnées",
         "sameBed": "Sélectionnez des dispositions de la même planche.",
+        "destination": "Déposez le motif de plantation en entier dans une seule planche mesurée.",
         "outside": "Gardez les dispositions sélectionnées à l’intérieur de leur planche.",
         "changed": "Les dispositions ou leur planche ont changé. Vérifiez les positions actuelles et réessayez.",
         "overlap": "Une autre culture occupe une partie de la destination pendant la même période."

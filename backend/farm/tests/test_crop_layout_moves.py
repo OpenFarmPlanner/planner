@@ -11,10 +11,15 @@ from django.utils import timezone
 from farm.models import (
     BatchOperation,
     Bed,
+    BedLayout,
+    CropLoss,
+    Field,
     GrowingAreaGeometryVersion,
+    Location,
     PlantingPlan,
     ProjectMembership,
     Season,
+    Task,
 )
 from farm.planning.crop_layout_moves import move_crop_layouts
 
@@ -252,6 +257,208 @@ class CropLayoutMovesTest(CropLayoutFixture):
         self.assertEqual(rejected.status_code, 409, rejected.data)
         self.assertEqual(rejected.data['code'], 'crop_layout_undo_changed')
         self.assertEqual([row['layout']['x_m'] for row in self.snapshots()], [0, 0])
+
+
+class WholeLayoutTransferTest(CropLayoutFixture):
+    def setUp(self):
+        super().setUp()
+        self.location.width_m = self.location.length_m = 30
+        self.location.save()
+        self.field.width_m = self.field.length_m = 20
+        self.field.save()
+        self.target = Bed.objects.create(
+            project=self.project, field=self.field, name='Destination', width_m=4, length_m=8,
+        )
+        self.members = [self.rows]
+        self.scene = {'location': self.location.pk, 'origin_x': 0, 'origin_y': 0, 'footprints': [
+            {'kind': 'field', 'id': self.field.pk, 'x': 0, 'y': 0, 'width': 20, 'height': 20},
+            {'kind': 'bed', 'id': self.bed.pk, 'x': 0, 'y': 0, 'width': 4, 'height': 8},
+            {'kind': 'bed', 'id': self.target.pk, 'x': 5, 'y': 0, 'width': 4, 'height': 8},
+        ]}
+
+    def transfer(self, dx=5, **changes):
+        return self.move(
+            dx=dx, dy=0, destination_bed=self.target.pk, graphic_scene=self.scene, **changes,
+        )
+
+    def test_move_rotated_rows_and_reverse_the_original_plan_with_its_task(self):
+        self.rows.layout.update(width_m=0.5, length_m=1)
+        self.rows.save()
+        BedLayout.objects.create(bed=self.target, project=self.project, location=self.location,
+                                 x=85, y=0, runs_across_parcel=True)
+        self.scene['footprints'][-1].update(width=8, height=4)
+        task = Task.objects.create(
+            project=self.project, season=self.season, planting_plan=self.rows, title='Field check',
+        )
+        original = self.rows.layout.copy()
+        quantities = self.rows.area_usage_sqm, self.rows.row_count, self.rows.row_length_m
+        moved = self.transfer()
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.rows.refresh_from_db()
+        self.assertEqual(self.rows.bed_id, self.target.pk)
+        self.assertEqual(self.rows.layout, {**original, 'direction': 'along_length', 'width_m': 1,
+                                           'length_m': 0.5, 'x_m': 0.5, 'y_m': 7.5})
+        self.assertEqual(tuple(map(Decimal, quantities)),
+                         (self.rows.area_usage_sqm, self.rows.row_count, self.rows.row_length_m))
+        task.refresh_from_db()
+        self.assertEqual(task.planting_plan_id, self.rows.pk)
+        undo = self.revert(moved.data['batch_id'])
+        self.assertEqual(undo.status_code, 200, undo.data)
+        self.rows.refresh_from_db()
+        self.assertEqual((self.rows.bed_id, self.rows.layout), (self.bed.pk, original))
+        redo = self.revert(undo.data['batch_id'])
+        self.assertEqual(redo.status_code, 200, redo.data)
+        self.rows.refresh_from_db()
+        self.assertEqual(self.rows.bed_id, self.target.pk)
+
+    def test_partial_occupied_ambiguous_and_over_capacity_drops_are_atomic(self):
+        initial = self.snapshots()
+        self.assertEqual(self.transfer(4.8).status_code, 409)
+        self.scene['footprints'][-1]['x'] = 1
+        self.assertEqual(self.transfer(1).status_code, 409)
+        self.scene['footprints'][-1]['x'] = 5
+        occupied = self.plan(x=0, y=0.5, bed=self.target)
+        self.assertEqual(self.transfer().data['code'], 'crop_layout_move_overlap')
+        occupied.layout = {}
+        occupied.area_usage_sqm = 32
+        occupied.save()
+        self.assertEqual(self.transfer().data['code'], 'crop_layout_move_capacity')
+        self.assertEqual(self.snapshots(), initial)
+        occupied.planting_date = self.today + timedelta(days=120)
+        occupied.save()
+        response = self.transfer()
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_season_scene_uses_the_dated_field_and_bed_parents(self):
+        later_site = Location.objects.create(project=self.project, name='New site')
+        later_field = Field.objects.create(
+            project=self.project, location=later_site, name='New field',
+        )
+        self.season.start_date += timedelta(days=210)
+        self.season.end_date += timedelta(days=210)
+        self.season.save()
+        self.rows.planting_date = self.season.start_date
+        self.rows.save()
+        for owner, current_parent, season_parent, size in [
+            ({'field': self.field}, {'parent_location': later_site},
+             {'parent_location': self.location}, (20, 20)),
+            ({'bed': self.target}, {'parent_field': later_field},
+             {'parent_field': self.field}, (4, 8)),
+        ]:
+            width, length = size
+            timeline = [(self.today, current_parent), (self.season.start_date, season_parent)]
+            for day, parent in timeline:
+                GrowingAreaGeometryVersion.objects.update_or_create(
+                    project=self.project, effective_from=day, **owner,
+                    defaults={**parent, 'length_m': length, 'width_m': width,
+                              'confirmed_area_sqm': Decimal(length * width),
+                              'measurement_basis': GrowingAreaGeometryVersion.BASIS_DIMENSIONS,
+                              'origin': GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE},
+                )
+        Field.objects.filter(pk=self.field.pk).update(location=later_site)
+        Bed.objects.filter(pk=self.target.pk).update(field=later_field)
+        moved = self.transfer()
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.rows.refresh_from_db()
+        self.assertEqual(self.rows.bed_id, self.target.pk)
+        self.assertEqual(self.revert(moved.data['batch_id']).status_code, 200)
+        self.target.refresh_from_db()
+        self.field.refresh_from_db()
+        self.assertEqual((self.target.field_id, self.field.location_id),
+                         (later_field.pk, later_site.pk))
+
+    def test_plan_date_availability_is_checked_on_transfer_undo_and_redo(self):
+        self.rows.planting_date = self.today + timedelta(days=30)
+        self.rows.save()
+
+        def retire(bed):
+            return GrowingAreaGeometryVersion.objects.create(
+                project=self.project, bed=bed, parent_field=self.field,
+                effective_from=self.rows.planting_date,
+                state=GrowingAreaGeometryVersion.STATE_RETIRED,
+                origin=GrowingAreaGeometryVersion.ORIGIN_RETIREMENT,
+            )
+
+        retired = retire(self.target)
+        self.assertEqual(self.transfer().data['code'], 'crop_layout_move_unavailable')
+        retired.delete()
+        moved = self.transfer()
+        self.assertEqual(moved.status_code, 200, moved.data)
+        retired = retire(self.bed)
+        rejected = self.revert(moved.data['batch_id'])
+        self.assertEqual(rejected.data['code'], 'crop_layout_undo_changed')
+        retired.delete()
+        undo = self.revert(moved.data['batch_id'])
+        self.assertEqual(undo.status_code, 200, undo.data)
+        retire(self.target)
+        rejected = self.revert(undo.data['batch_id'])
+        self.assertEqual(rejected.data['code'], 'crop_layout_undo_changed')
+        self.rows.refresh_from_db()
+        self.assertEqual(self.rows.bed_id, self.bed.pk)
+
+    def test_equal_width_area_reaches_bed_with_a_fractional_centimetre_origin(self):
+        self.scene['footprints'][-1]['x'] = 5.003
+        self.area.layout = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 4, 'length_m': 0.5}
+        self.area.save()
+        self.members = [self.area]
+        self.assertEqual(self.transfer(4.99).status_code, 409)
+        moved = self.transfer(5)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.area.refresh_from_db()
+        self.assertEqual((self.area.bed_id, self.area.layout['x_m'], self.area.layout['width_m']),
+                         (self.target.pk, 0, 4))
+
+    def test_loss_record_survives_transfer_and_later_edit_blocks_undo(self):
+        loss = CropLoss.objects.create(
+            project=self.project, planting_plan=self.rows, date=self.today,
+            loss_type='partial', cause='frost', note='Keep the observation',
+        )
+        moved = self.transfer()
+        self.assertEqual(moved.status_code, 200, moved.data)
+        loss.refresh_from_db()
+        self.assertEqual((loss.planting_plan_id, loss.note), (self.rows.pk, 'Keep the observation'))
+        loss.note = 'Updated after moving'
+        loss.save()
+        self.assertEqual(self.revert(moved.data['batch_id']).status_code, 409)
+        self.rows.refresh_from_db()
+        self.assertEqual(self.rows.bed_id, self.target.pk)
+
+    def test_undo_rechecks_unpositioned_allocations_in_the_source_bed(self):
+        self.rows.delete()
+        self.area.layout = {}
+        self.area.area_usage_sqm = Decimal('2.00')
+        self.area.save()
+        self.members = [self.area]
+        moved = self.transfer(proposed_y_m=1)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        commitment = self.plan(x=0, y=0)
+        commitment.layout = {}
+        commitment.area_usage_sqm = Decimal('31.00')
+        commitment.save()
+        self.assertEqual(self.revert(moved.data['batch_id']).status_code, 409)
+        self.area.refresh_from_db()
+        self.assertEqual((self.area.bed_id, self.area.layout['kind']), (self.target.pk, 'area'))
+
+    def test_unpositioned_area_promotion_and_undo_preserve_estimate(self):
+        self.area.layout = {}
+        self.area.area_usage_sqm = Decimal('2.00')
+        self.area.save()
+        self.members = [self.area]
+        moved = self.transfer(proposed_y_m=1)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.area.refresh_from_db()
+        self.assertEqual(self.area.layout, {
+            'kind': 'area', 'width_m': 4, 'length_m': 0.5, 'x_m': 0, 'y_m': 1,
+        })
+        undo = self.revert(moved.data['batch_id'])
+        self.assertEqual(undo.status_code, 200, undo.data)
+        self.area.refresh_from_db()
+        self.assertEqual((self.area.bed_id, self.area.layout, self.area.area_usage_sqm),
+                         (self.bed.pk, {}, Decimal('2.00')))
+        redo = self.revert(undo.data['batch_id'])
+        self.assertEqual(redo.status_code, 200, redo.data)
+        self.area.refresh_from_db()
+        self.assertEqual(self.area.bed_id, self.target.pk)
 
 
 class GraphicGroupTest(CropLayoutFixture):

@@ -780,7 +780,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     @extend_schema(request=CropLayoutMoveSerializer, responses=CropLayoutMoveReceiptSerializer)
     @action(detail=False, methods=['post'], url_path='layout-move')
     def layout_move(self, request) -> Response:
-        """Translate the placed layouts in one bed using checked member versions."""
+        """Move selected layouts with checked plan versions and bed assignment."""
         payload = CropLayoutMoveSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         batch, plans = move_crop_layouts(
@@ -790,7 +790,8 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         return Response({
             'batch_id': batch.pk,
             'members': [
-                {'id': plan.pk, 'layout': plan.layout, 'updated_at': plan.updated_at}
+                {'id': plan.pk, 'bed': plan.bed_id, 'layout': plan.layout,
+                 'updated_at': plan.updated_at}
                 for plan in plans
             ],
         })

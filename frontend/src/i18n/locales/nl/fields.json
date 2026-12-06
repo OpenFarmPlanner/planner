@@ -253,6 +253,7 @@
         "title_one": "{{count}} plantpatroon geselecteerd",
         "title_other": "{{count}} plantpatronen geselecteerd",
         "sameBed": "Selecteer plantpatronen uit hetzelfde bed.",
+        "destination": "Plaats het hele plantpatroon binnen één opgemeten bed.",
         "outside": "Houd de geselecteerde plantpatronen binnen hun bed.",
         "changed": "De plantpatronen of hun bed zijn gewijzigd. Controleer de huidige posities en probeer het opnieuw.",
         "overlap": "In dezelfde periode staat er een ander gewas op een deel van de bestemming."

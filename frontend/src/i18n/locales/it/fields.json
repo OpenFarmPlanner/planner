@@ -267,6 +267,7 @@
         "title_many": "{{count}} disposizioni delle colture selezionate",
         "title_other": "{{count}} disposizioni delle colture selezionate",
         "sameBed": "Seleziona disposizioni della stessa aiuola.",
+        "destination": "Posiziona l’intero schema di impianto all’interno di una sola aiuola misurata.",
         "outside": "Mantieni le disposizioni selezionate all’interno della loro aiuola.",
         "changed": "Le disposizioni o la loro aiuola sono cambiate. Controlla le posizioni attuali e riprova.",
         "overlap": "Un’altra coltura occupa parte della destinazione nello stesso periodo."

@@ -1,0 +1,25 @@
+id = "2295-move-layout-between-beds"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Ganze Pflanzmuster lassen sich in der Grafik direkt in ein anderes Beet ziehen. Reihen, Pflanzenzahl und Anbauplan bleiben erhalten."
+
+[text.en]
+summary = "Drag an entire planting layout into another bed in Graphic while keeping its rows, plant count and planting plan."
+
+[text.fr]
+summary = "Dans la vue graphique, déplacez un motif de plantation entier vers une autre planche en conservant ses rangs, ses plants et son plan de culture."
+
+[text.es]
+summary = "En la vista gráfica, arrastra una disposición completa a otro bancal y conserva sus filas, su número de plantas y su plan de cultivo."
+
+[text.it]
+summary = "Nella vista grafica puoi trascinare un intero schema in un’altra aiuola mantenendo le file, il numero di piante e il piano di coltivazione."
+
+[text.pt]
+summary = "Na vista gráfica, pode arrastar um esquema de plantação completo para outro canteiro e manter as linhas, o número de plantas e o plano de cultivo."
+
+[text.nl]
+summary = "Sleep in de grafische weergave een volledig plantpatroon naar een ander bed. De rijen, het aantal planten en het teeltplan blijven behouden."

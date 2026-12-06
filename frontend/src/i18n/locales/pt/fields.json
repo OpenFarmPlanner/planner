@@ -267,6 +267,7 @@
         "title_many": "{{count}} disposições de plantação selecionadas",
         "title_other": "{{count}} disposições de plantação selecionadas",
         "sameBed": "Selecione disposições do mesmo canteiro.",
+        "destination": "Coloque todo o esquema de plantação dentro de um único canteiro com medidas conhecidas.",
         "outside": "Mantenha as disposições selecionadas dentro do respetivo canteiro.",
         "changed": "As disposições ou o canteiro foram alterados. Verifique as posições atuais e tente novamente.",
         "overlap": "Outra cultura ocupa parte do destino durante o mesmo período."
