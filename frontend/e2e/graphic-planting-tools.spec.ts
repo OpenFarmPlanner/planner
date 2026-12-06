@@ -776,6 +776,7 @@ test.describe('on a phone', () => {
     const row = await saveNewLayout(page);
     expect(row).toMatchObject({ parcel: meadow.id, row_count: 1, individual_positions: [] });
     expect(Number(row.in_row_spacing_m)).toBe(0.25);
+    expect(Number(row.row_spacing_m)).toBe(0.25);
     expect([0, 90]).toContain(Number(row.layout!.angle_deg));
     await page.screenshot({ path: info.outputPath('phone-row.png'), animations: 'disabled' });
   });

@@ -122,7 +122,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const layout = cropLayoutFromEdit(edit);
   const rowsEnabled = !values.rowsDisabled && (edit.plan.layout?.kind === 'rows' || values.direction !== undefined);
   const [dimensionsOpen, setDimensionsOpen] = useState(false);
-  const hasPlacementOptions = Boolean(edit.creation || edit.plan.layout?.procedural);
+  const hasPlacementOptions = Boolean(edit.creation || edit.plan.layout?.procedural || isSingleRow);
   const disclosure = useRef<HTMLButtonElement>(null);
   useFocusAfterMenu(optionalRows ? rowCheckbox : lengthInput, edit.focusInputs, disclosure);
   const canSave = complete && !hasInvalidMetric && !problem && !saving && !recovery?.draft && (placing || cropLayoutChanged(edit));
@@ -149,8 +149,11 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const recommendedRowSpacing = edit.plan.layout_recommended_spacing?.row_m ?? null;
   const spacingDiagnostics = rowSpacingDiagnostics(rows, spacing,
     { in_row_m: recommendedPlantSpacing, row_m: recommendedRowSpacing }, positiveMetres(values.plantDiameterM));
-  const linkedSpacing = (recommendedRowSpacing !== null && recommendedRowSpacing === recommendedPlantSpacing)
-    && (values.rowSpacingM === values.inRowSpacingM || values.rowSpacingM === undefined);
+  // New single rows use the plant distance for their hidden pitch. Older rows may have a separate saved pitch.
+  const linkedSpacing = isSingleRow
+    ? Boolean(edit.creation || edit.plan.layout?.procedural && edit.original.rowSpacingM === edit.original.inRowSpacingM)
+    : recommendedRowSpacing !== null && recommendedRowSpacing === recommendedPlantSpacing
+      && (values.rowSpacingM === values.inRowSpacingM || values.rowSpacingM === undefined);
   const effectiveMargins = rowLayoutMargins(cropLayoutRect(values), layout?.direction ?? 'along_length',
     spacing ?? { in_row_m: values.inRowSpacingM ?? 0, row_m: values.rowSpacingM ?? 0 },
     { ...values, plantDiameterM: values.plantDiameterM ?? undefined });
@@ -158,6 +161,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     marginWidth: values.marginWidthM === undefined ? values.marginM : values.marginWidthM,
     marginLength: values.marginLengthM === undefined ? values.marginM : values.marginLengthM,
   };
+  const resetPitch = isSingleRow && linkedSpacing ? recommendedPlantSpacing : recommendedRowSpacing;
   const canResetSpacing = recommendedPlantSpacing !== null && values.inRowSpacingM !== recommendedPlantSpacing
     || !isSingleRow && recommendedRowSpacing !== null && values.rowSpacingM !== recommendedRowSpacing;
   const count = rows && rows.rowCount > 0 ? <span data-testid="crop-layout-rows">
@@ -284,11 +288,11 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             spacing={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
             disabled={inputsDisabled}
             onSpacingChange={(field, value) => onChange({ ...values, [field]: value,
-              ...(field === 'inRowSpacingM' && !isSingleRow && linkedSpacing && { rowSpacingM: value }) })}
+              ...(field === 'inRowSpacingM' && linkedSpacing && { rowSpacingM: value }) })}
             onSpacingReset={canResetSpacing ? () => onChange({
               ...values,
               inRowSpacingM: recommendedPlantSpacing ?? values.inRowSpacingM,
-              rowSpacingM: isSingleRow ? values.rowSpacingM : recommendedRowSpacing ?? values.rowSpacingM,
+              rowSpacingM: !isSingleRow || linkedSpacing ? resetPitch ?? values.rowSpacingM : values.rowSpacingM,
             }) : undefined}
           />
           <Disclosure label={t('fields:individualPlants.tools.options')} buttonProps={{ sx: { minHeight: 44 } }}>
