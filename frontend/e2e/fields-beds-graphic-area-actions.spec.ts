@@ -1655,7 +1655,8 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
   expect((await created).status()).toBe(201);
   await expect(toolbar).toBeHidden();
-  await expect(page.getByText('Anbauplan für „Planbeet“ angelegt.')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Alle Änderungen gespeichert' })).toBeVisible();
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   expect(page.url()).toBe(url);
   const plans = await apiRequest<{ results: Array<{ bed: number; crop: number; cultivation_type: string }> }>(
     page, 'GET', `/planting-plans/?bed=${bed.id}`,

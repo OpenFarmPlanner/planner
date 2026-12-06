@@ -1068,7 +1068,12 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expect(toolbar.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,60');
   await rowSpacing.fill('0,5');
   await rowSpacing.blur();
-  await expect(toolbar.getByText('Die Abstände sind kleiner als für diese Kultur empfohlen.')).toBeVisible();
+  const notice = toolbar.getByTestId('planting-spacing-notice');
+  await expect(notice).toContainText('enger als empfohlen');
+  await notice.getByRole('button', { name: 'Abstandsdetails' }).click();
+  await expect(notice.getByText('Zwischen den Reihen', { exact: true })).toBeVisible();
+  await expect(notice.getByText('Empfohlener Reihenabstand').locator('..').getByRole('definition')).toHaveText('0,6 m');
+  await expect(notice.getByText('Gewählter Reihenabstand').locator('..').getByRole('definition')).toHaveText('0,5 m');
   await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   for (const name of ['Seitlicher Rand (m)', 'Rand an den Kopfenden (m)']) {
     const margin = toolbar.getByRole('textbox', { name });
@@ -1521,13 +1526,15 @@ test('temporarily shows planting details for a layout opened from the bed menu',
     && response.request().method() === 'POST');
   await length.fill('2');
   await length.press('Enter');
+  const save = toolbar.getByRole('button', { name: 'Speichern', exact: true });
+  await save.click();
   expect((await failedSave).status()).toBe(400);
   // An unrecognized response uses the shared localized error and keeps the draft open.
   await expect(toolbar.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect(length).toHaveValue('2');
   await page.unroute(planPath);
-  await length.press('Enter');
+  await save.click();
   await page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' })
     .getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
