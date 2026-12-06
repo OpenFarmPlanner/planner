@@ -23,6 +23,7 @@ interface Props {
   hasCanopies: boolean;
   hasStemGroups?: boolean;
   hasCropLayouts?: boolean;
+  hasProposals?: boolean;
   timeRange?: boolean;
   canvasHint?: ReactNode;
   /** Edit graphic shows only the physical growing areas. */
@@ -46,7 +47,7 @@ const legendList = { p: 0, m: 0, listStyle: 'none' };
 
 export function GraphicalDisplayLegend({
   mode, compact, hasBoundary, hasBeds, freeSite, freeParcel, geometryOutlines, hasStems, hasCanopies, canvasHint, boundaryWarning, scaleIndicator,
-  geometryOnly = false, hasCropLayouts = false, hasStemGroups = false, timeRange = false,
+  geometryOnly = false, hasProposals = false, hasCropLayouts = false, hasStemGroups = false, timeRange = false,
 }: Props) {
   const { t } = useTranslation(['fields', 'dashboard', 'hierarchy', 'help']);
   const theme = useTheme();
@@ -138,6 +139,9 @@ export function GraphicalDisplayLegend({
               </>
             )}
             <Stack component="ul" spacing={0.5} sx={legendList}>
+              {!geometryOnly && hasProposals && <LegendItem marker={<Box sx={{ width: 20, height: 14, border: '2px dotted' }} />}>
+                {t('graphical.cropLayout.automatic')}
+              </LegendItem>}
               {!geometryOnly && hasCropLayouts && <LegendItem marker={<Box sx={{ width: 20, height: 14,
                 border: timeRange ? '1px dashed' : '1px solid', borderColor: 'text.secondary', borderRadius: 0.5 }} />}>
                 {t(timeRange ? 'graphical.display.legendLayoutRange' : mode === 'areas' ? 'graphical.display.legendLayoutDetail'

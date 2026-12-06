@@ -43,6 +43,8 @@ class Command(LocalFixtureCommand):
                             help='Create a separate fixture for group selection.')
         scenario.add_argument('--planting-editors', action='store_true',
                             help='Create a fixture for area, row and individual editing.')
+        scenario.add_argument('--automatic-bed-layouts', action='store_true',
+                             help='Create three concurrent area plans on a measured bed.')
         parser.add_argument('--apply', action='store_true')
 
     def handle(self, *args: object, **options: object) -> None:
@@ -54,8 +56,9 @@ class Command(LocalFixtureCommand):
         selection = options['include_multiselection']
         moves = options['include_plant_moves']
         editors = options['planting_editors']
+        automatic = options['automatic_bed_layouts']
         if not options['apply']:
-            self._preview_fixture(selection, moves, editors)
+            self._preview_fixture(selection, moves, editors, automatic)
             return
         slug = 'local-graphic-selection' if selection else 'local-graphical-layout'
         title = 'Graphic multi-selection' if selection else 'Graphical layout acceptance'
@@ -63,6 +66,8 @@ class Command(LocalFixtureCommand):
             slug, title = 'local-graphic-plant-moves', 'Graphic plant moves'
         if editors:
             slug, title = 'local-graphic-planting-editors', 'Graphic planting editors'
+        if automatic:
+            slug, title = 'local-automatic-bed-layouts', 'Automatic bed layouts'
         with transaction.atomic():
             project, created = Project.objects.get_or_create(
                 slug=f'{slug}-{user.pk}', defaults={'name': title, 'description': MARKER},
@@ -75,17 +80,42 @@ class Command(LocalFixtureCommand):
                 self.stdout.write(f'Kept project {project.pk}; no reset performed.')
                 return
             ProjectMembership.objects.create(project=project, user=user, role='admin')
-            if selection or moves or editors:
-                self._populate_selection(project)
-                if editors:
-                    self._populate_planting_editors(project)
-                if moves:
-                    self._populate_move_records(project)
-                self.stdout.write(f'Created project {project.pk}: {project.name}.')
-                self.stdout.write('Choose Planting details with today’s date.')
-                return
-            self._populate_schematic(project)
+            self._populate_fixture(project, selection, moves, editors, automatic)
+
+    def _populate_fixture(self, project: Project, selection, moves, editors, automatic) -> None:
+        if automatic:
+            self._populate_automatic_bed(project)
+            self.stdout.write(f'Created project {project.pk}. Open Graphic on today’s date.')
+            return
+        if selection or moves or editors:
+            self._populate_selection(project)
+            if editors:
+                self._populate_planting_editors(project)
+            if moves:
+                self._populate_move_records(project)
             self.stdout.write(f'Created project {project.pk}: {project.name}.')
+            self.stdout.write('Choose Planting details with today’s date.')
+            return
+        self._populate_schematic(project)
+        self.stdout.write(f'Created project {project.pk}: {project.name}.')
+
+    @staticmethod
+    def _populate_automatic_bed(project: Project) -> None:
+        today = date.today()
+        season = Season.objects.create(project=project, start_date=date(today.year, 1, 1),
+                                       end_date=date(today.year, 12, 31))
+        with geometry_creation_season(season):
+            site = Location.objects.create(project=project, name='Market garden')
+            field = Field.objects.create(project=project, location=site, name='Vegetables',
+                                         width_m=6, length_m=12)
+            bed = Bed.objects.create(project=project, field=field, name='Strip bed',
+                                     width_m=1.2, length_m=10)
+        for name, area in [('Carrot', 6), ('Lettuce', 3), ('Radish', 3)]:
+            crop = Crop.objects.create(project=project, name=name, growth_duration_days=60,
+                                       row_spacing_m=0.25, distance_within_row_m=0.1)
+            PlantingPlan.objects.create(project=project, season=season, crop=crop, bed=bed,
+                                        planting_date=today, cultivation_type='direct_sowing',
+                                        area_usage_sqm=area)
 
     @staticmethod
     def _populate_schematic(project: Project) -> None:
@@ -102,8 +132,10 @@ class Command(LocalFixtureCommand):
                 width_m=bed_width, length_m=bed_length,
             )
 
-    def _preview_fixture(self, selection, moves, editors):
-        if editors:
+    def _preview_fixture(self, selection, moves, editors, automatic):
+        if automatic:
+            description = 'one 10 × 1.2 m bed and three area allocations.'
+        elif editors:
             description = ('a separate project with carrot area and row layouts, an apple variety '
                            'with a stored canopy and pending stem, beetroot and a crop with '
                            'unknown spacing.')

@@ -440,6 +440,51 @@ async function whileTasksRefresh(page: Page, check: () => Promise<void>) {
   }
 }
 
+test('shows automatic strips on opening Graphic and promotes a dragged strip on the same plan', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { field, season } = await openPlacedLayoutGroup(page, request, 'graphic-automatic-strips');
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Streifenbeet', field: field.id, length_m: 5, width_m: 1.2,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Streifenmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 100,
+    row_spacing_m: 0.25, distance_within_row_m: 0.1,
+  });
+  const input = { season: season.id, bed: bed.id, crop: crop.id, planting_date: `${new Date().getFullYear()}-01-02` };
+  const make = (area: number) => apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', { ...input, area_usage_sqm: area });
+  const first = await make(2.4);
+  const second = await make(1.2);
+  const read = () => apiRequest<{ layout: { kind: string; y_m: string } | null; plants_count: number; area_usage_sqm: string }>(
+    page, 'GET', `/planting-plans/${first.id}/`);
+  const original = await read();
+  await page.reload();
+  const region = (id: number) => `crop-layout-region-${id}`;
+  await expect.poll(async () => (await shapes(page, region(second.id))).length).toBe(1);
+  expect(await read()).toMatchObject({ layout: null, plants_count: original.plants_count });
+  const a = await canvasInteractionPoint(page, region(first.id));
+  const b = await canvasInteractionPoint(page, region(second.id));
+  await page.mouse.click(a.x, a.y);
+  const editor = page.getByTestId('graphical-crop-layout');
+  await expect(editor).toHaveAccessibleName('Automatisch angeordnet');
+  const proxy = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
+  await page.mouse.move(proxy.x, proxy.y);
+  await page.mouse.down();
+  await page.mouse.move(proxy.x + (b.x - a.x) / 3, proxy.y + (b.y - a.y) / 3, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => Number((await read()).layout?.y_m)).toBeGreaterThan(0);
+  const saved = await read();
+  expect(saved).toMatchObject({ plants_count: original.plants_count, area_usage_sqm: original.area_usage_sqm });
+  await make(0.6);
+  await page.reload();
+  await expect.poll(async () => (await shapes(page, region(first.id))).length).toBe(1);
+  expect((await read()).layout).toEqual(saved.layout);
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(async () => (await shapes(page, region(second.id))).length).toBe(1);
+    await page.screenshot({ path: info.outputPath(`automatic-strips-${width}.png`), animations: 'disabled' });
+  }
+});
+
 test('places the exact existing area and numeric row plans from details and bed preview', async ({ page, request }) => {
   await page.setViewportSize({ width: 800, height: 375 });
   await loginWithDeterministicProject(page, request, 'graphic-place-existing-layout', { loginAsAdmin: true });
@@ -472,7 +517,7 @@ test('places the exact existing area and numeric row plans from details and bed 
 
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto(`/app/planting-plans/${areaPlan.id}`);
-  const detailsLink = page.getByRole('link', { name: 'Grafisch platzieren', exact: true });
+  const detailsLink = page.getByRole('link', { name: 'Pflanzmuster bearbeiten', exact: true });
   await detailsLink.click();
   const editor = page.getByTestId('graphical-crop-layout');
   await expect(editor).toBeVisible();
@@ -490,6 +535,7 @@ test('places the exact existing area and numeric row plans from details and bed 
   expect((await getPlan(areaPlan.id)).layout).toBeNull();
   await page.goto(`/app/planting-plans/${areaPlan.id}`);
   await detailsLink.click();
+  await editor.getByRole('textbox', { name: 'Y (m)' }).fill('0,1');
   await editor.getByRole('button', { name: 'Speichern' }).click();
   await expect(editor).toBeHidden();
   expect(await getPlan(areaPlan.id)).toMatchObject({

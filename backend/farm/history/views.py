@@ -347,7 +347,8 @@ def _can_undo_own_move(batch) -> bool:
             and context.get('_placement_undo', {}).get('source'))
         or (kind == BatchOperation.TYPE_CROP_LAYOUT_CHANGE
             and (context.get('_position_after') or context.get('_layout_move')
-                 or context.get('_procedural_layout') or context.get('_layout_creation')))
+                 or context.get('_allow_redo') or context.get('_procedural_layout')
+                 or context.get('_layout_creation')))
     )
 
 

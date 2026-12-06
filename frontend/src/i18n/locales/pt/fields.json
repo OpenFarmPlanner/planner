@@ -331,6 +331,8 @@
       "retry": "Tentar novamente"
     },
     "cropLayout": {
+      "automatic": "Disposição automática",
+      "unresolved": "Não foi possível determinar uma faixa contínua para esta área.",
       "conversion": {
         "title": "Converter em plantas individuais",
         "preview": "{{plants}} plantas terão posições editáveis individualmente. A atribuição anterior de {{area}} m² será removida.",

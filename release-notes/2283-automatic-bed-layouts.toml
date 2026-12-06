@@ -1,0 +1,25 @@
+id = "2283-automatic-bed-layouts"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik siehst du die zugewiesene Fläche jedes Anbauplans als Streifen im Beet. Bei Bedarf kannst du das Pflanzmuster bearbeiten."
+
+[text.en]
+summary = "Graphic shows allocated planting areas as strips in each measured bed. Edit a strip to position it or add rows."
+
+[text.fr]
+summary = "La vue graphique affiche les surfaces prévues en bandes dans chaque planche mesurée. Modifiez une bande pour la déplacer ou ajouter des rangs."
+
+[text.es]
+summary = "La vista gráfica muestra las superficies asignadas como franjas en cada bancal medido. Edita una franja para moverla o añadir filas."
+
+[text.it]
+summary = "La vista grafica mostra le superfici assegnate come fasce nelle aiuole misurate. Modifica una fascia per spostarla o aggiungere file."
+
+[text.pt]
+summary = "A vista gráfica mostra as áreas atribuídas como faixas em cada canteiro medido. Edita uma faixa para a mover ou adicionar linhas."
+
+[text.nl]
+summary = "In de grafische weergave zie je toegewezen oppervlakten als stroken in elk opgemeten bed. Bewerk een strook om die te verplaatsen of rijen toe te voegen."

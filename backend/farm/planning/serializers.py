@@ -48,6 +48,7 @@ from farm.services.bed_capacity import (
     actual_harvest_end,
     crop_layout_capacity_issue,
     direct_layout_capacity_issue,
+    firm_bed_period,
     lock_crop_layout_project,
     same_bed_occupancy_start,
 )
@@ -173,14 +174,27 @@ def _earlier_recorded_date_changed(before: PlantingPlan | None, after: PlantingP
     return False
 
 
+class StripMetresField(serializers.DecimalField):
+    """Preserve sub-centimetre strip boundaries and the existing two-place wire format."""
+
+    def __init__(self, *, min_value):
+        super().__init__(max_digits=14, decimal_places=9, min_value=min_value,
+                         max_value=Decimal('99999.99'))
+
+    def to_representation(self, value):
+        text = super().to_representation(value)
+        whole, _, fraction = str(text).partition('.')
+        return f"{whole}.{fraction.rstrip('0').ljust(2, '0')}"
+
+
 class PlantLayoutSerializer(serializers.Serializer):
     """A crop layout in the bed frame: x across the width, y along the length (#1582)."""
 
     kind = serializers.ChoiceField(choices=LAYOUT_KINDS)
     x_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0'))
-    y_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0'))
+    y_m = StripMetresField(min_value=Decimal('0'))
     width_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'))
-    length_m = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=Decimal('0.01'))
+    length_m = StripMetresField(min_value=Decimal('0.000000001'))
     direction = serializers.ChoiceField(choices=ROW_DIRECTIONS, required=False)
     procedural = serializers.BooleanField(required=False)
     angle_deg = serializers.DecimalField(
@@ -358,6 +372,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     positioned_plants_count = serializers.SerializerMethodField()
     pending_plants_count = serializers.SerializerMethodField()
     note_attachment_count = serializers.IntegerField(read_only=True)
+    bed_layout_period = serializers.SerializerMethodField()
     occupancy_end_date = serializers.DateField(read_only=True)
     carried_over = serializers.SerializerMethodField()
     origin_season_label = serializers.SerializerMethodField()
@@ -743,6 +758,20 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return None
         return planting_plan_display_count(obj, self._general_crop_index(obj))
 
+    def get_bed_layout_period(self, obj: PlantingPlan) -> dict[str, str] | None:
+        if not obj.bed_id or not obj.planting_date:
+            return None
+        rules = self.context.setdefault('_bed_layout_rules', {})
+        if obj.project_id not in rules:
+            active = getattr(self.context.get('request'), 'active_project', None)
+            rules[obj.project_id] = (
+                SuccessionRule.for_project(active) if active and active.pk == obj.project_id
+                else SuccessionRule.for_project_id(obj.project_id)
+            )
+        crop_indexes = self.context.setdefault('_general_crop_index_by_project', {})
+        period = firm_bed_period(obj, rules[obj.project_id], crop_indexes)
+        return {'start': period[0].isoformat(), 'end': period[1].isoformat()} if period else None
+
     def get_layout_spacing(self, obj: PlantingPlan) -> dict[str, float] | None:
         if not obj.row_count and (obj.layout or {}).get('kind') != LAYOUT_ROWS:
             return None
@@ -752,7 +781,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return {'in_row_m': float(in_row), 'row_m': float(between)} if in_row and between else None
 
     def get_layout_recommended_spacing(self, obj: PlantingPlan) -> dict[str, float | None] | None:
-        if not obj.crop_id or not (obj.row_count or (obj.layout or {}).get('procedural')):
+        bed_area = obj.bed_id and not obj.is_individual
+        supports_spacing = bed_area or obj.row_count or (obj.layout or {}).get('procedural')
+        if not obj.crop_id or not supports_spacing:
             return None
         probe = PlantingPlan(crop=obj.crop, project_id=obj.project_id, row_count=obj.row_count)
         index = self._general_crop_index(obj)

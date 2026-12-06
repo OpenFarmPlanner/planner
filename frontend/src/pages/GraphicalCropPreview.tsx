@@ -1,3 +1,4 @@
+import type { Arrangement } from '../planting-plans/automaticBedLayouts';
 import { useId, type ReactNode } from 'react';
 import { Alert, Box, Button, List, ListItem, ListItemButton, Stack, Typography } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -16,6 +17,7 @@ export interface CropPreviewData {
   loading: boolean;
   failed: boolean;
   refresh: () => void;
+  arrangements?: ReadonlyMap<number, Arrangement>;
   placePlans?: ReadonlySet<number>;
   onPlacePlan?: (id: number) => void;
   /** Plans with a placed layout in the bed: their rows select that layout. */
@@ -29,7 +31,7 @@ export interface CropPreviewData {
 
 /** The selected bed's plantings (#2124): crop first, then each date with its role. */
 export function GraphicalCropPreview({
-  reference, entries, loading, failed, refresh, placePlans, onPlacePlan, positionedPlans, outsidePeriodLayouts,
+  reference, entries, loading, failed, refresh, arrangements, placePlans, onPlacePlan, positionedPlans, outsidePeriodLayouts,
   onSelectLayout, labels,
 }: CropPreviewData) {
   const { t, i18n } = useTranslation(['fields', 'common', 'ganttChart']);
@@ -45,10 +47,13 @@ export function GraphicalCropPreview({
   };
   const entryDetails = (entry: BedCultivationEntry) => {
     const { plan, harvest, recordedPeriods } = entry;
+    const arrangement = arrangements?.get(plan.id);
     const phase = bedCropPhaseLabel(entry, t);
     // The occupancy phase is said once, together with its period.
     const occupancyPhase = entry.phase === 'occupancy' && !entry.recordedHarvest;
     return [
+      arrangement && ('layout' in arrangement ? t('graphical.cropLayout.automatic')
+        : t(`graphical.cropLayout.${arrangement.reason}`)),
       phase && !occupancyPhase ? [phase, harvest && interval(harvest.start_date, harvest.end_date)].filter(Boolean).join(' · ') : null,
       occupation(plan),
       plan.planted ? t('graphical.display.recordedPlanting', { date: dateText(plan.planted) }) : null,
@@ -95,7 +100,7 @@ export function GraphicalCropPreview({
       {!loading && !failed && (entries.length ? <List dense disablePadding>
         {entries.map(entry => row(entry.plan, entryDetails(entry), placePlans?.has(entry.plan.id) && (
           <Button size="small" sx={{ minHeight: 44, flexShrink: 0 }} onClick={() => onPlacePlan?.(entry.plan.id)}>
-            {t('graphical.cropLayout.place')}
+            {t(arrangements?.has(entry.plan.id) ? 'graphical.cropLayout.editAction' : 'graphical.cropLayout.place')}
           </Button>
         )))}
       </List> : <Typography variant="caption" color="text.secondary">{t('graphical.display.noPlans')}</Typography>)}

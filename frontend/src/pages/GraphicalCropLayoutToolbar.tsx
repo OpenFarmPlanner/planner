@@ -12,7 +12,7 @@ import { DraftHistoryButtons } from './GraphicalContextToolbar';
 import { GraphicalPlantingEditor } from './GraphicalPlantingEditor';
 import { GraphicalPlantingSpacingNotice } from './GraphicalPlantingSpacingNotice';
 import { CropLayoutCorrectionContent } from '../planting-plans/CropLayoutCorrectionContent';
-import { rowLayoutMargins, type RowDirection } from '../planting-plans/plantLayouts';
+import { generateRows, rowLayoutMargins, type RowDirection } from '../planting-plans/plantLayouts';
 import { GraphicalPlacementOptions } from './GraphicalPlacementOptions';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
 import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
@@ -25,7 +25,7 @@ import {
 } from './useCropLayoutEdit';
 
 const toInput = (value: number | null, locale: string) =>
-  value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 3 });
+  value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 9 });
 
 // Match the backend's decimal allocation and plant-count rounding at exact halves.
 function roundHalfEven(value: number): number {
@@ -34,11 +34,12 @@ function roundHalfEven(value: number): number {
 }
 
 /** Preserve the last preview while an edited metric is incomplete. */
-function MetreField({ label, value, min = 0.01, disabled, inputRef, onChange, onInvalid }: {
+function MetreField({ label, value, precision = 2, min = 0.01, disabled, inputRef, onChange, onInvalid }: {
   label: string;
   inputRef?: Ref<HTMLInputElement>;
   disabled: boolean;
   value: number | null;
+  precision?: number;
   min?: number;
   onChange: (value: number) => void;
   onInvalid: () => void;
@@ -48,7 +49,7 @@ function MetreField({ label, value, min = 0.01, disabled, inputRef, onChange, on
   const parse = (input: string) => {
     if (/[.,]$/.test(input.trim())) return null;
     const parsed = parseLocalizedNumber(input, locale);
-    if (parsed === null || Math.abs(parsed * 100 - Math.round(parsed * 100)) > 1e-8) return null;
+    if (parsed === null || Number(parsed.toFixed(precision)) !== parsed) return null;
     return parsed >= min ? parsed : null;
   };
   const confirmMetric = useEventCallback(onChange);
@@ -150,6 +151,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   };
   const canResetSpacing = recommendedPlantSpacing !== null && values.inRowSpacingM !== recommendedPlantSpacing
     || recommendedRowSpacing !== null && values.rowSpacingM !== recommendedRowSpacing;
+  const availableRows = layout?.kind === 'rows' && !layout.procedural && spacing && values.widthM && values.lengthM
+    ? generateRows({ widthM: values.widthM, lengthM: values.lengthM, direction: layout.direction ?? 'along_length',
+      inRowSpacingM: spacing.in_row_m, rowSpacingM: spacing.row_m, marginM: values.marginM })
+    : null;
   const count = rows && rows.rowCount > 0 ? <span data-testid="crop-layout-rows">
     {t('plantingPlans:placement.rowsPreview', {
       count: rows.rowCount, rows: number(rows.rowCount, 0), length: number(rows.rowLengthM), plants: number(rows.plantCount, 0),
@@ -157,10 +162,11 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   </span> : plantCount == null ? undefined
     : t('plantingPlans:rows.previewPlants', { count: plantCount, formatted: number(plantCount, 0) });
   return <>
-    <GraphicalPlantingEditor ref={ref} initiallyExpanded={placing} disclosureRef={disclosure}
+    <GraphicalPlantingEditor ref={ref} initiallyExpanded={placing || Boolean(edit.proposed)} disclosureRef={disclosure}
       collapsedFeedback={values.lengthM == null || values.widthM == null ? t('fields:graphical.dimensions.invalid') : null}
-      target={targetName ? t('fields:individualPlants.tools.target', { name: targetName }) : undefined}
-      count={count} label={placing ? t('fields:graphical.cropLayout.place')
+      target={[targetName && t('fields:individualPlants.tools.target', { name: targetName }),
+        edit.proposed && t('fields:graphical.cropLayout.automatic')].filter(Boolean).join(' · ')}
+      count={count} label={edit.proposed ? t('fields:graphical.cropLayout.automatic') : placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
       title={edit.name} testId="graphical-crop-layout"
       footer={error || problem ? <Alert severity="error" sx={{ py: 0 }} action={recovery && (
@@ -199,12 +205,29 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           if (canSave) onSave();
         }}>
         <MetreField label={t('fields:individualPlants.x')} {...metric('xM')} min={0} />
-        <MetreField label={t('fields:individualPlants.y')} {...metric('yM')} min={0} />
-        <MetreField label={t('hierarchy:columns.length')} {...metric('lengthM')} inputRef={lengthInput} />
+        <MetreField label={t('fields:individualPlants.y')} {...metric('yM')} min={0} precision={9} />
+        <MetreField label={t('hierarchy:columns.length')} {...metric('lengthM')} min={1e-9} precision={9} inputRef={lengthInput} />
         <MetreField label={t('hierarchy:columns.width')} {...metric('widthM')} disabled={inputsDisabled || isSingleRow} />
+        {edit.plan.bed != null && edit.plan.layout?.kind === 'area' && !edit.plan.layout.procedural && (
+          <Button size="small" disabled={inputsDisabled} aria-pressed={Boolean(values.direction)}
+            onClick={() => onChange(values.direction
+              ? { ...values, direction: undefined, plantLimit: undefined, rowSpacingM: undefined, inRowSpacingM: undefined, marginM: undefined }
+              : { ...values, direction: 'along_length',
+                rowSpacingM: edit.plan.row_spacing_m ? Number(edit.plan.row_spacing_m) : recommendedRowSpacing,
+                inRowSpacingM: edit.plan.in_row_spacing_m ? Number(edit.plan.in_row_spacing_m) : recommendedPlantSpacing })}>
+            {t('plantingPlans:placement.rows')}
+          </Button>
+        )}
         {layout?.kind === 'rows' && <>
           <GraphicalRowDirectionField direction={cropLayoutDirection({ ...values, direction: layout.direction })}
             disabled={inputsDisabled} onChange={onChangeDirection} />
+          {availableRows && !isSingleRow && <LocalizedDecimalField size="small" inputMode="numeric"
+            label={t('plantingPlans:rows.fields.rowCount')} disabled={inputsDisabled}
+            value={values.plantLimit === null ? null : rows?.rowCount} error={values.plantLimit === null}
+            onValueChange={count => onChange({ ...values, plantLimit: count === availableRows.rowCount ? undefined
+              : count && Number.isInteger(count) && count > 0 && count <= availableRows.rowCount
+                ? count * availableRows.plantsPerRow : null })}
+            onInvalidValue={() => onChange({ ...values, plantLimit: null })} />}
           {!hasPlacementOptions && <>
           <Button size="small" sx={{ minHeight: 44 }} disabled={inputsDisabled} aria-haspopup="dialog"
             aria-expanded={Boolean(spacingAnchor)} aria-controls={spacingAnchor ? spacingId : undefined}

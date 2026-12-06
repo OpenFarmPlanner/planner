@@ -828,7 +828,8 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             )
         batch_id = commit_crop_layout(
             self, plan, proposed, values,
-            allow_redo=plan.direct_area or bool((plan.layout or proposed.layout).get('procedural')),
+            allow_redo=bool(plan.bed_id and proposed.layout) or plan.direct_area
+            or bool((plan.layout or proposed.layout).get('procedural')),
             graphic_scene=serializer.layout_scene,
         ) if values else None
         return Response({**self.get_serializer(proposed).data, 'undo_batch_id': batch_id})
@@ -868,7 +869,9 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
                 previous.get('kind') == 'area' and previous.get('procedural')
                 and layout['kind'] == 'rows' and layout.get('procedural')
             )
-            if not enables_procedural_rows:
+            enables_bed_rows = (plan.bed_id and not plan.is_individual and not plan.row_count
+                                and layout['kind'] == 'rows' and not previous.get('procedural'))
+            if not (enables_procedural_rows or enables_bed_rows):
                 raise serializers.ValidationError({
                     'layout': 'Place the existing area or rows representation.',
                 })
