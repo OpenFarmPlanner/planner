@@ -82,7 +82,7 @@ test('shows free shapes and the matching area figures without changing bed fills
     }
   }
   await page.screenshot({ path: testInfo.outputPath('free-areas-demo.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: 'Hilfe zu Anbauflächen öffnen' }).click();
+  await page.getByRole('button', { name: 'Hilfe zur grafischen Anbauplanung öffnen' }).click();
   await expect(page.getByText('Hellblau zeigt freie Fläche außerhalb von Parzellen.')).toBeVisible();
   await expect(page.getByText('Hellgrün zeigt freie Fläche innerhalb von Parzellen, außerhalb der Beete.')).toBeVisible();
   await closePopover(page);
