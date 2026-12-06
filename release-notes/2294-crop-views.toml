@@ -1,0 +1,25 @@
+id = "2294-crop-views"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In „Kulturen“ und „Kulturen & Aufgaben“ zeigt die Grafik beim Hineinzoomen geplante Reihen und Pflanzpunkte mit dem Kulturnamen."
+
+[text.en]
+summary = "Zoom in on Crops or Crops & tasks to see planned rows and plant centers with the crop name."
+
+[text.fr]
+summary = "Dans les vues des cultures, zoomez pour voir les rangs et les points de plantation prévus avec le nom de la culture."
+
+[text.es]
+summary = "Acércate en las vistas de cultivos para ver las filas y los puntos de plantación previstos con el nombre del cultivo."
+
+[text.it]
+summary = "Ingrandisci le viste delle colture per vedere le file e i punti di impianto previsti con il nome della coltura."
+
+[text.pt]
+summary = "Aproxima a vista das culturas para veres as linhas e os pontos de plantação planeados com o nome da cultura."
+
+[text.nl]
+summary = "Zoom in op de gewasweergaven om geplande rijen en plantpunten te zien, met de naam van het gewas."

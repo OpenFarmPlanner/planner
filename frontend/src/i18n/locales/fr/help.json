@@ -286,7 +286,7 @@
           "title": "Lien avec les autres pages",
           "points": [
             "La vue graphique montre les mêmes surfaces que la vue liste.",
-            "La planification graphique est facultative : vous pouvez planifier toutes vos cultures dans les tableaux. Les deux vues utilisent les mêmes données ; aucune position n’est ajoutée automatiquement. Le calque « Détails de plantation » montre les plants placés à la date choisie."
+            "La planification graphique est facultative : vous pouvez planifier toutes vos cultures dans les tableaux. Les deux vues utilisent les mêmes données ; aucune position n’est ajoutée automatiquement. Les vues des cultures affichent les plants placés à la date choisie. Zoomez pour voir les rangs et les points de plantation prévus."
           ]
         }
       ],

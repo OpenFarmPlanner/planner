@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { apiRequest, expectGraphicDisplayMode, loginWithDeterministicProject, selectGraphicDisplay } from './utils';
 
 // Graphic is optional: the first visit says so once, List never does, and the
-// former Growing areas layer is now the date-aware Planting details (#1582).
+// former Growing areas layer is now the date-aware Crops view (#1582).
 
 test.use({ serviceWorkers: 'block' });
 
@@ -39,8 +39,8 @@ test('shows the optional-planning note once on the first visit to Graphic', asyn
   // The gesture hint waits until this note is gone, so the two never stack.
   await expect(page.getByText(/Rechtsklick auf einen Standort/)).toHaveCount(0);
 
-  // Planting details replaces Growing areas and follows the crop date.
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  // The Crops view follows the chosen date.
+  await selectGraphicDisplay(page, 'Kulturen');
   await expect(page.getByRole('button', { name: /^Stichtag für Kulturen · / })).toBeVisible();
   await selectGraphicDisplay(page, 'Aufgaben');
   await expect(page.getByRole('button', { name: /^Stichtag für Kulturen · / })).toHaveCount(0);
@@ -60,7 +60,7 @@ test('shows the optional-planning note once on the first visit to Graphic', asyn
   await expect(page.getByText(NOTE)).toHaveCount(0);
 });
 
-test('a saved Growing areas preference opens as Planting details', async ({ page, request }) => {
+test('a saved Growing areas preference opens as Crops', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-planting-details', { loginAsAdmin: true });
   await seed(page);
@@ -68,7 +68,8 @@ test('a saved Growing areas preference opens as Planting details', async ({ page
   await page.evaluate(id => localStorage.setItem(`growingAreas.graphic.displayMode:user:${id}`, 'areas'), user.id);
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expectGraphicDisplayMode(page, 'Kulturen');
+  expect(await page.evaluate(id => localStorage.getItem(`growingAreas.graphic.displayMode:user:${id}`), user.id)).toBe('crops');
 });
 
 test.describe('on a phone', () => {

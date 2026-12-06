@@ -20,6 +20,27 @@ describe('growing-area annotations', () => {
     expect(plot.footprint).toEqual({ x: 90, y: 70, width: 150, height: 110 });
   });
 
+  it('places each crop name outside the rows and clears tree markers and other crop names', () => {
+    const rows = { x: 100, y: 120, width: 140, height: 54 };
+    const crop = subject(rows, { key: 'layout:1', kind: 'layout', text: 'Karotte · Nantaise' });
+    const succession = { ...crop, key: 'layout:2' };
+    const marker = { x: 150, y: 95, width: 40, height: 22 };
+    const labels = layoutAreaAnnotations([crop, succession], [{ rect: marker }], viewport);
+    expect(labels.map(label => label.subject.key)).toEqual([crop.key, succession.key]);
+    for (const label of labels) {
+      expect(label.placement).toBe('outside');
+      expect(rectsOverlap(label.rect, rows)).toBe(false);
+      expect(rectsOverlap(label.rect, marker)).toBe(false);
+    }
+    expect(rectsOverlap(labels[0].rect, labels[1].rect)).toBe(false);
+  });
+
+  it('anchors the crop name to the visible span of a row that extends past both sides of the phone', () => {
+    const crop = subject({ x: -1800, y: 120, width: 2200, height: 72 }, { key: 'layout:1', kind: 'layout' });
+    const [label] = layoutAreaAnnotations([crop], [], { width: 320, height: 250 });
+    expect(label).toMatchObject({ placement: 'outside', leader: [{ x: 160, y: 120 }, { x: 160, y: 111 }] });
+  });
+
   it('uses measured free space between beds when the ordinary interior candidates are occupied', () => {
     const footprint = { x: 80, y: 50, width: 220, height: 190 };
     const gap = { x: 80, y: 94, width: 220, height: 36 };

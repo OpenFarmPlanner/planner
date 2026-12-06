@@ -2,9 +2,9 @@ import type { PlantingPlan, Season, SeasonalHarvestPeriod } from '../api/types';
 import { addUtcDays, formatDateToAPI, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 import { getPlanPropagationInfo } from './planSowingDate';
 
-// 'areas' is the stored key of Planting details (formerly Growing areas, #1582).
-export const GRAPHICAL_DISPLAY_MODES = ['areas', 'crops', 'tasks', 'cropsAndTasks'] as const;
+export const GRAPHICAL_DISPLAY_MODES = ['crops', 'cropsAndTasks', 'tasks'] as const;
 export type GraphicalDisplayMode = typeof GRAPHICAL_DISPLAY_MODES[number];
+export type GraphicalRenderMode = GraphicalDisplayMode | 'geometry';
 export type CropDateRange = { kind: 'range'; start: string; end: string };
 export type CropDateSelection = { kind: 'today' | 'season' } | { kind: 'date'; date: string } | CropDateRange;
 export type CropReference = { kind: 'season' } | { kind: 'date'; date: string; today: boolean } | CropDateRange;
@@ -29,8 +29,8 @@ export function readCropDateSelection(value: unknown): CropDateSelection | null 
 
 type SeasonBounds = Pick<Season, 'start_date' | 'end_date'>;
 
-export const includesCrops = (mode: GraphicalDisplayMode) => mode === 'crops' || mode === 'cropsAndTasks';
-export const includesTasks = (mode: GraphicalDisplayMode) => mode === 'tasks' || mode === 'cropsAndTasks';
+export const includesCrops = (mode: GraphicalRenderMode) => mode === 'crops' || mode === 'cropsAndTasks';
+export const includesTasks = (mode: GraphicalRenderMode) => mode === 'tasks' || mode === 'cropsAndTasks';
 /** Every mode with plants follows the crop date; Tasks alone uses today's urgency. */
 export const usesCropTime = (mode: GraphicalDisplayMode) => mode !== 'tasks';
 

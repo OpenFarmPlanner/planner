@@ -27,6 +27,20 @@ test.describe('read-only plant and bed previews', () => {
     await apiRequest(page, 'POST', '/tasks/', {
       title: 'Obststamm kontrollieren', season: orchard.season, planting_plan: orchard.id, due_date: null,
     });
+    // A blank bed leaves its touch target exposed even when neighboring allocations fill their beds.
+    const bedSite = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Beetgarten' });
+    const bedField = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+      location: bedSite.id, name: 'Kontrollparzelle', length_m: 8, width_m: 6,
+    });
+    const emptyBed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      field: bedField.id, name: 'Beet zur Kontrolle', length_m: 5, width_m: 3,
+    });
+    const emptyPlan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      bed: emptyBed.id, season: orchard.season,
+    });
+    await apiRequest(page, 'POST', '/tasks/', {
+      title: 'Freies Beet kontrollieren', season: orchard.season, planting_plan: emptyPlan.id, due_date: null,
+    });
     // Simulate a session with a project membership but no write access to this project.
     await page.route('**/api/auth/me/', async route => {
       const response = await route.fetch();
@@ -39,16 +53,18 @@ test.describe('read-only plant and bed previews', () => {
     await expect(page.getByRole('button', { name: 'Grafikeinstellungen', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Arbeitsbereichsmenü', exact: true })).toHaveCount(0);
     const locations = page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ });
-    await locations.tap();
-    await page.getByRole('option', { name: 'Hofgarten', exact: true }).tap();
     await selectGraphicDisplay(page, 'Aufgaben');
-    await activateCanvasTool(page, 'Alles einpassen', 'touch');
     const preview = page.getByTestId('graphical-object-preview');
     for (const [kind, shape, details] of [
       ['bed', 'bed-rect-', 'Beetdetails öffnen'],
       ['plant', 'individual-stem-', 'Anbauplan öffnen'],
     ] as const) {
-      const target = page.locator(`[data-graphical-object-target^="${kind}:"][aria-description*="offene Aufgabe"]`).first();
+      await locations.tap();
+      await page.getByRole('option', { name: kind === 'bed' ? 'Beetgarten' : 'Hofgarten', exact: true }).tap();
+      await activateCanvasTool(page, 'Alles einpassen', 'touch');
+      const target = kind === 'bed'
+        ? page.locator(`[data-graphical-object-target="bed:${emptyBed.id}"]`)
+        : page.locator('[data-graphical-object-target^="plant:"][aria-description*="offene Aufgabe"]').first();
       await expect(target).toHaveCount(1);
       const key = (await target.getAttribute('data-graphical-object-target'))!.split(':')[1];
       const point = await canvasInteractionPoint(page, `${shape}${key}`);
@@ -274,7 +290,7 @@ for (const mobile of [false, true]) {
       const getNeighbor = () => findShape(page, `bed-rect-${neighborId}`);
       const display = graphicDisplayButton(page);
       await expectGraphicDisplayMode(page, 'Kulturen & Aufgaben');
-      await selectGraphicDisplay(page, 'Pflanzdetails');
+      await selectGraphicDisplay(page, 'Kulturen');
       await expect.poll(async () => (await getBed())?.issue).toBe('shortGap');
       const ordinaryFill = (await getBed())?.fill;
       await expect.poll(() => findShape(page, 'graphical-free-area-site')).not.toBeNull();
@@ -282,9 +298,9 @@ for (const mobile of [false, true]) {
       const zoom = page.getByRole('button', { name: 'Hineinzoomen', exact: true });
       const input = mobile ? 'touch' : 'keyboard';
       await display.press('Enter');
-      await expect(page.getByRole('menuitemradio')).toHaveCount(4);
+      await expect(page.getByRole('menuitemradio')).toHaveCount(3);
       await expect(page.getByRole('menuitem')).toHaveCount(0);
-      await expect(page.getByRole('menuitemradio', { name: 'Pflanzdetails', exact: true, checked: true })).toBeVisible();
+      await expect(page.getByRole('menuitemradio', { name: 'Kulturen', exact: true, checked: true })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(display).toBeFocused();
       const triggerBounds = (await legendButton.boundingBox())!;
@@ -295,7 +311,7 @@ for (const mobile of [false, true]) {
       await expect(areaLegend.getByText('Freifläche außerhalb der Parzellen')).toBeVisible();
       await expect(areaLegend.getByText('Zu wenig Platz für Wege')).toBeVisible();
       await expect(areaLegend.getByText('Offen ohne Termin')).toHaveCount(0);
-      await expect(areaLegend.getByText(/Wachstum oder Belegung/)).toHaveCount(0);
+      await expect(areaLegend.getByText(/Wachstum oder Belegung/)).toBeVisible();
       const panelBounds = (await areaLegend.boundingBox())!;
       expect(panelBounds.y + panelBounds.height).toBeLessThan(triggerBounds.y);
       await expandCompactCanvasTools(page, mobile ? 'touch' : 'mouse');
@@ -322,7 +338,7 @@ for (const mobile of [false, true]) {
       await page.keyboard.press('Escape');
       const preview = page.getByTestId('graphical-object-preview');
       const bedTarget = page.locator(`[data-graphical-object-target="bed:${bedId}"]`);
-      for (const mode of ['Pflanzdetails', 'Kulturen', 'Kulturen & Aufgaben']) {
+      for (const mode of ['Kulturen', 'Kulturen & Aufgaben']) {
         await selectGraphicDisplay(page, mode);
         await bedTarget.press('Enter');
         await expect(preview).toHaveAccessibleName('Südbeet');
@@ -333,7 +349,7 @@ for (const mobile of [false, true]) {
         await expect(preview.getByText('Bewässerung abgebrochen')).toHaveCount(0);
         await expect(preview.getByRole('checkbox', { name: '„Überfällige Kontrolle“ als erledigt markieren' })).toBeVisible();
         await expect(preview.getByRole('button', { name: 'Beetdetails öffnen' })).toBeVisible();
-        if (mode === 'Pflanzdetails') await expect.poll(async () => (await getBed())?.fill).toBe(ordinaryFill);
+        if (mode === 'Kulturen') await expect.poll(async () => (await getBed())?.fill).toBe(ordinaryFill);
         await page.keyboard.press('Escape');
         await expect(preview).toHaveCount(0);
       }
@@ -348,7 +364,8 @@ for (const mobile of [false, true]) {
       await expect(panel).toHaveCount(0);
       await expect.poll(async () => (await getBed())?.urgency).toBe('overdue');
       const colored = await getBed();
-      expect(colored?.fill).not.toBe(ordinaryFill);
+      const noTaskFill = (await getNeighbor())?.fill;
+      expect(colored?.fill).not.toBe(noTaskFill);
       expect(colored?.issue).toBe('shortGap');
       expect((await getNeighbor())?.urgency).toBeUndefined();
       if (!mobile) {
@@ -435,7 +452,7 @@ for (const mobile of [false, true]) {
       await page.unroute(`**/api/tasks/${undated.id}/`);
       await error.getByRole('button').click();
       await expect(preview.getByText('Keine offenen Aufgaben für dieses Beet.')).toBeVisible();
-      await expect.poll(getBed).toMatchObject({ fill: ordinaryFill, hasTaskIcon: false });
+      await expect.poll(getBed).toMatchObject({ fill: noTaskFill, hasTaskIcon: false });
       expect((await getBed())?.urgency).toBeUndefined();
       await preview.getByRole('button', { name: 'Beetdetails öffnen' }).click();
       await expect(page).toHaveURL(new RegExp(`/fields-beds/beds/${bedId}$`));

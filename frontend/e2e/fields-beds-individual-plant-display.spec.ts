@@ -113,7 +113,9 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
   const [first, second] = plan.individual_positions;
   const [apple] = orchard.individual_positions;
   await openGraphic(page);
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
+  await page.getByRole('button', { name: /^Stichtag für Kulturen · / }).click();
+  await page.getByRole('button', { name: 'Ganze Saison', exact: true }).click();
   await expect.poll(() => stem(page, first.id)).toMatchObject({ urgency: null, phase: null, listening: true });
   const neutral = (await stem(page, first.id))!.fill;
   expect(await shape(page, `individual-canopy-${first.id}`)).toBeNull();
@@ -128,7 +130,7 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
   expect(appleShape.world.y - appleParcel.world.y).toBeCloseTo(Number(apple.x_m) * 18);
   expect(firstShape.world.y - bedShape.world.y).toBeCloseTo(Number(first.x_m) * 18);
   expect(firstShape.world.x - bedShape.world.x).toBeCloseTo((6 - Number(first.y_m)) * 18);
-  await selectGraphicDisplay(page, 'Kulturen');
+  await setCropDate(page, date);
   await expect.poll(() => stem(page, first.id)).toMatchObject({ phase: 'growth', urgency: null });
   expect((await stem(page, first.id))!.fill).not.toBe(neutral);
   await setCropDate(page, '2026-04-25');
@@ -365,7 +367,7 @@ test('nudges and drags compatible saved stems together in browsing mode', async 
   const { plan } = await fixture(page, request, 'individual-selected-moves');
   const [a, b] = plan.individual_positions;
   await openGraphic(page);
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   const read = () => apiRequest<SavedPlantPlan>(page, 'GET', `/planting-plans/${plan.id}/`);
   const path = /\/graphic-translation\/$/;
   const requests: string[][] = [];
@@ -465,7 +467,7 @@ test('labels the orchard marker and accessible preview in all seven languages', 
   const { orchard } = await fixture(page, request, 'individual-display-locales');
   const [apple] = orchard.individual_positions;
   await openGraphic(page);
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   for (const [locale, expected] of Object.entries({
     de: 'Pflanze 1 von 3', en: 'Plant 1 of 3', es: 'Planta 1 de 3', fr: 'Plant 1 sur 3',
     it: 'Pianta 1 di 3', nl: 'Plant 1 van 3', pt: 'Planta 1 de 3',

@@ -7,7 +7,7 @@ import type { KonvaEventObject } from 'konva/lib/Node';
 import type { StemCoordinates } from '../api/types';
 import type { BedTaskUrgency } from '../components/tasks/bedTaskUrgency';
 import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
-import type { BedCultivationEntry, GraphicalDisplayMode } from './graphicalCultivation';
+import type { BedCultivationEntry, GraphicalRenderMode } from './graphicalCultivation';
 import { graphicalPlantColors } from './graphicalDisplayStyle';
 import { FIELD_WORLD_PX_PER_METER } from './graphicalFieldsGeometry';
 import { hasShift } from './graphicalAreaDrag';
@@ -41,7 +41,7 @@ const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
 };
 
 export function GraphicalIndividualPlantsLayer({
-  field, surface, rotation, stems, zoom, mode = 'areas', canDragDraft, onSelect, onMove, onMoveWorld, onDragPreview,
+  field, surface, rotation, stems, zoom, mode = 'cropsAndTasks', canDragDraft, onSelect, onMove, onMoveWorld, onDragPreview,
   resolveDragPoint, onDragReapply, claimDrag, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo, onOpenPlan,
 }: {
   field: PlacementDimensions;
@@ -49,7 +49,7 @@ export function GraphicalIndividualPlantsLayer({
   rotation: GraphicalRotation;
   stems: CanvasStem[];
   zoom: number;
-  mode?: GraphicalDisplayMode;
+  mode?: GraphicalRenderMode;
   visibleRect?: CanvasRect;
   activeDragKey?: string;
   canDragDraft: boolean;
@@ -96,11 +96,11 @@ export function GraphicalIndividualPlantsLayer({
 
   const draftPlanId = stems.find(stem => stem.draft)?.planId;
   const canopyPlans = new Set(stems.flatMap(stem => stem.canopy > 0 && stem.planId !== null ? [stem.planId] : []));
-  const detail = mode === 'areas';
-  // Browsing keeps dense patterns condensed even when the map is magnified.
+  const detail = mode !== 'tasks';
+  // The Tasks view keeps group badges compact as the map is magnified.
   const aggregates = aggregateDenseStems(stems, stem => stemToCanvas(stem, field, surface, rotation),
     detail ? zoom : Math.min(zoom, 1), planId => planId === draftPlanId || canopyPlans.has(planId),
-    { preserveSelection: detail, viewport: visibleRect,
+    { preserveSelection: mode === 'geometry', viewport: visibleRect,
       ...(mode === 'tasks' && { minimum: AGGREGATE_MIN_TASK_STEMS, maximumSpacing: Infinity }) });
   const shownTaskBadges = new Set<number>();
   const markerMargin = 32 / zoom;
@@ -113,7 +113,7 @@ export function GraphicalIndividualPlantsLayer({
         const colors = graphicalPlantColors(theme, stem.phaseColor, urgency ? bedTaskColors(theme, urgency) : null, stem.neutralCrop);
         const text = mode === 'tasks' && urgency ? `${BED_TASK_SYMBOLS[urgency]} ${stem.taskCount ?? ''}` : String(aggregate.count);
         const radius = Math.max(12, 4 + text.length * 3);
-        const openPlan = detail ? undefined : onOpenPlan;
+        const openPlan = mode === 'geometry' ? undefined : onOpenPlan;
         const activate = openPlan || onZoomTo ? (event: Press) => {
           event.cancelBubble = true;
           if (openPlan) {

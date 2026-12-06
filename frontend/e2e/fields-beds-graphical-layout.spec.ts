@@ -932,7 +932,7 @@ test.describe('location spacing in a touch-capable browser', () => {
           && settingsBox.x + settingsBox.width <= 375;
       }).toBe(true);
       await layers.tap();
-      await expect(page.getByRole('menuitemradio')).toHaveCount(4);
+      await expect(page.getByRole('menuitemradio')).toHaveCount(3);
       await expect(page.getByRole('menuitemradio', { name: modeLabel, exact: true, checked: true })).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(layers).toBeFocused();
@@ -1998,7 +1998,7 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await page.mouse.wheel(0, -120);
   await page.keyboard.press('+');
   expect(await activeCamera(page)).toEqual(detail);
-  for (const mode of ['Pflanzdetails', 'Kulturen', 'Aufgaben', 'Kulturen & Aufgaben']) {
+  for (const mode of ['Kulturen', 'Aufgaben', 'Kulturen & Aufgaben']) {
     await selectGraphicDisplay(page, mode);
     expect(await activeCamera(page)).toEqual(detail);
   }
@@ -2245,6 +2245,14 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   const harvest = id('Erntebeet');
   const mixed = id('Misch- und Folgebeet');
   const free = id('Freies Beispielbeet');
+  // These examples exercise bed-level summaries. A bed with only a known area
+  // has no proposed strip taking ownership of its phase, tasks or pointer target.
+  for (const bedId of [growth, harvest, mixed]) {
+    const bed = await apiRequest<{ area_sqm: string }>(page, 'GET', `/beds/${bedId}/`);
+    await apiRequest(page, 'PATCH', `/beds/${bedId}/`, {
+      length_m: null, width_m: null, area_sqm: bed.area_sqm,
+    });
+  }
   const { results: mixedPlans } = await apiRequest<{ results: {
     crop_name: string; crop_display_name: string | null; crop_variety: string | null; planting_date: string;
   }[] }>(page, 'GET', `/planting-plans/?bed=${mixed}`);
@@ -2387,10 +2395,10 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   await expect(page.getByRole('menuitemradio', { name: 'Kulturen & Aufgaben' })).toHaveAttribute('aria-checked', 'true');
   await page.screenshot({ path: testInfo.outputPath('graphic-display-dropdown-375.png') });
   await page.keyboard.press('Escape');
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   await page.reload();
-  await expectGraphicDisplayMode(page, 'Pflanzdetails');
-  // Planting details shows plants, so it follows the crop date like the crop modes (#1582).
+  await expectGraphicDisplayMode(page, 'Kulturen');
+  // The saved crop view uses the selected crop date after reload.
   await expect(dateButton).toHaveAccessibleName(/^Stichtag für Kulturen · Heute · .*2026$/);
   await target(harvest).press('Enter');
   await expect(preview).toContainText('Geplante Ernte');

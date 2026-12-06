@@ -286,7 +286,7 @@
           "title": "Relación con otras páginas",
           "points": [
             "La vista gráfica muestra las mismas superficies que la vista de lista.",
-            "La planificación gráfica es opcional: puedes planificar todo tu cultivo en las tablas. Ambas vistas usan los mismos datos; nunca se añaden posiciones automáticamente. La capa «Detalles de plantación» muestra las plantas colocadas en la fecha elegida."
+            "La planificación gráfica es opcional: puedes planificar todo tu cultivo en las tablas. Ambas vistas usan los mismos datos; nunca se añaden posiciones automáticamente. Las vistas de cultivos muestran las plantas colocadas en la fecha elegida. Acércate para ver las filas y los puntos de plantación previstos."
           ]
         }
       ],

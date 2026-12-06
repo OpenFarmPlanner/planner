@@ -15,7 +15,6 @@ import { includesTasks, type BedCultivationEntry, type GraphicalDisplayMode } fr
 import type { PlacementDimensions } from './individualPlantGeometry';
 import type { BedTaskSummary } from '../components/tasks/bedTaskUrgency';
 import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
-import { formatCropDisplayName } from '../crops/cropDisplay';
 import type { CropLayoutGestureKind } from './useCropLayoutEdit';
 import type { MoveSelection } from './useGraphicalMoveSelection';
 import { displayedCropLayout, type CropLayoutDraft } from './graphicalCropLayoutGeometry';
@@ -293,9 +292,8 @@ function CropLayoutPlantPoints({ planId, points, region, fill }: {
 }
 
 /**
- * Placed crop layouts of one bed (#1582) in the bed's rendered frame. Planting
- * details draws row lines or planned plant centres at their real spacing.
- * The crop modes show the simplified region. The pattern never owns hits.
+ * Placed crop layouts in the parent's rendered frame. Crop views show rows and
+ * planned plant centres at their real spacing. The pattern never owns hits.
  * With `objectKey`, a layout is a click target of its bed (the bed is still
  * selected) that names its plan in `data-crop-layout-plan`, so the canvas can
  * open it for editing; the edited one draws its draft.
@@ -328,7 +326,7 @@ export function GraphicalCropLayouts({
   const theme = useTheme();
   const size = { width: Number(bed.width_m), height: Number(bed.length_m) };
   if (!(size.width > 0 && size.height > 0)) return null;
-  const detailed = mode === 'areas';
+  const detailed = mode !== 'tasks';
   const taskLayer = includesTasks(mode);
   const toCanvas = (rect: LayoutRect) => projectRectInParent(rect, size, surface, rotation);
   const inverse = ((360 - rotation) % 360) as GraphicalRotation;
@@ -371,19 +369,18 @@ export function GraphicalCropLayouts({
     });
     const spacing = isSelected && selected.marginM === null ? null : isSelected ? selected.spacing : plan.layout_spacing;
     const validDraft = !isSelected || (draft && !layoutExceedsBed(footprint.bounds, size));
-    const pattern = detailed && layout.kind === 'rows' && spacing && validDraft
+    const pattern = detailed && !taskOnly && layout.kind === 'rows' && spacing && validDraft
       ? layoutRowPattern(layout, spacing) : null;
     const detail = pattern && rowDetail(pattern, corners ? undefined : visible, projectPattern, scale, pointLimit);
+    const patternColor = taskColors?.glyph ?? theme.palette.text.primary;
     const taskLabel = urgency && task ? `${BED_TASK_SYMBOLS[urgency]} ${task.outstanding}` : '';
-    const label = mode === 'tasks' || taskOnly ? taskLabel : formatCropDisplayName(plan);
-    const useTaskLabel = mode === 'tasks' || taskOnly;
-    const showLabel = label && region.width * scale >= (useTaskLabel ? 30 : 54)
-      && region.height * scale >= 20 && !isSelected && (useTaskLabel || !layout.procedural)
-      && (!detailed || !detail);
+    // Crop names share the collision-aware annotation layer, including while editing.
+    const showTaskLabel = (mode === 'tasks' || taskOnly) && taskLabel
+      && region.width * scale >= 30 && region.height * scale >= 20;
     const events = moveEvents?.(plan.id, Boolean(moving));
     const draggable = Boolean(events?.onDragStart);
     const regionProps = {
-      fill: taskColors?.fill ?? alpha(color, succession ? 0.08 : detailed || taskLayer ? 0.18 : 0.4),
+      fill: taskColors?.fill ?? alpha(color, succession ? 0.08 : taskLayer ? 0.18 : 0.4),
       ...events, draggable, name: draggable ? 'graphical-editable' : undefined,
       dragBoundFunc: draggable ? function (this: Konva.Node) { return this.absolutePosition(); } : undefined,
       stroke: alpha(color, 0.9), strokeWidth: (highlighted ? 3 : 1.5) / scale,
@@ -397,16 +394,16 @@ export function GraphicalCropLayouts({
       <Group key={plan.id} listening={Boolean(objectKey)} data-testid={`crop-layout-${plan.id}`}>
         {corners ? <Line points={corners} closed {...regionProps} /> : <Rect {...region} {...regionProps} />}
         {detail?.points && <CropLayoutPlantPoints planId={plan.id} points={detail.points}
-          region={region} fill={alpha(color, 0.95)} />}
+          region={region} fill={patternColor} />}
         {detail?.segments?.map((row, index) => {
           const start = projectPattern({ x: row.x1, y: row.y1, width: 0, height: 0 });
           const end = projectPattern({ x: row.x2, y: row.y2, width: 0, height: 0 });
-          return <Line key={index} points={[start.x, start.y, end.x, end.y]} stroke={alpha(color, 0.95)}
+          return <Line key={index} points={[start.x, start.y, end.x, end.y]} stroke={patternColor}
             strokeWidth={2 / scale} lineCap="round" listening={false} data-testid={`crop-layout-row-${plan.id}`} />;
         })}
-        {showLabel && <Text x={region.x} y={region.y} width={region.width} height={region.height}
+        {showTaskLabel && <Text x={region.x} y={region.y} width={region.width} height={region.height}
           fontSize={12 / scale} padding={4 / scale} align="center" verticalAlign="middle" wrap="none" ellipsis
-          text={label} fill={taskColors?.glyph ?? theme.palette.text.primary} listening={false}
+          text={taskLabel} fill={taskColors?.glyph ?? theme.palette.text.primary} listening={false}
           data-testid={`crop-layout-label-${plan.id}`} />}
         {isSelected && onDraft && (corners && angle !== undefined
           ? <RowLayoutHandles rect={rect} angle={angle} scale={scale} coarse={coarse} toCanvas={toCanvas}

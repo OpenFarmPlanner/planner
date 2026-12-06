@@ -33,7 +33,6 @@
       "title": "Affichage du graphique",
       "layers": "Couches",
       "mode": {
-        "areas": "Détails de plantation",
         "crops": "Cultures",
         "tasks": "Tâches",
         "cropsAndTasks": "Cultures et tâches"
@@ -67,7 +66,6 @@
       "legendLayoutDetail": "Surface cultivée positionnée. Zoomez pour voir les rangs et les points de plantation prévus.",
       "legendLayoutRange": "Emprises des cultures à différents moments de cette période.",
       "legendLayoutTasks": "Surface de culture placée avec le degré d’urgence de ses tâches.",
-      "legendLayoutCrop": "Surface de culture placée dans la couleur de la culture.",
       "legendStem": "Le point indique la tige.",
       "legendStemGroup": "Nombre de plants dans le groupe",
       "legendTaskGroup": "Tâches ouvertes pour le groupe de plants",
