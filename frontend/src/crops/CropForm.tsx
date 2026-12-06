@@ -22,7 +22,6 @@ import { collectLocalPlantHealth, mergeOfficialPlantHealth } from './plantHealth
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../i18n';
-import CloseIcon from '@mui/icons-material/Close';
 import type {
   Crop,
   PublicCrop,
@@ -41,7 +40,6 @@ import {
   Alert,
   Box,
   Button,
-  IconButton,
   Typography,
   Checkbox,
   FormControlLabel,
@@ -198,6 +196,8 @@ const cropFormLayoutSx = {
   flex: '1 1 auto',
   minHeight: 0,
 } as const;
+
+const phoneOfferActionSx = { minHeight: 44, px: 1.5, maxWidth: '100%', overflowWrap: 'anywhere' } as const;
 
 // Neutral info right after a library entry was picked in this dialog. The
 // theme's info Alert is green, as is the variety highlight that marks a
@@ -1380,6 +1380,22 @@ export function CropForm({
     getFieldPinProps,
   };
   const isPerennial = (formData.life_cycle || inheritedLifeCycle) === 'perennial';
+  const cancelAction = (
+    <Button variant="outlined" onClick={requestClose} disabled={isSaving}
+      sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
+      {t('form.cancel')}
+    </Button>
+  );
+  const saveAction = (
+    <AppTooltip title={saveDisabledTooltip}>
+      <Box component="span" sx={isPhoneOfferEditor ? { maxWidth: '100%' } : undefined}>
+        <Button type="submit" variant="contained" disabled={isSaveDisabled}
+          sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
+          {isSaving ? t('messages.saving') : isEdit ? t('form.save') : t('form.create')}
+        </Button>
+      </Box>
+    </AppTooltip>
+  );
 
   return (
     <Dialog
@@ -1405,44 +1421,37 @@ export function CropForm({
     >
       {/* A column flexbox, so the content scrolls between the title and the
           fixed footer also when the dialog fills the screen on a phone. */}
-      <Box component="form" ref={formRef} onSubmit={handleSubmit} sx={cropFormLayoutSx}>
-        <Box sx={{ display: isPhoneOfferEditor ? 'flex' : 'contents', alignItems: 'start', justifyContent: 'space-between' }}>
-          <DialogTitle id="crop-form-dialog-title" sx={subtitle ? { pb: 0 } : undefined}>
+      <Box component="form" ref={formRef} onSubmit={handleSubmit}
+        sx={[cropFormLayoutSx, isPhoneOfferEditor && { minWidth: 0, maxWidth: '100%' }]}>
+        <Box sx={{ display: 'contents' }}>
+          <DialogTitle id="crop-form-dialog-title" sx={[
+            Boolean(subtitle) && { pb: 0 },
+            isPhoneOfferEditor && { px: 2, pt: 1.5, overflowWrap: 'anywhere', flexShrink: 0 },
+          ]}>
             {title ?? (
               isProjectForm && formKind === 'variety'
                 ? (isEdit ? t('form.editVarietyTitle') : t('form.createVarietyTitle'))
                 : (isEdit ? t('form.editTitle') : t('form.createTitle'))
             )}
           </DialogTitle>
-          {isPhoneOfferEditor && (
-            <IconButton
-              type="button"
-              aria-label={t('common:actions.close')}
-              disabled={isSaving}
-              onClick={requestClose}
-              sx={{ width: 44, height: 44, flexShrink: 0, mt: 1, mr: 1.5 }}
-            >
-              <CloseIcon />
-            </IconButton>
-          )}
         </Box>
         {subtitle ? (
           <Typography id="crop-form-dialog-subtitle" variant="body2" color="text.secondary"
-            sx={{ px: 3, pb: 1.5, overflowWrap: 'anywhere' }}>
+            sx={{ px: isPhoneOfferEditor ? 2 : 3, pb: 1.5, overflowWrap: 'anywhere' }}>
             {subtitle}
           </Typography>
         ) : null}
         <DialogContent
           ref={dialogContentRef}
           dividers
-          sx={{
+          sx={[{
             flex: '1 1 auto',
             minHeight: 0,
             overscrollBehavior: 'contain',
             '&:focus': {
               outline: 'none',
             },
-          }}
+          }, isPhoneOfferEditor && { px: 2, minWidth: 0 }]}
           tabIndex={-1}
         >
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: 1 }}>
@@ -1665,35 +1674,34 @@ export function CropForm({
             ) : null}
           </Box>
         </DialogContent>
-        <DialogActions sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', alignItems: 'center', mt: 1, flexWrap: 'wrap' }}>
+        <DialogActions disableSpacing={isPhoneOfferEditor} sx={[
+          { display: 'flex', gap: 2, justifyContent: 'flex-end', alignItems: 'center', mt: 1, flexWrap: 'wrap' },
+          isPhoneOfferEditor && {
+            flexShrink: 0, minWidth: 0, mt: 0, gap: 1, px: 1.5,
+            pb: `max(${theme.spacing(1)}, env(safe-area-inset-bottom))`,
+          },
+        ]}>
           {saveErrorOverride || saveError ? (
-            <Alert severity="error" sx={{ width: '100%' }}>
+            <Alert severity="error" sx={{ width: '100%', ...(isPhoneOfferEditor && { overflowWrap: 'anywhere' }) }}>
               {saveErrorOverride || saveError}
             </Alert>
           ) : null}
           {hasUnsavedChanges && (
-            <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+            <Typography variant="body2" color="text.secondary" sx={[
+              { flex: 1 },
+              isPhoneOfferEditor && { flex: '1 1 8rem', minWidth: 0, overflowWrap: 'anywhere' },
+            ]}>
               {isValid && !duplicateErrorKey
                 ? t('messages.unsavedChanges')
                 : t('messages.fixErrors')}
             </Typography>
           )}
-          <Button variant="outlined" onClick={requestClose} disabled={isSaving}>
-            {t('form.cancel')}
-          </Button>
-          <AppTooltip title={saveDisabledTooltip}>
-            <Box component="span">
-              <Button
-                type="submit"
-                variant="contained"
-                disabled={isSaveDisabled}
-              >
-                {isSaving
-                  ? t('messages.saving')
-                  : isEdit ? t('form.save') : t('form.create')}
-              </Button>
+          {isPhoneOfferEditor ? (
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap', maxWidth: '100%' }}>
+              {cancelAction}
+              {saveAction}
             </Box>
-          </AppTooltip>
+          ) : <>{cancelAction}{saveAction}</>}
         </DialogActions>
       </Box>
       <Dialog
@@ -1737,8 +1745,9 @@ export function CropForm({
           setShowDiscardConfirm(false);
           onCancel();
         }}
-        cancelButtonProps={{ autoFocus: true }}
-        confirmButtonProps={{ variant: 'contained', color: 'error' }}
+        actionsSx={isPhoneOfferEditor ? { flexWrap: 'wrap', gap: 1, '& > :not(:first-of-type)': { ml: 0 } } : undefined}
+        cancelButtonProps={{ autoFocus: true, sx: isPhoneOfferEditor ? phoneOfferActionSx : undefined }}
+        confirmButtonProps={{ variant: 'contained', color: 'error', sx: isPhoneOfferEditor ? phoneOfferActionSx : undefined }}
       />
       {showSupplierDataSection ? (
         <SupplierFormDialog

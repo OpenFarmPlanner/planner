@@ -512,6 +512,21 @@ export async function expectNoHorizontalPageOverflow(page: Page): Promise<void> 
   expect(overflow.body, 'body scrolls horizontally').toBeLessThanOrEqual(1);
 }
 
+export async function expectNoHorizontalElementOverflow(element: Locator): Promise<void> {
+  const { excess, left, right, viewport } = await element.evaluate(node => {
+    const bounds = node.getBoundingClientRect();
+    return {
+      excess: node.scrollWidth - node.clientWidth,
+      left: bounds.left,
+      right: bounds.right,
+      viewport: document.documentElement.clientWidth,
+    };
+  });
+  expect(excess, 'element scrolls horizontally').toBeLessThanOrEqual(1);
+  expect(left, 'element extends beyond the left viewport edge').toBeGreaterThanOrEqual(-1);
+  expect(right, 'element extends beyond the right viewport edge').toBeLessThanOrEqual(viewport + 1);
+}
+
 /**
  * The shared topbar's visible title and controls stay inside the viewport,
  * never intersect each other and each receives a click at its own centre.

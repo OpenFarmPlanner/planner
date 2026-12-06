@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, waitForPageStable } from './utils';
+import { apiRequest, expectNoHorizontalElementOverflow, expectNoHorizontalPageOverflow, loginWithDeterministicProject, waitForPageStable } from './utils';
 
 // Synthetic seed-demand blockers from the #2003 acceptance fixture, built
 // through the API so the normal demo project stays valid.
@@ -156,17 +156,20 @@ test.describe('seed demand layout', () => {
     await openSeedDemand(page);
     const card = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
     const editor = page.getByRole('dialog', { name: 'Lieferanten & Packungsgrößen' });
-    const close = editor.getByRole('button', { name: 'Schließen', exact: true });
+    const cancel = editor.getByRole('button', { name: 'Abbrechen', exact: true });
+    const save = editor.getByRole('button', { name: 'Speichern', exact: true });
     const discard = page.getByRole('dialog', { name: 'Änderungen verwerfen?' });
 
     const assign = card('Karotte').getByRole('link', { name: 'Lieferant zuordnen' });
     await assign.click();
     await expect(editor).toHaveAccessibleDescription('Karotte');
+    await expect(editor.getByRole('button', { name: 'Schließen', exact: true })).toHaveCount(0);
+    await expectNoHorizontalElementOverflow(editor);
     await expect(page).toHaveURL(/\/app\/seed-demand$/);
     const path = testInfo.outputPath('seed-demand-offer-editor-375.png');
     await page.screenshot({ path, animations: 'disabled' });
     await testInfo.attach('seed-demand-offer-editor-375', { path, contentType: 'image/png' });
-    await close.click();
+    await cancel.click();
     await expect(editor).toBeHidden();
     await expect(assign).toBeFocused();
 
@@ -183,7 +186,7 @@ test.describe('seed demand layout', () => {
     await page.getByRole('option', { name: 'Saatgut Nord', exact: true }).click();
     await editor.getByRole('button', { name: 'Packungsgröße hinzufügen', exact: true }).click();
     await editor.getByRole('textbox', { name: 'Menge', exact: true }).fill('10');
-    await editor.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await save.click();
     await expect(editor).toBeHidden();
     await expect(page).toHaveURL(/\/app\/seed-demand$/);
     await expect(card('Karotte').getByText('Saatgut Nord', { exact: true })).toBeVisible();
@@ -195,19 +198,25 @@ test.describe('seed demand layout', () => {
     await editor.getByRole('button', { name: 'Packungsgröße hinzufügen', exact: true }).click();
     const amount = editor.getByRole('textbox', { name: 'Menge', exact: true });
     await amount.fill('250');
+    const editorBounds = await editor.boundingBox();
+    await expectNoHorizontalElementOverflow(editor);
     await page.goBack();
     await expect(discard).toBeVisible();
     const cancelDiscard = discard.getByRole('button', { name: 'Weiter bearbeiten', exact: true });
     await expect(cancelDiscard).toBeFocused();
     await cancelDiscard.click();
     await expect(amount).toHaveValue('250');
+    await expectNoHorizontalElementOverflow(editor);
+    expect(await editor.boundingBox()).toEqual(editorBounds);
 
-    await close.click();
+    await cancel.click();
     await expect(discard).toBeVisible();
     await page.goBack();
     await expect(discard).toBeHidden();
     await expect(amount).toHaveValue('250');
-    await close.click();
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await cancel.click();
     await discard.getByRole('button', { name: 'Verwerfen', exact: true }).click();
     await expect(editor).toBeHidden();
     await expect(page).toHaveURL(/\/app\/seed-demand$/);
