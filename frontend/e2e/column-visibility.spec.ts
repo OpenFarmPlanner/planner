@@ -102,7 +102,7 @@ test.describe('planting plans column management', () => {
 
     const storedModel = await page.evaluate(() => window.localStorage.getItem('tableColumns.plantingPlans'));
     expect(JSON.parse(storedModel ?? '{}')).toEqual({
-      notes: false, season_status: false, actual_harvest: false, crop_loss_count: false,
+      notes: false, season_status: false, actual_harvest: false, crop_loss_count: false, planting_pattern: false,
     });
 
     // A saved choice must not be overridden by screen-size changes: shrinking

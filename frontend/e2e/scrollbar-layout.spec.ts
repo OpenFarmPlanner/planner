@@ -263,7 +263,9 @@ test('growing-area columns fit when there is room and preserve a manual width', 
   const irrigationLabel = header('irrigation').locator('.MuiDataGrid-columnHeaderTitle');
   await expect.poll(() => irrigationLabel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 
-  await page.setViewportSize({ width: 1440, height: 900 });
+  // The site columns overflow at this width; the remaining content-sized columns, including the
+  // demo's planned-plant rows in the name column, still fit.
+  await page.setViewportSize({ width: 1600, height: 900 });
   await expect(horizontal).toBeVisible();
   const scroller = grid.locator('.MuiDataGrid-virtualScroller');
   await scroller.evaluate(el => { el.scrollLeft = el.scrollWidth; });

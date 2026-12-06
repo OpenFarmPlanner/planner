@@ -17,6 +17,14 @@ async function rectangles(page: Page, prefix: string) {
 
 const free = (page: Page, kind: 'site' | 'parcel') => rectangles(page, `graphical-free-area-${kind}`);
 
+async function hasTaskMarkers(page: Page) {
+  return page.evaluate(() => {
+    const { stages } = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva ?? {};
+    const stage = stages?.find(item => item.container()?.isConnected);
+    return Boolean(stage?.find((node: Konva.Node) => Boolean(node.getAttr('data-task-urgency'))).length);
+  });
+}
+
 async function selectLocation(page: Page, name: string, touch = false) {
   const select = page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ });
   if (touch) await select.tap();
@@ -45,8 +53,9 @@ test('shows free shapes and the matching area figures without changing bed fills
   await page.goto('/app/fields-beds');
   await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, 'Hofgarten');
-  // The default combined view starts with plain beds until its demo tasks arrive.
-  await expect.poll(async () => (await rectangles(page, 'bed-rect-')).some(bed => bed.taskUrgency)).toBe(true);
+  // The default combined view starts without task colours until its demo tasks arrive. Tasks of
+  // automatically arranged plans mark their crop layout rather than the bed (#2285).
+  await expect.poll(() => hasTaskMarkers(page)).toBe(true);
   const beds = await rectangles(page, 'bed-rect-');
   await expect(page.getByRole('button', { name: /^Freiflächen/ })).toHaveCount(0);
   const trigger = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
@@ -73,7 +82,7 @@ test('shows free shapes and the matching area figures without changing bed fills
     }
   }
   await page.screenshot({ path: testInfo.outputPath('free-areas-demo.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: 'Hilfe zu Anbauflächen öffnen' }).click();
+  await page.getByRole('button', { name: 'Hilfe zur grafischen Anbauplanung öffnen' }).click();
   await expect(page.getByText('Hellblau zeigt freie Fläche außerhalb von Parzellen.')).toBeVisible();
   await expect(page.getByText('Hellgrün zeigt freie Fläche innerhalb von Parzellen, außerhalb der Beete.')).toBeVisible();
   await closePopover(page);

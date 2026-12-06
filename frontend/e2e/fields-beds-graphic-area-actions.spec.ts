@@ -1634,6 +1634,8 @@ test('creates a planting plan for the exact bed from its Graphic menu without le
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
     name: 'Grafiksalat', cultivation_types: ['direct_sowing'], cultivation_type: 'direct_sowing',
     growth_duration_days: 50, harvest_duration_days: 10,
+    // A multi-row area needs both spacings (#2298).
+    row_spacing_m: 0.25, distance_within_row_m: 0.25,
   });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
