@@ -214,6 +214,34 @@ describe('PublicCropLibraryDialog', () => {
       expect(onImportVarieties).not.toHaveBeenCalled();
     }
   });
+
+  it('can retry loading a linked culture’s varieties without leaving its selected entry', async () => {
+    const parent: PublicCrop = {
+      ...crop, id: 20, variety: '', crop_species: 101, project_import_status: {
+        crop_id: 9, is_modified_from_source: false, is_up_to_date: true,
+      },
+    };
+    const child: PublicCrop = { ...crop, crop_species: 101 };
+    const listAll = vi.spyOn(publicCropAPI, 'listAll')
+      .mockRejectedValueOnce(new Error('Variety read unavailable'))
+      .mockResolvedValueOnce({ results: [parent, child], count: 2, next: null, previous: null });
+    const onImportVarieties = vi.fn();
+    renderDialog({
+      open: true, loading: false, error: null, importingId: null, crops: [parent],
+      activeProjectId: 57, initialSelectedId: parent.id, initialQuery: 'Tomate',
+      onClose: vi.fn(), onSearch: vi.fn(), onImport: vi.fn(), onImportVarieties,
+    });
+
+    await screen.findByText('Die Kulturbibliothek konnte nicht geladen werden.');
+    expect(screen.queryByRole('button', { name: 'Sorten importieren', exact: true })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen', exact: true }));
+    const summary = await screen.findByText('1 Sorte verfügbar · 1 noch nicht verknüpft');
+    expect(summary.parentElement).toHaveFocus();
+    expect(screen.getByRole('textbox')).toHaveValue('Tomate');
+    expect(listAll.mock.calls).toEqual([[{ crop_species: 101 }], [{ crop_species: 101 }]]);
+    await userEvent.click(screen.getByRole('button', { name: 'Sorten importieren', exact: true }));
+    expect(onImportVarieties).toHaveBeenCalledWith(parent);
+  });
   beforeEach(() => {
     mockMobileViewport();
     window.sessionStorage.clear();

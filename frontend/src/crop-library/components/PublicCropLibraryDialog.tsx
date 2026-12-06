@@ -1,5 +1,5 @@
 import { alpha } from '@mui/material/styles';
-import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 import { Trans } from 'react-i18next';
 import { useTranslation } from '../../i18n';
@@ -308,7 +308,8 @@ export function PublicCropLibraryDialog({
     [filteredCrops, selectedId],
   );
   const isGeneralCrop = Boolean(selectedCrop && !selectedCrop.variety?.trim());
-  const varietyCounts = usePublicCropVarietyCounts(open ? selectedCrop : null, activeProjectId);
+  const { counts: varietyCounts, retry: retryVarietyCounts } = usePublicCropVarietyCounts(open ? selectedCrop : null, activeProjectId);
+  const varietySummaryRef = useRef<HTMLDivElement>(null);
   const primaryImport = getPublicCropImportAction(selectedCrop, onImportVarieties ? varietyCounts?.unlinked : 0);
   const hasSeparateUpdate = primaryImport === 'varieties' && !selectedCrop?.project_import_status?.is_up_to_date;
   const compactUpdateActions = isMobile && hasSeparateUpdate;
@@ -539,7 +540,15 @@ export function PublicCropLibraryDialog({
                 </Box>
                 {isGeneralCrop ? (
                   <DetailSection title={t('hierarchy.varietiesTitle')} outlined>
-                    <PublicCropVarietySummary counts={varietyCounts} />
+                    <Box ref={varietySummaryRef} tabIndex={-1}>
+                      <PublicCropVarietySummary counts={varietyCounts} />
+                    </Box>
+                    {varietyCounts === null ? <Button size="small" onClick={() => {
+                      varietySummaryRef.current?.focus({ preventScroll: true });
+                      retryVarietyCounts();
+                    }}>
+                      {t('common:runtime.retryAction')}
+                    </Button> : null}
                   </DetailSection>
                 ) : null}
                 <DetailSection title={t('library.page.sections.notes')} outlined showHeaderDivider>

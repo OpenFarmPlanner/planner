@@ -1112,9 +1112,14 @@ test.describe('selected library varieties', () => {
           await apiRequest(page, 'PATCH', `/public-crops/${parent.id}/`, {
             base_version: parent.version, notes: 'New library note available to update separately',
           });
+          const speciesCounts = (url: URL) => url.pathname.endsWith('/api/public-crops/')
+            && url.searchParams.get('crop_species') === String(species.id);
+          await page.route(speciesCounts, route => route.fulfill({ status: 503, json: {} }), { times: 1 });
           await page.goto('/app/crops?library=true');
           await search.fill(parent.name);
           await browser.getByRole('option', { name: parent.name, exact: true }).click();
+          await expect(browser.getByText(germanCrops.library.loadError, { exact: true })).toBeVisible();
+          await browser.getByRole('button', { name: 'Erneut versuchen', exact: true }).click();
           await expect(browser.getByText('3 Sorten verfügbar · 1 noch nicht verknüpft')).toBeVisible();
           const update = browser.getByRole('button', { name: 'Im Projekt aktualisieren', exact: true });
           const importVarieties = browser.getByRole('button', { name: 'Sorten importieren', exact: true });
