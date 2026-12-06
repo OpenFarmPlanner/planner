@@ -1,6 +1,6 @@
 """Prepare isolated schematic fields for graphical layout acceptance (#913)."""
 
-from datetime import date
+from datetime import date, timedelta
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
@@ -44,7 +44,7 @@ class Command(LocalFixtureCommand):
         scenario.add_argument('--planting-editors', action='store_true',
                             help='Create a fixture for area, row and individual editing.')
         scenario.add_argument('--automatic-bed-layouts', action='store_true',
-                             help='Create three concurrent area plans on a measured bed.')
+                             help='Create area plans on measured beds, including capacity cases.')
         parser.add_argument('--apply', action='store_true')
 
     def handle(self, *args: object, **options: object) -> None:
@@ -78,6 +78,8 @@ class Command(LocalFixtureCommand):
                 ).exists():
                     raise CommandError('Fixture slug belongs to another project; nothing changed.')
                 self.stdout.write(f'Kept project {project.pk}; no reset performed.')
+                if automatic:
+                    self._add_capacity_beds(project)
                 return
             ProjectMembership.objects.create(project=project, user=user, role='admin')
             self._populate_fixture(project, selection, moves, editors, automatic)
@@ -116,6 +118,70 @@ class Command(LocalFixtureCommand):
             PlantingPlan.objects.create(project=project, season=season, crop=crop, bed=bed,
                                         planting_date=today, cultivation_type='direct_sowing',
                                         area_usage_sqm=area)
+        Command._create_capacity_beds(project, season, field)
+
+    def _add_capacity_beds(self, project: Project) -> None:
+        """Add the capacity beds to a kept project; existing beds and plans stay untouched."""
+        today = date.today()
+        season = project.seasons.filter(start_date__lte=today, end_date__gte=today).first()
+        field = Field.objects.filter(project=project, name='Vegetables').first()
+        if season is None or field is None:
+            self.stdout.write('Capacity beds skipped: no current season or “Vegetables” parcel.')
+            return
+        added = Command._create_capacity_beds(project, season, field)
+        self.stdout.write(
+            f'Added capacity beds: {", ".join(added)}.' if added
+            else 'Capacity beds already exist.')
+
+    @staticmethod
+    def _create_capacity_beds(project: Project, season: Season, field: Field) -> list[str]:
+        """Synthetic bed capacity cases (#2313), written past the save checks on purpose.
+
+        Overfull bed: two concurrent firm 4 m² plans on 6 m² (legacy invalid data).
+        Succession bed: a follow-up in its predecessor's soft harvest stage (permitted).
+        Fragmented bed: enough total area, but a fixed layout splits the free strips.
+        Incomplete data bed: a crop without durations, so no occupancy period.
+        """
+        today = date.today()
+        existing = set(
+            Bed.objects.filter(project=project, field=field).values_list('name', flat=True))
+        added: list[str] = []
+
+        def bed(name: str) -> Bed | None:
+            if name in existing:
+                return None
+            added.append(name)
+            with geometry_creation_season(season):
+                return Bed.objects.create(project=project, field=field, name=name,
+                                          width_m=1.2, length_m=5)
+
+        def plan(target: Bed, crop: str, area: float, planting: date,
+                 durations: dict[str, int] | None = None,
+                 layout: dict[str, float | str] | None = None) -> None:
+            if durations is None:
+                durations = {'growth_duration_days': 60}
+            PlantingPlan.objects.create(
+                project=project, season=season, bed=target, planting_date=planting,
+                crop=Crop.objects.get_or_create(project=project, name=crop, defaults={
+                    'row_spacing_m': 0.25, 'distance_within_row_m': 0.1, **durations,
+                })[0],
+                cultivation_type='direct_sowing', area_usage_sqm=area, layout=layout or {},
+            )
+
+        if overfull := bed('Overfull bed'):
+            plan(overfull, 'Spinach', 4, today)
+            plan(overfull, 'Chard', 4, today - timedelta(days=10))
+        if succession := bed('Succession bed'):
+            plan(succession, 'Early lettuce', 6, today - timedelta(days=60),
+                 durations={'growth_duration_days': 40, 'harvest_duration_days': 40})
+            plan(succession, 'Kale', 6, today)
+        if fragmented := bed('Fragmented bed'):
+            plan(fragmented, 'Kohlrabi', 1.2, today,
+                 layout={'kind': 'area', 'x_m': 0, 'y_m': 2, 'width_m': 1.2, 'length_m': 1})
+            plan(fragmented, 'Beetroot', 3.6, today)
+        if incomplete := bed('Incomplete data bed'):
+            plan(incomplete, 'Unknown timing', 2, today, durations={})
+        return added
 
     @staticmethod
     def _populate_schematic(project: Project) -> None:
@@ -134,7 +200,9 @@ class Command(LocalFixtureCommand):
 
     def _preview_fixture(self, selection, moves, editors, automatic):
         if automatic:
-            description = 'one 10 × 1.2 m bed and three area allocations.'
+            description = ('one 10 × 1.2 m bed with three area allocations, plus overfull, '
+                           'succession, fragmented and incomplete-data beds (also added to a '
+                           'kept project).')
         elif editors:
             description = ('a separate project with carrot area and row layouts, an apple variety '
                            'with a stored canopy and pending stem, beetroot and a crop with '

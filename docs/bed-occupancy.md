@@ -18,15 +18,47 @@ all use it, so a bed that is offered is never rejected on save.
 Graphic shows ordinary area allocations as dotted, full-width strips in measured beds.
 The strips are calculated in the bed’s local frame, before the date filter, using
 the firm occupancy periods below. Successive plans can use the same strip.
-Explicit footprints and individual stems stay fixed. Missing geometry or dates,
-fragmentation and insufficient capacity are shown in the bed’s planting list.
-Selecting a strip or opening the layout from plan details lets the grower move
-or resize it, or configure rows. Only a checked edit stores a position on the plan.
+Explicit footprints and individual stems stay fixed. A plan that gets no strip
+shows one neutral reason in the bed’s planting list: *not arranged automatically*
+when firm stages exceed the bed (the bed summary says why), *fragmented* when the
+total area suffices but no continuous strip is free, or *missing* when its area,
+dates or the bed’s dimensions are unknown. The layout action stays available
+except for missing inputs. Selecting a strip or opening the layout from plan
+details lets the grower move or resize it, or configure rows. Only a checked
+edit stores a position on the plan.
+
+### Bed capacity status in Graphic (#2313)
+
+`bed_layout_period` carries each plan's `start`, last firm day (`end`) and last
+occupied day (`occupied_end`) from `bed_occupancy_period`, so Graphic applies
+the save check's own stages instead of re-deriving them.
+`frontend/src/planting-plans/bedCapacityStatus.ts` sweeps them per bed against
+the area recorded for the dated geometry (`effective_from` up to the day before
+`next_effective_from`). Unknown areas and individual stems never count, neither
+as zero nor as claimed ground; a bed without a recorded active size has no
+status. The window is the crop reference (date, range or season) widened by the
+firm periods of the plantings it shows; task-only plans outside it do not widen
+it, while hidden layers and carried-over plans still count.
+
+- **Over-allocated** (firm stages exceed the area, e.g. legacy data the save
+  check would reject): a small warning triangle in the bed’s lower corner, also
+  when unselected, announced with the bed target, and one warning summary in the
+  selection sidebar with planned, available and excess m² and the dates.
+- **Permitted harvest overlap** (only soft stages exceed it): one neutral info
+  summary for the selected bed; no canvas mark.
+
+Both appear only in the crop display modes and never in Edit areas. Nothing is
+saved: no allocation, date or layout changes while the status is shown.
 
 To prepare the example locally, use the [local test data procedure](work-execution-queue.md#local-test-data-handoff)
 with `seed_graphical_layout_acceptance --automatic-bed-layouts --username USER --database-name LOCAL_DATABASE`.
 Preview before adding `--apply`. Open **Automatic bed layouts** in Graphic on today’s date.
 The 10 × 1.2 m bed shows 5, 2.5 and 2.5 m strips for carrot, lettuce and radish.
+Four 5 × 1.2 m beds cover the capacity cases: **Overfull bed** (two concurrent firm
+4 m² plans), **Succession bed** (a follow-up in the soft harvest stage),
+**Fragmented bed** (a fixed 1 m layout in the middle leaves no 3 m strip) and
+**Incomplete data bed** (a crop without durations). Rerunning the command on a
+kept project adds only the beds it lacks and changes nothing else.
 
 ## Firm and soft occupancy
 

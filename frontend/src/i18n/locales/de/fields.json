@@ -316,7 +316,9 @@
     },
     "cropLayout": {
       "automatic": "Automatisch angeordnet",
-      "unresolved": "Für diese Belegung lässt sich kein durchgehender Streifen bestimmen.",
+      "notArranged": "Nicht automatisch angeordnet",
+      "fragmented": "Die Fläche reicht, aber kein durchgehender Streifen ist frei.",
+      "missing": "Für eine automatische Anordnung fehlen Fläche, Termine oder Beetmaße.",
       "conversion": {
         "title": "In Einzelpflanzen umwandeln",
         "preview": "{{plants}} Pflanzen erhalten einzeln bearbeitbare Positionen. Die bisherige Flächenzuordnung von {{area}} m² entfällt.",
@@ -437,6 +439,10 @@
       "failed": "Änderung nicht gespeichert",
       "draft": "Nicht gespeicherter Entwurf",
       "confirmation": "Bestätigung erforderlich"
+    },
+    "capacity": {
+      "overAllocated": "Beet überbelegt ({{dates}}): {{required}} m² geplant, {{available}} m² verfügbar, {{excess}} m² zu viel.",
+      "succession": "Erlaubte Ernteüberlappung ({{dates}}): nominell {{required}} von {{available}} m²."
     }
   },
   "commands": {

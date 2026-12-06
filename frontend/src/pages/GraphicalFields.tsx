@@ -122,6 +122,7 @@ import { useTouchOnly } from '../hooks/useTouchOnly';
 import { GraphicalFreeRectangles } from "./GraphicalFreeAreas";
 import { GraphicalDisplayLegend } from "./GraphicalDisplayLegend";
 import { GraphicalBedLabels } from "./GraphicalBedLabels";
+import { GraphicalBedCapacityMarker } from "./GraphicalBedCapacityMarker";
 import {
   bedCropDisplayName, bedCropPhaseLabel, cropReferenceDate, includesCrops, includesTasks,
   cultivationPlan, indexBedCultivations, indexCultivations, plantingLabels, projectBedCultivation, usesCropTime, type BedCultivationEntry,
@@ -219,6 +220,7 @@ import { hasShift, useAreaDrag, type AreaDragOptions, type DragSnapping } from "
 import { rememberGraphicParcels } from './graphicalRemovalLayout';
 import { getGraphicalPortalContainer, useGraphicControlHeight, useGraphicalStageSize } from "./useGraphicalStageSize";
 import { formatLocalizedNumber, getActiveFormattingLocale } from "../utils/numberLocalization";
+import { useBedCapacityNotices } from "./useBedCapacityNotices";
 import LoadRetryButton from '../components/LoadRetryButton';
 import { hasPendingFieldLayout, saveTrackedFieldLayout, waitForLocationLayoutSaves } from './graphicalLayoutRequests';
 
@@ -679,6 +681,11 @@ export default function GraphicalFields({
   }, [cropReference, individualSeason, plansByBed]);
   const layoutSourcePlans = locationPlans.previousRows ?? locationPlans.plans;
   const arrangements = useMemo(() => automaticBedLayouts(layoutSourcePlans, beds), [layoutSourcePlans, beds]);
+  const bedCapacityNotices = useBedCapacityNotices({
+    plans: layoutSourcePlans, beds, shown: cropsByBed, reference: cropReference, season: individualSeason, enabled: showCrops,
+  });
+  const bedCapacityWarnings = useMemo(() => new Map([...bedCapacityNotices].flatMap(([id, notice]) =>
+    notice.kind === 'overAllocated' ? [[id, notice.text] as const] : [])), [bedCapacityNotices]);
   const editedLayoutPlan = cropLayout.edit?.plan;
   const cropLayoutsByParent = useMemo(() => {
     const result = new Map<string, CropLayoutEntry[]>();
@@ -760,6 +767,7 @@ export default function GraphicalFields({
       .map(({ plan }) => cultivationPlan(plan)),
     onSelectLayout: (id: number) => objects.select(graphicalObjectKey('bed', selectedBedId), [id]),
     labels: selectedBedPlantings,
+    capacity: bedCapacityNotices.get(selectedBedId),
   } : undefined;
   const coarsePointer = useMediaQuery('(pointer: coarse)');
   // The box tool is the touch route to a selection box; mice drag one directly (#2115).
@@ -5973,6 +5981,7 @@ export default function GraphicalFields({
                                       })}
                                       data-geometry-issue={bedWarnings.get(bedVm.id)}
                                       data-task-urgency={urgency}
+                                      data-capacity={locationIsEditable ? undefined : bedCapacityNotices.get(bedVm.id)?.kind}
                                       data-crop-phase={phase ?? (entries.length > 1 ? 'mixed' : undefined)}
                                       data-testid={`bed-rect-${bedVm.id}`}
                                       data-graphical-object-key={graphicalObjectKey('bed', bedVm.id)}
@@ -5982,6 +5991,8 @@ export default function GraphicalFields({
                                     {visibility.showBedLabels && <GraphicalBedLabels bed={bedVm} scale={viewport.scale}
                                       mode={shownMode} detailedArea={visibility.showDetailedBedLabels}
                                       crops={entries} tasks={tasks} urgency={urgency} />}
+                                    {!locationIsEditable && bedCapacityWarnings.has(bedVm.id) && <GraphicalBedCapacityMarker
+                                      bedId={bedVm.id} width={bedVm.width} height={bedVm.height} scale={viewport.scale} />}
                                     {bed && renderPlacement({ kind: 'bed', id: bedVm.id }, bed,
                                       { x: 0, y: 0, width: bedVm.width, height: bedVm.height }, bedVm.placementRotation,
                                       worldRect ?? undefined)}
@@ -6205,6 +6216,7 @@ export default function GraphicalFields({
                     onStartCropPlan={individualSeason && individualPlants.canEdit && !cropDraftActive
                       ? object => startCropPlan({ kind: object.type, id: object.id }) : undefined}
                     cropReference={showCrops ? cropReference : undefined}
+                    bedCapacityWarnings={bedCapacityWarnings}
                     taskLayer={showTasks && activeSeasonId !== undefined
                       ? { summaries: taskSummaries, plantSummaries: plantTaskSummaries } : undefined}
                     seasonId={activeSeasonId} canComplete={canCompleteTasks} showLocationLabel={showFallbackLocationLabel}

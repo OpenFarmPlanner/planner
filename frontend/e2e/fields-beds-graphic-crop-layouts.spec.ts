@@ -733,6 +733,131 @@ test('shows automatic strips on opening Graphic and promotes a dragged strip on 
   }
 });
 
+const bedCapacityState = (page: Page, bedId: number) => page.evaluate(id => {
+  const stage = (window as unknown as { Konva?: { stages: import('konva').default.Stage[] } }).Konva?.stages
+    .find(item => item.container().isConnected);
+  const testId = (name: string) => (node: import('konva').default.Node) => node.getAttr('data-testid') === name;
+  return {
+    capacity: stage?.find(testId(`bed-rect-${id}`))[0]?.getAttr('data-capacity') ?? null,
+    marker: stage?.find(testId(`bed-capacity-warning-${id}`)).length ?? 0,
+  };
+}, bedId);
+
+test('tells a genuine bed over-allocation from a permitted harvest overlap and a fragmented strip (#2313)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { field, season } = await openPlacedLayoutGroup(page, request, 'graphic-bed-capacity');
+  const year = new Date().getFullYear();
+  const projectId = await page.evaluate(() => window.localStorage.getItem('activeProjectId'));
+  // A follow-up may start the day after the predecessor's harvest start.
+  await apiRequest(page, 'PATCH', `/projects/${projectId}/`, { succession_min_days_after_harvest_start: 0 });
+  // Dated from the season start, so the recorded 6 m² apply on the Graphic's January date.
+  const { location } = await apiRequest<{ location: number }>(page, 'GET', `/fields/${field.id}/`);
+  const parcel = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Kapazitätsparzelle', location, length_m: 8, width_m: 8,
+  }, season.id);
+  const createBed = (name: string) => apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name, field: parcel.id, length_m: 5, width_m: 1.2,
+  }, season.id);
+  const overfull = await createBed('Überbelegtes Beet');
+  const succession = await createBed('Folgebeet');
+  const fragmented = await createBed('Geteiltes Beet');
+  const createCrop = (name: string, days: Record<string, number>) => apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name, cultivation_type: 'direct_sowing', row_spacing_m: 0.25, distance_within_row_m: 0.1, ...days,
+  });
+  const main = await createCrop('Kapazitätsmöhre', { growth_duration_days: 100 });
+  const early = await createCrop('Frühsalat', { growth_duration_days: 7, harvest_duration_days: 30 });
+  const plan = (bed: number, crop: number, area: number, day: string, layout?: Record<string, unknown>) =>
+    apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      season: season.id, bed, crop, planting_date: `${year}-01-${day}`, cultivation_type: 'direct_sowing',
+      area_usage_sqm: area, ...(layout && { layout }),
+    });
+  // Synthetic legacy data: two concurrent firm 4 m² plans on 6 m².
+  const tooMuch = [await plan(overfull.id, main.id, 4, '02'), await plan(overfull.id, main.id, 4, '05')];
+  // Harvest from 9 January: firm until 8 January, then soft until the harvest end.
+  await plan(succession.id, early.id, 6, '02');
+  await plan(succession.id, main.id, 6, '10');
+  await plan(fragmented.id, main.id, 1.2, '02', { kind: 'area', x_m: 0, y_m: 2, width_m: 1.2, length_m: 1 });
+  const split = await plan(fragmented.id, main.id, 3.6, '02');
+  type Snapshot = { id: number; updated_at: string; layout: unknown; area_usage_sqm: string; planting_date: string };
+  const snapshot = () => apiRequest<Snapshot[] | { results: Snapshot[] }>(page, 'GET', '/planting-plans/')
+    .then(body => (Array.isArray(body) ? body : body.results)
+      .map(({ id, updated_at, layout, area_usage_sqm, planting_date }) => ({ id, updated_at, layout, area_usage_sqm, planting_date }))
+      .sort((a, b) => a.id - b.id));
+  const before = await snapshot();
+  const writes: string[] = [];
+  page.on('request', item => {
+    if (item.method() !== 'GET' && /\/api\/(planting-plans|locations|fields|beds|projects)\//.test(item.url())) writes.push(item.url());
+  });
+  await page.reload();
+  await expect.poll(() => bedCapacityState(page, overfull.id)).toEqual({ capacity: 'overAllocated', marker: 1 });
+  expect(await bedCapacityState(page, succession.id)).toEqual({ capacity: 'succession', marker: 0 });
+  expect(await bedCapacityState(page, fragmented.id)).toEqual({ capacity: null, marker: 0 });
+  const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
+  const warning = 'Beet überbelegt (5.1.2026 bis 11.4.2026): 8 m² geplant, 6 m² verfügbar, 2 m² zu viel.'
+    .replaceAll('2026', String(year));
+  await expect(target(overfull.id)).toHaveAttribute('aria-description', new RegExp(`^${warning.replace(/[.()]/g, '\\$&')}`));
+  await expect(target(succession.id)).not.toHaveAttribute('aria-description', /überbelegt|Ernteüberlappung/);
+
+  const preview = page.getByTestId('graphical-object-preview');
+  const summary = preview.getByTestId('bed-capacity-summary');
+  await target(overfull.id).press('Enter');
+  await expect(summary).toHaveText(warning);
+  await expect(summary).toHaveClass(/MuiAlert-colorWarning/);
+  await expect(preview.getByText('Nicht automatisch angeordnet')).toHaveCount(tooMuch.length);
+  await expect(preview.getByText(/überbelegt/)).toHaveCount(1);
+  // The inspector moves between the wide sidebar (aside) and the compact sheet (section) on resize;
+  // waiting for it in its new container avoids touching the copy that is being replaced.
+  const settledSummary = async (container: 'aside' | 'section') => {
+    const placed = page.locator(`${container}[data-graphical-sidebar]`).getByTestId('bed-capacity-summary');
+    await expect(placed).toBeVisible();
+    await placed.scrollIntoViewIfNeeded();
+    await expect(placed).toBeInViewport();
+    return placed;
+  };
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    const box = await (await settledSummary(width > 900 ? 'aside' : 'section')).boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= width + 0.5).toBe(true);
+    const rows = preview.getByRole('listitem').filter({ hasText: 'Kapazitätsmöhre' });
+    for (const row of await rows.all()) {
+      expect(await row.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    }
+    await page.screenshot({ path: info.outputPath(`bed-capacity-overfull-${width}.png`), animations: 'disabled' });
+  }
+  await page.setViewportSize({ width: 812, height: 375 });
+  await settledSummary('section');
+  await page.screenshot({ path: info.outputPath('bed-capacity-overfull-landscape.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.keyboard.press('Escape');
+
+  await target(succession.id).press('Enter');
+  await expect(summary).toHaveText(`Erlaubte Ernteüberlappung (10.1.${year} bis 8.2.${year}): nominell 12 von 6 m².`);
+  await expect(summary).toHaveClass(/MuiAlert-colorInfo/);
+  await page.keyboard.press('Escape');
+  await target(fragmented.id).press('Enter');
+  await expect(summary).toHaveCount(0);
+  const splitRow = preview.getByRole('listitem').filter({ hasText: 'Die Fläche reicht, aber kein durchgehender Streifen ist frei.' });
+  await expect(splitRow).toHaveCount(1);
+  await expect(splitRow.getByRole('button', { name: 'Pflanzmuster bearbeiten' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('bed-capacity-fragmented-1440.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+
+  // Layer and date changes: Tasks hide the crop status, a later date has none.
+  await selectGraphicDisplay(page, 'Aufgaben');
+  await expect.poll(() => bedCapacityState(page, overfull.id)).toEqual({ capacity: null, marker: 0 });
+  await selectGraphicDisplay(page, 'Kulturen');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => bedCapacityState(page, overfull.id)).toEqual({ capacity: 'overAllocated', marker: 1 });
+  await page.clock.setFixedTime(new Date(year, 6, 15, 12));
+  await page.reload();
+  await expect(page.locator(`[data-graphical-object-target="bed:${overfull.id}"]`)).toBeAttached();
+  await expect.poll(() => bedCapacityState(page, overfull.id)).toEqual({ capacity: null, marker: 0 });
+  expect(await bedCapacityState(page, succession.id)).toEqual({ capacity: null, marker: 0 });
+  expect(writes).toEqual([]);
+  expect(await snapshot()).toEqual(before);
+  expect(split.id).toBeGreaterThan(0);
+});
+
 test('places the exact existing area and numeric row plans from details and bed preview', async ({ page, request }) => {
   await page.setViewportSize({ width: 800, height: 375 });
   await loginWithDeterministicProject(page, request, 'graphic-place-existing-layout', { loginAsAdmin: true });

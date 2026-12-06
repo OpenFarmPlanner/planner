@@ -1826,7 +1826,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   carried_over?: boolean;
   origin_season_label?: string | null;
   occupancy_end_date?: string | null;
-  bed_layout_period?: { start: string; end: string } | null;
+  /** Inclusive bed occupancy: `end` is the last firm day; a permitted follow-up may use the area until `occupied_end`. */
+  bed_layout_period?: { start: string; end: string; occupied_end?: string } | null;
   // Optional until the plan is fully filled in — a plan can be saved as a
   // draft as long as at least one of crop/bed is chosen.
   crop: number | null;
