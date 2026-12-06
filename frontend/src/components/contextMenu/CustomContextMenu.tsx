@@ -1,4 +1,4 @@
-import type { KeyboardEvent, KeyboardEventHandler, ReactNode, Ref } from 'react';
+import type { KeyboardEvent, KeyboardEventHandler, PointerEvent, ReactNode, Ref } from 'react';
 import { Menu, type MenuProps } from '@mui/material';
 
 import { handleContextMenuKeyboardNavigation } from './contextMenuFocus';
@@ -15,11 +15,8 @@ interface CustomContextMenuProps extends Omit<
   listLabel?: string;
   onListKeyDown?: KeyboardEventHandler<HTMLUListElement>;
   /**
-   * Wire the shared roving keyboard navigation (arrows, Home/End, typeahead,
-   * Escape) onto the menu and its list, focusing the list on open. Menus that
-   * are reachable by keyboard want this; a pure pointer menu does not. It
-   * supplies `autoFocus`, `disableAutoFocusItem` and both key handlers, so a
-   * caller's own `onListKeyDown`/`onKeyDown` are ignored while it is set.
+   * Handle menu navigation before MUI's own roving-focus handler. Menus can
+   * opt out to supply their own list keyboard behavior.
    */
   keyboardNavigation?: boolean;
   children: ReactNode;
@@ -33,7 +30,7 @@ export function CustomContextMenu({
   listRef,
   listLabel,
   onListKeyDown,
-  keyboardNavigation = false,
+  keyboardNavigation = true,
   children,
   ...menuProps
 }: CustomContextMenuProps) {
@@ -42,12 +39,12 @@ export function CustomContextMenu({
   const navigate = (event: KeyboardEvent<Element>): void => {
     handleContextMenuKeyboardNavigation(event, onClose ? () => onClose({}, 'escapeKeyDown') : undefined);
   };
-  const resolvedListKeyDown = keyboardNavigation ? navigate : onListKeyDown;
+
 
   return (
     <Menu
       {...menuProps}
-      {...(keyboardNavigation ? { autoFocus: true, disableAutoFocusItem: false, onKeyDown: navigate } : {})}
+      {...(keyboardNavigation ? { autoFocus: true, disableAutoFocusItem: false, onKeyDownCapture: navigate } : {})}
       open={open}
       hideBackdrop
       sx={{ pointerEvents: 'none' }}
@@ -56,16 +53,25 @@ export function CustomContextMenu({
           className: 'ofp-custom-context-menu',
           sx: { pointerEvents: 'auto' },
         },
-        ...(listRef || listLabel || resolvedListKeyDown
-          ? {
-              list: {
-                'aria-label': listLabel,
-                autoFocus: true,
-                ref: listRef,
-                onKeyDown: resolvedListKeyDown,
-              },
-            }
-          : {}),
+        list: {
+          'aria-label': listLabel,
+          autoFocus: true,
+          ref: listRef,
+          onKeyDown: keyboardNavigation ? undefined : onListKeyDown,
+          onPointerMove: keyboardNavigation ? (event: PointerEvent<HTMLUListElement>) => {
+            if (event.pointerType === 'touch' || !(event.target instanceof Element)
+              || event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+            const item = event.target.closest<HTMLElement>('[role^="menuitem"]');
+            if (!item || item.matches(':disabled, [aria-disabled="true"]')) return;
+            delete event.currentTarget.dataset.keyboardNavigation;
+            if (document.activeElement !== item) item.focus({ preventScroll: true });
+          } : undefined,
+          sx: {
+            '&[data-keyboard-navigation] .MuiMenuItem-root:hover:not(:focus-within):not(.Mui-selected)': {
+              backgroundColor: 'transparent',
+            },
+          },
+        },
       }}
       anchorEl={anchorEl}
       anchorReference={anchorEl ? 'anchorEl' : 'anchorPosition'}

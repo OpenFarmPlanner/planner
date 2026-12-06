@@ -127,6 +127,7 @@ export function handleContextMenuKeyboardNavigation(
     return;
   }
 
+  activeMenuList.dataset.keyboardNavigation = 'true';
   const menuItems = getMenuItems(activeMenuList);
   if (menuItems.length === 0) {
     stopKeyboardEvent(event);
@@ -193,8 +194,8 @@ export function useContextMenuFocus(open: boolean, onClose?: () => void) {
         return;
       }
 
+      if (menuList.contains(document.activeElement) && document.activeElement !== menuList) return;
       const firstMenuItem = getMenuItems(menuList)[0];
-
       (firstMenuItem ?? menuList).focus({ preventScroll: true });
     };
 
@@ -215,7 +216,11 @@ export function useContextMenuFocus(open: boolean, onClose?: () => void) {
     }
 
     const handleDocumentKeyDown = (event: KeyboardEvent): void => {
-      handleContextMenuKeyboardNavigation(event, onClose, menuListRef.current ?? findOpenMenuList());
+      const menu = menuListRef.current ?? findOpenMenuList();
+      // Inside the menu, CustomContextMenu handles the event during capture.
+      // Keep the grid fallback for keys pressed before focus reaches the portal.
+      if (!menu || (event.target instanceof Node && menu.contains(event.target))) return;
+      handleContextMenuKeyboardNavigation(event, onClose, menu);
     };
 
     document.addEventListener('keydown', handleDocumentKeyDown, true);

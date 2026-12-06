@@ -191,6 +191,69 @@ test('drags an automatic area directly into another bed and restores its unplace
   await expect.poll(read).toMatchObject({ id: plan.id, bed: source.id, layout: null, plants_count: original.plants_count });
 });
 
+test('moves focus one action at a time in the crop menu and the planting-plan table', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plan, source } = await openWholeLayoutTransfer(page, request, 'graphic-layout-menu-navigation');
+  const menu = page.getByRole('menu');
+  const enabled = menu.locator('[role="menuitem"]:not([aria-disabled="true"]):not(:disabled)');
+  const walkMenu = async () => {
+    const count = await enabled.count();
+    expect(count).toBeGreaterThan(2);
+    await enabled.last().hover();
+    await page.keyboard.press('Home');
+    await expect(enabled.first()).toBeFocused();
+    await expect(enabled.last()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await enabled.nth(1).hover();
+    await expect(enabled.nth(1)).toBeFocused();
+    await page.keyboard.press('Home');
+    for (let index = 1; index <= count; index++) {
+      await page.keyboard.press('ArrowDown');
+      await expect(enabled.nth(index % count)).toBeFocused();
+    }
+    await page.keyboard.press('ArrowUp');
+    await expect(enabled.last()).toBeFocused();
+    await page.keyboard.press('Home');
+    await expect(enabled.first()).toBeFocused();
+  };
+  const id = `crop-layout-region-${plan.id}`;
+  const point = await canvasInteractionPoint(page, id);
+  const original = await shapes(page, id);
+  await page.mouse.click(point.x, point.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await walkMenu();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(page.locator(`[data-graphical-object-target="bed:${source.id}"]`)).toBeFocused();
+  expect(await shapes(page, id)).toEqual(original);
+
+  await page.mouse.click(point.x, point.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  const edit = menu.getByRole('menuitem', { name: 'Pflanzmuster bearbeiten' });
+  await page.keyboard.press('Home');
+  for (let index = 0; index < await enabled.count() && !await edit.evaluate(el => el === document.activeElement); index++) {
+    await page.keyboard.press('ArrowDown');
+  }
+  await expect(edit).toBeFocused();
+  const clicks = await edit.evaluateHandle(el => {
+    const activations = { count: 0 };
+    el.addEventListener('click', () => { activations.count++; });
+    return activations;
+  });
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(page.getByTestId('graphical-crop-layout')).toBeVisible();
+  expect(await clicks.jsonValue()).toEqual({ count: 1 });
+
+  await page.goto('/app/planting-plans');
+  const cell = page.locator(`[role="row"][data-id="${plan.id}"] [data-field="crop"]`);
+  await cell.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await walkMenu();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect.poll(() => cell.evaluate(el => el.closest('[role="row"]')?.contains(document.activeElement))).toBe(true);
+});
+
 test('moves layouts in separate beds by one checked gesture', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { plans, otherPlan, region, offset, toolbar } = await openPlacedLayoutGroup(page, request, 'graphic-layout-cross-bed');

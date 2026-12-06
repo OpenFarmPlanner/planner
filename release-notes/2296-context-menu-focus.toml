@@ -1,0 +1,24 @@
+id = "2296-context-menu-focus"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Mit den Pfeiltasten wechselst du in Kontextmenüs zuverlässig zur nächsten Aktion, auch wenn der Mauszeiger über einem anderen Eintrag steht."
+
+[text.en]
+summary = "Arrow keys now move one action at a time in context menus, even when the pointer rests on another item."
+
+[text.fr]
+summary = "Dans les menus contextuels, les flèches passent d’une action à la suivante, même si le pointeur reste sur une autre entrée."
+
+[text.es]
+summary = "En los menús contextuales, las flechas avanzan una acción por pulsación aunque el puntero esté sobre otra opción."
+
+[text.it]
+summary = "Nei menu contestuali, i tasti freccia spostano il focus di una voce alla volta, anche con il puntatore su un’altra voce."
+
+[text.pt]
+summary = "Nos menus de contexto, as setas percorrem uma ação de cada vez, mesmo quando o ponteiro está sobre outra opção."
+
+[text.nl]
+summary = "Met de pijltjestoetsen ga je in contextmenu’s één actie tegelijk verder, ook als de muisaanwijzer op een andere optie staat."

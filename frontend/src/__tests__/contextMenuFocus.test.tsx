@@ -18,6 +18,7 @@ function ContextMenuHarness({ open }: { open: boolean }) {
       <li role="menuitem" tabIndex={-1} data-testid="first-item">
         Erste Aktion
       </li>
+      <li role="menuitem" tabIndex={-1} data-testid="second-item">Zweite Aktion</li>
     </ul>
   );
 }
@@ -37,6 +38,13 @@ describe('useContextMenuFocus', () => {
     vi.advanceTimersByTime(40);
 
     expect(getByTestId('first-item')).toHaveFocus();
+  });
+
+  it('keeps focus on an action reached before the menu finishes opening', () => {
+    const { getByTestId } = render(<ContextMenuHarness open />);
+    getByTestId('second-item').focus();
+    vi.advanceTimersByTime(40);
+    expect(getByTestId('second-item')).toHaveFocus();
   });
 
   it('does not run the deferred focus callbacks after unmount', () => {
