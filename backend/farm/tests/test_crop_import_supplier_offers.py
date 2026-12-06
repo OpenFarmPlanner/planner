@@ -88,6 +88,16 @@ class SupplierOfferImportTest(APITestCase):
             project=self.project, crop__variety=variety, supplier__name=supplier,
         )
 
+    def test_a_supplier_homepage_at_the_directory_limit_survives_import(self) -> None:
+        rows = self.rows()
+        homepage = 'https://example.com/' + 'a' * 2028
+        self.assertEqual(len(homepage), 2048)
+        rows[1]['supplier_offers'][0]['supplier_homepage_url'] = homepage.removeprefix('https://')
+
+        self.assertEqual([row['status'] for row in self.preview(rows)], ['create'] * 3)
+        self.assertEqual(self.apply(rows)['errors'], [])
+        self.assertEqual(self.offer('Early', NORTH).supplier.homepage_url, homepage)
+
     def test_a_fresh_project_receives_every_offer_value_and_the_selection(self) -> None:
         self.assertEqual([row['status'] for row in self.preview(self.rows())], ['create'] * 3)
         self.assertFalse(Supplier.objects.filter(project=self.project).exists())

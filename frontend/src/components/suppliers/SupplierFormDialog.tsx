@@ -38,6 +38,9 @@ interface SupplierFormDialogProps {
   onSaved: (supplier: Supplier) => Promise<void> | void;
 }
 
+const SUPPLIER_NAME_MAX_LENGTH = 200;
+const SUPPLIER_HOMEPAGE_MAX_LENGTH = 2048;
+
 const normalizeUrl = (input: string): string => {
   const trimmed = input.trim();
   if (!trimmed) return trimmed;
@@ -108,14 +111,24 @@ export function SupplierFormDialog({
       setError('');
       setFieldErrors({});
 
+      const name = draft.name.trim();
       const normalizedUrl = normalizeUrl(draft.homepage_url);
-      if (normalizedUrl && !isValidUrl(normalizedUrl)) {
-        setFieldErrors({ homepage_url: t('invalidUrl') });
+      const validationErrors: SupplierFieldErrors = {};
+      if (Array.from(name).length > SUPPLIER_NAME_MAX_LENGTH) {
+        validationErrors.name = t('auth:error.messages.maxLength', { count: SUPPLIER_NAME_MAX_LENGTH });
+      }
+      if (Array.from(normalizedUrl).length > SUPPLIER_HOMEPAGE_MAX_LENGTH) {
+        validationErrors.homepage_url = t('auth:error.messages.maxLength', { count: SUPPLIER_HOMEPAGE_MAX_LENGTH });
+      } else if (normalizedUrl && !isValidUrl(normalizedUrl)) {
+        validationErrors.homepage_url = t('invalidUrl');
+      }
+      if (validationErrors.name || validationErrors.homepage_url) {
+        setFieldErrors(validationErrors);
         return;
       }
 
       const payload = {
-        name: draft.name.trim(),
+        name,
         homepage_url: normalizedUrl,
         allowed_domains: [],
       };

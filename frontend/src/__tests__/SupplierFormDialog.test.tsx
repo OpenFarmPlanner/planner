@@ -424,6 +424,29 @@ describe('SupplierFormDialog', () => {
     });
   });
 
+  it('keeps overlong fields and accepts a corrected name and normalized homepage', async () => {
+    const { onClose } = renderDialog();
+    const prefix = 'example.com/';
+    const website = prefix + 'a'.repeat(2048 - 'https://'.length + 1 - prefix.length);
+    fireEvent.change(nameField(), { target: { value: 'n'.repeat(201) } });
+    fireEvent.change(websiteField(), { target: { value: website } });
+    fireEvent.click(submitButton());
+
+    expect(nameField()).toHaveAccessibleDescription('Bitte gib höchstens 200 Zeichen ein.');
+    expect(websiteField()).toHaveAccessibleDescription('Bitte gib höchstens 2048 Zeichen ein.');
+    expect(nameField()).toHaveValue('n'.repeat(201));
+    expect(websiteField()).toHaveValue(website);
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    const corrected = website.slice(0, -1);
+    fireEvent.change(nameField(), { target: { value: 'n'.repeat(200) } });
+    fireEvent.change(websiteField(), { target: { value: corrected } });
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('n'.repeat(200), 'https://' + corrected, []));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   describe('after a successful save', () => {
     it('hands the saved supplier to the caller and closes', async () => {
       const user = userEvent.setup();
@@ -480,6 +503,25 @@ describe('SupplierFormDialog', () => {
       expect(
         screen.queryByText('Lieferant konnte nicht gespeichert werden.'),
       ).not.toBeInTheDocument();
+    });
+
+    it('localizes a server length error on the edit field and retries with the draft intact', async () => {
+      const { onClose } = renderDialog({ supplier: supplier() });
+      mocks.update.mockRejectedValueOnce(axiosError({
+        homepage_url: ['Ensure this field has no more than 2048 characters.'],
+      }));
+      fireEvent.change(websiteField(), { target: { value: 'https://example.com/first' } });
+      fireEvent.click(submitButton());
+      await waitFor(() => expect(websiteField()).toHaveAccessibleDescription('Bitte gib höchstens 2048 Zeichen ein.'));
+      expect(websiteField()).toHaveValue('https://example.com/first');
+      expect(onClose).not.toHaveBeenCalled();
+
+      fireEvent.change(websiteField(), { target: { value: 'https://example.com' } });
+      fireEvent.click(submitButton());
+      await waitFor(() => expect(mocks.update).toHaveBeenLastCalledWith(7, {
+        name: 'Reinsaat', homepage_url: 'https://example.com', allowed_domains: [],
+      }));
+      expect(onClose).toHaveBeenCalledOnce();
     });
 
     it('joins a list of complaints about one field into one message', async () => {

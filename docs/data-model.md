@@ -337,6 +337,11 @@ erDiagram
   full story of how this split is formalized into the `crops` Django app.
   Published perennial entries carry the productive lifespan along with
   the life-cycle category and any configured harvest window and delay.
+- **`Supplier`** stores a project supplier's name (up to 200 characters)
+  and an optional homepage (up to 2,048 characters after trimming and adding
+  the HTTPS scheme when omitted). Its project-unique comparison name allows up
+  to 600 characters for Unicode case-folding expansion. Globally unique slugs
+  stay within 200 characters including any collision suffix.
 - **`CropSupplierData`** is the join between one `Crop` and one
   `Supplier`: supplier-specific product data (price, packaging sizes,
   germination rate, thousand-kernel-weight, `seed_status` and

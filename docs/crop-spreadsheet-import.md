@@ -80,6 +80,11 @@ the file.
 
 ## Supplier data (#2000, #2135)
 
+The supplier's own homepage can contain up to 2,048 characters once trimmed
+and given a scheme. Blank homepages are valid. This limit applies to the
+supplier homepage column and portable JSON field.
+
+
 Crop exports carry every crop-specific supplier record ("supplier data",
 internally an offer) of a crop or variety and the saved seed-demand
 selection, so a file restores them in another project.

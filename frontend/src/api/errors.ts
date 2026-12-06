@@ -231,6 +231,10 @@ function validationToken(value: unknown, field: string, operation: SaveOperation
   }
   const match = /^ensure this field has at least (\d{1,8}) characters\.$/i.exec(value);
   if (match) return { key: 'validation.minLength', count: Number(match[1]), code: 'min_length' };
+  if (operation === 'supplier_save' && (field === 'name' || field === 'homepage_url')) {
+    const limit = /^ensure this field has no more than (\d{1,8}) characters\.$/i.exec(value);
+    if (limit) return { key: 'auth:error.messages.maxLength', count: Number(limit[1]), code: 'max_length' };
+  }
   return Object.hasOwn(backendMessageMap, normalized)
     ? { key: backendMessageMap[normalized] } : { failure: 'unknown_message' };
 }
