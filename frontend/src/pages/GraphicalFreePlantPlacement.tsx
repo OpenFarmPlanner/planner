@@ -17,7 +17,7 @@ const DRAG_DISTANCE = 8;
  * drag sets the first point and the next one finishes. One-finger touch drags keep panning.
  */
 export function GraphicalFreePlantPlacement({
-  viewport, size, surface, preview, point, tool = 'add', anchor = null, onPreview, onPlace, onAnchor, onSegment,
+  viewport, size, surface, preview, point, tool = 'add', canStart = true, anchor = null, onPreview, onPlace, onAnchor, onSegment,
 }: {
   viewport: ViewportState;
   size: RectSize;
@@ -25,6 +25,7 @@ export function GraphicalFreePlantPlacement({
   preview: GraphicPlacementResolution | null;
   point: Position | null;
   tool?: PlantingTool;
+  canStart?: boolean;
   /** The first point of a row or area, in world coordinates. */
   anchor?: Position | null;
   onPreview: (point: Position | null, bypass?: boolean) => void;
@@ -39,7 +40,7 @@ export function GraphicalFreePlantPlacement({
   const begin = (event: Press) => {
     const stage = event.target.getStage();
     const singlePress = 'touches' in event.evt ? event.evt.touches.length === 1 : event.evt.button === 0;
-    press.current = singlePress ? stage?.getPointerPosition() ?? null : null;
+    press.current = singlePress && canStart ? stage?.getPointerPosition() ?? null : null;
     drawing.current = null;
     onPreview(singlePress ? stage?.getRelativePointerPosition() ?? null : null, hasShift(event.evt));
   };

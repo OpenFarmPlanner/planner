@@ -654,6 +654,8 @@
       "plantSpacing": "Distanza tra le piante (m)",
       "resetSpacing": "Ripristina le distanze consigliate",
       "resetMargins": "Usa i margini automatici",
+      "keyboardEndpoints": "Sposta il punto con le frecce. Premi Invio per impostare l’inizio e la fine.",
+      "positiveSpacing": "Inserisci una distanza positiva in metri.",
       "noSpacingRecommendation": "Per questa coltura non è consigliata alcuna distanza. Inserisci una distanza tra le piante.",
       "invalidOptions": "Controlla il diametro, i margini e il numero massimo di piante.",
       "cappedPreview": "Spazio per {{capacity}} piante · Limite {{count}}",

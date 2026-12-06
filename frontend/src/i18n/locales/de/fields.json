@@ -632,6 +632,8 @@
       "plantSpacing": "Pflanzabstand (m)",
       "resetSpacing": "Abstände auf Empfehlung zurücksetzen",
       "resetMargins": "Automatische Ränder verwenden",
+      "keyboardEndpoints": "Mit den Pfeiltasten den Vorschaupunkt bewegen. Mit der Eingabetaste Anfang und Ende setzen.",
+      "positiveSpacing": "Einen positiven Abstand in Metern eingeben.",
       "noSpacingRecommendation": "Für diese Kultur gibt es keine Abstandsempfehlung. Gib einen Pflanzabstand ein.",
       "invalidOptions": "Prüfe Durchmesser, Randabstände und Höchstzahl.",
       "cappedPreview": "Platz für {{capacity}} Pflanzen · Höchstzahl {{count}}",

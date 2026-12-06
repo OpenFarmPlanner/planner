@@ -14,6 +14,17 @@ const plan = {
 } as unknown as PlantingPlan & { id: number };
 
 describe('crop-layout draft history', () => {
+  it('repairs a single row that lost both recommendations by editing only its plant spacing', () => {
+    const { result } = renderHook(() => useCropLayoutEdit());
+    const row = { ...plan, layout: { kind: 'rows' as const, procedural: true, angle_deg: 30,
+      x_m: 1, y_m: 1, width_m: 0.3, length_m: 3 } };
+    act(() => result.current.start(row, { widthM: 10, lengthM: 10 }, 1));
+    expect(result.current.problem).toBe('fields:individualPlants.tools.positiveSpacing');
+    act(() => result.current.change({ ...result.current.edit!.values, inRowSpacingM: 0.5 }));
+    expect(result.current.problem).toBeNull();
+    expect(cropLayoutRows(result.current.edit!)).toMatchObject({ rowCount: 1, plantCount: 6 });
+  });
+
   it('keeps a chosen number of complete rows while spacing changes and rejects incompatible counts', () => {
     const { result } = renderHook(() => useCropLayoutEdit());
     const area = { ...plan, bed: 2, layout: { kind: 'area' as const, x_m: 0, y_m: 0, width_m: 0.75, length_m: 25 } };

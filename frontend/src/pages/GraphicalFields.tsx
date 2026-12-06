@@ -4824,11 +4824,12 @@ export default function GraphicalFields({
           const placingTool = individualPlants.editor.placing;
           const plantingTools = stemDraft && draftPlacement ? createPlantingTools({
             draft: stemDraft, context: draftPlacement, layoutScene, crops: cropOptions.crops ?? [], plans: individualPlants.plans,
-            period: draftPeriod, settings: individualPlants.editor.tool,
+            period: draftPeriod, settings: individualPlants.editor.tool, activeTool: placingTool,
           }) : null;
           const anchor = plantingAnchor?.location === locationId && plantingAnchor.requestId === stemDraft?.requestId
             && plantingAnchor.tool === placingTool ? plantingAnchor.point : null;
           const setAnchor = (point: Point | null) => setPlantingAnchor(point && stemDraft && placingTool
+            && (placingTool === 'add' || !plantingTools?.inputProblem(placingTool))
             ? { location: locationId, requestId: stemDraft.requestId, tool: placingTool, point } : null);
           const toolSegment = placingStems && plantingTools && anchor && cursorPoint
             && (placingTool === 'row' || placingTool === 'area') ? plantingTools.segment(placingTool, anchor, cursorPoint) : null;
@@ -4865,8 +4866,9 @@ export default function GraphicalFields({
               toolProblem({ problem: 'saveSingles', maxAdditional: 0, freeSlots: 0n }, 0);
               return;
             }
-            if (plantingTools.layoutInputProblem) {
-              toolProblem({ problem: plantingTools.layoutInputProblem, maxAdditional: 0, freeSlots: 0n }, 0);
+            const problem = plantingTools.inputProblem(layout.angle_deg !== undefined ? 'row' : 'area');
+            if (problem) {
+              toolProblem({ problem, maxAdditional: 0, freeSlots: 0n }, 0);
               return;
             }
             const parent = stemDraft.parent;
@@ -4896,8 +4898,9 @@ export default function GraphicalFields({
           /** Fills an area with plants, or refills a resized one as one step. */
           const fillToolArea = (rect: PlacementRectM, replacing?: ToolArea) => {
             if (!plantingTools || !stemDraft) return;
-            if (plantingTools.layoutInputProblem) {
-              toolProblem({ problem: plantingTools.layoutInputProblem, maxAdditional: 0, freeSlots: 0n }, 0);
+            const problem = plantingTools.inputProblem('area');
+            if (problem) {
+              toolProblem({ problem, maxAdditional: 0, freeSlots: 0n }, 0);
               return;
             }
             if (plantingTools.regularLayout && !replacing) {
@@ -4920,10 +4923,10 @@ export default function GraphicalFields({
             const segment = plantingTools.segment(placingTool, start, end);
             if (!segment) return;
             if (plantingTools.regularLayout) {
-              if (segment.layout) startRegularLayout(segment.layout);
-              else if (segment.tool === 'row' && (!plantingTools.plantSpacing || !plantingTools.rowSpacing)) {
-                toolProblem({ problem: 'spacing', maxAdditional: 0, freeSlots: 0n }, 0);
-              }
+              if (segment.tool === 'row' && !segment.count) {
+                const clearance = segment.layout && plantingTools.rowClearance(layoutRect(segment.layout));
+                toolProblem(null, 0, clearance);
+              } else if (segment.layout) startRegularLayout(segment.layout);
               return;
             }
             if (segment.tool === 'area') {
@@ -5533,7 +5536,7 @@ export default function GraphicalFields({
                     onClose={() => canvasToolsRefs.current[locationId]?.focus({ preventScroll: true })}
                     onFocusParent={focusIndividualParent}
                     tools={plantingTools ? {
-                      plantSpacing: plantingTools.plantSpacing, rowSpacing: plantingTools.rowSpacing,
+                      previewCount: toolSegment?.count, plantSpacing: plantingTools.plantSpacing, rowSpacing: plantingTools.rowSpacing,
                       marginWidth: plantingTools.marginWidth, marginLength: plantingTools.marginLength,
                       onFill: fillTarget,
                       area: editableArea ? { rect: editableArea.rect, count: editableArea.keys.length } : null,
@@ -5875,7 +5878,8 @@ export default function GraphicalFields({
                       {boundary && renderPlacement({ kind: 'location', id: locationId }, location, boundary, rotation)}
                       {placingStems && <GraphicalFreePlantPlacement viewport={viewport} size={{ width: stageWidth, height: drawingHeight }}
                         surface={localPlacement?.surface} point={cursorPoint} preview={placementPreview}
-                        tool={placingTool ?? 'add'} anchor={anchor} onAnchor={setAnchor}
+                        tool={placingTool ?? 'add'} canStart={!placingTool || placingTool === 'add' || !plantingTools?.inputProblem(placingTool)}
+                        anchor={anchor} onAnchor={setAnchor}
                         onSegment={(start, end) => { if (!activePinches.current.has(locationId)) finishSegment(start, end); }}
                         onPreview={previewPlacement} onPlace={(point, bypass) => {
                           if (!activePinches.current.has(locationId)) addStemAt(point, bypass);

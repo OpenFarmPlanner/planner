@@ -632,6 +632,8 @@
       "plantSpacing": "Plant spacing (m)",
       "resetSpacing": "Reset spacing to the recommendation",
       "resetMargins": "Use automatic margins",
+      "keyboardEndpoints": "Move the preview point with the arrow keys. Press Enter to set the start and end.",
+      "positiveSpacing": "Enter a positive distance in metres.",
       "noSpacingRecommendation": "This crop has no spacing recommendation. Enter a plant spacing.",
       "invalidOptions": "Check the diameter, edge margins and maximum plant count.",
       "cappedPreview": "Room for {{capacity}} plants · Limit {{count}}",

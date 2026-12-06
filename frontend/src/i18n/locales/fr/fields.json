@@ -654,6 +654,8 @@
       "plantSpacing": "Espacement des plants (m)",
       "resetSpacing": "Rétablir les espacements recommandés",
       "resetMargins": "Utiliser les marges automatiques",
+      "keyboardEndpoints": "Déplacez le point avec les flèches. Appuyez sur Entrée pour fixer le début et la fin.",
+      "positiveSpacing": "Saisissez une distance positive en mètres.",
       "noSpacingRecommendation": "Aucun espacement recommandé pour cette culture. Saisis un espacement entre les plants.",
       "invalidOptions": "Vérifie le diamètre, les marges et le nombre maximal de plants.",
       "cappedPreview": "Place pour {{capacity}} plants · Limite {{count}}",

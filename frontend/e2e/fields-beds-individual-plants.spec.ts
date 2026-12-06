@@ -602,14 +602,9 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(placementTool(panel, 'Einzeln')).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByText('0 Einzelpflanzen', { exact: true })).toBeVisible();
 
-  // Manual coordinates start collapsed and open with the keyboard.
-  const manual = panel.getByRole('button', { name: 'Pflanzen (0)' });
-  await expect(manual).toHaveAttribute('aria-expanded', 'false');
-  await expect(panel.getByRole('textbox', { name: 'X (m)', exact: true })).toBeHidden();
-  await manual.focus();
-  await page.keyboard.press('Enter');
-  await expect(manual).toHaveAttribute('aria-expanded', 'true');
-
+  const emptyList = panel.getByRole('button', { name: 'Pflanzen (0)' });
+  await expect(emptyList).toHaveCount(0);
+  await expect(panel.getByRole('textbox', { name: 'X (m)', exact: true })).toBeVisible();
   const previewPoint = panel.getByRole('button', { name: 'Am Vorschaupunkt platzieren' });
   await previewPoint.press('ArrowRight');
   const [hintUpdate] = await Promise.all([
@@ -621,7 +616,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   expect(hintUpdate.ok()).toBe(true);
   await expect(panel.getByText('1 Einzelpflanze', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(manual).toHaveAttribute('aria-expanded', 'true');
+  await expect(emptyList).toHaveCount(0);
 
   for (const [index, coordinates] of [['3,5', '3'], ['3,5', '6,4']].entries()) {
     if (index) await panel.getByRole('button', { name: 'Weitere Pflanze setzen' }).click();
@@ -634,7 +629,7 @@ test('creates, drags and edits stems with the keyboard and keeps the parcel offs
   await expect(panel.getByText('2 Einzelpflanzen', { exact: true })).toBeVisible();
   // Undo preserves draft identity allocation: the preview stem had the first key.
   await expect.poll(() => shape(page, 'individual-stem-new-1')).not.toBeNull();
-  // Exact entry and the list share one disclosure.
+  await panel.getByRole('button', { name: 'Pflanzen (2)', exact: true }).click();
   const firstRow = panel.getByRole('button', { name: 'Pflanze 1', exact: true });
   await firstRow.click();
   await expect(firstRow).toHaveAttribute('aria-pressed', 'true');
@@ -892,7 +887,7 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
   await panel.getByRole('combobox', { name: 'Kultur (Sorte)', exact: true }).click();
   await page.getByRole('option', { name: 'Apfel', exact: true }).click();
   await expect(diameter).toHaveValue('10,00');
-  await panel.getByRole('button', { name: 'Pflanzen (0)', exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Pflanzen (0)', exact: true })).toHaveCount(0);
   for (const [index, x] of ['0,1', '4,1'].entries()) {
     if (index) await panel.getByRole('button', { name: 'Weitere Pflanze setzen', exact: true }).click();
     await panel.getByRole('textbox', { name: 'X (m)', exact: true }).fill(x);
