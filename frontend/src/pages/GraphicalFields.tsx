@@ -2896,7 +2896,7 @@ export default function GraphicalFields({
       message: t(`fields:graphical.committedUndo.${message}`),
     });
   };
-  const finishPlantBatch = useEventCallback((batchId: number, message: string, scope: string, canReapply = false) => {
+  const finishPlantBatch = useEventCallback((batchId: number, message: string, scope: string, canReapply: boolean = false) => {
     if (scope !== selectionScope) return;
     objects.close();
     clearPlantSelection();
