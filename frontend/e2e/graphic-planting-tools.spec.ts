@@ -401,11 +401,14 @@ test('retains a drawn row for a custom crop with only within-row spacing', async
   const between = panel.getByRole('textbox', { name: 'Reihenabstand (m)' });
   const label = () => page.evaluate(() => (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
     .find(stage => stage.container().isConnected)?.findOne<Konva.Text>(node => node.getAttr('data-testid') === 'planting-tool-label')?.text() ?? '');
-  const { rect } = await settledTarget(page, `field-rect-${meadow.id}`);
-  const first = at(rect, 0.2, 0.25), last = at(rect, 0.656, 0.30);
-  await page.mouse.move(first.x, first.y);
-  await page.mouse.down();
-  await page.mouse.move(last.x, last.y, { steps: 6 });
+  const drawToEndpoint = async () => {
+    const { rect } = await settledTarget(page, `field-rect-${meadow.id}`);
+    const first = at(rect, 0.2, 0.25), last = at(rect, 0.656, 0.30);
+    await page.mouse.move(first.x, first.y);
+    await page.mouse.down();
+    await page.mouse.move(last.x, last.y, { steps: 6 });
+  };
+  await drawToEndpoint();
   const missingPreview = await label();
   await page.mouse.up();
   await expect(layoutToolbar(page)).toHaveCount(0);
@@ -422,15 +425,14 @@ test('retains a drawn row for a custom crop with only within-row spacing', async
   const ends = panel.getByRole('textbox', { name: 'Rand an den Kopfenden (m)' });
   await ends.fill('3');
   await ends.blur();
-  await drag(page, first, last);
+  await drawToEndpoint();
+  await page.mouse.up();
   await expect(panel.getByTestId('graphic-planting-status')).toContainText('Die Ränder benötigen zusammen 6 m.');
   await expect(layoutToolbar(page)).toHaveCount(0);
   await expect(spacing).toHaveValue('0,30');
   await ends.fill('0,15');
   await ends.blur();
-  await page.mouse.move(first.x, first.y);
-  await page.mouse.down();
-  await page.mouse.move(last.x, last.y, { steps: 6 });
+  await drawToEndpoint();
   const preview = await label();
   expect(preview).toMatch(/[1-9]\d* Pflanzen/);
   const count = Number(preview.match(/(\d+) Pflanzen/)![1]);
