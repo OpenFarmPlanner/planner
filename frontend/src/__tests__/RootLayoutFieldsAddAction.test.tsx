@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
@@ -59,6 +59,10 @@ vi.mock('../api/api', async () => {
 });
 
 describe('RootLayout fields-beds topbar "add location" action', () => {
+  // The route lazy-loads the full graphical editor. Load the module before
+  // measuring how long the rendered topbar takes to receive its actions.
+  beforeAll(async () => { await import('../pages/FieldsBedsPage'); });
+
   beforeEach(async () => {
     authState.user = createTestUser();
     authState.activeProjectId = 1;

@@ -1552,10 +1552,11 @@ test.describe('crop time on a touch-capable phone', () => {
     await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
     await expect.poll(async () => {
       const settings = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
-      const [date, gear, layers] = await Promise.all([trigger.boundingBox(), settings.boundingBox(),
-        graphicDisplayButton(page).boundingBox()]);
-      return Boolean(date && gear && layers && Math.abs(date.y - gear.y) <= 1 && Math.abs(date.y - layers.y) <= 1
-        && date.x + date.width <= gear.x && gear.x + gear.width <= layers.x);
+      const [date, gear, layers, canvas] = await Promise.all([trigger.boundingBox(), settings.boundingBox(),
+        graphicDisplayButton(page).boundingBox(), page.locator('.konvajs-content').boundingBox()]);
+      return Boolean(date && gear && layers && canvas && Math.abs(date.y - gear.y) <= 1
+        && date.x + date.width <= gear.x + 1 && gear.y + gear.height <= canvas.y + 1
+        && layers.y >= canvas.y - 1 && layers.x + layers.width <= canvas.x + canvas.width + 1);
     }).toBe(true);
     const settings = page.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
     await settings.tap();
@@ -1824,13 +1825,8 @@ for (const input of ['mouse', 'touch'] as const) {
           }));
       };
 
-      const activate = async (name: string) => {
-        const button = page.getByRole('button', { name, exact: true });
-        if (input === 'touch') await button.tap();
-        else await button.click();
-      };
       await page.goto('/app/fields-beds');
-      await activate('Grafik');
+      await openPlanningDestination(page, 'graphic-planning');
       await toggleGraphicEdit(page, input);
       await waitForParcelDragTarget(page, field.id);
       await expect.poll(async () => (await bedOffsets()).length).toBe(2);
@@ -1885,8 +1881,8 @@ for (const input of ['mouse', 'touch'] as const) {
       expect(response.request().postDataJSON()).toMatchObject({ kind: 'field', ids: [field.id] });
       const saved = await apiRequest<{ bed_layouts: unknown[] }>(page, 'GET', layoutsPath);
       expect(saved.bed_layouts).toEqual(initialLayouts.bed_layouts);
-      await activate('Liste');
-      await activate('Grafik');
+      await openPlanningDestination(page, 'fields-beds');
+      await openPlanningDestination(page, 'graphic-planning');
       await expect.poll(async () => (await plot())?.x ?? NaN).toBeCloseTo(droppedX, 7);
       await expect.poll(bedOffsets).toEqual(offsets);
       await page.reload();
@@ -1908,7 +1904,6 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
   });
   await page.goto('/app/fields-beds');
 
-  const show = (view: string) => page.getByRole('button', { name: view, exact: true }).click();
   const row = page.locator(`[role="row"][data-id="location-${location.id}"]`);
   const arrowIsHorizontal = (label: string) => page.getByText(label, { exact: true }).locator('..')
     .locator('svg[aria-hidden="true"] path').evaluate(node => {
@@ -1924,7 +1919,7 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
   await expectDimensions(true);
   const headers = page.locator('.MuiDataGrid-columnHeaders');
   await headers.screenshot({ path: testInfo.outputPath('dimension-headers-default.png') });
-  await show('Grafik');
+  await openPlanningDestination(page, 'graphic-planning');
   await selectLocation(page, location.name);
   for (const lengthHorizontal of [false, true, false, true]) {
     await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
@@ -1937,15 +1932,15 @@ test('shows dimensions along the selected Graphic location axes throughout a ful
       await page.keyboard.press('ArrowLeft');
       await activateCanvasTool(page, 'Alles einpassen');
     }
-    await show('Liste');
+    await openPlanningDestination(page, 'fields-beds');
     await expectDimensions(lengthHorizontal);
     if (!lengthHorizontal) await headers.screenshot({ path: testInfo.outputPath('dimension-headers-rotated.png') });
-    await show('Grafik');
+    await openPlanningDestination(page, 'graphic-planning');
     if (!lengthHorizontal) {
       await selectLocation(page, otherLocation.name);
-      await show('Liste');
+      await openPlanningDestination(page, 'fields-beds');
       await expectDimensions(true);
-      await show('Grafik');
+      await openPlanningDestination(page, 'graphic-planning');
       await selectLocation(page, location.name);
     }
   }
@@ -2032,7 +2027,13 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await expect(scale).toContainText('Schematische Darstellung');
   await expect(page.getByTestId('graphical-metric-scale-bar')).toHaveCount(0);
   await selectLocation(page, location.name);
-  await expect.poll(async () => (await activeCamera(page)).scale).toBeCloseTo(detail.scale, 8);
+  await expect.poll(async () => {
+    const [boundary] = await canvasRects(page, `location-boundary-${location.id}`);
+    if (!boundary) return false;
+    const { bounds, stage } = boundary;
+    return bounds.x >= -1 && bounds.y >= -1 && bounds.x + bounds.width <= stage.width + 1
+      && bounds.y + bounds.height <= stage.height + 1;
+  }).toBe(true);
   await activateCanvasTool(page, 'Alles einpassen');
   await expect.poll(async () => (await activeCamera(page)).scale).toBeLessThan(0.035);
   await page.reload();

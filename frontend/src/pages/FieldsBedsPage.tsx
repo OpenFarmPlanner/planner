@@ -245,10 +245,22 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   });
   const lastCamera = useRef(cameraState);
   useEffect(() => { lastCamera.current = cameraState; }, [cameraState]);
-  useEffect(() => () => {
-    if (effectiveViewMode !== 'graphical') return;
+  const rememberCamera = useCallback(() => {
     try { sessionStorage.setItem(cameraKey, JSON.stringify(lastCamera.current)); } catch { /* Storage may be disabled. */ }
-  }, [cameraKey, effectiveViewMode]);
+  }, [cameraKey]);
+  // The table reads the site's orientation on mount, before Graphic's unmount
+  // cleanup runs. Persist turns immediately, without writing on every pan.
+  useEffect(() => {
+    if (effectiveViewMode === 'graphical') rememberCamera();
+  }, [cameraState.rotations, effectiveViewMode, rememberCamera]);
+  useEffect(() => {
+    if (effectiveViewMode !== 'graphical') return;
+    window.addEventListener('pagehide', rememberCamera);
+    return () => {
+      window.removeEventListener('pagehide', rememberCamera);
+      rememberCamera();
+    };
+  }, [effectiveViewMode, rememberCamera]);
   const openGraphicalDetails = (type: HierarchyEntityType, id: number): void => {
     const state = beginGrowingAreaDetail(projectId, location.key, {
       view: 'graphic', cropDate, locationId: selectedLocation?.id,

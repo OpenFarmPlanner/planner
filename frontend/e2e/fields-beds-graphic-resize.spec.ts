@@ -387,13 +387,13 @@ test.describe('compact physical history', () => {
 test('keeps every measurement visible on narrow screens and in fullscreen', async ({ page, request }, testInfo) => {
   const { field } = await setup(page, request, 'graphic-resize-toolbar-phone');
   const profiles = [
-    { language: 'de', width: 320, height: 800, graphic: 'Grafik', site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
+    { language: 'de', width: 320, height: 800, site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
       length: 'Länge (m)', widthLabel: 'Breite (m)', area: 'Fläche: 200 m²', cancel: 'Abbrechen' },
-    { language: 'fr', width: 375, height: 800, graphic: 'Graphique', site: 'Site', mode: 'Modifier les surfaces', edit: 'Modifier les dimensions',
+    { language: 'fr', width: 375, height: 800, site: 'Site', mode: 'Modifier les surfaces', edit: 'Modifier les dimensions',
       length: 'Longueur (m)', widthLabel: 'Largeur (m)', area: 'Surface : 200 m²', cancel: 'Annuler' },
-    { language: 'es', width: 375, height: 800, graphic: 'Gráfico', site: 'Ubicación', mode: 'Editar superficies', edit: 'Editar medidas',
+    { language: 'es', width: 375, height: 800, site: 'Ubicación', mode: 'Editar superficies', edit: 'Editar medidas',
       length: 'Longitud (m)', widthLabel: 'Anchura (m)', area: 'Superficie: 200 m²', cancel: 'Cancelar' },
-    { language: 'de', width: 667, height: 320, graphic: 'Grafik', site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
+    { language: 'de', width: 667, height: 320, site: 'Standort', mode: 'Flächen bearbeiten', edit: 'Abmessungen bearbeiten',
       length: 'Länge (m)', widthLabel: 'Breite (m)', area: 'Fläche: 200 m²', cancel: 'Abbrechen' },
   ];
   for (const profile of profiles) {
@@ -401,7 +401,7 @@ test('keeps every measurement visible on narrow screens and in fullscreen', asyn
       await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: profile.language });
       await page.setViewportSize({ width: profile.width, height: profile.height });
       await page.goto('/app/fields-beds');
-      await page.getByRole('button', { name: profile.graphic, exact: true }).click();
+      await openPlanningDestination(page, 'graphic-planning');
       await page.getByRole('combobox', { name: new RegExp(`^${profile.site}(?: · .+)?$`) }).click();
       await page.getByRole('option', { name: LOCATION, exact: true }).click();
       await page.getByRole('button', { name: profile.mode, exact: true }).click();

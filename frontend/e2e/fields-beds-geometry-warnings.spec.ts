@@ -476,13 +476,8 @@ for (const input of ['mouse', 'touch'] as const) {
       await page.setViewportSize(input === 'touch' ? { width: 390, height: 844 } : { width: 1440, height: 900 });
       await loginWithDeterministicProject(page, request, `geometry-warnings-${input}`, { loginAsAdmin: true });
       const { bedId, fieldId, fullBedId, fullFieldId, path } = await seedGeometry(page);
-      const activate = async (name: string) => {
-        const button = page.getByRole('button', { name, exact: true });
-        if (input === 'touch') await button.tap();
-        else await button.click();
-      };
       await page.goto('/app/fields-beds');
-      await activate('Grafik');
+      await openPlanningDestination(page, 'graphic-planning');
       await activateCanvasTool(page, 'Ansicht um 90° nach links drehen', input);
       const review = page.getByRole('button', { name: /^\d+ Layout(problem|warnung)/ });
       if (input === 'touch') await review.tap();
