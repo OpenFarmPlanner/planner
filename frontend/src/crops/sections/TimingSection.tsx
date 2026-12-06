@@ -149,6 +149,7 @@ export function TimingSection({
           error={Boolean(errors.propagation_duration_days) || propagationTooLong}
           helperText={errors.propagation_duration_days || (propagationTooLong ? t('form.propagationDurationDaysTooLong') : undefined)}
           slotProps={{
+            inputLabel: { shrink: true },
             htmlInput: { min: 0, step: 1, inputMode: 'numeric' },
             input: {
               endAdornment: buildFieldEndAdornment(
@@ -173,6 +174,7 @@ export function TimingSection({
               error={Boolean(errors.growth_duration_days)}
               helperText={errors.growth_duration_days}
               slotProps={{
+                inputLabel: { shrink: true },
                 htmlInput: { min: 1, step: 1, inputMode: 'numeric' },
                 input: {
                   endAdornment: buildFieldEndAdornment(
@@ -192,6 +194,7 @@ export function TimingSection({
               error={Boolean(errors.harvest_duration_days)}
               helperText={errors.harvest_duration_days}
               slotProps={{
+                inputLabel: { shrink: true },
                 htmlInput: { min: 0, step: 1, inputMode: 'numeric' },
                 input: { endAdornment: harvestDurationPin?.endAdornment },
               }}

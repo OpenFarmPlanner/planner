@@ -390,6 +390,14 @@ test('keeps every variety form row on the shared three-column grid', async ({ pa
     await dialog.getByLabel('Saattiefe von (cm)').scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`crop-form-spacing-${viewport.width}.png`) });
   }
+  await page.setViewportSize({ width: 800, height: 375 });
+  const growth = dialog.getByLabel('Wachstumsdauer (Tage)', { exact: true });
+  const harvest = dialog.getByLabel('Erntedauer (Tage)', { exact: true });
+  await expect(growth).toHaveValue('');
+  await expect(harvest).toHaveValue('');
+  for (const input of [propagation, growth, harvest]) {
+    await expectFloatingLabel(input);
+  }
 });
 
 /**
