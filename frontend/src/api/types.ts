@@ -1936,6 +1936,17 @@ export type PlantCountMethod = 'individual' | 'rows' | 'area';
  * y and length along its length, metres as decimal strings when read.
  * Rows also carry their direction and the least margin to the edge.
  */
+/** Plan-local settings from an earlier explicit row plan of the exact project crop. */
+export interface PreviousRowSettings {
+  id: number;
+  planting_date: string | null;
+  row_count: number;
+  row_length_m: number | string;
+  row_spacing_m: number | string | null;
+  in_row_spacing_m: number | string | null;
+  direction: 'along_length' | 'across_width' | null;
+}
+
 export interface PlantLayout {
   angle_deg?: string | number;
   margin_width_m?: string | number;

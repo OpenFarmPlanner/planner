@@ -288,6 +288,7 @@ const RESIZE_ANCHORS = [
 ];
 
 export default function GraphicalFields({
+  projectId,
   showTitle = true,
   interactionMode: controlledInteractionMode,
   onInteractionModeChange,
@@ -478,7 +479,8 @@ export default function GraphicalFields({
     stopCropHandle.current = null;
     clearCropSnap();
   }, [editedCropLayoutId, clearCropSnap]);
-  const editingAreaCrop = cropLayout.edit?.plan.layout?.kind === 'area' && !cropLayout.edit.creation
+  const editingAreaCrop = cropLayout.edit?.plan.bed && cropLayout.edit.plan.layout && !cropLayout.edit.plan.layout.procedural
+    && cropLayout.edit.plan.layout.angle_deg === undefined && !cropLayout.edit.creation
     ? cropLayout.edit.plan.crop : null;
   const cropOptions = usePlacementCrops(activeDraft && !activeDraft.planId ? 'all' : activeDraft?.crop ?? editingAreaCrop);
   const layoutMoveKeys = useRef(new Set<string>());
@@ -5291,7 +5293,7 @@ export default function GraphicalFields({
                   );
           const editedCropParent = cropLayout.edit && cropLayoutParent(cropLayout.edit.plan);
           const cropLayoutEditor = cropLayout.edit?.locationId === locationId && !dimensionEdit && (
-                    <GraphicalCropLayoutToolbar ref={editorToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
+                    <GraphicalCropLayoutToolbar projectId={projectId} ref={editorToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
                       targetName={editedCropParent
                         ? areaObjects.get(graphicalObjectKey(editedCropParent.kind, editedCropParent.id))?.name : undefined}
                       plantsPerSqm={cropOptions.crops?.find(crop => crop.id === editingAreaCrop)?.plants_per_m2}
@@ -5299,8 +5301,8 @@ export default function GraphicalFields({
                       recovery={cropLayout.recovery ? { draft: cropLayout.recovery === 'draft',
                         onReload: () => { void cropLayout.reloadConflict(); } } : undefined}
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
-                      history={cropLayoutHasDraft ? { canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
-                        onUndo: cropLayout.undo, onRedo: cropLayout.redo } : undefined}
+                      history={{ canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
+                        onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
                       onSave={() => { void cropLayout.save(finishCropLayoutChange, false, finishCropPlanCreation); }}
                       confirmation={cropLayout.confirmation}
                       onConfirm={() => { void cropLayout.save(finishCropLayoutChange, true); }}

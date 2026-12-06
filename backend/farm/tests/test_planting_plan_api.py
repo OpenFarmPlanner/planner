@@ -2056,3 +2056,46 @@ def test_promote_fractional_bed_strip_then_preview_optional_rows():
     assert saved_rows.status_code == 200, saved_rows.content
     assert saved_rows.json()['individual_positions'] == []
     assert PlantingPlan.objects.filter(project=project).count() == 1
+
+    # Switching an ordinary saved rectangle back to an area uses the same
+    # checked allocation and history contract, retaining its exact footprint.
+    back = {'layout': strip, 'expected_updated_at': saved_rows.json()['updated_at']}
+    preview = client.post(f'{url}layout-placement/', back, format='json').json()
+    assert preview['before']['row_count'] > 0
+    assert preview['after'] == preview['before'] | {
+        'plants': created['plants_count'], 'row_count': None, 'row_metres': None,
+    }
+    assert client.get(url).json()['layout']['kind'] == 'rows'
+    restored_area = client.post(f'{url}layout-placement/', {
+        **back, 'confirmed_allocation': preview['after'],
+    }, format='json')
+    assert restored_area.status_code == 200, restored_area.content
+    assert restored_area.json()['layout'] == saved['layout']
+    assert client.post(f"{history}{restored_area.json()['undo_batch_id']}/revert/").status_code == 200
+    assert client.get(url).json()['layout'] == saved_rows.json()['layout']
+
+
+@pytest.mark.django_db
+def test_previous_row_settings_are_scoped_to_the_project_crop_and_omit_positions():
+    client, project, crop, bed = _inheritance_fixture('row-settings')
+    _, other_project, other_crop, other_bed = _inheritance_fixture('row-settings-foreign')
+    rows = dict(row_count=2, row_length_m=4, in_row_spacing_m='0.25', planting_date=date(2026, 3, 5))
+    earlier = PlantingPlan.objects.create(project=project, crop=crop, bed=bed, **rows)
+    later = PlantingPlan.objects.create(project=project, crop=crop, bed=bed, **rows,
+                                       layout={'kind': 'rows', 'direction': 'across_width', 'x_m': 5})
+    PlantingPlan.objects.create(project=other_project, crop=other_crop, bed=other_bed, **rows)
+    general_crop = Crop.objects.get(project=project, name=crop.name, variety='')
+    PlantingPlan.objects.create(project=project, crop=general_crop, bed=bed, **rows)
+    PlantingPlan.objects.create(project=project, crop=crop, bed=bed, individual_bed=True)
+    PlantingPlan.objects.create(project=project, crop=crop, bed=bed, **rows, layout={'kind': 'rows', 'procedural': True})
+    PlantingPlan.objects.create(project=project, crop=crop, bed=bed)
+    url = '/openfarmplanner/api/planting-plans/row-settings/'
+    response = client.get(url, {'crop': crop.id})
+    assert response.status_code == 200, response.content
+    results = response.json()['results']
+    assert [row['id'] for row in results] == [later.id, earlier.id]
+    assert results[0]['direction'] == 'across_width'
+    assert results[1]['direction'] is None
+    assert results[0].keys() == {'id', 'planting_date', 'row_count', 'row_length_m', 'row_spacing_m', 'in_row_spacing_m', 'direction'}
+    assert client.get(url, {'crop': other_crop.id}).json()['results'] == []
+    assert client.get(url, {'crop': 'invalid'}).status_code == 400

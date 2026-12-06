@@ -1,0 +1,25 @@
+id = "2291-optional-row-planning"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In Grafik und Anbauplandetails kannst du Reihen festlegen und passende Reiheneinstellungen einer früheren Pflanzung derselben Kultur übernehmen."
+
+[text.en]
+summary = "Specify rows in Graphic or planting plan details and reuse settings from a previous planting of the same crop."
+
+[text.fr]
+summary = "Définissez les rangs dans la vue graphique ou le détail du plan et reprenez les réglages d’une plantation précédente de la même culture."
+
+[text.es]
+summary = "Define las filas en la vista gráfica o en el detalle del plan y reutiliza los ajustes de una plantación anterior del mismo cultivo."
+
+[text.it]
+summary = "Imposta le file nella vista grafica o nei dettagli del piano e riutilizza le impostazioni di una semina precedente della stessa coltura."
+
+[text.pt]
+summary = "Define as linhas na vista gráfica ou nos detalhes do plano e reutiliza as definições de uma plantação anterior da mesma cultura."
+
+[text.nl]
+summary = "Stel rijen in via de grafische weergave of de teeltplandetails en neem passende instellingen van een eerdere aanplant van hetzelfde gewas over."

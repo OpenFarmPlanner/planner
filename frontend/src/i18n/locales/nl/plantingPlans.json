@@ -666,6 +666,8 @@
       "rowLength": "Ontbreekt: rijlengte"
     },
     "add": "Rijen instellen",
+    "positionDimensions": "Positie en afmetingen",
+    "reuse": "Rij-instellingen overnemen ({{source}})",
     "edit": "Rijen bewerken",
     "remove": "Rijen verwijderen",
     "fields": {

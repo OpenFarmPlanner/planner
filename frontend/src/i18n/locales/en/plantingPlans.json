@@ -665,7 +665,9 @@
       "inRowSpacing": "Missing: in-row spacing",
       "rowLength": "Missing: row length"
     },
-    "add": "Set rows",
+    "add": "Specify rows",
+    "positionDimensions": "Position and dimensions",
+    "reuse": "Reuse row settings ({{source}})",
     "edit": "Edit rows",
     "remove": "Remove rows",
     "fields": {

@@ -1,4 +1,4 @@
-import type { PlantingPlan } from '../api/types';
+import type { PlantingPlan, PreviousRowSettings } from '../api/types';
 import { fitRowCount, type RowDirection } from './plantLayouts';
 
 /**
@@ -51,3 +51,29 @@ export const explicitRowFields = (plan: PlantingPlan): ExplicitRowFields | null 
     in_row_spacing_m: plan.in_row_spacing_m ?? null,
   } : null
 );
+
+/** Select settings without changing the new plan's allocation or geometry. */
+export function compatibleRowSettings(source: PreviousRowSettings, target: {
+  length: number | null;
+  width: number | null;
+  area: number | null;
+  direction: RowDirection;
+  cropRowSpacing: number | null;
+  cropPlantSpacing: number | null;
+}) {
+  const count = source.row_count;
+  const length = toPositiveNumber(source.row_length_m);
+  const ownRowSpacing = toPositiveNumber(source.row_spacing_m);
+  const ownPlantSpacing = toPositiveNumber(source.in_row_spacing_m);
+  const pitch = ownRowSpacing ?? target.cropRowSpacing;
+  const spacing = ownPlantSpacing ?? target.cropPlantSpacing;
+  const direction = source.direction ?? target.direction;
+  const [along, across] = direction === 'along_length' ? [target.length, target.width] : [target.width, target.length];
+  if (!length || !pitch || !spacing || !Number.isInteger(count) || count < 1 || count > 32767
+      || plantsInRows(1, length, spacing) < 1
+      || (along !== null && length > along + 1e-8)
+      || (across !== null && count > fitRowCount(across, pitch))
+      || target.area === null || count * length * pitch > target.area + 1e-8) return null;
+  return { sourceId: source.id, date: source.planting_date, count, length, direction,
+    ownPlantSpacing, ownRowSpacing, spacing, pitch };
+}

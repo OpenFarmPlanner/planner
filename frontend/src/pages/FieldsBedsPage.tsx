@@ -739,7 +739,7 @@ function FieldsBedsWorkspace({ projectId }: { projectId: number | null }) {
           && selectedLocation && effectiveViewMode === 'graphical' ? (
           <>
             {graphicToolbar}
-            <GraphicalFields
+            <GraphicalFields projectId={projectId}
               selectedLocationId={locationSelection.id ?? selectedLocation?.id}
               onLocationRemovedWithHistory={keepRemovedGraphicLocation}
               cameraState={cameraState}

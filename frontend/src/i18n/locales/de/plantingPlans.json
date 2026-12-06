@@ -666,6 +666,8 @@
       "rowLength": "Fehlt: Reihenlänge"
     },
     "add": "Reihen festlegen",
+    "positionDimensions": "Position und Maße",
+    "reuse": "Reiheneinstellungen übernehmen ({{source}})",
     "edit": "Reihen bearbeiten",
     "remove": "Reihen entfernen",
     "fields": {

@@ -47,7 +47,7 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
   await tableRow.getByRole('button', { name: 'Aktionen', exact: true }).press('Enter');
   await page.getByRole('menuitem', { name: 'Anbauplan-Details', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Anbauplan-Details' });
-  await drawer.getByRole('button', { name: 'Reihen festlegen' }).click();
+  await drawer.getByRole('checkbox', { name: 'Reihen festlegen' }).click();
   const draft = drawer.getByRole('form', { name: 'Reihen festlegen' });
   await expect(draft.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('10');
   await expect(draft.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveValue('1');
@@ -63,7 +63,7 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
   await expect(page.getByText('Flächenschätzung', { exact: true })).toBeVisible();
   await expect(page.getByTestId('plan-plants-count')).toContainText('≈ 320');
 
-  await page.getByRole('button', { name: 'Reihen festlegen' }).click();
+  await page.getByRole('checkbox', { name: 'Reihen festlegen' }).click();
   const form = page.getByRole('form', { name: 'Reihen festlegen' });
   await expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('10');
   await expect(form.getByRole('textbox', { name: 'Abstand in der Reihe (cm)' })).toHaveValue('5');
@@ -77,7 +77,7 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
   await form.getByRole('button', { name: 'Speichern' }).click();
   expect((await saved).status()).toBe(200);
   await expect(form).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Reihen bearbeiten' })).toBeFocused();
+  await expect(page.getByRole('checkbox', { name: 'Reihen festlegen' })).toBeFocused();
 
   await page.reload();
   await expect(page.getByText('3 × 5 m')).toBeVisible();
@@ -100,7 +100,7 @@ test('sets 3 rows of 5 m in the plan details and keeps an area plan independent'
 
   // Back to the area estimate only after a preview of its result.
   await page.goto(`/app/planting-plans/${rows.id}`);
-  await page.getByRole('button', { name: 'Reihen entfernen' }).click();
+  await page.getByRole('checkbox', { name: 'Reihen festlegen' }).click();
   const dialog = page.getByRole('dialog', { name: 'Reihen entfernen?' });
   await expect(dialog).toContainText('≈ 320 statt 60');
   await dialog.getByRole('button', { name: 'Reihen entfernen' }).click();
@@ -118,7 +118,7 @@ test.describe('on a phone', () => {
     await loginWithDeterministicProject(page, request, 'plan-explicit-rows-phone', { loginAsAdmin: true });
     const { rows } = await seedPlans(page);
     await page.goto(`/app/planting-plans/${rows.id}`);
-    await page.getByRole('button', { name: 'Reihen festlegen' }).tap();
+    await page.getByRole('checkbox', { name: 'Reihen festlegen' }).tap();
     const form = page.getByRole('form', { name: 'Reihen festlegen' });
     await form.getByRole('button', { name: 'Reihenrichtung wechseln' }).tap();
     await expect(form.getByRole('textbox', { name: 'Reihenlänge (m)' })).toHaveValue('1,1');
@@ -141,4 +141,89 @@ test.describe('on a phone', () => {
       row_count: 3, in_row_spacing_m: null, row_spacing_m: null,
     });
   });
+});
+
+test('previews optional beetroot rows and reuses a fitting previous plan without moving the bed allocation', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'plan-beetroot-optional-rows', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Rübenhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Rübenfeld', location: location.id, length_m: 30, width_m: 8,
+  });
+  const bed = (name: string, width: number) => apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name, field: field.id, length_m: 25, width_m: width,
+  });
+  const first = await bed('Früheres Beet', 1.8);
+  const target = await bed('Schmales Beet', 0.75);
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Rote Rübe', cultivation_type: 'direct_sowing', growth_duration_days: 90,
+    distance_within_row_m: 0.08, row_spacing_m: 0.3,
+  });
+  const input = { season: season.id, crop: crop.id, cultivation_type: 'direct_sowing' };
+  const make = (props: object) => apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', { ...input, ...props });
+  await make({ bed: first.id, planting_date: `${year}-02-01`, area_usage_sqm: 5,
+    row_count: 1, row_length_m: 20, row_spacing_m: 0.25, in_row_spacing_m: 0.1 });
+  await make({ bed: first.id, planting_date: `${year}-05-15`, area_usage_sqm: 30,
+    row_count: 4, row_length_m: 25, row_spacing_m: 0.3 });
+  const rectangle = { kind: 'area', x_m: 0, y_m: 0, width_m: 0.75, length_m: 25 };
+  const plan = await make({ bed: target.id, planting_date: `${year}-07-01`, layout: rectangle });
+  const read = () => apiRequest<Plan & { layout: typeof rectangle }>(page, 'GET', `/planting-plans/${plan.id}/`);
+  const original = await read();
+  expect(original.plants_count).toBe(781);
+  await page.clock.setFixedTime(new Date(year, 6, 15, 12));
+  const graphicUrl = `/app/fields-beds?cropLayoutPlan=${plan.id}&locationId=${location.id}`;
+  const panel = page.getByTestId('graphical-crop-layout');
+  const checkbox = panel.getByRole('checkbox', { name: 'Reihen festlegen' });
+  const save = panel.getByRole('button', { name: 'Speichern' });
+  const undo = panel.getByRole('button', { name: 'Rückgängig' });
+  const redo = panel.getByRole('button', { name: 'Wiederholen' });
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(graphicUrl);
+    await expect(checkbox).not.toBeChecked();
+    await expect(panel.getByRole('status')).toContainText('≈ 781');
+    await expect(panel.getByLabel('Reihenrichtung')).toBeHidden();
+    await expect(redo).toBeVisible();
+    const before = await save.boundingBox();
+    await checkbox.check();
+    await expect(panel.getByTestId('crop-layout-rows')).toContainText(/2 Reihen.*624 Pflanzen/);
+    const after = await save.boundingBox();
+    expect(Math.abs(after!.y - before!.y)).toBeLessThan(3);
+    await page.screenshot({ path: info.outputPath(`specified-rows-${width}.png`), animations: 'disabled' });
+    await panel.getByRole('button', { name: /Reiheneinstellungen übernehmen/ }).click();
+    await expect(panel.getByTestId('crop-layout-rows')).toContainText(/1 Reihe.*250 Pflanzen/);
+    const spacing = panel.getByRole('textbox', { name: 'Abstand in der Reihe (m)' });
+    await spacing.fill('0,05');
+    await expect(panel.getByTestId('crop-layout-rows')).toContainText(/1 Reihe.*500 Pflanzen/);
+    await undo.click();
+    await expect(panel.getByTestId('crop-layout-rows')).toContainText('250 Pflanzen');
+    await undo.click();
+    await expect(panel.getByTestId('crop-layout-rows')).toContainText('624 Pflanzen');
+    await redo.click();
+    await expect(panel.getByTestId('crop-layout-rows')).toContainText('250 Pflanzen');
+    await checkbox.uncheck();
+    await expect(panel.getByRole('status')).toContainText('≈ 781');
+    await page.screenshot({ path: info.outputPath(`optional-rows-${width}.png`), animations: 'disabled' });
+  }
+  expect((await read()).layout).toEqual(original.layout);
+  await page.goto(`/app/planting-plans/${plan.id}`);
+  await checkbox.check();
+  await expect(panel.getByTestId('crop-layout-rows')).toContainText('624 Pflanzen');
+  await save.click();
+  const confirm = page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' });
+  await expect(confirm).toContainText('781 → 624');
+  await confirm.getByRole('button', { name: 'Speichern' }).click();
+  await expect.poll(async () => (await read()).plants_count).toBe(624);
+  await page.reload();
+  await expect(checkbox).toBeChecked();
+  await checkbox.uncheck();
+  await expect(panel.getByRole('status')).toContainText('≈ 781');
+  await save.click();
+  await expect(confirm).toContainText('624 → 781');
+  await confirm.getByRole('button', { name: 'Speichern' }).click();
+  await expect.poll(async () => (await read()).layout).toEqual(original.layout);
 });

@@ -16,11 +16,13 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
   disclosureRef?: RefObject<HTMLButtonElement | null>;
   individual?: boolean;
   initiallyExpanded: boolean;
+  stableActions?: boolean;
+  primaryControl?: (expand: () => void) => ReactNode;
   testId?: string;
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
 }>(function GraphicalPlantingEditor({
   title, label, count, target, summaryTestId, actions, children, footer, collapsedFeedback, disclosureRef, individual,
-  initiallyExpanded, testId, onKeyDown,
+  initiallyExpanded, stableActions, primaryControl, testId, onKeyDown,
 }, ref) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const fieldsId = useId();
@@ -39,9 +41,10 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
     })}>
     <Stack direction="row" sx={theme => ({
       alignItems: 'center', gap: 0.5, flexShrink: 0, flexWrap: 'wrap', minWidth: 0,
+      ...(stableActions && { display: { xs: 'contents', md: 'flex' }, flexDirection: 'column-reverse', alignItems: 'stretch' }),
       [theme.breakpoints.up('md')]: { pb: 0.5 },
     })}>
-      <Box data-testid={summaryTestId} sx={{ flex: '1 1 88px', minWidth: 0, order: 0 }}>
+      <Box data-testid={summaryTestId} sx={{ flex: stableActions ? '0 1 auto' : '1 1 88px', minWidth: 0, order: 0 }}>
         <Typography component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere', display: { xs: 'none', md: 'block' } }}>{title}</Typography>
         <Button ref={disclosureRef} type="button" aria-expanded={expanded} aria-controls={fieldsId}
           onClick={() => setExpanded(open => !open)}
@@ -56,8 +59,10 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
           sx={{ display: 'block', overflowWrap: 'anywhere' }}>{count}</Typography>}
       </Box>
       <Stack direction="row" useFlexGap sx={{ gap: 0.5, flexWrap: 'wrap', alignItems: 'center', ml: 'auto',
+        ...(stableActions && { order: { xs: 1, md: 0 }, flexShrink: 0 }),
         '& .MuiButton-root': { minHeight: 44, minWidth: { xs: 44, md: undefined }, px: { xs: 1, md: undefined } } }}>{actions}</Stack>
     </Stack>
+    {primaryControl && <Box sx={{ flexShrink: 0 }}>{primaryControl(() => setExpanded(true))}</Box>}
     {footer && <Box sx={{ flexShrink: 0, overflowWrap: 'anywhere', maxHeight: { xs: '25dvh', md: '30%' },
       overflowY: 'auto' }} data-testid="graphic-planting-status">{footer}</Box>}
     {!expanded && collapsedFeedback && <Typography role="status" variant="body2" color="error"

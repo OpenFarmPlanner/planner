@@ -58,6 +58,7 @@ export interface SnapResult {
 export type DimensionDraftStatus = 'clean' | 'dirty' | 'saving';
 
 export interface GraphicalFieldsProps {
+  projectId?: number | null;
   showTitle?: boolean;
   interactionMode?: InteractionMode;
   onInteractionModeChange?: (mode: InteractionMode) => void;

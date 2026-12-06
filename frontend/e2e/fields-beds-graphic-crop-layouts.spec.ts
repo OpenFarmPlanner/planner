@@ -523,6 +523,8 @@ test('places the exact existing area and numeric row plans from details and bed 
   await expect(editor).toBeVisible();
   await expect(offsetFields(editor)).toHaveCount(0);
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expect(editor.getByRole('textbox', { name: 'Länge (m)' })).toBeHidden();
+  await editor.getByRole('button', { name: 'Position und Maße' }).click();
   await expect(editor.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,25');
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${areaPlan.id}`)).length).toBe(1);
   await expect.poll(async () => {
@@ -535,6 +537,7 @@ test('places the exact existing area and numeric row plans from details and bed 
   expect((await getPlan(areaPlan.id)).layout).toBeNull();
   await page.goto(`/app/planting-plans/${areaPlan.id}`);
   await detailsLink.click();
+  await editor.getByRole('button', { name: 'Position und Maße' }).click();
   await editor.getByRole('textbox', { name: 'Y (m)' }).fill('0,1');
   await editor.getByRole('button', { name: 'Speichern' }).click();
   await expect(editor).toBeHidden();
@@ -579,6 +582,7 @@ test('places the exact existing area and numeric row plans from details and bed 
       return canvas.height > 400 && canvas.y + canvas.height <= (await editor.boundingBox())!.y + 1;
     }).toBe(true);
     await disclosure.press('Enter');
+    await editor.getByRole('button', { name: 'Position und Maße' }).click();
     await length.fill('0,8');
     await disclosure.press('Enter');
     await page.setViewportSize({ width: 800, height: 375 });
@@ -769,12 +773,7 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' }).click();
   const toolbar = page.getByTestId('graphical-crop-layout');
   await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('1.500 Pflanzen');
-  const spacingButton = toolbar.getByRole('button', { name: 'Pflanzabstände', exact: true });
-  await spacingButton.click();
-  const spacing = page.getByRole('dialog', { name: 'Pflanzabstände', exact: true });
-  await spacing.getByRole('textbox', { name: 'Abstand in der Reihe (m)' }).fill('0,08');
-  await page.keyboard.press('Escape');
-  await expect(spacing).toBeHidden();
+  await toolbar.getByRole('textbox', { name: 'Abstand in der Reihe (m)' }).fill('0,08');
   await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('750 Pflanzen');
   await expect.poll(async () => {
     const [first, second] = (await points())?.points ?? [];
@@ -786,11 +785,10 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
     const [first, second] = (await points())?.points ?? [];
     return first && second ? Math.abs(second.y - first.y) : 0;
   }).toBeCloseTo(2 * firstGap, 4);
+  await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
   await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('10');
   await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('360 Pflanzen');
-  await spacingButton.click();
-  await spacing.getByRole('textbox', { name: 'Randabstand (m, optional)' }).fill('0,5');
-  await page.keyboard.press('Escape');
+  await toolbar.getByRole('textbox', { name: 'Randabstand (m, optional)' }).fill('0,5');
   await expect.poll(points).toBeNull();
   await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(toolbar).toBeHidden();
@@ -1179,6 +1177,7 @@ test('reviews recorded work before correcting a layout from plan details', async
   const width = toolbar.getByRole('textbox', { name: 'Breite (m)' });
   const save = toolbar.getByRole('button', { name: 'Speichern', exact: true });
   const confirm = dialog.getByRole('button', { name: 'Änderung übernehmen' });
+  await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
   await expect(width).toHaveValue('0,75');
   await width.fill('1');
   await save.click();
@@ -1210,6 +1209,7 @@ test('reviews recorded work before correcting a layout from plan details', async
   await page.goto(`/app/planting-plans/${plan.id}`);
   await page.getByRole('link', { name: 'Pflanzmuster bearbeiten' }).click();
   await toolbar.getByRole('button', { name: 'Korrekturmöhre', exact: true }).click();
+  await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
   await width.fill('0,5');
   await toolbar.getByRole('button', { name: 'Korrekturmöhre', exact: true }).click();
   await save.click();
@@ -1296,19 +1296,18 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await activateCanvasTool(page, 'Alles einpassen');
   await clickRegion();
   await editLayout.click();
+  await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
   await expect(offsetFields(toolbar)).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-  await toolbar.getByRole('button', { name: 'Pflanzabstände', exact: true }).click();
-  const spacing = page.getByRole('dialog', { name: 'Pflanzabstände', exact: true });
-  const betweenRows = spacing.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  const betweenRows = toolbar.getByRole('textbox', { name: 'Reihenabstand (m)' });
   await expect(betweenRows).toHaveValue('0,25');
-  await expect(spacing.getByRole('textbox', { name: 'Abstand in der Reihe (m)' })).toHaveValue('0,04');
+  await expect(toolbar.getByRole('textbox', { name: 'Abstand in der Reihe (m)' })).toHaveValue('0,04');
   await betweenRows.fill('0');
   await expect(betweenRows).toHaveAttribute('aria-invalid', 'true');
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveCount(0);
   await betweenRows.fill('0,4');
-  await betweenRows.press('Escape');
+  await betweenRows.press('Tab');
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('3 Reihen à 3 m · 225 Pflanzen');
   await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
@@ -1364,6 +1363,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   expect(Number(saved.layout.y_m).toFixed(2)).toBe(saved.layout.y_m);
 
   await openEdit();
+  await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
   await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
   const path = `/planting-plans/${plan.id}/layout-placement/`;
   const isCommit = (response: import('@playwright/test').Response) => response.url().endsWith(path)
@@ -1520,7 +1520,9 @@ test('temporarily shows planting details for a layout opened from the bed menu',
     .getByRole('menuitem', { name: 'Anordnung von „Reihenmöhre“ bearbeiten' }).press('Enter');
   const toolbar = page.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
   const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
-  await expect(length).toBeFocused();
+  await expect(toolbar.getByRole('checkbox', { name: 'Reihen festlegen' })).toBeFocused();
+  await toolbar.getByRole('button', { name: 'Position und Maße' }).press('Enter');
+  await expect(length).toBeVisible();
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   const dateDialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
   await date.click();
