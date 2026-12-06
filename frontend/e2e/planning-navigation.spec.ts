@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { activateCanvasTool, apiRequest, loginWithDeterministicProject } from './utils';
+import { activateCanvasTool, apiRequest, loginWithDeterministicProject, resetE2EScenario } from './utils';
 import { openPlanningDestination } from './planning-navigation';
 
 test.use({ serviceWorkers: 'block' });
@@ -91,6 +91,49 @@ for (const width of [1440, 375]) {
     await activateCanvasTool(page, 'Vollbild schließen');
   });
 }
+
+test('remembers a separate Graphic location for each project', async ({ page, request }) => {
+  const scenario = 'graphic-project-locations';
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  await page.goto('/app/graphic-planning');
+  const switcher = page.getByRole('button', { name: 'Aktives Projekt wechseln', exact: true });
+  const firstName = await switcher.locator('.project-switcher-label').innerText();
+  const secondName = `Grafik Zweithof ${Date.now()}`;
+  const name = page.getByTestId('graphical-location-name');
+  const chooseProject = async (project: string) => {
+    await switcher.click();
+    await page.getByRole('menuitem', { name: project, exact: true }).click();
+    await expect(switcher).toContainText(project);
+  };
+  await apiRequest(page, 'POST', '/locations/', { name: 'Zusatzfläche West' });
+  await page.reload();
+  await page.getByRole('combobox', { name: /^Standort/ }).click();
+  await page.getByRole('option', { name: 'Zusatzfläche West' }).click();
+  await expect(name).toHaveText('Zusatzfläche West');
+
+  const second = await apiRequest<{ slug: string }>(page, 'POST', '/projects/', { name: secondName });
+  try {
+    // Creating a project makes it active and gives it an initial location.
+    await page.reload();
+    await expect(switcher).toContainText(secondName);
+    await expect(name).toHaveText(secondName);
+    await apiRequest(page, 'POST', '/locations/', { name: 'Zusatzfläche Ost' });
+    await page.reload();
+    await page.getByRole('combobox', { name: /^Standort/ }).click();
+    await page.getByRole('option', { name: 'Zusatzfläche Ost' }).click();
+    await expect(name).toHaveText('Zusatzfläche Ost');
+
+    await chooseProject(firstName);
+    await page.goto('/app/graphic-planning');
+    await expect(name).toHaveText('Zusatzfläche West');
+    await chooseProject(secondName);
+    await page.goto('/app/graphic-planning');
+    await expect(name).toHaveText('Zusatzfläche Ost');
+  } finally {
+    await resetE2EScenario(request, second.slug);
+  }
+});
 
 test('cycles through every navigation leaf in both directions and keeps the selected bed on return', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
