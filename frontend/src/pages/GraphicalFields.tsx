@@ -4911,6 +4911,9 @@ export default function GraphicalFields({
           const movingStem = draggedStem?.location === locationId ? draggedStem : null;
           const activePlantGuide = plantDistanceGuide?.location === locationId && (placingStems || movingStem)
             ? plantDistanceGuide.guide : null;
+          const parcelPlantingSurfaces = new Map(parcels.map(({ rect, layout: { usableArea } }) => [
+            rect.id, { ...usableArea, x: rect.x + usableArea.x, y: rect.y + usableArea.y },
+          ]));
           const annotations = (() => {
             if (!annotationOverlays) return [];
             const project = (rect: PlacementRect) => projectViewportRect(rect, viewport);
@@ -4951,6 +4954,8 @@ export default function GraphicalFields({
               // Bed names, crop rows and task indicators are drawn within their bed footprints.
               if (type === 'bed' && rect) obstacles.push({ rect: project(rect), owner: key });
               if (locationIsEditable || displayMode === 'tasks' || !rect) continue;
+              const surface = type === 'field' ? parcelPlantingSurfaces.get(id) : rect;
+              if (!surface) continue;
               for (const { plan, taskOnly } of cropLayoutsByParent.get(key) ?? []) {
                 if (!plan.layout) continue;
                 const size = parcelMeters(metrics);
@@ -4964,7 +4969,7 @@ export default function GraphicalFields({
                 const angle = current.angle_deg;
                 const bounds = rowFootprint(layoutRect(current), angle === undefined ? undefined : Number(angle)).bounds;
                 const orientation = type === 'bed' ? bedRotations.get(id) ?? rotation : rotation;
-                const world = projectRectInParent(bounds, size, rect, orientation);
+                const world = projectRectInParent(bounds, size, surface, orientation);
                 const footprint = project(world);
                 const layoutKey = `layout:${plan.id}`;
                 obstacles.push({ rect: footprint, owner: layoutKey });
@@ -5021,12 +5026,13 @@ export default function GraphicalFields({
             if (!plan.layout || !parent) return;
             const area = areaObjects.get(graphicalObjectKey(parent.kind, parent.id));
             const size = area && parcelMeters(area.metrics);
-            if (!area?.rect || !size) return;
+            const surface = parent.kind === 'field' ? parcelPlantingSurfaces.get(parent.id) : area?.rect;
+            if (!surface || !size) return;
             const orientation = parent.kind === 'bed' ? parcels.flatMap(parcel => parcel.layout.bedRects)
               .find(item => item.id === parent.id)?.placementRotation ?? rotation : rotation;
             const angle = plan.layout.angle_deg;
             return projectRectInParent(rowFootprint(layoutRect(plan.layout), angle === undefined ? undefined : Number(angle)).bounds,
-              size, area.rect, orientation);
+              size, surface, orientation);
           };
           const cropMenuKey = objects.menu?.cropLayoutIds?.length ? objects.menu.key : null;
           const cropMenuEntries = cropMenuKey === null ? [] : (cropLayoutsByParent.get(cropMenuKey) ?? [])
@@ -5633,6 +5639,7 @@ export default function GraphicalFields({
                       ) : null}
                       {drawnParcels.map(({ field, rect: currentFieldRect, layout }) => {
                         const fieldId = currentFieldRect.id;
+                        const plantingSurface = parcelPlantingSurfaces.get(fieldId);
                         const { usableArea: fieldUsableArea, storedUsableArea, pixelsPerMeter, bedRects } = layout;
                         const parcelReport = geometry.parcelReports.get(fieldId);
                         const bedSpacing = pixelsPerMeter
@@ -5681,9 +5688,8 @@ export default function GraphicalFields({
                               data-outside-location={fieldsOutsideBoundary.has(fieldId) || undefined}
                               data-graphical-object-key={graphicalObjectKey('field', fieldId)}
                             />
-                            {pixelsPerMeter && renderCropLayouts({ kind: 'field', id: fieldId }, field, fieldUsableArea, rotation, {
-                              ...fieldUsableArea, x: currentFieldRect.x + fieldUsableArea.x, y: currentFieldRect.y + fieldUsableArea.y,
-                            })}
+                            {pixelsPerMeter && plantingSurface &&
+                              renderCropLayouts({ kind: 'field', id: fieldId }, field, fieldUsableArea, rotation, plantingSurface)}
                             {raiseSelected(bedRects, isRaisedBed).filter(bedVm => visibility.showBeds
                               || matchesPlacementParent(stemDraft?.parent, { kind: 'bed', id: bedVm.id })
                               || plansByParent.has(graphicalObjectKey('bed', bedVm.id))

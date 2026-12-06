@@ -335,7 +335,7 @@ export function GraphicalCropLayouts({
   }, surface, size, inverse);
   // Successive layouts can overlap in a date range. Share the drawing
   // budget between their patterns so a dense season stays responsive.
-  const rowLayouts = timeRange ? entries.filter(entry => entry.plan.layout?.kind === 'rows').length : 1;
+  const rowLayouts = timeRange ? entries.filter(entry => !entry.taskOnly && entry.plan.layout?.kind === 'rows').length : 1;
   const pointLimit = Math.floor(MAX_VISIBLE_POINTS / Math.max(1, rowLayouts));
   const activeId = selected?.planId ?? highlightedPlanId;
   const movingItems = new Map(moveSelection?.items.map(item => [item.id, item]));
