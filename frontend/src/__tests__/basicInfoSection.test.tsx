@@ -36,6 +36,8 @@ vi.mock('../api/api', () => ({
 
 // When `t` returns the key, a rendered helper text can be told apart by the
 // key and its interpolation values.
+const ROTATION_INFO = 'form.fieldInfoAriaLabel:{"field":"form.rotationBreakYears"}';
+const HEADING_INFO = 'form.fieldInfoAriaLabel:{"field":"form.sectionCropRotation"}';
 const t = ((key: string, options?: Record<string, unknown>) => (
   options ? `${key}:${JSON.stringify(options)}` : key
 )) as never;
@@ -159,8 +161,8 @@ describe('BasicInfoSection', () => {
     expect(input).not.toHaveAttribute('aria-describedby');
 
     const expected = 'form.rotationBreakYearsTooltip form.rotationBreakYearsFamilyDefault:{"family":"Doldenblütler","count":3}';
-    const icon = screen.getByRole('img', { name: expected });
-    expect(icon).toHaveAttribute('tabindex', '0');
+    const icon = screen.getByRole('button', { name: ROTATION_INFO });
+    expect(icon).toHaveAccessibleDescription(expected);
     fireEvent.keyDown(document.body, { key: 'Tab' });
     act(() => icon.focus());
     expect(await screen.findByRole('tooltip')).toHaveTextContent(expected);
@@ -176,7 +178,7 @@ describe('BasicInfoSection', () => {
       />
     );
     await screen.findByDisplayValue('Süßgräser');
-    expect(screen.getByRole('img', { name: 'form.rotationBreakYearsTooltip' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ROTATION_INFO })).toHaveAccessibleDescription('form.rotationBreakYearsTooltip');
     expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).not.toHaveAttribute('placeholder');
 
     rerender(
@@ -187,7 +189,7 @@ describe('BasicInfoSection', () => {
         t={t}
       />
     );
-    expect(screen.getByRole('img', { name: 'form.rotationBreakYearsTooltip' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ROTATION_INFO })).toHaveAccessibleDescription('form.rotationBreakYearsTooltip');
   });
 
   it('shows no field info icon when the rotation fields are read-only', async () => {
@@ -201,9 +203,9 @@ describe('BasicInfoSection', () => {
       />
     );
     await screen.findByDisplayValue('Doldenblütler');
-    expect(screen.queryByRole('img', { name: /form\.rotationBreakYearsTooltip/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ROTATION_INFO })).not.toBeInTheDocument();
     // The heading's info icon still explains the read-only fields.
-    expect(screen.getByRole('img', { name: 'form.cropRotationInheritedTooltip' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: HEADING_INFO })).toHaveAccessibleDescription('form.cropRotationInheritedTooltip');
     expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).toHaveAttribute('placeholder', '3');
   });
 
@@ -248,7 +250,7 @@ describe('BasicInfoSection', () => {
     ) as HTMLElement;
     expect(label()).toHaveAttribute('data-shrink', 'false');
     // The info icon stays reachable inside the floating label.
-    const infoIcon = screen.getByRole('img', { name: 'form.rotationBreakYearsTooltip' });
+    const infoIcon = screen.getByRole('button', { name: ROTATION_INFO });
     expect(infoIcon).toHaveStyle({ pointerEvents: 'auto' });
     fireEvent.mouseOver(infoIcon);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('form.rotationBreakYearsTooltip');
@@ -273,9 +275,9 @@ describe('BasicInfoSection', () => {
 
     expect(screen.getByText('form.sectionCropRotation')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('form.cropFamilyPlaceholder')).toBeEnabled();
-    expect(screen.getByLabelText('form.rotationBreakYears')).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).toBeEnabled();
     expect(nutrientCombobox()).not.toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByLabelText('form.cropRotationInheritedTooltip')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: HEADING_INFO })).not.toBeInTheDocument();
   });
 
   it('renders the crop-rotation fields read-only with an info icon for a linked Sorte', async () => {
@@ -297,8 +299,8 @@ describe('BasicInfoSection', () => {
     expect(screen.getByLabelText('form.rotationBreakYears')).toBeDisabled();
     expect(nutrientCombobox()).toHaveAttribute('aria-disabled', 'true');
 
-    const infoIcon = screen.getByLabelText('form.cropRotationInheritedTooltip');
-    expect(infoIcon).toHaveAttribute('tabindex', '0');
+    // The help stays usable while the fields it explains are disabled.
+    expect(screen.getByRole('button', { name: HEADING_INFO })).toBeEnabled();
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -313,7 +315,7 @@ describe('BasicInfoSection', () => {
       />
     );
 
-    const infoIcon = screen.getByLabelText('form.cropRotationInheritedTooltip');
+    const infoIcon = screen.getByRole('button', { name: HEADING_INFO });
 
     fireEvent.mouseOver(infoIcon);
     expect(await screen.findByRole('tooltip'))

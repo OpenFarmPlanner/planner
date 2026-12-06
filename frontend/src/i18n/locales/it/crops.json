@@ -271,6 +271,7 @@
     "growthDurationDaysError": "La durata della coltura deve essere ≥ 0",
     "harvestDurationDays": "Durata della raccolta (giorni)",
     "harvestDurationDaysPlaceholder": "es. 28",
+    "harvestDurationDaysHelp": "Tempo dall'inizio alla fine della raccolta.",
     "harvestDurationDaysRequired": "La durata della raccolta è obbligatoria",
     "harvestDurationDaysError": "La durata della raccolta deve essere ≥ 0",
     "propagationDurationDays": "Durata in vivaio (giorni)",

@@ -274,6 +274,7 @@
     "growthDurationDaysError": "La durée de culture doit être ≥ 0",
     "harvestDurationDays": "Durée de récolte (jours)",
     "harvestDurationDaysPlaceholder": "p. ex. 28",
+    "harvestDurationDaysHelp": "Temps entre le début et la fin de la récolte.",
     "harvestDurationDaysRequired": "La durée de récolte est obligatoire",
     "harvestDurationDaysError": "La durée de récolte doit être ≥ 0",
     "propagationDurationDays": "Durée en pépinière (jours)",

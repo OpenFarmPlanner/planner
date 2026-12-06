@@ -271,6 +271,7 @@
     "growthDurationDaysError": "A duração da cultura tem de ser ≥ 0",
     "harvestDurationDays": "Duração da colheita (dias)",
     "harvestDurationDaysPlaceholder": "por exemplo 28",
+    "harvestDurationDaysHelp": "Tempo entre o início e o fim da colheita.",
     "harvestDurationDaysRequired": "A duração da colheita é obrigatória",
     "harvestDurationDaysError": "A duração da colheita tem de ser ≥ 0",
     "propagationDurationDays": "Duração em viveiro (dias)",
