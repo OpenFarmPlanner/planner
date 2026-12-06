@@ -192,7 +192,7 @@ async function pressUntil(
   throw new Error(`${key} did not reach the expected control within ${maxPresses} presses`);
 }
 
-async function createCrop(page: Page, name: string, variety?: string): Promise<void> {
+async function createCrop(page: Page, name: string, variety?: string): Promise<number> {
   const projectId = await page.evaluate(() => window.localStorage.getItem('activeProjectId'));
   const csrfToken = await page.evaluate(() =>
     document.cookie.split('; ').find((row) => row.startsWith('csrftoken='))?.split('=')[1] ?? '');
@@ -207,6 +207,7 @@ async function createCrop(page: Page, name: string, variety?: string): Promise<v
     },
   });
   expect(response.ok(), `POST /crops/ -> ${response.status()}: ${await response.text()}`).toBeTruthy();
+  return (await response.json() as { id: number }).id;
 }
 
 test.describe('keyboard traversal across layout regions', () => {
@@ -344,66 +345,81 @@ test.describe('keyboard traversal across layout regions', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Kulturen row actions use one keyboard menu on desktop and phone', async ({ page, request }, testInfo) => {
+  test('Kulturen selects and expands rows directly on desktop and phone', async ({ page, request }, testInfo) => {
     const errors = trackConsoleErrors(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await loginWithFreshProject(page, request, `crop-row-actions-${testInfo.workerIndex}`);
-    await createCrop(page, 'Menümangold');
-    await createCrop(page, 'Menümangold', 'Rubin');
-    await createCrop(page, 'Menürettich');
-    await page.goto('/app/crops');
+    const mangold = await createCrop(page, 'Tastaturmangold');
+    const rubin = await createCrop(page, 'Tastaturmangold', 'Rubin');
+    const rettich = await createCrop(page, 'Tastaturrettich');
+    await page.goto(`/app/crops?cropId=${rettich}`);
 
-    const actionsName = 'Weitere Aktionen — Menümangold';
-    const menu = page.getByRole('menu', { name: actionsName, exact: true });
     const list = page.getByRole('listbox', { name: 'Kulturen' });
-    const row = list.getByRole('option', { name: 'Menümangold', exact: true });
-    const trigger = list.getByRole('button', { name: actionsName, exact: true });
-    const pointerActions = row.locator('button');
-    await expect(pointerActions).toHaveCount(2);
-    expect(await pointerActions.evaluateAll(buttons => buttons.map(button => button.getAttribute('tabindex'))))
-      .toEqual(['-1', '-1']);
+    const row = list.getByRole('option', { name: 'Tastaturmangold', exact: true });
+    const status = row.getByTestId('crop-list-library-status');
+    await expect(list.getByRole('button', { name: /^Weitere Aktionen/ })).toHaveCount(0);
     await expect(list.getByRole('columnheader', { name: 'Aktionen', exact: true })).toHaveCount(0);
+    await expect(row.getByText('(1)', { exact: true })).toBeVisible();
+    const unusedRowWidth = (element: HTMLElement) => element.parentElement!.clientWidth - element.offsetWidth;
+    expect(await row.evaluate(unusedRowWidth)).toBeLessThanOrEqual(1);
 
     await row.focus();
-    await page.keyboard.press('Tab');
-    await expect(trigger).toBeFocused();
-    await expect.poll(() => readFocus(page)).toMatchObject({ visibleRing: true });
-
-    const expanded = await row.getAttribute('aria-expanded') === 'true';
-    const toggleLabel = expanded ? 'Kultur zuklappen' : 'Kultur aufklappen';
+    await page.keyboard.press('ArrowRight');
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+    await expect(list.getByRole('option', { name: /Rubin/ })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`cropId=${rettich}$`));
+    await page.keyboard.press('ArrowLeft');
+    await expect(row).toHaveAttribute('aria-expanded', 'false');
+    await row.getByRole('button', { name: 'Kultur aufklappen', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`cropId=${rettich}$`));
+    await row.focus();
     await page.keyboard.press('Enter');
-    await expect(menu.getByRole('menuitem')).toHaveText(['Kultur auswählen', toggleLabel, 'In Bibliothek teilen']);
-    await expect(menu.getByRole('menuitem', { name: 'Kultur auswählen', exact: true })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(menu.getByRole('menuitem', { name: toggleLabel, exact: true })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(menu.getByRole('menuitem', { name: 'In Bibliothek teilen', exact: true })).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(menu).toBeHidden();
-    await expect(trigger).toBeFocused();
-
-    await page.keyboard.press('Space');
-    await expect(menu.getByRole('menuitem', { name: 'Kultur auswählen', exact: true })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(menu.getByRole('menuitem', { name: toggleLabel, exact: true })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(row).toHaveAttribute('aria-expanded', String(!expanded));
-    await expect(trigger).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(`cropId=${mangold}$`));
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Tab');
+    await expect(status).toBeFocused();
     await expect.poll(() => readFocus(page)).toMatchObject({ inListbox: true, visibleRing: true });
+    await page.keyboard.press('Enter');
+    const publishCulture = page.getByRole('dialog', { name: 'Kultur veröffentlichen', exact: true });
+    await expect(publishCulture).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(publishCulture).toBeHidden();
+    await expect(status).toBeFocused();
     await page.keyboard.press('F6');
     await expectFocusIn(page, 'sidebar');
 
     await page.setViewportSize({ width: 375, height: 800 });
-    await page.getByRole('button', { name: 'Kultur auswählen', exact: true }).click();
+    const openPicker = page.getByRole('button', { name: 'Kultur auswählen', exact: true });
+    await openPicker.click();
     const picker = page.getByRole('dialog', { name: 'Kultur auswählen', exact: true });
-    const phoneTrigger = picker.getByRole('button', { name: actionsName, exact: true });
-    await phoneTrigger.click();
-    await expect(menu.getByRole('menuitem')).toHaveText(['Kultur auswählen', /Kultur (auf|zu)klappen/]);
+    const phoneGroup = picker.getByRole('option', { name: 'Tastaturmangold', exact: true });
+    await expect(picker.getByRole('button', { name: /^Weitere Aktionen/ })).toHaveCount(0);
+    expect(await phoneGroup.evaluate(unusedRowWidth)).toBeLessThanOrEqual(1);
+    await phoneGroup.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(phoneGroup).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('ArrowRight');
+    await expect(phoneGroup).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('ArrowDown');
+    const phoneVariety = picker.getByRole('option', { name: /Rubin/ });
+    await expect(phoneVariety).toBeFocused();
+    await expect(phoneVariety).toHaveAttribute('tabindex', '0');
+    await expect(page).toHaveURL(new RegExp(`cropId=${mangold}$`));
+    await page.keyboard.press('Space');
+    await expect(picker).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`cropId=${rubin}$`));
+    await expect(openPicker).toBeFocused();
+
+    const detailActions = page.getByTestId('crop-detail-header');
+    await expect(detailActions.getByRole('button', { name: 'Weitere Aktionen', exact: true })).toBeVisible();
+    const publish = detailActions.getByTestId('crop-detail-publish-action');
+    await publish.focus();
+    await page.keyboard.press('Enter');
+    const publishVariety = page.getByRole('dialog', { name: 'Sorte „Rubin“ veröffentlichen', exact: true });
+    await expect(publishVariety).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(menu).toBeHidden();
-    await expect(phoneTrigger).toBeFocused();
-    await expect(picker).toBeVisible();
+    await expect(publishVariety).toBeHidden();
+    await expect(publish).toBeFocused();
     expect(errors).toEqual([]);
   });
 });

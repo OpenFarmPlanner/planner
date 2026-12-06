@@ -109,11 +109,11 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     const toggle = page.getByRole('button', { name: de.library.batchImport.selectCultures, exact: true });
     await expect(list.getByRole('checkbox')).toHaveCount(0);
     const generalOption = list.getByRole('option', { name: general.name, exact: true });
-    await generalOption.press('Enter');
+    await generalOption.press('ArrowRight');
     await expect(list.getByRole('option', { name: /^Roma\b/ })).toBeVisible();
     await expect(list.locator('[title$="#993355"], [title$="#227744"]')).toHaveCount(0);
     await list.screenshot({ path: info.outputPath('culture-navigation-desktop.png'), animations: 'disabled' });
-    await generalOption.press('Enter');
+    await generalOption.press('ArrowLeft');
     await toggle.press('Enter');
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     const selectionList = page.getByRole('list', { name: de.title, exact: true });
@@ -148,7 +148,7 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     await page.keyboard.press('Space');
     await expect(generalCheckbox).toBeChecked();
     await expect(selectionCount(3)).toBeVisible();
-    await generalButton.press('Enter');
+    await generalButton.press('ArrowRight');
     await expect(romaCheckbox).toBeChecked();
     await expect(cherryCheckbox).toBeChecked();
     await expect(selectionList.locator('[title$="#993355"], [title$="#227744"]')).toHaveCount(0);
@@ -158,7 +158,7 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     await cherryCheckbox.check();
     await expect(generalCheckbox).toHaveAttribute('aria-checked', 'mixed');
     await expect(selectionCount(2)).toBeVisible();
-    await generalButton.press('Enter');
+    await generalButton.press('ArrowLeft');
     await expect(romaCheckbox).toHaveCount(0);
     await expect(generalCheckbox).toHaveAttribute('aria-checked', 'mixed');
     await page.screenshot({ path: info.outputPath('collapsed-parent-with-varieties-selected.png'), animations: 'disabled' });
