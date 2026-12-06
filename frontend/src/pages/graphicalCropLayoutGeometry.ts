@@ -1,5 +1,5 @@
 import type { PlantingPlan } from '../api/types';
-import type { LayoutRect, RowDirection } from '../planting-plans/plantLayouts';
+import { plantLayoutPieces, translatePlantLayout, type LayoutRect, type RowDirection } from '../planting-plans/plantLayouts';
 import type { MoveSelection, MoveSelectionItem } from './useGraphicalMoveSelection';
 
 export interface CropLayoutDraft {
@@ -10,6 +10,8 @@ export interface CropLayoutDraft {
   angleDeg?: number;
   spacing?: PlantingPlan['layout_spacing'];
   marginM?: number | null;
+  /** The selected layout of a plan drawn as several (#2299); `rect` is its rectangle. */
+  activePart?: number;
 }
 
 /** The same draft coordinates feed the footprint and the topmost selection marker. */
@@ -21,7 +23,16 @@ export function displayedCropLayout(layout: NonNullable<PlantingPlan['layout']>,
     margin_m: draft.marginM ?? null,
     x_m: draft.rect.x, y_m: draft.rect.y, width_m: draft.rect.width, length_m: draft.rect.height,
   } : layout);
-  return moving && delta && (delta.dx || delta.dy) ? {
-    ...edited, x_m: moving.x + delta.dx, y_m: moving.y + delta.dy,
-  } : edited;
+  return moving && delta && (delta.dx || delta.dy)
+    ? translatePlantLayout(edited, moving.x + delta.dx, moving.y + delta.dy) : edited;
+}
+
+/** The layout a selection marker outlines: the selected piece of an edited plan drawn as several. */
+export function markedCropLayout(layout: NonNullable<PlantingPlan['layout']>, draft?: CropLayoutDraft,
+  moving?: MoveSelectionItem, delta?: Pick<MoveSelection<'layout'>, 'dx' | 'dy'> | null,
+): NonNullable<PlantingPlan['layout']> {
+  const displayed = displayedCropLayout(layout, draft, moving, delta);
+  if (!draft) return displayed;
+  const pieces = plantLayoutPieces(displayed);
+  return pieces[Math.min(draft?.activePart ?? 0, pieces.length - 1)];
 }

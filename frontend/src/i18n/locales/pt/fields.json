@@ -270,7 +270,8 @@
         "destination": "Coloque todo o esquema de plantação dentro de um único canteiro com medidas conhecidas.",
         "outside": "Mantenha as disposições selecionadas dentro do respetivo canteiro.",
         "changed": "As disposições ou o canteiro foram alterados. Verifique as posições atuais e tente novamente.",
-        "overlap": "Outra cultura ocupa parte do destino durante o mesmo período."
+        "overlap": "Outra cultura ocupa parte do destino durante o mesmo período.",
+        "multiPart": "Um plano composto por várias disposições permanece na sua área de cultivo. Planeie a outra área de cultivo separadamente."
       },
       "label": "Canteiros selecionados",
       "title_one": "{{count}} canteiro selecionado",
@@ -391,7 +392,24 @@
       "saved": "Disposição de «{{name}}» guardada.",
       "removed": "Posicionamento de «{{name}}» removido. A área e as linhas mantêm-se.",
       "saveError": "Não foi possível guardar a disposição.",
-      "outside": "A disposição tem de ficar dentro do canteiro."
+      "outside": "A disposição tem de ficar dentro do canteiro.",
+      "parts": {
+        "list": "Disposições ({{count}})",
+        "rowName": "Linha {{position}}",
+        "areaName": "Zona {{position}}",
+        "rowItem": "{{name}} · {{length}} m",
+        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "remove": "Remover {{name}}",
+        "drawRow": "Desenhar outra linha",
+        "drawArea": "Desenhar outra zona",
+        "shared": "Os espaçamentos e as opções aplicam-se a todas as disposições deste plano.",
+        "total_one": "{{rows}} linha · {{plants}} plantas",
+        "total_many": "{{rows}} linhas · {{plants}} plantas",
+        "total_other": "{{rows}} linhas · {{plants}} plantas",
+        "overlap": "As disposições de um mesmo plano não se podem sobrepor.",
+        "resized": "Redimensione cada disposição separadamente.",
+        "problem": "{{name}}: {{problem}}"
+      }
     },
     "optionalPlanning": {
       "title": "O planeamento gráfico é opcional.",

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { AxiosError, AxiosHeaders } from 'axios';
 import type { PlantingPlan } from '../api/types';
-import { cropLayoutFromEdit, cropLayoutRows, useCropLayoutEdit } from '../pages/useCropLayoutEdit';
+import {
+  cropLayoutFromEdit, cropLayoutPartSummaries, cropLayoutRows, useCropLayoutEdit, type CropLayoutCreation,
+} from '../pages/useCropLayoutEdit';
 
 const { previewMock, getMock } = vi.hoisted(() => ({ previewMock: vi.fn(), getMock: vi.fn() }));
 vi.mock('../api/api', () => ({ plantingPlanAPI: { previewCropLayoutPlacement: previewMock, get: getMock } }));
@@ -131,5 +133,71 @@ describe('crop-layout draft history', () => {
     await act(async () => { await result.current.reloadConflict(); });
     expect(result.current.recovery).toBeNull();
     expect(result.current.edit?.values.xM).toBe(0.2);
+  });
+
+  describe('layouts drawn in one session (#2299)', () => {
+    const row = (x: number, length: number) => ({
+      kind: 'rows' as const, procedural: true, angle_deg: 0, direction: 'along_length' as const,
+      x_m: x, y_m: 0, width_m: 0.25, length_m: length,
+    });
+    const creation = {
+      input: { crop: 3, planting_date: '2026-05-01', cultivation_type: 'direct_sowing', notes: '', bed: 2, placement_mode: 'area' },
+      layout: row(0.5, 2), name: 'Rote Bete', bed: { widthM: 3, lengthM: 5 },
+      spacing: { in_row_m: 0.25, row_m: 0.25 }, recommendedSpacing: { in_row_m: 0.25, row_m: 0.25 },
+    } as unknown as CropLayoutCreation;
+
+    it('keeps each drawn row editable and saves them as one plan with exact totals', () => {
+      const { result } = renderHook(() => useCropLayoutEdit());
+      act(() => { result.current.startCreation(creation, 1); });
+      act(() => { result.current.addPart(row(1, 3)); });
+      act(() => { result.current.addPart(row(1.5, 1)); });
+      expect(result.current.edit?.activePart).toBe(2);
+      expect(cropLayoutPartSummaries(result.current.edit!)).toMatchObject({ rowCount: 3, plantCount: 24 });
+      expect(cropLayoutFromEdit(result.current.edit!)).toMatchObject({
+        kind: 'rows', procedural: true, x_m: 0.5, y_m: 0, width_m: 1.25, length_m: 3,
+        parts: [{ x_m: 0.5, length_m: 2 }, { x_m: 1, length_m: 3 }, { x_m: 1.5, length_m: 1 }],
+      });
+      expect(cropLayoutFromEdit(result.current.edit!)?.parts?.[0]).not.toHaveProperty('procedural');
+
+      act(() => { result.current.selectPart(1); });
+      act(() => { result.current.change({ ...result.current.edit!.values, lengthM: 2.5 }); });
+      act(() => { result.current.endTyping(); });
+      expect(cropLayoutPartSummaries(result.current.edit!).plantCount).toBe(22);
+      act(() => { result.current.removePart(2); });
+      expect(cropLayoutFromEdit(result.current.edit!)?.parts).toHaveLength(2);
+      expect(result.current.edit?.history?.past).toHaveLength(4);
+      act(() => { result.current.undo(); });
+      expect(cropLayoutFromEdit(result.current.edit!)?.parts).toHaveLength(3);
+      expect(result.current.edit?.values.lengthM).toBe(2.5);
+      // Escape never discards drawn layouts; Cancel does.
+      act(() => { result.current.escape(); });
+      expect(cropLayoutFromEdit(result.current.edit!)?.parts).toHaveLength(3);
+      expect(result.current.problem).toBeNull();
+
+      act(() => { result.current.addPart(row(0.6, 1)); });
+      expect(result.current.problem).toBe('fields:graphical.cropLayout.parts.overlap');
+      act(() => { result.current.undo(); });
+      expect(result.current.problem).toBeNull();
+      act(() => { result.current.close(); });
+      expect(result.current.edit).toBeNull();
+    });
+
+    it('opens a saved plan with separately selectable layouts and resets them on Escape', () => {
+      const { result } = renderHook(() => useCropLayoutEdit());
+      const saved = { ...plan, bed: 2, layout_spacing: { in_row_m: 0.25, row_m: 0.25 }, layout: {
+        kind: 'rows' as const, procedural: true, direction: 'along_length' as const, x_m: 0.5, y_m: 0, width_m: 1, length_m: 3,
+        plant_limit: 20, parts: [row(0.5, 2), row(1.25, 3)].map(part => ({ ...part, procedural: undefined })),
+      } };
+      act(() => { result.current.start(saved, { widthM: 3, lengthM: 5 }, 1, false, false, undefined, undefined, false, 1); });
+      expect(result.current.edit).toMatchObject({ activePart: 1, values: { xM: 1.25, lengthM: 3 } });
+      expect(cropLayoutPartSummaries(result.current.edit!)).toMatchObject({ rowCount: 2, plantCount: 20 });
+      act(() => { result.current.change({ ...result.current.edit!.values, xM: 2 }); });
+      expect(cropLayoutFromEdit(result.current.edit!)).toMatchObject({ x_m: 0.5, width_m: 1.75 });
+      act(() => { result.current.escape(); });
+      expect(result.current.edit).toMatchObject({ activePart: 1, values: { xM: 1.25 } });
+      expect(result.current.canUndo).toBe(false);
+      act(() => { result.current.escape(); });
+      expect(result.current.edit).toBeNull();
+    });
   });
 });

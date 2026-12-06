@@ -69,7 +69,7 @@ import type { CommandSpec } from '../commands/types';
 import { isAnyContextMenuOpen } from '../components/contextMenu/contextMenuOpenState';
 import { useTranslation } from "../i18n";
 import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayouts";
-import { displayedCropLayout } from './graphicalCropLayoutGeometry';
+import { displayedCropLayout, markedCropLayout } from './graphicalCropLayoutGeometry';
 import { GraphicalSelectionLayer, type GraphicalSelectionTarget } from './GraphicalSelectionLayer';
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
@@ -81,7 +81,8 @@ import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import {
-  layoutExceedsBed, layoutIntersectsRect, layoutRect, layoutRowPattern, preferredRowDirection, rowFootprint, type LayoutRect,
+  layoutExceedsBed, layoutIntersectsRect, layoutRect, layoutRowPattern, plantLayoutPieces, preferredRowDirection, rowFootprint,
+  type LayoutRect,
 } from '../planting-plans/plantLayouts';
 import {
   cropLayoutSnapFits, cropLayoutSnapFrame, snapCropLayout, type CropLayoutSnapGesture, type SnapLayout,
@@ -100,7 +101,8 @@ import AddIcon from "@mui/icons-material/Add";
 import ControlPointDuplicateIcon from "@mui/icons-material/ControlPointDuplicate";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import {
-  cropLayoutChanged, cropLayoutFromEdit, cropLayoutRect, cropLayoutSpacing, invalidCropLayoutOptions, useCropLayoutEdit,
+  activeCropLayout, cropLayoutChanged, cropLayoutFromEdit, cropLayoutRect, cropLayoutSiblings, cropLayoutSpacing, invalidCropLayoutOptions,
+  isMultiPartCropLayout, useCropLayoutEdit,
 } from "./useCropLayoutEdit";
 import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
 import { automaticBedLayouts } from '../planting-plans/automaticBedLayouts';
@@ -143,6 +145,7 @@ import { IndividualMoveDialog } from "./IndividualMoveDialog";
 import { IndividualPlantRemovalDialog } from "./IndividualPlantRemovalDialog";
 import { GraphicalSelectionBar } from "./GraphicalSelectionBar";
 import { GraphicalFreePlantPlacement } from "./GraphicalFreePlantPlacement";
+import { toolNoticeMessage } from './toolNoticeMessage';
 import { GraphicalAreaAnnotations } from './GraphicalAreaAnnotations';
 import { useGraphicalAnnotationOverlays } from './useGraphicalAnnotationOverlays';
 import { layoutAreaAnnotations, type AreaAnnotationObstacle, type AreaAnnotationSubject } from './graphicalAnnotationLayout';
@@ -286,6 +289,9 @@ const NUDGE_DIRECTIONS = new Map<string, readonly [number, number]>([
 const RESIZE_ANCHORS = [
   'top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right',
 ];
+
+/** Snapping ids of the edited plan's other layouts, clear of every saved plan id (#2299). */
+const NEW_PART_NEIGHBOR_ID = -1000;
 
 export default function GraphicalFields({
   projectId,
@@ -1234,8 +1240,9 @@ export default function GraphicalFields({
       .flatMap(plan => {
         if (!plan.layout || plan.id === undefined || skip.has(plan.id)) return [];
         const peer = individualPlacementPeriod(plan.planting_date ?? '', undefined, plan);
-        return period && peer && !intersectsPlantingPeriod(period, peer)
-          ? [] : [{ id: plan.id, layout: plan.layout, spacing: plan.layout_spacing, reference: shown.has(plan.id) }];
+        // Each layout of a plan drawn as several is a neighbour of its own (#2299).
+        return period && peer && !intersectsPlantingPeriod(period, peer) ? [] : plantLayoutPieces(plan.layout).map(layout => (
+          { id: plan.id!, layout, spacing: plan.layout_spacing, reference: shown.has(plan.id!) }));
       });
     const stems = plantSnapPlans.flatMap(entry => {
       if (!matchesPlacementParent(entry.parent, parent) || period && !intersectsPlantingPeriod(period, entry.period)) return [];
@@ -1455,7 +1462,8 @@ export default function GraphicalFields({
       const code = extractApiErrorCode(failure);
       const conflict = readGraphicConflict(failure);
       const reason = code === 'crop_layout_move_outside' ? 'outside'
-        : code === 'crop_layout_move_overlap' ? 'overlap' : code === 'crop_layout_move_changed' ? 'changed' : 'saveError';
+        : code === 'crop_layout_move_overlap' ? 'overlap' : code === 'crop_layout_move_changed' ? 'changed'
+          : code === 'crop_layout_move_multi_part' ? 'multiPart' : 'saveError';
       setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, 'move') }
         : { locationId, message: t(`fields:graphical.moveSelection.layouts.${reason}`) });
       individualPlants.refresh();
@@ -2111,6 +2119,7 @@ export default function GraphicalFields({
       selectionModel.show(selection);
       const code = extractApiErrorCode(failure);
       const reason = code === 'crop_layout_move_changed' ? 'changed' : code === 'crop_layout_move_overlap' ? 'overlap'
+        : code === 'crop_layout_move_multi_part' ? 'multiPart'
         : code === 'crop_layout_move_outside' ? (single && selection.parentType === 'bed' ? 'destination' : 'outside') : undefined;
       const conflict = readGraphicConflict(failure);
       setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, 'move') }
@@ -3241,6 +3250,14 @@ export default function GraphicalFields({
       event.stopPropagation();
     }
   });
+  // Saving or cancelling a drawn plan also ends the tool session it was drawn in (#2299).
+  const drawingCropPlan = useRef(false);
+  const cropPlanDrawn = Boolean(cropLayout.edit?.creation);
+  useEffect(() => {
+    if (cropPlanDrawn || !drawingCropPlan.current) return;
+    drawingCropPlan.current = false;
+    individualPlants.update({ open: false, draft: null, placing: null, error: null, toolNotice: null });
+  }, [cropPlanDrawn, individualPlants]);
   const cropLayoutHasDraft = Boolean(cropLayout.edit && (cropLayout.edit.creation || cropLayout.edit.placingExisting
     || cropLayoutChanged(cropLayout.edit) || cropLayout.canRedo));
   // One stable Undo/Redo pair for the workspace in both modes (#1993). An open draft keeps its own
@@ -3254,7 +3271,8 @@ export default function GraphicalFields({
   };
   // Starting an edit or creation reveals its fields in a collapsed sidebar; afterwards the sidebar
   // returns to the grower's explicit choice (#1993). Selections never expand it.
-  const sidebarEditorKey = activeDraft && individualPlants.editor.open ? `plants:${activeDraft.requestId}`
+  const sidebarEditorKey = cropLayout.edit?.creation ? `layout:${cropLayout.edit.plan.id ?? 'new'}`
+    : activeDraft && individualPlants.editor.open ? `plants:${activeDraft.requestId}`
     : cropLayout.edit ? `layout:${cropLayout.edit.plan.id ?? 'new'}`
       : areaDraft ? `area:${areaDraft.kind}:${areaDraft.parentId}`
         : dimensionEdit ? `dimensions:${dimensionEdit.kind}:${dimensionEdit.id}` : null;
@@ -3967,15 +3985,19 @@ export default function GraphicalFields({
     const keys = [...plantObjects.values()].filter(plant => visibleStems.has(plant.key)
       && (!rect || insideBox(rect, { x: plant.rect.x + plant.rect.width / 2, y: plant.rect.y + plant.rect.height / 2 })))
       .map(plant => plant.key);
-    const layouts = isLayoutMoveBlocked() ? [] : stage.find((node: Konva.Node) =>
-      typeof node.getAttr('data-crop-layout-plan') === 'number').flatMap(node => {
-      const id = node.getAttr('data-crop-layout-plan');
-      if (typeof id !== 'number' || !node.isVisible() || !node.isListening()) return [];
-      if (rect) {
+    // A plan drawn as several layouts (#2299) has one node per layout and is boxed only as a whole.
+    const layoutNodes = new Map<number, Konva.Node[]>();
+    if (!isLayoutMoveBlocked()) for (const node of stage.find((item: Konva.Node) =>
+      typeof item.getAttr('data-crop-layout-plan') === 'number')) {
+      const id = node.getAttr('data-crop-layout-plan') as number;
+      if (node.isVisible() && node.isListening()) layoutNodes.set(id, [...layoutNodes.get(id) ?? [], node]);
+    }
+    const layouts = [...layoutNodes].flatMap(([id, nodes]) => {
+      if (rect && !nodes.every(node => {
         const bounds = node.getClientRect({ relativeTo: stage, skipStroke: true });
-        if (!insideBox(rect, bounds) || !insideBox(rect, { x: bounds.x + bounds.width, y: bounds.y + bounds.height })) return [];
-      }
-      const key = String(node.getAttr('data-graphical-object-key'));
+        return insideBox(rect, bounds) && insideBox(rect, { x: bounds.x + bounds.width, y: bounds.y + bounds.height });
+      })) return [];
+      const key = String(nodes[0].getAttr('data-graphical-object-key'));
       const entry = layoutMoveEntry(key, id);
       const target = layoutMoveTarget(key);
       return entry && target ? [{ target, item: entry.item }] : [];
@@ -4862,7 +4884,8 @@ export default function GraphicalFields({
           };
           const startRegularLayout = (layout: PlantLayout) => {
             if (!plantingTools || !stemDraft) return;
-            if (stemDraft.stems.length) {
+            const continuing = Boolean(cropLayout.edit?.creation);
+            if (stemDraft.stems.length && !continuing) {
               toolProblem({ problem: 'saveSingles', maxAdditional: 0, freeSlots: 0n }, 0);
               return;
             }
@@ -4886,10 +4909,17 @@ export default function GraphicalFields({
               toolProblem({ problem: 'layoutChildArea', maxAdditional: 0, freeSlots: 0n }, 0);
               return;
             }
+            setPlantingAnchor(null);
+            // The tool stays on: each further row or area joins the same new plan (#2299).
+            if (continuing) {
+              individualPlants.update({ error: null, toolNotice: null });
+              cropLayout.addPart(layout);
+              return;
+            }
             const creation = plantingTools.layoutCreation(layout, draftCrop ? formatCropDisplayName(draftCrop) : '');
             if (!creation) return;
-            setPlantingAnchor(null);
-            individualPlants.update({ open: false, draft: null, placing: null, error: null, toolNotice: null });
+            individualPlants.update({ error: null, toolNotice: null });
+            drawingCropPlan.current = true;
             objects.select(graphicalObjectKey(parent.kind, parent.id));
             cropLayout.startCreation({
               ...creation, plantsPerSqm: plantsPerSqmOf(draftCrop), excluded: localGeometry.excluded, period: draftPeriod,
@@ -4971,6 +5001,7 @@ export default function GraphicalFields({
           };
           const overlayKey = objects.menu?.key ?? objects.selection;
           const selectionTargets: GraphicalSelectionTarget[] = [];
+          const placementHoles: Point[][] = [];
           const areaMarkers = new Map<string, { testId: string; invalid?: boolean }>();
           if (overlayKey) areaMarkers.set(overlayKey, { testId: 'graphical-object-highlight' });
           for (const key of selectedAreaKeys) {
@@ -5003,6 +5034,7 @@ export default function GraphicalFields({
             angleDeg: cropLayout.edit.values.angleDeg,
             spacing: invalidCropLayoutOptions(cropLayout.edit.values) ? null : cropLayoutSpacing(cropLayout.edit.values),
             marginM: cropLayout.edit.values.marginM,
+            activePart: cropLayout.edit.activePart,
           };
           // Every outlined area is drawn above its unselected peers, with its parcel above other parcels (#2127).
           const raisedAreaKeys = new Set([overlayKey, ...selectedAreaKeys,
@@ -5230,14 +5262,28 @@ export default function GraphicalFields({
               if (!plan.layout || (plan.id !== activeId && !moving.has(plan.id))
                 || (displayMode === 'tasks' && !plantTaskSummaries.get(plan.id)?.outstanding)) continue;
               const draft = cropLayoutDraft?.planId === plan.id ? cropLayoutDraft : undefined;
-              const layout = displayedCropLayout(plan.layout, draft, moving.get(plan.id), selectedMove);
+              const layout = markedCropLayout(plan.layout, draft, moving.get(plan.id), selectedMove);
               const rect = layoutRect(layout);
               const angle = layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);
               const footprint = rowFootprint(rect, angle);
+              const toWorld = (point: Point) => projectRectInParent({ ...point, width: 0, height: 0 }, size, worldRect, placementRotation);
               const outline = angle === undefined ? undefined : footprint.corners.flatMap(point => {
-                const world = projectRectInParent({ ...point, width: 0, height: 0 }, size, worldRect, placementRotation);
+                const world = toWorld(point);
                 return [world.x, world.y];
               });
+              // The drawing tool stays on over a new plan's layouts; presses on them reach their handles (#2299).
+              if (draft && cropLayout.edit?.creation) {
+                const worldPerMetre = projectRectInParent({ x: 0, y: 0, width: 1, height: 1 }, size, worldRect, placementRotation).width;
+                const pad = (coarsePointer ? 22 : 12) / viewport.scale / Math.max(1e-9, worldPerMetre);
+                plantLayoutPieces(displayedCropLayout(plan.layout, draft)).forEach((piece, index) => {
+                  const own = layoutRect(piece);
+                  const margin = index === (draft.activePart ?? 0) ? pad : 0;
+                  const corners = rowFootprint({ x: own.x - margin, y: own.y - margin,
+                    width: own.width + 2 * margin, height: own.height + 2 * margin },
+                  piece.angle_deg === undefined ? undefined : Number(piece.angle_deg)).corners;
+                  placementHoles.push(corners.map(toWorld));
+                });
+              }
               selectionTargets.push({
                 key: `layout:${plan.id}`, kind: 'layout', testId: `graphical-layout-selection-${plan.id}`,
                 rect: projectRectInParent(footprint.bounds, size, worldRect, placementRotation), outline,
@@ -5256,7 +5302,7 @@ export default function GraphicalFields({
               const apply = (rect: LayoutRect) => cropLayout.changeByGesture({
                 xM: rect.x, yM: rect.y, widthM: rect.width, lengthM: rect.height,
               });
-              const layout = cropLayoutFromEdit(edit);
+              const layout = activeCropLayout(edit);
               if (!layout || !pathSpacing.snap_to_path_spacing) {
                 apply(raw);
                 return raw;
@@ -5271,6 +5317,9 @@ export default function GraphicalFields({
               }
               const spacing = cropLayoutSpacing(edit.values);
               const subject: SnapLayout = { id: edit.plan.id, layout, spacing };
+              // The plan's other layouts align and keep clear like any neighbour (#2299).
+              scene.neighbors.push(...cropLayoutSiblings(edit).map((sibling, index) => (
+                { id: NEW_PART_NEIGHBOR_ID - index, layout: sibling, spacing, reference: true })));
               const suggested = motion.kind !== 'move' && edit.values.suggestDirection;
               const direction = suggested ? preferredRowDirection(raw.height, raw.width) : layout.direction;
               const accepts = (rect: LayoutRect) => {
@@ -5291,6 +5340,7 @@ export default function GraphicalFields({
                 ? (entry, selected) => cropMoveEvents(parentKey, entry, selected) : undefined}
               coarse={coarsePointer}
               onDraft={cropLayout.saving || moveSaving ? undefined : previewHandles}
+              onSelectPart={cropLayout.saving || moveSaving ? undefined : cropLayout.selectPart}
               onGesture={(phase, kind, cancelled, stop) => {
                 clearCropSnap();
                 if (phase === 'start') {
@@ -5433,6 +5483,9 @@ export default function GraphicalFields({
                     </GraphicalContextToolbar>
                   );
           const editedCropParent = cropLayout.edit && cropLayoutParent(cropLayout.edit.plan);
+          // A new plan keeps drawing with the tool of its first layout, so all of them share its spacing (#2299).
+          const drawingTool = cropLayout.edit?.creation && showIndividualPanel
+            ? cropLayout.edit.creation.layout.angle_deg !== undefined ? 'row' as const : 'area' as const : null;
           const cropLayoutEditor = cropLayout.edit?.locationId === locationId && !dimensionEdit && (
                     <GraphicalCropLayoutToolbar projectId={projectId} ref={editorToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
                       targetName={editedCropParent
@@ -5448,7 +5501,14 @@ export default function GraphicalFields({
                       confirmation={cropLayout.confirmation}
                       onConfirm={() => { void cropLayout.save(finishCropLayoutChange, true); }}
                       onDismissConfirmation={cropLayout.dismissConfirmation}
-                      onCancel={cropLayout.close} onEscape={cropLayout.escape} />
+                      onCancel={cropLayout.close} onEscape={cropLayout.escape}
+                      parts={cropLayout.edit.creation || isMultiPartCropLayout(cropLayout.edit)
+                        ? { onSelect: cropLayout.selectPart, onRemove: cropLayout.removePart } : undefined}
+                      drawing={drawingTool && plantingTools ? {
+                        tool: drawingTool, active: placingTool === drawingTool,
+                        onToggle: () => individualPlants.update({ placing: placingTool === drawingTool ? null : drawingTool }),
+                        notice: individualPlants.editor.toolNotice && toolNoticeMessage(t, individualPlants.editor.toolNotice),
+                      } : undefined} />
                   );
           // The sidebar shows the selected area's own actions beside its measurements (#1993).
           const dimensionKey = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
@@ -5524,7 +5584,8 @@ export default function GraphicalFields({
                         ? () => requestAreaRemoval([...selectedAreaKeys]) : undefined} />
                   )}
           </>;
-          const individualPanel = showIndividualPanel && (
+          // A new plan drawn with Row or Area keeps the tool's draft for further layouts behind its inspector (#2299).
+          const individualPanel = showIndividualPanel && !cropLayout.edit?.creation && (
                   <GraphicalIndividualPlantsPanel sheetRef={individualSheetRef} key={stemDraft?.requestId} location={location} fields={parcels.map(({ field }) => field)} beds={beds}
                     season={individualSeason} controller={individualPlants} cropOptions={cropOptions}
                     lesson={plantPlacementHint} historyPending={moveSaving}
@@ -5879,7 +5940,7 @@ export default function GraphicalFields({
                       {placingStems && <GraphicalFreePlantPlacement viewport={viewport} size={{ width: stageWidth, height: drawingHeight }}
                         surface={localPlacement?.surface} point={cursorPoint} preview={placementPreview}
                         tool={placingTool ?? 'add'} canStart={!placingTool || placingTool === 'add' || !plantingTools?.inputProblem(placingTool)}
-                        anchor={anchor} onAnchor={setAnchor}
+                        anchor={anchor} onAnchor={setAnchor} holes={placementHoles}
                         onSegment={(start, end) => { if (!activePinches.current.has(locationId)) finishSegment(start, end); }}
                         onPreview={previewPlacement} onPlace={(point, bypass) => {
                           if (!activePinches.current.has(locationId)) addStemAt(point, bypass);

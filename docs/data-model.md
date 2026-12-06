@@ -504,6 +504,25 @@ erDiagram
   `angle_deg` gives one row with a fixed-width strip. The angle runs from the
   parent's length axis toward its width axis, and `x_m` and `y_m` are the
   top-left coordinates of the strip's bounding box.
+  Rows or areas drawn one after another in the same Graphic session (#2299)
+  form one plan whose procedural `rows` layout carries 2–50 `parts`. Each part
+  is an ordinary rows layout with its own rectangle, `direction`, `angle_deg`
+  and optional `plant_limit`; spacing, margins and plant diameter are the
+  plan's. The parts must not overlap each other (`layout_parts_overlap`). The
+  layout's own rectangle is their bounding box, rounded outwards to whole
+  centimetres across and nanometres along; the server recomputes it, moves all
+  parts when only its position differs (a whole-plan move) and rejects a
+  changed size (`layout_parts_resized`). The plan stores `row_count` = all
+  rows, `row_length_m` = the longest part's rows and the summed plant count as
+  the layout's `plant_limit`, so `plants_in_rows()` keeps the exact count and
+  row metres; `area_usage_sqm` is the sum of the parts' footprints. Occupancy,
+  capacity and placement checks use each part's own footprint. A whole-plan
+  move stays in its growing area; a transfer to another one returns
+  `409 crop_layout_move_multi_part`. Conversion to individual plants
+  generates each part's positions. In the draft the drawing tool stays on, a
+  press on a drawn part selects it or reaches its handles, Escape leaves the
+  tool and never discards drawn parts (Cancel does), and one Save creates the
+  plan atomically.
   Rejections answer `{code, detail}` with a `layout_*` code.
   New or moved footprints and changed occupancy periods use the existing bed
   succession calendar. Exclusive rectangles may touch or share a footprint in

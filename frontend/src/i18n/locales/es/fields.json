@@ -270,7 +270,8 @@
         "destination": "Coloca la disposición de plantación completa dentro de un solo bancal medido.",
         "outside": "Mantén las disposiciones seleccionadas dentro de su bancal.",
         "changed": "Las disposiciones o el bancal cambiaron. Revisa las posiciones actuales e inténtalo de nuevo.",
-        "overlap": "Otro cultivo ocupa parte del destino durante el mismo periodo."
+        "overlap": "Otro cultivo ocupa parte del destino durante el mismo periodo.",
+        "multiPart": "Un plan formado por varias disposiciones permanece en su superficie de cultivo. Planifica la otra superficie de cultivo por separado."
       },
       "label": "Bancales seleccionados",
       "title_one": "{{count}} bancal seleccionado",
@@ -391,7 +392,24 @@
       "saved": "Disposición de «{{name}}» guardada.",
       "removed": "Ubicación de «{{name}}» quitada. La superficie y las hileras se mantienen.",
       "saveError": "No se pudo guardar la disposición.",
-      "outside": "La disposición debe quedar dentro del bancal."
+      "outside": "La disposición debe quedar dentro del bancal.",
+      "parts": {
+        "list": "Disposiciones ({{count}})",
+        "rowName": "Fila {{position}}",
+        "areaName": "Zona {{position}}",
+        "rowItem": "{{name}} · {{length}} m",
+        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "remove": "Quitar {{name}}",
+        "drawRow": "Dibujar otra fila",
+        "drawArea": "Dibujar otra zona",
+        "shared": "Las distancias y las opciones se aplican a todas las disposiciones de este plan.",
+        "total_one": "{{rows}} fila · {{plants}} plantas",
+        "total_many": "{{rows}} filas · {{plants}} plantas",
+        "total_other": "{{rows}} filas · {{plants}} plantas",
+        "overlap": "Las disposiciones de un mismo plan no deben solaparse.",
+        "resized": "Cambia el tamaño de cada disposición por separado.",
+        "problem": "{{name}}: {{problem}}"
+      }
     },
     "optionalPlanning": {
       "title": "La planificación gráfica es opcional.",

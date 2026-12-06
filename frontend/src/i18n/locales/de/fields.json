@@ -256,7 +256,8 @@
         "destination": "Lege das ganze Pflanzmuster in einem eindeutig bestimmbaren, vermessenen Beet ab.",
         "outside": "Die Auswahl muss im Beet bleiben.",
         "changed": "Die Pflanzmuster oder ihr Beet wurden geändert. Prüfe die aktuellen Positionen und versuche es erneut.",
-        "overlap": "Am Ziel steht zur selben Zeit eine andere Kultur."
+        "overlap": "Am Ziel steht zur selben Zeit eine andere Kultur.",
+        "multiPart": "Ein Plan aus mehreren Pflanzmustern bleibt in seiner Anbaufläche. Plane die andere Anbaufläche separat."
       },
       "label": "Ausgewählte Beete",
       "title_one": "{{count}} Beet ausgewählt",
@@ -374,7 +375,23 @@
       "saved": "Anordnung von „{{name}}“ gespeichert.",
       "removed": "Platzierung von „{{name}}“ entfernt. Fläche und Reihen bleiben.",
       "saveError": "Die Anordnung konnte nicht gespeichert werden.",
-      "outside": "Die Anordnung muss im Beet liegen."
+      "outside": "Die Anordnung muss im Beet liegen.",
+      "parts": {
+        "list": "Pflanzmuster ({{count}})",
+        "rowName": "Reihe {{position}}",
+        "areaName": "Bereich {{position}}",
+        "rowItem": "{{name}} · {{length}} m",
+        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "remove": "{{name}} entfernen",
+        "drawRow": "Weitere Reihe zeichnen",
+        "drawArea": "Weiteren Bereich zeichnen",
+        "shared": "Abstände und Optionen gelten für alle Pflanzmuster dieses Plans.",
+        "total_one": "{{rows}} Reihe · {{plants}} Pflanzen",
+        "total_other": "{{rows}} Reihen · {{plants}} Pflanzen",
+        "overlap": "Die Pflanzmuster eines Plans dürfen sich nicht überschneiden.",
+        "resized": "Ändere die Größe jedes Pflanzmusters einzeln.",
+        "problem": "{{name}}: {{problem}}"
+      }
     },
     "optionalPlanning": {
       "title": "Die grafische Planung ist optional.",
