@@ -234,3 +234,18 @@ export function useGraphicalObjectInteraction(
 }
 
 export type GraphicalObjectInteraction = ReturnType<typeof useGraphicalObjectInteraction>;
+
+/**
+ * What the canvas outlines for the open context menu, or else the selection. A crop layout keeps its
+ * parent area's key only as context: the layout is the target, and the parent is not shown as selected (#2305).
+ */
+export function graphicalOverlayTarget({ menu, selection, selectedCropLayoutIds }:
+Pick<GraphicalObjectInteraction, 'menu' | 'selection' | 'selectedCropLayoutIds'>): {
+  key: string | null;
+  areaKey: string | null;
+  cropLayoutIds: readonly number[];
+} {
+  const key = menu?.key ?? selection;
+  const cropLayoutIds = (menu ? menu.cropLayoutIds : selectedCropLayoutIds) ?? [];
+  return { key, areaKey: cropLayoutIds.length ? null : key, cropLayoutIds };
+}

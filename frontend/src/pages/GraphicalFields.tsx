@@ -115,7 +115,7 @@ import { CropLayoutConversionDialog } from '../planting-plans/CropLayoutConversi
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
 } from "./GraphicalObjectOverlays";
-import { GRAPHICAL_DRAG_DISTANCE, graphicalObjectAt, graphicalObjectKey, isAdditiveClick, useGraphicalObjectInteraction } from "./useGraphicalObjectInteraction";
+import { GRAPHICAL_DRAG_DISTANCE, graphicalObjectAt, graphicalObjectKey, graphicalOverlayTarget, isAdditiveClick, useGraphicalObjectInteraction } from "./useGraphicalObjectInteraction";
 import { useContextMenuHint, useFirstUseHint } from "../components/data-grid/useContextMenuHint";
 import { useAfterCommit } from '../hooks/useAfterCommit';
 import { useTouchOnly } from '../hooks/useTouchOnly';
@@ -5051,11 +5051,12 @@ export default function GraphicalFields({
             if (object.type === 'plant') onOpenIndividualPlan?.(object.id);
             else onOpenDetails?.(object.type, object.id);
           };
-          const overlayKey = objects.menu?.key ?? objects.selection;
+          const overlay = graphicalOverlayTarget(objects);
+          const overlayKey = overlay.key;
           const selectionTargets: GraphicalSelectionTarget[] = [];
           const placementHoles: Point[][] = [];
           const areaMarkers = new Map<string, { testId: string; invalid?: boolean }>();
-          if (overlayKey) areaMarkers.set(overlayKey, { testId: 'graphical-object-highlight' });
+          if (overlay.areaKey) areaMarkers.set(overlay.areaKey, { testId: 'graphical-object-highlight' });
           for (const key of selectedAreaKeys) {
             areaMarkers.set(key, { testId: 'graphical-area-selection-highlight' });
           }
@@ -5088,7 +5089,8 @@ export default function GraphicalFields({
             marginM: cropLayout.edit.values.marginM,
             activePart: cropLayout.edit.activePart,
           };
-          // Every outlined area is drawn above its unselected peers, with its parcel above other parcels (#2127).
+          // Every outlined area, and the area of a selected layout, is drawn above its unselected peers,
+          // with its parcel above other parcels (#2127).
           const raisedAreaKeys = new Set([overlayKey, ...selectedAreaKeys,
             ...(moveSelection.selection?.locationId === locationId ? selectedPhysicalAreaKeys : []),
             dimensionEdit?.locationId === locationId ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null,
@@ -5310,8 +5312,11 @@ export default function GraphicalFields({
             const selectedMove = layoutSelectionForParent(parent);
             const moving = new Map(selectedMove?.items.map(item => [item.id, item]));
             const activeId = cropLayoutDraft?.planId ?? selectedCropLayout?.plan.id;
+            // A context menu on one layout outlines that layout, not its parent area (#2305).
+            const menuLayoutId = objects.menu?.key === parentKey && overlay.cropLayoutIds.length === 1
+              ? overlay.cropLayoutIds[0] : undefined;
             for (const { plan } of entries) {
-              if (!plan.layout || (plan.id !== activeId && !moving.has(plan.id))
+              if (!plan.layout || (plan.id !== activeId && plan.id !== menuLayoutId && !moving.has(plan.id))
                 || (displayMode === 'tasks' && !plantTaskSummaries.get(plan.id)?.outstanding)) continue;
               const draft = cropLayoutDraft?.planId === plan.id ? cropLayoutDraft : undefined;
               const layout = markedCropLayout(plan.layout, draft, moving.get(plan.id), selectedMove);

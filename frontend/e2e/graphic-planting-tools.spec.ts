@@ -3,8 +3,8 @@ import type Konva from 'konva';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { PlantingPlan } from '../src/api/types';
 import {
-  activateCanvasTool, apiRequest, individualPlantsPanel, loginWithDeterministicProject, openAddIndividualPlants,
-  placementTool,
+  activateCanvasTool, apiRequest, graphicSelectionKeys, individualPlantsPanel, loginWithDeterministicProject,
+  openAddIndividualPlants, placementTool, toggleGraphicEdit,
 } from './utils';
 
 // The direct Single, Row and Area tools of the Graphic planting editor (#2117).
@@ -956,4 +956,117 @@ test('keeps the desktop camera of the planting editor when the window resizes', 
   await page.setViewportSize({ width: 1280, height: 860 });
   await expect.poll(async () => (await page.locator('.konvajs-content').boundingBox())!.width).toBeLessThan(canvas.width);
   expect(await camera(page)).toEqual(before);
+});
+
+test('outlines only the selected placement, never its bed, parcel or location (#2305)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { location, meadow, garden, bed, season, lettuce, currant } = await setUp(page, request, 'planting-tools-exact-selection');
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 },
+    field_layouts: [{ field: meadow.id, x: 0, y: 0 }, { field: garden.id, x: 252, y: 0 }],
+    bed_layouts: [{ bed: bed.id, x: 0, y: 0 }],
+  });
+  const graphic_scene = {
+    location: location.id, origin_x: 0, origin_y: 0, footprints: [
+      { kind: 'field', id: meadow.id, x: 0, y: 0, width: 12, height: 10 },
+      { kind: 'field', id: garden.id, x: 14, y: 0, width: 6, height: 8 },
+      { kind: 'bed', id: bed.id, x: 14, y: 0, width: 1.2, height: 6 },
+    ],
+  };
+  const plan = (placement: Record<string, unknown>) => apiRequest<PlantingPlan>(page, 'POST', '/planting-plans/', {
+    crop: lettuce.id, planting_date: '2026-05-15', cultivation_type: 'pre_cultivation', ...placement,
+  }, season.id);
+  const stemPlan = await plan({ crop: currant.id, bed: bed.id, placement_mode: 'individual_bed', individual_positions: [{ x_m: 0.6, y_m: 3 }] });
+  const stemId = stemPlan.individual_positions![0].id!;
+  const inBed = await plan({ bed: bed.id, layout: { kind: 'area', x_m: 0.2, y_m: 0.5, width_m: 0.8, length_m: 1.5 } });
+  const onParcel = await plan({ parcel: meadow.id, placement_mode: 'area', graphic_scene,
+    layout: { kind: 'area', x_m: 3, y_m: 2, width_m: 2, length_m: 3 } });
+  const onLocation = await plan({ site: location.id, placement_mode: 'area', graphic_scene,
+    layout: { kind: 'area', x_m: 3, y_m: 16, width_m: 3, length_m: 3 } });
+  await page.reload();
+  const writes: string[] = [];
+  page.on('request', item => {
+    if (item.method() !== 'GET' && /\/api\/(planting-plans|beds|fields|locations|history)\//.test(item.url())) writes.push(item.url());
+  });
+  const region = (id: number) => `crop-layout-region-${id}`;
+  const target = (key: string) => page.locator(`[data-graphical-object-target="${key}"]`);
+  const preview = page.getByTestId('graphical-object-preview');
+  const groupOutline = () => page.evaluate(() => Boolean((window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+    .find(item => item.container()?.isConnected)!.findOne((node: Konva.Node) => node.getAttr('data-testid') === 'graphical-selection-group-outline')));
+  const outlinesOnly = async (keys: string[], unpressed: string[]) => {
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual([...keys].sort());
+    for (const key of unpressed) await expect(target(key)).toHaveAttribute('aria-pressed', 'false');
+  };
+  const parents = [`bed:${bed.id}`, `field:${garden.id}`, `field:${meadow.id}`, `location:${location.id}`];
+
+  // A single placement outlines only itself; its bed, parcel or location stays named as context.
+  for (const [placed, parent] of [[onParcel, 'Obstwiese'], [onLocation, 'E2E Project planting-tools-exact-selection'],
+    [inBed, 'Salatbeet']] as const) {
+    const point = at(await screenRect(page, region(placed.id)), 0.5, 0.5);
+    await page.mouse.click(point.x, point.y);
+    await expect(preview).toContainText('Kopfsalat');
+    await expect(preview).toContainText(`Pflanzmuster · ${parent}`);
+    await outlinesOnly([`layout:${placed.id}`], parents);
+  }
+  // A saved plant in the bed outlines only its stem.
+  const stemPoint = at(await screenRect(page, `individual-stem-${stemId}`), 0.5, 0.5);
+  await page.mouse.click(stemPoint.x, stemPoint.y);
+  await expect(preview).toContainText('Johannisbeere');
+  await outlinesOnly([`stem:${stemId}`], parents);
+  const inBedPoint = at(await screenRect(page, region(inBed.id)), 0.5, 0.5);
+  await page.mouse.click(inBedPoint.x, inBedPoint.y);
+  await outlinesOnly([`layout:${inBed.id}`], parents);
+
+  // Zooming keeps the exact selection (#2300).
+  await page.mouse.move(inBedPoint.x, inBedPoint.y);
+  for (let step = 0; step < 4; step++) await page.mouse.wheel(0, -120);
+  await outlinesOnly([`layout:${inBed.id}`], parents);
+  await page.screenshot({ path: info.outputPath('exact-layout-selection.png'), animations: 'disabled' });
+  await activateCanvasTool(page, 'Alles einpassen');
+  await outlinesOnly([`layout:${inBed.id}`], parents);
+
+  // The context menu of a placement outlines the placement too.
+  await page.keyboard.press('Escape');
+  await outlinesOnly([], parents);
+  const menuPoint = at(await screenRect(page, region(inBed.id)), 0.5, 0.5);
+  await page.mouse.click(menuPoint.x, menuPoint.y, { button: 'right' });
+  await expect(page.getByRole('menu')).toBeVisible();
+  await outlinesOnly([`layout:${inBed.id}`], parents);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  // Selecting the bed itself outlines the bed, and only the bed.
+  const bedRect = await screenRect(page, `bed-rect-${bed.id}`);
+  const occupied = [await screenRect(page, region(inBed.id)), await screenRect(page, `individual-stem-${stemId}`)];
+  const clear = (point: { x: number; y: number }) => occupied.every(rect => point.x < rect.x - 16
+    || point.x > rect.x + rect.width + 16 || point.y < rect.y - 16 || point.y > rect.y + rect.height + 16);
+  const bedPoint = [0.95, 0.9, 0.05, 0.1, 0.7, 0.3].flatMap(f => [at(bedRect, 0.5, f), at(bedRect, f, 0.5)]).find(clear)!;
+  await page.mouse.click(bedPoint.x, bedPoint.y);
+  await expect(preview).toContainText('Salatbeet');
+  await outlinesOnly([`bed:${bed.id}`], parents.filter(key => key !== `bed:${bed.id}`));
+  await expect(target(`bed:${bed.id}`)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+
+  // Several placements across parents: each is outlined with a group outline, no parent is.
+  for (const placed of [inBed, onParcel]) {
+    const point = at(await screenRect(page, region(placed.id)), 0.5, 0.5);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up('Shift');
+  }
+  await expect(page.getByRole('region', { name: 'Ausgewählte Pflanzmuster' })).toContainText('2 Pflanzmuster ausgewählt');
+  await outlinesOnly([`layout:${inBed.id}`, `layout:${onParcel.id}`], parents);
+  expect(await groupOutline()).toBe(true);
+  await page.keyboard.press('Escape');
+  await outlinesOnly([], parents);
+  expect(writes).toEqual([]);
+
+  // Edit areas: a nested bed outlines only itself, not its parcel; the parcel only itself.
+  await toggleGraphicEdit(page, true);
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
+  await outlinesOnly([`bed:${bed.id}`], [`field:${garden.id}`, `location:${location.id}`]);
+  await page.keyboard.press('Escape');
+  await page.locator(`[data-graphical-object-target="field:${garden.id}"]`).press('Enter');
+  await outlinesOnly([`field:${garden.id}`], [`bed:${bed.id}`, `location:${location.id}`]);
+  expect(writes).toEqual([]);
 });

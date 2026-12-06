@@ -507,7 +507,12 @@ fill, labels, crop layouts and plants (`raiseSelected` in
 the parcels. Selected peers keep their saved relative order, and clearing the
 selection restores the normal order. Konva hit testing follows the drawing
 order, so clicks and drags target what is visible. This is display-only: it
-changes no saved order or geometry, writes nothing and adds no history entry. Shift keeps its snapping-bypass
+changes no saved order or geometry, writes nothing and adds no history entry.
+Only explicitly selected objects get a selection outline and `aria-pressed`
+(`graphicalOverlayTarget`, #2305). A selected crop layout or its context menu
+keeps its bed, parcel or location as context: that area still rises with it and
+names it in the inspector, but is neither outlined nor pressed. Selecting the
+area itself outlines the area. Shift keeps its snapping-bypass
 meaning while placing or dragging, where no selection is possible.
 Ctrl/⌘+A, with the focus on the canvas, selects the growing areas of one kind at
 the active location: the kind of the current selection, else of the selected

@@ -1,7 +1,7 @@
 import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionKeys, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
 } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: crop views draw the
@@ -85,7 +85,7 @@ async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof logi
     return shape && { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
   }));
   const toolbar = page.getByRole('region', { name: 'Ausgewählte Pflanzmuster' });
-  return { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar, field, season };
+  return { plans, otherPlan, region, readPlans, offset, getGeometry, toolbar, field, season, bed };
 }
 
 const layoutMovePath = /\/planting-plans\/layout-move\/$/;
@@ -2320,15 +2320,21 @@ test.describe('selection and the camera on a phone', () => {
 
   test('keeps a tapped layout through pinch and one-finger pan until another object is tapped (#2300)', async ({
     browserName, page, request,
-  }) => {
+  }, info) => {
     test.skip(browserName !== 'chromium', 'The pinch uses Chromium CDP.');
-    const { plans, region, field } = await openPlacedLayoutGroup(page, request, 'graphic-selection-camera-touch');
+    const { plans, region, field, bed } = await openPlacedLayoutGroup(page, request, 'graphic-selection-camera-touch');
     const layout = plans[1].id;
     const point = await canvasInteractionPoint(page, region(layout));
     await page.touchscreen.tap(point.x, point.y);
     const preview = page.getByTestId('graphical-object-preview');
     await expect(preview).toContainText('Mustermöhre');
     await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
+    // Only the tapped layout is outlined; its bed and parcel stay unselected (#2305).
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${layout}`]);
+    for (const key of [`bed:${bed.id}`, `field:${field.id}`]) {
+      await expect(page.locator(`[data-graphical-object-target="${key}"]`)).toHaveAttribute('aria-pressed', 'false');
+    }
+    await page.screenshot({ path: info.outputPath('exact-layout-selection-phone.png'), animations: 'disabled' });
     const overview = await graphicZoom(page);
     const center = await emptyCanvasPoint(page);
     const fingers = (separation: number) => [{ id: 0, x: center.x - separation, y: center.y },
@@ -2355,5 +2361,6 @@ test.describe('selection and the camera on a phone', () => {
     await page.touchscreen.tap(parcel.x, parcel.y);
     await expect.poll(() => selectedLayouts(page)).toEqual([]);
     await expect(preview).toContainText('Musterparzelle');
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual([`field:${field.id}`]);
   });
 });

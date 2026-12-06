@@ -17,6 +17,16 @@ export async function graphicSelectionMarker(page: Page, testId: string) {
   }, testId);
 }
 
+/** The keys of every drawn selection outline, e.g. `layout:12` or `bed:3`, sorted (#2305). */
+export async function graphicSelectionKeys(page: Page) {
+  return page.evaluate(() => {
+    const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+      .find(item => item.container()?.isConnected);
+    return (stage?.find((shape: Konva.Node) => typeof shape.getAttr('data-selection-key') === 'string') ?? [])
+      .map(shape => String(shape.getAttr('data-selection-key'))).sort();
+  });
+}
+
 export async function canvasInteractionPoint(page: Page, testId: string) {
   await page.locator('.konvajs-content').scrollIntoViewIfNeeded();
   let point = { x: 0, y: 0 };
