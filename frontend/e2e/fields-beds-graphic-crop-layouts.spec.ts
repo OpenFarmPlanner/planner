@@ -96,7 +96,7 @@ async function openWholeLayoutTransfer(page: Page, request: Parameters<typeof lo
     start_date: `${year}-01-01`, end_date: `${year}-12-31`,
   });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
-    name: 'Wechselgarten', width_m: 18, length_m: 12, snap_to_path_spacing: false,
+    name: 'Wechselgarten', width_m: 18, length_m: 12, snap_to_path_spacing: proposal,
   });
   const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
     location: location.id, name: 'Südparzelle', width_m: 12, length_m: 9,

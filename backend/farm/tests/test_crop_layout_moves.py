@@ -327,6 +327,18 @@ class WholeLayoutTransferTest(CropLayoutFixture):
         response = self.transfer()
         self.assertEqual(response.status_code, 200, response.data)
 
+    def test_equal_width_area_reaches_bed_with_a_fractional_centimetre_origin(self):
+        self.scene['footprints'][-1]['x'] = 5.003
+        self.area.layout = {'kind': 'area', 'x_m': 0, 'y_m': 0, 'width_m': 4, 'length_m': 0.5}
+        self.area.save()
+        self.members = [self.area]
+        self.assertEqual(self.transfer(4.99).status_code, 409)
+        moved = self.transfer(5)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.area.refresh_from_db()
+        self.assertEqual((self.area.bed_id, self.area.layout['x_m'], self.area.layout['width_m']),
+                         (self.target.pk, 0, 4))
+
     def test_loss_record_survives_transfer_and_later_edit_blocks_undo(self):
         loss = CropLoss.objects.create(
             project=self.project, planting_plan=self.rows, date=self.today,

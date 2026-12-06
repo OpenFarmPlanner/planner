@@ -39,6 +39,22 @@ def _intersects(frame, bounds, angled_layout):
     })
 
 
+def _align_to_bed(frame, bounds):
+    # Stored drag deltas have centimetre precision, while schematic bed origins can be
+    # fractional centimetres. Anchor a rounded edge to the bed without resizing the pattern.
+    left, top, right, bottom = bounds
+    width, height = right - left, bottom - top
+    if width > frame.width + TOLERANCE_M or height > frame.height + TOLERANCE_M:
+        return None
+    aligned_left = max(frame.x, min(left, frame.x + frame.width - width))
+    aligned_top = max(frame.y, min(top, frame.y + frame.height - height))
+    if max(abs(aligned_left - left), abs(aligned_top - top)) > 0.005 + TOLERANCE_M:
+        return None
+    left, top = aligned_left, aligned_top
+    right, bottom = left + width, top + height
+    return left, top, right, bottom
+
+
 def relocated_layout(project, submitted, plan, destination_id, translated):
     """Return a destination and its local layout only for one fully containing bed."""
     scene = lock_graphic_scene(project, submitted, season=plan.season)
@@ -64,8 +80,12 @@ def relocated_layout(project, submitted, plan, destination_id, translated):
         return None
     target, = candidates
     frame = target.footprint
-    if target.entity.pk != destination_id or not target.measured or not _contains(frame, bounds):
+    if target.entity.pk != destination_id or not target.measured:
         return None
+    bounds = _align_to_bed(frame, bounds)
+    if bounds is None:
+        return None
+    left, top, right, bottom = bounds
     ancestors = (scene.parcels[target.entity.field_id], scene.site)
     if any(area.measured and not _contains(area.footprint, bounds) for area in ancestors):
         return None

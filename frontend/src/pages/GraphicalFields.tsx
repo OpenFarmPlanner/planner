@@ -1993,7 +1993,7 @@ export default function GraphicalFields({
       selectionModel.clear();
     }
   };
-  const destinationForLayout = (group: MoveSelectionGroup<'layout'>, dx: number, dy: number, scale = 1) => {
+  const destinationForLayout = (group: MoveSelectionGroup<'layout'>, dx: number, dy: number, scale = 1, snapping = false) => {
     if (group.parentType !== 'bed' || group.items.length !== 1 || !layoutScene) return;
     const source = areaObjects.get(graphicalObjectKey('bed', group.parentId))?.rect;
     if (!source) return;
@@ -2016,11 +2016,19 @@ export default function GraphicalFields({
     const [bed] = touched;
     const box = bed.rect!;
     const target = layoutMoveTarget(bed.key);
-    if (!target || footprint.x < box.x - 0.00001 || footprint.y < box.y - 0.00001
-      || footprint.x + footprint.width > box.x + box.width + 0.00001
-      || footprint.y + footprint.height > box.y + box.height + 0.00001) return;
+    if (!target) return;
     const local = rotateRectBetweenSizes({ ...footprint, x: footprint.x - box.x, y: footprint.y - box.y },
       box, target.bounds, ((360 - target.rotation) % 360) as GraphicalRotation);
+    const maxX = target.bounds.width - local.width;
+    const maxY = target.bounds.height - local.height;
+    if (maxX < -0.000001 || maxY < -0.000001) return;
+    // The checked displacement is stored in centimetres. Resolve rounding at a bed edge
+    // without changing the footprint. A live snap may first approach from outside.
+    if (!snapping) {
+      if (local.x < -0.005001 || local.x > maxX + 0.005001 || local.y < -0.005001 || local.y > maxY + 0.005001) return;
+      local.x = Math.max(0, Math.min(local.x, maxX));
+      local.y = Math.max(0, Math.min(local.y, maxY));
+    }
     const angle = plan.layout.angle_deg === undefined ? undefined
       : (Number(plan.layout.angle_deg) + target.rotation - group.rotation + 540) % 360 - 180;
     const rect = angle === undefined ? local : { ...layoutRect(plan.layout), x: local.x, y: local.y };
@@ -4206,7 +4214,7 @@ export default function GraphicalFields({
       return;
     }
     if (gesture.groups.length === 1 && !gesture.stems.length && !moveFits(selection, delta.x, delta.y)) {
-      const transfer = destinationForLayout(selection, delta.x, delta.y, gesture.node.getStage()?.scaleX() ?? 1);
+      const transfer = destinationForLayout(selection, delta.x, delta.y, gesture.node.getStage()?.scaleX() ?? 1, !bypass);
       if (!transfer?.scene) {
         clearCropSnap();
         applyRaw();
