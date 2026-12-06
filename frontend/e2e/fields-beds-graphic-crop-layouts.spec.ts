@@ -3,8 +3,8 @@ import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
 } from './utils';
 
-// A placed crop layout (#1582) appears in its bed: Planting details draws the
-// generated rows at their spacing, the crop modes only the region.
+// A placed crop layout (#1582) appears in its bed: crop views draw the
+// generated rows and points at their spacing.
 
 test.use({ serviceWorkers: 'block' });
 
@@ -17,6 +17,13 @@ const shapes = (page: Page, prefix: string) => page.evaluate(start => {
     .map(node => ({ id: String(node.getAttr('data-testid')), kind: node.getAttr('data-layout-kind'),
       urgency: node.getAttr('data-task-urgency'), fill: node.getAttr('fill'), ...node.getClientRect() }));
 }, prefix);
+
+const cropLayoutNames = (page: Page, id: number) => page.evaluate(planId => {
+  const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+    .find(item => item.container().isConnected);
+  return stage?.find<import('konva').default.Text>('Text')
+    .filter(node => node.getAttr('data-testid') === `crop-layout-label-${planId}`).map(node => node.text()) ?? [];
+}, id);
 
 const offsetFields = (toolbar: import('@playwright/test').Locator) =>
   toolbar.getByRole('textbox', { name: /Abstand (längs|quer)/ });
@@ -61,7 +68,7 @@ async function openPlacedLayoutGroup(page: Page, request: Parameters<typeof logi
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Musterhof', exact: true }).click();
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
   const region = (id: number) => `crop-layout-region-${id}`;
@@ -121,7 +128,7 @@ test('moves and removes a mixed Planning selection in single checked steps', asy
     cultivation_type: 'pre_cultivation', individual_count: 2, individual_positions: stems,
   });
   await page.reload();
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   const selectionWrites: string[] = [];
   page.on('request', request => {
     if (request.method() !== 'GET' && /\/api\/(planting-plans|locations|fields|beds)\//.test(request.url())) {
@@ -522,7 +529,7 @@ test('places the exact existing area and numeric row plans from details and bed 
   const editor = page.getByTestId('graphical-crop-layout');
   await expect(editor).toBeVisible();
   await expect(offsetFields(editor)).toHaveCount(0);
-  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expectGraphicDisplayMode(page, 'Kulturen & Aufgaben');
   await expect(editor.getByRole('textbox', { name: 'Länge (m)' })).toBeHidden();
   await editor.getByRole('button', { name: 'Position und Maße' }).click();
   await expect(editor.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,25');
@@ -594,7 +601,7 @@ test('places the exact existing area and numeric row plans from details and bed 
   }
 });
 
-test('draws a generated row layout at its spacing in Planting details', async ({ page, request }) => {
+test('draws a generated row layout at its spacing in both crop views', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layouts', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -609,39 +616,50 @@ test('draws a generated row layout at its spacing in Planting details', async ({
     name: 'Reihenbeet', field: field.id, length_m: 3, width_m: 1.2,
   });
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-    name: 'Reihenmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 300,
+    name: 'Reihenmöhre', variety: 'Nantaise', cultivation_type: 'direct_sowing', growth_duration_days: 300,
     row_spacing_m: 0.25, distance_within_row_m: 0.04,
   });
   const plan = await apiRequest<{ id: number; plants_count: number }>(page, 'POST', '/planting-plans/', {
     season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
-    layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1.2, length_m: 3 },
+    layout: { kind: 'rows', x_m: 0, y_m: 0, width_m: 1.2, length_m: 0.8 },
   });
-  expect(plan.plants_count).toBe(300);
+  expect(plan.plants_count).toBe(80);
 
   await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(4);
   const [region] = await shapes(page, `crop-layout-region-${plan.id}`);
   expect(region.kind).toBe('rows');
   const rows = await shapes(page, `crop-layout-row-${plan.id}`);
-  // Four rows 25 cm apart across a 1.2 m wide bed, each 75 plants × 4 cm = 3 m long.
-  const across = rows.map(row => (region.width > region.height ? row.y : row.x)).sort((a, b) => a - b);
+  // Four rows 25 cm apart across a 1.2 m wide bed, each 20 plants × 4 cm = 0.8 m long.
+  const across = rows.map(row => (row.width > row.height ? row.y : row.x)).sort((a, b) => a - b);
   const gaps = across.slice(1).map((value, index) => value - across[index]);
+  expect(Math.min(...gaps)).toBeGreaterThan(1);
   expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
 
-  await selectGraphicDisplay(page, 'Kulturen');
-  // The crop modes load their own plans: wait for the simplified region, then check it has no rows.
-  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
-  expect(await shapes(page, `crop-layout-row-${plan.id}`)).toHaveLength(0);
   expect((await shapes(page, `crop-layout-region-${plan.id}`))[0].urgency).toBeUndefined();
   await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`))[0]?.urgency).toBe('overdue');
-  expect(await shapes(page, `crop-layout-row-${plan.id}`)).toHaveLength(0);
+  expect(await shapes(page, `crop-layout-row-${plan.id}`)).toHaveLength(4);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  const centre = await canvasInteractionPoint(page, `crop-layout-region-${plan.id}`);
+  await page.mouse.move(centre.x, centre.y);
+  for (let step = 0; step < 32 && !(await proceduralPoints(page, plan.id)); step += 1) {
+    const before = await graphicZoom(page);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(() => graphicZoom(page)).not.toBe(before);
+  }
+  for (const mode of ['Kulturen', 'Kulturen & Aufgaben']) {
+    await selectGraphicDisplay(page, mode);
+    await expect.poll(async () => (await proceduralPoints(page, plan.id))?.points.length).toBe(80);
+    await expect.poll(() => cropLayoutNames(page, plan.id)).toEqual(['Reihenmöhre (Nantaise)']);
+  }
   await selectGraphicDisplay(page, 'Aufgaben');
+  await expect.poll(() => proceduralPoints(page, plan.id)).toBeNull();
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`))[0]?.urgency).toBe('overdue');
   expect(await shapes(page, `crop-layout-row-${plan.id}`)).toHaveLength(0);
   await whileTasksRefresh(page, async () => {
@@ -711,7 +729,7 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   // Collapse the sidebar so the drawing keeps the width these zoom levels were measured with (#1993).
   await page.getByTestId('graphical-sidebar-toggle').click();
   await expect(page.getByTestId('graphical-sidebar')).toHaveAttribute('data-expanded', 'false');
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   await page.keyboard.press('Escape');
   const regionId = `crop-layout-region-${plan.id}`;
   const lines = () => shapes(page, `crop-layout-row-${plan.id}`);
@@ -727,8 +745,11 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
 
   await expect.poll(async () => (await shapes(page, regionId)).length).toBe(1);
   expect(await level()).toBe('footprint');
-  const centre = await canvasInteractionPoint(page, regionId);
-  await page.mouse.move(centre.x, centre.y);
+  const pointAtCrop = async () => {
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    const centre = await canvasInteractionPoint(page, regionId);
+    await page.mouse.move(centre.x, centre.y);
+  };
   const zoomTo = async (target: string, delta: number) => {
     for (let step = 0; step < 32 && await level() !== target; step += 1) {
       const currentScale = await scale();
@@ -738,10 +759,21 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
     }
     expect(await level()).toBe(target);
   };
+  await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
+  await expect.poll(level).toBe('footprint');
+  await pointAtCrop();
   await zoomTo('lines', -100);
+  await expect.poll(() => cropLayoutNames(page, plan.id)).toEqual(['Punktmöhre']);
+  await selectGraphicDisplay(page, 'Kulturen');
+  await expect.poll(level).toBe('lines');
+  await pointAtCrop();
   expect(await lines()).toHaveLength(3);
   await zoomTo('points', -100);
   expect(await lines()).toHaveLength(0);
+  await expect.poll(() => cropLayoutNames(page, plan.id)).toEqual(['Punktmöhre']);
+  await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
+  await expect.poll(level).toBe('points');
+  await expect.poll(() => cropLayoutNames(page, plan.id)).toEqual(['Punktmöhre']);
   const drawing = (await points())!;
   expect(drawing.listening).toBe(false);
   expect(drawing.points.length).toBeGreaterThan(30);
@@ -773,6 +805,8 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' }).click();
   const toolbar = page.getByTestId('graphical-crop-layout');
   await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('1.500 Pflanzen');
+  await expectGraphicDisplayMode(page, 'Kulturen & Aufgaben');
+  await expect.poll(() => cropLayoutNames(page, plan.id)).toEqual(['Punktmöhre']);
   await toolbar.getByRole('textbox', { name: 'Abstand in der Reihe (m)' }).fill('0,08');
   await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('750 Pflanzen');
   await expect.poll(async () => {
@@ -798,10 +832,10 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
 
   for (const mode of ['Kulturen', 'Kulturen & Aufgaben', 'Aufgaben']) {
     await selectGraphicDisplay(page, mode);
-    await expect.poll(level).toBe('footprint');
+    await expect.poll(level).toBe(mode === 'Aufgaben' ? 'footprint' : 'points');
     await page.keyboard.press('Escape');
   }
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   await page.keyboard.press('Escape');
   await expect.poll(level).toBe('points');
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
@@ -827,7 +861,7 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await zoomTo('footprint', 100);
   expect(writes).toEqual([]);
   await page.reload();
-  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expectGraphicDisplayMode(page, 'Kulturen');
   expect(await readPlan()).toMatchObject({ layout: initial.layout, plants_count: 1500 });
 });
 
@@ -860,7 +894,7 @@ test('asks which succession layout to inspect and deletes only the selected plan
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Überlappungshof', exact: true }).click();
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   const date = page.getByTestId('graphical-crop-date');
   await date.click();
   const dateDialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
@@ -956,7 +990,7 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await page.getByRole('menu', { name: 'Reihenbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
   // The planting editor opens directly (#2117); filling a bed with a vegetable makes one rows layout.
   const editor = individualPlantsPanel(page);
-  await expect(page.getByTestId('graphical-display-mode')).toHaveAttribute('aria-label', 'Ebenen · Pflanzdetails');
+  await expect(page.getByTestId('graphical-display-mode')).toHaveAttribute('aria-label', 'Ebenen · Kulturen');
   await expect(editor.getByTestId('planting-target')).toHaveText('Ziel: Reihenbeet');
   await continueIndividualPlacement(page, 'Reihensalat');
   await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
@@ -1030,7 +1064,7 @@ test('previews a new crop footprint and its margins before creating a plan', asy
     await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
     await expect(toolbar).toBeVisible();
     await expect(offsetFields(toolbar)).toHaveCount(0);
-    await expectGraphicDisplayMode(page, 'Pflanzdetails');
+    await expectGraphicDisplayMode(page, 'Kulturen');
   };
   await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
@@ -1246,7 +1280,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Reihenhof', exact: true }).click();
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
   // The Layers menu stays open after the choice; close it before using the canvas.
   await page.keyboard.press('Escape');
@@ -1480,7 +1514,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(page.getByRole('button', { name: removeName })).toBeVisible();
 });
 
-test('temporarily shows planting details for a layout opened from the bed menu', async ({ page, request }) => {
+test('temporarily shows crops from Tasks for a layout opened from the bed menu', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layout-keyboard', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -1514,6 +1548,8 @@ test('temporarily shows planting details for a layout opened from the bed menu',
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   const date = page.getByTestId('graphical-crop-date');
   const browsingDate = (await date.getAttribute('aria-label'))!;
+  await selectGraphicDisplay(page, 'Aufgaben');
+  await expect(date).toBeHidden();
 
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Reihenbeet' })
@@ -1523,7 +1559,7 @@ test('temporarily shows planting details for a layout opened from the bed menu',
   await expect(toolbar.getByRole('checkbox', { name: 'Reihen festlegen' })).toBeFocused();
   await toolbar.getByRole('button', { name: 'Position und Maße' }).press('Enter');
   await expect(length).toBeVisible();
-  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expectGraphicDisplayMode(page, 'Kulturen');
   const dateDialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
   await date.click();
   await dateDialog.getByRole('button', { name: 'Stichtag', exact: true }).click();
@@ -1544,14 +1580,16 @@ test('temporarily shows planting details for a layout opened from the bed menu',
   expect((await failedSave).status()).toBe(400);
   // An unrecognized response uses the shared localized error and keeps the draft open.
   await expect(toolbar.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
-  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expectGraphicDisplayMode(page, 'Kulturen');
   await expect(length).toHaveValue('2');
   await page.unroute(planPath);
   await save.click();
   await page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' })
     .getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
-  await expectGraphicDisplayMode(page, 'Kulturen');
+  await expectGraphicDisplayMode(page, 'Aufgaben');
+  await expect(date).toBeHidden();
+  await selectGraphicDisplay(page, 'Kulturen');
   await expect(date).toHaveAccessibleName(browsingDate);
   const saved = await apiRequest<{ layout: { length_m: string } }>(page, 'GET', `/planting-plans/${plan.id}/`);
   expect(Number(saved.layout.length_m)).toBe(2);
@@ -1598,7 +1636,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(panel).toBeVisible();
   expect(await panel.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
   await continueIndividualPlacement(page, 'Einzelkohl');
-  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expectGraphicDisplayMode(page, 'Kulturen');
   // Without the crop's spacing, a row needs an explicit value instead of an invented default.
   await placementTool(panel, 'Reihe').click();
   await panel.getByRole('button', { name: 'Weitere Optionen' }).click();
@@ -1613,7 +1651,7 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expectGraphicDisplayMode(page, 'Aufgaben');
 });
 
-test('plans a bed from its menu: Planting details, zoomed to that bed', async ({ page, request }) => {
+test('plans a bed from its menu: crops, zoomed to that bed', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-plan-bed', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -1639,7 +1677,7 @@ test('plans a bed from its menu: Planting details, zoomed to that bed', async ({
 
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Reihenbeet' }).getByRole('menuitem', { name: 'Beet planen' }).click();
-  await expectGraphicDisplayMode(page, 'Pflanzdetails');
+  await expectGraphicDisplayMode(page, 'Kulturen');
   await expect.poll(zoom).toBeGreaterThan(before * 2);
   // Back to the whole site with the existing fit control.
   await activateCanvasTool(page, 'Alles einpassen');
@@ -1729,7 +1767,7 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
 
   const denseStems = new Set(plan.individual_positions.map(stem => `individual-stem-${stem.id}`));
   const visibleDenseStems = async () => (await groups('individual-stem-')).filter(stem => denseStems.has(stem.id));
-  for (const mode of ['Pflanzdetails', 'Kulturen', 'Kulturen & Aufgaben', 'Aufgaben']) {
+  for (const mode of ['Kulturen', 'Kulturen & Aufgaben', 'Aufgaben']) {
     await selectGraphicDisplay(page, mode);
     await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
     expect(await visibleDenseStems()).toHaveLength(0);
@@ -1753,44 +1791,45 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     if (mode !== 'Aufgaben') {
       for (const stem of sparse.individual_positions) expect(await groups(`individual-stem-${stem.id}`)).toHaveLength(1);
     }
-    if (mode !== 'Pflanzdetails') {
-      const [selectedStem, neighbour] = plan.individual_positions;
-      const selected = page.locator(`[data-graphical-object-target="plant:${selectedStem.id}"]`);
-      await selected.press('Enter');
-      await expect(selected).toHaveAttribute('aria-pressed', 'true');
-      await expect.poll(() => graphicSelectionMarker(page, `graphical-stem-selection-${selectedStem.id}`))
-        .toMatchObject({ width: 3, scalesStroke: false, listening: false, dash: [] });
-      expect(await graphicSelectionMarker(page, `graphical-stem-selection-${neighbour.id}`)).toBeNull();
+    const [selectedStem, neighbour] = plan.individual_positions;
+    const selected = page.locator(`[data-graphical-object-target="plant:${selectedStem.id}"]`);
+    await selected.press('Enter');
+    await expect(selected).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => graphicSelectionMarker(page, `graphical-stem-selection-${selectedStem.id}`))
+      .toMatchObject({ width: 3, scalesStroke: false, listening: false, dash: [] });
+    expect(await graphicSelectionMarker(page, `graphical-stem-selection-${neighbour.id}`)).toBeNull();
+    if (mode === 'Aufgaben') {
       expect((await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
       expect(await visibleDenseStems()).toHaveLength(0);
-      await page.keyboard.press('Escape');
-      await expect(selected).toHaveAttribute('aria-pressed', 'false');
+    } else {
+      await expect.poll(() => groups(`individual-stem-${selectedStem.id}`)).toHaveLength(1);
+      expect(await groups(`individual-aggregate-${plan.id}`)).toHaveLength(0);
     }
+    await page.keyboard.press('Escape');
+    await expect(selected).toHaveAttribute('aria-pressed', 'false');
   }
   await whileTasksRefresh(page, async () => {
     expect((await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
     expect(await groups(`individual-task-count-${orchard.id}`)).toHaveLength(1);
   });
-  await selectGraphicDisplay(page, 'Pflanzdetails');
-  // The count zooms in on the plants, where they are drawn one by one again; nothing is saved.
+  await selectGraphicDisplay(page, 'Kulturen');
+  // The crop views reveal the real stems as the spacing becomes legible. Tasks retains the grouped badge.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
-  const [marker] = await groups(`individual-aggregate-marker-${plan.id}`);
-  await expect.poll(() => page.evaluate(({ x, y }) => {
-    const konva = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva;
-    const stage = konva.stages.find(item => item.container()?.isConnected)!;
-    const box = stage.container().getBoundingClientRect();
-    const hit = stage.getIntersection({ x: x - box.x, y: y - box.y });
-    return { id: hit?.getAttr('data-testid'), target: document.elementFromPoint(x, y)?.tagName };
-  }, marker)).toEqual({ id: `individual-aggregate-marker-${plan.id}`, target: 'CANVAS' });
-  await page.mouse.click(marker.x, marker.y);
-  await expect.poll(async () => (await visibleDenseStems()).length).toBe(40);
-  expect(await groups(`individual-aggregate-${plan.id}`)).toHaveLength(0);
-  for (const mode of ['Kulturen', 'Kulturen & Aufgaben', 'Aufgaben']) {
-    await selectGraphicDisplay(page, mode);
-    await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
-    expect(await visibleDenseStems()).toHaveLength(0);
+  for (let step = 0; step < 32 && !((await visibleDenseStems()).length); step += 1) {
+    const marker = await canvasInteractionPoint(page, `individual-aggregate-marker-${plan.id}`);
+    await page.mouse.move(marker.x, marker.y);
+    const before = await graphicZoom(page);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(() => graphicZoom(page)).not.toBe(before);
   }
+  expect((await visibleDenseStems()).length).toBeGreaterThan(0);
+  expect(await groups(`individual-aggregate-${plan.id}`)).toHaveLength(0);
+  await selectGraphicDisplay(page, 'Kulturen & Aufgaben');
+  await expect.poll(async () => (await visibleDenseStems()).length).toBeGreaterThan(0);
+  await selectGraphicDisplay(page, 'Aufgaben');
+  await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
+  expect(await visibleDenseStems()).toHaveLength(0);
   const saved = await apiRequest<{ individual_positions: unknown[] }>(page, 'GET', `/planting-plans/${plan.id}/`);
   expect(saved.individual_positions).toHaveLength(40);
 

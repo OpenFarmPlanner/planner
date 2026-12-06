@@ -8,13 +8,13 @@ import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import type { BedViewModel } from './graphicalFieldsGeometry';
 import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
-import { bedCropDisplayName, includesCrops, includesTasks, type BedCultivationEntry, type GraphicalDisplayMode } from './graphicalCultivation';
+import { bedCropDisplayName, includesCrops, includesTasks, type BedCultivationEntry, type GraphicalRenderMode } from './graphicalCultivation';
 import { getBedLabelLayout } from './graphicalViewport';
 
 interface Props {
   bed: BedViewModel;
   scale: number;
-  mode: GraphicalDisplayMode;
+  mode: GraphicalRenderMode;
   detailedArea: boolean;
   crops: readonly BedCultivationEntry[];
   tasks: readonly Task[];

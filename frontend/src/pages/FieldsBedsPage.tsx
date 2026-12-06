@@ -61,6 +61,10 @@ const GRAPHIC_PHONE_DATE_LABEL_QUERY = '@container growing-areas-toolbar (min-wi
 function savedDisplayMode(key: string): GraphicalDisplayMode {
   try {
     const value = localStorage.getItem(key);
+    if (value === 'areas') {
+      try { localStorage.setItem(key, 'crops'); } catch { /* The preference can be read-only. */ }
+      return 'crops';
+    }
     return GRAPHICAL_DISPLAY_MODES.find(mode => mode === value) ?? 'cropsAndTasks';
   } catch {
     return 'cropsAndTasks';

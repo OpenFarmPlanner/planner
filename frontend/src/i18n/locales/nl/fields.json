@@ -33,7 +33,6 @@
       "title": "Grafiekweergave",
       "layers": "Lagen",
       "mode": {
-        "areas": "Plantdetails",
         "crops": "Gewassen",
         "tasks": "Taken",
         "cropsAndTasks": "Gewassen en taken"
@@ -67,7 +66,6 @@
       "legendLayoutDetail": "Geplaatste teeltoppervlakte. Zoom in voor de geplande rijen en plantpunten.",
       "legendLayoutRange": "Gewasvlakken op verschillende momenten in deze periode.",
       "legendLayoutTasks": "Geplaatst teeltoppervlak met de urgentie van de taken.",
-      "legendLayoutCrop": "Geplaatst teeltoppervlak in de kleur van het gewas.",
       "legendStem": "De stip markeert de stengel.",
       "legendStemGroup": "Aantal planten in de groep",
       "legendTaskGroup": "Openstaande taken voor de groep planten",

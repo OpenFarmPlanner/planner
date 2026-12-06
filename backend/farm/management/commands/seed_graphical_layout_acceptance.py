@@ -94,7 +94,7 @@ class Command(LocalFixtureCommand):
             if moves:
                 self._populate_move_records(project)
             self.stdout.write(f'Created project {project.pk}: {project.name}.')
-            self.stdout.write('Choose Planting details with today’s date.')
+            self.stdout.write('Choose Crops or Crops & tasks with today’s date.')
             return
         self._populate_schematic(project)
         self.stdout.write(f'Created project {project.pk}: {project.name}.')

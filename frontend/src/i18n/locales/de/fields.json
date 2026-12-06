@@ -33,7 +33,6 @@
       "title": "Darstellung der Grafik",
       "layers": "Ebenen",
       "mode": {
-        "areas": "Pflanzdetails",
         "crops": "Kulturen",
         "tasks": "Aufgaben",
         "cropsAndTasks": "Kulturen & Aufgaben"
@@ -67,7 +66,6 @@
       "legendLayoutDetail": "Platzierte Kulturfläche. Zoome hinein für geplante Reihen und Pflanzpunkte.",
       "legendLayoutRange": "Kulturflächen zu unterschiedlichen Zeiten in diesem Zeitraum.",
       "legendLayoutTasks": "Platzierte Pflanzfläche mit der Dringlichkeit ihrer Aufgaben.",
-      "legendLayoutCrop": "Platzierte Pflanzfläche mit Kulturfarbe.",
       "legendStem": "Der Punkt markiert den Stängel.",
       "legendStemGroup": "Anzahl der Pflanzen in der Gruppe",
       "legendTaskGroup": "Offene Aufgaben für die Pflanzengruppe",

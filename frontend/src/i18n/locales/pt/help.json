@@ -286,7 +286,7 @@
           "title": "Ligação a outras páginas",
           "points": [
             "A vista gráfica apresenta as mesmas áreas que a vista de lista.",
-            "O planeamento gráfico é opcional: pode planear todo o cultivo nas tabelas. Ambas as vistas usam os mesmos dados; as posições nunca são acrescentadas automaticamente. A camada «Detalhes de plantação» mostra as plantas posicionadas na data escolhida."
+            "O planeamento gráfico é opcional: pode planear todo o cultivo nas tabelas. Ambas as vistas usam os mesmos dados; as posições nunca são acrescentadas automaticamente. As vistas das culturas mostram as plantas colocadas na data escolhida. Aproxime a vista para ver as linhas e os pontos de plantação planeados."
           ]
         }
       ],

@@ -244,7 +244,7 @@ and supplier seed statuses lacked examples. The template now includes:
 | Automatic plan events | The ordinary `generate_tasks_for_plans` service runs for all 65 plans, sharing the normal inheritance index. Past generated dates start completed; future dates stay pending. One completed current-season event has a manually adjusted date to demonstrate override preservation. |
 | Independent task templates | A carrot fleece task two days before sowing; three weekly tomato-tying occurrences; monthly strawberry mulch checks through harvest end. Each occurrence has its own ID and completion state. |
 | Explicit rows (#961) | The current-season carrot plan on "Karotten 2" records 4 rows of 10 m: 40 planned row metres and 1,000 plants from the inherited 4 cm in-row spacing. Every other plan without a placement keeps the area estimate. |
-| Placed crop layouts (#1582) | In Graphic → Planting details, "Karotten 1" carries generated rows over 20 m of the bed (3 rows at the inherited 25 cm row and 4 cm in-row spacing, 1,500 plants), and "Rote Bete" a placed 20 m area block after the first 5 m that keeps its area estimate. Clicking either opens the layout toolbar. |
+| Placed crop layouts (#1582) | In Graphic → Crops or Crops & tasks, "Karotten 1" carries generated rows over 20 m of the bed (3 rows at the inherited 25 cm row and 4 cm in-row spacing, 1,500 plants), and "Rote Bete" a placed 20 m area block after the first 5 m that keeps its area estimate. Select either layout and choose *Edit planting pattern* to open its toolbar. |
 | Botanical names and tags | General crops carry botanical names. Fruiting, storage, winter and green-manure tags demonstrate inherited variety values and the crop filters. |
 | Companion planting | Good and bad crop pairs, a whole-family relation and a free-text flower strip. These are illustrative farm-entered relationships, not universal agronomic recommendations. |
 | Timing windows | Tomato propagation/planting, two lettuce sowing windows, ISO-week planting windows, carrot sowing and a garlic window crossing the year boundary. Varieties inherit their general crop's windows. |
@@ -472,11 +472,11 @@ and Redo before reloading. On a phone and in fullscreen, the same spacing
 popover and dimension fields remain available.
 
 The demo’s **Karotten 1** has the 20 m pattern ready to inspect. In
-**Pflanzdetails**, zoom from the footprint through the row lines to the
-planned plant centres. Click a centre to select the whole pattern. Change a
-spacing in the popover, then cancel and verify the original pattern after
-reload. **Kulturen**, **Aufgaben** and the combined layer keep the simplified
-footprints.
+**Kulturen** and **Kulturen & Aufgaben**, zoom from the footprint through the
+row lines to the planned plant centres. The crop and variety appear once when
+space permits. Click a centre to select the whole pattern, choose
+**Pflanzmuster bearbeiten**, change the spacing, then cancel and verify the
+original pattern after reload. **Aufgaben** shows the task summary.
 
 For a correction after recorded work, open a placed plan in the local fixture
 and record an actual sowing date in plan details. Use **Pflanzmuster

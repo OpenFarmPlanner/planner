@@ -1333,7 +1333,7 @@ test('Delete on a mouse-selected saved plant matches the inspector and supports 
   };
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   await activateCanvasTool(page, 'Alles einpassen');
   await select();
   const inspector = page.getByTestId('graphical-object-preview');
@@ -1461,7 +1461,7 @@ test('nudges an entire annual plan across the bed boundary with its original ID'
   });
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   await activateCanvasTool(page, 'Alles einpassen');
   await page.keyboard.down('Shift');
   for (const { id } of plan.individual_positions) {
@@ -1525,7 +1525,7 @@ for (const touch of [false, true]) {
       });
       const openPlanning = async () => {
         await page.getByRole('button', { name: 'Grafik', exact: true }).click();
-        await selectGraphicDisplay(page, 'Pflanzdetails');
+        await selectGraphicDisplay(page, 'Kulturen');
         if (touch) await activateCanvasTool(page, 'Vollbild öffnen', 'touch');
         await activateCanvasTool(page, 'Alles einpassen', touch ? 'touch' : 'mouse');
       };

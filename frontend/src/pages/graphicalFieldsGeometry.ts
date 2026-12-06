@@ -73,7 +73,7 @@ export interface GraphicalFieldsProps {
   /** Whether a crop draft is open, so the page can step back its unrelated actions (#1777). */
   onCropDraftChange?: (active: boolean) => void;
   onDimensionDraftChange?: (status: DimensionDraftStatus) => void;
-  /** Planting details is active for a planning session without changing the saved layer. */
+  /** The planning session uses its own date without changing the saved browsing view. */
   onTemporaryPlantingDetailsChange?: (active: boolean) => void;
   individualSeason?: Season;
   canEditIndividualPlants?: boolean;

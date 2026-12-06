@@ -418,21 +418,21 @@ describe('FieldsBedsPage', () => {
     <Route index element={<FieldsBedsPage />} />
   </Route></Routes></MemoryRouter>;
 
-  it('retains a geometry-only display preference for the account that chose it', async () => {
+  it('migrates the former planting detail preference for the account that chose it', async () => {
     window.localStorage.setItem('fieldsBedsViewMode', 'graphical');
-    const user = userEvent.setup();
+    const preference = 'growingAreas.graphic.displayMode:user:71';
+    window.localStorage.setItem(preference, 'areas');
     const view = render(workspace());
     const layerName = 'Ebenen · Kulturen & Aufgaben';
-    await user.click(await screen.findByRole('button', { name: layerName }));
-    await user.click(screen.getByRole('menuitemradio', { name: 'Pflanzdetails' }));
-    expect(window.localStorage.getItem('growingAreas.graphic.displayMode:user:71')).toBe('areas');
+    expect(await screen.findByRole('button', { name: 'Ebenen · Kulturen' })).toBeVisible();
+    expect(window.localStorage.getItem(preference)).toBe('crops');
 
     projectRequirementState.userId = 72;
     view.rerender(workspace());
     expect(await screen.findByRole('button', { name: layerName })).toBeInTheDocument();
     projectRequirementState.userId = 71;
     view.rerender(workspace());
-    expect(await screen.findByRole('button', { name: 'Ebenen · Pflanzdetails' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ebenen · Kulturen' })).toBeInTheDocument();
     expect(within(screen.getByTestId('test-workspace-controls')).queryByRole('button', { name: /^Ebenen/ })).not.toBeInTheDocument();
   });
 

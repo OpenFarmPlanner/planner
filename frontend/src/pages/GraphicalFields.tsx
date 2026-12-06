@@ -294,7 +294,7 @@ export default function GraphicalFields({
   onInteractionModeChange,
   showModeToggle = true,
   activeSeasonId,
-  displayMode: browsingMode = 'areas',
+  displayMode: browsingMode = 'cropsAndTasks',
   onDisplayModeChange,
   cropReference,
   fullscreenWorkspaceControls,
@@ -502,7 +502,7 @@ export default function GraphicalFields({
   const planningBed = bedPlanningScope === cropLayoutScope;
   const cropDraftActive = Boolean(activeDraft || cropLayout.edit);
   const temporaryPlantingDetails = !globalEditMode && (planningBed || cropDraftActive);
-  const displayMode = temporaryPlantingDetails ? 'areas' : browsingMode;
+  const displayMode = temporaryPlantingDetails && browsingMode === 'tasks' ? 'crops' : browsingMode;
   const showCrops = includesCrops(displayMode);
   const plantCropReference = usesCropTime(displayMode) ? cropReference : undefined;
 
@@ -693,6 +693,13 @@ export default function GraphicalFields({
           return plan ? [{ plan, phase: entry.phase, proposed: arrangements.has(plan.id) }] : [];
         }));
     }
+    if (editedLayoutPlan) {
+      const key = parentKey(editedLayoutPlan);
+      const current = key ? result.get(key) ?? [] : [];
+      if (key && !current.some(entry => entry.plan.id === editedLayoutPlan.id)) {
+        result.set(key, [...current, { plan: editedLayoutPlan, phase: null }]);
+      }
+    }
     if (taskPlans) {
       for (const plan of placed) {
         const key = parentKey(plan);
@@ -701,13 +708,6 @@ export default function GraphicalFields({
         if (!current.some(entry => entry.plan.id === plan.id)) {
           result.set(key, [...current, { plan, phase: null, taskOnly: true, proposed: arrangements.has(plan.id) }]);
         }
-      }
-    }
-    if (editedLayoutPlan) {
-      const key = parentKey(editedLayoutPlan);
-      const current = key ? result.get(key) ?? [] : [];
-      if (key && !current.some(entry => entry.plan.id === editedLayoutPlan.id)) {
-        result.set(key, [...current, { plan: editedLayoutPlan, phase: null }]);
       }
     }
     return result;
@@ -1315,7 +1315,7 @@ export default function GraphicalFields({
     return model;
   }, [activeLayout, previewParcels, activeLocationId, bedsById, geometry, geometryPreview]);
 
-  /** Opens a placed layout in a temporary Planting details session, outside Edit graphic. */
+  /** Opens a placed layout in the active crop view, outside Edit areas. */
   const openCropLayout = useEventCallback((entry: CropLayoutEntry, locationId: number,
     { focusInputs = false, switchDirection = false } = {}) => {
     const parent = cropLayoutParent(entry.plan);
@@ -4911,6 +4911,9 @@ export default function GraphicalFields({
           const movingStem = draggedStem?.location === locationId ? draggedStem : null;
           const activePlantGuide = plantDistanceGuide?.location === locationId && (placingStems || movingStem)
             ? plantDistanceGuide.guide : null;
+          const parcelPlantingSurfaces = new Map(parcels.map(({ rect, layout: { usableArea } }) => [
+            rect.id, { ...usableArea, x: rect.x + usableArea.x, y: rect.y + usableArea.y },
+          ]));
           const annotations = (() => {
             if (!annotationOverlays) return [];
             const project = (rect: PlacementRect) => projectViewportRect(rect, viewport);
@@ -4947,26 +4950,39 @@ export default function GraphicalFields({
                   { x: area.rect.x + usableArea.x, y: area.rect.y + usableArea.y }, pixelsPerMeter).map(project) : [],
               });
             }
-            for (const { key, type, id, parent, metrics, rect } of areaObjects.values()) {
+            for (const { key, type, id, metrics, rect } of areaObjects.values()) {
               // Bed names, crop rows and task indicators are drawn within their bed footprints.
               if (type === 'bed' && rect) obstacles.push({ rect: project(rect), owner: key });
               if (locationIsEditable || displayMode === 'tasks' || !rect) continue;
+              const surface = type === 'field' ? parcelPlantingSurfaces.get(id) : rect;
+              if (!surface) continue;
               for (const { plan, taskOnly } of cropLayoutsByParent.get(key) ?? []) {
-                if (!plan.layout?.procedural || taskOnly || plan.id === cropLayoutDraft?.planId) continue;
+                if (!plan.layout) continue;
                 const size = parcelMeters(metrics);
                 if (!size) continue;
-                const parentKeys = parent ? [key, parent] : [key];
+                const fieldId = type === 'bed' ? bedsById.get(id)?.field : undefined;
+                const parentKeys = fieldId ? [key, graphicalObjectKey('field', fieldId)] : [key];
                 const picked = layoutSelectionForParent({ kind: type, id });
                 const member = picked?.items.find(item => item.id === plan.id);
-                const current = displayedCropLayout(plan.layout, undefined, member, picked);
+                const draft = cropLayoutDraft?.planId === plan.id ? cropLayoutDraft : undefined;
+                const current = displayedCropLayout(plan.layout, draft, member, picked);
                 const angle = current.angle_deg;
                 const bounds = rowFootprint(layoutRect(current), angle === undefined ? undefined : Number(angle)).bounds;
                 const orientation = type === 'bed' ? bedRotations.get(id) ?? rotation : rotation;
-                const world = projectRectInParent(bounds, size, rect, orientation);
+                const world = projectRectInParent(bounds, size, surface, orientation);
                 const footprint = project(world);
                 const layoutKey = `layout:${plan.id}`;
-                const text = formatCropDisplayName(plan);
                 obstacles.push({ rect: footprint, owner: layoutKey });
+                if (taskOnly) continue;
+                if (draft) {
+                  // Keep label backgrounds clear of the active move and resize handles.
+                  for (const x of [footprint.x, footprint.x + footprint.width]) {
+                    for (const y of [footprint.y, footprint.y + footprint.height]) {
+                      obstacles.push({ rect: { x: x - 11, y: y - 11, width: 22, height: 22 } });
+                    }
+                  }
+                }
+                const text = formatCropDisplayName(plan);
                 subjects.push({
                   key: layoutKey, testId: `crop-layout-label-${plan.id}`, kind: 'layout', footprint, text,
                   textWidth: measureText.plant(text), parentKeys, gaps: [],
@@ -5010,12 +5026,13 @@ export default function GraphicalFields({
             if (!plan.layout || !parent) return;
             const area = areaObjects.get(graphicalObjectKey(parent.kind, parent.id));
             const size = area && parcelMeters(area.metrics);
-            if (!area?.rect || !size) return;
+            const surface = parent.kind === 'field' ? parcelPlantingSurfaces.get(parent.id) : area?.rect;
+            if (!surface || !size) return;
             const orientation = parent.kind === 'bed' ? parcels.flatMap(parcel => parcel.layout.bedRects)
               .find(item => item.id === parent.id)?.placementRotation ?? rotation : rotation;
             const angle = plan.layout.angle_deg;
             return projectRectInParent(rowFootprint(layoutRect(plan.layout), angle === undefined ? undefined : Number(angle)).bounds,
-              size, area.rect, orientation);
+              size, surface, orientation);
           };
           const cropMenuKey = objects.menu?.cropLayoutIds?.length ? objects.menu.key : null;
           const cropMenuEntries = cropMenuKey === null ? [] : (cropLayoutsByParent.get(cropMenuKey) ?? [])
@@ -5220,7 +5237,7 @@ export default function GraphicalFields({
             return <GraphicalIndividualPlantsLayer field={dimensions} surface={surface} onZoomTo={locationIsEditable ? undefined : zoomToArea}
               onOpenPlan={objectInteractionEnabled ? onOpenIndividualPlan : undefined}
               rotation={placementRotation} zoom={viewport.scale} stems={stems} visibleRect={visibleRect}
-              mode={locationIsEditable ? 'areas' : displayMode}
+              mode={locationIsEditable ? 'geometry' : displayMode}
               activeDragKey={movingStem?.key}
               shouldCancelDrag={() => activePinches.current.has(locationId)}
               claimDrag={claimSavedStemDrag}
@@ -5622,6 +5639,7 @@ export default function GraphicalFields({
                       ) : null}
                       {drawnParcels.map(({ field, rect: currentFieldRect, layout }) => {
                         const fieldId = currentFieldRect.id;
+                        const plantingSurface = parcelPlantingSurfaces.get(fieldId);
                         const { usableArea: fieldUsableArea, storedUsableArea, pixelsPerMeter, bedRects } = layout;
                         const parcelReport = geometry.parcelReports.get(fieldId);
                         const bedSpacing = pixelsPerMeter
@@ -5670,14 +5688,13 @@ export default function GraphicalFields({
                               data-outside-location={fieldsOutsideBoundary.has(fieldId) || undefined}
                               data-graphical-object-key={graphicalObjectKey('field', fieldId)}
                             />
-                            {pixelsPerMeter && renderCropLayouts({ kind: 'field', id: fieldId }, field, fieldUsableArea, rotation, {
-                              ...fieldUsableArea, x: currentFieldRect.x + fieldUsableArea.x, y: currentFieldRect.y + fieldUsableArea.y,
-                            })}
+                            {pixelsPerMeter && plantingSurface &&
+                              renderCropLayouts({ kind: 'field', id: fieldId }, field, fieldUsableArea, rotation, plantingSurface)}
                             {raiseSelected(bedRects, isRaisedBed).filter(bedVm => visibility.showBeds
                               || matchesPlacementParent(stemDraft?.parent, { kind: 'bed', id: bedVm.id })
                               || plansByParent.has(graphicalObjectKey('bed', bedVm.id))
                             ).map((bedVm) => {
-                                const shownMode = locationIsEditable ? 'areas' : displayMode;
+                                const shownMode = locationIsEditable ? 'geometry' : displayMode;
                                 const bedKey = graphicalObjectKey('bed', bedVm.id);
                                 const bed = bedsById.get(bedVm.id);
                                 const measured = bed && parcelMeters(bed);
@@ -5808,7 +5825,7 @@ export default function GraphicalFields({
                     <GraphicalAreaAnnotations labels={annotations} viewport={viewport} />
                   </Stage>
                   <GraphicalDisplayLegend
-                    mode={locationIsEditable ? 'areas' : displayMode}
+                    mode={locationIsEditable ? 'geometry' : displayMode}
                     geometryOnly={locationIsEditable}
                     compact={stageWidth < theme.breakpoints.values.md}
                     hasBoundary={Boolean(boundary)}
@@ -5875,7 +5892,7 @@ export default function GraphicalFields({
                       } : {}),
                       ...(canEditIndividualPlants && !editingAreas ? {
                         extraDetails: [
-                          // "Plan bed" (#1582): the same canvas in Planting details, zoomed to this bed.
+                          // "Plan bed" (#1582): the planning canvas zoomed to this bed.
                           ...(object.type === 'bed' && !cropDraftActive && object.rect ? [{
                             id: 'plan-bed', group: 'details' as const, label: t('fields:graphical.planBed'),
                             icon: <SpaceDashboardOutlinedIcon fontSize="small" />,

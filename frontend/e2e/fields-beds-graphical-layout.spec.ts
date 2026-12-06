@@ -932,7 +932,7 @@ test.describe('location spacing in a touch-capable browser', () => {
           && settingsBox.x + settingsBox.width <= 375;
       }).toBe(true);
       await layers.tap();
-      await expect(page.getByRole('menuitemradio')).toHaveCount(4);
+      await expect(page.getByRole('menuitemradio')).toHaveCount(3);
       await expect(page.getByRole('menuitemradio', { name: modeLabel, exact: true, checked: true })).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(layers).toBeFocused();
@@ -1998,7 +1998,7 @@ test('uses one metric zoom range for fitting a large site and working on a small
   await page.mouse.wheel(0, -120);
   await page.keyboard.press('+');
   expect(await activeCamera(page)).toEqual(detail);
-  for (const mode of ['Pflanzdetails', 'Kulturen', 'Aufgaben', 'Kulturen & Aufgaben']) {
+  for (const mode of ['Kulturen', 'Aufgaben', 'Kulturen & Aufgaben']) {
     await selectGraphicDisplay(page, mode);
     expect(await activeCamera(page)).toEqual(detail);
   }
@@ -2245,6 +2245,21 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   const harvest = id('Erntebeet');
   const mixed = id('Misch- und Folgebeet');
   const free = id('Freies Beispielbeet');
+  // These examples exercise bed-level summaries. A bed with only a known area
+  // has no proposed strip taking ownership of its phase, tasks or pointer target.
+  for (const bedId of [growth, harvest, mixed]) {
+    const bed = await apiRequest<{ area_sqm: string; geometry: { version_id: number; revision: number } }>(
+      page, 'GET', `/beds/${bedId}/`);
+    const change = await apiRequest<{ token: string }>(page, 'POST', '/growing-area-geometry/preview/', {
+      kind: 'bed', id: bedId, action: 'correction', version_id: bed.geometry.version_id, revision: bed.geometry.revision,
+      length_m: null, width_m: null, area_sqm: bed.area_sqm,
+    });
+    await apiRequest(page, 'POST', '/growing-area-geometry/confirm/', { token: change.token, request_id: crypto.randomUUID() });
+  }
+  await apiRequest(page, 'PUT', `/locations/${site.id}/layouts/`, {
+    bed_layouts: [{ bed: growth, x: 8, y: 310 }, { bed: harvest, x: 110, y: 310 }, { bed: mixed, x: 8, y: 432 }],
+    field_layouts: [],
+  });
   const { results: mixedPlans } = await apiRequest<{ results: {
     crop_name: string; crop_display_name: string | null; crop_variety: string | null; planting_date: string;
   }[] }>(page, 'GET', `/planting-plans/?bed=${mixed}`);
@@ -2292,7 +2307,7 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   expect(combinedHarvest.fill).not.toBe(normalFill);
   expect((await shape(growth)).fill).toBe(normalFill);
   const hover = page.getByRole('tooltip').filter({ hasText: 'Erntebeet' });
-  const harvestPoint = shapePoint((await canvasRects(page, `bed-rect-${harvest}`))[0]);
+  const harvestPoint = await canvasInteractionPoint(page, `bed-rect-${harvest}`);
   await page.mouse.move(harvestPoint.x, harvestPoint.y);
   await expect(hover).toHaveCount(0);
   await page.mouse.click(harvestPoint.x, harvestPoint.y);
@@ -2387,10 +2402,10 @@ test('projects demo crops by date, preserves real task urgency and remembers the
   await expect(page.getByRole('menuitemradio', { name: 'Kulturen & Aufgaben' })).toHaveAttribute('aria-checked', 'true');
   await page.screenshot({ path: testInfo.outputPath('graphic-display-dropdown-375.png') });
   await page.keyboard.press('Escape');
-  await selectGraphicDisplay(page, 'Pflanzdetails');
+  await selectGraphicDisplay(page, 'Kulturen');
   await page.reload();
-  await expectGraphicDisplayMode(page, 'Pflanzdetails');
-  // Planting details shows plants, so it follows the crop date like the crop modes (#1582).
+  await expectGraphicDisplayMode(page, 'Kulturen');
+  // The saved crop view uses the selected crop date after reload.
   await expect(dateButton).toHaveAccessibleName(/^Stichtag für Kulturen · Heute · .*2026$/);
   await target(harvest).press('Enter');
   await expect(preview).toContainText('Geplante Ernte');

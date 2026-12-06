@@ -94,20 +94,20 @@ function labelCandidates(container: Rect, size: RectSize, inset: number): Rect[]
     .map(([x, y]) => ({ x, y, ...size }));
 }
 
-function outsideCandidates(area: Rect, size: RectSize): Array<{ rect: Rect; leader: [Position, Position] }> {
+function outsideCandidates(area: Rect, size: RectSize, shown: Rect): Array<{ rect: Rect; leader: [Position, Position] }> {
   const result: Array<{ rect: Rect; leader: [Position, Position] }> = [];
   const right = area.x + area.width;
   const bottom = area.y + area.height;
-  const midX = area.x + area.width / 2;
-  const midY = area.y + area.height / 2;
   const add = (x: number, y: number, start: Position, end: Position) => {
     result.push({ rect: { x, y, ...size }, leader: [start, end] });
   };
-  for (const x of [midX, area.x + area.width / 4, right - area.width / 4]) {
+  for (const fraction of [0.5, 0.25, 0.75]) {
+    const x = shown.x + fraction * shown.width;
     add(x - size.width / 2, area.y - LEADER_LENGTH - size.height, { x, y: area.y }, { x, y: area.y - LEADER_LENGTH });
     add(x - size.width / 2, bottom + LEADER_LENGTH, { x, y: bottom }, { x, y: bottom + LEADER_LENGTH });
   }
-  for (const y of [midY, area.y + area.height / 4, bottom - area.height / 4]) {
+  for (const fraction of [0.5, 0.25, 0.75]) {
+    const y = shown.y + fraction * shown.height;
     add(right + LEADER_LENGTH, y - size.height / 2, { x: right, y }, { x: right + LEADER_LENGTH, y });
     add(area.x - LEADER_LENGTH - size.width, y - size.height / 2, { x: area.x, y }, { x: area.x - LEADER_LENGTH, y });
   }
@@ -136,17 +136,19 @@ export function layoutAreaAnnotations(
     if (!shown || shown.width < 4 || shown.height < 4 || !subject.text.trim()) continue;
     const size = { width: Math.ceil(subject.textWidth) + 13, height: LABEL_HEIGHT };
     const clear = (rect: Rect) => containsRect(view, rect, 4) && !collisions.overlaps(rect, subject);
-    const interior = labelCandidates(subject.footprint, size, LABEL_INSET).find(clear)
+    const findOutside = () => outsideCandidates(subject.footprint, size, shown)
+      .find(candidate => clear(candidate.rect) && clear(leaderBounds(candidate.leader, true)));
+    const edge = subject.kind === 'layout' ? findOutside() : undefined;
+    const interior = edge ? undefined : labelCandidates(subject.footprint, size, LABEL_INSET).find(clear)
       ?? labelCandidates(shown, size, LABEL_INSET).find(clear);
-    const nearbyGaps = interior ? [] : subject.gaps.filter(gap => clipRect(gap, view))
+    const nearbyGaps = edge || interior ? [] : subject.gaps.filter(gap => clipRect(gap, view))
       .sort((a, b) => b.width * b.height - a.width * a.height || a.y - b.y || a.x - b.x).slice(0, 20);
     const gap = nearbyGaps.flatMap(space => labelCandidates(clipRect(space, view) ?? space, size, CLEARANCE + 2))
       .find(candidate => containsRect(subject.footprint, candidate, CLEARANCE) && clear(candidate));
-    const outside = interior || gap ? undefined : outsideCandidates(subject.footprint, size)
-      .find(candidate => clear(candidate.rect) && clear(leaderBounds(candidate.leader, true)));
-    const rect = interior ?? gap ?? outside?.rect;
+    const outside = edge ?? (interior || gap || subject.kind === 'layout' ? undefined : findOutside());
+    const rect = outside?.rect ?? interior ?? gap;
     if (!rect) continue;
-    placed.push({ subject, rect, placement: interior ? 'inside' : gap ? 'gap' : 'outside', leader: outside?.leader });
+    placed.push({ subject, rect, placement: outside ? 'outside' : interior ? 'inside' : 'gap', leader: outside?.leader });
     collisions.add({ rect });
     if (outside) collisions.add({ rect: leaderBounds(outside.leader) });
   }

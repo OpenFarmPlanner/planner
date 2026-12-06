@@ -7,12 +7,12 @@ import { BED_TASK_URGENCIES, bedTaskUrgencyLabel } from '../components/tasks/bed
 import { useTranslation } from '../i18n';
 import type { OutlineKind } from './graphicalAreaGeometry';
 import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
-import { includesCrops, includesTasks, type GraphicalDisplayMode } from './graphicalCultivation';
+import { includesCrops, includesTasks, type GraphicalRenderMode } from './graphicalCultivation';
 import { GRAPHICAL_GEOMETRY_OUTLINES, graphicalBedCropFill, graphicalGeometryOutline, graphicalPlantColors } from './graphicalDisplayStyle';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 interface Props {
-  mode: GraphicalDisplayMode;
+  mode: GraphicalRenderMode;
   compact: boolean;
   hasBoundary: boolean;
   hasBeds: boolean;
@@ -102,7 +102,7 @@ export function GraphicalDisplayLegend({
             pointerEvents: 'auto', borderRadius: 2, outline: 'none' }}>
           <Stack spacing={1.25} sx={{ p: 2, overflowWrap: 'anywhere' }}>
             <Typography id={`${id}-title`} component="h2" variant="subtitle1" sx={{ fontWeight: 600 }}>{title}</Typography>
-            <Typography variant="subtitle2">{geometryOnly ? t('graphical.display.geometry') : t(`graphical.display.mode.${mode}`)}</Typography>
+            <Typography variant="subtitle2">{mode === 'geometry' ? t('graphical.display.geometry') : t(`graphical.display.mode.${mode}`)}</Typography>
             {showCrops && <Stack spacing={0.5}>
               <Typography variant="body2">{t(showTasks ? 'graphical.display.combinedCropLegend' : 'graphical.display.cropLegend')}</Typography>
               {!showTasks && <Stack component="ul" spacing={0.5} sx={legendList}>
@@ -144,10 +144,9 @@ export function GraphicalDisplayLegend({
               </LegendItem>}
               {!geometryOnly && hasCropLayouts && <LegendItem marker={<Box sx={{ width: 20, height: 14,
                 border: timeRange ? '1px dashed' : '1px solid', borderColor: 'text.secondary', borderRadius: 0.5 }} />}>
-                {t(timeRange ? 'graphical.display.legendLayoutRange' : mode === 'areas' ? 'graphical.display.legendLayoutDetail'
-                  : showTasks ? 'graphical.display.legendLayoutTasks' : 'graphical.display.legendLayoutCrop')}
+                {t(timeRange ? 'graphical.display.legendLayoutRange' : showCrops ? 'graphical.display.legendLayoutDetail' : 'graphical.display.legendLayoutTasks')}
               </LegendItem>}
-              {mode === 'areas' && <>
+              {geometryOnly && <>
                 {hasBoundary && <LegendItem marker={<Box sx={{ width: 20, height: 14, border: '1px dashed', borderColor: 'text.secondary' }} />}>
                   {t('graphical.display.legendBoundary')}
                 </LegendItem>}
