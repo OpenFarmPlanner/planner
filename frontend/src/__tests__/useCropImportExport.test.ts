@@ -57,6 +57,7 @@ function setup(selectedCrop: Crop | null = CROP) {
   const showSnackbar = vi.fn();
   const view = renderHook(() => useCropImportExport({
     activeProjectId: 42,
+    projectName: 'Sonnenacker',
     selectedCrop: selectedCrop ?? undefined,
     refreshCropsAfterImport,
     showSnackbar,

@@ -292,9 +292,10 @@
     "label": "Sezioni"
   },
   "downloadFilenames": {
+    "project": "Progetto",
     "cropTemplate": "modello_colture",
-    "cropExport": "esportazione_colture",
-    "crop": "coltura",
+    "cropExport": "Colture",
+    "crop": "Coltura",
     "unknown": "sconosciuto",
     "accountDataExport": "openfarmplanner-esportazione-dati",
     "projectExport": "dati_progetto"

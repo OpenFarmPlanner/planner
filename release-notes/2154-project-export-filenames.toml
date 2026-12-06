@@ -1,0 +1,25 @@
+id = "2154-project-export-filenames"
+category = "fixed"
+highlight = false
+link = "/app/project-settings"
+
+[text.de]
+summary = "Dateinamen für Projekt-, Kulturen- und Tabellenexporte enthalten jetzt den Projektnamen, den Inhalt und das Exportdatum."
+
+[text.en]
+summary = "Project, crop and table downloads now include the project name, export subject and date in the filename."
+
+[text.es]
+summary = "Los nombres de archivo de las exportaciones de proyectos, cultivos y tablas incluyen ahora el nombre del proyecto, el contenido y la fecha."
+
+[text.fr]
+summary = "Les noms des fichiers exportés pour les projets, les cultures et les tableaux indiquent désormais le projet, le contenu et la date."
+
+[text.it]
+summary = "I nomi dei file esportati per progetti, colture e tabelle includono ora il nome del progetto, il contenuto e la data."
+
+[text.nl]
+summary = "Bestandsnamen van project-, gewas- en tabelexports bevatten nu de projectnaam, de inhoud en de exportdatum."
+
+[text.pt]
+summary = "Os nomes dos ficheiros exportados de projetos, culturas e tabelas incluem agora o nome do projeto, o conteúdo e a data."

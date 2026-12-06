@@ -291,9 +291,10 @@
     "label": "Sections"
   },
   "downloadFilenames": {
+    "project": "Project",
     "cropTemplate": "crops_template",
-    "cropExport": "crops_export",
-    "crop": "crop",
+    "cropExport": "Crops",
+    "crop": "Crop",
     "unknown": "unknown",
     "accountDataExport": "openfarmplanner-data-export",
     "projectExport": "project_data"

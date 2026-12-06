@@ -1,13 +1,12 @@
 import { SPECIFIC_PROPERTY_PREFIX, specificPropertyDefinitions } from './specificProperties';
 import type { Crop } from '../api/types';
-import { toPortableCrop, slugifyFilenamePart } from './exportUtils';
+import { buildAllCropsFilename, toPortableCrop, slugifyFilenamePart } from './exportUtils';
 import { selectedSupplierName } from './supplierDataRows';
-import { buildDownloadFilename, downloadFilenameWord } from '../utils/downloadFilename';
+import { buildProjectDownloadFilename, downloadFilenameWord } from '../utils/downloadFilename';
 import { formatCompanionCell, type CompanionItemsByKind } from './companions';
 import { getLocalizedCropColumns, LIST_CELL_SEPARATOR } from './spreadsheetColumns';
 import { formatTimingWindows, windowsOfKind } from './timingWindows';
 import type { TimingWindowKind } from '../api/types';
-import { formatIsoDate } from '../utils/isoDate';
 import { downloadTabularFile } from '../export/tabularFile';
 import type { SpreadsheetFormat } from './spreadsheetTypes';
 import { CROP_REF_KEY, cropRefs as buildCropRefs, exchangeSheetNames, exchangeSheets, type ExchangeTableKey } from './cropExchangeColumns';
@@ -169,14 +168,19 @@ export const buildSpreadsheetFilename = (
   format: SpreadsheetExportFormat,
   scope: 'single' | 'all',
   t: (key: string) => string,
+  projectName: string | undefined,
   crop?: Crop,
+  date = new Date(),
 ): string => {
   const extension = format === 'csv' ? 'zip' : format;
   if (scope === 'single' && crop) {
     const unknown = downloadFilenameWord(t, 'unknown');
+    const name = slugifyFilenamePart(crop.name ?? '', unknown);
     const supplier = slugifyFilenamePart(selectedSupplierName(crop) || crop.seed_supplier || '', unknown);
     const variety = slugifyFilenamePart(crop.variety ?? '', unknown);
-    return buildDownloadFilename(t, 'crop', extension, [supplier, variety, formatIsoDate()]);
+    return buildProjectDownloadFilename(t, t('common:downloadFilenames.crop'), extension, {
+      projectName, parts: [name, supplier, variety], date,
+    });
   }
-  return buildDownloadFilename(t, 'cropExport', extension, [formatIsoDate()]);
+  return buildAllCropsFilename(t, projectName, date, extension);
 };

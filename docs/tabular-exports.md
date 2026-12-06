@@ -93,7 +93,7 @@ UTF-8 CSV files. The first spreadsheet defaults to ODS. A successful export
 remembers its format under `ofp.project.exportFormat`, independently of the
 Crops dialog. The current UI language determines the filename, manifest,
 worksheet or CSV names, headings and choice values; there is no separate
-export language. Headings carry no field keys. A reference becomes two
+export language. The download name includes the project name, localized export subject and export date. Headings carry no field keys. A reference becomes two
 columns, `<Target> · ID` and `<Target> · Name` (e.g. "Kultur · ID",
 "Kultur · Name"); the text IDs support joins across sheets and languages.
 

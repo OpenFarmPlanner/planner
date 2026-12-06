@@ -291,9 +291,10 @@
     "label": "Abschnitte"
   },
   "downloadFilenames": {
+    "project": "Projekt",
     "cropTemplate": "kulturen_vorlage",
-    "cropExport": "kulturen_export",
-    "crop": "kultur",
+    "cropExport": "Kulturen",
+    "crop": "Kultur",
     "unknown": "unbekannt",
     "accountDataExport": "openfarmplanner-datenexport",
     "projectExport": "Projektdaten"

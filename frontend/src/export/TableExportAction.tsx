@@ -8,7 +8,7 @@ import { getStoredActiveSeasonId } from '../seasons/activeSeasonStorage';
 import { assertActiveProject } from '../api/projectRequestScope';
 import { fetchAllPaginated } from '../api/api';
 import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
-import { buildLocalizedDownloadFilename } from '../utils/downloadFilename';
+import { buildProjectDownloadFilename } from '../utils/downloadFilename';
 import { ExportDialog } from './ExportDialog';
 import type { TabularCell } from './tabularSheet';
 import { DEFAULT_TABULAR_FORMAT, readExportFormat, saveExportFormat, TABULAR_FORMATS, type TabularFormat } from './tabularFormats';
@@ -40,6 +40,8 @@ export function TableExportAction({ projectId, title, load, renderTrigger }: Pro
 
   async function download(scope: 'view' | 'all', format: TabularFormat) {
     assertActiveProject(projectId);
+    const project = context?.activeProject;
+    const projectName = project?.project_id === projectId ? project.project_name : undefined;
     const controller = new AbortController();
     request.current = controller;
     const assertScope = () => {
@@ -56,7 +58,8 @@ export function TableExportAction({ projectId, title, load, renderTrigger }: Pro
     ]);
     assertScope();
     if (rows.length <= 1) return 'empty' as const;
-    downloadTabularFile([{ name: title, rows }], format, buildLocalizedDownloadFilename(title, format));
+    const filename = buildProjectDownloadFilename(t, title, format, { projectName });
+    downloadTabularFile([{ name: title, rows }], format, filename);
     return true;
   }
   const label = t('tableExport.action');

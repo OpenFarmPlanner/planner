@@ -3,7 +3,7 @@ import type { CompanionImportItem, Crop, CropTimingWindow } from '../api/types';
 import { toTimingWindowPayload } from './timingWindows';
 import type { CompanionItemsByKind } from './companions';
 import { formatIsoDate } from '../utils/isoDate';
-import { buildDownloadFilename, downloadFilenameWord } from '../utils/downloadFilename';
+import { buildProjectDownloadFilename, downloadFilenameWord } from '../utils/downloadFilename';
 import { INHERIT_DISPLAY_COLOR } from './displayColor';
 import { selectedSupplierName } from './supplierDataRows';
 import { portableSelectedSupplier, toPortableOffers, type PortableOffer } from './supplierOffers';
@@ -262,13 +262,23 @@ export const downloadJsonFile = (data: object, filename: string): void => {
   URL.revokeObjectURL(url);
 };
 
-export const buildSingleCropFilename = (crop: Crop, t: FilenameT, date = new Date()): string => {
+export const buildSingleCropFilename = (
+  crop: Crop,
+  t: FilenameT,
+  projectName: string | undefined,
+  date = new Date(),
+): string => {
   const unknown = downloadFilenameWord(t, 'unknown');
-  const name = slugifyFilenamePart(crop.name, unknown);
+  const name = slugifyFilenamePart(crop.name ?? '', unknown);
   const variety = slugifyFilenamePart(crop.variety ?? '', unknown);
-  return buildDownloadFilename(t, 'crop', 'json', [name, variety, formatIsoDate(date)]);
+  return buildProjectDownloadFilename(t, t('common:downloadFilenames.crop'), 'json', {
+    projectName, parts: [name, variety], date,
+  });
 };
 
-export const buildAllCropsFilename = (t: FilenameT, date = new Date()): string => (
-  buildDownloadFilename(t, 'cropExport', 'json', [formatIsoDate(date)])
-);
+export const buildAllCropsFilename = (
+  t: FilenameT,
+  projectName: string | undefined,
+  date = new Date(),
+  extension = 'json',
+): string => buildProjectDownloadFilename(t, t('common:downloadFilenames.cropExport'), extension, { projectName, date });
