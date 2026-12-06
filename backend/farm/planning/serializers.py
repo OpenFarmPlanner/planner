@@ -782,7 +782,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
 
     def get_layout_recommended_spacing(self, obj: PlantingPlan) -> dict[str, float | None] | None:
         bed_area = obj.bed_id and not obj.is_individual
-        if not obj.crop_id or not (bed_area or obj.row_count or (obj.layout or {}).get('procedural')):
+        supports_spacing = bed_area or obj.row_count or (obj.layout or {}).get('procedural')
+        if not obj.crop_id or not supports_spacing:
             return None
         probe = PlantingPlan(crop=obj.crop, project_id=obj.project_id, row_count=obj.row_count)
         index = self._general_crop_index(obj)
