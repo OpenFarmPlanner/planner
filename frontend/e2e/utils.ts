@@ -74,6 +74,8 @@ export async function selectGraphicDisplay(page: Page, mode: string) {
   const item = page.getByRole('menuitemradio', { name: mode, exact: true });
   await item.press('Enter');
   await expectGraphicDisplayMode(page, mode);
+  // The closing menu keeps its invisible backdrop over the drawing until its exit transition ends.
+  await expect(page.getByRole('menuitemradio', { name: mode, exact: true, includeHidden: true })).toHaveCount(0);
 }
 
 /** The Graphic's current zoom, read from the drawing; the numeric zoom readout is gone (#1993). */

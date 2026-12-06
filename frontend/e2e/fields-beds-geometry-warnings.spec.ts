@@ -377,7 +377,7 @@ for (const mobile of [false, true]) {
         await page.mouse.down();
         await page.mouse.move(x + 15, y, { steps: 4 });
         await page.mouse.up();
-        await expect(page).toHaveURL(/fields-beds$/);
+        await expect(page).toHaveURL(/graphic-planning$/);
       }
       const zoomOut = page.getByRole('button', { name: 'Herauszoomen', exact: true });
       const collapse = await expandCompactCanvasTools(page);
