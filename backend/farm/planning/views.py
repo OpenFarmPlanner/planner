@@ -141,7 +141,6 @@ from .season_context import resolve_record_season
 from .serializers import (
     CropLayoutAllocationSerializer,
     CropLayoutPlacementSerializer,
-    PreviousRowSettingsSerializer,
     GrowingAreaPlanHierarchySerializer,
     HarvestActualDateResultSerializer,
     HarvestActualDateUpdateSerializer,
@@ -149,6 +148,7 @@ from .serializers import (
     IndividualPlantHierarchySerializer,
     PlantingPlanDetailSerializer,
     PlantingPlanSerializer,
+    PreviousRowSettingsSerializer,
     TaskFilterSerializer,
     TaskSerializer,
     YieldComparisonQuerySerializer,
@@ -526,14 +526,20 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         'individual_removal',
     }
 
-    @extend_schema(parameters=[OpenApiParameter('crop', int, required=True)], responses=PreviousRowSettingsSerializer(many=True))
+    @extend_schema(
+        parameters=[OpenApiParameter('crop', int, required=True)],
+        responses=PreviousRowSettingsSerializer(many=True),
+    )
     @action(detail=False, methods=['get'], url_path='row-settings')
     def row_settings(self, request):
-        """Read only previous row settings for this exact project crop, across active and past seasons."""
-        crop_id = serializers.IntegerField(min_value=1).run_validation(request.query_params.get('crop'))
+        """Previous row settings for this project crop across seasons."""
+        crop_id = serializers.IntegerField(min_value=1).run_validation(
+            request.query_params.get('crop'),
+        )
         sources = (
             PlantingPlan.objects.filter(
-                project=request.active_project, crop_id=crop_id, crop__project=request.active_project,
+                project=request.active_project, crop_id=crop_id,
+                crop__project=request.active_project,
                 season__deleted_at__isnull=True, row_count__gt=0, row_length_m__gt=0,
             ).exclude(PlantingPlan.individual_placements())
             .exclude(layout__has_key='angle_deg')
@@ -542,7 +548,8 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             .annotate(direction=KeyTextTransform('direction', 'layout'))
             .values(*PreviousRowSettingsSerializer.Meta.fields)
         )
-        return self.get_paginated_response(PreviousRowSettingsSerializer(self.paginate_queryset(sources), many=True).data)
+        page = self.paginate_queryset(sources)
+        return self.get_paginated_response(PreviousRowSettingsSerializer(page, many=True).data)
 
     def _is_individual_hierarchy_read(self) -> bool:
         return self.action == 'list' and self.request.query_params.get('individual_only') == 'true'
@@ -860,10 +867,10 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
     ) -> tuple[PlantingPlanSerializer, dict[str, Any]] | Response:
         if plan.bed_id:
             plan.bed = Bed.objects.select_for_update().get(pk=plan.bed_id)
-        spacing = {name: data[name] for name in SPACING_FIELDS if name in data}
+        options = {name: data[name] for name in (*SPACING_FIELDS, 'graphic_scene') if name in data}
         if layout_input is ...:
             layout_input = self.request.data['layout']
-        payload = {'layout': layout_input, **spacing}
+        payload = {'layout': layout_input, **options}
         previous = plan.layout or {}
         to_area = (
             plan.bed_id and not plan.is_individual and previous.get('kind') == 'rows'
@@ -875,8 +882,6 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             # Only this checked placement endpoint clears the row prescription. The
             # consequence preview, revision check and undo batch below apply together.
             payload['row_count'] = None
-        if 'graphic_scene' in data:
-            payload['graphic_scene'] = data['graphic_scene']
         serializer = self.get_serializer(plan, data=payload, partial=True)
         season_id = resolve_season_id_from_request(self.request)
         if not serializer.get_layout_location_id(plan) or plan.season_id != season_id:
