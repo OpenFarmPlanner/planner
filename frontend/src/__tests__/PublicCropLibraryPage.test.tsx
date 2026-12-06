@@ -2241,14 +2241,18 @@ describe('PublicCropLibraryPage', () => {
     expect(screen.queryByText('70 Tage')).not.toBeInTheDocument();
   }, 30000);
 
-  it('offers variety completion directly on an already linked general culture', async () => {
+  it('offers variety completion and a separate available update in the linked culture header', async () => {
     const general: PublicCrop = { ...publicCrops[0], id: 3, variety: '', crop_species: 17,
-      project_import_status: { crop_id: 93, crop_name: 'Tomate', is_up_to_date: true, is_modified_from_source: false } };
+      project_import_status: { crop_id: 93, crop_name: 'Tomate', is_up_to_date: false, is_modified_from_source: false } };
     const variety = { ...publicCrops[0], crop_species: 17 };
     publicCropApiMocks.list.mockResolvedValue(paginated([general, variety]));
     renderPage(['/app/crop-library?cropId=3']);
-    const action = await screen.findByRole('button', { name: 'Sorten importieren', exact: true });
-    expect(screen.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toBeDisabled();
+    const header = within(await screen.findByTestId('public-crop-detail-header'));
+    const action = header.getByRole('button', { name: 'Sorten importieren', exact: true });
+    expect(screen.getAllByRole('button', { name: 'Sorten importieren', exact: true })).toHaveLength(1);
+    expect(header.getByRole('button', { name: 'Im Projekt aktualisieren', exact: true })).toBeEnabled();
+    expect(header.getByTestId('public-crop-link-status')).toHaveTextContent('Bereits verknüpft');
+    expect(screen.getByText('1 Sorte verfügbar · 1 noch nicht verknüpft')).toBeVisible();
     fireEvent.click(action);
     expect(await screen.findByRole('dialog', { name: 'Sorten auswählen' })).toBeVisible();
     expect(screen.getByText('Die allgemeine Kultur ist bereits verknüpft und bleibt unverändert.')).toBeVisible();
@@ -2327,7 +2331,7 @@ describe('PublicCropLibraryPage', () => {
       expect(search).toHaveValue('Tomate');
       await user.click(screen.getByRole('option', { name: 'Tomate', exact: true }));
       await waitFor(() => expect(within(screen.getByTestId('public-crop-detail-header'))
-        .getByRole('button', { name: 'Bereits verknüpft' })).toBeDisabled());
+        .getByTestId('public-crop-link-status')).toHaveTextContent('Bereits verknüpft'));
       expect(publicCropApiMocks.importPreview).toHaveBeenCalledTimes(1);
     });
 
@@ -2356,7 +2360,7 @@ describe('PublicCropLibraryPage', () => {
       const assertRetained = () => {
         expect(search).toHaveValue('Tomate');
         expect(within(screen.getByTestId('public-crop-detail-header'))
-          .getByRole('button', { name: 'Bereits verknüpft' })).toBeDisabled();
+          .getByTestId('public-crop-link-status')).toHaveTextContent('Bereits verknüpft');
         expect(screen.getByRole('option', { name: 'Tomate (Roma)' })).toBeInTheDocument();
         expect(publicCropApiMocks.importToProject).toHaveBeenCalledTimes(1);
       };
@@ -2646,11 +2650,11 @@ describe('PublicCropLibraryPage', () => {
       const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
       await user.click(within(cropDetailHeader).getByRole('button', { name: 'Importieren und verknüpfen' }));
 
-      expect(await within(cropDetailHeader).findByRole('button', { name: 'Bereits verknüpft' })).toBeDisabled();
+      expect(await within(cropDetailHeader).findByTestId('public-crop-link-status')).toHaveTextContent('Bereits verknüpft');
       expect(screen.queryByRole('dialog', { name: 'Werte aus der Kulturbibliothek übernehmen' })).not.toBeInTheDocument();
     });
 
-    it('disables the update button and explains why when the project copy already matches the library', async () => {
+    it('shows linked status without an update action when the project copy already matches the library', async () => {
       publicCropApiMocks.list.mockResolvedValue(paginated([
         {
           ...publicCrops[0],
@@ -2664,11 +2668,8 @@ describe('PublicCropLibraryPage', () => {
       await user.click(await screen.findByRole('option', { name: 'Tomate' }));
       await user.click(await screen.findByRole('option', { name: 'Tomate (Roma)' }));
       const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
-      const updateButton = within(cropDetailHeader).getByRole('button', { name: 'Bereits verknüpft' });
-      expect(updateButton).toBeDisabled();
-
-      await user.hover(updateButton.parentElement as HTMLElement);
-      expect(await screen.findByText('Bereits aktuell – keine Änderungen vorhanden')).toBeInTheDocument();
+      expect(within(cropDetailHeader).getByTestId('public-crop-link-status')).toHaveTextContent('Bereits verknüpft');
+      expect(within(cropDetailHeader).queryByRole('button', { name: /Bereits verknüpft|Im Projekt aktualisieren/ })).not.toBeInTheDocument();
       expect(publicCropApiMocks.importToProject).not.toHaveBeenCalled();
     });
 
@@ -2695,7 +2696,7 @@ describe('PublicCropLibraryPage', () => {
       await user.click(await screen.findByRole('option', { name: 'Tomate' }));
       await user.click(await screen.findByRole('option', { name: 'Tomate (Roma)' }));
       const cropDetailHeader = screen.getByTestId('public-crop-detail-header');
-      expect(within(cropDetailHeader).getByRole('button', { name: 'Bereits verknüpft' })).toBeDisabled();
+      expect(within(cropDetailHeader).getByTestId('public-crop-link-status')).toHaveTextContent('Bereits verknüpft');
 
       await user.click(within(cropDetailHeader).getByRole('button', { name: 'Bearbeiten' }));
       const editDialog = await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' });

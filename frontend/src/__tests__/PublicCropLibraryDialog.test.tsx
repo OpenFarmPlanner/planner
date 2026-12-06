@@ -5,6 +5,7 @@ import { Button, Dialog, DialogActions, DialogTitle } from '@mui/material';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicCropLibraryDialog } from '../crop-library/components/PublicCropLibraryDialog';
+import { publicCropAPI } from '../api/api';
 import type { PublicCrop } from '../api/types';
 import i18n from '../i18n/config';
 
@@ -152,15 +153,66 @@ describe('PublicCropLibraryDialog', () => {
     await user.click(screen.getByRole('button', { name: i18n.t('filters.openAdvanced', { ns: 'crops' }) }));
     expect(screen.getByLabelText(i18n.t('filters.growthDaysMin', { ns: 'crops' }))).toHaveValue(1);
   });
-  it('shows a neutral linked action and prevents redundant import of an up-to-date row', async () => {
+  it('shows linked status by the title without offering another import', async () => {
     const onImport = vi.fn();
     renderDialog({ open: true, loading: false, error: null, importingId: null,
       crops: [{ ...crop, project_import_status: {
         crop_id: 9, crop_name: 'Tomate (Roma)', is_modified_from_source: false, is_up_to_date: true,
       } }], initialSelectedId: crop.id, onClose: vi.fn(), onSearch: vi.fn(), onImport });
-    const linked = await screen.findByRole('button', { name: 'Bereits verknüpft' });
-    expect(linked).toBeDisabled();
+    expect(await screen.findByTestId('public-crop-link-status')).toHaveTextContent('Bereits verknüpft');
+    expect(screen.queryByRole('button', { name: 'Bereits verknüpft' })).not.toBeInTheDocument();
     expect(onImport).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { linked: false, hasVarieties: true, expected: 'Kultur importieren', selector: true },
+    { linked: false, hasVarieties: false, expected: 'Kultur importieren', selector: false },
+    { linked: true, hasVarieties: true, expected: 'Sorten importieren', selector: true },
+    { linked: true, hasVarieties: false, expected: null, selector: false },
+  ])('uses the full species response for the primary action ($linked, $hasVarieties)', async ({
+    linked, hasVarieties, expected, selector,
+  }) => {
+    const projectStatus = { crop_id: 9, is_modified_from_source: false, is_up_to_date: true };
+    const parent: PublicCrop = {
+      ...crop, id: 20, variety: '', crop_species: 101, project_import_status: linked ? projectStatus : undefined,
+    };
+    const varieties: PublicCrop[] = hasVarieties ? [
+      { ...crop, id: 21, crop_species: 101, project_import_status: { ...projectStatus, crop_id: 10 } },
+      { ...crop, id: 22, crop_species: 101, project_import_status: undefined },
+    ] : [];
+    const listAll = vi.spyOn(publicCropAPI, 'listAll').mockResolvedValue({
+      results: [parent, ...varieties], count: 1 + varieties.length, next: null, previous: null,
+    });
+    const onImport = vi.fn();
+    const onImportVarieties = vi.fn();
+    const props = {
+      open: true, loading: false, error: null, importingId: null, crops: [parent],
+      activeProjectId: 57, initialSelectedId: parent.id, onClose: vi.fn(), onSearch: vi.fn(), onImport, onImportVarieties,
+    };
+    const view = renderDialog(props);
+
+    expect(await screen.findByText(hasVarieties
+      ? '2 Sorten verfügbar · 1 noch nicht verknüpft'
+      : '0 Sorten verfügbar · 0 noch nicht verknüpft')).toBeVisible();
+    expect(listAll).toHaveBeenCalledWith({ crop_species: 101 });
+    if (expected) {
+      const action = screen.getByRole('button', { name: expected, exact: true });
+      expect(action).toBeEnabled();
+      await userEvent.click(action);
+      expect(selector ? onImportVarieties : onImport).toHaveBeenCalledWith(parent);
+      expect(selector ? onImport : onImportVarieties).not.toHaveBeenCalled();
+    } else {
+      expect(screen.queryByRole('button', { name: /importieren|Bereits verknüpft/ })).not.toBeInTheDocument();
+      const refreshedParent = { ...parent };
+      listAll.mockResolvedValue({
+        results: [refreshedParent, { ...crop, crop_species: 101 }], count: 2, next: null, previous: null,
+      });
+      view.rerender(<MemoryRouter><PublicCropLibraryDialog {...props} crops={[refreshedParent]} /></MemoryRouter>);
+      expect(await screen.findByText('1 Sorte verfügbar · 1 noch nicht verknüpft')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Sorten importieren', exact: true })).toBeEnabled();
+      expect(onImport).not.toHaveBeenCalled();
+      expect(onImportVarieties).not.toHaveBeenCalled();
+    }
   });
   beforeEach(() => {
     mockMobileViewport();
@@ -169,6 +221,7 @@ describe('PublicCropLibraryDialog', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: originalMatchMedia,
@@ -697,6 +750,7 @@ describe('PublicCropLibraryDialog', () => {
     const onClose = vi.fn();
     const species: PublicCrop = { ...crop, id: 30, variety: '', crop_species: 101 };
     const variety: PublicCrop = { ...crop, id: 31, crop_species: 101 };
+    vi.spyOn(publicCropAPI, 'listAll').mockResolvedValue({ results: [species, variety], count: 2, next: null, previous: null });
     function PageWithVarietyImport() {
       const [varietyParent, setVarietyParent] = useState<PublicCrop | null>(null);
       return (
@@ -718,7 +772,7 @@ describe('PublicCropLibraryDialog', () => {
 
     await user.click(await screen.findByRole('option', { name: 'Tomate' }));
     await waitFor(() => expect(historyKeys()).toEqual(entryKeys));
-    await user.click(screen.getByRole('button', { name: i18n.t('library.varietyImport.action', { ns: 'crops' }) }));
+    await user.click(await screen.findByRole('button', { name: 'Kultur importieren', exact: true }));
     expect(varietyDialog()).toBeInTheDocument();
     await waitFor(() => expect(window.history.state).toHaveProperty('openFarmPlannerPublicCropLibraryStackedDialog'));
 
@@ -728,7 +782,7 @@ describe('PublicCropLibraryDialog', () => {
     await waitFor(() => expect(historyKeys()).toEqual(entryKeys));
     expect(screen.getByRole('heading', { level: 6, name: 'Tomate' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: i18n.t('library.varietyImport.action', { ns: 'crops' }) }));
+    await user.click(screen.getByRole('button', { name: 'Kultur importieren', exact: true }));
     await waitFor(() => expect(window.history.state).toHaveProperty('openFarmPlannerPublicCropLibraryStackedDialog'));
     act(() => {
       window.history.back();

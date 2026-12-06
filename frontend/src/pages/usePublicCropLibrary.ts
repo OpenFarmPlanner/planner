@@ -103,11 +103,7 @@ export function usePublicCropLibrary({
       ? withProjectImportStatus(entry, crop) : entry));
   }, []);
 
-  const handleImportPublicCrop = async (publicCrop: PublicCrop, mode?: 'new', skipVarieties = false) => {
-    if (!skipVarieties && !mode && !publicCrop.variety?.trim() && publicCrop.crop_species && !publicCrop.project_import_status) {
-      setVarietyImport(publicCrop);
-      return;
-    }
+  const handleImportPublicCrop = async (publicCrop: PublicCrop, mode?: 'new') => {
     if (importInFlight.current) return;
     importInFlight.current = true;
     const name = getPublicCropTitle(publicCrop, language, t('library.translation.missingName'));

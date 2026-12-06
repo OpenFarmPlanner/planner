@@ -1260,7 +1260,6 @@
     "importProjectChanged": "Il progetto attivo è cambiato. Riavvia l'importazione nel progetto desiderato.",
     "importMatchChanged": "Le colture corrispondenti nel progetto sono cambiate. Importa di nuovo per esaminare destinazione e valori.",
     "importUpdateButton": "Aggiorna nel progetto",
-    "importUpToDateTooltip": "Già aggiornata: nessuna modifica disponibile",
     "importing": "Importazione…",
     "importSuccess": "«{{name}}» è stata importata in questo progetto.",
     "importError": "Impossibile importare la coltura pubblica.",
@@ -1970,6 +1969,12 @@
       }
     },
     "varietyImport": {
+      "availableCount_one": "{{count}} varietà disponibile",
+      "availableCount_other": "{{count}} varietà disponibili",
+      "unlinkedCount_one": "{{count}} ancora da collegare",
+      "unlinkedCount_other": "{{count}} ancora da collegare",
+      "availableCount_many": "{{count}} varietà disponibili",
+      "unlinkedCount_many": "{{count}} ancora da collegare",
       "action": "Importa varietà",
       "title": "Scegli le varietà",
       "parentIncluded": "La coltura generale è inclusa in questa importazione.",

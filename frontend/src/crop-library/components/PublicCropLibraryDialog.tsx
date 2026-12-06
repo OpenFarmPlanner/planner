@@ -36,6 +36,9 @@ import { PublicCropFiltersPopover } from './PublicCropFiltersPopover';
 import { PublicCropBatchImportDialog } from './PublicCropBatchImportDialog';
 import { PublicCropBatchActions, PublicCropBatchSelectButton } from './PublicCropBatchSelection';
 import { usePublicCropBatchSelection } from '../hooks/usePublicCropBatchSelection';
+import { usePublicCropVarietyCounts } from '../hooks/usePublicCropVarietyCounts';
+import { getPublicCropImportAction, PUBLIC_CROP_IMPORT_LABELS } from '../publicCropImportActions';
+import { PublicCropLinkStatus, PublicCropVarietySummary } from './PublicCropImportMetadata';
 import {
   EMPTY_PUBLIC_CROP_FILTERS,
   countActivePublicCropFilters,
@@ -304,6 +307,19 @@ export function PublicCropLibraryDialog({
     () => filteredCrops.find((entry) => entry.id === selectedId) ?? null,
     [filteredCrops, selectedId],
   );
+  const isGeneralCrop = Boolean(selectedCrop && !selectedCrop.variety?.trim());
+  const varietyCounts = usePublicCropVarietyCounts(open ? selectedCrop : null, activeProjectId);
+  const primaryImport = getPublicCropImportAction(selectedCrop, onImportVarieties ? varietyCounts?.unlinked : 0);
+  const hasSeparateUpdate = primaryImport === 'varieties' && !selectedCrop?.project_import_status?.is_up_to_date;
+  const isCheckingVarieties = primaryImport === 'culture' && varietyCounts === undefined;
+  const importPrimary = () => {
+    if (!selectedCrop) return;
+    if (onImportVarieties && (primaryImport === 'varieties' || (primaryImport === 'culture' && varietyCounts?.total !== 0))) {
+      onImportVarieties(selectedCrop);
+    } else {
+      onImport(selectedCrop);
+    }
+  };
   const selectedParent = useMemo(() => findSpeciesCrop(selectedCrop, crops), [selectedCrop, crops]);
   const isPerennial = (selectedCrop?.life_cycle || selectedParent?.life_cycle) === 'perennial';
   const annualWindow = selectedCrop?.annual_harvest_window || selectedParent?.annual_harvest_window;
@@ -476,9 +492,12 @@ export function PublicCropLibraryDialog({
             <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: useMobileFilterLayout ? 1.5 : 2, minHeight: useMobileFilterLayout ? '100%' : 420, maxHeight: useMobileFilterLayout ? 'none' : 420, overflowY: 'auto', scrollbarGutter: 'stable' }}>
             {selectedCrop ? (
               <>
-                <Typography variant="h6" sx={{ lineHeight: 1.25 }}>
-                  {getPublicCropTitle(selectedCrop, language, t('library.translation.missingName'))}
-                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+                  <Typography variant="h6" sx={{ lineHeight: 1.25, minWidth: 0, overflowWrap: 'anywhere' }}>
+                    {getPublicCropTitle(selectedCrop, language, t('library.translation.missingName'))}
+                  </Typography>
+                  {selectedCrop.project_import_status ? <PublicCropLinkStatus /> : null}
+                </Box>
                 {selectedCrop.variety ? (
                   <Typography color="text.secondary" sx={{ mb: 0.75, lineHeight: 1.35 }}>{selectedCrop.variety}</Typography>
                 ) : null}
@@ -517,10 +536,9 @@ export function PublicCropLibraryDialog({
                     </Typography>
                   ) : null}
                 </Box>
-                {!selectedCrop.variety?.trim() && selectedCrop.crop_species && onImportVarieties
-                  && crops.some(entry => entry.crop_species === selectedCrop.crop_species && entry.variety?.trim()) ? (
+                {isGeneralCrop ? (
                   <DetailSection title={t('hierarchy.varietiesTitle')} outlined>
-                    <Button disabled={importingId !== null} onClick={() => onImportVarieties(selectedCrop)}>{t('library.varietyImport.action')}</Button>
+                    <PublicCropVarietySummary counts={varietyCounts} />
                   </DetailSection>
                 ) : null}
                 <DetailSection title={t('library.page.sections.notes')} outlined showHeaderDivider>
@@ -550,24 +568,26 @@ export function PublicCropLibraryDialog({
           {t('library.openFullPage')}
         </Button>
         <Button onClick={closeDialog}>{t('form.cancel')}</Button>
-        <DisabledActionTooltip
+        {hasSeparateUpdate && selectedCrop ? <Button
+          disabled={importingId !== null}
+          onClick={() => onImport(selectedCrop)}
+        >
+          {importingId === selectedCrop.id ? t('library.importing') : t(PUBLIC_CROP_IMPORT_LABELS.update)}
+        </Button> : null}
+        {primaryImport || !selectedCrop ? <DisabledActionTooltip
           title={!selectedCrop
             ? t('disabledReasons.selectEntry')
-            : importingId !== null
-              ? t('common:disabledReasons.busy')
-              : selectedCrop.project_import_status?.is_up_to_date
-                ? t('library.importUpToDateTooltip') : ''}
+            : importingId !== null || isCheckingVarieties ? t('common:disabledReasons.busy') : ''}
         >
           <Button
             variant="contained"
-            onClick={() => selectedCrop && onImport(selectedCrop)}
-            disabled={!selectedCrop || importingId !== null || Boolean(selectedCrop.project_import_status?.is_up_to_date)}
+            onClick={importPrimary}
+            disabled={!selectedCrop || importingId !== null || isCheckingVarieties}
           >
-            {importingId === selectedCrop?.id ? t('library.importing')
-              : selectedCrop?.project_import_status?.is_up_to_date ? t('library.linkExisting.alreadyLinked')
-                : selectedCrop?.project_import_status ? t('library.importUpdateButton') : t('library.importButton')}
+            {importingId === selectedCrop?.id && !hasSeparateUpdate ? t('library.importing')
+              : t(primaryImport ? PUBLIC_CROP_IMPORT_LABELS[primaryImport] : 'library.importButton')}
           </Button>
-        </DisabledActionTooltip>
+        </DisabledActionTooltip> : null}
       </DialogActions>
     </Dialog>
     {batch.preview && onBatchComplete && <PublicCropBatchImportDialog open={open && batch.preview.open}

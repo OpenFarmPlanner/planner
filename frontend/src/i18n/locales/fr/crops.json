@@ -1260,7 +1260,6 @@
     "importProjectChanged": "Le projet actif a changé. Relancez l’importation dans le projet souhaité.",
     "importMatchChanged": "Les cultures correspondantes de ce projet ont changé. Relancez l’importation pour vérifier la cible et les valeurs.",
     "importUpdateButton": "Mettre à jour dans le projet",
-    "importUpToDateTooltip": "Déjà à jour – aucune modification disponible",
     "importing": "Import…",
     "importSuccess": "« {{name}} » a été importée dans ce projet.",
     "importError": "La culture publique n'a pas pu être importée.",
@@ -1970,6 +1969,12 @@
       }
     },
     "varietyImport": {
+      "availableCount_one": "{{count}} variété disponible",
+      "availableCount_other": "{{count}} variétés disponibles",
+      "unlinkedCount_one": "{{count}} à lier au projet",
+      "unlinkedCount_other": "{{count}} à lier au projet",
+      "availableCount_many": "{{count}} variétés disponibles",
+      "unlinkedCount_many": "{{count}} à lier au projet",
       "action": "Importer des variétés",
       "title": "Choisir les variétés",
       "parentIncluded": "La culture générale est incluse dans cet import.",

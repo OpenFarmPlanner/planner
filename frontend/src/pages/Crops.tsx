@@ -1021,9 +1021,10 @@ function Crops() {
 
       {varietyImport ? <PublicCropVarietyImportDialog key={varietyImport.id} parent={varietyImport}
         termsAlreadyAccepted={Boolean(user?.public_library_terms_accepted)} onClose={() => setVarietyImport(null)}
-        onComplete={handleVarietyImportSuccess} onWithoutVarieties={() => {
+        onComplete={handleVarietyImportSuccess} onWithoutVarieties={(parent) => {
           setVarietyImport(null);
-          void handleImportPublicCrop(varietyImport, undefined, true);
+          if (!parent.project_import_status) void handleImportPublicCrop(parent);
+          else void refreshPublicCrops();
         }} /> : null}
       {importLink ? <ExistingCropLinkDialog publicCrop={importLink.publicCrop} candidates={importLink.candidates}
         termsAlreadyAccepted={Boolean(user?.public_library_terms_accepted)} onTermsAccepted={refreshUser}

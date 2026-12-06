@@ -1230,7 +1230,6 @@
     "importProjectChanged": "The active project has changed. Restart the import in the intended project.",
     "importMatchChanged": "Matching crops in this project have changed. Import again to review the target and values.",
     "importUpdateButton": "Update in project",
-    "importUpToDateTooltip": "Already up to date – no changes available",
     "importing": "Importing…",
     "importSuccess": "\"{{name}}\" was imported into this project.",
     "importError": "The public crop could not be imported.",
@@ -1923,6 +1922,10 @@
       }
     },
     "varietyImport": {
+      "availableCount_one": "{{count}} variety available",
+      "availableCount_other": "{{count}} varieties available",
+      "unlinkedCount_one": "{{count}} not yet linked",
+      "unlinkedCount_other": "{{count}} not yet linked",
       "action": "Import varieties",
       "title": "Select varieties",
       "parentIncluded": "The general culture is included in this import.",

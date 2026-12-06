@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import type { PublicCrop } from '../api/types';
 import type { CommandSpec } from '../commands/types';
 import { keywordList } from '../commands/keywordList';
+import { PUBLIC_CROP_IMPORT_LABELS, type PublicCropImportAction } from './publicCropImportActions';
 
 export type CreatePublicCropLibraryCommandSpecsOptions = {
   /** Command palette labels and search keywords follow the UI language. */
@@ -13,6 +14,7 @@ export type CreatePublicCropLibraryCommandSpecsOptions = {
   handleImport: () => void;
   openEditDialog: () => void;
   selectedCrop?: PublicCrop | null;
+  importAction: PublicCropImportAction | null;
   importing: boolean;
 };
 
@@ -24,6 +26,7 @@ export function createPublicCropLibraryCommandSpecs({
   handleImport,
   openEditDialog,
   selectedCrop,
+  importAction,
   importing,
 }: CreatePublicCropLibraryCommandSpecsOptions): CommandSpec[] {
   return [
@@ -51,21 +54,16 @@ export function createPublicCropLibraryCommandSpecs({
     },
     {
       id: 'publicCropLibrary.import',
-      label: selectedCrop?.project_import_status?.is_up_to_date
-        ? t('crops:library.linkExisting.alreadyLinked')
-        : t(selectedCrop?.project_import_status
-          ? 'crops:library.importUpdateButton' : 'crops:library.commands.import'),
+      label: t(!importAction && selectedCrop?.project_import_status
+        ? 'crops:library.linkExisting.alreadyLinked'
+        : importAction && importAction !== 'variety'
+          ? `crops:${PUBLIC_CROP_IMPORT_LABELS[importAction]}` : 'crops:library.commands.import'),
       group: 'navigation',
       keywords: keywordList(t, 'crops:library.commands.keywords.import'),
       shortcutHint: 'Alt+I',
       keys: { alt: true, key: 'i' },
       contextTags: ['publicCropLibrary'],
-      // Mirrors the header button: an imported copy that already matches the
-      // library has nothing to pull, so the command is off too rather than
-      // being the one way left to trigger the no-op.
-      isEnabled: () => Boolean(selectedCrop)
-        && !importing
-        && !selectedCrop?.project_import_status?.is_up_to_date,
+      isEnabled: () => Boolean(selectedCrop && importAction) && !importing,
       action: handleImport,
     },
     {

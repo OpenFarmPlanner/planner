@@ -16,6 +16,7 @@ interface CropVarietiesOverviewProps {
   cropCrop: Crop;
   onSelect: (crop: Crop) => void;
   action?: ReactNode;
+  summary?: ReactNode;
   publicLibrary?: boolean;
 }
 
@@ -24,6 +25,7 @@ export function CropVarietiesOverview({
   cropCrop,
   onSelect,
   action,
+  summary,
   publicLibrary,
 }: CropVarietiesOverviewProps) {
   const { t } = useTranslation('crops');
@@ -50,8 +52,9 @@ export function CropVarietiesOverview({
         </Stack>
         {action}
       </Stack>
+      {summary ? <Box sx={{ mb: 1 }}>{summary}</Box> : null}
       {varieties.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
+        summary ? null : <Typography variant="body2" color="text.secondary">
           {t('hierarchy.varietiesEmpty')}
         </Typography>
       ) : (

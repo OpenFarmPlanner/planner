@@ -1,0 +1,25 @@
+id = "2214-library-import-actions"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "In der Kulturbibliothek importierst du Kultur oder Sorten an derselben Stelle. Du siehst, wie viele Sorten verfügbar und noch nicht verknüpft sind."
+
+[text.en]
+summary = "Import a crop or its varieties from the same area in the crop library. See how many varieties are available and how many still need linking."
+
+[text.fr]
+summary = "Importez une culture ou ses variétés au même endroit dans la bibliothèque. Le nombre de variétés disponibles et à lier est affiché."
+
+[text.es]
+summary = "Importa un cultivo o sus variedades desde el mismo lugar de la biblioteca. Consulta cuántas variedades hay disponibles y cuántas faltan por vincular."
+
+[text.it]
+summary = "Importa una coltura o le sue varietà dallo stesso punto della biblioteca. Vedi quante varietà sono disponibili e quante restano da collegare."
+
+[text.nl]
+summary = "Importeer een teelt of de bijbehorende rassen op dezelfde plek in de teeltbibliotheek. Je ziet hoeveel rassen beschikbaar en nog niet gekoppeld zijn."
+
+[text.pt]
+summary = "Importe uma cultura ou as respetivas variedades no mesmo local da biblioteca. Veja quantas variedades estão disponíveis e por associar."
