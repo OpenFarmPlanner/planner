@@ -103,7 +103,10 @@ test('remembers a separate Graphic location for each project', async ({ page, re
   const name = page.getByTestId('graphical-location-name');
   const chooseProject = async (project: string) => {
     await switcher.click();
-    await page.getByRole('menuitem', { name: project, exact: true }).click();
+    await Promise.all([
+      page.waitForEvent('domcontentloaded'),
+      page.getByRole('menuitem', { name: project, exact: true }).click(),
+    ]);
     await expect(switcher).toContainText(project);
   };
   await apiRequest(page, 'POST', '/locations/', { name: 'Zusatzfläche West' });
@@ -125,10 +128,8 @@ test('remembers a separate Graphic location for each project', async ({ page, re
     await expect(name).toHaveText('Zusatzfläche Ost');
 
     await chooseProject(firstName);
-    await page.goto('/app/graphic-planning');
     await expect(name).toHaveText('Zusatzfläche West');
     await chooseProject(secondName);
-    await page.goto('/app/graphic-planning');
     await expect(name).toHaveText('Zusatzfläche Ost');
   } finally {
     await resetE2EScenario(request, second.slug);
