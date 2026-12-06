@@ -109,7 +109,7 @@ interface CropDetailProps {
   onOpenHistory?: () => void;
   exportViewRef?: React.RefObject<((records: Crop[]) => Crop[]) | null>;
   onExportCrop?: () => void;
-  onPublishCrop?: () => void;
+  onPublishCrop?: (returnRowId?: string) => void;
   /** Called after a pending public-library update was applied to the selected crop. */
   onPublicUpdateApplied?: () => void;
   onSupplierDataSaved?: (crop: Crop) => void;
@@ -505,28 +505,29 @@ const detailSectionGridSx = {
     cropId: number;
     fromCropId: number | null;
     trigger: CropLibraryTrigger;
+    rowId: string;
   } | null>(null);
-  const runLibraryTrigger = useCallback((trigger: CropLibraryTrigger): void => {
+  const runLibraryTrigger = useCallback((trigger: CropLibraryTrigger, rowId: string): void => {
     // Same guards as the badge-row button, which is disabled while a publish
     // of the selected crop is in flight or while its diff is loading.
     if (trigger === 'publish') {
       if (!isPublishingCrop) {
-        onPublishCrop?.();
+        onPublishCrop?.(rowId);
       }
     } else if (!publicUpdate.isLoading) {
       publicUpdate.openDiff();
     }
   }, [isPublishingCrop, onPublishCrop, publicUpdate]);
-  const handleListLibraryAction = (node: ProjectCropHierarchyItem, trigger: CropLibraryTrigger): void => {
+  const handleListLibraryAction = (node: ProjectCropHierarchyItem, trigger: CropLibraryTrigger, rowId: string): void => {
     const cropId = node.crop?.id;
     if (cropId === undefined) {
       return;
     }
     if (selectedCrop?.id === cropId) {
-      runLibraryTrigger(trigger);
+      runLibraryTrigger(trigger, rowId);
       return;
     }
-    pendingListLibraryActionRef.current = { cropId, fromCropId: selectedCrop?.id ?? null, trigger };
+    pendingListLibraryActionRef.current = { cropId, fromCropId: selectedCrop?.id ?? null, trigger, rowId };
     cropListNavigation.selectItem(node, false);
   };
   useEffect(() => {
@@ -537,7 +538,7 @@ const detailSectionGridSx = {
     const currentCropId = selectedCrop?.id ?? null;
     if (currentCropId === pending.cropId) {
       pendingListLibraryActionRef.current = null;
-      runLibraryTrigger(pending.trigger);
+      runLibraryTrigger(pending.trigger, pending.rowId);
     } else if (currentCropId !== pending.fromCropId) {
       // The selection went somewhere else; never open a dialog for it later.
       pendingListLibraryActionRef.current = null;
@@ -929,7 +930,7 @@ const detailSectionGridSx = {
                           crop ? (
                             <CropLibraryStatusIcon
                               crop={crop}
-                              onActivate={(trigger) => handleListLibraryAction(node, trigger)}
+                              onActivate={(trigger) => handleListLibraryAction(node, trigger, itemProps.id)}
                               tabIndex={itemProps.tabIndex}
                             />
                           ) : (

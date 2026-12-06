@@ -412,7 +412,7 @@ function Crops() {
   });
 
   const [publishWizardOpen, setPublishWizardOpen] = useState(false);
-  const publishWizardOriginRef = useRef<HTMLElement | null>(null);
+  const publishWizardFocusRef = useRef<{ origin: HTMLElement | null; returnRowId?: string } | null>(null);
   const [unlinkCrop, setUnlinkCrop] = useState<Crop | null>(null);
   // "Verknüpfte Sorten bleiben verknüpft." is only worth saying when there are some.
   const unlinkCropHasLinkedVarieties = useMemo(() => {
@@ -466,26 +466,34 @@ function Crops() {
 
   // Publishing, republishing and pushing changes all write to the shared
   // library, which the guest demo cannot; pulling an update stays available.
-  const handleRequestPublishCrop = useCallback(() => {
+  const handleRequestPublishCrop = useCallback((returnRowId?: string) => {
     if (blockInGuestDemo('publishCrop')) {
       return;
     }
     if (selectedCrop?.can_republish_public_crop) {
       setRepublishOpen(true);
     } else {
-      publishWizardOriginRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      publishWizardFocusRef.current = {
+        origin: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+        returnRowId,
+      };
       setPublishWizardOpen(true);
     }
   }, [blockInGuestDemo, selectedCrop?.can_republish_public_crop, setRepublishOpen, setPublishWizardOpen]);
 
   const restorePublishWizardFocus = useCallback(() => {
-    const origin = publishWizardOriginRef.current;
-    publishWizardOriginRef.current = null;
-    // The loading and comparison screens can exchange their focus traps.
-    // Restore the original opener if the final trap left focus on the document.
+    const target = publishWizardFocusRef.current;
+    publishWizardFocusRef.current = null;
+    if (!target) return;
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body && origin?.isConnected && !origin.matches(':disabled, [aria-disabled="true"]')) {
+      if (document.activeElement !== document.body) return;
+      const { origin, returnRowId } = target;
+      if (origin && origin !== document.body && origin.isConnected && !origin.matches(':disabled, [aria-disabled="true"]')) {
         origin.focus({ preventScroll: true });
+      }
+      // Refreshing library status can replace the opener with a read-only icon.
+      if (returnRowId && document.activeElement === document.body) {
+        document.getElementById(returnRowId)?.focus({ preventScroll: true });
       }
     });
   }, []);
