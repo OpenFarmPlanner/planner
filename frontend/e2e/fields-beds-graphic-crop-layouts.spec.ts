@@ -1048,17 +1048,24 @@ test('previews a new crop footprint and its margins before creating a plan', asy
 
   const banner = page.getByRole('banner');
   const sharedControls = ['Liste', 'Grafik'].map(name => banner.getByRole('button', { name }));
-  const sharedPositions = () => Promise.all([banner, ...sharedControls].map(control => control.boundingBox()));
+  // Playwright may horizontally scroll the application shell when it focuses a sidebar control.
+  // Compare exact layout positions in that same shell, including the header and settings button.
+  const layoutBox = (control: typeof banner) => control.evaluate(element => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const shell = document.getElementById('root')!.firstElementChild!;
+    return { x: x + shell.scrollLeft, y, width, height };
+  });
+  const sharedPositions = () => Promise.all([banner, ...sharedControls].map(layoutBox));
   const graphicControls = page.getByTestId('graphical-workspace-controls');
   const editAreas = graphicControls.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
   const settings = graphicControls.getByRole('button', { name: 'Grafikeinstellungen', exact: true });
   const browsePositions = await sharedPositions();
-  const settingsPosition = await settings.boundingBox();
+  const settingsPosition = await layoutBox(settings);
   await openNewFootprint();
   // Edit areas stays in the mode selector, disabled while the draft is open (#1993).
   await expect(editAreas).toBeDisabled();
   await expect.poll(sharedPositions).toEqual(browsePositions);
-  await expect.poll(() => settings.boundingBox()).toEqual(settingsPosition);
+  await expect.poll(() => layoutBox(settings)).toEqual(settingsPosition);
 
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(1);
   const openSpacing = toolbar.getByRole('button', { name: 'Weitere Optionen', exact: true });
@@ -1068,7 +1075,12 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expect(toolbar.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,60');
   await rowSpacing.fill('0,5');
   await rowSpacing.blur();
-  await expect(toolbar.getByText('Die Abstände sind kleiner als für diese Kultur empfohlen.')).toBeVisible();
+  const notice = toolbar.getByTestId('planting-spacing-notice');
+  await expect(notice).toContainText('enger als empfohlen');
+  await notice.getByRole('button', { name: 'Abstandsdetails' }).click();
+  await expect(notice.getByText('Zwischen den Reihen', { exact: true })).toBeVisible();
+  await expect(notice.getByText('Empfohlener Reihenabstand').locator('..').getByRole('definition')).toHaveText('0,6 m');
+  await expect(notice.getByText('Gewählter Reihenabstand').locator('..').getByRole('definition')).toHaveText('0,5 m');
   await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   for (const name of ['Seitlicher Rand (m)', 'Rand an den Kopfenden (m)']) {
     const margin = toolbar.getByRole('textbox', { name });
@@ -1406,7 +1418,11 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(direction).toHaveValue('along_length');
   await direction.selectOption('across_width');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
+  const directionSaved = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname === `/api/planting-plans/${plan.id}/layout-placement/`
+    && Boolean(response.request().postDataJSON().confirmed_allocation));
   await allocation.getByRole('button', { name: 'Speichern' }).click();
+  expect((await directionSaved).status()).toBe(200);
   await expect(toolbar).toBeHidden();
   const rotated = await apiRequest<{ plants_count: number; layout: { direction: string } }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
@@ -1521,13 +1537,15 @@ test('temporarily shows planting details for a layout opened from the bed menu',
     && response.request().method() === 'POST');
   await length.fill('2');
   await length.press('Enter');
+  const save = toolbar.getByRole('button', { name: 'Speichern', exact: true });
+  await save.click();
   expect((await failedSave).status()).toBe(400);
   // An unrecognized response uses the shared localized error and keeps the draft open.
   await expect(toolbar.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
   await expectGraphicDisplayMode(page, 'Pflanzdetails');
   await expect(length).toHaveValue('2');
   await page.unroute(planPath);
-  await length.press('Enter');
+  await save.click();
   await page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' })
     .getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
@@ -1682,7 +1700,7 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
   await apiRequest(page, 'POST', '/tasks/', {
     title: 'Parzellensalat pflegen', due_date: `${year}-04-01`, season: season.id, planting_plan: separated.id,
   });
-  const unlocated = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+  const areaOnly = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
     season: season.id, crop: crop.id, bed: bed.id, planting_date: `${year}-01-03`, area_usage_sqm: '0.30',
   });
 
@@ -1714,7 +1732,10 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
     expect(await visibleDenseStems()).toHaveLength(0);
     expect(await shapes(page, `bed-rect-${bed.id}`)).toHaveLength(1);
-    expect(await shapes(page, `crop-layout-region-${unlocated.id}`)).toHaveLength(0);
+    // The automatic area strip also has an overdue planting task. It never contributes individual stems.
+    const areas = await shapes(page, `crop-layout-region-${areaOnly.id}`);
+    expect(areas.map(area => area.kind)).toEqual(['area']);
+    expect(areas[0].urgency).toBe(mode.includes('Aufgaben') ? 'overdue' : undefined);
     const canopyKeys = new Set(orchard.individual_positions.map(stem => `individual-canopy-${stem.id}`));
     expect((await groups('individual-canopy-')).filter(node => canopyKeys.has(node.id))).toHaveLength(2);
     const orchardStemKeys = new Set(orchard.individual_positions.map(stem => `individual-stem-${stem.id}`));
