@@ -763,7 +763,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return None
         rules = self.context.setdefault('_bed_layout_rules', {})
         if obj.project_id not in rules:
-            rules[obj.project_id] = SuccessionRule.for_project_id(obj.project_id)
+            active = getattr(self.context.get('request'), 'active_project', None)
+            rules[obj.project_id] = (
+                SuccessionRule.for_project(active) if active and active.pk == obj.project_id
+                else SuccessionRule.for_project_id(obj.project_id)
+            )
         crop_indexes = self.context.setdefault('_general_crop_index_by_project', {})
         period = firm_bed_period(obj, rules[obj.project_id], crop_indexes)
         return {'start': period[0].isoformat(), 'end': period[1].isoformat()} if period else None
