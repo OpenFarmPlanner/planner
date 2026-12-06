@@ -52,8 +52,9 @@ async function openHistory(page: Page) {
 async function expectFocusAndTab(page: Page, target: Locator) {
   await expect(target).toBeFocused();
   await expect(target).toBeInViewport();
-  await expect.poll(() => target.evaluate(element => element.matches(':focus-visible')
-    || Boolean(element.closest('.Mui-focused')))).toBe(true);
+  await expect.poll(() => target.evaluate(element => element instanceof HTMLButtonElement
+    ? getComputedStyle(element).outlineStyle === 'solid'
+    : Boolean(element.closest('.Mui-focused')))).toBe(true);
   await page.keyboard.press('Tab');
   await expect(target).not.toBeFocused();
   await expect.poll(() => page.evaluate(() => {

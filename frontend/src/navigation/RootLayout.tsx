@@ -119,7 +119,7 @@ import AppIcon from '../components/layout/AppIcon';
 import { AppTooltip } from '../components/AppTooltip';
 import { OverflowTooltip } from '../components/OverflowTooltip';
 import { TruncatedTextWithTooltip } from '../components/TruncatedTextWithTooltip';
-import { TOPBAR_BADGE_SX } from './topbarMenuStyles';
+import { MORE_MENU_BUTTON_SX, TOPBAR_BADGE_SX } from './topbarMenuStyles';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 
 const HIERARCHY_CREATE_LOCATION_ACTION_ID = 'fields-global-add-location';
@@ -1497,7 +1497,7 @@ function RootLayout() {
             aria-haspopup="true"
             onClick={handleGlobalMenuOpen}
             size="small"
-            sx={{ color: 'text.primary' }}
+            sx={MORE_MENU_BUTTON_SX}
           >
             <Badge variant="dot" color="primary" overlap="circular" invisible={!whatsNewUnread}>
               <MoreVertIcon fontSize="small" />
@@ -1810,7 +1810,7 @@ function RootLayout() {
                   aria-controls={globalMenuAnchor ? 'global-actions-menu' : undefined}
                   aria-haspopup="true"
                   onClick={handleGlobalMenuOpen}
-                  sx={{ color: 'text.primary', width: COMPACT_TOPBAR_TOGGLE_SIZE, height: COMPACT_TOPBAR_TOGGLE_SIZE }}
+                  sx={{ ...MORE_MENU_BUTTON_SX, width: COMPACT_TOPBAR_TOGGLE_SIZE, height: COMPACT_TOPBAR_TOGGLE_SIZE }}
                 >
                   {/* The compact topbar has no room for its own bell, so the
                       unread signal rides on the menu that holds the entries. */}
