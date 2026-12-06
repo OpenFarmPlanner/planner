@@ -690,7 +690,7 @@ class CropImportAPITest(DRFAPITestCase):
 
     def test_rejects_malformed_supplier_associations_before_writing(self):
         invalid_values = (
-            'A; B', '{"name":"Wrong shape"}', [123], ['Null\0 name'], ['x' * 201], ['ß' * 101],
+            'A; B', '{"name":"Wrong shape"}', [123], ['Null\0 name'], ['x' * 201],
         )
         for index, value in enumerate(invalid_values):
             row = {'name': f'Synthetic malformed {index}', 'supplier_name': 'Do not create',
@@ -701,6 +701,19 @@ class CropImportAPITest(DRFAPITestCase):
             self.assertEqual(applied.data['errors'][0]['error_code'], 'invalid_supplier_names')
             self.assertFalse(Crop.objects.filter(project=self.project, name=row['name']).exists())
         self.assertFalse(self.project.suppliers.filter(name='Do not create').exists())
+
+    def test_imports_supplier_names_that_expand_during_case_folding(self):
+        supplier_name = 'ß' * 200
+        row = {'name': 'Synthetic unicode association', 'supplier_names': [supplier_name]}
+        preview = self.client.post('/api/crops/import/preview/', [row], format='json')
+        self.assertEqual(preview.data['results'][0]['status'], 'create')
+
+        applied = self.client.post('/api/crops/import/apply/', {'items': [row]}, format='json')
+        self.assertEqual(applied.data['errors'], [])
+        crop = Crop.objects.get(project=self.project, name=row['name'])
+        supplier = crop.supplier_data.get().supplier
+        self.assertEqual(supplier.name, supplier_name)
+        self.assertEqual(supplier.name_normalized, 'ss' * 200)
 
     def test_import_history_undo_removes_the_added_association_only(self):
         existing_offer = CropSupplierData.objects.create(
