@@ -19,6 +19,7 @@ from farm.models import Crop, CropSupplierData, EntityRevision, Project, Supplie
 from farm.utils import normalize_supplier_name
 
 SUPPLIER_NAME_REQUIRED_MESSAGE = 'Dieses Feld ist erforderlich.'
+SUPPLIER_LENGTH_MESSAGE = 'Ensure this field has no more than {limit} characters.'
 SUPPLIER_HOMEPAGE_INVALID_MESSAGE = 'Bitte geben Sie eine gültige URL ein.'
 SUPPLIER_DOMAINS_LIST_MESSAGE = 'Bitte geben Sie eine Liste von Domains an.'
 SUPPLIER_DOMAINS_INVALID_MESSAGE = 'Domains müssen gültige Hostnamen ohne Schema oder Pfad sein.'
@@ -311,33 +312,45 @@ def _restore_supplier_data_row(
     )
 
 
+def normalize_supplier_input_name(value: object) -> str:
+    name = value.strip() if isinstance(value, str) else ''
+    if not name:
+        raise SupplierPayloadError({'name': [SUPPLIER_NAME_REQUIRED_MESSAGE]})
+    if len(name) > Supplier.NAME_MAX_LENGTH:
+        message = SUPPLIER_LENGTH_MESSAGE.format(limit=Supplier.NAME_MAX_LENGTH)
+        raise SupplierPayloadError({'name': [message]})
+    return name
+
+
+def normalize_supplier_homepage(value: object) -> str:
+    if value is None:
+        return ''
+    if not isinstance(value, str):
+        raise SupplierPayloadError({'homepage_url': [SUPPLIER_HOMEPAGE_INVALID_MESSAGE]})
+    homepage_url = value.strip()
+    if not homepage_url:
+        return ''
+    if not homepage_url.lower().startswith(('http://', 'https://')):
+        homepage_url = f'https://{homepage_url}'
+    if len(homepage_url) > Supplier.HOMEPAGE_URL_MAX_LENGTH:
+        message = SUPPLIER_LENGTH_MESSAGE.format(limit=Supplier.HOMEPAGE_URL_MAX_LENGTH)
+        raise SupplierPayloadError({'homepage_url': [message]})
+    try:
+        URLValidator(schemes=['http', 'https'])(homepage_url)
+    except DjangoValidationError:
+        raise SupplierPayloadError({'homepage_url': [SUPPLIER_HOMEPAGE_INVALID_MESSAGE]}) from None
+    return homepage_url
+
+
 def normalize_new_supplier_payload(
     *,
     name: object,
     homepage_url: object,
     allowed_domains: object,
 ) -> dict[str, object]:
-    """Validate and normalize the create-supplier fields.
-
-    Returns the normalized field dict; raises SupplierPayloadError with the
-    exact field -> message mapping the endpoint has always returned.
-    """
-    name = (name or '').strip()
-    homepage_url = (homepage_url or '').strip()
-
-    if not name:
-        raise SupplierPayloadError({'name': [SUPPLIER_NAME_REQUIRED_MESSAGE]})
-
-    # Normalize homepage_url (prepend https:// if no protocol)
-    if homepage_url and not homepage_url.startswith(('http://', 'https://')):
-        homepage_url = f'https://{homepage_url}'
-
-    url_validator = URLValidator()
-    try:
-        if homepage_url:
-            url_validator(homepage_url)
-    except DjangoValidationError:
-        raise SupplierPayloadError({'homepage_url': [SUPPLIER_HOMEPAGE_INVALID_MESSAGE]}) from None
+    """Validate and normalize the create-supplier fields."""
+    name = normalize_supplier_input_name(name)
+    homepage_url = normalize_supplier_homepage(homepage_url)
 
     if allowed_domains and not isinstance(allowed_domains, list):
         raise SupplierPayloadError({'allowed_domains': [SUPPLIER_DOMAINS_LIST_MESSAGE]})

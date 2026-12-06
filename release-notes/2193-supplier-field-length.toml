@@ -1,0 +1,25 @@
+id = "2193-supplier-field-length"
+category = "fixed"
+highlight = false
+link = "/app/suppliers"
+
+[text.de]
+summary = "Lieferanten-Websites dürfen bis zu 2.048 Zeichen lang sein. Bei zu langen Namen oder Adressen erscheint ein Hinweis am jeweiligen Feld."
+
+[text.en]
+summary = "Supplier websites can be up to 2,048 characters. A message beside the field explains when a name or web address is too long."
+
+[text.es]
+summary = "Las webs de proveedores admiten hasta 2048 caracteres. Un aviso junto al campo indica si el nombre o la dirección son demasiado largos."
+
+[text.fr]
+summary = "Les sites des fournisseurs peuvent compter jusqu’à 2 048 caractères. Un message signale les noms et adresses trop longs près du champ."
+
+[text.it]
+summary = "I siti dei fornitori possono contenere fino a 2048 caratteri. Un avviso accanto al campo segnala nomi o indirizzi troppo lunghi."
+
+[text.nl]
+summary = "Leverancierswebsites mogen maximaal 2048 tekens bevatten. Bij een te lange naam of URL staat de melding naast het veld."
+
+[text.pt]
+summary = "Os sites dos fornecedores podem ter até 2048 caracteres. Uma mensagem junto ao campo indica se o nome ou o endereço é demasiado longo."

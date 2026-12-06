@@ -27,6 +27,7 @@ from farm.history import (
     record_entity_revision,
 )
 from farm.models import Crop, CropSupplierData, EntityRevision, Project, Supplier
+from farm.services.suppliers import SupplierPayloadError, normalize_supplier_homepage
 from farm.utils import normalize_supplier_name
 
 SUPPLIER_OFFERS_KEY = 'supplier_offers'
@@ -135,12 +136,9 @@ def _clean_homepage(value: object) -> str:
         return ''
     if not isinstance(value, str):
         raise _invalid('Enter the supplier homepage as a link.')
-    homepage = value.strip()
-    if not homepage.startswith(('http://', 'https://')):
-        homepage = f'https://{homepage}'
     try:
-        return serializers.URLField(max_length=200).run_validation(homepage)
-    except ValidationError as error:
+        return normalize_supplier_homepage(value)
+    except SupplierPayloadError as error:
         raise _invalid('Enter a valid supplier homepage link.') from error
 
 

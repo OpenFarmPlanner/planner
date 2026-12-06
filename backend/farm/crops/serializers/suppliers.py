@@ -19,15 +19,18 @@ from farm.models import (
 from farm.services.suppliers import (
     SUPPLIER_DOMAINS_INVALID_MESSAGE,
     SUPPLIER_DOMAINS_LIST_MESSAGE,
-    SUPPLIER_HOMEPAGE_INVALID_MESSAGE,
     SUPPLIER_NAME_DUPLICATE_MESSAGE,
-    SUPPLIER_NAME_REQUIRED_MESSAGE,
+    SupplierPayloadError,
+    normalize_supplier_homepage,
+    normalize_supplier_input_name,
 )
 
 
 class SupplierSerializer(serializers.ModelSerializer):
     created = serializers.BooleanField(read_only=True, default=False)
-    homepage_url = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    homepage_url = serializers.CharField(
+        required=False, allow_blank=True, max_length=Supplier.HOMEPAGE_URL_MAX_LENGTH,
+    )
 
     def get_image_file(self, obj: Supplier) -> dict[str, int | str] | None:
         if not obj.image_file_id:
@@ -48,26 +51,19 @@ class SupplierSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(SUPPLIER_DOMAINS_INVALID_MESSAGE)
         return normalized
 
-    def validate_homepage_url(self, value: Any) -> str:
-        homepage_url = (value or '').strip()
-        if not homepage_url:
-            return ''
-        if not homepage_url.startswith(('http://', 'https://')):
-            homepage_url = f'https://{homepage_url}'
-        from django.core.validators import URLValidator
-
+    def validate_homepage_url(self, value: str) -> str:
         try:
-            URLValidator()(homepage_url)
-        except ValidationError as exc:
-            raise serializers.ValidationError(SUPPLIER_HOMEPAGE_INVALID_MESSAGE) from exc
-        return homepage_url
+            return normalize_supplier_homepage(value)
+        except SupplierPayloadError as exc:
+            raise serializers.ValidationError(exc.errors['homepage_url']) from exc
 
-    def validate_name(self, value: Any) -> str:
+    def validate_name(self, value: str) -> str:
         from farm.utils import normalize_supplier_name
 
-        name = (value or '').strip()
-        if not name:
-            raise serializers.ValidationError(SUPPLIER_NAME_REQUIRED_MESSAGE)
+        try:
+            name = normalize_supplier_input_name(value)
+        except SupplierPayloadError as exc:
+            raise serializers.ValidationError(exc.errors['name']) from exc
         project = _resolve_active_project_from_serializer(self)
         if project is None:
             return name

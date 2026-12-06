@@ -3,6 +3,7 @@
 import json
 from decimal import Decimal
 
+import pytest
 from django.utils import timezone
 from rest_framework import status
 
@@ -119,6 +120,99 @@ class SupplierApiTest(ProjectApiTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['homepage_url'], 'https://supplier.example/path')
+
+    def test_homepage_lengths_are_validated_after_normalization_on_create_and_edit(self):
+        collection = '/api/suppliers/'
+        detail = f'{collection}{self.supplier.pk}/'
+        prefix = 'https://example.com/'
+        for length in (201, 2048):
+            homepage = prefix + 'a' * (length - len(prefix))
+            with self.subTest(length=length, method='create'):
+                created = self.client.post(collection, {
+                    'name': f'Supplier homepage {length}', 'homepage_url': f'  {homepage}  ',
+                }, format='json')
+                self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+                self.assertEqual(created.data['homepage_url'], homepage)
+                read_back = self.client.get(f'{collection}{created.data["id"]}/')
+                self.assertEqual(read_back.data['homepage_url'], homepage)
+            with self.subTest(length=length, method='edit'):
+                # The pasted address needs a scheme, and surrounding whitespace is ignored.
+                edited = self.client.put(detail, {
+                    'name': self.supplier.name,
+                    'homepage_url': f'  {homepage.removeprefix("https://")}  ',
+                }, format='json')
+                self.assertEqual(edited.status_code, status.HTTP_200_OK, edited.data)
+                self.assertEqual(self.client.get(detail).data['homepage_url'], homepage)
+
+        cleared = self.client.patch(detail, {'homepage_url': ''}, format='json')
+        self.assertEqual(cleared.status_code, status.HTTP_200_OK, cleared.data)
+        self.assertEqual(cleared.data['homepage_url'], '')
+
+    def test_homepage_above_limit_returns_a_field_error_for_both_forms_of_the_address(self):
+        homepage = 'https://example.com/' + 'a' * 2029
+        self.assertEqual(len(homepage), 2049)
+        collection = '/api/suppliers/'
+        detail = f'{collection}{self.supplier.pk}/'
+        previous_homepage = self.supplier.homepage_url
+        for address in (homepage, homepage.removeprefix('https://')):
+            for method, url in ((self.client.post, collection), (self.client.patch, detail)):
+                with self.subTest(address_length=len(address), method=method.__name__):
+                    response = method(
+                        url, {'name': 'Length check', 'homepage_url': address}, format='json',
+                    )
+                    self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertEqual(response.data['homepage_url'], [
+                        'Ensure this field has no more than 2048 characters.',
+                    ])
+                    self.assertNotIn('name', response.data)
+        self.assertFalse(
+            Supplier.objects.filter(project=self.project, name='Length check').exists(),
+        )
+        self.supplier.refresh_from_db()
+        self.assertEqual(self.supplier.homepage_url, previous_homepage)
+
+    def test_supplier_name_boundary_is_enforced_on_create_and_edit(self):
+        collection = '/api/suppliers/'
+        detail = f'{collection}{self.supplier.pk}/'
+        created = self.client.post(collection, {'name': 'n' * 200}, format='json')
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        self.assertEqual(created.data['name'], 'n' * 200)
+        edited = self.client.patch(detail, {'name': 'e' * 200}, format='json')
+        self.assertEqual(edited.status_code, status.HTTP_200_OK, edited.data)
+        self.assertEqual(edited.data['name'], 'e' * 200)
+
+        for method, url in ((self.client.post, collection), (self.client.patch, detail)):
+            with self.subTest(method=method.__name__):
+                response = method(url, {'name': 't' * 201}, format='json')
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data['name'], [
+                    'Ensure this field has no more than 200 characters.',
+                ])
+        self.supplier.refresh_from_db()
+        self.assertEqual(self.supplier.name, 'e' * 200)
+
+    @pytest.mark.postgres
+    def test_casefold_expansion_and_a_slug_collision_fit_postgres_storage(self):
+        collection = '/api/suppliers/'
+        unicode_name = 'ΐ' * 200
+        normalized = unicode_name.casefold()
+        self.assertEqual(len(normalized), 600)
+        unicode_supplier = self.client.post(collection, {'name': unicode_name}, format='json')
+        self.assertEqual(unicode_supplier.status_code, status.HTTP_201_CREATED)
+        supplier = Supplier.objects.get(pk=unicode_supplier.data['id'])
+        self.assertEqual(supplier.name_normalized, normalized)
+
+        long_slug = 'a' * 200
+        first = self.client.post(collection, {'name': long_slug}, format='json')
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED, first.data)
+        self.assertEqual(first.data['slug'], long_slug)
+        other = Project.objects.create(name='Other supplier project', slug='other-supplier-lg')
+        ProjectMembership.objects.create(user=self.user, project=other, role='admin')
+        second = self.client.post(
+            collection, {'name': long_slug}, format='json', HTTP_X_PROJECT_ID=str(other.pk),
+        )
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
+        self.assertEqual(second.data['slug'], 'a' * 198 + '-2')
 
     def test_supplier_delete_removes_supplier_and_returns_undo_payload(self):
         """Delete must persist immediately and hand back a restore payload for undo."""

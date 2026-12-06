@@ -103,12 +103,19 @@ def crop_model_kwargs(values: dict[str, Any]) -> dict[str, Any]:
 class Supplier(TimestampedModel):
     """A seed supplier or manufacturer."""
 
-    name = models.CharField(max_length=200, help_text="Supplier name")
-    homepage_url = models.URLField(blank=True, help_text="Supplier homepage URL")
-    slug = models.SlugField(max_length=200, unique=True, blank=True)
+    NAME_MAX_LENGTH = 200
+    HOMEPAGE_URL_MAX_LENGTH = 2048
+    SLUG_MAX_LENGTH = 200
+
+    name = models.CharField(max_length=NAME_MAX_LENGTH, help_text="Supplier name")
+    homepage_url = models.URLField(
+        max_length=HOMEPAGE_URL_MAX_LENGTH, blank=True, help_text="Supplier homepage URL",
+    )
+    slug = models.SlugField(max_length=SLUG_MAX_LENGTH, unique=True, blank=True)
     allowed_domains = models.JSONField(default=list, blank=True)
     name_normalized = models.CharField(
-        max_length=200,
+        # Unicode case folding can expand one character into three.
+        max_length=NAME_MAX_LENGTH * 3,
         editable=False,
         help_text="Normalized name for deduplication"
     )
@@ -168,11 +175,12 @@ class Supplier(TimestampedModel):
             base_slug = slugify(self._derive_slug_base())
         base_slug = base_slug or 'supplier'
 
-        candidate = base_slug
+        candidate = base_slug[:self.SLUG_MAX_LENGTH]
         suffix = 2
         qs = Supplier.objects.exclude(pk=self.pk)
         while qs.filter(slug=candidate).exists():
-            candidate = f"{base_slug}-{suffix}"
+            ending = f'-{suffix}'
+            candidate = f'{base_slug[:self.SLUG_MAX_LENGTH - len(ending)]}{ending}'
             suffix += 1
         self.slug = candidate
 
