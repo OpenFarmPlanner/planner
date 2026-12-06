@@ -811,12 +811,13 @@ where they were and a gap is left (#2128). The success message offers Undo to pr
 the only role the history revert allows. The trash button
 of the selected area, its menu and the Delete key on a focused area start it.
 
-Use `components/contextMenu/CustomContextMenu.tsx` for the rendered menu
-shell instead of repeating MUI's `hideBackdrop`, pointer-events, paper class,
-`anchorReference`, and optional list-focus props in each page. Pass
-`keyboardNavigation` on a menu that is reachable by keyboard: the shell then
-focuses the list on open and wires `contextMenuFocus.ts`'s
-Arrow/Home/End/Enter/Esc handling to its own `onClose`, so no page repeats it.
+Use `components/contextMenu/CustomContextMenu.tsx` for the shared menu shell,
+anchor positioning and focus behavior. Keyboard navigation is enabled by
+default. The shell handles arrows, Home, End, Enter, Escape and Tab during
+event capture, before MUI can move focus. A stationary pointer leaves the
+keyboard-focused action highlighted. Moving the pointer over an enabled
+action gives it focus. Set `keyboardNavigation={false}` for a pointer-only
+menu or one that supplies its own list keyboard handler.
 Use
 `useContextMenuPositionState.ts` for positioned chart-style menus, and
 `useRowContextMenuState.ts` when the menu should restore focus to the row or
