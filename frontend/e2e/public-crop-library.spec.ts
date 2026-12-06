@@ -25,9 +25,10 @@ async function publishUniquePublicCrop(
   page: Page,
   variety = `E2E Kollaboration ${Date.now()}`,
   nutrientDemand?: 'low' | 'medium' | 'high',
+  ownSpecies?: CropSpecies,
 ): Promise<PublishResponse['public_crop']> {
-  const speciesResponse = await apiRequest<{ results: CropSpecies[] }>(page, 'GET', '/crop-species/');
-  const species = speciesResponse.results[0];
+  const species = ownSpecies
+    ?? (await apiRequest<{ results: CropSpecies[] }>(page, 'GET', '/crop-species/')).results[0];
   expect(species).toBeTruthy();
   const crop = await apiRequest<Crop>(page, 'POST', '/crops/', {
     name: species.name,
@@ -55,7 +56,10 @@ test('selected nutrient demand stays readable in both French filters', async ({ 
   try {
     await page.setViewportSize({ width: 768, height: 900 });
     await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true, languageCode: 'de' });
-    const crop = await publishUniquePublicCrop(page, `Filtre nutritif ${scenarioId}`, 'medium');
+    // Only the species-level public entry carries the nutrient demand. Its own species makes this
+    // Sorte's publish create that entry, even after other specs published the shared first species (#2288).
+    const species = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name: `Synthetic nutrient species ${scenarioId}` });
+    const crop = await publishUniquePublicCrop(page, `Filtre nutritif ${scenarioId}`, 'medium', species);
     await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
 
     for (const [path, popover] of [
