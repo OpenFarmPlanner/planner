@@ -1355,6 +1355,74 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
   }).toBe(true);
 });
 
+test.describe('Graphic location selection on a phone', () => {
+  test.use({ hasTouch: true });
+
+  test('shows an ordinary location name at 375px and opens full names at 320px', async ({ page, request }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.clock.setFixedTime(new Date(2026, 8, 24, 12));
+    await loginWithDeterministicProject(page, request, 'graphic-phone-location-name', {
+      loginAsAdmin: true, demoProject: true, demoYear: 2026,
+    });
+    const { results: locations } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
+    const otherLocation = locations.find(({ name }) => name === 'Hofgarten')!;
+    const longName = 'Acker am Bach hinter der alten Brücke und der Streuobstwiese';
+    await apiRequest(page, 'PATCH', `/locations/${otherLocation.id}/`, { name: longName });
+    await page.goto('/app/fields-beds');
+    await page.getByRole('button', { name: 'Grafik', exact: true }).tap();
+
+    const toolbar = graphicWorkspaceToolbar(page);
+    const selector = toolbar.getByRole('combobox', { name: /^Standort · / });
+    const selectedName = selector.getByTestId('graphical-location-name');
+    const edit = toolbar.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+    await selector.tap();
+    await page.getByRole('option', { name: 'Acker am Bach', exact: true }).tap();
+    await expect(selector).toHaveAccessibleName('Standort · Acker am Bach');
+    await expect(selectedName).toHaveText('Acker am Bach');
+    await expect.poll(() => selectedName.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+    const originalEdit = await edit.boundingBox();
+    await selector.tap();
+    await page.getByRole('option', { name: longName, exact: true }).tap();
+    await expect(selector).toHaveAccessibleName(`Standort · ${longName}`);
+    await expect.poll(() => edit.boundingBox()).toEqual(originalEdit);
+
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(selector).toHaveAccessibleName(`Standort · ${longName}`);
+    await selector.tap();
+    const selectedOption = page.getByRole('option', { name: longName, exact: true, selected: true });
+    await expect(selectedOption).toBeInViewport();
+    await expect.poll(() => selectedOption.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+    await page.getByRole('option', { name: 'Acker am Bach', exact: true }).tap();
+    await expect(selector).toHaveAccessibleName('Standort · Acker am Bach');
+    await expect.poll(() => toolbar.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.reload();
+    const today = toolbar.getByTestId('graphical-crop-date').getByText('Aujourd’hui', { exact: true });
+    await expect(today).toBeVisible();
+    await expect.poll(() => today.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
+    expect((await toolbar.boundingBox())?.height).toBe(44);
+
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'es' });
+    await page.reload();
+    const date = toolbar.getByTestId('graphical-crop-date');
+    await date.tap();
+    const picker = page.getByRole('dialog', { name: 'Fecha de referencia de los cultivos' });
+    await picker.getByRole('button', { name: 'Intervalo de fechas', exact: true }).tap();
+    await picker.getByLabel('Desde', { exact: true }).fill('2026-09-01');
+    await picker.getByLabel('Hasta', { exact: true }).fill('2026-10-31');
+    await page.keyboard.press('Escape');
+    await expect(date).toHaveAccessibleName(/Intervalo de fechas · Del 0?1\/0?9\/2026 al 31\/10\/2026/);
+    await expect(date.getByText(/^Del .* al /)).toBeHidden();
+    expect((await toolbar.boundingBox())?.height).toBe(44);
+  });
+});
+
 test('keeps crop dates directly reachable and shows the selected year on a compact workspace', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.clock.setFixedTime(new Date(2026, 10, 14, 12));
@@ -1372,7 +1440,10 @@ test('keeps crop dates directly reachable and shows the selected year on a compa
     await dateDialog.locator('input[type="date"]').fill(iso);
     await page.keyboard.press('Escape');
     await expect(date).toHaveAccessibleName(fullYear);
-    await expect(date.getByText(shortened, { exact: true })).toBeVisible();
+    const compactDate = date.getByText(shortened, { exact: true });
+    await expect(compactDate).toBeVisible();
+    await expect.poll(() => compactDate.evaluate(element => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(1);
   }
   const workspace = graphicWorkspaceToolbar(page);
   const controls = [workspace.getByRole('combobox'), date,

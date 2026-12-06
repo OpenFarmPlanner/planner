@@ -32,7 +32,7 @@ export function CompactViewSwitch({ actions, label, marginLeft }: {
       {actions.map(action => {
         const icon = viewIcons.get(action.id);
         return icon ? (
-          <AppTooltip key={action.id} title={action.tooltip ?? action.label} describeChild enterTouchDelay={0}>
+          <AppTooltip key={action.id} title={action.tooltip ?? action.label} describeChild disableInteractive enterTouchDelay={0}>
             <ToggleButton value={action.id} aria-label={action.ariaLabel ?? action.label} onClick={action.onClick}
               disabled={action.disabled} sx={action.hidden ? { visibility: 'hidden', pointerEvents: 'none' } : undefined}>
               {icon}
