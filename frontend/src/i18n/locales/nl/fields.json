@@ -374,6 +374,8 @@
       "confirmRemove": "Verwijder de positie van ‘{{name}}’ uit de grafische weergave. Het teeltplan behoudt de oppervlakte, het aantal planten en de geregistreerde gegevens.",
       "saved": "Indeling van ‘{{name}}’ opgeslagen.",
       "removed": "Plaatsing van ‘{{name}}’ verwijderd. Oppervlakte en rijen blijven.",
+      "removedMany_one": "Plaatsing van {{count}} plantpatroon verwijderd. Plannen, oppervlakten en rijen blijven.",
+      "removedMany_other": "Plaatsing van {{count}} plantpatronen verwijderd. Plannen, oppervlakten en rijen blijven.",
       "saveError": "De indeling kon niet worden opgeslagen.",
       "outside": "De indeling moet binnen het bed liggen.",
       "parts": {

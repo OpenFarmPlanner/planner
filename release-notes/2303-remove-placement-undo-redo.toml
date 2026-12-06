@@ -1,0 +1,25 @@
+id = "2303-remove-placement-undo-redo"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "„Grafische Platzierung entfernen“ wirkt jetzt sofort ohne Rückfrage. Rückgängig und Wiederholen funktionieren dabei, auch für mehrere ausgewählte Pflanzmuster."
+
+[text.en]
+summary = "“Remove graphical placement” now applies at once, without a confirmation. Undo and Redo work for it, also for several selected planting layouts."
+
+[text.fr]
+summary = "« Retirer le placement graphique » s'applique désormais sans confirmation. Annuler et Rétablir fonctionnent, aussi pour plusieurs schémas de plantation."
+
+[text.es]
+summary = "«Quitar la colocación gráfica» ahora se aplica al momento, sin confirmación. Deshacer y Rehacer funcionan, también con varios diseños de plantación."
+
+[text.it]
+summary = "«Rimuovi il posizionamento grafico» ora agisce subito, senza conferma. Annulla e Ripeti funzionano, anche per più schemi di impianto selezionati."
+
+[text.pt]
+summary = "«Remover o posicionamento gráfico» aplica-se agora de imediato, sem confirmação. Anular e Refazer funcionam, também para vários esquemas de plantação."
+
+[text.nl]
+summary = "‘Grafische plaatsing verwijderen’ werkt nu meteen, zonder bevestiging. Ongedaan maken en Opnieuw werken daarbij, ook voor meerdere geselecteerde plantpatronen."

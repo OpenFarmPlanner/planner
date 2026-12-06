@@ -233,8 +233,22 @@ fields. For layouts drawn in Graphic, each checked inverse returns a receipt for
 redo. A new layout's receipt checks the plan and generated tasks before undoing
 creation. Redo restores the plan ID and regenerates its tasks after checking
 geometry and capacity. A conversion receipt restores the previous representation
-of the same plan and reuses the converted stem IDs on redo. Members can reverse
-their own committed procedural layout operations.
+of the same plan and reuses the converted stem IDs on redo. Unplacing a layout,
+alone or as part of a Graphic selection, also returns a receipt, so Redo removes
+the same placement again (#2303). Members can reverse their own committed
+procedural layout operations and their own unplacing.
+
+In Graphic, a conflict-free unplacing commits at once from the context menu,
+inspector, Delete or the selection bar, and offers Undo in its notice. It has no
+routine confirmation, because the plan, allocation and records stay and the step
+is reversible (#2304). If the plan has changed since it was shown, nothing is
+written and the removal dialog opens with the reason and *Load current data*.
+Removing individual plants still asks whether their plan keeps the plants. The
+details page of a plan keeps its confirmation; it has no Graphic history.
+
+While a saved Undo or Redo is being written and Graphic refreshes, the toolbar
+buttons are disabled and Ctrl/⌘+Z, Ctrl/⌘+Y and Ctrl/⌘+Shift+Z are ignored, so
+history steps never overlap.
 
 ## Bulk crop deletion
 

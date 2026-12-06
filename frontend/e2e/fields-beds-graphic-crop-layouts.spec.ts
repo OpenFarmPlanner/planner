@@ -350,11 +350,62 @@ test('moves and removes a mixed Planning selection in single checked steps', asy
   expect(await apiRequest(page, 'GET', `/planting-plans/${layout}/`)).toMatchObject({ layout: {} });
   const remaining = await apiRequest<{ individual_positions: { id: string }[] }>(page, 'GET', `/planting-plans/${planting.id}/`);
   expect(remaining.individual_positions.map(stem => stem.id)).toEqual([planting.individual_positions[1].id]);
-  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
-  await expect.poll(async () => {
-    const restored = await apiRequest<{ layout: { kind: string } | null }>(page, 'GET', `/planting-plans/${layout}/`);
-    return restored.layout?.kind;
-  }).toBe('area');
+  const history = page.getByTestId('graphical-history-tools');
+  const layoutKind = async () => (await apiRequest<{ layout: { kind?: string } | null }>(
+    page, 'GET', `/planting-plans/${layout}/`)).layout?.kind ?? null;
+  const stemIds = async () => (await apiRequest<{ individual_positions: { id: string }[] }>(
+    page, 'GET', `/planting-plans/${planting.id}/`)).individual_positions.map(stem => stem.id);
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(layoutKind).toBe('area');
+  await expect.poll(stemIds).toEqual(planting.individual_positions.map(stem => stem.id));
+  // The linked step redoes both removals together and undoes them again (#2303).
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(layoutKind).toBeNull();
+  await expect.poll(stemIds).toEqual([planting.individual_positions[1].id]);
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(layoutKind).toBe('area');
+  await expect.poll(stemIds).toEqual(planting.individual_positions.map(stem => stem.id));
+});
+
+test('removes the placements of two selected layouts at once with checked Undo and Redo (#2303, #2304)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plans, region, readPlans, toolbar } = await openPlacedLayoutGroup(page, request, 'graphic-group-layout-removal');
+  const kinds = async () => (await readPlans()).map(plan => plan.layout?.kind ?? null);
+  const initial = await readPlans();
+  for (const [index, plan] of plans.entries()) {
+    const point = await canvasInteractionPoint(page, region(plan.id));
+    await page.keyboard.down(index ? 'Control' : 'Shift');
+    await page.mouse.click(point.x, point.y);
+    await page.keyboard.up(index ? 'Control' : 'Shift');
+  }
+  await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
+  const removal = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/planting-plans/graphic-group/'));
+  await toolbar.getByRole('button', { name: 'Auswahl entfernen' }).click();
+  const saved = await removal;
+  expect(saved.status(), await saved.text()).toBe(200);
+  expect(saved.request().postDataJSON().operations.map((operation: { type: string; plan: number }) => [operation.type, operation.plan]))
+    .toEqual(plans.map(plan => ['layout_removal', plan.id]));
+  // Layouts alone have no consequences to decide: no confirmation, only an Undo offer.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const toast = page.getByRole('alert').filter({ hasText: 'Platzierung von 2 Pflanzmustern entfernt.' });
+  await expect(toast).toBeVisible();
+  await expect.poll(kinds).toEqual([null, null]);
+  for (const [index, plan] of (await readPlans()).entries()) {
+    expect(plan).toMatchObject({ id: initial[index].id, area_usage_sqm: initial[index].area_usage_sqm,
+      plants_count: initial[index].plants_count });
+  }
+  await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect.poll(kinds).toEqual(initial.map(plan => plan.layout.kind));
+  // The history shortcuts work once the notice has closed (its button no longer holds the focus)
+  // and Graphic has refreshed after the step, which the enabled Redo button shows.
+  await expect(toast).toBeHidden();
+  const history = page.getByTestId('graphical-history-tools');
+  await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+  await page.keyboard.press('Control+Shift+z');
+  await expect.poll(kinds).toEqual([null, null]);
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => (await readPlans()).map(plan => plan.layout))
+    .toEqual(initial.map(plan => plan.layout));
 });
 
 test('moves two layouts with one checked keyboard or mouse write and exact Undo and Redo', async ({ page, request }) => {
@@ -1657,42 +1708,75 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   const removeName = 'Grafische Platzierung entfernen';
   const removal = page.getByRole('dialog', { name: removeName });
   const cropMenu = page.getByRole('menu', { name: 'Reihenmöhre' });
-  const openRemove = async () => {
-    await clickRegion('right');
-    await cropMenu.getByRole('menuitem', { name: removeName }).click();
-  };
-  await openRemove();
-  await removal.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(page.locator('.MuiDialog-root')).toHaveCount(0);
+  const regions = async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length;
+  const storedPlan = () => apiRequest<{ id: number; plants_count: number; layout: object | null; notes: string }>(
+    page, 'GET', `/planting-plans/${plan.id}/`,
+  );
+  const toast = page.getByRole('alert').filter({ hasText: 'Platzierung von „Reihenmöhre“ entfernt.' });
+  // A conflict-free removal is immediate and reversible: no routine confirmation (#2304).
+  const removed = page.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname === `/api${path}` && Boolean(response.request().postDataJSON().confirmed_allocation));
+  await clickRegion('right');
+  await cropMenu.getByRole('menuitem', { name: removeName }).click();
+  expect((await removed).status()).toBe(200);
+  await expect(removal).toHaveCount(0);
+  await expect(toast).toBeVisible();
+  await expect.poll(regions).toBe(0);
+  expect(await storedPlan()).toMatchObject({ id: plan.id, plants_count: 180 });
+  expect((await storedPlan()).layout ?? {}).toEqual({});
+  // Undo restores the exact placement; Redo removes the same placement again (#2303).
+  await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect.poll(regions).toBe(1);
+  expect(await storedPlan()).toMatchObject({ plants_count: 180, layout: { kind: 'rows', direction: 'across_width' } });
+  await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(regions).toBe(0);
+  await expect(removal).toHaveCount(0);
+  // Repeated cycles use the same checked history from the keyboard after a blank-canvas click.
+  // Like the toolbar buttons, a shortcut waits until the previous step has refreshed Graphic.
+  const undoButton = history.getByRole('button', { name: 'Rückgängig' });
+  const redoButton = history.getByRole('button', { name: 'Wiederholen' });
+  const blank = await emptyCanvasPoint(page);
+  await page.mouse.click(blank.x, blank.y);
+  await page.keyboard.press('Escape');
+  for (const [key, shown, ready] of [
+    ['Control+z', 1, redoButton], ['Control+y', 0, undoButton],
+    ['Control+z', 1, redoButton], ['Control+Shift+z', 0, undoButton],
+  ] as const) {
+    await expect(key === 'Control+z' ? undoButton : redoButton).toBeEnabled();
+    await page.keyboard.press(key);
+    await expect.poll(regions).toBe(shown);
+    await expect(ready).toBeEnabled();
+  }
+  await expect(removal).toHaveCount(0);
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(regions).toBe(1);
+  expect(await storedPlan()).toMatchObject({ plants_count: 180, layout: { kind: 'rows', direction: 'across_width' } });
+
+  // A stale removal fails without writing and offers the current data in the removal dialog.
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
   await page.getByTestId('graphical-object-preview').getByRole('region', { name: 'Pflanzungen' }).getByRole('button', { name: /^Reihenmöhre/ }).click();
   await inspector.getByRole('button', { name: 'Weitere Aktionen' }).click();
-  await cropMenu.getByRole('menuitem', { name: removeName }).click();
   await page.route(`**/api${path}`, async route => {
     await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, { notes: 'Saved before removal' });
     await route.continue();
   }, { times: 1 });
-  const [staleRemoval] = await Promise.all([
-    page.waitForResponse(response => response.url().endsWith(path)),
-    removal.getByRole('button', { name: removeName }).click(),
-  ]);
-  expect(staleRemoval.status()).toBe(409);
+  const staleRemoval = page.waitForResponse(response => new URL(response.url()).pathname === `/api${path}`);
+  await cropMenu.getByRole('menuitem', { name: removeName }).click();
+  expect((await staleRemoval).status()).toBe(409);
   const removalError = removal.getByRole('alert');
   await expect(removalError).toContainText('Das Entfernen wurde nicht gespeichert.');
   await expect(removalError).not.toContainText('Entwurf');
   await expect(removal.getByRole('button', { name: removeName })).toBeDisabled();
+  expect(await regions()).toBe(1);
   await removalError.getByRole('button', { name: 'Aktuelle Daten laden' }).click();
   await removal.getByRole('button', { name: removeName }).click();
-  const toast = page.getByRole('alert').filter({ hasText: 'Platzierung von „Reihenmöhre“ entfernt.' });
+  await expect(removal).toHaveCount(0);
   await expect(toast).toBeVisible();
-  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(0);
-  const removed = await apiRequest<{ plants_count: number; layout: object | null }>(
-    page, 'GET', `/planting-plans/${plan.id}/`,
-  );
-  expect(removed.plants_count).toBe(180);
-  expect(removed.layout ?? {}).toEqual({});
+  await expect.poll(regions).toBe(0);
+  expect(await storedPlan()).toMatchObject({ plants_count: 180, notes: 'Saved before removal' });
   await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
+  await expect.poll(regions).toBe(1);
   await clickRegion();
   await expect(editLayout).toBeVisible();
 

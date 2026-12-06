@@ -667,8 +667,20 @@ test('draws one editable layout directly on a location and explicitly converts i
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].individual_positions?.length).toBe(saved.plants_count);
   const [converted] = await plansOf(page, lettuce.id);
   expect(converted).toMatchObject({ id: saved.id, layout: null, placement_mode: 'individual_site' });
-  await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  const stemIds = (converted.individual_positions ?? []).map(stem => stem.id);
+  const undoButton = page.getByRole('button', { name: 'Rückgängig', exact: true });
+  const redoButton = page.getByRole('button', { name: 'Wiederholen', exact: true });
+  await undoButton.click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].individual_positions?.length).toBe(0);
+  await screenRect(page, `crop-layout-region-${saved.id}`);
+  // Redo converts the same plan again with the same stem IDs (#2303).
+  await redoButton.click();
+  await expect.poll(async () => (await plansOf(page, lettuce.id))[0].individual_positions?.map(stem => stem.id))
+    .toEqual(stemIds);
+  await expect(undoButton).toBeEnabled();
+  await undoButton.click();
+  await expect.poll(async () => (await plansOf(page, lettuce.id))[0].individual_positions?.length).toBe(0);
+  expect((await plansOf(page, lettuce.id))[0]).toMatchObject({ id: saved.id, layout: saved.layout });
   await screenRect(page, `crop-layout-region-${saved.id}`);
 
   await page.setViewportSize({ width: 390, height: 844 });

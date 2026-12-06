@@ -391,6 +391,9 @@
       "confirmRemove": "Retirez du plan graphique la position de « {{name}} ». Le plan de culture conserve sa surface, son nombre de plants et ses données enregistrées.",
       "saved": "Disposition de « {{name}} » enregistrée.",
       "removed": "Placement de « {{name}} » retiré. La surface et les rangs restent.",
+      "removedMany_one": "Placement de {{count}} schéma de plantation retiré. Les plans, surfaces et rangs restent.",
+      "removedMany_many": "Placement de {{count}} schémas de plantation retiré. Les plans, surfaces et rangs restent.",
+      "removedMany_other": "Placement de {{count}} schémas de plantation retiré. Les plans, surfaces et rangs restent.",
       "saveError": "La disposition n’a pas pu être enregistrée.",
       "outside": "La disposition doit se trouver dans la planche.",
       "parts": {

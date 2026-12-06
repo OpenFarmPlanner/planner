@@ -374,6 +374,8 @@
       "confirmRemove": "Remove the position of “{{name}}” from Graphic. The planting plan keeps its area, plant count and recorded work.",
       "saved": "Layout of “{{name}}” saved.",
       "removed": "Placement of “{{name}}” removed. Area and rows stay.",
+      "removedMany_one": "Placement of {{count}} planting layout removed. Plans, areas and rows stay.",
+      "removedMany_other": "Placement of {{count}} planting layouts removed. Plans, areas and rows stay.",
       "saveError": "The layout could not be saved.",
       "outside": "The layout must lie inside the bed.",
       "parts": {

@@ -108,6 +108,9 @@ import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlant
 import { automaticBedLayouts } from '../planting-plans/automaticBedLayouts';
 import { canModifyCropLayout, canPlaceCropLayout, cropLayoutParent, type EditableCropLayoutPlan } from '../planting-plans/cropLayoutPlacement';
 import { CropLayoutRemovalDialog } from '../planting-plans/CropLayoutRemovalDialog';
+import {
+  removeCropLayoutPlacement, type CropLayoutRemovalFailure, type CropLayoutRemovalResult,
+} from '../planting-plans/cropLayoutRemoval';
 import { CropLayoutConversionDialog } from '../planting-plans/CropLayoutConversionDialog';
 import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
@@ -484,7 +487,12 @@ export default function GraphicalFields({
     ? cropLayout.edit.plan.crop : null;
   const cropOptions = usePlacementCrops(activeDraft && !activeDraft.planId ? 'all' : activeDraft?.crop ?? editingAreaCrop);
   const layoutMoveKeys = useRef(new Set<string>());
-  const [removingCropLayout, setRemovingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
+  // Removing a placement is immediate; only a failure opens the dialog with its reason (#2304).
+  const [failedCropLayoutRemoval, setFailedCropLayoutRemoval] = useState<{
+    plan: EditableCropLayoutPlan; failure: CropLayoutRemovalFailure;
+  } | null>(null);
+  const cropLayoutRemovalPending = useRef(false);
+  const [cropLayoutRemoving, setCropLayoutRemoving] = useState(false);
   const [convertingCropLayout, setConvertingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
   const [deletingCropLayoutPlan, setDeletingCropLayoutPlan] = useState<EditableCropLayoutPlan | null>(null);
   const cropLayoutScope = `${browsingMode}:${interactionMode}:${editableLocationId}:${activeLocationId}:${activeSeasonId}`;
@@ -493,7 +501,7 @@ export default function GraphicalFields({
   if (shownCropLayoutScope !== cropLayoutScope) {
     setShownCropLayoutScope(cropLayoutScope);
     setBedPlanningScope(null);
-    setRemovingCropLayout(null);
+    setFailedCropLayoutRemoval(null);
     setRemovingPlants([]);
     setUnplacingLayouts([]);
     setDeletingCropLayoutPlan(null);
@@ -1437,8 +1445,11 @@ export default function GraphicalFields({
       groups, stems: singleDrag ? [] : selectedPlants, scene: layoutScene,
     };
   };
-  const commitGroupedPlanting = useEventCallback(async (operations: readonly GraphicPlantingOperation[], move: boolean) => {
-    if (!operations.length || activeLocationId === null || isLayoutMoveBlocked()) return false;
+  /** Commits Graphic group operations; a removal's caller records its history step. */
+  const commitGroupedPlanting = useEventCallback(async (
+    operations: readonly GraphicPlantingOperation[], move: boolean,
+  ): Promise<{ batchId: number | null } | null> => {
+    if (!operations.length || activeLocationId === null || isLayoutMoveBlocked()) return null;
     const scope = cropLayoutMoveScope;
     const locationId = activeLocationId;
     movePending.current = true;
@@ -1446,29 +1457,31 @@ export default function GraphicalFields({
     setMoveError(null);
     try {
       const { data } = await plantingPlanAPI.applyGraphicGroup(operations);
-      if (cropLayoutMoveScopeRef.current !== scope) return false;
+      if (cropLayoutMoveScopeRef.current !== scope) return null;
       const updated = new Map(data.plans.map(plan => [plan.id, plan]));
       const retired = new Set(data.retired_plans);
       locationPlans.updateRows(rows => rows.filter(plan => !retired.has(plan.id!)).map(plan => updated.get(plan.id) ?? plan));
       individualPlants.applyConfirmedGroupPlans(data.plans, data.retired_plans);
-      if (data.batch_id !== null) recordCommittedWrite(data.batch_id, move);
+      if (data.batch_id !== null && move) recordCommittedWrite(data.batch_id, true);
       if (reassignmentNoticeKeys(data.reassignment).length) showMoveNotice(data.reassignment);
       individualPlants.refresh();
       locationPlans.refresh();
       selectedPlans.refresh();
-      return true;
+      return { batchId: data.batch_id };
     } catch (failure) {
-      if (cropLayoutMoveScopeRef.current !== scope) return false;
+      if (cropLayoutMoveScopeRef.current !== scope) return null;
       const code = extractApiErrorCode(failure);
       const conflict = readGraphicConflict(failure);
       const reason = code === 'crop_layout_move_outside' ? 'outside'
         : code === 'crop_layout_move_overlap' ? 'overlap' : code === 'crop_layout_move_changed' ? 'changed'
-          : code === 'crop_layout_move_multi_part' ? 'multiPart' : 'saveError';
-      setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, 'move') }
-        : { locationId, message: t(`fields:graphical.moveSelection.layouts.${reason}`) });
+          : code === 'crop_layout_move_multi_part' ? 'multiPart' : null;
+      // A removal now commits without a dialog, so its failure names the removal (#2304).
+      setMoveError(conflict ? { locationId, refresh: 'layouts', message: graphicConflictMessage(t, conflict, move ? 'move' : 'remove') }
+        : { locationId, message: move && reason ? t(`fields:graphical.moveSelection.layouts.${reason}`)
+          : extractApiErrorMessage(failure, t, t('fields:graphical.moveSelection.saveError')) });
       individualPlants.refresh();
       locationPlans.refresh();
-      return false;
+      return null;
     } finally {
       movePending.current = false;
       setMoveSaving(false);
@@ -1639,32 +1652,6 @@ export default function GraphicalFields({
     [currentPlantSelection.keys, plantObjects]);
   const selectedAreaKeys = useMemo(() => new Set(currentAreaSelection.keys.filter(key => areaObjects.has(key))),
     [currentAreaSelection.keys, areaObjects]);
-  const requestPlanningRemoval = useEventCallback((plant?: GraphicalIndividualPlant, layout?: EditableCropLayoutPlan): boolean => {
-    if (cropDraftActive || !areaInteractionEnabled || removingPlants.length || unplacingLayouts.length || removingCropLayout
-      || areaRemoval || movePending.current || committedUndo.isPending()
-      || stemMoveKeys.current || draggedStem || layoutMoveGesture.current) return false;
-    const groups = selectionGroups(layoutMoveSelection);
-    const useGroup = plant ? selectedPlantKeys.has(plant.key)
-      : !layout || groups.some(group => group.items.some(item => item.id === layout.id));
-    const plants = plant && !useGroup ? [plant] : useGroup
-      ? [...selectedPlantKeys].flatMap(key => plantObjects.get(key) ?? []) : [];
-    const items = useGroup ? groups.flatMap(group => group.items.map(item => {
-      const entry = cropLayoutsByParent.get(graphicalObjectKey(group.parentType ?? 'bed', group.parentId))?.find(candidate => candidate.plan.id === item.id);
-      return entry && !entry.proposed && canEditPlacedCropLayout(entry) && canModifyCropLayout(entry.plan, activeSeasonId)
-        ? entry.plan : null;
-    })) : [];
-    if (items.some(item => item === null)) return false;
-    const layouts = items.filter(item => item !== null);
-    if (layout && !layouts.length) layouts.push(layout);
-    if (!(plants.length || layouts.length) || (plants.length && !individualPlants.canEdit)) return false;
-    if (layouts.length === 1 && !plants.length) setRemovingCropLayout(layouts[0]);
-    else {
-      setRemovingPlants(plants);
-      setUnplacingLayouts(layouts);
-    }
-    return true;
-  });
-  const requestPlantRemoval = (plant?: GraphicalIndividualPlant) => requestPlanningRemoval(plant);
   useEffect(() => {
     if (!currentPlantSelection.keys.length && !currentPlantSelection.mode) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1972,29 +1959,7 @@ export default function GraphicalFields({
     setRemovingPlants([]);
     setUnplacingLayouts([]);
   };
-  const confirmPlanningRemoval = async (mode: IndividualRemovalMode) => {
-    const groups = groupPlantsByPlan(removingPlants);
-    if (groups.some(group => group.plan.id === undefined || !group.plan.updated_at)) return;
-    const stems = groups.map(group => ({
-      plan: group.plan.id!, placement_updated_at: group.plan.updated_at!, stems: group.plants.map(plant => plant.stemId),
-    }));
-    const operations: GraphicPlantingOperation[] = unplacingLayouts.map(layout => ({
-      type: 'layout_removal', plan: layout.id, data: { expected_updated_at: layout.updated_at,
-        ...(layout.bed == null && { graphic_scene: layoutScene }) },
-    }));
-    if (stems.length) operations.push({ type: 'stem_removal', data: { request_id: crypto.randomUUID(), mode, plans: stems } });
-    cancelPlanningRemoval();
-    if (!unplacingLayouts.length) {
-      const batchId = await individualPlants.removeSavedStems(stems.map(stem => ({ planId: stem.plan, stemIds: stem.stems })), mode);
-      if (batchId == null) return;
-      const message = t(mode === 'position'
-        ? 'fields:individualPlants.removal.savedPositions' : 'fields:individualPlants.removal.savedPlants');
-      finishPlantBatch(batchId, message, selectionScope);
-    } else if (await commitGroupedPlanting(operations, false)) {
-      clearPlantSelection();
-      selectionModel.clear();
-    }
-  };
+  const confirmPlanningRemoval = (mode: IndividualRemovalMode) => commitPlanningRemoval(removingPlants, unplacingLayouts, mode);
   const destinationForLayout = (group: MoveSelectionGroup<'layout'>, dx: number, dy: number, scale = 1, snapping = false) => {
     if (group.parentType !== 'bed' || group.items.length !== 1 || !layoutScene) return;
     const source = areaObjects.get(graphicalObjectKey('bed', group.parentId))?.rect;
@@ -2987,7 +2952,7 @@ export default function GraphicalFields({
     showGlobalSnackbar({
       severity: 'success',
       message,
-      ...(canRevertHistory ? {
+      ...(canRevertHistory || canReapply ? {
         autoHideDuration: DELETE_UNDO_DURATION_MS,
         actionLabel: t('common:actions.undo'),
         onAction: undo,
@@ -3005,6 +2970,91 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'success', message });
     }
   };
+  const removeCropLayoutNow = async (layout: EditableCropLayoutPlan) => {
+    if (cropLayoutRemovalPending.current) return;
+    cropLayoutRemovalPending.current = true;
+    setCropLayoutRemoving(true);
+    const scope = selectionScope;
+    try {
+      finishCropLayoutRemoval(scope, layout,
+        await removeCropLayoutPlacement(layout, t, layout.bed == null ? layoutScene : undefined));
+    } finally {
+      cropLayoutRemovalPending.current = false;
+      setCropLayoutRemoving(false);
+    }
+  };
+  const finishCropLayoutRemoval = (scope: string, plan: EditableCropLayoutPlan, result: CropLayoutRemovalResult) => {
+    if (scope !== selectionScopeRef.current) return;
+    if ('failure' in result) setFailedCropLayoutRemoval({ plan, failure: result.failure });
+    else completeCropLayoutRemoval(result.batchId, t('fields:graphical.cropLayout.removed', { name: formatCropDisplayName(plan) }));
+  };
+  const completeCropLayoutRemoval = (batchId: number | null, message: string) => {
+    setFailedCropLayoutRemoval(null);
+    cropLayout.close();
+    setLayoutAttempt(attempt => attempt + 1);
+    // The removal returns a checked receipt: members can also undo and redo their own (#2303).
+    finishCropLayoutChange(batchId, message, false, true);
+  };
+  const commitPlanningRemoval = async (
+    plants: readonly GraphicalIndividualPlant[], layouts: readonly EditableCropLayoutPlan[], mode: IndividualRemovalMode,
+  ) => {
+    const groups = groupPlantsByPlan(plants);
+    if (groups.some(group => group.plan.id === undefined || !group.plan.updated_at)) return;
+    const stems = groups.map(group => ({
+      plan: group.plan.id!, placement_updated_at: group.plan.updated_at!, stems: group.plants.map(plant => plant.stemId),
+    }));
+    const operations: GraphicPlantingOperation[] = layouts.map(layout => ({
+      type: 'layout_removal', plan: layout.id, data: { expected_updated_at: layout.updated_at,
+        ...(layout.bed == null && { graphic_scene: layoutScene }) },
+    }));
+    if (stems.length) operations.push({ type: 'stem_removal', data: { request_id: crypto.randomUUID(), mode, plans: stems } });
+    cancelPlanningRemoval();
+    const scope = selectionScope;
+    if (!layouts.length) {
+      const batchId = await individualPlants.removeSavedStems(stems.map(stem => ({ planId: stem.plan, stemIds: stem.stems })), mode);
+      if (batchId == null) return;
+      const message = t(mode === 'position'
+        ? 'fields:individualPlants.removal.savedPositions' : 'fields:individualPlants.removal.savedPlants');
+      finishPlantBatch(batchId, message, scope);
+      return;
+    }
+    const committed = await commitGroupedPlanting(operations, false);
+    if (!committed) return;
+    clearPlantSelection();
+    selectionModel.clear();
+    if (committed.batchId === null) return;
+    // Layouts alone unplace without a confirmation, so they offer Undo like a single removal (#2304).
+    if (stems.length) recordCommittedWrite(committed.batchId, false);
+    else finishPlantBatch(committed.batchId, t('fields:graphical.cropLayout.removedMany', { count: layouts.length }), scope, true);
+  };
+  const requestPlanningRemoval = useEventCallback((plant?: GraphicalIndividualPlant, layout?: EditableCropLayoutPlan): boolean => {
+    if (cropDraftActive || !areaInteractionEnabled || removingPlants.length || unplacingLayouts.length || failedCropLayoutRemoval
+      || cropLayoutRemovalPending.current || areaRemoval || movePending.current || committedUndo.isPending()
+      || stemMoveKeys.current || draggedStem || layoutMoveGesture.current) return false;
+    const groups = selectionGroups(layoutMoveSelection);
+    const useGroup = plant ? selectedPlantKeys.has(plant.key)
+      : !layout || groups.some(group => group.items.some(item => item.id === layout.id));
+    const plants = plant && !useGroup ? [plant] : useGroup
+      ? [...selectedPlantKeys].flatMap(key => plantObjects.get(key) ?? []) : [];
+    const items = useGroup ? groups.flatMap(group => group.items.map(item => {
+      const entry = cropLayoutsByParent.get(graphicalObjectKey(group.parentType ?? 'bed', group.parentId))?.find(candidate => candidate.plan.id === item.id);
+      return entry && !entry.proposed && canEditPlacedCropLayout(entry) && canModifyCropLayout(entry.plan, activeSeasonId)
+        ? entry.plan : null;
+    })) : [];
+    if (items.some(item => item === null)) return false;
+    const layouts = items.filter(item => item !== null);
+    if (layout && !layouts.length) layouts.push(layout);
+    if (!(plants.length || layouts.length) || (plants.length && !individualPlants.canEdit)) return false;
+    if (layouts.length === 1 && !plants.length) void removeCropLayoutNow(layouts[0]);
+    else if (!plants.length) void commitPlanningRemoval([], layouts, 'position');
+    else {
+      // Removing plants asks whether their plan keeps the plants (a real decision).
+      setRemovingPlants(plants);
+      setUnplacingLayouts(layouts);
+    }
+    return true;
+  });
+  const requestPlantRemoval = (plant?: GraphicalIndividualPlant) => requestPlanningRemoval(plant);
   const finishCropPlanCreation = (plan: PlantingPlan) => {
     locationPlans.invalidate();
     selectedPlans.refresh();
@@ -3289,7 +3339,7 @@ export default function GraphicalFields({
   // A write that waits in the consequence dialog awaits the user's decision, not the server.
   const geometryChangeOpen = useSyncExternalStore(subscribeGeometryChangeOpen, isGeometryChangeOpen);
   const workspaceWriting = !geometryChangeOpen
-    && (moveSaving || dimensionSaving || draftSaving || cropLayout.saving || individualPlants.editor.saving);
+    && (moveSaving || dimensionSaving || draftSaving || cropLayout.saving || cropLayoutRemoving || individualPlants.editor.saving);
   const [writingTracked, setWritingTracked] = useState(workspaceWriting);
   if (writingTracked !== workspaceWriting) {
     // A new write supersedes the failed undo or redo.
@@ -3307,7 +3357,7 @@ export default function GraphicalFields({
     failed: Boolean((moveError?.locationId === activeLocationId && moveError.message) || cropLayout.error || dimensionError
       || draftError || individualPlants.moveError || individualPlants.editor.error || activeDraft?.conflict || historyFailed),
     confirmation: Boolean(geometryChangeOpen || cropLayout.confirmation || individualPlants.blockedMove || areaRemoval || removingPlants.length
-      || removingCropLayout || deletingCropLayoutPlan || convertingCropLayout),
+      || failedCropLayoutRemoval || deletingCropLayoutPlan || convertingCropLayout),
     draft: workspaceDraft,
   });
   const saveStatus = canEditAreas || individualPlants.canEdit ? saveState : null;
@@ -6206,14 +6256,11 @@ export default function GraphicalFields({
                     onReload={localMoveError?.refresh === 'areas' && areaPositionBasis(areaPositionDraft.key)
                       ? () => openAreaPosition(areaPositionDraft.key) : undefined} />
                 )}
-                {removingCropLayout && <CropLayoutRemovalDialog plan={removingCropLayout} scene={removingCropLayout.bed == null ? layoutScene : undefined}
+                {failedCropLayoutRemoval && <CropLayoutRemovalDialog plan={failedCropLayoutRemoval.plan}
+                  failure={failedCropLayoutRemoval.failure}
+                  scene={failedCropLayoutRemoval.plan.bed == null ? layoutScene : undefined}
                   container={getGraphicalPortalContainer()}
-                  onCancel={() => setRemovingCropLayout(null)} onRemoved={(batchId, message) => {
-                    setRemovingCropLayout(null);
-                    cropLayout.close();
-                    setLayoutAttempt(attempt => attempt + 1);
-                    finishCropLayoutChange(batchId, message);
-                  }} />}
+                  onCancel={() => setFailedCropLayoutRemoval(null)} onRemoved={completeCropLayoutRemoval} />}
                 {convertingCropLayout && <CropLayoutConversionDialog plan={convertingCropLayout}
                   scene={convertingCropLayout.bed == null ? layoutScene : undefined}
                   container={getGraphicalPortalContainer()} onClose={() => setConvertingCropLayout(null)}
@@ -6239,14 +6286,6 @@ export default function GraphicalFields({
                     layoutNames={unplacingLayouts.map(layout => formatCropDisplayName(layout))}
                     onCancel={cancelPlanningRemoval} onConfirm={mode => { void confirmPlanningRemoval(mode); }} />
                 )}
-                {!removingPlants.length && unplacingLayouts.length > 0 && <ConfirmationDialog open
-                  title={t('fields:graphical.selectionKinds.remove')}
-                  message={t('fields:graphical.selectionKinds.unplaceLayouts', {
-                    names: unplacingLayouts.map(layout => formatCropDisplayName(layout)).join(', '),
-                  })}
-                  cancelLabel={t('common:actions.cancel')} confirmLabel={t('fields:graphical.cropLayout.remove')}
-                  confirmButtonProps={{ color: 'error' }} onCancel={cancelPlanningRemoval}
-                  onConfirm={() => { void confirmPlanningRemoval('position'); }} />}
                 {!wideSidebar && individualPanel}
                 </Box>
             </Box>
