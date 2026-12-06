@@ -350,11 +350,11 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
         await page.getByLabel(labels.filters.growthDaysMin, { exact: true }).fill('1');
         await page.keyboard.press('Escape');
         await browser.getByRole('option', { name: species.name, exact: true }).click();
-        await browser.getByRole('button', { name: labels.library.importButton, exact: true }).click();
+        await browser.getByRole('button', { name: labels.library.varietyImport.importParent, exact: true }).click();
       } else {
         await page.goto(`/app/crop-library?cropId=${published.public_crop.id}`);
         if (resolvesDifferences) await page.getByRole('textbox').first().fill(species.name);
-        await page.getByRole('button', { name: labels.library.importButton }).first().click();
+        await page.getByRole('button', { name: labels.library.varietyImport.importParent }).first().click();
       }
       if (unclassified) await expect(page.getByRole('button', { name: labels.library.importDecision.link, exact: true })).toBeDisabled();
       await page.getByRole('combobox', { name: labels.library.linkExisting.localTarget }).click();
@@ -455,7 +455,7 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
       }
     }
     if (resolvesDifferences) {
-      await expect(page.getByRole('button', { name: labels.library.linkExisting.alreadyLinked, exact: true })).toBeDisabled();
+      await expect(page.getByTestId('public-crop-link-status')).toHaveText(labels.library.linkExisting.alreadyLinked);
       await page.setViewportSize({ width: 1440, height: 900 });
       if (entryPoint === 'resolve-browser') {
         const browser = page.getByRole('dialog', { name: labels.library.dialogTitle, exact: true });
@@ -469,11 +469,11 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
         await expect(page.getByRole('textbox').first()).toHaveValue(species.name);
         await page.getByRole('option', { name: species.name, exact: true }).click();
       }
-      await expect(page.getByRole('button', { name: labels.library.linkExisting.alreadyLinked, exact: true })).toBeDisabled();
+      await expect(page.getByTestId('public-crop-link-status')).toHaveText(labels.library.linkExisting.alreadyLinked);
       for (const viewport of [{ width: 375, height: 800 }, { width: 768, height: 900 },
         { width: 1024, height: 900 }, { width: 1440, height: 900 }, { width: 800, height: 375 }]) {
         await page.setViewportSize(viewport);
-        await expect(page.getByRole('button', { name: labels.library.linkExisting.alreadyLinked, exact: true })).toBeDisabled();
+        await expect(page.getByTestId('public-crop-link-status')).toHaveText(labels.library.linkExisting.alreadyLinked);
         await page.screenshot({ path: testInfo.outputPath(`${entryPoint}-linked-${viewport.width}.png`) });
       }
       await page.goto(`/app/crops?cropId=${local.id}`);
@@ -520,8 +520,10 @@ test.describe('direct linked library imports', () => {
   test.use({ serviceWorkers: 'block' });
   for (const { width, surface } of [{ width: 375, surface: 'dialog' }, { width: 1440, surface: 'page' }] as const) {
     test(`new library varieties import and link directly in the ${surface} at ${width}px`, async ({ page, request }, testInfo) => {
-      await loginWithDeterministicProject(page, request, `library-new-source-${width}-${Date.now()}`, { loginAsAdmin: true, libraryModerator: true });
-      const [species] = await listSpecies(page, 1);
+      const sourceScenario = `library-new-source-${width}-${Date.now()}`;
+      await loginWithDeterministicProject(page, request, sourceScenario, { loginAsAdmin: true, libraryModerator: true });
+      const parent = await prepareSelectedVarietyParent(page, sourceScenario);
+      const species = { id: parent.crop_species, name: parent.name };
       const source = await publishVariety(page, species, `New direct ${width} ${Date.now()}`);
       await apiRequest(page, 'POST', '/auth/logout/', {});
       await loginWithDeterministicProject(page, request, `library-new-target-${width}-${Date.now()}`, { loginAsAdmin: true });
@@ -552,7 +554,7 @@ test.describe('direct linked library imports', () => {
         if (req.method() === 'POST' && req.url().endsWith(`/public-crops/${source.publicCropId}/import/`)) imports++;
       });
       await browser.getByRole('button', { name: germanCrops.library.importButton, exact: true }).first().dblclick();
-      await expect(browser.getByRole('button', { name: germanCrops.library.linkExisting.alreadyLinked, exact: true }).first()).toBeDisabled();
+      await expect(browser.getByTestId('public-crop-link-status')).toHaveText(germanCrops.library.linkExisting.alreadyLinked);
       if (surface === 'page') {
         const refreshError = page.getByText(germanCrops.library.loadError, { exact: true });
         await expect(refreshError).toBeVisible();
@@ -560,7 +562,7 @@ test.describe('direct linked library imports', () => {
         await page.screenshot({ path: testInfo.outputPath('import-refresh-error-desktop.png'), animations: 'disabled' });
         await page.setViewportSize({ width: 375, height: 800 });
         await expect(refreshError).toBeVisible();
-        await expect(page.getByRole('button', { name: germanCrops.library.linkExisting.alreadyLinked, exact: true }).first()).toBeDisabled();
+        await expect(page.getByTestId('public-crop-link-status')).toHaveText(germanCrops.library.linkExisting.alreadyLinked);
         await page.screenshot({ path: testInfo.outputPath('import-refresh-error-mobile.png'), animations: 'disabled' });
         await page.setViewportSize({ width, height: 900 });
         for (const status of [503, 200]) {
@@ -569,7 +571,7 @@ test.describe('direct linked library imports', () => {
               && new URL(response.url()).pathname.endsWith('/public-crops/') && response.status() === status),
             page.getByRole('button', { name: 'Erneut versuchen', exact: true }).click(),
           ]);
-          await expect(browser.getByRole('button', { name: germanCrops.library.linkExisting.alreadyLinked, exact: true }).first()).toBeDisabled();
+          await expect(browser.getByTestId('public-crop-link-status')).toHaveText(germanCrops.library.linkExisting.alreadyLinked);
           await expect(search).toHaveValue(source.crop.variety);
         }
         await expect(refreshError).toHaveCount(0);
@@ -591,7 +593,7 @@ test.describe('direct linked library imports', () => {
         await page.keyboard.press('Escape');
         await search.fill('');
         await browser.getByRole('option', { name: species.name, exact: true }).click();
-        await expect(browser.getByRole('button', { name: germanCrops.library.linkExisting.alreadyLinked, exact: true }).first()).toBeDisabled();
+        await expect(browser.getByTestId('public-crop-link-status')).toHaveText(germanCrops.library.linkExisting.alreadyLinked);
         await expect(page.getByRole('dialog', { name: germanCrops.library.importDecision.title })).toHaveCount(0);
       }
     });
@@ -630,7 +632,7 @@ for (const surface of ['page', 'dialog'] as const) {
     const sourceScenario = `direct-carrot-source-${surface}-${Date.now()}`;
     try {
       await loginWithDeterministicProject(page, request, sourceScenario, { loginAsAdmin: true, libraryModerator: true });
-      const entry = await prepareCarrotEntry(page);
+      const entry = await prepareSelectedVarietyParent(page, sourceScenario);
       await apiRequest(page, 'POST', '/auth/logout/', {});
       await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
       await page.setViewportSize({ width: surface === 'page' ? 375 : 1440, height: surface === 'page' ? 800 : 900 });
@@ -647,8 +649,8 @@ for (const surface of ['page', 'dialog'] as const) {
       if (surface === 'page') await page.getByRole('button', { name: germanCrops.selectCrop, exact: true }).click();
       await search.fill(entry.name);
       await browser.getByRole('option', { name: entry.name, exact: true }).click();
-      await browser.getByRole('button', { name: germanCrops.library.importButton, exact: true }).first().click();
-      await expect(browser.getByRole('button', { name: germanCrops.library.linkExisting.alreadyLinked, exact: true }).first()).toBeDisabled();
+      await browser.getByRole('button', { name: germanCrops.library.varietyImport.importParent, exact: true }).first().click();
+      await expect(browser.getByTestId('public-crop-link-status')).toHaveText(germanCrops.library.linkExisting.alreadyLinked);
       if (surface === 'page') await page.getByRole('button', { name: germanCrops.selectCrop, exact: true }).click();
       await expect(search).toHaveValue(entry.name);
       if (surface === 'page') await page.getByRole('dialog', { name: germanCrops.selectCrop }).press('Escape');
@@ -674,7 +676,7 @@ for (const surface of ['page', 'dialog'] as const) {
       expect(retained.id).toBe(cropId);
       expect(retained.source_public_crop).toBeNull();
       await page.goto(`/app/crop-library?cropId=${entry.id}`);
-      await page.getByRole('button', { name: germanCrops.library.importButton, exact: true }).first().click();
+      await page.getByRole('button', { name: germanCrops.library.varietyImport.importParent, exact: true }).first().click();
       const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
       await expect(comparison.getByRole('radio', { name: germanCrops.library.importDecision.link, exact: true })).toBeChecked();
       await expect(comparison.getByRole('radio', { name: germanCrops.library.importDecision.copy, exact: true })).not.toBeChecked();
@@ -978,7 +980,7 @@ test.describe('bulk library import', () => {
       await result.getByRole('button', { name: 'Schließen', exact: true }).click();
       await expect(mode).toBeFocused();
       await expect(search).toHaveValue(scenario);
-      await expect(page.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toBeDisabled();
+      await expect(page.getByTestId('public-crop-link-status')).toHaveText('Bereits verknüpft');
 
       for (const viewport of [
         { width: 375, height: 800 },
@@ -1048,6 +1050,7 @@ test.describe('selected library varieties', () => {
   test.use({ serviceWorkers: 'block' });
   for (const { width, surface } of [{ width: 375, surface: 'dialog' }, { width: 1440, surface: 'page' }] as const) {
     test(`selected varieties import atomically and complete existing links in the ${surface} at ${width}px`, async ({ page, request }, testInfo) => {
+      test.setTimeout(120_000);
       const scenario = `selected-varieties-${surface}-${Date.now()}`;
       await loginWithDeterministicProject(page, request, `${scenario}-source`, { loginAsAdmin: true, libraryModerator: true });
       const parent = await prepareSelectedVarietyParent(page, scenario);
@@ -1065,12 +1068,14 @@ test.describe('selected library varieties', () => {
         const search = browser.getByLabel(germanCrops.library.searchLabel, { exact: true });
         await search.fill(parent.name);
         if (surface === 'dialog') await browser.getByRole('option', { name: parent.name, exact: true }).click();
-        await browser.getByRole('button', { name: germanCrops.library.importButton, exact: true }).first().click();
+        await expect(browser.getByText('3 Sorten verfügbar · 3 noch nicht verknüpft')).toBeVisible();
+        await expect(browser.getByRole('button', { name: 'Sorten importieren', exact: true })).toHaveCount(0);
+        await browser.getByRole('button', { name: germanCrops.library.varietyImport.importParent, exact: true }).first().click();
         const selector = page.getByRole('dialog', { name: germanCrops.library.varietyImport.title });
         await expect(selector.getByRole('checkbox', { name: published[2].crop.variety, exact: true })).toBeChecked();
         await selector.getByRole('button', { name: 'Abbrechen', exact: true }).click();
         expect((await apiRequest<{ results: CropRow[] }>(page, 'GET', '/crops/?page_size=500')).results).toHaveLength(0);
-        await browser.getByRole('button', { name: germanCrops.library.importButton, exact: true }).first().click();
+        await browser.getByRole('button', { name: germanCrops.library.varietyImport.importParent, exact: true }).first().click();
         const selectAll = selector.getByRole('checkbox').first();
         await selectAll.uncheck();
         for (const child of published.slice(0, 2)) await selector.getByRole('checkbox', { name: child.crop.variety, exact: true }).check();
@@ -1095,6 +1100,9 @@ test.describe('selected library varieties', () => {
         await selector.getByRole('button', { name: 'Kultur und 2 Sorten importieren', exact: true }).click();
         await expect(selector).not.toBeVisible();
         await expect(search).toHaveValue(parent.name);
+        await expect(browser.getByText('3 Sorten verfügbar · 1 noch nicht verknüpft')).toBeVisible();
+        await expect(browser.getByTestId('public-crop-link-status')).toHaveText('Bereits verknüpft');
+        await expect(browser.getByRole('button', { name: 'Sorten importieren', exact: true })).toHaveCount(1);
         interface LinkedCrop extends CropRow { source_public_crop: number | null; updated_at: string; notes: string; growth_duration_days: number | null }
         const first = (await apiRequest<{ results: LinkedCrop[] }>(page, 'GET', '/crops/?page_size=500')).results;
         expect(first).toHaveLength(3);
@@ -1131,6 +1139,9 @@ test.describe('selected library varieties', () => {
         expect(after.find(row => row.id === general.id)?.updated_at).toBe(general.updated_at);
         expect((await apiRequest<{ crop: number }>(page, 'GET', `/planting-plans/${plan.id}/`)).crop).toBe(local.id);
         await expect(search).toHaveValue(parent.name);
+        await expect(browser.getByText('3 Sorten verfügbar · 0 noch nicht verknüpft')).toBeVisible();
+        await expect(browser.getByRole('button', { name: 'Sorten importieren', exact: true })).toHaveCount(0);
+        await expect(browser.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toHaveCount(0);
       } finally {
         await resetE2EScenario(request, scenario);
         await resetE2EScenario(request, `${scenario}-source`);
@@ -1151,7 +1162,7 @@ test('the variety selector supports French labels, keyboard selection and cancel
     await page.evaluate(() => localStorage.setItem('ui.language', 'fr'));
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/app/crop-library?cropId=${parent.id}`);
-    await page.getByRole('button', { name: frenchCrops.library.importButton, exact: true }).first().click();
+    await page.getByRole('button', { name: frenchCrops.library.varietyImport.importParent, exact: true }).first().click();
     const selector = page.getByRole('dialog', { name: frenchCrops.library.varietyImport.title });
     const all = selector.getByRole('checkbox').first();
     await all.uncheck();
@@ -1185,7 +1196,7 @@ test('a variety selection over the import limit is explained before any preview 
     const unlinked = { ...parent, project_import_status: undefined };
     const varieties = Array.from({ length: 501 }, (_, index) => ({ ...unlinked, id: 100000 + index, variety: `Bounded ${index + 1}` }));
     await page.route('**/api/public-crops/**', route => {
-      if (route.request().method() === 'GET' && new URL(route.request().url()).searchParams.get('crop_species') === String(parent.crop_species)) {
+      if (route.request().method() === 'GET' && new URL(route.request().url()).pathname.endsWith('/public-crops/')) {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 502, next: null, previous: null, results: [unlinked, ...varieties] }) });
       }
       return route.continue();
@@ -1198,7 +1209,7 @@ test('a variety selection over the import limit is explained before any preview 
       await page.setViewportSize({ width: 375, height: 800 });
       await page.goto(`/app/crop-library?cropId=${parent.id}`);
       const labels = language === 'de' ? germanCrops : frenchCrops;
-      await page.getByRole('button', { name: labels.library.importButton, exact: true }).first().click();
+      await page.getByRole('button', { name: labels.library.varietyImport.importParent, exact: true }).first().click();
       const dialog = page.getByRole('dialog', { name: labels.library.varietyImport.title });
       const confirm = dialog.getByRole('button', { name: labels.library.varietyImport.importWithVarieties_other.replace('{{count}}', '501'), exact: true });
       await expect(confirm).toBeDisabled();

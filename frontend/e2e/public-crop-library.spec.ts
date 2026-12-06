@@ -115,8 +115,8 @@ test('public crop library supports quick import, direct edit, versions, discussi
     await expect(importDialog.getByRole('option', { name: new RegExp(publicCrop.variety) })).toBeVisible();
     await importDialog.getByRole('option', { name: new RegExp(publicCrop.variety) }).click();
     // Publishing already linked this identical project copy. The neutral linked
-    // state disables a redundant import while preserving the browser context.
-    await expect(importDialog.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toBeDisabled();
+    // status confirms the link while preserving the browser context.
+    await expect(importDialog.getByTestId('public-crop-link-status')).toHaveText('Bereits verknüpft');
     await expect(importDialog.getByLabel('Kulturen suchen')).toHaveValue(publicCrop.variety);
     await expect(importDialog).toBeVisible();
     await importDialog.getByRole('link', { name: 'Kulturbibliothek öffnen' }).click();
@@ -151,13 +151,8 @@ test('public crop library supports quick import, direct edit, versions, discussi
     await expect(page.getByRole('heading', { name: 'Allgemeine Informationen' })).toBeVisible();
     await expect(page.getByText(publicCrop.variety).first()).toBeVisible();
 
-    // The project copy is still identical to the entry it was published from,
-    // so there is nothing to pull: the action is disabled and says why instead
-    // of reporting the no-op after a click.
-    const updateInProjectButton = page.getByRole('button', { name: 'Bereits verknüpft', exact: true });
-    await expect(updateInProjectButton).toBeDisabled();
-    await updateInProjectButton.hover({ force: true });
-    await expect(page.getByText('Bereits aktuell – keine Änderungen vorhanden')).toBeVisible();
+    await expect(page.getByTestId('public-crop-link-status')).toHaveText('Bereits verknüpft');
+    await expect(page.getByRole('button', { name: 'Im Projekt aktualisieren', exact: true })).toHaveCount(0);
 
     await page.getByRole('tab', { name: /Diskussion/ }).click();
     await expect(page.getByText('Noch keine Diskussionen')).toBeVisible();
@@ -278,7 +273,7 @@ async function importOpenLibraryEntry(page: Page, entry: PublishResponse['public
     dialog.getByRole('button', { name: 'Importieren und verknüpfen', exact: true }).tap(),
   ]);
   expect(importResponse.ok()).toBeTruthy();
-  await expect(dialog.getByRole('button', { name: 'Bereits verknüpft', exact: true })).toBeDisabled();
+  await expect(dialog.getByTestId('public-crop-link-status')).toHaveText('Bereits verknüpft');
   await expect(libraryEntryHeading(page, entry.variety)).toBeVisible();
   const { crop } = await importResponse.json() as { crop: { id: number } };
   return crop.id;
@@ -452,7 +447,7 @@ test.describe('quick import dialog on touch phones', () => {
         await openQuickImportDialog(page, species.name);
         await speciesResult.tap();
         await expect(speciesHeading).toBeVisible();
-        await dialog.getByRole('button', { name: 'Sorten importieren', exact: true }).tap();
+        await dialog.getByRole('button', { name: 'Kultur importieren', exact: true }).tap();
         await expect(varietySelection).toBeVisible();
       };
 
@@ -463,6 +458,7 @@ test.describe('quick import dialog on touch phones', () => {
       await page.goBack();
       await expect(varietySelection).toBeHidden();
       await expect(speciesHeading).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Kultur importieren', exact: true })).toBeFocused();
       await expect.poll(() => libraryHistoryKeys(page)).toEqual(entryHistoryKeys);
       await page.goBack();
       await expect(speciesResult).toBeFocused();
