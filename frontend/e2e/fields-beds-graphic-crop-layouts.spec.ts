@@ -1689,7 +1689,7 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
   await apiRequest(page, 'POST', '/tasks/', {
     title: 'Parzellensalat pflegen', due_date: `${year}-04-01`, season: season.id, planting_plan: separated.id,
   });
-  const unlocated = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+  const areaOnly = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
     season: season.id, crop: crop.id, bed: bed.id, planting_date: `${year}-01-03`, area_usage_sqm: '0.30',
   });
 
@@ -1721,7 +1721,9 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     await expect.poll(async () => (await groups(`individual-aggregate-${plan.id}`)).map(item => item.count)).toEqual([40]);
     expect(await visibleDenseStems()).toHaveLength(0);
     expect(await shapes(page, `bed-rect-${bed.id}`)).toHaveLength(1);
-    expect(await shapes(page, `crop-layout-region-${unlocated.id}`)).toHaveLength(0);
+    // A bed allocation gets a schematic strip in crop views (#2283), independent of the stem count.
+    const areas = await shapes(page, `crop-layout-region-${areaOnly.id}`);
+    expect(areas.map(area => area.kind)).toEqual(mode === 'Aufgaben' ? [] : ['area']);
     const canopyKeys = new Set(orchard.individual_positions.map(stem => `individual-canopy-${stem.id}`));
     expect((await groups('individual-canopy-')).filter(node => canopyKeys.has(node.id))).toHaveLength(2);
     const orchardStemKeys = new Set(orchard.individual_positions.map(stem => `individual-stem-${stem.id}`));
