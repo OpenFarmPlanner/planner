@@ -1189,6 +1189,7 @@ test('retains selected location, camera and rotation through representation chan
 });
 
 test('keeps the shared header in one row and Graphic controls above the canvas', async ({ page, request }, testInfo) => {
+  test.slow(); // Visit both routes at every viewport.
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphical-workspace-responsive', { demoProject: true, loginAsAdmin: true });
   const { results: locations } = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/locations/');
@@ -1267,12 +1268,13 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
       && document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await expect.poll(async () => (await canvasRects(page, 'field-rect-'))[0]?.stage.height ?? 0).toBeGreaterThan(96);
     const topbar = await topbarPositions();
-    expect(topbar.every(box => box && box.x >= 0 && box.x + box.width <= viewport.width + 1
-      && box.y >= 0 && box.y + box.height <= topbar[0]!.height + 1)).toBe(true);
-    expect(topbar.slice(1).every((box, index, controls) => {
-      const next = controls[index + 1];
-      return box && (!next || box.x + box.width <= next.x + 2);
-    })).toBe(true);
+    const fitsHeader = (boxes: typeof topbar) => boxes.every(box => box && box.x >= 0
+      && box.x + box.width <= viewport.width + 1 && box.y >= 0 && box.y + box.height <= topbar[0]!.height + 1)
+      && boxes.slice(1).every((box, index, controls) => {
+        const next = controls[index + 1];
+        return box && (!next || box.x + box.width <= next.x + 2);
+      });
+    expect(fitsHeader(topbar)).toBe(true);
 
     if ([1440, 768, 375, 320, 800].includes(viewport.width)) {
       const survivors = [edit, settings, location, canvas];
@@ -1312,7 +1314,12 @@ test('keeps the shared header in one row and Graphic controls above the canvas',
     await openPlanningDestination(page, 'fields-beds');
     await expect(toolbar).toHaveCount(0);
     await expect(display).toHaveCount(0);
-    await expect.poll(topbarPositions).toEqual(topbar);
+    // The table has a different title and different page actions. Both routes
+    // must keep every control in a single row of the same height.
+    await expect.poll(async () => {
+      const boxes = await topbarPositions();
+      return boxes[0]?.height === topbar[0]!.height && fitsHeader(boxes);
+    }).toBe(true);
     if ([1440, 320].includes(viewport.width)) {
       await addLocation.press('Enter');
       await expect(page.getByRole('dialog', { name: 'Weiteren Standort hinzufügen', exact: true })).toBeVisible();
@@ -2175,7 +2182,7 @@ test('shows the only location with its name and gross area in the list and the g
   await page.setViewportSize({ width: 1440, height: 900 });
   await openPlanningDestination(page, 'graphic-planning');
   await expect(page.getByRole('combobox', { name: 'Standort', exact: true })).toHaveCount(0);
-  await expect(graphicWorkspaceToolbar(page).getByText(location.name, { exact: false })).toHaveCount(0);
+  await expect(graphicWorkspaceToolbar(page).getByTestId('graphical-location-name')).toHaveText(location.name);
   await expect.poll(async () => (await canvasRects(page, `location-boundary-${location.id}`)).length).toBe(1);
   await expect.poll(async () => (await canvasRects(page, `location-boundary-label-${location.id}`))[0]?.text).toContain(location.name);
   await expect(page.getByTestId('location-boundary-overflow-hint')).toHaveCount(0);
@@ -2193,7 +2200,7 @@ test('shows the location selector only while there is a choice of locations', as
   const selector = workspace.getByRole('combobox', { name: 'Standort', exact: true });
   const addLocation = page.getByRole('button', { name: /^Standort hinzufügen(?: \(|$)/ });
   await expect(selector).toHaveCount(0);
-  await expect(workspace.getByText(location.name, { exact: false })).toHaveCount(0);
+  await expect(workspace.getByTestId('graphical-location-name')).toHaveText(location.name);
   await expect(addLocation).toHaveCount(0);
   await expect(page.getByText(/Dieser Standort hat noch keine Parzellen/)).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Parzelle fehlt', exact: true })).toHaveCount(0);
@@ -2217,7 +2224,7 @@ test('shows the location selector only while there is a choice of locations', as
   await selectLocation(page, 'Zweiter Hof');
   await selectLocation(page, location.name);
   await selectLocation(page, 'Zweiter Hof');
-  await expect(addLocation).toHaveCount(0);
+  await expect(addLocation).toBeVisible();
 
   await openPlanningDestination(page, 'fields-beds');
   const addedRow = page.locator(`[role="row"][data-id="location-${addedId}"]`);

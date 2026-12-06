@@ -1,6 +1,14 @@
-import type { IndividualCreationTarget } from './individualPlantActions';
+import type { IndividualPlacementParent } from '../api/types';
 import { createTransientId } from '../utils/transientId';
 import { GRAPHIC_PLANNING_PATH } from '../components/hierarchy/details/hierarchyDetailRoutes';
+
+export interface IndividualCreationTarget {
+  parent: IndividualPlacementParent;
+  locationId: number;
+  /** Free placement from the workspace toolbar: keeps the camera and allows no count-only plan. */
+  free?: boolean;
+}
+
 export function individualPlantGraphicPath(planId: number, locationId: number, edit = false) {
   const query = new URLSearchParams({ individualPlan: String(planId), locationId: String(locationId) });
   if (edit) query.set('editIndividualPlan', 'true');

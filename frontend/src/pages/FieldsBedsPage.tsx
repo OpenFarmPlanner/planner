@@ -574,7 +574,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
               } : undefined,
             } }}
             // Reserve the mode buttons, date, save indicator, settings and gaps in both modes.
-            sx={{ width: { xs: 'clamp(44px, calc(100cqw - 210px), 180px)', sm: 180, md: 200 }, minWidth: 0,
+            sx={{ width: { xs: 'clamp(44px, calc(100cqw - 214px), 180px)', sm: 180, md: 200 }, minWidth: 0,
               ...(compactGraphicToolbar && {
                 '@container growing-areas-toolbar (min-width: 25rem)': {
                   width: { xs: 'clamp(44px, calc(100cqw - 286px), 180px)', sm: 180, md: 200 },
