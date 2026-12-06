@@ -2142,6 +2142,9 @@ test('selects the plants whose stems lie inside a Shift+drag box (#1779)', async
   await page.goto('/app/fields-beds');
   await page.getByRole('button', { name: 'Grafik', exact: true }).click();
   await canvasInteractionPoint(page, `individual-stem-${first.id}`);
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+  await activateCanvasTool(page, 'Alles einpassen');
+  await activateCanvasTool(page, 'Hineinzoomen');
   const marker = async (id: string) => (await shape(page, `individual-stem-${id}`))!.screen;
   const [a, b, c] = [await marker(first.id), await marker(second.id), await marker(third.id)];
   const parcel = (await shape(page, `field-rect-${plot.id}`))!.screen;
@@ -2150,13 +2153,42 @@ test('selects the plants whose stems lie inside a Shift+drag box (#1779)', async
   const bottom = Math.max(a.y + a.height, b.y + b.height) + 10;
   // The box starts left of the parcel, in the free space of the location.
   const from = { x: parcel.x - 8, y: top };
-  expect(c.x > right || c.y > bottom).toBe(true);
+  expect(c.x > right || c.y > bottom || c.y + c.height < top || c.x + c.width < from.x).toBe(true);
+  const writes: string[] = [];
+  page.on('request', req => {
+    if (req.url().includes('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(req.method())) writes.push(req.url());
+  });
+  const canvas = (await page.locator('.konvajs-content:visible').boundingBox())!;
+  const sidebar = (await page.getByTestId('graphical-sidebar').boundingBox())!;
   await page.keyboard.down('Shift');
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
+  await page.mouse.move(sidebar.x + sidebar.width / 2, bottom, { steps: 4 });
+  await expect.poll(async () => {
+    const rect = (await shape(page, 'graphical-selection-box'))?.screen;
+    return rect ? Math.abs(rect.x + rect.width - canvas.x - canvas.width) : Infinity;
+  }).toBeLessThan(2);
   await page.mouse.move(right, bottom, { steps: 5 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
   const bar = page.getByTestId('individual-plant-selection');
   await expect(bar.getByRole('status')).toHaveText('2 Pflanzen ausgewählt');
+
+  // Extend the selection by enclosing only the third stem and releasing over the sidebar.
+  const last = await marker(third.id);
+  const updatedParcel = (await shape(page, `field-rect-${plot.id}`))!.screen;
+  await page.keyboard.down('Shift');
+  await page.mouse.move(updatedParcel.x - 8, last.y - 5);
+  await page.mouse.down();
+  await page.mouse.move(sidebar.x + sidebar.width / 2, last.y + last.height + 5, { steps: 5 });
+  const clickCount = await page.evaluateHandle(() => {
+    const clicks = { count: 0 };
+    document.addEventListener('click', () => { clicks.count++; }, { once: true });
+    return clicks;
+  });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect(bar.getByRole('status')).toHaveText('3 Pflanzen ausgewählt');
+  expect(await clickCount.evaluate(clicks => clicks.count)).toBe(0);
+  expect(writes).toEqual([]);
 });

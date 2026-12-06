@@ -1,0 +1,25 @@
+id = "2284-selection-outside-canvas"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Beim Ziehen eines Auswahlrahmens in der Grafik kannst du über den Rand hinausfahren. Beim Loslassen zählt die Fläche innerhalb der Grafik."
+
+[text.en]
+summary = "You can drag a selection box beyond the edge of the graphic. Releasing the mouse selects the area inside the canvas."
+
+[text.fr]
+summary = "Tu peux faire glisser le cadre de sélection au-delà du bord du plan. Au relâchement de la souris, seule la zone dans le plan est sélectionnée."
+
+[text.es]
+summary = "Puedes arrastrar el marco de selección más allá del borde del plano. Al soltar el ratón, se selecciona la zona dentro del plano."
+
+[text.it]
+summary = "Puoi trascinare il riquadro di selezione oltre il bordo della vista grafica. Al rilascio del mouse viene selezionata l’area interna al disegno."
+
+[text.pt]
+summary = "Podes arrastar o quadro de seleção para lá do limite do desenho. Ao soltares o rato, a seleção abrange a área dentro do desenho."
+
+[text.nl]
+summary = "Je kunt het selectiekader over de rand van de tekening slepen. Als je de muis loslaat, telt het gebied binnen de tekening mee."
