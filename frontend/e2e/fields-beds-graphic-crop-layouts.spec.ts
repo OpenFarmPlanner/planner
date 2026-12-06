@@ -1012,7 +1012,6 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
   await page.getByRole('option', { name: 'Blockhof', exact: true }).click();
   await selectGraphicDisplay(page, 'Kulturen');
-  const bedTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
   const editor = individualPlantsPanel(page);
   const toolbar = page.getByTestId('graphical-crop-layout');
   const chooseCrop = () => continueIndividualPlacement(page, 'Beetblocktomate');
@@ -1025,7 +1024,9 @@ test('previews a new crop footprint and its margins before creating a plan', asy
 
   // Filling the bed with a vegetable opens its rows footprint in the crop layout editor (#2117).
   const openNewFootprint = async () => {
-    await bedTarget.press('Shift+F10');
+    const bedTarget = page.locator(`[data-graphical-object-target="bed:${bed.id}"]`);
+    await bedTarget.evaluate(element => (element as HTMLElement).focus({ preventScroll: true }));
+    await page.keyboard.press('Shift+F10');
     await page.getByRole('menu', { name: 'Blockbeet' }).getByRole('menuitem', { name: 'Pflanzen hinzufügen' }).click();
     await chooseCrop();
     await editor.getByLabel('Pflanztermin').fill(`${year}-05-15`);
@@ -1046,6 +1047,9 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await activateCanvasTool(page, 'Vollbild schließen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
 
+  // Measure the normal workspace independently of fullscreen focus restoration and its resize.
+  await page.reload();
+  await expect(page.locator(`[data-graphical-object-target="bed:${bed.id}"]`)).toBeAttached();
   const banner = page.getByRole('banner');
   const sharedControls = ['Liste', 'Grafik'].map(name => banner.getByRole('button', { name }));
   const sharedPositions = () => Promise.all([banner, ...sharedControls].map(control => control.boundingBox()));
@@ -1412,7 +1416,8 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await direction.selectOption('across_width');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
   const directionSaved = page.waitForResponse(response => response.request().method() === 'POST'
-    && new URL(response.url()).pathname === `/api/planting-plans/${plan.id}/layout-placement/`);
+    && new URL(response.url()).pathname === `/api/planting-plans/${plan.id}/layout-placement/`
+    && Boolean(response.request().postDataJSON().confirmed_allocation));
   await allocation.getByRole('button', { name: 'Speichern' }).click();
   expect((await directionSaved).status()).toBe(200);
   await expect(toolbar).toBeHidden();
