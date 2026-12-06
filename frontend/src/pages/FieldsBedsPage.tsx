@@ -238,13 +238,21 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const cameraKey = `graphicalCamera.${projectId}`;
   const [cameraState, setCameraState] = useState<GraphicalCameraState>(() => {
     try {
-      const stored = JSON.parse(sessionStorage.getItem(cameraKey) ?? 'null') as GraphicalCameraState | null;
-      if (stored?.viewports && stored.rotations) return stored;
+      const stored = JSON.parse(sessionStorage.getItem(cameraKey) ?? 'null') as
+        (GraphicalCameraState & { width?: number; height?: number }) | null;
+      if (stored?.viewports && stored.rotations) {
+        const sameSize = stored.width === window.innerWidth && stored.height === window.innerHeight;
+        return { rotations: stored.rotations, viewports: sameSize ? stored.viewports : {} };
+      }
     } catch { /* Storage may be disabled. */ }
     return { viewports: {}, rotations: {} };
   });
-  const lastCamera = useRef(cameraState);
-  useEffect(() => { lastCamera.current = cameraState; }, [cameraState]);
+  const lastCamera = useRef({ ...cameraState, width: window.innerWidth, height: window.innerHeight });
+  useEffect(() => {
+    // Camera offsets use pixels. On another viewport keep the orientation
+    // and let the canvas fit the site to its new bounds.
+    lastCamera.current = { ...cameraState, width: window.innerWidth, height: window.innerHeight };
+  }, [cameraState]);
   const rememberCamera = useCallback(() => {
     try { sessionStorage.setItem(cameraKey, JSON.stringify(lastCamera.current)); } catch { /* Storage may be disabled. */ }
   }, [cameraKey]);
