@@ -8,10 +8,11 @@ import { formatNumber } from './cropDetailFormatters';
 import { hasDetailValue } from './cropDetailFieldVisibility';
 import { varietySpecificValueHighlightSx } from './varietyValueAccent';
 
+const PROPAGATION_DURATION_FIELD = ['propagation_duration_days', 'form.propagationDurationDays'] as const;
 const TIMING_DURATION_FIELDS = [
+  PROPAGATION_DURATION_FIELD,
   ['growth_duration_days', 'form.growthDurationDays'],
   ['harvest_duration_days', 'form.harvestDurationDays'],
-  ['propagation_duration_days', 'form.propagationDurationDays'],
 ] as const;
 type DurationField = typeof TIMING_DURATION_FIELDS[number][0];
 type TimingField = DurationField | 'annual_harvest_window' | 'first_harvest_delay_years';
@@ -32,7 +33,7 @@ export function CropTimingDetails({
   t: (key: string) => string;
   sx?: SxProps<Theme>;
 }) {
-  const durations = isPerennial && annualWindow ? TIMING_DURATION_FIELDS.slice(2) : TIMING_DURATION_FIELDS;
+  const durations = isPerennial && annualWindow ? [PROPAGATION_DURATION_FIELD] : TIMING_DURATION_FIELDS;
   const fieldValue = (content: ReactNode, origin?: ValueSource | null, marker?: ReactNode) =>
     <ValueWithLibraryPin pin={marker}>
       <Typography variant="body1" sx={origin === 'ownValue' ? varietySpecificValueHighlightSx : undefined}>{content}</Typography>

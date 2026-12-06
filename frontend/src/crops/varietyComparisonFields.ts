@@ -102,6 +102,12 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     ),
   },
   {
+    id: 'propagationDurationDays',
+    keys: ['propagation_duration_days'],
+    labelKey: 'form.propagationDurationDays',
+    format: (crop, t, locale) => `${formatNumber(crop.propagation_duration_days ?? null, t, locale)} ${t('detail.units.days')}`,
+  },
+  {
     id: 'growthDurationDays',
     keys: ['growth_duration_days'],
     labelKey: 'form.growthDurationDays',
@@ -112,12 +118,6 @@ export const CROP_COMPARISON_FIELDS: CropComparisonField[] = [
     keys: ['harvest_duration_days'],
     labelKey: 'form.harvestDurationDays',
     format: (crop, t, locale) => `${formatNumber(crop.harvest_duration_days ?? null, t, locale)} ${t('detail.units.days')}`,
-  },
-  {
-    id: 'propagationDurationDays',
-    keys: ['propagation_duration_days'],
-    labelKey: 'form.propagationDurationDays',
-    format: (crop, t, locale) => `${formatNumber(crop.propagation_duration_days ?? null, t, locale)} ${t('detail.units.days')}`,
   },
   {
     id: 'distanceWithinRow',
