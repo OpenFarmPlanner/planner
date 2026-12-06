@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { extractApiErrorMessage } from '../api/errors';
 import type { CropHistoryChange, CropHistoryEntry, CropTimingWindow } from '../api/types';
 import { formatSiteHealthValue, normalizeLightRequirements } from '../crops/siteHealth';
+import { HARVEST_UNITS } from '../harvests/harvestDisplay';
 import { getSeedTypeLabel } from '../crops/seedType';
 import { TIMING_WINDOW_KINDS, formatTimingWindows, windowsOfKind } from '../crops/timingWindows';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
@@ -237,6 +238,14 @@ export function formatHistoryChangeValue(
   }
   if ((field === 'timing_windows' || TIMING_WINDOW_FIELDS.has(field)) && Array.isArray(value)) {
     return formatTimingWindowValue(value, field, t);
+  }
+  if (typeof value === 'string') {
+    if (field === 'water_requirement' || field === 'life_cycle' || field === 'winter_hardiness') {
+      return formatSiteHealthValue(field, value, t);
+    }
+    if (field === 'default_harvest_unit' && HARVEST_UNITS.some(unit => unit === value)) {
+      return t(`form.harvestUnits.${value}`);
+    }
   }
   if (field.endsWith('_unit') && typeof value === 'string') {
     return formatSeedRateUnit(value, t);
