@@ -58,6 +58,7 @@ test('downloads project workbooks and a multi-file CSV archive from project sett
 test('suggests a project filename in each interface language', async ({ page, request }) => {
   test.setTimeout(120_000);
   await loginWithDeterministicProject(page, request, 'project-export-languages', { loginAsAdmin: true });
+  await page.goto('/app/project-settings#project-export');
   for (const [language, subject, button] of [
     ['de', 'Projektdaten', 'Exportieren'],
     ['en', 'project_data', 'Export'],
@@ -68,7 +69,8 @@ test('suggests a project filename in each interface language', async ({ page, re
     ['pt', 'dados_projeto', 'Exportar'],
   ] as const) {
     await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: language });
-    await page.goto('/app/project-settings#project-export');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
     const section = page.locator('#project-export');
     await section.getByRole('radio').first().check();
     const [download] = await Promise.all([
