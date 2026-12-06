@@ -488,6 +488,28 @@ for (const target of ['location', 'bed'] as const) {
   });
 }
 
+test('resumes outstanding plants in another bed from Single and hides them while drawing rows', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, bed, season, lettuce } = await setUp(page, request, 'resume-pending-from-parcel');
+  await apiRequest(page, 'POST', '/planting-plans/', {
+    season: season.id, crop: lettuce.id, bed: bed.id, planting_date: '2026-05-01', cultivation_type: 'pre_cultivation',
+    individual_count: 2, individual_positions: [],
+  });
+  await page.reload();
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  const panel = individualPlantsPanel(page);
+  const pending = panel.getByRole('button', { name: 'Noch nicht positionierte Pflanzen (1)' });
+  await expect(pending).toBeVisible();
+  await placementTool(panel, 'Reihe').click();
+  await expect(pending).toHaveCount(0);
+  await placementTool(panel, 'Einzeln').click();
+  await pending.click();
+  await panel.getByRole('button', { name: 'Pflanzen positionieren' }).click();
+  await expect(panel.getByTestId('planting-target')).toHaveText('Ziel: Salatbeet');
+  await expect(panel.getByText('2 noch nicht positioniert', { exact: true })).toBeVisible();
+});
+
 test('snaps a diagonal gesture on a parcel and lets the row turn and extend after reloading', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { meadow, lettuce } = await setUp(page, request, 'planting-tools-parcel');

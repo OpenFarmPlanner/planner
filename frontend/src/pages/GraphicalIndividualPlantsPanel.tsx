@@ -215,8 +215,8 @@ export function GraphicalIndividualPlantsPanel({
   const creating = Boolean(draft && !draft.planId);
   const lastAdded = [...(draft?.stems ?? [])].reverse().find(stem => stem.key.startsWith('new-'));
   const regularTool = placing === 'row' || placing === 'area';
-  const pendingPlans = creating && parent && !regularTool
-    ? plans.filter(item => (item.pending_plants_count ?? 0) > 0 && matchesPlacementParent(planPlacementParent(item), parent)) : [];
+  const pendingPlans = creating && !regularTool
+    ? plans.filter(item => (item.pending_plants_count ?? 0) > 0 && planPlacementParent(item)) : [];
   const { crops, failed: cropsFailed, loading: cropsLoading, retry: retryCrops } = cropOptions;
   const crop = crops?.find(item => item.id === draft?.crop);
   const cultivationTypes = getAllowedCultivationTypesForCrop(crop);
