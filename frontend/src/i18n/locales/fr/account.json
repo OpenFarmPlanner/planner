@@ -73,8 +73,6 @@
   "restoreDescription": "Vous pouvez annuler la suppression pendant cette période.",
   "deleteButton": "Supprimer le compte…",
   "dialogTitle": "Programmer la suppression du compte",
-  "dialogWarning": "Veuillez confirmer avec votre mot de passe actuel et le texte « {{phrase}} ». Votre compte sera désactivé puis anonymisé au bout de 14 jours. Les projets sans membres restants seront alors supprimés.",
-  "dialogWarningWithoutPassword": "Veuillez confirmer avec le texte « {{phrase}} ». Votre compte sera désactivé puis anonymisé au bout de 14 jours. Les projets sans membres restants seront alors supprimés.",
   "currentPassword": "Mot de passe actuel",
   "deletePhrase": "SUPPRIMER",
   "deletePhraseLabel": "Texte de confirmation",

@@ -73,8 +73,6 @@
   "restoreDescription": "You can undo the deletion within this period.",
   "deleteButton": "Delete account…",
   "dialogTitle": "Schedule account for deletion",
-  "dialogWarning": "Please confirm with your current password and the text \"{{phrase}}\". Your account will be deactivated and anonymized after 14 days. Projects without remaining members are then deleted.",
-  "dialogWarningWithoutPassword": "Please confirm with the text \"{{phrase}}\". Your account is deactivated and anonymized after 14 days. Projects without remaining members are then deleted.",
   "currentPassword": "Current password",
   "deletePhrase": "DELETE",
   "deletePhraseLabel": "Confirmation text",

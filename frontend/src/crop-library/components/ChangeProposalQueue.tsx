@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -72,6 +72,7 @@ export default function ChangeProposalQueue({
   onReview,
 }: ChangeProposalQueueProps) {
   const { t } = useTranslation('crops');
+  const titleId = useId();
   const [reviewing, setReviewing] = useState<PublicCropChangeProposal | null>(null);
   const [reviewNote, setReviewNote] = useState('');
 
@@ -105,8 +106,8 @@ export default function ChangeProposalQueue({
   const restoreVersion = reviewing?.restore_version;
 
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-      <Typography variant="h6" sx={{ mb: 0.5 }}>
+    <Paper component="section" aria-labelledby={titleId} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
+      <Typography component="h2" id={titleId} variant="h6" sx={{ mb: 0.5 }}>
         {t('library.moderation.contributions.title')}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>

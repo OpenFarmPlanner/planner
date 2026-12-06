@@ -73,8 +73,6 @@
   "restoreDescription": "Innerhalb dieser Frist kannst du die Löschung rückgängig machen.",
   "deleteButton": "Konto löschen …",
   "dialogTitle": "Konto zur Löschung vormerken",
-  "dialogWarning": "Bitte bestätige mit deinem aktuellen Passwort und dem Text „{{phrase}}“. Dein Konto wird deaktiviert und nach 14 Tagen anonymisiert. Projekte ohne verbleibende Mitglieder werden dann gelöscht.",
-  "dialogWarningWithoutPassword": "Bitte bestätige mit dem Text „{{phrase}}“. Dein Konto wird deaktiviert und nach 14 Tagen anonymisiert. Projekte ohne verbleibende Mitglieder werden dann gelöscht.",
   "currentPassword": "Aktuelles Passwort",
   "deletePhrase": "LÖSCHEN",
   "deletePhraseLabel": "Bestätigungstext",
