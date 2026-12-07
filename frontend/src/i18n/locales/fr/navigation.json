@@ -20,7 +20,8 @@
   },
   "stage": {
     "beta": "Bêta",
-    "betaName": "{{name}} (bêta)"
+    "betaName": "{{name}} (bêta)",
+    "betaHelp": "Cette fonction est encore en phase bêta."
   },
   "graphicPlanning": "Planification graphique des cultures",
   "editGraphically": "Modifier graphiquement",

@@ -133,3 +133,30 @@ describe('NavListItem — stage badge (#2341)', () => {
     expect(screen.queryByText('Beta')).not.toBeInTheDocument();
   });
 });
+
+describe('NavListItem — stage help (#2365)', () => {
+  const HELP = 'Diese Funktion befindet sich noch in der Betaphase.';
+
+  it('describes the link with the help and keeps its accessible name', async () => {
+    renderItem({ badge: 'Beta', accessibleLabel: `${LABEL} (Beta)`, help: HELP });
+
+    const link = screen.getByRole('link', { name: `${LABEL} (Beta)` });
+    expect(link).toHaveAccessibleDescription(HELP);
+    await userEvent.hover(link);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(HELP);
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('keeps the collapsed name tooltip instead of the help', async () => {
+    renderItem({
+      badge: 'Beta', accessibleLabel: `${LABEL} (Beta)`, help: HELP, textProps: undefined,
+      enabledTooltip: `${LABEL} (Beta)`,
+    });
+
+    const link = screen.getByRole('link', { name: `${LABEL} (Beta)` });
+    expect(link).not.toHaveAccessibleDescription(HELP);
+    await userEvent.hover(link);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(`${LABEL} (Beta)`);
+  });
+});

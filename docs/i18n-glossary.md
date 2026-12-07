@@ -88,6 +88,13 @@ it names the placement preview inside the Graphic:
 | --- | --- | --- | --- | --- | --- | --- |
 | Beta | Beta | Bêta | Beta | Beta | Beta | Bèta |
 
+Its help (`stage.betaHelp`, #2365) uses each language's word for a function of
+the app: *Diese Funktion befindet sich noch in der Betaphase.* · *This feature
+is still in beta.* · *Cette fonction est encore en phase bêta.* · *Esta función
+todavía está en fase beta.* · *Questa funzione è ancora in fase beta.* · *Esta
+função ainda está em fase beta.* · *Deze functie bevindt zich nog in de
+bètafase.*
+
 Add actions name only the object: *Ajouter une parcelle*, *Añadir
 parcela* — never *Ajouter une nouvelle …* / *Añadir nuevo …* unless the
 German says *neu*.

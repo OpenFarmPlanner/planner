@@ -15,12 +15,13 @@
  *     `<span>` per MUI's documented pattern for disabled Tooltip children).
  */
 
-import { ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
+import { Box, ListItemButton, ListItemIcon, ListItemText } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import type React from 'react';
 import type { ComponentProps } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { AppTooltip } from '../components/AppTooltip';
+import { navigationStageBadgeSx } from './navigationStyles';
 
 type ListItemTextPrimaryProps = NonNullable<ComponentProps<typeof ListItemText>['slotProps']>['primary'];
 
@@ -40,6 +41,11 @@ export interface NavListItemProps {
   badge?: string;
   /** Tooltip shown when NOT disabled, e.g. the label in a collapsed sidebar. */
   enabledTooltip?: string;
+  /**
+   * Optional explanation shown while the label is visible (no `enabledTooltip`). It describes the link
+   * rather than naming it, so the accessible name stays `accessibleLabel`.
+   */
+  help?: string;
   enabledTooltipPlacement?: 'right' | 'top' | 'bottom' | 'left';
   onNavigate?: () => void;
 }
@@ -57,6 +63,7 @@ export default function NavListItem({
   textProps,
   badge,
   enabledTooltip,
+  help,
   enabledTooltipPlacement = 'right',
   onNavigate,
 }: NavListItemProps): React.ReactElement {
@@ -72,11 +79,12 @@ export default function NavListItem({
       sx={itemSx}
     >
       <ListItemIcon sx={iconSx}>{icon}</ListItemIcon>
-      {textProps ? <ListItemText primary={badge ? <>
-        {label}
-        <Typography component="span" variant="caption" color="primary" aria-hidden
-          sx={{ ml: 1, fontWeight: 600, whiteSpace: 'nowrap' }}>{badge}</Typography>
-      </> : label} slotProps={{
+      {textProps ? <ListItemText primary={badge ? (
+        <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, maxWidth: '100%' }}>
+          {label}
+          <Box component="span" aria-hidden sx={navigationStageBadgeSx}>{badge}</Box>
+        </Box>
+      ) : label} slotProps={{
         primary: textProps
       }} /> : null}
     </ListItemButton>
@@ -100,6 +108,14 @@ export default function NavListItem({
   if (enabledTooltip) {
     return (
       <AppTooltip title={enabledTooltip} placement={enabledTooltipPlacement}>
+        {button}
+      </AppTooltip>
+    );
+  }
+
+  if (help) {
+    return (
+      <AppTooltip title={help} placement={enabledTooltipPlacement} describeChild explanatory>
         {button}
       </AppTooltip>
     );

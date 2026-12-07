@@ -1278,6 +1278,7 @@ function RootLayout() {
                         iconSx={getNavigationIconSx(sidebarCollapsed, disabled)}
                         textProps={!sidebarCollapsed ? getNavigationTextProps(isActive, disabled) : undefined}
                         enabledTooltip={sidebarCollapsed ? withStage(item.label, item.stage) : undefined}
+                        help={item.stage && t(`stage.${item.stage}Help`)}
                       />
                     </ListItem>
                   );
@@ -2096,6 +2097,7 @@ function RootLayout() {
                     itemSx={getMobileNavigationItemSx(isActive, disabled, Boolean(item.group))}
                     iconSx={getMobileNavigationIconSx(disabled)}
                     textProps={getMobileNavigationTextProps(isActive, disabled)}
+                    help={item.stage && t(`stage.${item.stage}Help`)}
                     enabledTooltipPlacement="top"
                     onNavigate={closeMobileNav}
                   />

@@ -20,7 +20,8 @@
   },
   "stage": {
     "beta": "Beta",
-    "betaName": "{{name}} (beta)"
+    "betaName": "{{name}} (beta)",
+    "betaHelp": "Esta función todavía está en fase beta."
   },
   "graphicPlanning": "Planificación gráfica de cultivos",
   "editGraphically": "Editar gráficamente",
