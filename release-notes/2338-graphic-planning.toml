@@ -15,14 +15,14 @@ replaces = [
   "2140-plant-edge-spacing",
   "2145-phone-planting-target-fit",
   "2152-graphic-group-selection",
-  "2153-graphic-selection-outlines",
+  "graphic-selection-outlines",  # the id inside 2153-graphic-selection-outlines.toml
   "2159-editable-planting-patterns",
   "2160-schematic-row-directions",
   "2199-editable-graphic-plant-spacing",
   "2200-graphic-planting-snap",
   "2202-graphic-planting-properties",
   "2203-graphic-spacing-diagnostics",
-  "2205-list-removal-graphic-positions",
+  "list-removal-graphic-positions",  # the id inside 2205-list-removal-graphic-positions.toml
   "2217-graphic-area-removal-redo",
   "2283-automatic-bed-layouts",
   "2284-selection-outside-canvas",
