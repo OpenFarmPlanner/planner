@@ -2,24 +2,25 @@ import { useId, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography, type DialogProps } from '@mui/material';
 import { plantingPlanAPI } from '../api/api';
 import type { GraphicPlacementScene } from '../api/types';
-import { extractApiErrorMessage } from '../api/errors';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { useTranslation } from '../i18n';
-import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import { canModifyCropLayout, type EditableCropLayoutPlan } from './cropLayoutPlacement';
+import { removeCropLayoutPlacement, type CropLayoutRemovalFailure } from './cropLayoutRemoval';
 
-export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container, scene }: {
+/** Confirms removing a placement, or shows why an immediate removal in Graphic failed (#2304). */
+export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container, scene, failure }: {
   plan: EditableCropLayoutPlan;
   onCancel: () => void;
   onRemoved: (batchId: number | null, message: string) => void;
   container?: DialogProps['container'];
   scene?: GraphicPlacementScene;
+  failure?: CropLayoutRemovalFailure;
 }) {
   const { t } = useTranslation(['fields', 'common']);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState(failure?.error);
   const [current, setCurrent] = useState(plan);
-  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [needsRefresh, setNeedsRefresh] = useState(Boolean(failure?.needsRefresh));
   const titleId = useId();
   const descriptionId = useId();
   const name = formatCropDisplayName(current);
@@ -43,20 +44,14 @@ export function CropLayoutRemovalDialog({ plan, onCancel, onRemoved, container, 
   const remove = async () => {
     setSaving(true);
     setError(undefined);
-    try {
-      const { id, updated_at } = current;
-      const preview = await plantingPlanAPI.previewCropLayoutPlacement(id, null, updated_at, undefined, scene);
-      const result = await plantingPlanAPI.saveCropLayoutPlacement(
-        id, null, updated_at, preview.data.after, undefined, preview.data.confirmation_token, scene,
-      );
-      onRemoved(result.data.undo_batch_id, t('graphical.cropLayout.removed', { name }));
-    } catch (failure) {
-      const conflict = readGraphicConflict(failure);
-      setNeedsRefresh(Boolean(conflict));
-      setError(conflict ? graphicConflictMessage(t, conflict, 'remove')
-        : extractApiErrorMessage(failure, t, t('graphical.cropLayout.saveError')));
-      setSaving(false);
+    const result = await removeCropLayoutPlacement(current, t, scene);
+    if ('batchId' in result) {
+      onRemoved(result.batchId, t('graphical.cropLayout.removed', { name }));
+      return;
     }
+    setNeedsRefresh(result.failure.needsRefresh);
+    setError(result.failure.error);
+    setSaving(false);
   };
   return (
     <Dialog open aria-labelledby={titleId} aria-describedby={descriptionId} container={container}

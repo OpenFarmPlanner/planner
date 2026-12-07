@@ -374,6 +374,8 @@
       "confirmRemove": "Die Position von „{{name}}“ wird aus der Grafik entfernt. Der Anbauplan bleibt mit Fläche, Pflanzenzahl und bisherigen Einträgen erhalten.",
       "saved": "Anordnung von „{{name}}“ gespeichert.",
       "removed": "Platzierung von „{{name}}“ entfernt. Fläche und Reihen bleiben.",
+      "removedMany_one": "Platzierung von {{count}} Pflanzmuster entfernt. Anbaupläne, Flächen und Reihen bleiben.",
+      "removedMany_other": "Platzierung von {{count}} Pflanzmustern entfernt. Anbaupläne, Flächen und Reihen bleiben.",
       "saveError": "Die Anordnung konnte nicht gespeichert werden.",
       "outside": "Die Anordnung muss im Beet liegen.",
       "parts": {

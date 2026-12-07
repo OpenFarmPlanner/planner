@@ -391,6 +391,9 @@
       "confirmRemove": "Rimuovi la posizione di «{{name}}» dalla vista grafica. Il piano di coltivazione conserva superficie, numero di piante e dati registrati.",
       "saved": "Disposizione di «{{name}}» salvata.",
       "removed": "Posizionamento di «{{name}}» rimosso. Superficie e file restano.",
+      "removedMany_one": "Posizionamento di {{count}} schema di impianto rimosso. Piani, superfici e file restano.",
+      "removedMany_many": "Posizionamento di {{count}} schemi di impianto rimosso. Piani, superfici e file restano.",
+      "removedMany_other": "Posizionamento di {{count}} schemi di impianto rimosso. Piani, superfici e file restano.",
       "saveError": "Impossibile salvare la disposizione.",
       "outside": "La disposizione deve trovarsi nell’aiuola.",
       "parts": {

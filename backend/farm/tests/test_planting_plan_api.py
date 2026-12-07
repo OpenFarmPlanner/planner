@@ -1721,6 +1721,8 @@ def test_unplace_layout_preserves_numeric_plan_and_checks_undo(undo_can_restore,
     if not undo_can_restore:
         # A concurrent bed change can make the exact original footprint invalid.
         _measured_bed(bed, '1.2', '2.5')
+    # Members reverse their own unplacing like other checked Graphic layout changes (#2303).
+    ProjectMembership.objects.filter(project=project).update(role=ProjectMembership.ROLE_MEMBER)
     undo_url = f'/openfarmplanner/api/history/batch/{batch.pk}/revert/'
     undo = client.post(undo_url)
     plan.refresh_from_db()
@@ -1734,12 +1736,22 @@ def test_unplace_layout_preserves_numeric_plan_and_checks_undo(undo_can_restore,
         history = client.get('/openfarmplanner/api/history/project/').json()
         original = next(row for row in history if row.get('batch_id') == batch.pk)
         assert original['batch_context']['is_reverted'] is True
-        reverse = next(
-            row for row in history if row.get('batch_operation_type') == 'batch_reverted'
-        )
-        assert reverse['batch_context']['reverted_operation_type'] == 'crop_layout_change'
-        reverse_url = f"/openfarmplanner/api/history/batch/{reverse['batch_id']}/revert/"
-        assert client.post(reverse_url).json()['code'] == 'batch_not_revertible'
+        # Undo returns its own checked receipt: Redo removes the same placement again (#2303).
+        reverse = undo.json()['batch_id']
+        assert BatchOperation.objects.get(pk=reverse).context['reverted_batch_id'] == batch.pk
+        for _cycle in range(2):
+            redo = client.post(f'/openfarmplanner/api/history/batch/{reverse}/revert/')
+            assert redo.status_code == 200, redo.content
+            plan.refresh_from_db()
+            assert plan.layout == {}
+            assert (plan.area_usage_sqm, plan.row_count) == (Decimal('3.60'), after['row_count'])
+            redo_batch = redo.json()['batch_id']
+            again = client.post(f"/openfarmplanner/api/history/batch/{redo_batch}/revert/")
+            assert again.status_code == 200, again.content
+            plan.refresh_from_db()
+            assert plan.layout == previous_layout
+            reverse = again.json()['batch_id']
+        assert PlantingPlan.objects.filter(pk=plan.pk).exists()
     else:
         assert undo.status_code == 409, undo.content
         assert undo.json()['code'] == 'crop_layout_undo_changed'

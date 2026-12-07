@@ -857,7 +857,8 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             )
         batch_id = commit_crop_layout(
             self, plan, proposed, values,
-            allow_redo=bool(plan.bed_id and proposed.layout) or plan.direct_area
+            # Removing a placement is redoable like Graphic group removal (#2303).
+            allow_redo=bool(plan.bed_id) or plan.direct_area
             or bool((plan.layout or proposed.layout).get('procedural')),
             graphic_scene=serializer.layout_scene,
         ) if values else None
