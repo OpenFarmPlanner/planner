@@ -734,6 +734,68 @@ test('stores one vegetable layout in a bed and keeps an explicitly placed shrub 
   expect(shrubs.individual_positions).toHaveLength(1);
 });
 
+test('draws several rows into one plan, edits them separately and saves them together (#2299)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, lettuce } = await setUp(page, request, 'planting-tools-multiple-rows');
+  await page.locator(`[data-graphical-object-target="field:${meadow.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Reihe').click();
+  const { rect: parcel } = await settledTarget(page, `field-rect-${meadow.id}`);
+  const drawRow = (x: number, length: number) => drag(page, at(parcel, x, 0.1), at(parcel, x, 0.1 + length));
+  await drawRow(0.2, 0.6);
+  const toolbar = layoutToolbar(page);
+  const drawing = toolbar.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true });
+  await expect(drawing).toHaveAttribute('aria-pressed', 'true');
+  await expect(individualPlantsPanel(page)).toHaveCount(0);
+  // The tool stays on: further rows join the same draft without saving in between.
+  await drawRow(0.35, 0.4);
+  await drawRow(0.5, 0.8);
+  const summary = toolbar.getByTestId('crop-layout-rows');
+  await expect(summary).toContainText('3 Reihen');
+  await toolbar.getByRole('button', { name: 'Pflanzmuster (3)', exact: true }).click();
+  const item = (name: RegExp) => toolbar.getByRole('button', { name });
+  await expect(item(/^Reihe 3 · /)).toHaveAttribute('aria-current', 'true');
+
+  // A press on another layout selects it, even while the tool is on.
+  const second = await screenRect(page, `crop-layout-region-${-1}-part-1`);
+  await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2);
+  await expect(item(/^Reihe 2 · /)).toHaveAttribute('aria-current', 'true');
+  const length = toolbar.getByRole('textbox', { name: 'Länge (m)', exact: true });
+  await length.fill('5');
+  await length.blur();
+  await expect(item(/^Reihe 2 · 5 m$/)).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Reihe 3 entfernen', exact: true }).click();
+  await expect(toolbar.getByRole('button', { name: 'Pflanzmuster (2)', exact: true })).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(toolbar.getByRole('button', { name: 'Pflanzmuster (3)', exact: true })).toBeVisible();
+  await drawRow(0.65, 0.3);
+  await expect(summary).toContainText('4 Reihen');
+
+  // Escape leaves the tool and never discards the drawn rows.
+  await page.keyboard.press('Escape');
+  await expect(drawing).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Escape');
+  await expect(toolbar.getByRole('button', { name: 'Pflanzmuster (4)', exact: true })).toBeVisible();
+  const total = Number((await summary.innerText()).match(/(\d+) Pflanzen/)![1]);
+  expect(await plansOf(page, lettuce.id)).toEqual([]);
+  const saved = await saveNewLayout(page);
+  expect(saved).toMatchObject({ parcel: meadow.id, row_count: 4, plants_count: total, individual_positions: [] });
+  expect(saved.layout?.parts).toHaveLength(4);
+  expect(Number(saved.layout?.parts?.[1].length_m)).toBe(5);
+  expect(await plansOf(page, lettuce.id)).toHaveLength(1);
+
+  const undo = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Rückgängig' }).click();
+  expect((await undo).status()).toBe(200);
+  await expect.poll(async () => (await plansOf(page, lettuce.id)).length).toBe(0);
+  await page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(async () => (await plansOf(page, lettuce.id))[0]?.layout?.parts?.length).toBe(4);
+
+  await page.reload();
+  const [restored] = await plansOf(page, lettuce.id);
+  for (const part of [0, 1, 2, 3]) await screenRect(page, `crop-layout-region-${restored.id}-part-${part}`);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true });
 

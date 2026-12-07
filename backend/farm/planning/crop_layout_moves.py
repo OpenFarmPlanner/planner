@@ -3,7 +3,6 @@
 import json
 from copy import copy
 from dataclasses import dataclass, replace
-from decimal import Decimal
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
@@ -35,7 +34,7 @@ from farm.services.growing_area_geometry import (
     geometry_view_date,
     resolve_geometry,
 )
-from farm.services.plant_layouts import layout_inside
+from farm.services.plant_layouts import layout_inside, translate_layout
 from farm.services.usage_capture import observe_entity_revision
 
 from .crop_layout_relocation import proposed_area_layout, relocated_layout
@@ -106,6 +105,10 @@ class CropLayoutMoveConflict(GraphicMutationConflict):
             'unavailable': 'The destination is unavailable on the planting date.',
             'geometry': 'The selected layout no longer fits the current growing areas.',
             'overlap': 'Another crop occupies part of the destination during the same period.',
+            'multi_part': (
+                'A plan drawn as several layouts stays in its growing area. '
+                'Plan the other growing area separately.'
+            ),
         }
         super().__init__({'code': f'crop_layout_move_{reason}', 'detail': detail[reason]},
                          conflict=conflict)
@@ -172,14 +175,6 @@ def _locked_selection(
 def _snapshots(project, plans):
     rows = PlantingPlan.objects.filter(project=project, pk__in=[plan.pk for plan in plans]).values()
     return {row['id']: json.loads(json.dumps(row, cls=DjangoJSONEncoder)) for row in rows}
-
-
-def _translate(layout, dx, dy):
-    return {
-        **layout,
-        'x_m': float(Decimal(str(layout['x_m'])) + dx),
-        'y_m': float(Decimal(str(layout['y_m'])) + dy),
-    }
 
 
 def _check_destination(project, selection, layouts, scene, *, inverse, single):
@@ -320,12 +315,17 @@ def move_crop_layouts(project, season_id, data, *, user, actor_label):
         )
         if layout is None:
             raise CropLayoutMoveConflict('changed')
-        layouts = {plan.pk: _translate(layout, data['dx_m'], data['dy_m'])}
+        layouts = {plan.pk: translate_layout(layout, data['dx_m'], data['dy_m'])}
     else:
-        layouts = {plan.pk: _translate(plan.layout, data['dx_m'], data['dy_m']) for plan in plans}
+        layouts = {
+            plan.pk: translate_layout(plan.layout, data['dx_m'], data['dy_m']) for plan in plans
+        }
     target_id = data.get('destination_bed')
     if target_id is not None and target_id != selection.parent.pk:
         plan, = plans
+        if plan.layout.get('parts'):
+            # Moving one part across would split the plan; moving all would move unseen parts.
+            raise CropLayoutMoveConflict('multi_part')
         transfer = relocated_layout(
             project, data['graphic_scene'], plan, target_id, layouts[plan.pk],
         )

@@ -174,6 +174,86 @@ export function layoutExceedsBed(rect: LayoutRect, bed: { width: number; height:
   return rect.x + rect.width > bed.width + toleranceM || rect.y + rect.height > bed.height + toleranceM;
 }
 
+/** The independently placed pieces of a layout (#2299): its parts, otherwise the layout itself. */
+export function layoutParts<T extends { parts?: readonly P[] }, P>(layout: T): (T | P)[] {
+  return layout.parts?.length ? [...layout.parts] : [layout];
+}
+
+/**
+ * Each piece of a layout as a layout of its own (#2299): a part carries its own rectangle, row
+ * direction and angle and shares the plan's other settings. A single layout is its only piece.
+ */
+export function plantLayoutPieces<T extends { parts?: readonly object[]; plant_limit?: number }>(layout: T): T[] {
+  const parts = layout.parts;
+  if (!parts?.length) return [layout];
+  const shared = { ...layout };
+  delete shared.parts;
+  delete shared.plant_limit;
+  return parts.map(part => ({ ...shared, ...part }) as T);
+}
+
+/** The layout moved by the given offset in metres, its parts included. */
+export function translatePlantLayout<T extends PlacedPiece & { parts?: readonly PlacedPiece[] }>(
+  layout: T, x: number, y: number,
+): T {
+  const dx = x - Number(layout.x_m);
+  const dy = y - Number(layout.y_m);
+  return {
+    ...layout, x_m: x, y_m: y,
+    ...(layout.parts && { parts: layout.parts.map(part => ({ ...part, x_m: Number(part.x_m) + dx, y_m: Number(part.y_m) + dy })) }),
+  };
+}
+
+interface PlacedPiece { x_m: string | number; y_m: string | number }
+
+/** The axis-aligned bounds of a placed piece, rotated rows included. */
+export function layoutPartBounds(layout: {
+  x_m: string | number; y_m: string | number; width_m: string | number; length_m: string | number;
+  angle_deg?: string | number;
+}): LayoutRect {
+  return rowFootprint(layoutRect(layout), layout.angle_deg === undefined ? undefined : Number(layout.angle_deg)).bounds;
+}
+
+/**
+ * The stored rectangle of a multi-part layout, rounded outwards like the server: whole centimetres
+ * across, nanometres along. Its position is the parts' own corner, so it matches exactly.
+ */
+export function partsBoundingBox(parts: readonly Parameters<typeof layoutPartBounds>[0][]) {
+  const bounds = parts.map(layoutPartBounds);
+  const left = Math.min(...bounds.map(rect => rect.x));
+  const top = Math.min(...bounds.map(rect => rect.y));
+  const right = Math.max(...bounds.map(rect => rect.x + rect.width));
+  const bottom = Math.max(...bounds.map(rect => rect.y + rect.height));
+  return {
+    x_m: left, y_m: top,
+    width_m: Math.ceil((right - left - TOLERANCE) * 100) / 100,
+    length_m: Math.ceil((bottom - top) * 1e9 - 1e-3) / 1e9,
+  };
+}
+
+/** Whether any two pieces overlap; touching edges are allowed. */
+export function layoutPartsOverlap(parts: readonly Parameters<typeof layoutPartBounds>[0][]): boolean {
+  return parts.some((part, index) => parts.slice(index + 1).some(other => layoutsOverlap(part, other)));
+}
+
+function layoutsOverlap(a: Parameters<typeof layoutPartBounds>[0], b: Parameters<typeof layoutPartBounds>[0]): boolean {
+  const angle = (layout: typeof a) => layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);
+  if (angle(b) === undefined) return layoutIntersectsRect(layoutRect(a), layoutRect(b), angle(a));
+  if (angle(a) === undefined) return layoutIntersectsRect(layoutRect(b), layoutRect(a), angle(b));
+  // Two rotated rows: separate along each of the four edge normals.
+  const corners = (layout: typeof a) => rowFootprint(layoutRect(layout), angle(layout)).corners;
+  const [first, second] = [corners(a), corners(b)];
+  const axes = [first, second].flatMap(points => [0, 1].map(index => {
+    const next = points[index + 1];
+    return { x: next.y - points[index].y, y: points[index].x - next.x };
+  }));
+  return axes.every(axis => {
+    const project = (points: typeof first) => points.map(point => axis.x * point.x + axis.y * point.y);
+    const [p, q] = [project(first), project(second)];
+    return Math.min(...p) < Math.max(...q) - TOLERANCE && Math.min(...q) < Math.max(...p) - TOLERANCE;
+  });
+}
+
 export interface RowSegment { x1: number; y1: number; x2: number; y2: number }
 
 const metres = (value: string | number | null | undefined): number => Number(value ?? 0);

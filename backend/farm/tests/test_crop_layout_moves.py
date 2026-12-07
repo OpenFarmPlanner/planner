@@ -259,6 +259,55 @@ class CropLayoutMovesTest(CropLayoutFixture):
         self.assertEqual([row['layout']['x_m'] for row in self.snapshots()], [0, 0])
 
 
+class MultiPartLayoutMoveTest(CropLayoutFixture):
+    """A plan drawn as several layouts (#2299) moves as a whole and stays in its bed."""
+
+    def setUp(self):
+        super().setUp()
+        self.location.width_m = self.location.length_m = 30
+        self.location.save()
+        self.field.width_m = self.field.length_m = 20
+        self.field.save()
+        self.target = Bed.objects.create(
+            project=self.project, field=self.field, name='Destination', width_m=4, length_m=8,
+        )
+        self.rows.layout = {
+            'kind': 'rows', 'procedural': True, 'direction': 'along_length', 'x_m': 1, 'y_m': 2,
+            'width_m': 1.25, 'length_m': 1, 'plant_limit': 9, 'parts': [
+                {'kind': 'rows', 'direction': 'along_length', 'angle_deg': 0, 'x_m': 1, 'y_m': 2,
+                 'width_m': 0.25, 'length_m': 1},
+                {'kind': 'rows', 'direction': 'along_length', 'x_m': 1.75, 'y_m': 2,
+                 'width_m': 0.5, 'length_m': 0.5},
+            ],
+        }
+        self.rows.save()
+        self.members = [self.rows]
+
+    def test_a_move_translates_every_part_and_undoes_exactly(self):
+        original = self.rows.layout
+        moved = self.move(dx=0.5, dy=1)
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.rows.refresh_from_db()
+        self.assertEqual((self.rows.layout['x_m'], self.rows.layout['y_m']), (1.5, 3))
+        self.assertEqual([(part['x_m'], part['y_m']) for part in self.rows.layout['parts']],
+                         [(1.5, 3), (2.25, 3)])
+        self.assertEqual(self.revert(moved.data['batch_id']).status_code, 200)
+        self.rows.refresh_from_db()
+        self.assertEqual(self.rows.layout, original)
+
+    def test_a_transfer_to_another_bed_is_blocked_with_an_explanation(self):
+        scene = {'location': self.location.pk, 'origin_x': 0, 'origin_y': 0, 'footprints': [
+            {'kind': 'field', 'id': self.field.pk, 'x': 0, 'y': 0, 'width': 20, 'height': 20},
+            {'kind': 'bed', 'id': self.bed.pk, 'x': 0, 'y': 0, 'width': 4, 'height': 8},
+            {'kind': 'bed', 'id': self.target.pk, 'x': 5, 'y': 0, 'width': 4, 'height': 8},
+        ]}
+        initial = self.snapshots()
+        response = self.move(dx=5, dy=0, destination_bed=self.target.pk, graphic_scene=scene)
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data['code'], 'crop_layout_move_multi_part')
+        self.assertEqual(self.snapshots(), initial)
+
+
 class WholeLayoutTransferTest(CropLayoutFixture):
     def setUp(self):
         super().setUp()

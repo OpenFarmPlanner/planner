@@ -787,6 +787,7 @@ SPECTACULAR_SETTINGS = {
         'TimingWindowKindEnum': 'farm.services.timing_windows.TIMING_WINDOW_KINDS',
         'TimingWindowUnitEnum': 'farm.services.timing_windows.TIMING_WINDOW_UNITS',
         'TimingWindowDecadeEnum': 'farm.services.timing_windows.DECADES',
+        'PlantLayoutKindEnum': 'farm.services.plant_layouts.LAYOUT_KINDS',
     },
     # Versions must match the SRI hashes in farm/agent_api/schema_views.py.
     'SWAGGER_UI_DIST': 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.0',

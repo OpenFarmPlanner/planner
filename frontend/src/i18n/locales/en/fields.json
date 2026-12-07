@@ -256,7 +256,8 @@
         "destination": "Drop the whole planting layout inside a single measured bed.",
         "outside": "Keep all selected layouts inside their bed.",
         "changed": "The layouts or their bed changed. Check the current positions and try again.",
-        "overlap": "Another crop occupies part of the destination during the same period."
+        "overlap": "Another crop occupies part of the destination during the same period.",
+        "multiPart": "A plan drawn as several layouts stays in its growing area. Plan the other growing area separately."
       },
       "label": "Selected beds",
       "title_one": "{{count}} bed selected",
@@ -374,7 +375,23 @@
       "saved": "Layout of “{{name}}” saved.",
       "removed": "Placement of “{{name}}” removed. Area and rows stay.",
       "saveError": "The layout could not be saved.",
-      "outside": "The layout must lie inside the bed."
+      "outside": "The layout must lie inside the bed.",
+      "parts": {
+        "list": "Layouts ({{count}})",
+        "rowName": "Row {{position}}",
+        "areaName": "Area {{position}}",
+        "rowItem": "{{name}} · {{length}} m",
+        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "remove": "Remove {{name}}",
+        "drawRow": "Draw another row",
+        "drawArea": "Draw another area",
+        "shared": "Spacing and options apply to all layouts of this plan.",
+        "total_one": "{{rows}} row · {{plants}} plants",
+        "total_other": "{{rows}} rows · {{plants}} plants",
+        "overlap": "The layouts of one plan must not overlap.",
+        "resized": "Resize each layout separately.",
+        "problem": "{{name}}: {{problem}}"
+      }
     },
     "optionalPlanning": {
       "title": "Graphical planning is optional.",

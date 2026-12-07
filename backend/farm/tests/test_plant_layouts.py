@@ -7,7 +7,15 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from farm.services.plant_count import plants_in_rows
-from farm.services.plant_layouts import generate_rows, layouts_intersect
+from farm.services.plant_layouts import (
+    generate_rows,
+    layout_bounds,
+    layout_footprint,
+    layout_inside,
+    layouts_intersect,
+    parts_bounding_box,
+    translate_layout,
+)
 
 FIXTURE_PATH = Path(__file__).resolve().parents[3] / 'tests' / 'fixtures' / 'plant_layouts.json'
 FIXTURE = json.loads(FIXTURE_PATH.read_text(encoding='utf-8'))
@@ -58,3 +66,45 @@ class GenerateRowsFixtureTests(SimpleTestCase):
                     self.assertEqual(
                         min(capacity, case.get('plant_limit', capacity)), case['plants'],
                     )
+
+
+class MultiPartLayoutTests(SimpleTestCase):
+    """A layout drawn in several pieces claims its parts, not the space between them (#2299)."""
+
+    row = {'kind': 'rows', 'angle_deg': 0, 'x_m': 0.2, 'y_m': 0, 'width_m': 0.25, 'length_m': 2}
+    area = {'kind': 'rows', 'x_m': 1.5, 'y_m': 0, 'width_m': 1, 'length_m': 1}
+
+    def composite(self) -> dict:
+        return {
+            'kind': 'rows', 'procedural': True, 'x_m': 0.2, 'y_m': 0, 'width_m': 2.3,
+            'length_m': 2, 'parts': [self.row, self.area],
+        }
+
+    def test_checks_each_part_and_leaves_the_gap_between_them_free(self) -> None:
+        layout = self.composite()
+        gap = {'x_m': 0.6, 'y_m': 0.2, 'width_m': 0.8, 'length_m': 1.5}
+        self.assertFalse(layouts_intersect(layout, gap))
+        self.assertFalse(layouts_intersect(gap, layout))
+        self.assertTrue(layouts_intersect(layout, {**gap, 'x_m': 0.3, 'width_m': 0.1}))
+        self.assertTrue(layouts_intersect(layout, {**gap, 'x_m': 2, 'width_m': 0.2}))
+
+    def test_bounds_and_containment_cover_every_part(self) -> None:
+        layout = self.composite()
+        self.assertEqual(layout_bounds(layout), (Decimal('0.2'), 0, Decimal('2.5'), 2))
+        self.assertTrue(layout_inside(layout, 2.5, 2))
+        self.assertFalse(layout_inside(layout, 2.4, 2))
+        self.assertEqual(parts_bounding_box(layout['parts']), {
+            'x_m': Decimal('0.2'), 'y_m': 0, 'width_m': Decimal('2.30'), 'length_m': 2,
+        })
+        turned = {**self.row, 'angle_deg': 90, 'x_m': 0, 'y_m': 1.2}
+        self.assertEqual(parts_bounding_box([turned, self.area])['width_m'], Decimal('2.50'))
+
+    def test_translation_moves_every_part_and_changes_the_footprint(self) -> None:
+        layout = self.composite()
+        moved = translate_layout(layout, Decimal('0.1'), Decimal('0.5'))
+        self.assertEqual((moved['x_m'], moved['y_m']), (0.3, 0.5))
+        self.assertEqual([(part['x_m'], part['y_m']) for part in moved['parts']],
+                         [(0.3, 0.5), (1.6, 0.5)])
+        self.assertEqual(layout['parts'][0]['x_m'], 0.2)
+        self.assertNotEqual(layout_footprint(moved), layout_footprint(layout))
+        self.assertEqual(len(layout_footprint(layout)), 10)

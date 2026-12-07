@@ -1949,6 +1949,9 @@ export interface PreviousRowSettings {
   direction: 'along_length' | 'across_width' | null;
 }
 
+/** One independently placed rows layout of a plan drawn in several pieces (#2299). */
+export type PlantLayoutPart = Omit<PlantLayout, 'procedural' | 'parts'>;
+
 export interface PlantLayout {
   angle_deg?: string | number;
   margin_width_m?: string | number;
@@ -1963,6 +1966,8 @@ export interface PlantLayout {
   direction?: 'along_length' | 'across_width';
   margin_m?: string | number | null;
   procedural?: boolean;
+  /** The pieces of a layout drawn in one Graphic session; the rectangle is then their bounding box. */
+  parts?: PlantLayoutPart[];
 }
 
 export interface CropLayoutAllocation {

@@ -2,14 +2,18 @@ import { useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
-import type { CropLayoutPlacementPreview, CropLayoutRecordedConflict, CropLayoutSpacingInput, GraphicPlacementScene, PlantLayout, PlantingPlan } from '../api/types';
+import type {
+  CropLayoutPlacementPreview, CropLayoutRecordedConflict, CropLayoutSpacingInput, GraphicPlacementScene, PlantLayout, PlantLayoutPart,
+  PlantingPlan,
+} from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { cropLayoutCorrectionMessage } from '../planting-plans/cropLayoutCorrectionMessage';
 import { proposeCropLayout } from '../planting-plans/cropLayoutPlacement';
 import { useTranslation } from '../i18n';
 import {
-  generateRows, layoutExceedsBed, layoutIntersectsRect, layoutRect, limitingRowClearance, preferredRowDirection, rowFootprint, rowLayoutMargins,
-  type LayoutRect, type RowDirection,
+  generateRows, layoutExceedsBed, layoutIntersectsRect, layoutPartsOverlap, layoutRect, limitingRowClearance, partsBoundingBox,
+  preferredRowDirection, rowFootprint, rowLayoutMargins,
+  type GeneratedRows, type LayoutRect, type RowDirection,
 } from '../planting-plans/plantLayouts';
 import { schematicDirectionOfAngle, schematicRowAngle, turnSchematicRow } from './schematicRowDirection';
 import type { PlantingPeriod } from './individualPlantGeneration';
@@ -73,8 +77,70 @@ export interface CropLayoutEdit {
   creation?: CropLayoutCreation;
   /** A deliberate command, not a selection, moves the focus to the inputs. */
   focusInputs: boolean;
-  /** Undo and redo of the draft (#1780): one step per drag, resize or field's typed value. */
-  history?: DraftHistory<CropLayoutValues>;
+  /**
+   * The other independently placed layouts of the same plan (#2299), in drawing order. `values`
+   * is the selected one, at `activePart` among all; spacing, margins and diameter are shared.
+   */
+  siblings?: CropLayoutValues[];
+  activePart?: number;
+  /** The saved layouts of a plan saved as several, for change detection and Escape. */
+  originalParts?: CropLayoutValues[];
+  /** Undo and redo of the draft (#1780): one step per drag, resize, field's typed value or added layout. */
+  history?: DraftHistory<CropLayoutDraftState>;
+}
+
+/** Everything one draft step restores: the layouts and which one is selected. */
+export interface CropLayoutDraftState {
+  values: CropLayoutValues;
+  siblings?: CropLayoutValues[];
+  activePart?: number;
+}
+
+/** The values that differ between the parts of one plan; every other value is shared (#2299). */
+const PART_KEYS = ['xM', 'yM', 'widthM', 'lengthM', 'direction', 'angleDeg', 'suggestDirection', 'requestedRows', 'plantLimit'] as const;
+
+function withSharedValues(part: CropLayoutValues, shared: CropLayoutValues): CropLayoutValues {
+  const values: CropLayoutValues = { ...shared };
+  for (const key of PART_KEYS) delete values[key];
+  for (const key of PART_KEYS) if (part[key] !== undefined) Object.assign(values, { [key]: part[key] });
+  return values;
+}
+
+/** All layouts of the draft in drawing order, each with the shared settings of the selected one. */
+export function cropLayoutParts(edit: Pick<CropLayoutEdit, 'values' | 'siblings' | 'activePart'>): CropLayoutValues[] {
+  const siblings = (edit.siblings ?? []).map(part => withSharedValues(part, edit.values));
+  const index = edit.activePart ?? 0;
+  return [...siblings.slice(0, index), edit.values, ...siblings.slice(index)];
+}
+
+const draftState = (edit: CropLayoutEdit): CropLayoutDraftState => (
+  { values: edit.values, siblings: edit.siblings, activePart: edit.activePart });
+
+/** Select one of the given layouts; the others become its siblings. */
+function selectedState(parts: readonly CropLayoutValues[], index: number): CropLayoutDraftState {
+  const activePart = Math.max(0, Math.min(parts.length - 1, index));
+  const siblings = parts.filter((_, position) => position !== activePart);
+  return { values: parts[activePart], siblings: siblings.length ? siblings : undefined, activePart: siblings.length ? activePart : undefined };
+}
+
+/** The saved layouts with the same one selected, or the saved values of a single layout. */
+function savedSelection(edit: CropLayoutEdit): CropLayoutDraftState {
+  return edit.originalParts ? selectedState(edit.originalParts, edit.activePart ?? 0)
+    : { values: edit.original, siblings: undefined, activePart: undefined };
+}
+
+/** The edit showing a freshly loaded plan, keeping the selected layout; null without a layout. */
+function reloadedEdit(current: CropLayoutEdit, plan: PlantingPlan & { id: number }): CropLayoutEdit | null {
+  const state = layoutDraftState(plan, current.activePart ?? 0);
+  return state && {
+    ...current, plan, siblings: undefined, activePart: undefined, originalParts: undefined, ...state,
+    original: state.originalParts?.[0] ?? state.values, history: undefined,
+  };
+}
+
+/** Whether the draft has, or was saved with, more than one layout. */
+export function isMultiPartCropLayout(edit: CropLayoutEdit): boolean {
+  return Boolean(edit.siblings?.length || edit.originalParts);
 }
 
 const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
@@ -85,7 +151,14 @@ const sameValues = (a: CropLayoutValues, b: CropLayoutValues) => (
   && a.plantDiameterM === b.plantDiameterM && a.plantLimit === b.plantLimit
 );
 
+const sameParts = (a: readonly CropLayoutValues[], b: readonly CropLayoutValues[]) => (
+  a.length === b.length && a.every((part, index) => sameValues(part, b[index])));
+
+const sameState = (a: CropLayoutDraftState, b: CropLayoutDraftState) => (
+  (a.activePart ?? 0) === (b.activePart ?? 0) && sameParts(cropLayoutParts(a), cropLayoutParts(b)));
+
 export function cropLayoutChanged(edit: CropLayoutEdit): boolean {
+  if (isMultiPartCropLayout(edit)) return !sameParts(cropLayoutParts(edit), edit.originalParts ?? [edit.original]);
   if (edit.values.rowsDisabled && edit.plan.layout?.kind === 'area') {
     // Switching an area draft back keeps its row inputs for the next opt-in,
     // but does not create an allocation change.
@@ -135,20 +208,55 @@ function generateDraftRows(values: CropLayoutValues, direction: RowDirection, pl
 
 /** Canvas and checked save use the same rectangle and optional layout settings. */
 export function cropLayoutFromEdit(edit: CropLayoutEdit): PlantLayout | null {
-  const { values, original, plan } = edit;
+  if (!isMultiPartCropLayout(edit)) return partLayout(edit, edit.values);
+  const parts = cropLayoutParts(edit).map(values => partLayout(edit, values));
+  if (parts.some(part => part === null)) return null;
+  const placed = parts as PlantLayout[];
+  if (placed.length === 1) return placed[0];
+  return {
+    kind: 'rows', procedural: true, direction: 'along_length', ...partsBoundingBox(placed),
+    ...(edit.values.plantDiameterM != null && { plant_diameter_m: edit.values.plantDiameterM }),
+    parts: placed.map(storedPart),
+  };
+}
+
+/** The plan's other layouts, as neighbours of the selected one (#2299). */
+export function cropLayoutSiblings(edit: CropLayoutEdit): PlantLayout[] {
+  return (edit.siblings ?? []).flatMap(values => partLayout(edit, withSharedValues(values, edit.values)) ?? []);
+}
+
+/** The selected layout alone, as its handles move and snap it. */
+export function activeCropLayout(edit: CropLayoutEdit): PlantLayout | null {
+  return partLayout(edit, edit.values);
+}
+
+function storedPart(layout: PlantLayout): PlantLayoutPart {
+  const part = { ...layout };
+  delete part.procedural;
+  delete part.parts;
+  return part;
+}
+
+/** One layout of the draft, as the canvas draws it and the server checks it. */
+function partLayout(edit: CropLayoutEdit, values: CropLayoutValues): PlantLayout | null {
+  const { original, plan } = edit;
   const rect = cropLayoutRect(values);
   if (!plan.layout || !rect) return null;
+  const saved = { ...plan.layout };
+  delete saved.parts;
+  const base: PlantLayout = plan.layout.parts?.length
+    ? { ...saved, plant_limit: undefined, ...plan.layout.parts[0], procedural: plan.layout.procedural } : saved;
   if (values.rowsDisabled) return { kind: 'area', x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height };
   const changedSpacing = values.inRowSpacingM !== original.inRowSpacingM || values.rowSpacingM !== original.rowSpacingM;
-  const addsRows = plan.layout.procedural && cropLayoutSpacing(values)
+  const addsRows = base.procedural && cropLayoutSpacing(values)
     && (edit.creation || changedSpacing || hasCropLayoutRowOptions(values));
-  const kind = addsRows || values.direction ? 'rows' : plan.layout.kind;
+  const kind = addsRows || values.direction ? 'rows' : base.kind;
   const direction = values.direction ?? preferredRowDirection(rect.height, rect.width);
   const capacity = values.requestedRows ? generateDraftRows(values, direction) : null;
   const plantLimit = values.requestedRows && capacity
     ? values.requestedRows * capacity.plantsPerRow : values.plantLimit;
   return {
-    ...plan.layout, kind, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
+    ...base, kind, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
     plant_diameter_m: values.plantDiameterM ?? undefined,
     ...(kind === 'rows' && {
       direction,
@@ -163,9 +271,39 @@ export function cropLayoutFromEdit(edit: CropLayoutEdit): PlantLayout | null {
 
 /** The generated rows of a rows layout at the edited size, or null for an area layout. */
 export function cropLayoutRows(edit: CropLayoutEdit) {
-  const layout = cropLayoutFromEdit(edit);
-  if (layout?.kind !== 'rows' || invalidCropLayoutOptions(edit.values)) return null;
-  return generateDraftRows(edit.values, layout.direction ?? 'along_length', layout.plant_limit);
+  return partRows(edit, edit.values);
+}
+
+function partRows(edit: CropLayoutEdit, values: CropLayoutValues) {
+  const layout = partLayout(edit, values);
+  if (layout?.kind !== 'rows' || invalidCropLayoutOptions(values)) return null;
+  return generateDraftRows(values, layout.direction ?? 'along_length', layout.plant_limit);
+}
+
+export interface CropLayoutPartSummary {
+  kind: 'row' | 'area';
+  /** Row length, or the area's width and length, in metres. */
+  lengthM: number | null;
+  widthM: number | null;
+  rows: GeneratedRows | null;
+}
+
+/** Each layout of the draft for the inspector list, and the plan's totals (#2299). */
+export function cropLayoutPartSummaries(edit: CropLayoutEdit): {
+  parts: CropLayoutPartSummary[];
+  rowCount: number | null;
+  plantCount: number | null;
+} {
+  const parts = cropLayoutParts(edit).map(values => ({
+    kind: values.angleDeg !== undefined ? 'row' as const : 'area' as const,
+    lengthM: values.lengthM, widthM: values.widthM, rows: partRows(edit, values),
+  }));
+  const complete = parts.every(part => part.rows);
+  return {
+    parts,
+    rowCount: complete ? parts.reduce((sum, part) => sum + part.rows!.rowCount, 0) : null,
+    plantCount: complete ? parts.reduce((sum, part) => sum + part.rows!.plantCount, 0) : null,
+  };
 }
 
 export function cropLayoutSpacing({ inRowSpacingM, rowSpacingM, angleDeg, widthM }: CropLayoutValues) {
@@ -183,6 +321,21 @@ export function cropLayoutSpacing({ inRowSpacingM, rowSpacingM, angleDeg, widthM
 type SavedCropLayout = (batchId: number | null, message: string, quiet?: boolean, canReapply?: boolean) => void;
 export type CropLayoutGestureKind = 'move' | 'resize';
 const NEW_CROP_LAYOUT_ID = -1;
+
+/** The draft state of a saved plan, one value set per layout, with `part` selected. */
+function layoutDraftState(plan: PlantingPlan, part = 0): (CropLayoutDraftState & { originalParts?: CropLayoutValues[] }) | null {
+  const parts = plan.layout?.parts;
+  if (!parts?.length) {
+    const values = layoutValues(plan);
+    return values && { values };
+  }
+  const layout = { ...plan.layout! };
+  delete layout.parts;
+  const values = parts.map(item => layoutValues({ ...plan, layout: { ...layout, plant_limit: undefined, ...item } }));
+  if (values.some(item => item === null)) return null;
+  const originalParts = values as CropLayoutValues[];
+  return { ...selectedState(originalParts, part), originalParts };
+}
 
 function layoutValues(plan: PlantingPlan): CropLayoutValues | null {
   if (!plan.layout) return null;
@@ -229,24 +382,27 @@ export function useCropLayoutEdit() {
   const pendingWrite = useRef(false);
   const editGeneration = useRef(0);
 
+  /** `part` selects one layout of a plan saved as several (#2299). */
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
     locationId: number, focusInputs = false, placingExisting = false, creation?: CropLayoutCreation,
-    scene?: GraphicPlacementScene, proposed = false) => {
+    scene?: GraphicPlacementScene, proposed = false, part = 0) => {
     if (placingExisting) plan = { ...plan, layout: proposeCropLayout(plan, bed) };
     if (!plan.layout) return;
     if (edit?.plan.id === plan.id) {
-      if (focusInputs) setEdit({ ...edit, focusInputs });
+      if (isMultiPartCropLayout(edit) && part !== (edit.activePart ?? 0)) selectPart(part);
+      if (focusInputs) setEdit(current => current && { ...current, focusInputs });
       return;
     }
-    const original = layoutValues(plan);
-    if (!original) return;
-    if (creation?.suggestDirection) original.suggestDirection = true;
+    const state = layoutDraftState(plan, part);
+    if (!state) return;
+    const original = state.originalParts?.[0] ?? state.values;
+    if (creation?.suggestDirection) state.values.suggestDirection = true;
     editGeneration.current += 1;
     typing.current = false;
     setError(null);
     setRecovery(null);
     setConfirmation(null);
-    setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, scene, original, values: original,
+    setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, scene, original, ...state,
       focusInputs, placingExisting, proposed, creation });
   };
   const startCreation = (creation: CropLayoutCreation, locationId: number) => {
@@ -254,9 +410,40 @@ export function useCropLayoutEdit() {
     start({ ...input, id: NEW_CROP_LAYOUT_ID, layout, layout_spacing: spacing, layout_recommended_spacing: recommendedSpacing },
       bed, locationId, true, false, creation);
   };
+  const withState = (current: CropLayoutEdit, before: CropLayoutDraftState, next: CropLayoutDraftState): CropLayoutEdit => {
+    const updated = { ...current, values: next.values, siblings: next.siblings, activePart: next.activePart };
+    return sameState(before, next) ? updated
+      : { ...updated, history: recordDraftStep(current.history ?? emptyDraftHistory(), before) };
+  };
   const withStep = (current: CropLayoutEdit, before: CropLayoutValues, values: CropLayoutValues): CropLayoutEdit => (
-    sameValues(before, values) ? { ...current, values }
-      : { ...current, values, history: recordDraftStep(current.history ?? emptyDraftHistory(), before) });
+    withState(current, { ...draftState(current), values: before }, { ...draftState(current), values }));
+  /** Another layout drawn in the same session (#2299) joins the draft with its shared settings, selected. */
+  const addPart = (layout: PlantLayout) => {
+    typing.current = false;
+    setEdit(current => {
+      if (!current) return current;
+      const drawn = layoutValues({ ...current.plan, layout: { ...layout, procedural: current.plan.layout?.procedural } });
+      if (!drawn) return current;
+      const parts = [...cropLayoutParts(current), withSharedValues(drawn, current.values)];
+      return withState(current, draftState(current), selectedState(parts, parts.length - 1));
+    });
+  };
+  /** Selecting a layout is not a draft step. */
+  function selectPart(index: number) {
+    typing.current = false;
+    setEdit(current => current && { ...current, ...selectedState(cropLayoutParts(current), index) });
+  }
+  const removePart = (index: number) => {
+    typing.current = false;
+    setEdit(current => {
+      if (!current) return current;
+      const parts = cropLayoutParts(current);
+      if (parts.length < 2) return current;
+      const active = current.activePart ?? 0;
+      const remaining = parts.filter((_, position) => position !== index);
+      return withState(current, draftState(current), selectedState(remaining, active > index ? active - 1 : active));
+    });
+  };
   /** A value typed in the toolbar. */
   const change = (values: CropLayoutValues) => {
     const startsStep = !typing.current;
@@ -323,9 +510,13 @@ export function useCropLayoutEdit() {
     typing.current = false;
     setEdit(current => {
       if (!current) return current;
-      const history = current.history ?? emptyDraftHistory<CropLayoutValues>();
-      const result = direction === 'undo' ? undoDraftStep(history, current.values) : redoDraftStep(history, current.values);
-      return result ? { ...current, values: result.value, history: result.history } : current;
+      const history = current.history ?? emptyDraftHistory<CropLayoutDraftState>();
+      const state = draftState(current);
+      const result = direction === 'undo' ? undoDraftStep(history, state) : redoDraftStep(history, state);
+      return result ? {
+        ...current, values: result.value.values, siblings: result.value.siblings, activePart: result.value.activePart,
+        history: result.history,
+      } : current;
     });
   };
   const close = () => {
@@ -337,40 +528,43 @@ export function useCropLayoutEdit() {
     setRecovery(null);
     setConfirmation(null);
   };
-  /** Escape first drops unsaved values and their history, then closes. */
+  /**
+   * Escape first drops unsaved values and their history, then closes. A new plan's drawn layouts
+   * (#2299) are never discarded by Escape; Cancel discards them.
+   */
   const escape = () => {
     if (pendingWrite.current || cancelGesture()) return;
     typing.current = false;
-    if (edit && cropLayoutChanged(edit)) setEdit({ ...edit, values: edit.original, history: undefined });
+    if (edit?.creation) return;
+    if (edit && cropLayoutChanged(edit)) setEdit({ ...edit, ...savedSelection(edit), history: undefined });
     else close();
   };
-  const problem = (() => {
-    if (!edit) return null;
-    if (!edit.values.rowsDisabled && invalidCropLayoutOptions(edit.values)) return t('fields:individualPlants.tools.invalidOptions');
-    const rect = cropLayoutRect(edit.values);
+  const partProblem = (current: CropLayoutEdit, values: CropLayoutValues) => {
+    if (!values.rowsDisabled && invalidCropLayoutOptions(values)) return t('fields:individualPlants.tools.invalidOptions');
+    const rect = cropLayoutRect(values);
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-    const bounds = rowFootprint(rect, edit.values.angleDeg).bounds;
-    if (rect.x < 0 || rect.y < 0 || layoutExceedsBed(bounds, { width: edit.bed.widthM, height: edit.bed.lengthM })) {
-      if (edit.plan.layout?.procedural) return t('fields:individualPlants.generation.layoutOutside');
+    const bounds = rowFootprint(rect, values.angleDeg).bounds;
+    if (rect.x < 0 || rect.y < 0 || layoutExceedsBed(bounds, { width: current.bed.widthM, height: current.bed.lengthM })) {
+      if (current.plan.layout?.procedural) return t('fields:individualPlants.generation.layoutOutside');
       return t('fields:graphical.cropLayout.outside');
     }
-    if (edit.creation?.excluded?.some(child => layoutIntersectsRect(rect, child, edit.values.angleDeg))) {
+    if (current.creation?.excluded?.some(child => layoutIntersectsRect(rect, child, values.angleDeg))) {
       return t('fields:individualPlants.generation.layoutChildArea');
     }
-    if (edit.values.rowsDisabled) return null;
-    const spacing = cropLayoutSpacing(edit.values);
-    if ((edit.values.direction || hasCropLayoutRowOptions(edit.values)
-      || edit.values.inRowSpacingM === null || edit.values.rowSpacingM === null) && !spacing) {
-      return edit.values.angleDeg !== undefined ? t('fields:individualPlants.tools.positiveSpacing')
+    if (values.rowsDisabled) return null;
+    const spacing = cropLayoutSpacing(values);
+    if ((values.direction || hasCropLayoutRowOptions(values)
+      || values.inRowSpacingM === null || values.rowSpacingM === null) && !spacing) {
+      return values.angleDeg !== undefined ? t('fields:individualPlants.tools.positiveSpacing')
         : t('plantingPlans:placement.needsSpacing');
     }
-    const rows = cropLayoutRows(edit);
-    if (edit.values.requestedRows && rows && edit.values.requestedRows > rows.rowCount) return t('plantingPlans:placement.noFit');
+    const rows = partRows(current, values);
+    if (values.requestedRows && rows && values.requestedRows > rows.rowCount) return t('plantingPlans:placement.noFit');
     if (!rows || rows.rowCount) return null;
-    const layout = cropLayoutFromEdit(edit);
+    const layout = partLayout(current, values);
     const clearance = layout && spacing && limitingRowClearance(rect, rowLayoutMargins(
       rect, layout.direction ?? 'along_length', spacing,
-      { ...edit.values, plantDiameterM: edit.values.plantDiameterM ?? undefined },
+      { ...values, plantDiameterM: values.plantDiameterM ?? undefined },
     ));
     if (clearance) {
       const number = (value: number) => formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 3 });
@@ -378,7 +572,27 @@ export function useCropLayoutEdit() {
         extent: number(clearance.extent), required: number(clearance.required),
       });
     }
-    return t(edit.plan.layout?.procedural ? 'fields:individualPlants.generation.noFit' : 'plantingPlans:placement.noFit');
+    return t(current.plan.layout?.procedural ? 'fields:individualPlants.generation.noFit' : 'plantingPlans:placement.noFit');
+  };
+  // The selected layout reports first; every other layout of the plan must be valid too (#2299).
+  const problem = (() => {
+    if (!edit) return null;
+    const own = partProblem(edit, edit.values);
+    if (own || !edit.siblings?.length) return own;
+    const parts = cropLayoutParts(edit);
+    for (const [index, values] of parts.entries()) {
+      const issue = partProblem(edit, values);
+      if (issue) {
+        const name = t(values.angleDeg !== undefined ? 'fields:graphical.cropLayout.parts.rowName'
+          : 'fields:graphical.cropLayout.parts.areaName', { position: index + 1 });
+        return t('fields:graphical.cropLayout.parts.problem', { name, problem: issue });
+      }
+    }
+    const layouts = parts.map(values => partLayout(edit, values));
+    if (layouts.every(layout => layout !== null) && layoutPartsOverlap(layouts as PlantLayout[])) {
+      return t('fields:graphical.cropLayout.parts.overlap');
+    }
+    return null;
   })();
 
   const create = async (layout: PlantLayout, onCreated: (plan: PlantingPlan) => void) => {
@@ -410,12 +624,11 @@ export function useCropLayoutEdit() {
     try {
       const { data } = await plantingPlanAPI.get(id);
       if (editGeneration.current !== generation || (version && version > (data.updated_at ?? ''))) return false;
-      const values = layoutValues(data);
-      if (values) setEdit(current => current?.plan.id === id
-        && (current.plan.updated_at ?? '') <= (data.updated_at ?? '') ? {
-        ...current, plan: { ...data, id }, original: values, values, history: undefined,
-      } : current);
-      return Boolean(values);
+      const loaded = Boolean(layoutDraftState(data));
+      if (loaded) setEdit(current => current?.plan.id === id
+        && (current.plan.updated_at ?? '') <= (data.updated_at ?? '')
+        ? reloadedEdit(current, { ...data, id }) ?? current : current);
+      return loaded;
     } catch { /* The edit can still show its last confirmed position and save error. */ }
     return false;
   };
@@ -476,10 +689,8 @@ export function useCropLayoutEdit() {
       );
       if (editGeneration.current === generation) {
         if (automatic) {
-          const values = layoutValues(result.data) ?? currentEdit.values;
-          setEdit(current => current?.plan.id === id ? {
-            ...current, proposed: false, plan: { ...result.data, id }, original: values, values, history: undefined,
-          } : current);
+          setEdit(current => current?.plan.id === id
+            ? { ...(reloadedEdit(current, { ...result.data, id }) ?? current), proposed: false } : current);
         } else close();
       }
       const quiet = automatic || Boolean(layout.procedural || currentEdit.plan.parcel || currentEdit.plan.site);
@@ -505,7 +716,7 @@ export function useCropLayoutEdit() {
         setRecovery(automatic ? 'move' : 'draft');
       }
       if (automatic) {
-        setEdit(current => current?.plan.id === id ? { ...current, values: current.original } : current);
+        setEdit(current => current?.plan.id === id ? { ...current, ...savedSelection(current) } : current);
         await refreshSaved(id);
       }
     } finally {
@@ -528,12 +739,16 @@ export function useCropLayoutEdit() {
     setEdit(next);
     const layout = edit.plan.layout;
     if (onSaved && active.automatic && layout && active.values.xM !== null && active.values.yM !== null) {
-      void write(next, { ...layout, x_m: active.values.xM, y_m: active.values.yM }, false, onSaved, true);
+      // Moving one layout of several changes the plan's bounding box, so the whole set is sent (#2299).
+      const moved = isMultiPartCropLayout(next) ? cropLayoutFromEdit(next)
+        : { ...layout, x_m: active.values.xM, y_m: active.values.yM };
+      if (moved) void write(next, moved, false, onSaved, true);
     }
   };
 
   return {
     edit, saving, error, recovery, reloadConflict, problem, start, startCreation, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, cancelGesture, nudge, close, escape, refreshSaved,
+    addPart, selectPart, removePart,
     confirmation, dismissConfirmation: () => setConfirmation(null),
     save, undo: () => step('undo'), redo: () => step('redo'),
     canUndo: Boolean(edit?.history?.past.length), canRedo: Boolean(edit?.history?.future.length),

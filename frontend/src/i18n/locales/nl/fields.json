@@ -256,7 +256,8 @@
         "destination": "Plaats het hele plantpatroon binnen één opgemeten bed.",
         "outside": "Houd de geselecteerde plantpatronen binnen hun bed.",
         "changed": "De plantpatronen of hun bed zijn gewijzigd. Controleer de huidige posities en probeer het opnieuw.",
-        "overlap": "In dezelfde periode staat er een ander gewas op een deel van de bestemming."
+        "overlap": "In dezelfde periode staat er een ander gewas op een deel van de bestemming.",
+        "multiPart": "Een plan met meerdere plantpatronen blijft in zijn teeltgebied. Plan het andere teeltgebied apart."
       },
       "label": "Geselecteerde bedden",
       "title_one": "{{count}} bed geselecteerd",
@@ -374,7 +375,23 @@
       "saved": "Indeling van ‘{{name}}’ opgeslagen.",
       "removed": "Plaatsing van ‘{{name}}’ verwijderd. Oppervlakte en rijen blijven.",
       "saveError": "De indeling kon niet worden opgeslagen.",
-      "outside": "De indeling moet binnen het bed liggen."
+      "outside": "De indeling moet binnen het bed liggen.",
+      "parts": {
+        "list": "Plantpatronen ({{count}})",
+        "rowName": "Rij {{position}}",
+        "areaName": "Vlak {{position}}",
+        "rowItem": "{{name}} · {{length}} m",
+        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "remove": "{{name}} verwijderen",
+        "drawRow": "Nog een rij tekenen",
+        "drawArea": "Nog een vlak tekenen",
+        "shared": "Afstanden en opties gelden voor alle plantpatronen van dit plan.",
+        "total_one": "{{rows}} rij · {{plants}} planten",
+        "total_other": "{{rows}} rijen · {{plants}} planten",
+        "overlap": "De plantpatronen van één plan mogen elkaar niet overlappen.",
+        "resized": "Pas de grootte van elk plantpatroon afzonderlijk aan.",
+        "problem": "{{name}}: {{problem}}"
+      }
     },
     "optionalPlanning": {
       "title": "Grafisch plannen is optioneel.",

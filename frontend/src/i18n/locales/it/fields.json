@@ -270,7 +270,8 @@
         "destination": "Posiziona l’intero schema di impianto all’interno di una sola aiuola misurata.",
         "outside": "Mantieni le disposizioni selezionate all’interno della loro aiuola.",
         "changed": "Le disposizioni o la loro aiuola sono cambiate. Controlla le posizioni attuali e riprova.",
-        "overlap": "Un’altra coltura occupa parte della destinazione nello stesso periodo."
+        "overlap": "Un’altra coltura occupa parte della destinazione nello stesso periodo.",
+        "multiPart": "Un piano composto da più disposizioni resta nella sua area di coltivazione. Pianifica l’altra area di coltivazione separatamente."
       },
       "label": "Aiuole selezionate",
       "title_one": "{{count}} aiuola selezionata",
@@ -391,7 +392,24 @@
       "saved": "Disposizione di «{{name}}» salvata.",
       "removed": "Posizionamento di «{{name}}» rimosso. Superficie e file restano.",
       "saveError": "Impossibile salvare la disposizione.",
-      "outside": "La disposizione deve trovarsi nell’aiuola."
+      "outside": "La disposizione deve trovarsi nell’aiuola.",
+      "parts": {
+        "list": "Disposizioni ({{count}})",
+        "rowName": "Fila {{position}}",
+        "areaName": "Area {{position}}",
+        "rowItem": "{{name}} · {{length}} m",
+        "areaItem": "{{name}} · {{width}} × {{length}} m",
+        "remove": "Rimuovi {{name}}",
+        "drawRow": "Disegna un’altra fila",
+        "drawArea": "Disegna un’altra area",
+        "shared": "Distanze e opzioni valgono per tutte le disposizioni di questo piano.",
+        "total_one": "{{rows}} fila · {{plants}} piante",
+        "total_many": "{{rows}} file · {{plants}} piante",
+        "total_other": "{{rows}} file · {{plants}} piante",
+        "overlap": "Le disposizioni di uno stesso piano non devono sovrapporsi.",
+        "resized": "Ridimensiona ogni disposizione separatamente.",
+        "problem": "{{name}}: {{problem}}"
+      }
     },
     "optionalPlanning": {
       "title": "La pianificazione grafica è facoltativa.",

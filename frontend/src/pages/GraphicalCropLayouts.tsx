@@ -6,7 +6,7 @@ import { alpha } from '@mui/material/styles';
 import type { PlantingPlan } from '../api/types';
 import {
   lastLayoutRowPlantCount, layoutExceedsBed, layoutRect, layoutRowPattern, layoutRowSegments,
-  rowFootprint, visibleLayoutPlantGrid,
+  plantLayoutPieces, rowFootprint, visibleLayoutPlantGrid,
   type LayoutRect, type LayoutRowPattern,
 } from '../planting-plans/plantLayouts';
 import { projectRectInParent, rotateRectBetweenSizes, type GraphicalRotation } from './graphicalLayoutUtils';
@@ -300,7 +300,7 @@ function CropLayoutPlantPoints({ planId, points, region, fill }: {
  */
 export function GraphicalCropLayouts({
   entries, bed, surface, rotation, mode, taskSummaries, visibleRect, scale, selected, highlightedPlanId, timeRange,
-  objectKey, onDraft, onGesture, moveSelection, moveEvents, coarse = false,
+  objectKey, onDraft, onGesture, onSelectPart, moveSelection, moveEvents, coarse = false,
 }: {
   entries: readonly CropLayoutEntry[];
   bed: PlacementDimensions;
@@ -319,6 +319,8 @@ export function GraphicalCropLayouts({
   /** Lets the edited layout be dragged and resized on the canvas. */
   onDraft?: DraftLayoutGesture;
   onGesture?: LayoutGestureLifecycle;
+  /** Selects another layout of the edited plan when it was drawn as several (#2299). */
+  onSelectPart?: (part: number) => void;
   moveSelection?: MoveSelection<'layout'> | null;
   moveEvents?: (entry: CropLayoutEntry, selected: boolean) => KonvaNodeEvents;
   coarse?: boolean;
@@ -358,63 +360,80 @@ export function GraphicalCropLayouts({
     const highlighted = isHighlighted(plan.id);
     const succession = timeRange && !isSelected;
     const draft = isSelected && selected.rect;
-    const layout = displayedCropLayout(plan.layout, isSelected ? selected : undefined, moving, moveSelection);
-    const rect = layoutRect(layout);
-    const angle = layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);
-    const footprint = rowFootprint(rect, angle);
-    const region = toCanvas(footprint.bounds);
-    const projectPattern = (point: LayoutRect) => toCanvas({ ...point, ...footprint.project(point.x, point.y) });
-    const corners = angle === undefined ? null : footprint.corners.flatMap(corner => {
-      const point = toCanvas({ ...corner, width: 0, height: 0 });
-      return [point.x, point.y];
-    });
+    const displayed = displayedCropLayout(plan.layout, isSelected ? selected : undefined, moving, moveSelection);
+    // A plan drawn as several layouts (#2299) shows each one; handles belong to the selected one.
+    const pieces = plantLayoutPieces(displayed);
+    const multiPart = pieces.length > 1;
+    const activePart = isSelected ? Math.min(selected.activePart ?? 0, pieces.length - 1) : -1;
     const spacing = isSelected && selected.marginM === null ? null : isSelected ? selected.spacing : plan.layout_spacing;
-    const validDraft = !isSelected || (draft && !layoutExceedsBed(footprint.bounds, size));
-    const pattern = detailed && !taskOnly && layout.kind === 'rows' && spacing && validDraft
-      ? layoutRowPattern(layout, spacing) : null;
-    const detail = pattern && rowDetail(pattern, corners ? undefined : visible, projectPattern, scale, pointLimit);
     const patternColor = taskColors?.glyph ?? theme.palette.text.primary;
     const taskLabel = urgency && task ? `${BED_TASK_SYMBOLS[urgency]} ${task.outstanding}` : '';
-    // Crop names share the collision-aware annotation layer, including while editing.
-    const showTaskLabel = (mode === 'tasks' || taskOnly) && taskLabel
-      && region.width * scale >= 30 && region.height * scale >= 20;
     const events = moveEvents?.(entry, Boolean(moving));
     const draggable = Boolean(events?.onDragStart);
-    const regionProps = {
-      fill: taskColors?.fill ?? alpha(color, succession ? 0.08 : taskLayer ? 0.18 : 0.4),
-      ...events, draggable, name: draggable ? 'graphical-editable' : undefined,
-      dragBoundFunc: draggable ? function (this: Konva.Node) { return this.absolutePosition(); } : undefined,
-      stroke: alpha(color, 0.9), strokeWidth: (highlighted ? 3 : 1.5) / scale,
-      dash: proposed ? [1 / scale, 3 / scale] : layout.kind === 'area' || succession ? [6 / scale, 4 / scale] : undefined,
-      'data-graphical-object-key': objectKey, 'data-crop-layout-plan': plan.id,
-      'data-testid': `crop-layout-region-${plan.id}`, 'data-layout-kind': layout.kind,
-      'data-task-urgency': urgency ?? undefined, 'data-task-count': urgency ? task?.outstanding : undefined,
-      'data-selected': highlighted || undefined,
-    };
+    const selectable = isSelected && multiPart && onSelectPart;
+    // The edited plan keeps its handles while the drawing tool stays on for its next layout (#2299).
+    const editable = isSelected && (onDraft || selectable);
     return (
-      <Group key={plan.id} listening={Boolean(objectKey)} data-testid={`crop-layout-${plan.id}`}>
-        {corners ? <Line points={corners} closed {...regionProps} /> : <Rect {...region} {...regionProps} />}
-        {detail?.points && <CropLayoutPlantPoints planId={plan.id} points={detail.points}
-          region={region} fill={patternColor} />}
-        {detail?.segments?.map((row, index) => {
-          const start = projectPattern({ x: row.x1, y: row.y1, width: 0, height: 0 });
-          const end = projectPattern({ x: row.x2, y: row.y2, width: 0, height: 0 });
-          return <Line key={index} points={[start.x, start.y, end.x, end.y]} stroke={patternColor}
-            strokeWidth={2 / scale} lineCap="round" listening={false} data-testid={`crop-layout-row-${plan.id}`} />;
+      <Group key={plan.id} listening={Boolean(objectKey || editable)} data-testid={`crop-layout-${plan.id}`}>
+        {pieces.map((layout, part) => {
+          const rect = layoutRect(layout);
+          const angle = layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);
+          const footprint = rowFootprint(rect, angle);
+          const region = toCanvas(footprint.bounds);
+          const projectPattern = (point: LayoutRect) => toCanvas({ ...point, ...footprint.project(point.x, point.y) });
+          const corners = angle === undefined ? null : footprint.corners.flatMap(corner => {
+            const point = toCanvas({ ...corner, width: 0, height: 0 });
+            return [point.x, point.y];
+          });
+          const validDraft = !isSelected || (draft && !layoutExceedsBed(footprint.bounds, size));
+          const pattern = detailed && !taskOnly && layout.kind === 'rows' && spacing && validDraft
+            ? layoutRowPattern(layout, spacing) : null;
+          const detail = pattern && rowDetail(pattern, corners ? undefined : visible, projectPattern, scale, pointLimit);
+          // Crop names share the collision-aware annotation layer, including while editing.
+          const showTaskLabel = part === 0 && (mode === 'tasks' || taskOnly) && taskLabel
+            && region.width * scale >= 30 && region.height * scale >= 20;
+          const choosesPart = selectable && part !== activePart;
+          const regionProps = {
+            fill: taskColors?.fill ?? alpha(color, succession ? 0.08 : taskLayer ? 0.18 : 0.4),
+            ...(choosesPart ? { onClick: () => onSelectPart(part), onTap: () => onSelectPart(part) } : events),
+            draggable: draggable && !choosesPart, name: draggable || choosesPart ? 'graphical-editable' : undefined,
+            dragBoundFunc: draggable && !choosesPart ? function (this: Konva.Node) { return this.absolutePosition(); } : undefined,
+            stroke: alpha(color, 0.9), strokeWidth: (highlighted && (!multiPart || part === activePart || !isSelected) ? 3 : 1.5) / scale,
+            dash: proposed ? [1 / scale, 3 / scale] : layout.kind === 'area' || succession ? [6 / scale, 4 / scale] : undefined,
+            // Choosing another layout of the edited plan is not a click on its bed.
+            'data-graphical-object-key': choosesPart ? undefined : objectKey, 'data-crop-layout-plan': plan.id,
+            'data-crop-layout-part': multiPart ? part : undefined,
+            'data-testid': multiPart ? `crop-layout-region-${plan.id}-part-${part}` : `crop-layout-region-${plan.id}`,
+            'data-layout-kind': layout.kind,
+            'data-task-urgency': urgency ?? undefined, 'data-task-count': urgency ? task?.outstanding : undefined,
+            'data-selected': (highlighted && (!isSelected || part === activePart || !multiPart)) || undefined,
+          };
+          return <Group key={part}>
+            {corners ? <Line points={corners} closed {...regionProps} /> : <Rect {...region} {...regionProps} />}
+            {detail?.points && <CropLayoutPlantPoints planId={plan.id} points={detail.points}
+              region={region} fill={patternColor} />}
+            {detail?.segments?.map((row, index) => {
+              const start = projectPattern({ x: row.x1, y: row.y1, width: 0, height: 0 });
+              const end = projectPattern({ x: row.x2, y: row.y2, width: 0, height: 0 });
+              return <Line key={index} points={[start.x, start.y, end.x, end.y]} stroke={patternColor}
+                strokeWidth={2 / scale} lineCap="round" listening={false} data-testid={`crop-layout-row-${plan.id}`} />;
+            })}
+            {showTaskLabel && <Text x={region.x} y={region.y} width={region.width} height={region.height}
+              fontSize={12 / scale} padding={4 / scale} align="center" verticalAlign="middle" wrap="none" ellipsis
+              text={taskLabel} fill={taskColors?.glyph ?? theme.palette.text.primary} listening={false}
+              data-testid={`crop-layout-label-${plan.id}`} />}
+            {part === activePart && onDraft && (corners && angle !== undefined
+              ? <RowLayoutHandles key={multiPart ? `part-${part}` : undefined} rect={rect} angle={angle} scale={scale}
+                coarse={coarse} toCanvas={toCanvas}
+                toLocal={point => rotateRectBetweenSizes({ ...point, x: point.x - surface.x, y: point.y - surface.y },
+                  surface, size, inverse)}
+                corners={corners} onDraft={onDraft} onGesture={onGesture} />
+              : (
+              <CropLayoutHandles key={multiPart ? `part-${part}` : undefined} rect={rect} surface={surface} size={size}
+                rotation={rotation} coarse={coarse} onDraft={onDraft} onGesture={onGesture} />
+              ))}
+          </Group>;
         })}
-        {showTaskLabel && <Text x={region.x} y={region.y} width={region.width} height={region.height}
-          fontSize={12 / scale} padding={4 / scale} align="center" verticalAlign="middle" wrap="none" ellipsis
-          text={taskLabel} fill={taskColors?.glyph ?? theme.palette.text.primary} listening={false}
-          data-testid={`crop-layout-label-${plan.id}`} />}
-        {isSelected && onDraft && (corners && angle !== undefined
-          ? <RowLayoutHandles rect={rect} angle={angle} scale={scale} coarse={coarse} toCanvas={toCanvas}
-            toLocal={point => rotateRectBetweenSizes({ ...point, x: point.x - surface.x, y: point.y - surface.y },
-              surface, size, inverse)}
-            corners={corners} onDraft={onDraft} onGesture={onGesture} />
-          : (
-          <CropLayoutHandles rect={rect} surface={surface} size={size} rotation={rotation}
-            coarse={coarse} onDraft={onDraft} onGesture={onGesture} />
-          ))}
       </Group>
     );
   })}</>;

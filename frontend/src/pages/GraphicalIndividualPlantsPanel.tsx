@@ -44,6 +44,7 @@ import { newGraphicPlacementInput, readyForPlacement, validIndividualCanopy, typ
 import { graphicConflictMessage } from '../utils/graphicConflicts';
 import { placementParentKey, useGraphicAppendPreview } from './useGraphicAppendPreview';
 import type { usePlacementCrops } from './usePlacementCrops';
+import { toolNoticeMessage } from './toolNoticeMessage';
 
 const cultivationLabels = {
   direct_sowing: 'directSowing', pre_cultivation: 'preCultivation', purchased_transplant: 'purchasedTransplant',
@@ -413,14 +414,7 @@ export function GraphicalIndividualPlantsPanel({
           </Alert>
         )}
         {invalidMetric && <Alert severity="error">{tr('invalidMetric')}</Alert>}
-        {editor.toolNotice && <Alert severity="info">
-          {editor.toolNotice.clearance ? t(`fields:individualPlants.diagnostics.noFit.${editor.toolNotice.clearance.axis}`, {
-            extent: number(editor.toolNotice.clearance.extent, 3), required: number(editor.toolNotice.clearance.required, 3),
-          }) : t(`fields:individualPlants.generation.${editor.toolNotice.problem}`, {
-            max: number(editor.toolNotice.max, 0), cap: number(editor.toolNotice.cap, 0),
-            free: number(editor.toolNotice.free, 0),
-          })}
-        </Alert>}
+        {editor.toolNotice && <Alert severity="info">{toolNoticeMessage(t, editor.toolNotice)}</Alert>}
         {placing && preview && 'error' in preview && <Alert severity="warning">{tr(preview.error)}</Alert>}
         <GraphicalPlantingSpacingNotice comparisons={spacingDiagnostics} />
       </>}>

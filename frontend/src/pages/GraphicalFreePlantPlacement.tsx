@@ -11,13 +11,19 @@ import type { PlantingTool } from './individualPlantTools';
 type Press = KonvaEventObject<MouseEvent | TouchEvent>;
 const DRAG_DISTANCE = 8;
 
+/** Positive for the clockwise order of a canvas rectangle (y grows downwards). */
+const signedArea = (points: readonly Position[]) => points.reduce((sum, point, index) => {
+  const next = points[(index + 1) % points.length];
+  return sum + point.x * next.y - next.x * point.y;
+}, 0);
+
 /**
  * The canvas surface of the planting tools (#2117). Single places a plant per click or tap. Row and
  * Area take two points: a mouse drag draws from press to release; a click, tap or Enter without a
  * drag sets the first point and the next one finishes. One-finger touch drags keep panning.
  */
 export function GraphicalFreePlantPlacement({
-  viewport, size, surface, preview, point, tool = 'add', canStart = true, anchor = null, onPreview, onPlace, onAnchor, onSegment,
+  viewport, size, surface, preview, point, tool = 'add', canStart = true, anchor = null, holes, onPreview, onPlace, onAnchor, onSegment,
 }: {
   viewport: ViewportState;
   size: RectSize;
@@ -28,6 +34,11 @@ export function GraphicalFreePlantPlacement({
   canStart?: boolean;
   /** The first point of a row or area, in world coordinates. */
   anchor?: Position | null;
+  /**
+   * World outlines left to the shapes below until a row or area is started: the layouts of a new
+   * plan and their handles stay editable while the tool draws the next one (#2299).
+   */
+  holes?: readonly (readonly Position[])[];
   onPreview: (point: Position | null, bypass?: boolean) => void;
   onPlace: (point: Position, bypass?: boolean) => void;
   onAnchor?: (point: Position | null) => void;
@@ -95,7 +106,25 @@ export function GraphicalFreePlantPlacement({
     {point && <Circle {...point} radius={6 / viewport.scale} listening={false}
       fill={preview && 'error' in preview ? theme.palette.error.main : theme.palette.primary.main}
       stroke={theme.palette.background.paper} strokeWidth={2} strokeScaleEnabled={false} />}
-    <Rect {...target}
+    <Rect {...target} hitFunc={holes?.length ? (context, shape) => {
+      // Konva draws a hit region in the shape's own coordinates, which start at its corner.
+      context.beginPath();
+      context.rect(0, 0, target.width, target.height);
+      if (!press.current && !drawing.current && !anchor) {
+        for (const hole of holes) {
+          // Wound against the surface, so the non-zero rule leaves the hole out of the hit region.
+          const points = signedArea(hole) > 0 ? [...hole].reverse() : hole;
+          points.forEach((corner, index) => {
+            const x = corner.x - target.x;
+            const y = corner.y - target.y;
+            if (index) context.lineTo(x, y);
+            else context.moveTo(x, y);
+          });
+          context.closePath();
+        }
+      }
+      context.fillStrokeShape(shape);
+    } : undefined}
       fill="transparent" name="individual-placement-surface" data-testid="individual-free-placement-surface"
       onMouseDown={begin} onMouseMove={move} onMouseUp={release}
       onMouseLeave={() => {

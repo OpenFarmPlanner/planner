@@ -21,9 +21,11 @@ import { positiveMetres, rowSpacingDiagnostics } from './plantingSpacingDiagnost
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 import {
-  cropLayoutChanged, cropLayoutDirection, cropLayoutFromEdit, cropLayoutRect, cropLayoutRows, cropLayoutSpacing,
+  activeCropLayout, cropLayoutChanged, cropLayoutDirection, cropLayoutPartSummaries, cropLayoutRect, cropLayoutRows,
+  cropLayoutSpacing, isMultiPartCropLayout,
   type CropLayoutConfirmation, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
+import { GraphicalCropLayoutParts, type CropLayoutDrawing } from './GraphicalCropLayoutParts';
 
 const toInput = (value: number | null, locale: string) =>
   value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 9 });
@@ -100,9 +102,13 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   /** An input lost the focus: its typed value ends as one step. */
   onInputsBlur?: () => void;
+  /** The layouts of a plan drawn as several (#2299). */
+  parts?: { onSelect: (index: number) => void; onRemove: (index: number) => void };
+  /** The tool a new plan is drawn with, to draw its next layout. */
+  drawing?: CropLayoutDrawing;
 }>(function GraphicalCropLayoutToolbar({
   edit, projectId, targetName, plantsPerSqm, areaEstimate, rowSettingsOnly, saving, error, problem, onChange, onChangeDirection, onSave, onCancel, onEscape, history, onInputsBlur,
-  confirmation, onConfirm, onDismissConfirmation, recovery,
+  confirmation, onConfirm, onDismissConfirmation, recovery, parts, drawing,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
@@ -119,7 +125,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const optionalRows = edit.plan.bed != null && Boolean(edit.plan.layout) && !edit.plan.layout?.procedural && !isSingleRow;
   const complete = values.rowsDisabled ? cropLayoutRect(values) !== null : Object.values(values).every(value => value !== null);
   const placing = edit.placingExisting || Boolean(edit.creation);
-  const layout = cropLayoutFromEdit(edit);
+  // Fields edit the selected layout; the count and area cover all layouts of the plan (#2299).
+  const layout = activeCropLayout(edit);
+  const multiPart = isMultiPartCropLayout(edit);
+  const summaries = multiPart ? cropLayoutPartSummaries(edit) : null;
   const rowsEnabled = !values.rowsDisabled && (edit.plan.layout?.kind === 'rows' || values.direction !== undefined);
   const [dimensionsOpen, setDimensionsOpen] = useState(false);
   const hasPlacementOptions = Boolean(edit.creation || edit.plan.layout?.procedural || isSingleRow);
@@ -128,8 +137,10 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const canSave = complete && !hasInvalidMetric && !problem && !saving && !recovery?.draft && (placing || cropLayoutChanged(edit));
   const inputsDisabled = saving;
   const rows = cropLayoutRows(edit);
-  const area = values.widthM !== null && values.lengthM !== null
-    ? roundHalfEven(values.widthM * values.lengthM * 100) / 100 : null;
+  const partAreas = summaries ? summaries.parts.map(part => part.widthM !== null && part.lengthM !== null
+    ? part.widthM * part.lengthM : null) : [values.widthM !== null && values.lengthM !== null ? values.widthM * values.lengthM : null];
+  const area = partAreas.every(value => value !== null)
+    ? roundHalfEven(partAreas.reduce<number>((sum, value) => sum + value!, 0) * 100) / 100 : null;
   const density = edit.creation?.plantsPerSqm ?? plantsPerSqm;
   const plantCount = layout?.kind === 'rows' ? rows?.plantCount ?? null
     : edit.plan.plant_count_method !== 'rows' && edit.plan.plants_count != null && area === Number(edit.plan.area_usage_sqm) ? edit.plan.plants_count
@@ -164,7 +175,11 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const resetPitch = isSingleRow && linkedSpacing ? recommendedPlantSpacing : recommendedRowSpacing;
   const canResetSpacing = recommendedPlantSpacing !== null && values.inRowSpacingM !== recommendedPlantSpacing
     || !isSingleRow && recommendedRowSpacing !== null && values.rowSpacingM !== recommendedRowSpacing;
-  const count = rows && rows.rowCount > 0 ? <span data-testid="crop-layout-rows">
+  const count = summaries ? summaries.rowCount !== null && summaries.plantCount !== null ? <span data-testid="crop-layout-rows">
+    {t('fields:graphical.cropLayout.parts.total', {
+      count: summaries.rowCount, rows: number(summaries.rowCount, 0), plants: number(summaries.plantCount, 0),
+    })}
+  </span> : undefined : rows && rows.rowCount > 0 ? <span data-testid="crop-layout-rows">
     {t('plantingPlans:placement.rowsPreview', {
       count: rows.rowCount, rows: number(rows.rowCount, 0), length: number(rows.rowLengthM), plants: number(rows.plantCount, 0),
     })}
@@ -271,6 +286,9 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           </Popover>
           </>}
         </>}
+        {parts && (drawing || summaries) && <GraphicalCropLayoutParts parts={summaries?.parts ?? []}
+          active={edit.activePart ?? 0} disabled={inputsDisabled} drawing={drawing}
+          onSelect={parts.onSelect} onRemove={parts.onRemove} />}
         {!rowSettingsOnly && (optionalRows ? <Disclosure label={t('plantingPlans:rows.positionDimensions')} expanded={dimensionsOpen}
           onExpandedChange={setDimensionsOpen} buttonProps={{ sx: { minHeight: 44 } }}>{metrics}</Disclosure> : metrics)}
         {!rowSettingsOnly && (edit.plan.planting_date || hasPlacementOptions) && <Stack component="section" spacing={0.75}

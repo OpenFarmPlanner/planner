@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/fixtures/plant_layouts.json';
 import { plantsInRows } from '../planting-plans/explicitRows';
-import { generateRows, layoutIntersectsRect, layoutRowPattern, layoutRowSegments, rowFootprint,
-  visibleLayoutPlantGrid, type RowDirection } from '../planting-plans/plantLayouts';
+import { generateRows, layoutIntersectsRect, layoutPartsOverlap, layoutRowPattern, layoutRowSegments, partsBoundingBox,
+  plantLayoutPieces, rowFootprint, translatePlantLayout, visibleLayoutPlantGrid, type RowDirection } from '../planting-plans/plantLayouts';
 
 describe('generated crop rows (shared fixture)', () => {
   it.each(cases.generateRows)('fits $width_m × $length_m m $direction like the backend', (item) => {
@@ -142,5 +142,36 @@ describe('planned plant centres', () => {
     expect(pattern.rows.count * pattern.plants.count).toBe(500_000_000);
     const { rows, plants } = visibleLayoutPlantGrid(pattern, { x: 1, y: 480, width: 0.7, height: 1.1 });
     expect(rows.count * plants.count).toBe(7700);
+  });
+});
+
+describe('layouts drawn as several pieces (#2299)', () => {
+  const row = { x_m: 0.2, y_m: 0, width_m: 0.25, length_m: 2, angle_deg: 0 };
+  const area = { x_m: 1.5, y_m: 0.5, width_m: 1, length_m: 1 };
+
+  it('stores the bounding box of rows and areas like the server, rounded outwards', () => {
+    expect(partsBoundingBox([row, area])).toEqual({ x_m: 0.2, y_m: 0, width_m: 2.3, length_m: 2 });
+    expect(partsBoundingBox([{ ...row, angle_deg: 90 }, area])).toMatchObject({ width_m: 2.3, length_m: 1.5 });
+  });
+
+  it('tells overlapping pieces from touching ones, rotated rows included', () => {
+    expect(layoutPartsOverlap([row, area])).toBe(false);
+    expect(layoutPartsOverlap([row, { ...area, x_m: 0.45 }])).toBe(false);
+    expect(layoutPartsOverlap([row, { ...area, x_m: 0.4 }])).toBe(true);
+    const diagonal = { x_m: 1, y_m: 1, width_m: 0.25, length_m: 2, angle_deg: 45 };
+    expect(layoutPartsOverlap([diagonal, { ...diagonal, x_m: 1.6 }])).toBe(false);
+    expect(layoutPartsOverlap([diagonal, { ...diagonal, x_m: 1.1 }])).toBe(true);
+  });
+
+  it('shows each piece with the shared settings and moves all of them together', () => {
+    const layout = { kind: 'rows' as const, procedural: true, plant_limit: 30, x_m: 0.2, y_m: 0, width_m: 2.3, length_m: 2,
+      plant_diameter_m: 0.1, parts: [row, area] };
+    expect(plantLayoutPieces(layout)).toEqual([
+      { kind: 'rows', procedural: true, plant_diameter_m: 0.1, ...row },
+      { kind: 'rows', procedural: true, plant_diameter_m: 0.1, ...area, angle_deg: undefined },
+    ].map(({ angle_deg, ...piece }) => angle_deg === undefined ? piece : { ...piece, angle_deg }));
+    expect(translatePlantLayout(layout, 0.7, 1).parts).toEqual([
+      { ...row, x_m: 0.7, y_m: 1 }, { ...area, x_m: 2, y_m: 1.5 }]);
+    expect(plantLayoutPieces({ x_m: 0, y_m: 0 })).toEqual([{ x_m: 0, y_m: 0 }]);
   });
 });

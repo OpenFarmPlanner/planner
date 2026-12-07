@@ -1,0 +1,25 @@
+id = "2299-draw-several-rows"
+category = "new"
+highlight = true
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Zeichne mehrere Reihen oder Bereiche für einen Anbauplan nacheinander. Jede bleibt einzeln änderbar, ein Speichern legt alle an."
+
+[text.en]
+summary = "Draw several rows or areas for one planting plan in a row. Each stays editable on its own, and one Save creates them all."
+
+[text.fr]
+summary = "Tracez plusieurs rangs ou zones à la suite pour un plan de culture. Chacun reste modifiable, un seul enregistrement les crée tous."
+
+[text.es]
+summary = "Dibuja varias filas o zonas seguidas para un plan de cultivo. Cada una sigue editable y un solo guardado las crea todas."
+
+[text.it]
+summary = "Disegna più file o aree di seguito per un piano colturale. Ognuna resta modificabile e un solo salvataggio le crea tutte."
+
+[text.pt]
+summary = "Desenhe várias linhas ou zonas seguidas para um plano de cultivo. Cada uma continua editável e uma só gravação cria todas."
+
+[text.nl]
+summary = "Teken meerdere rijen of vlakken na elkaar voor één teeltplan. Elk blijft apart bewerkbaar en één keer opslaan maakt ze allemaal aan."

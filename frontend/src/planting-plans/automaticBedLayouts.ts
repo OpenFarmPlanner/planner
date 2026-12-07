@@ -1,5 +1,5 @@
 import type { Bed, PlantingPlan, PlantLayout } from '../api/types';
-import { layoutRect, rowFootprint } from './plantLayouts';
+import { layoutRect, plantLayoutPieces, rowFootprint } from './plantLayouts';
 
 export type Arrangement = { layout: PlantLayout } | { reason: 'capacity' | 'unresolved' };
 type Plan = PlantingPlan & { id: number };
@@ -14,8 +14,10 @@ export function isBedAreaPlan(plan: PlantingPlan): boolean {
 function fixedBlocks(plan: Plan): Block[] {
   const period = plan.bed_layout_period;
   if (plan.layout) {
-    const rect = rowFootprint(layoutRect(plan.layout), Number(plan.layout.angle_deg ?? 0)).bounds;
-    return [{ start: rect.y, end: rect.y + rect.height, period }];
+    return plantLayoutPieces(plan.layout).map(piece => {
+      const rect = rowFootprint(layoutRect(piece), Number(piece.angle_deg ?? 0)).bounds;
+      return { start: rect.y, end: rect.y + rect.height, period };
+    });
   }
   // Stems occupy points. Their canopy and recommended spacing are not exclusive ground.
   return (plan.individual_positions ?? []).map(stem => ({

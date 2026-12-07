@@ -1152,6 +1152,147 @@ def test_new_procedural_layout_undo_and_redo_preserve_plan_identity():
     assert Task.objects.filter(planting_plan_id=plan_id).count() == original_tasks
 
 
+def _multi_part_fixture(slug: str):
+    """A measured 3 × 5 m bed and a layout of two single rows and one area (#2299)."""
+    client, project, crop, bed = _inheritance_fixture(slug)
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180)
+    )
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '3', '5')
+    parts = [
+        {'kind': 'rows', 'angle_deg': 0, 'x_m': .2, 'y_m': 0, 'width_m': .25, 'length_m': 2},
+        {'kind': 'rows', 'angle_deg': 0, 'x_m': .8, 'y_m': 0, 'width_m': .25, 'length_m': 1},
+        {'kind': 'rows', 'direction': 'along_length', 'x_m': 1.5, 'y_m': 0, 'width_m': 1,
+         'length_m': 1},
+    ]
+    layout = {'kind': 'rows', 'procedural': True, 'x_m': .2, 'y_m': 0, 'width_m': 2.3,
+              'length_m': 2, 'parts': parts}
+    payload = {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
+        'cultivation_type': 'direct_sowing', 'in_row_spacing_m': .25, 'row_spacing_m': .25,
+    }
+    return client, bed, payload, layout
+
+
+@pytest.mark.django_db
+def test_multi_part_layout_is_one_plan_with_exact_totals_and_one_creation_step():
+    client, bed, payload, layout = _multi_part_fixture('multi-part-create')
+    root = '/openfarmplanner/api/planting-plans/'
+    created = client.post(root, {**payload, 'layout': layout}, format='json')
+    assert created.status_code == 201, created.content
+    data = created.json()
+    # 8 + 4 plants in the two rows and 4 × 4 in the area: rows at the longest row's
+    # length, capped at the parts' exact plants.
+    assert data['row_count'] == 6 and float(data['row_length_m']) == 2
+    assert data['plants_count'] == 28 and data['planned_row_metres'] == 7
+    assert float(data['area_usage_sqm']) == 1.75
+    assert data['layout']['plant_limit'] == 28
+    assert [float(part['x_m']) for part in data['layout']['parts']] == [.2, .8, 1.5]
+    assert PlantingPlan.objects.filter(bed=bed).count() == 1
+    plan_id = data['id']
+    undo = client.post(f"/openfarmplanner/api/history/batch/{data['undo_batch_id']}/revert/")
+    assert undo.status_code == 200, undo.content
+    assert not PlantingPlan.objects.filter(pk=plan_id).exists()
+    redo = client.post(f"/openfarmplanner/api/history/batch/{undo.json()['batch_id']}/revert/")
+    assert redo.status_code == 200, redo.content
+    restored = client.get(f'{root}{plan_id}/').json()
+    assert restored['layout'] == data['layout'] and restored['plants_count'] == 28
+
+
+@pytest.mark.django_db
+def test_multi_part_layout_rejects_overlapping_parts_outside_parts_and_a_resized_box():
+    client, _, payload, layout = _multi_part_fixture('multi-part-invalid')
+    root = '/openfarmplanner/api/planting-plans/'
+    parts = layout['parts']
+    overlapping = {**layout, 'parts': [parts[0], {**parts[1], 'x_m': .3}]}
+    response = client.post(root, {**payload, 'layout': overlapping}, format='json')
+    assert response.status_code == 400 and response.json()['code'] == 'layout_parts_overlap'
+    outside = {**layout, 'width_m': 2.9, 'parts': [*parts[:2], {**parts[2], 'x_m': 2.1}]}
+    response = client.post(root, {**payload, 'layout': outside}, format='json')
+    assert response.status_code == 400 and response.json()['code'] == 'layout_outside_bed'
+    resized = {**layout, 'width_m': 3}
+    response = client.post(root, {**payload, 'layout': resized}, format='json')
+    assert response.status_code == 400 and response.json()['code'] == 'layout_parts_resized'
+    single = {**layout, 'parts': parts[:1]}
+    assert client.post(root, {**payload, 'layout': single}, format='json').status_code == 400
+
+
+@pytest.mark.django_db
+def test_other_plans_may_use_the_space_between_parts_but_not_a_part():
+    client, _, payload, layout = _multi_part_fixture('multi-part-occupancy')
+    root = '/openfarmplanner/api/planting-plans/'
+    assert client.post(root, {**payload, 'layout': layout}, format='json').status_code == 201
+    between = {'kind': 'rows', 'procedural': True, 'x_m': 1.1, 'y_m': 0, 'width_m': .35,
+               'length_m': 1}
+    assert client.post(root, {**payload, 'layout': between}, format='json').status_code == 201
+    across = {**between, 'x_m': 1.5, 'y_m': .5}
+    response = client.post(root, {**payload, 'layout': across}, format='json')
+    assert response.status_code == 400
+    assert response.json()['code'] == 'layout_overlapping_footprint'
+
+
+@pytest.mark.django_db
+def test_checked_placement_edits_one_part_and_moves_the_whole_layout_by_its_box():
+    client, _, payload, layout = _multi_part_fixture('multi-part-placement')
+    root = '/openfarmplanner/api/planting-plans/'
+    created = client.post(root, {**payload, 'layout': layout}, format='json').json()
+    url = f"{root}{created['id']}/layout-placement/"
+    parts = created['layout']['parts']
+    shorter = {**created['layout'], 'parts': [parts[0], {**parts[1], 'length_m': .5}, parts[2]]}
+    preview = client.post(url, {'layout': shorter, 'expected_updated_at': created['updated_at']},
+                          format='json')
+    assert preview.status_code == 200, preview.content
+    assert preview.json()['after']['plants'] == 26 and preview.json()['before']['plants'] == 28
+    saved = client.post(url, {
+        'layout': shorter, 'expected_updated_at': created['updated_at'],
+        'confirmed_allocation': preview.json()['after'],
+    }, format='json')
+    assert saved.status_code == 200, saved.content
+    edited = saved.json()
+    assert edited['plants_count'] == 26 and float(edited['layout']['parts'][1]['length_m']) == .5
+    assert float(edited['area_usage_sqm']) == 1.62  # 1.625, rounded half to even
+    moved = {**edited['layout'], 'x_m': .4, 'y_m': 1}
+    preview = client.post(url, {'layout': moved, 'expected_updated_at': edited['updated_at']},
+                          format='json')
+    assert preview.status_code == 200, preview.content
+    saved = client.post(url, {
+        'layout': moved, 'expected_updated_at': edited['updated_at'],
+        'confirmed_allocation': preview.json()['after'],
+    }, format='json')
+    assert saved.status_code == 200, saved.content
+    assert [
+        (float(part['x_m']), float(part['y_m'])) for part in saved.json()['layout']['parts']
+    ] == [
+        (.4, 1), (1, 1), (1.7, 1),
+    ]
+    undo = client.post(
+        f"/openfarmplanner/api/history/batch/{saved.json()['undo_batch_id']}/revert/"
+    )
+    assert undo.status_code == 200, undo.content
+    assert client.get(f"{root}{created['id']}/").json()['layout'] == edited['layout']
+
+
+@pytest.mark.django_db
+def test_multi_part_layout_converts_every_part_to_individual_plants():
+    client, _, payload, layout = _multi_part_fixture('multi-part-conversion')
+    root = '/openfarmplanner/api/planting-plans/'
+    created = client.post(root, {**payload, 'layout': layout}, format='json').json()
+    url = f"{root}{created['id']}/layout-conversion/"
+    preview = client.post(url, {'expected_updated_at': created['updated_at']}, format='json')
+    assert preview.status_code == 200, preview.content
+    assert preview.json()['plants'] == 28
+    receipt = client.post(url, {
+        'expected_updated_at': created['updated_at'],
+        'confirmation_token': preview.json()['confirmation_token'],
+    }, format='json')
+    assert receipt.status_code == 200, receipt.content
+    stems = receipt.json()['plan']['individual_positions']
+    assert len(stems) == 28
+    assert {stem["x_m"] for stem in stems} >= {.33, .93}
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize('change', [{'angle_deg': -45}, {'width_m': 2, 'length_m': .25}])
 def test_reoriented_row_rechecks_overlap_even_with_the_same_bounding_box(change):
