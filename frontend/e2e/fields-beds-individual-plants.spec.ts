@@ -1203,6 +1203,9 @@ test('moves the exact saved stem in Edit graphic and in Edit positions', async (
   const undone = await undo;
   expect(undone.status(), await undone.text()).toBe(200);
   await expect.poll(() => shape(page, stemId)).toMatchObject({ x_m: tree.x_m, y_m: tree.y_m });
+  // Graphic refreshes the location after the step; object input made meanwhile is lost (#2322).
+  // Redo is enabled again once that refresh is done.
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   placementWrites = 0;
   await toggleGraphicEdit(page);
 
