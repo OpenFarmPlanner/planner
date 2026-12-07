@@ -195,6 +195,8 @@ interface OverlayProps {
   showLocationLabel: boolean;
   /** The sidebar or bottom-sheet node that shows the selected object's details (#1993). */
   inspectorTarget: HTMLElement | null;
+  /** Closes the inspector and the whole selection it shows (#2336); defaults to closing the clicked object. */
+  onDismiss?: () => void;
 }
 
 const isGraphicalMenu = (target: EventTarget | null) => target instanceof Element
@@ -227,7 +229,7 @@ export function GraphicalObjectOverlays({
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
   canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutMenu, onEditCropLayout, onConvertCropLayout, onOpenCropLayoutPlan, plantingLabels,
-  selectedEditPlant, inspectorTarget, bedCapacityWarnings,
+  selectedEditPlant, inspectorTarget, bedCapacityWarnings, onDismiss,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
   const titleId = useId();
@@ -253,6 +255,7 @@ export function GraphicalObjectOverlays({
   const tabKeys = useMemo(() => new Map([...plantsByPlan].map(([id, plants]) => [id,
     (plants.find(plant => plant.key === keyboardPlants[id]) ?? plants[0]).key])), [plantsByPlan, keyboardPlants]);
   const { close } = interaction;
+  const dismiss = onDismiss ?? close;
   // The menu's focus trap can hold the focus until its exit transition ends, so the target is
   // focused again then, unless an action has moved the focus on (e.g. into a dialog).
   const menuReturnFocus = useRef<HTMLElement | null>(null);
@@ -278,13 +281,13 @@ export function GraphicalObjectOverlays({
       // Zooming, fitting and disclosing the navigation tools are camera moves, not a click away (#2300).
       if (event.target.closest('[data-graphical-crop-time], [role="menu"], [role="dialog"], [data-graphical-sidebar], [data-graphical-camera]')) return;
       keyboardPreview.current = null;
-      if (!event.target.closest('.konvajs-content, [data-graphical-object-target]')) close();
+      if (!event.target.closest('.konvajs-content, [data-graphical-object-target]')) dismiss();
     };
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== 'Escape') return;
       if (event.target instanceof Element && event.target.closest('[role="menu"], [role="dialog"]')) return;
       event.preventDefault();
-      close();
+      dismiss();
       keyboardPreview.current?.focus({ preventScroll: true });
       keyboardPreview.current = null;
     };
@@ -294,7 +297,7 @@ export function GraphicalObjectOverlays({
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [selection, close]);
+  }, [selection, dismiss]);
 
   const openMenuFromTarget = (trigger: HTMLButtonElement, key: string, cropLayoutId?: number) => {
     const anchor = trigger.getBoundingClientRect();
@@ -560,7 +563,7 @@ export function GraphicalObjectOverlays({
                   </AppTooltip>
                 )}
                 <IconButton size="small" aria-label={t('common:actions.close')} onClick={() => {
-                  close();
+                  dismiss();
                   (keyboardPreview.current ?? targets.current.get(selection.key))?.focus({ preventScroll: true });
                   keyboardPreview.current = null;
                 }} sx={{ width: 36, height: 36 }}><CloseIcon fontSize="small" /></IconButton>

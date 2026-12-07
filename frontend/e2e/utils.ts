@@ -61,6 +61,25 @@ export async function canvasInteractionPoint(page: Page, testId: string) {
   return point;
 }
 
+/** A point of the drawing where nothing is drawn. */
+export async function emptyCanvasPoint(page: Page) {
+  const point = await page.evaluate(() => {
+    const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+      .find(item => item.container().isConnected)!;
+    const box = stage.container().getBoundingClientRect();
+    for (let y = 0.2; y < 0.85; y += 0.05) {
+      for (let x = 0.1; x < 0.9; x += 0.05) {
+        const local = { x: box.width * x, y: box.height * y };
+        const element = document.elementFromPoint(box.x + local.x, box.y + local.y);
+        if (!stage.getIntersection(local) && element?.tagName === 'CANVAS') return { x: box.x + local.x, y: box.y + local.y };
+      }
+    }
+    return null;
+  });
+  expect(point, 'an empty spot of the drawing').not.toBeNull();
+  return point!;
+}
+
 // Must default to the same BACKEND_PORT used to configure the backend webServer in
 // playwright.config.ts, or fixture setup silently hits whatever else happens to be
 // running on port 8000 (e.g. a developer's own long-running dev backend) instead of

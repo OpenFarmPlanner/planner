@@ -116,6 +116,7 @@ import {
   GraphicalObjectHint, GraphicalObjectOverlays, GraphicalOptionalPlanningHint, type GraphicalAreaObject, type GraphicalObject,
 } from "./GraphicalObjectOverlays";
 import { GRAPHICAL_DRAG_DISTANCE, graphicalObjectAt, graphicalObjectKey, graphicalOverlayTarget, isAdditiveClick, useGraphicalObjectInteraction } from "./useGraphicalObjectInteraction";
+import { moveSelectionObjects, resolveGraphicalSelectionInspector } from './graphicalSelectionInspector';
 import { useContextMenuHint, useFirstUseHint } from "../components/data-grid/useContextMenuHint";
 import { useAfterCommit } from '../hooks/useAfterCommit';
 import { useTouchOnly } from '../hooks/useTouchOnly';
@@ -655,13 +656,52 @@ export default function GraphicalFields({
       return true;
     });
   const cancelObjectPress = objects.cancelPress;
-  const selectedBedId = objects.selection?.startsWith('bed:') ? Number(objects.selection.slice(4)) : null;
-  const selectedFieldId = objects.selection?.startsWith('field:') ? Number(objects.selection.slice(6)) : null;
-  const selectedPlantKey = objects.selection?.startsWith('plant:') ? objects.selection : null;
+  // One rule for the inspector (#2336): exactly one selected object shows what a click on it shows,
+  // whether it was clicked, boxed, added with a modifier, by keyboard or by touch, and two or more
+  // show the group summary. It is derived from the selections themselves, never stored.
+  const selectionInspector = resolveGraphicalSelectionInspector([
+    ...moveSelectionObjects(activeMoveSelection),
+    ...currentPlantSelection.keys.map(key => ({ key })),
+    ...currentAreaSelection.keys.map(key => ({ key })),
+  ], objects.selection ? { key: objects.selection, cropLayoutIds: objects.selectedCropLayoutIds } : null);
+  const groupSelected = selectionInspector.kind === 'group';
+  const inspectedObject = selectionInspector.kind === 'single' && objectInteractionEnabled ? selectionInspector.object : null;
+  const inspectedKey = inspectedObject?.key ?? null;
+  const inspectedCropLayoutIds = inspectedObject?.cropLayoutIds;
+  // In Edit areas one held bed or parcel opens its measurements and actions, as a click does.
+  const heldAreaKey = canEditPhysicalAreas && selectionInspector.kind === 'single'
+    && !selectionInspector.object.cropLayoutIds?.length && !selectionInspector.object.key.startsWith('plant:')
+    ? selectionInspector.object.key : null;
+  const dimensionTargetKey = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
+  /** Shows exactly one object in the inspector, replacing any held selection. */
+  const selectObject = useEventCallback((key: string, cropLayoutIds?: readonly number[]) => {
+    if (!movePending.current && !layoutMoveGesture.current) {
+      selectionModel.clear();
+      setMoveError(null);
+    }
+    clearPlantSelection();
+    clearAreaSelection();
+    objects.select(key, cropLayoutIds);
+  });
+  /** Closing the single inspector ends the whole selection behind it, however it was made. */
+  const dismissInspection = useEventCallback(() => {
+    if (cancelLayoutMoveGesture()) return;
+    objects.close();
+    if (!movePending.current) {
+      selectionModel.clear();
+      setMoveError(null);
+    }
+    clearPlantSelection();
+    clearAreaSelection();
+  });
+  const inspection = { ...objects, selection: inspectedKey, selectedCropLayoutIds: inspectedCropLayoutIds, select: selectObject };
+  const selectedBedId = inspectedKey?.startsWith('bed:') ? Number(inspectedKey.slice(4)) : null;
+  const selectedFieldId = inspectedKey?.startsWith('field:') ? Number(inspectedKey.slice(6)) : null;
+  const selectedPlantKey = inspectedKey?.startsWith('plant:') ? inspectedKey : null;
   const showTasks = includesTasks(displayMode);
   const loadLocationPlans = showCrops || showTasks;
   const selectedPlans = useAreaPlantingPlans('bed', loadLocationPlans ? null : selectedBedId, activeSeasonId);
-  const bedTasks = useBedTasks('location', showTasks || selectedPlantKey || objects.selectedCropLayoutIds?.length
+  const bedTasks = useBedTasks('location', showTasks || selectedPlantKey || inspectedCropLayoutIds?.length
     || (showCrops && selectedBedId !== null) ? activeLocationId : null,
     activeSeasonId, { sharedPlans: locationPlans });
   // Keep out-of-period task markers mounted while the same scope refreshes.
@@ -735,9 +775,9 @@ export default function GraphicalFields({
     }
     return result;
   }, [beds, cropLayoutsByParent]);
-  const selectedCropLayoutId = objects.selectedCropLayoutIds?.length === 1 ? objects.selectedCropLayoutIds[0] : undefined;
-  const selectedCropLayout = objects.selection && selectedCropLayoutId !== undefined
-    ? cropLayoutsByParent.get(objects.selection)?.find(entry => entry.plan.id === selectedCropLayoutId) : undefined;
+  const selectedCropLayoutId = inspectedCropLayoutIds?.length === 1 ? inspectedCropLayoutIds[0] : undefined;
+  const selectedCropLayout = inspectedKey && selectedCropLayoutId !== undefined
+    ? cropLayoutsByParent.get(inspectedKey)?.find(entry => entry.plan.id === selectedCropLayoutId) : undefined;
   const canEditPlacedCropLayout = (entry: CropLayoutEntry) => canEditIndividualPlants
     && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !editingAreas && !cropLayout.saving
     && (!cropLayout.edit || cropLayout.edit.plan.id === entry.plan.id);
@@ -753,8 +793,8 @@ export default function GraphicalFields({
       ? [plan.id] : [])) : undefined;
   const cropPreview = cropReference && selectedBedId !== null ? {
     reference: cropReference,
-    entries: (cropsByBed.get(selectedBedId) ?? []).filter(entry => !objects.selectedCropLayoutIds?.length
-      || objects.selectedCropLayoutIds.includes(entry.plan.id)),
+    entries: (cropsByBed.get(selectedBedId) ?? []).filter(entry => !inspectedCropLayoutIds?.length
+      || inspectedCropLayoutIds.includes(entry.plan.id)),
     loading: planRequest.loading,
     failed: planRequest.failed,
     refresh: planRequest.refresh,
@@ -763,9 +803,9 @@ export default function GraphicalFields({
     onPlacePlan: (id: number) => openExistingCropLayout(id),
     positionedPlans: new Set(cropLayoutsByBed.get(selectedBedId)?.map(({ plan }) => plan.id)),
     outsidePeriodLayouts: cropLayoutsByBed.get(selectedBedId)?.filter(entry => entry.taskOnly
-      && (!objects.selectedCropLayoutIds?.length || objects.selectedCropLayoutIds.includes(entry.plan.id)))
+      && (!inspectedCropLayoutIds?.length || inspectedCropLayoutIds.includes(entry.plan.id)))
       .map(({ plan }) => cultivationPlan(plan)),
-    onSelectLayout: (id: number) => objects.select(graphicalObjectKey('bed', selectedBedId), [id]),
+    onSelectLayout: (id: number) => selectObject(graphicalObjectKey('bed', selectedBedId), [id]),
     labels: selectedBedPlantings,
     capacity: bedCapacityNotices.get(selectedBedId),
   } : undefined;
@@ -1921,6 +1961,10 @@ export default function GraphicalFields({
       selectionModel.clear();
       setMoveError(null);
     }
+    // A click on empty space closes one shown plant like a clicked one; a group or touch selection stays (#2336).
+    if (selectionInspector.kind === 'single' && currentPlantSelection.keys.length && event.target === event.target.getStage()
+      && 'button' in event.evt && !isAdditiveClick(event.evt)) clearPlantSelection();
+    if ('button' in event.evt && isAdditiveClick(event.evt) && graphicalObjectAt(event)?.startsWith('plant:')) keepClickedLayout();
     objects.releaseStage(event, selectGraphicEditTarget);
     if (isLocationEditMode(locationId) && event.target === event.target.getStage() && leaveDimensions()) {
       setDimensionEdit(null);
@@ -1955,6 +1999,11 @@ export default function GraphicalFields({
     clearAreaSelection();
     return true;
   });
+  /** Adding a plant keeps a clicked crop layout beside it, as adding a layout keeps a clicked plant (#2336). */
+  const keepClickedLayout = () => {
+    if (browseIndividualPlants && !layoutMoveSelection && !currentAreaSelection.keys.length && objects.selection
+      && selectedCropLayout) selectLayoutMove(objects.selection, selectedCropLayout.plan.id, false);
+  };
   const layoutSelectionForParent = (parent: PlacementParent): MoveSelection<'layout'> | null => {
     if (!layoutMoveSelection) return null;
     const group = selectionGroups(layoutMoveSelection).find(entry => entry.parentId === parent.id && (entry.parentType ?? 'bed') === parent.kind);
@@ -2129,7 +2178,9 @@ export default function GraphicalFields({
         if (cancelAreaGesture()) {
           event.preventDefault();
           stopKonvaDragging();
-        } else if (moveSelection.selection && !movePending.current) {
+        } else if (moveSelection.selection && !movePending.current
+          // The measurements of one selected area handle Escape as after a click (#2336).
+          && !(heldAreaKey && heldAreaKey === dimensionTargetKey)) {
           moveSelection.clear();
           setMoveError(null);
           event.preventDefault();
@@ -2499,6 +2550,11 @@ export default function GraphicalFields({
     if (dimensionWrite.current) return;
     if (dimensionEdit) focusAreaTarget(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id));
     setDimensionEdit(null);
+    // Closing the measurements of the one selected area ends that selection too (#2336).
+    if (heldAreaKey && heldAreaKey === dimensionTargetKey && !movePending.current) {
+      moveSelection.clear();
+      clearAreaSelection();
+    }
   };
   /** Escape first drops unsaved measurements, then clears the selection. */
   const escapeDimensionEdit = () => {
@@ -3219,6 +3275,20 @@ export default function GraphicalFields({
     ? selectionGroups(physicalSelection).flatMap(group => group.items.map(item => graphicalObjectKey(group.kind, item.id)))
     : selectedAreaKeys.size ? [...selectedAreaKeys]
       : dimensionEdit ? [graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id)] : [];
+  // One held bed or parcel opens its measurements and actions, as a click on it does (#2336). Unsaved
+  // measurements, drafts and running moves keep the sidebar until they are resolved; nothing is written here.
+  const heldAreaWaits = Boolean(moveSelection.moved || moveSaving || areaDraft || drawing || areaPositionDraft
+    || areaRemoval || dimensionUnresolved);
+  const openHeldArea = useEventCallback(() => {
+    const area = heldAreaKey ? areaObjects.get(heldAreaKey) : undefined;
+    if (!area || heldAreaKey === dimensionTargetKey || heldAreaWaits || movePending.current || moveKeys.current
+      || moveDrag.current) return;
+    startDimensionEdit(area.type, area.id);
+  });
+  const heldAreaShown = Boolean(heldAreaKey && areaObjects.has(heldAreaKey));
+  useLayoutEffect(() => {
+    if (heldAreaShown && heldAreaKey !== dimensionTargetKey && !heldAreaWaits) queueMicrotask(openHeldArea);
+  }, [heldAreaShown, heldAreaKey, dimensionTargetKey, heldAreaWaits, openHeldArea]);
   /** The current scene and shown positions, read again for each check of the removal (#2128). */
   const removalGraphicLayout = useEventCallback((kind: AreaRemovalReceipt['kind'], ids: readonly number[]) => {
     if (kind === 'location' || activeLocationId === null || !activeLayout || !activeScene) return undefined;
@@ -3301,7 +3371,7 @@ export default function GraphicalFields({
     }
     // A focused stem or an active stem/crop editor cannot fall through to the area underneath.
     if (key ? !areaObjects.has(key) : graphicEditPlantKey || selectedCropLayout) return;
-    const hasGroup = physicalSelection?.group || selectedAreaKeys.size > 0;
+    const hasGroup = groupSelected && Boolean(physicalSelection || selectedAreaKeys.size);
     const requested = key && !hasGroup ? [key] : selectedPhysicalAreaKeys;
     if (requestAreaRemoval(requested)) {
       event.preventDefault();
@@ -3471,7 +3541,7 @@ export default function GraphicalFields({
     if (key && objectModel.has(key)) {
       if (!areaInteractionEnabled) return;
       if (parent) focusIndividualParent(parent);
-      objects.select(key);
+      selectObject(key);
       individualPlants.update({ open: false });
       return;
     }
@@ -3538,7 +3608,7 @@ export default function GraphicalFields({
     const metrics = areaObjects.get(key)?.metrics;
     const size = metrics && parcelMeters(metrics);
     if (!size || !canPlaceCropLayout(plan, activeSeasonId)) return false;
-    objects.select(key);
+    selectObject(key);
     focusIndividualParent(parent);
     cropLayout.start(plan, { widthM: size.width, lengthM: size.height }, activeLocationId, true, true, undefined,
       parent.kind === 'bed' ? undefined : layoutScene);
@@ -4063,11 +4133,19 @@ export default function GraphicalFields({
       return entry && target ? [{ target, item: entry.item }] : [];
     });
     if (!keys.length && !layouts.length) return false;
+    // An added box keeps the clicked layout or plant, like Shift+click (#2336).
+    const clickedLayout = additive && !layoutMoveSelection && objects.selection && selectedCropLayout
+      ? layoutMoveEntry(objects.selection, selectedCropLayout.plan.id) : null;
+    const clickedParent = clickedLayout && objects.selection ? layoutMoveTarget(objects.selection) : null;
+    if (clickedLayout && clickedParent && !layouts.some(({ item }) => item.id === clickedLayout.item.id)) {
+      layouts.unshift({ target: clickedParent, item: clickedLayout.item });
+    }
+    const clickedPlant = additive && objects.selection?.startsWith('plant:') ? [objects.selection] : [];
     if (layouts.length) selectionModel.selectGroups(groupMoveTargets(layouts), additive);
     else if (!additive) selectionModel.clear();
     setPlantSelection(value => {
       const base = additive && value.scope === selectionScope ? value.keys : [];
-      const next = new Set([...base, ...keys]);
+      const next = new Set([...base, ...clickedPlant, ...keys]);
       return { scope: selectionScope, keys: [...next], mode: next.size > 0 };
     });
     objects.close();
@@ -4144,10 +4222,16 @@ export default function GraphicalFields({
       }
       return true;
     }
+    if (!leaveDimensions()) return true;
+    // An added box keeps the area whose measurements are open, like Shift+click (#2336).
+    const previous = box.additive && !physicalSelection && dimensionEdit && dimensionEdit.kind !== 'location'
+      ? moveTargets.get(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id)) : undefined;
+    const kept = previous && !described.some(({ target, item }) => target.kind === previous.target.kind
+      && item.id === previous.item.id) ? [previous] : [];
     clearPlantSelection();
     setGraphicEditPlant(null);
     setDimensionEdit(null);
-    moveSelection.selectGroups(groupMoveTargets(described), box.additive);
+    moveSelection.selectGroups(groupMoveTargets([...kept, ...described]), box.additive);
     return true;
   });
   const toggleSelectionBoxTool = (locationId: number) => {
@@ -4245,10 +4329,7 @@ export default function GraphicalFields({
     const grouped = selectedPlants.some(member => member.key === press.plant.key);
     endPanSession(activeLocationId);
     if (!grouped && editGraphicStems) selectGraphicEditTarget(press.plant.key, false, false);
-    else if (!grouped && selectedPlantKey !== press.plant.key) {
-      clearPlantSelection();
-      objects.select(press.plant.key);
-    }
+    else if (!grouped && selectedPlantKey !== press.plant.key) selectObject(press.plant.key);
     individualPlants.showMoveError(null);
     return true;
   });
@@ -4593,7 +4674,7 @@ export default function GraphicalFields({
       ? graphicalObjectKey(activeMoveSelection.kind, activeMoveSelection.items[0].id) : null;
     if (dimensionEdit) return graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id);
     const keys = currentAreaSelection.keys;
-    return keys.length ? (keys.length === 1 ? keys[0] : null) : objects.selection;
+    return keys.length ? (keys.length === 1 ? keys[0] : null) : inspectedKey;
   })();
   const zoomSelectedArea = zoomSelectionKey ? areaObjects.get(zoomSelectionKey) : undefined;
   const zoomRect = zoomSelectedArea?.type === 'location' ? null : zoomSelectedArea?.rect;
@@ -5059,7 +5140,7 @@ export default function GraphicalFields({
             if (object.type === 'plant') onOpenIndividualPlan?.(object.id);
             else onOpenDetails?.(object.type, object.id);
           };
-          const overlay = graphicalOverlayTarget(objects);
+          const overlay = graphicalOverlayTarget(inspection);
           const overlayKey = overlay.key;
           const selectionTargets: GraphicalSelectionTarget[] = [];
           const placementHoles: Point[][] = [];
@@ -5254,7 +5335,7 @@ export default function GraphicalFields({
               name: t('fields:graphical.cropLayout.choosePlan'),
               actions: cropMenuEntries.map<HierarchyRowAction>(({ plan }) => ({
                 id: `crop-plan-${plan.id}`, label: planChoice(plan), group: 'details',
-                onClick: () => objects.select(cropMenuKey, [plan.id]),
+                onClick: () => selectObject(cropMenuKey, [plan.id]),
               })),
             };
             const [entry] = cropMenuEntries;
@@ -5516,8 +5597,7 @@ export default function GraphicalFields({
               : 'fields:graphical.moveSelection.title', { count: [...selectionCounts.values()][0] ?? 0 });
 
           const moveToolbar = activeMoveSelection?.locationId === locationId && !dimensionEdit && !cropDraftActive
-                    && (!layoutMoveSelection || layoutMoveSelection.group)
-                    && (activeMoveSelection.group || !selectionModel.moved) && (
+                    && groupSelected && (
                     <GraphicalContextToolbar ref={editorToolbarRef} testId="graphical-move-selection"
                       label={t(layoutMoveSelection ? 'fields:graphical.moveSelection.layouts.label'
                         : activeMoveSelection.kind === 'field'
@@ -5629,21 +5709,23 @@ export default function GraphicalFields({
                       }}
                       onSave={() => { void saveAreaDraft(); }} onCancel={cancelAreaDraft} inline={wideSidebar} />
                   );
-          const showSelectionBars = selectedDraftStems.length > 0
-            || (!layoutMoveSelection && (browseIndividualPlants || editGraphicStems)
-              && (currentPlantSelection.mode || selectedPlantKeys.size > 0))
-            || (selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0));
+          // The summary bars stand for two or more objects; one shows its own details instead (#2336).
+          // While a touch selection is on, the bar with its hint stays until the first object is tapped.
+          const showPlantSelectionBar = !layoutMoveSelection && (browseIndividualPlants || editGraphicStems)
+            && (selectedPlantKeys.size > 0 ? groupSelected : currentPlantSelection.mode);
+          const showAreaSelectionBar = selectAreas
+            && (selectedAreaKeys.size > 0 ? groupSelected : currentAreaSelection.mode);
+          const showSelectionBars = selectedDraftStems.length > 0 || showPlantSelectionBar || showAreaSelectionBar;
           const selectionBars = <>
                   {selectedDraftStems.length > 0 && <GraphicalSelectionBar inline={wideSidebar} texts="individualPlants.selection"
                     testId="individual-plant-selection" count={selectedDraftStems.length}
                     onClear={() => { setDraftStemSelection(null); individualPlants.select(activeDraft?.planId ?? null, activeDraft?.parent ?? null); }} />}
-                  {!layoutMoveSelection && (browseIndividualPlants || editGraphicStems)
-                    && (currentPlantSelection.mode || selectedPlantKeys.size > 0) && (
+                  {showPlantSelectionBar && (
                     <GraphicalSelectionBar inline={wideSidebar} texts="individualPlants.selection" testId="individual-plant-selection"
                       count={selectedPlantKeys.size} onClear={clearPlantSelection}
                       onRemove={individualPlants.canEdit ? () => requestPlantRemoval() : undefined} />
                   )}
-                  {selectAreas && (currentAreaSelection.mode || selectedAreaKeys.size > 0) && (
+                  {showAreaSelectionBar && (
                     <GraphicalSelectionBar inline={wideSidebar} texts="graphical.areaSelection" testId="graphical-area-selection"
                       count={selectedAreaKeys.size} onClear={clearAreaSelection} onRemove={canStartPhysicalAreaAction
                         ? () => requestAreaRemoval([...selectedAreaKeys]) : undefined} />
@@ -5670,7 +5752,7 @@ export default function GraphicalFields({
                     } : undefined} />
           );
           const hasInspector = !locationIsEditable && areaInteractionEnabled && !cropLayout.edit
-            && Boolean(objects.selection && objectModel.has(objects.selection));
+            && Boolean(inspectedKey && objectModel.has(inspectedKey));
           const sidebarEditor = individualPanel || cropLayoutEditor || dimensionEditor || areaDraftPanel || moveToolbar || null;
           const sidebarHasContent = Boolean(sidebarEditor) || showSelectionBars || hasInspector;
           const parcelForNewBed = dimensionEdit?.kind === 'field' ? dimensionEdit.id
@@ -6093,7 +6175,7 @@ export default function GraphicalFields({
                     timeRange={cropTimeRange}
                     scaleIndicator={<GraphicalScaleIndicator scale={viewport.scale} compact={stageWidth < 600}
                       measured={hasMetricGeometry} approximate={hasApproximateGeometry} />}
-                    canvasHint={!cropDraftActive && !optionalPlanningHint.show && device && !objects.selection && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
+                    canvasHint={!cropDraftActive && !optionalPlanningHint.show && device && !inspectedKey && (device === 'touch' ? showTouchContextMenuHint : showContextMenuHint) && (
                         <GraphicalObjectHint device={device} onClose={device === 'touch' ? closeTouchContextMenuHint : closeContextMenuHint} />
                       )}
                     boundaryWarning={fieldsOutsideBoundary.size > 0 && (
@@ -6115,7 +6197,7 @@ export default function GraphicalFields({
                       sizeLabel={drawnSizeLabel} onCancel={cancelDrawing} />
                   )}
                   {!wideSidebar && areaDraftPanel}
-                  {areaInteractionEnabled && <GraphicalObjectOverlays interaction={objects} objects={objectModel}
+                  {areaInteractionEnabled && <GraphicalObjectOverlays interaction={inspection} onDismiss={dismissInspection} objects={objectModel}
                     viewport={viewport} stageWidth={stageWidth} stageHeight={drawingHeight}
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     editingAreas={editingAreas} hidePreview={Boolean(cropLayout.edit)} selectedEditPlant={graphicEditPlantKey}
@@ -6193,7 +6275,10 @@ export default function GraphicalFields({
                       },
                     } : browseIndividualPlants || editGraphicStems ? {
                       active: currentPlantSelection.mode, selected: selectedPlantKeys,
-                      toggle: key => togglePlantSelection(key),
+                      toggle: key => {
+                        keepClickedLayout();
+                        togglePlantSelection(key, objects.selection);
+                      },
                       start: key => {
                         if (dimensionEdit && !leaveDimensions()) return;
                         setDimensionEdit(null);
@@ -6207,7 +6292,10 @@ export default function GraphicalFields({
                     cropLayout={selectedCropLayout} cropLayoutMenu={cropLayoutMenu}
                     onOpenCropLayoutPlan={onOpenIndividualPlan}
                     onEditCropLayout={selectedCropLayout && canEditPlacedCropLayout(selectedCropLayout)
-                      ? () => openCropLayout(selectedCropLayout, locationId, { focusInputs: true }) : undefined}
+                      ? () => {
+                        dismissInspection();
+                        openCropLayout(selectedCropLayout, locationId, { focusInputs: true });
+                      } : undefined}
                     onConvertCropLayout={selectedCropLayout && selectedCropLayout.plan.layout?.kind === 'rows'
                       && canEditPlacedCropLayout(selectedCropLayout) && canModifyCropLayout(selectedCropLayout.plan, activeSeasonId)
                       ? () => {

@@ -2,7 +2,8 @@ import { openPlanningDestination } from './planning-navigation';
 import type Konva from 'konva';
 import { expect, test, type Page } from '@playwright/test';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, individualPlantsPanel, loginWithDeterministicProject, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, individualPlantsPanel,
+  loginWithDeterministicProject, toggleGraphicEdit,
 } from './utils';
 
 // Graphic uses the shared area actions, with physical changes in Edit areas.
@@ -375,8 +376,8 @@ test('undoes and redoes checked removals in order and independently of the Graph
     await expect(page.getByText(`„${name}“ entfernt.`)).toBeVisible();
   };
   const snackbarUndo = page.getByRole('alert').getByRole('button', { name: 'Rückgängig', exact: true });
-  // Undo selects the restored area again when nothing else is selected.
-  const restoredSelection = page.getByText('1 Anbaufläche ausgewählt', { exact: true });
+  // Undo selects the restored area again when nothing else is selected; one area shows its measurements (#2336).
+  const restoredSelection = (name: string) => page.getByRole('region', { name: `Abmessungen von „${name}“`, exact: true });
 
   // Right after a removal the workspace keeps the focus and nothing is selected.
   await remove(`bed-rect-${north.id}`, 'Beet Nord');
@@ -391,7 +392,8 @@ test('undoes and redoes checked removals in order and independently of the Graph
   await expect(snackbarUndo).toHaveCount(0);
   await expect(undoButton).toBeDisabled();
   await expect(redoButton).toBeEnabled();
-  await expect(restoredSelection).toBeVisible();
+  await expect(restoredSelection('Beet Nord')).toBeVisible();
+  await expect(page.getByText('1 Anbaufläche ausgewählt', { exact: true })).toHaveCount(0);
 
   // Escape, selecting and deselecting, and a different selected object keep the history as it is.
   await page.keyboard.press('Escape');
@@ -418,13 +420,15 @@ test('undoes and redoes checked removals in order and independently of the Graph
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(target(field.id, 'field')).toHaveCount(1);
   await expect(target(south.id)).toHaveCount(0);
-  await expect(restoredSelection).toBeVisible();
+  await expect(restoredSelection(PARCEL)).toBeVisible();
   await page.keyboard.press('Escape');
+  // Closing the measurements returns the focus to the parcel, as after a click (#2336).
+  await expect(target(field.id, 'field')).toBeFocused();
   await clickEmptyCanvas();
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(target(south.id)).toHaveCount(1);
   await expect(target(north.id)).toHaveCount(0);
-  await expect(restoredSelection).toBeVisible();
+  await expect(restoredSelection('Beet Süd')).toBeVisible();
   await page.keyboard.press('Escape');
   await expectNothingSelected();
   await page.keyboard.press('ControlOrMeta+Z');
@@ -505,7 +509,9 @@ test('steps a saved move with shortcuts and buttons without a selection, but not
   await page.keyboard.down('Shift');
   await page.mouse.click(point.x, point.y);
   await page.keyboard.up('Shift');
-  await expect(page.getByRole('region', { name: 'Ausgewählte Beete' })).toContainText('1 Beet ausgewählt');
+  // One Shift-selected bed shows its measurements, as a click does (#2336).
+  await expect(page.getByRole('region', { name: 'Abmessungen von „Beet Süd“', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Ausgewählte Beete' })).toHaveCount(0);
   const before = await position();
   const saved = page.waitForResponse(response => response.url().endsWith('/layouts/') && response.request().method() === 'PATCH');
   await page.keyboard.press('ArrowDown');
@@ -514,10 +520,10 @@ test('steps a saved move with shortcuts and buttons without a selection, but not
   await expect.poll(async () => (await position()).y).toBeGreaterThan(before.y);
   const moved = await position();
 
-  // Escape clears the selection and leaves the focus on the workspace region.
+  // Escape clears the selection and leaves the focus in the workspace region.
   await page.keyboard.press('Escape');
   await expectNothingSelected();
-  await expect(workspace).toBeFocused();
+  await expect.poll(() => workspace.evaluate(region => region.contains(document.activeElement))).toBe(true);
   await expect(redoButton).toBeDisabled();
   await page.keyboard.press('ControlOrMeta+Z');
   await expect.poll(position).toEqual(before);
@@ -851,12 +857,17 @@ test('adds beds with Ctrl+click and selects beds and parcels with Ctrl+A in Edit
     await page.mouse.click(point.x, point.y);
     await page.keyboard.up('ControlOrMeta');
   };
+  const measurements = page.getByTestId('graphical-area-dimensions');
   await ctrlClick(beds[0].id);
-  await expect(bar.getByRole('heading')).toHaveText('1 Beet ausgewählt');
+  // One bed shows its measurements and actions as after a click, two or more the group (#2336).
+  await expect(measurements).toHaveAccessibleName('Abmessungen von „Beet Nord“');
+  await expect(bar).toHaveCount(0);
   await ctrlClick(beds[1].id);
   await expect(bar.getByRole('heading')).toHaveText('2 Beete ausgewählt');
+  await expect(measurements).toHaveCount(0);
   await ctrlClick(beds[1].id);
-  await expect(bar.getByRole('heading')).toHaveText('1 Beet ausgewählt');
+  await expect(measurements).toHaveAccessibleName('Abmessungen von „Beet Nord“');
+  await expect(bar).toHaveCount(0);
 
   // Every eligible area in the active location participates, including the parent parcel.
   await target(beds[0].id).focus();
@@ -1059,7 +1070,8 @@ test('coalesces keyboard repeats into one checked bed move with undo and redo', 
     await page.keyboard.down('Shift');
     await page.mouse.click(point.x, point.y);
     await page.keyboard.up('Shift');
-    await expect(toolbar).toContainText(index === 0 ? '1 Beet ausgewählt' : '2 Beete ausgewählt');
+    if (index === 0) await expect(page.getByTestId('graphical-area-dimensions')).toBeVisible();
+    else await expect(toolbar).toContainText('2 Beete ausgewählt');
   }
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Abbrechen' })).toHaveCount(0);
@@ -1378,6 +1390,91 @@ test('selects beds or whole parcels with a selection box in Edit graphic', async
   expect(writes).toEqual([]);
 });
 
+test('shows one bed the same after a click, a box or Ctrl+click in Edit areas (#2336)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-single-inspector', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, width_m: 30, length_m: 36,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds = [];
+  for (const name of ['Beet Nord', 'Beet Mitte', 'Beet Süd']) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name, field: field.id, length_m: 5, width_m: 1.2,
+    }));
+  }
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 }, field_layouts: [{ field: field.id, x: 130, y: 105 }], bed_layouts: [],
+  });
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+  const writes: string[] = [];
+  page.on('request', item => {
+    if (item.method() !== 'GET' && item.url().includes('/api/')) writes.push(`${item.method()} ${item.url()}`);
+  });
+  await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+  const ordered = await Promise.all(beds.map(async bed => ({ bed, rect: await screenRect(page, `bed-rect-${bed.id}`) })));
+  ordered.sort((a, b) => a.rect.y - b.rect.y);
+  const [top, next] = ordered;
+  const name = (await apiRequest<{ name: string }>(page, 'GET', `/beds/${top.bed.id}/`)).name;
+  const measurements = page.getByRole('region', { name: `Abmessungen von „${name}“`, exact: true });
+  const group = page.getByRole('region', { name: 'Ausgewählte Beete' });
+  const target = page.locator(`[data-graphical-object-target="bed:${top.bed.id}"]`);
+  // The measurements, values and actions the sidebar offers for the selected bed.
+  const shown = () => page.getByTestId('graphical-area-dimensions').evaluate(node => ({
+    name: node.getAttribute('aria-label'),
+    actions: [...node.querySelectorAll('button')].map(button => button.getAttribute('aria-label') || button.textContent?.trim()),
+    values: [...node.querySelectorAll('input')].map(input => (input as HTMLInputElement).value),
+  }));
+  const nothingSelected = async () => {
+    await expect(page.getByTestId('graphical-area-dimensions')).toHaveCount(0);
+    await expect(group).toHaveCount(0);
+    await expect(page.locator('[data-graphical-object-target][aria-pressed="true"]')).toHaveCount(0);
+  };
+
+  const point = await canvasInteractionPoint(page, `bed-rect-${top.bed.id}`);
+  await page.mouse.click(point.x, point.y);
+  await expect(measurements).toBeVisible();
+  const clicked = await shown();
+  expect(clicked.actions).toEqual(expect.arrayContaining(['Beet duplizieren', 'Position bearbeiten', 'Löschen']));
+  await expect(target).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await nothingSelected();
+
+  // A box from the free location area that encloses only this bed shows the same, not a summary of one.
+  const parcel = await screenRect(page, `field-rect-${field.id}`);
+  const from = { x: parcel.x - 12, y: top.rect.y - 8 };
+  const to = { x: top.rect.x + top.rect.width + 8, y: (top.rect.y + top.rect.height + next.rect.y) / 2 };
+  await expect.poll(() => page.evaluate(p => document.elementFromPoint(p.x, p.y)?.tagName, from)).toBe('CANVAS');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+  await expect(measurements).toBeVisible();
+  await expect(group).toHaveCount(0);
+  expect(await shown()).toEqual(clicked);
+  await expect(target).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: info.outputPath('bed-by-box-1440.png'), animations: 'disabled' });
+  // Ctrl/Cmd+click adds a second bed, and removing it again restores the first bed's measurements.
+  const second = await canvasInteractionPoint(page, `bed-rect-${next.bed.id}`);
+  await page.keyboard.down('ControlOrMeta');
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up('ControlOrMeta');
+  await expect(group).toContainText('2 Beete ausgewählt');
+  await expect(page.getByTestId('graphical-area-dimensions')).toHaveCount(0);
+  await page.keyboard.down('ControlOrMeta');
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up('ControlOrMeta');
+  await expect(group).toHaveCount(0);
+  expect(await shown()).toEqual(clicked);
+  // One Escape closes the measurements and ends the selection, as after a click.
+  await page.keyboard.press('Escape');
+  await nothingSelected();
+  expect(writes).toEqual([]);
+});
+
 test('edits an exact parcel position in its unrotated parent frame and rejects stale coordinates', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-exact-parcel-position', { loginAsAdmin: true });
@@ -1560,6 +1657,12 @@ test.describe('numeric position and group movement on touch', () => {
         const layout = await apiRequest<{ bed_layouts: { bed: number; x: number; y: number }[] }>(page, 'GET', path);
         expect(layout.bed_layouts.find(row => row.bed === beds[0].id)?.x).toBeCloseTo(2.13 * sx, 8);
         expect(layout.bed_layouts.find(row => row.bed === beds[0].id)?.y).toBeCloseTo(2.21 * sy, 8);
+        await expect(dialog).toBeHidden();
+        // The placed bed stays selected and shows its measurements, as a tap on it does (#2336).
+        await expect(page.getByRole('region', { name: 'Abmessungen von „Beet Nord“', exact: true })).toBeVisible();
+        const empty = await emptyCanvasPoint(page);
+        await page.touchscreen.tap(empty.x, empty.y);
+        await expect(page.getByTestId('graphical-area-dimensions')).toBeHidden();
       } else {
         await dialog.getByRole('button', { name: 'Abbrechen' }).tap();
       }
@@ -1573,7 +1676,10 @@ test.describe('numeric position and group movement on touch', () => {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await selectionMenu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
     const toolbar = page.getByRole('region', { name: 'Ausgewählte Beete' });
-    await expect(toolbar).toContainText('1 Beet ausgewählt');
+    // The first bed of a touch selection shows its measurements; taps keep adding (#2336).
+    const measurements = page.getByRole('region', { name: 'Abmessungen von „Beet Nord“', exact: true });
+    await expect(measurements).toBeVisible();
+    await expect(toolbar).toHaveCount(0);
     await tap(beds[1].id);
     await expect(toolbar).toContainText('2 Beete ausgewählt');
     const parcel = await canvasInteractionPoint(page, `field-rect-${field.id}`);
@@ -1582,7 +1688,7 @@ test.describe('numeric position and group movement on touch', () => {
     await page.touchscreen.tap(parcel.x, parcel.y);
     await expect(toolbar).toContainText('2 Beete ausgewählt');
     await tap(beds[1].id);
-    await expect(toolbar).toContainText('1 Beet ausgewählt');
+    await expect(measurements).toBeVisible();
     await tap(beds[1].id);
     await expect(toolbar).toContainText('2 Beete ausgewählt');
     const drawn = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`, true)));
