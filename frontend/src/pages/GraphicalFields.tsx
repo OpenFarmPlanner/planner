@@ -3518,7 +3518,8 @@ export default function GraphicalFields({
 
   const resetViewport = useEventCallback((locationId: number): void => {
     setBedPlanningScope(null);
-    objects.close();
+    // Camera moves keep the selection; only a menu anchored to the old view closes (#2300).
+    objects.closeMenu();
     const next = fitCanvas(getContentBoundsForLocation(locationId));
     setViewportByLocation(previous => ({ ...previous, [locationId]: next }));
   });
@@ -3555,7 +3556,7 @@ export default function GraphicalFields({
 
   const handleZoom = useEventCallback((locationId: number, factor: number,
     anchor: Point = { x: stageWidth / 2, y: stageHeight / 2 }): void => {
-    objects.close();
+    objects.closeMenu();
     updateViewport(locationId, (current, limits) => zoomAroundPoint(current, current.scale * factor, anchor, limits));
   });
 
@@ -3773,7 +3774,8 @@ export default function GraphicalFields({
     savedStemPress.current = null;
     cancelAreaGesture();
     cancelLayoutMoveGesture();
-    objects.close();
+    objects.cancelPress();
+    objects.closeMenu();
     endPanSession(locationId);
     stopKonvaDragging();
   };

@@ -1,0 +1,25 @@
+id = "2300-keep-selection-on-zoom"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Deine Auswahl in der Grafik bleibt jetzt erhalten, wenn du zoomst, alles einpasst oder die Ansicht verschiebst."
+
+[text.en]
+summary = "Your selection in the graphic now stays when you zoom, fit all or pan the view."
+
+[text.fr]
+summary = "Votre sélection dans le plan est désormais conservée lorsque vous zoomez, affichez tout ou déplacez la vue."
+
+[text.es]
+summary = "Tu selección en el plano ahora se mantiene al ampliar, ajustar todo o desplazar la vista."
+
+[text.it]
+summary = "La tua selezione nella mappa ora resta quando ingrandisci, adatti tutto o sposti la vista."
+
+[text.pt]
+summary = "A seleção no esquema mantém-se agora ao ampliar, enquadrar tudo ou deslocar a vista."
+
+[text.nl]
+summary = "Je selectie in de tekening blijft nu behouden als je zoomt, alles in beeld brengt of de weergave verschuift."

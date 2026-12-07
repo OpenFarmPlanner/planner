@@ -54,13 +54,17 @@ interface Tool {
   shortcutHint?: string;
 }
 
-function CanvasToolButton({ label, icon, active, disabled, shortcuts, shortcutHint, ref, onClick, toolId, ...buttonProps }: Pick<Tool, 'label' | 'icon' | 'active' | 'disabled' | 'shortcuts' | 'shortcutHint'>
+/** Tools that only move the camera: pressing them keeps the selection (#2300). */
+const CAMERA_TOOLS = new Set(['zoomIn', 'zoomOut', 'fitToView']);
+
+function CanvasToolButton({ label, icon, active, disabled, shortcuts, shortcutHint, ref, onClick, toolId, camera, ...buttonProps }: Pick<Tool, 'label' | 'icon' | 'active' | 'disabled' | 'shortcuts' | 'shortcutHint'>
   & Pick<IconButtonProps, 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'onClick'>
-  & { ref?: Ref<HTMLButtonElement>; toolId?: string }) {
+  & { ref?: Ref<HTMLButtonElement>; toolId?: string; camera?: boolean }) {
   return (
     <AppTooltip title={shortcutHint ? `${label} (${shortcutHint})` : label} placement="left" disableInteractive
       slotProps={{ popper: { container: getGraphicalPortalContainer } }}>
       <IconButton ref={ref} data-canvas-tool={toolId} aria-label={label} aria-pressed={active} aria-disabled={disabled || undefined}
+        data-graphical-camera={camera || (toolId && CAMERA_TOOLS.has(toolId)) ? '' : undefined}
         aria-keyshortcuts={shortcuts}
         color={active ? 'success' : 'default'} onClick={disabled ? undefined : onClick}
         sx={{ ...touchTarget, '&[aria-disabled="true"]': { color: 'action.disabled', cursor: 'default' } }} {...buttonProps}>
@@ -223,6 +227,8 @@ export function GraphicalCanvasTools({
                 onTriggerChange(button);
               }} label={promoted?.label ?? title}
                 icon={promoted?.icon ?? <MoreVertIcon fontSize="small" />} active={promoted?.active}
+                // On compact canvases the trigger only discloses the navigation tools.
+                camera={compact}
                 aria-haspopup={hasMenu ? 'menu' : undefined}
                 aria-expanded={compact ? expanded : hasMenu ? menuOpen : undefined}
                 aria-controls={compact ? navigationId : hasMenu && menuOpen ? menuId : undefined}
