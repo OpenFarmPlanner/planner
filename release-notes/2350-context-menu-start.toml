@@ -1,0 +1,24 @@
+id = "2350-context-menu-start"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Nach einem Rechtsklick wählt die erste Pfeiltaste im Kontextmenü den ersten oder letzten Eintrag. Per Tastatur geöffnet, ist der erste Eintrag sofort markiert."
+
+[text.en]
+summary = "After a right-click, the first arrow key in a context menu picks the first or last entry. Opened from the keyboard, the menu highlights its first entry at once."
+
+[text.fr]
+summary = "Après un clic droit, la première flèche du menu contextuel choisit la première ou la dernière entrée. Au clavier, la première est aussitôt mise en évidence."
+
+[text.es]
+summary = "Tras un clic derecho, la primera flecha del menú contextual elige la primera o la última entrada. Abierto con el teclado, resalta enseguida la primera."
+
+[text.it]
+summary = "Dopo un clic destro, la prima freccia nel menu contestuale sceglie la prima o l’ultima voce. Aperto da tastiera, evidenzia subito la prima voce."
+
+[text.pt]
+summary = "Após um clique direito, a primeira seta no menu de contexto escolhe a primeira ou a última entrada. Aberto pelo teclado, destaca logo a primeira entrada."
+
+[text.nl]
+summary = "Na een rechtermuisklik kiest de eerste pijltoets in het contextmenu het eerste of laatste item. Via het toetsenbord is het eerste item meteen gemarkeerd."

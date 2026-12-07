@@ -1,10 +1,13 @@
+import { MenuItem } from '@mui/material';
 import { render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   focusContextMenuOrigin,
+  focusContextMenuStart,
   handleContextMenuKeyboardNavigation,
   useContextMenuFocus,
 } from '../components/contextMenu/contextMenuFocus';
+import { CustomContextMenu } from '../components/contextMenu/CustomContextMenu';
 
 function ContextMenuHarness({ open }: { open: boolean }) {
   const menuListRef = useContextMenuFocus(open);
@@ -14,7 +17,7 @@ function ContextMenuHarness({ open }: { open: boolean }) {
   }
 
   return (
-    <ul ref={menuListRef} role="menu">
+    <ul ref={menuListRef} role="menu" tabIndex={-1}>
       <li role="menuitem" tabIndex={-1} data-testid="first-item">
         Erste Aktion
       </li>
@@ -45,6 +48,13 @@ describe('useContextMenuFocus', () => {
     getByTestId('second-item').focus();
     vi.advanceTimersByTime(40);
     expect(getByTestId('second-item')).toHaveFocus();
+  });
+
+  it('keeps the focus on the menu itself, where a pointer opening leaves it (#2350)', () => {
+    const { getByRole } = render(<ContextMenuHarness open />);
+    getByRole('menu').focus();
+    vi.advanceTimersByTime(40);
+    expect(getByRole('menu')).toHaveFocus();
   });
 
   it('does not run the deferred focus callbacks after unmount', () => {
@@ -346,6 +356,102 @@ describe('handleContextMenuKeyboardNavigation', () => {
     );
 
     expect(menu.querySelector('#two')).toHaveFocus();
+  });
+});
+
+describe('focusContextMenuStart (#2350)', () => {
+  const MENU = `
+    <ul role="menu" tabindex="-1">
+      <li role="menuitem" tabindex="-1" aria-disabled="true" id="off">Gesperrt</li>
+      <li role="menuitem" tabindex="-1" id="one">Eins</li>
+      <li role="menuitem" tabindex="-1" id="two">Zwei</li>
+      <li role="menuitem" tabindex="-1" id="three">Drei</li>
+    </ul>
+  `;
+  const item = (menu: HTMLElement, id: string): HTMLElement => menu.querySelector<HTMLElement>(`#${id}`)!;
+  const press = (type: 'keydown' | 'pointerdown') => document.body.dispatchEvent(new Event(type, { bubbles: true }));
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+    press('keydown');
+  });
+
+  it('gives the first enabled entry focus after a keyboard opening', () => {
+    const menu = mountMenu(MENU);
+    press('pointerdown');
+    press('keydown');
+
+    focusContextMenuStart(menu);
+
+    expect(item(menu, 'one')).toHaveFocus();
+  });
+
+  it('keeps focus on the menu after a pointer opening, so the first arrow picks the first or last entry', () => {
+    for (const [key, expected] of [['ArrowDown', 'one'], ['ArrowUp', 'three']] as const) {
+      const menu = mountMenu(MENU);
+      press('keydown');
+      press('pointerdown');
+
+      focusContextMenuStart(menu);
+      expect(menu).toHaveFocus();
+      handleContextMenuKeyboardNavigation(keyEvent(key, menu, menu));
+
+      expect(item(menu, expected)).toHaveFocus();
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('keeps an entry focused before the menu finished opening', () => {
+    const menu = mountMenu(MENU);
+    item(menu, 'three').focus();
+
+    focusContextMenuStart(menu);
+
+    expect(item(menu, 'three')).toHaveFocus();
+  });
+});
+
+describe('CustomContextMenu initial focus (#2350)', () => {
+  const press = (type: 'keydown' | 'pointerdown') => document.body.dispatchEvent(new Event(type, { bubbles: true }));
+  const Menu = ({ open }: { open: boolean }) => (
+    <>
+      <button type="button">Ursprung</button>
+      <CustomContextMenu open={open} mouseX={10} mouseY={10} onClose={() => undefined}>
+        <MenuItem disabled>Gesperrt</MenuItem>
+        <MenuItem>Erste Aktion</MenuItem>
+        <MenuItem>Zweite Aktion</MenuItem>
+      </CustomContextMenu>
+    </>
+  );
+
+  afterEach(() => {
+    press('keydown');
+  });
+
+  it('keeps the focus on the menu after a pointer opening', () => {
+    press('pointerdown');
+    const { getByRole } = render(<Menu open />);
+
+    expect(getByRole('menu')).toHaveFocus();
+  });
+
+  it('focuses the first enabled entry after a keyboard opening', () => {
+    press('keydown');
+    const { getByRole } = render(<Menu open />);
+
+    expect(getByRole('menuitem', { name: 'Erste Aktion' })).toHaveFocus();
+  });
+
+  it('leaves the focus where it returned while the menu closes', () => {
+    press('keydown');
+    const { getByRole, rerender } = render(<Menu open />);
+    const origin = getByRole('button', { name: 'Ursprung', hidden: true });
+
+    rerender(<Menu open={false} />);
+    origin.focus();
+    rerender(<Menu open={false} />);
+
+    expect(origin).toHaveFocus();
   });
 });
 

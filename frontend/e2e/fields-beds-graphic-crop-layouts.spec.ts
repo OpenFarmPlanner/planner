@@ -1,5 +1,5 @@
 import { openPlanningDestination } from './planning-navigation';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionKeys, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
 } from './utils';
@@ -253,6 +253,73 @@ test('moves focus one action at a time in the crop menu and the planting-plan ta
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect.poll(() => cell.evaluate(el => el.closest('[role="row"]')?.contains(document.activeElement))).toBe(true);
+});
+
+test('starts at the first or last action after a mouse opening and shows keyboard focus at once (#2350)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plan, source } = await openWholeLayoutTransfer(page, request, 'graphic-layout-menu-start');
+  const menu = page.getByRole('menu');
+  const enabled = menu.locator('[role="menuitem"]:not([aria-disabled="true"]):not(:disabled)');
+  const highlighted = menu.locator('[role="menuitem"].Mui-focusVisible');
+  // The entry with keyboard focus is the one that looks active, and no other one does.
+  const expectActive = async (entry: Locator) => {
+    await expect(entry).toBeFocused();
+    await expect(entry).toHaveClass(/Mui-focusVisible/);
+    await expect(highlighted).toHaveCount(1);
+  };
+  // The pointer stays where it opened the menu: no entry is focused or highlighted before the first arrow.
+  const openByMouse = async (open: () => Promise<void>) => {
+    await open();
+    await expect(menu).toBeVisible();
+    await expect(menu).toBeFocused();
+    await expect(highlighted).toHaveCount(0);
+  };
+  // Escape closes the menu and returns the focus to where it was opened. The next opening waits until the
+  // closing menu has left the page, as a person reopening it would.
+  const close = async (expectReturned: () => Promise<void>) => {
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expectReturned();
+  };
+  // A second mouse opening right after closing with Escape still starts without a preselected entry.
+  const checkMouseOpenings = async (open: () => Promise<void>, expectReturned: () => Promise<void>) => {
+    await openByMouse(open);
+    expect(await enabled.count()).toBeGreaterThan(2);
+    await page.keyboard.press('ArrowDown');
+    await expectActive(enabled.first());
+    await page.keyboard.press('ArrowDown');
+    await expectActive(enabled.nth(1));
+    await close(expectReturned);
+    await openByMouse(open);
+    await page.keyboard.press('ArrowUp');
+    await expectActive(enabled.last());
+    await page.keyboard.press('ArrowUp');
+    await expectActive(enabled.nth(await enabled.count() - 2));
+    await close(expectReturned);
+  };
+  const checkKeyboardOpening = async (expectReturned: () => Promise<void>) => {
+    await page.keyboard.press('Shift+F10');
+    await expect(menu).toBeVisible();
+    await expectActive(enabled.first());
+    await page.keyboard.press('ArrowDown');
+    await expectActive(enabled.nth(1));
+    await close(expectReturned);
+  };
+
+  const point = await canvasInteractionPoint(page, `crop-layout-region-${plan.id}`);
+  const bedFocused = () => expect(page.locator(`[data-graphical-object-target="bed:${source.id}"]`)).toBeFocused();
+  await checkMouseOpenings(() => page.mouse.click(point.x, point.y, { button: 'right' }), bedFocused);
+  // Escape returned the focus to the bed; Shift+F10 reopens a menu from the keyboard.
+  await checkKeyboardOpening(bedFocused);
+
+  await page.goto('/app/planting-plans');
+  const cell = page.locator(`[role="row"][data-id="${plan.id}"] [data-field="crop"]`);
+  const rowFocused = () => expect.poll(() => cell.evaluate(el => el.closest('[role="row"]')?.contains(document.activeElement))).toBe(true);
+  await checkMouseOpenings(() => cell.click({ button: 'right' }), rowFocused);
+  await cell.click();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await checkKeyboardOpening(rowFocused);
 });
 
 test('moves layouts in separate beds by one checked gesture', async ({ page, request }) => {

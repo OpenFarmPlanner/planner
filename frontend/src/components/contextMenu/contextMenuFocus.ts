@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 const contextMenuNavigationKeys = new Set([
   'ArrowDown',
@@ -54,6 +54,56 @@ function stopKeyboardEvent(event: ContextMenuKeyboardEvent): void {
   }
 
   event.stopImmediatePropagation();
+}
+
+/**
+ * Whether the user last pressed a key or a pointer. A menu opened right after a pointer press (right-click,
+ * long-press, click on a menu button) comes from the pointer; one opened after a key press (ContextMenu key,
+ * Shift+F10, Enter on a menu button) from the keyboard. The browser's `:focus-visible` is no substitute: it
+ * stays in its keyboard state when a right-click hits an element that already has focus (#2350).
+ */
+let lastInputWasPointer = false;
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', () => { lastInputWasPointer = false; }, true);
+  document.addEventListener('pointerdown', () => { lastInputWasPointer = true; }, true);
+}
+
+export interface ContextMenuOpening {
+  /** Whether the menu was opened with a pointer; the first entry gets focus only after a keyboard opening. */
+  byPointer: boolean;
+  /** Changes with every opening, so each opening renders a fresh menu. */
+  key: number;
+}
+
+/**
+ * Describes the current opening of a menu, fixed for as long as it stays open. Read on the render that opens
+ * it, so MUI can focus the right target once: the first entry after a keyboard opening, the menu itself after
+ * a pointer opening (#2350). Moving the focus later would make MUI's focus trap remember the menu instead of
+ * the element it has to return the focus to on closing. A menu reopened while it is still fading out would
+ * otherwise keep its previous instance, which focuses the entry that was active last.
+ */
+export function useContextMenuOpening(open: boolean): ContextMenuOpening {
+  const [opening, setOpening] = useState({ open, byPointer: open && lastInputWasPointer, key: 0 });
+  if (opening.open === open) return opening;
+  const next = { open, byPointer: open && lastInputWasPointer, key: open ? opening.key + 1 : opening.key };
+  setOpening(next);
+  return next;
+}
+
+/**
+ * Gives an opening menu its initial focus (#2350). After a keyboard opening the first enabled entry gets
+ * visible focus. After a pointer opening the menu itself keeps focus, so no entry is preselected and the
+ * first ArrowDown or ArrowUp picks the first or last entry. Focus already on an entry is kept.
+ */
+export function focusContextMenuStart(menuList: HTMLElement): void {
+  const activeElement = document.activeElement;
+  if (activeElement !== menuList && menuList.contains(activeElement)) return;
+  if (lastInputWasPointer) {
+    if (activeElement !== menuList) menuList.focus({ preventScroll: true });
+    return;
+  }
+  (getMenuItems(menuList)[0] ?? menuList).focus({ preventScroll: true });
 }
 
 function focusMenuItem(items: FocusableMenuElement[], index: number): void {
@@ -190,13 +240,12 @@ export function useContextMenuFocus(open: boolean, onClose?: () => void) {
         return;
       }
 
-      if (!document.contains(menuList)) {
+      // Focus on the menu itself is the decided start of a pointer opening (#2350); keep it.
+      if (!document.contains(menuList) || menuList.contains(document.activeElement)) {
         return;
       }
 
-      if (menuList.contains(document.activeElement) && document.activeElement !== menuList) return;
-      const firstMenuItem = getMenuItems(menuList)[0];
-      (firstMenuItem ?? menuList).focus({ preventScroll: true });
+      focusContextMenuStart(menuList);
     };
 
     const animationFrame = window.requestAnimationFrame(focusFirstMenuItem);

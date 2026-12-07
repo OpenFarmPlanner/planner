@@ -1,7 +1,7 @@
 import type { KeyboardEvent, KeyboardEventHandler, PointerEvent, ReactNode, Ref } from 'react';
 import { Menu, type MenuProps } from '@mui/material';
 
-import { handleContextMenuKeyboardNavigation } from './contextMenuFocus';
+import { handleContextMenuKeyboardNavigation, useContextMenuOpening } from './contextMenuFocus';
 
 interface CustomContextMenuProps extends Omit<
   MenuProps,
@@ -36,15 +36,17 @@ export function CustomContextMenu({
 }: CustomContextMenuProps) {
   const hasAnchorPosition = mouseX !== undefined && mouseY !== undefined;
   const { onClose } = menuProps;
+  // After a pointer opening the menu itself takes the focus, so no entry is preselected (#2350).
+  const opening = useContextMenuOpening(open);
   const navigate = (event: KeyboardEvent<Element>): void => {
     handleContextMenuKeyboardNavigation(event, onClose ? () => onClose({}, 'escapeKeyDown') : undefined);
   };
 
-
   return (
     <Menu
+      key={opening.key}
       {...menuProps}
-      {...(keyboardNavigation ? { autoFocus: true, disableAutoFocusItem: false, onKeyDownCapture: navigate } : {})}
+      {...(keyboardNavigation ? { autoFocus: open, disableAutoFocusItem: opening.byPointer, onKeyDownCapture: navigate } : {})}
       open={open}
       hideBackdrop
       sx={{ pointerEvents: 'none' }}
@@ -55,7 +57,8 @@ export function CustomContextMenu({
         },
         list: {
           'aria-label': listLabel,
-          autoFocus: true,
+          // A closing menu leaves the focus alone; it returns to where the menu was opened.
+          autoFocus: keyboardNavigation ? open : true,
           ref: listRef,
           onKeyDown: keyboardNavigation ? undefined : onListKeyDown,
           onPointerMove: keyboardNavigation ? (event: PointerEvent<HTMLUListElement>) => {
