@@ -68,8 +68,12 @@ test.describe('related planting plans', () => {
       { width: 1440, height: 900 }, { width: 800, height: 375 }, { width: 375, height: 800 },
     ]) {
       await page.setViewportSize(viewport);
-      await retry.scrollIntoViewIfNeeded();
-      await expect(retry).toBeInViewport();
+      // The button can be re-rendered while the page settles, and scrolling a replaced element fails
+      // instead of retrying, so the scroll is repeated together with its check.
+      await expect(async () => {
+        await retry.scrollIntoViewIfNeeded({ timeout: 2_000 });
+        await expect(retry).toBeInViewport({ timeout: 1_000 });
+      }).toPass({ timeout: 10_000 });
       await expect.poll(async () => {
         const bounds = await error.boundingBox();
         return Boolean(bounds && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width);
