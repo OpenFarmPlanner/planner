@@ -18,6 +18,10 @@
     "harvest": "Ernte & Ertrag",
     "procurement": "Beschaffung"
   },
+  "stage": {
+    "beta": "Beta",
+    "betaName": "{{name}} (Beta)"
+  },
   "graphicPlanning": "Grafische Anbauplanung",
   "editGraphically": "Grafisch bearbeiten",
   "short": {

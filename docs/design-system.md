@@ -83,6 +83,14 @@ their own style, a common inset and the green active treatment. In the collapsed
 sidebar the headings are visually hidden and only a small gap separates the
 sections.
 
+**Stage label** (#2341): a destination with `stage` in `MAIN_NAV_ITEMS` shows
+a one-word label after its leaf text in the expanded sidebar and the phone
+drawer, styled like the global menu's unread marker (*Neu*: caption,
+`primary`, weight 600). It is part of the link, not a focus stop, and the
+link's accessible name and the collapsed sidebar's tooltip name it too; the
+collapsed icon row is unchanged. Remove the flag once the destination is
+finished.
+
 **Breakpoints** are MUI's defaults: `sm` 600, `md` 900, `lg` 1200, `xl` 1536.
 Use the responsive object form (`px: { xs: 0, sm: 2 }`) or
 `theme.breakpoints.down('sm')`, not a hand-written media query.

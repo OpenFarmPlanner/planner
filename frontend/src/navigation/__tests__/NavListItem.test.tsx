@@ -113,3 +113,23 @@ describe('NavListItem — active project (enabled)', () => {
     expect(await screen.findAllByText(LABEL)).not.toHaveLength(0);
   });
 });
+
+describe('NavListItem — stage badge (#2341)', () => {
+  it('shows the badge after the visible label without adding a focus stop', () => {
+    renderItem({ badge: 'Beta', accessibleLabel: `${LABEL} (Beta)` });
+
+    const link = screen.getByRole('link', { name: `${LABEL} (Beta)` });
+    expect(link).toHaveTextContent(`${LABEL}Beta`);
+    const badge = screen.getByText('Beta');
+    expect(badge).toHaveAttribute('aria-hidden', 'true');
+    expect(badge).not.toHaveAttribute('tabindex');
+    expect(badge.closest('a')).toBe(link);
+  });
+
+  it('leaves the collapsed icon row unchanged', () => {
+    renderItem({ badge: 'Beta', accessibleLabel: `${LABEL} (Beta)`, textProps: undefined });
+
+    expect(screen.getByRole('link', { name: `${LABEL} (Beta)` })).toBeInTheDocument();
+    expect(screen.queryByText('Beta')).not.toBeInTheDocument();
+  });
+});

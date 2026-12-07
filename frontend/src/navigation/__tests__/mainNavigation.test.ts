@@ -75,6 +75,11 @@ describe('MAIN_NAV_ITEMS', () => {
       .toEqual([{ group: null, items: [overview] }, { group: 'masterData', items: [MAIN_NAV_ITEMS[0]] }]);
   });
 
+  it('marks only the Graphic as Beta (#2341)', () => {
+    expect(MAIN_NAV_ITEMS.filter(item => item.stage).map(item => [item.to, item.stage]))
+      .toEqual([['/app/graphic-planning', 'beta']]);
+  });
+
   it('marks every current main navigation destination as project-dependent', () => {
     // All of fields-beds/crops/planting-plans/gantt-chart/yield-overview/
     // seed-demand/suppliers only render real content with an active project
@@ -103,6 +108,12 @@ describe('navigation menu labels', () => {
     const labels = MAIN_NAV_GROUPS.map(group => t(`groups.${group}`));
     for (const group of MAIN_NAV_GROUPS) expect(i18n.exists(`navigation:groups.${group}`, { lng: language })).toBe(true);
     expect(new Set(labels).size).toBe(MAIN_NAV_GROUPS.length);
+  });
+
+  it.each(['de', 'en', 'fr', 'es', 'it', 'nl', 'pt'])('names the Beta stage with one word in %s', (language) => {
+    const t = i18n.getFixedT(language, 'navigation');
+    expect(t('stage.beta')).toMatch(/^\p{L}+$/u);
+    expect(t('stage.betaName', { name: 'Grafik' }).toLowerCase()).toBe(`grafik (${t('stage.beta').toLowerCase()})`);
   });
 
   it('keeps the full term as page title where the menu label is shortened', () => {

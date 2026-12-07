@@ -19,12 +19,17 @@ const GROUPS = [
   ['procurement', ['seedDemand', 'youngPlantDemand', 'suppliers']],
 ] as const;
 
+const planningName = (navigation: Navigation, leaf: 'plantingPlans' | 'ganttChart' | 'graphicPlanning') =>
+  `${navigation.groups.planning} · ${navigation.short[leaf]}`;
+/** The Graphic is marked Beta (#2341), in its link name as well as on screen. */
+const withBeta = (navigation: Navigation, name: string) => navigation.stage.betaName.replace('{{name}}', name);
+const graphicName = (navigation: Navigation) => withBeta(navigation, planningName(navigation, 'graphicPlanning'));
+
 /** The accessible link names of each section, as the sidebar and the drawer expose them. */
 const expectedSections = (navigation: Navigation) => GROUPS.map(([group, leaves]) => ({
   name: navigation.groups[group],
-  links: leaves.map(leaf => (group === 'planning'
-    ? `${navigation.groups.planning} · ${navigation.short[leaf]}`
-    : navigation.short[leaf])),
+  links: leaves.map(leaf => (leaf === 'graphicPlanning' ? graphicName(navigation)
+    : group === 'planning' ? planningName(navigation, leaf) : navigation.short[leaf])),
 }));
 
 async function useLanguage(page: Page, code: string) {
@@ -67,6 +72,20 @@ async function expectPlainHeadings(scope: Locator, navigation: Navigation) {
   }
 }
 
+/** "Grafik" is followed by its Beta label on one row, as high as its neighbour and unclipped (#2341). */
+async function expectBetaLeaf(scope: Locator, navigation: Navigation) {
+  const leaf = scope.getByRole('link', { name: graphicName(navigation), exact: true });
+  const badge = leaf.getByText(navigation.stage.beta, { exact: true });
+  await expect(badge).toBeVisible();
+  const neighbour = scope.getByRole('link', { name: planningName(navigation, 'ganttChart'), exact: true });
+  const [leafBox, badgeBox, neighbourBox] = await Promise.all([leaf.boundingBox(), badge.boundingBox(), neighbour.boundingBox()]);
+  expect(Math.abs(leafBox!.height - neighbourBox!.height)).toBeLessThan(1);
+  expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(leafBox!.x + leafBox!.width);
+  const text = leaf.locator('.MuiListItemText-primary');
+  expect(await text.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await expect(text).toContainText(navigation.short.graphicPlanning);
+}
+
 test('groups the sidebar into four sections with one active leaf and no heading focus stops', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'main-navigation-groups', { loginAsAdmin: true });
@@ -79,7 +98,8 @@ test('groups the sidebar into four sections with one active leaf and no heading 
   const overview = sidebar.getByRole('link', { name: de.short.dashboard, exact: true });
   await expect(overview.locator('xpath=ancestor::ul[@aria-labelledby]')).toHaveCount(0);
   await expect(sidebar.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(sidebar.locator('[aria-current="page"]')).toHaveAccessibleName(`${de.groups.planning} · ${de.short.graphicPlanning}`);
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveAccessibleName(graphicName(de));
+  await expectBetaLeaf(sidebar, de);
   await page.screenshot({ path: testInfo.outputPath('navigation-groups-1440.png'), animations: 'disabled' });
 
   // Tab moves from Overview through every leaf in display order without stopping on a heading.
@@ -106,6 +126,10 @@ test('groups the sidebar into four sections with one active leaf and no heading 
     const heading = collapsed.locator(`[id="${await list.getAttribute('aria-labelledby')}"]`);
     expect((await heading.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
   }
+  // The icon row stays as it was; the link name and the tooltip still say Beta.
+  await expect(collapsed.getByText(de.stage.beta, { exact: true })).toHaveCount(0);
+  await collapsed.getByRole('link', { name: graphicName(de), exact: true }).hover();
+  await expect(page.getByRole('tooltip')).toHaveText(withBeta(de, de.graphicPlanning));
   await page.screenshot({ path: testInfo.outputPath('navigation-groups-collapsed-1440.png'), animations: 'disabled' });
   await collapsed.getByRole('button', { name: de.globalMenu.expandSidebar }).click();
   await expectPlainHeadings(sidebar, de);
@@ -143,6 +167,7 @@ for (const [code, navigation] of Object.entries(LOCALES)) {
     const drawer = page.locator('.MuiDrawer-paper').filter({ has: page.getByRole('list', { name: navigation.groups.masterData, exact: true }) });
     await expectSections(drawer, navigation);
     await expectPlainHeadings(drawer, navigation);
+    await expectBetaLeaf(drawer, navigation);
     await expect(drawer.locator('[aria-current="page"]')).toHaveCount(1);
     await expect(drawer.locator('[aria-current="page"]')).toHaveAccessibleName(navigation.short.harvests);
     await page.screenshot({ path: testInfo.outputPath(`navigation-drawer-${code}-320.png`), animations: 'disabled' });
@@ -157,6 +182,36 @@ for (const [code, navigation] of Object.entries(LOCALES)) {
     const sidebar = page.locator('aside').filter({ has: page.getByRole('button', { name: navigation.globalMenu.collapseSidebar }) });
     await expectSections(sidebar, navigation);
     await expectPlainHeadings(sidebar, navigation);
+    await expectBetaLeaf(sidebar, navigation);
     await page.screenshot({ path: testInfo.outputPath(`navigation-sidebar-${code}-1440.png`), animations: 'disabled' });
+
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const narrow = page.getByRole('complementary')
+      .filter({ has: page.getByRole('list', { name: navigation.groups.masterData, exact: true }) });
+    // Below the large breakpoint the sidebar collapses by itself; expand it to read the leaf.
+    const expand = narrow.getByRole('button', { name: navigation.globalMenu.expandSidebar });
+    await expect(expand).toBeVisible();
+    await expand.click();
+    await expect(narrow.getByRole('button', { name: navigation.globalMenu.collapseSidebar })).toBeVisible();
+    await expect.poll(async () => (await narrow.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(239);
+    await expectBetaLeaf(narrow, navigation);
+    await page.screenshot({ path: testInfo.outputPath(`navigation-sidebar-${code}-1024.png`), animations: 'disabled' });
   });
 }
+
+test('keeps the Beta label on the Graphic row in the phone drawer, portrait and landscape', async ({ page, request }, testInfo) => {
+  await loginWithDeterministicProject(page, request, 'main-navigation-beta', { loginAsAdmin: true });
+  for (const [width, height] of [[375, 800], [812, 375]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/app/graphic-planning');
+    await page.getByTestId('mobile-navigation-trigger').click();
+    const drawer = page.locator('.MuiDrawer-paper').filter({ has: page.getByRole('list', { name: de.groups.planning, exact: true }) });
+    const leaf = drawer.getByRole('link', { name: graphicName(de), exact: true });
+    await leaf.scrollIntoViewIfNeeded();
+    await expect(leaf).toHaveAttribute('aria-current', 'page');
+    await expectBetaLeaf(drawer, de);
+    await page.screenshot({ path: testInfo.outputPath(`navigation-drawer-beta-${width}x${height}.png`), animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+  }
+});
