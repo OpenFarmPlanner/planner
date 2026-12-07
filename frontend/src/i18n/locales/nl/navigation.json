@@ -18,6 +18,10 @@
     "harvest": "Oogst en opbrengst",
     "procurement": "Inkoop"
   },
+  "stage": {
+    "beta": "Bèta",
+    "betaName": "{{name}} (bèta)"
+  },
   "graphicPlanning": "Grafische teeltplanning",
   "editGraphically": "Grafisch bewerken",
   "short": {

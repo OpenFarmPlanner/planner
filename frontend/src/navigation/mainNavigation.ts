@@ -2,6 +2,9 @@
 export const MAIN_NAV_GROUPS = ['masterData', 'planning', 'harvest', 'procurement'] as const;
 export type MainNavigationGroup = typeof MAIN_NAV_GROUPS[number];
 
+/** Release stage of a destination that is available but not finished yet (#2341). */
+export type MainNavigationStage = 'beta';
+
 export interface MainNavigationItem {
   to: string;
   labelKey: string;
@@ -18,6 +21,8 @@ export interface MainNavigationItem {
    * future route that works without a project can opt out explicitly.
    */
   requiresProject: boolean;
+  /** Shows a stage label after the leaf and in its accessible name; drop it once the destination is finished. */
+  stage?: MainNavigationStage;
 }
 
 export const MAIN_NAV_ITEMS: MainNavigationItem[] = [
@@ -26,7 +31,7 @@ export const MAIN_NAV_ITEMS: MainNavigationItem[] = [
   { to: '/app/crop-library', group: 'masterData', labelKey: 'cropLibrary', keywords: ['kulturbibliothek', 'öffentliche kulturen', 'crop library'], requiresProject: true },
   { to: '/app/planting-plans', group: 'planning', labelKey: 'plantingPlans', activeAliases: ['/app/anbauplaene'], activePathPrefixes: ['/app/planting-plans/', '/app/anbauplaene/'], keywords: ['anbaupläne', 'pläne', 'planung'], requiresProject: true },
   { to: '/app/gantt-chart', group: 'planning', labelKey: 'ganttChart', keywords: ['anbaukalender', 'kalender', 'gantt'], requiresProject: true },
-  { to: '/app/graphic-planning', group: 'planning', labelKey: 'graphicPlanning', keywords: ['grafik', 'graphic', 'spatial'], requiresProject: true },
+  { to: '/app/graphic-planning', group: 'planning', labelKey: 'graphicPlanning', keywords: ['grafik', 'graphic', 'spatial'], requiresProject: true, stage: 'beta' },
   { to: '/app/yield-overview', group: 'harvest', labelKey: 'yieldOverview', keywords: ['ertragsübersicht', 'ertrag', 'ernte'], requiresProject: true },
   { to: '/app/harvests', group: 'harvest', labelKey: 'harvests', keywords: ['ernten', 'erntemenge', 'harvests'], requiresProject: true },
   { to: '/app/seed-demand', group: 'procurement', labelKey: 'seedDemand', keywords: ['saatgutbedarf', 'saatgut'], requiresProject: true },

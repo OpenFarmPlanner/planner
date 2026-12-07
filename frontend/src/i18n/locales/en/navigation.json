@@ -18,6 +18,10 @@
     "harvest": "Harvest & yield",
     "procurement": "Purchasing"
   },
+  "stage": {
+    "beta": "Beta",
+    "betaName": "{{name}} (Beta)"
+  },
   "graphicPlanning": "Graphical planting planner",
   "editGraphically": "Edit graphically",
   "short": {

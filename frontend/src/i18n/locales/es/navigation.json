@@ -18,6 +18,10 @@
     "harvest": "Cosecha y rendimiento",
     "procurement": "Aprovisionamiento"
   },
+  "stage": {
+    "beta": "Beta",
+    "betaName": "{{name}} (beta)"
+  },
   "graphicPlanning": "Planificación gráfica de cultivos",
   "editGraphically": "Editar gráficamente",
   "short": {

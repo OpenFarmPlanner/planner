@@ -78,6 +78,16 @@ planning heading also prefixes the accessible names of its leaves
 | Ernte & Ertrag | Harvest & yield | Récolte et rendement | Cosecha y rendimiento | Raccolta e resa | Colheita e rendimento | Oogst en opbrengst |
 | Beschaffung | Purchasing | Approvisionnement | Aprovisionamiento | Approvvigionamento | Aprovisionamento | Inkoop |
 
+A destination that is released but not finished carries a one-word stage
+label after its leaf (`navigation:stage.*`, #2341), currently only the Graphic.
+The leaf's accessible name and the collapsed sidebar's tooltip append it in
+parentheses (*Anbauplanung · Grafik (Beta)*). *Vorschau* is not used, because
+it names the placement preview inside the Graphic:
+
+| DE | EN | FR | ES | IT | PT | NL |
+| --- | --- | --- | --- | --- | --- | --- |
+| Beta | Beta | Bêta | Beta | Beta | Beta | Bèta |
+
 Add actions name only the object: *Ajouter une parcelle*, *Añadir
 parcela* — never *Ajouter une nouvelle …* / *Añadir nuevo …* unless the
 German says *neu*.

@@ -15,7 +15,7 @@
  *     `<span>` per MUI's documented pattern for disabled Tooltip children).
  */
 
-import { ListItemButton, ListItemIcon, ListItemText } from '@mui/material';
+import { ListItemButton, ListItemIcon, ListItemText, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import type React from 'react';
 import type { ComponentProps } from 'react';
@@ -36,6 +36,8 @@ export interface NavListItemProps {
   iconSx: SxProps<Theme>;
   /** Present only when the label text is rendered alongside the icon. */
   textProps?: ListItemTextPrimaryProps;
+  /** A short marker after the visible label, e.g. a release stage; `accessibleLabel` must name it too. */
+  badge?: string;
   /** Tooltip shown when NOT disabled, e.g. the label in a collapsed sidebar. */
   enabledTooltip?: string;
   enabledTooltipPlacement?: 'right' | 'top' | 'bottom' | 'left';
@@ -53,6 +55,7 @@ export default function NavListItem({
   itemSx,
   iconSx,
   textProps,
+  badge,
   enabledTooltip,
   enabledTooltipPlacement = 'right',
   onNavigate,
@@ -69,7 +72,11 @@ export default function NavListItem({
       sx={itemSx}
     >
       <ListItemIcon sx={iconSx}>{icon}</ListItemIcon>
-      {textProps ? <ListItemText primary={label} slotProps={{
+      {textProps ? <ListItemText primary={badge ? <>
+        {label}
+        <Typography component="span" variant="caption" color="primary" aria-hidden
+          sx={{ ml: 1, fontWeight: 600, whiteSpace: 'nowrap' }}>{badge}</Typography>
+      </> : label} slotProps={{
         primary: textProps
       }} /> : null}
     </ListItemButton>

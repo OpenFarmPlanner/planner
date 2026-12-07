@@ -90,7 +90,7 @@ import { useTopbarActionsRouteReset } from '../hooks/useTopbarActionsRouteReset'
 import { useResponsiveTopbarControls } from '../hooks/useResponsiveTopbarControls';
 import { appRouteUrl } from '../utils/appRouteUrl';
 import { rememberProjectRoute } from '../navigation/lastProjectRoute';
-import { KEYBOARD_NAV_ROUTES, MAIN_NAV_ITEMS, getKeyboardNavigationRouteFromPathname, isProjectIndependentRoute, normalizeMainRoutePath, isNavItemActive, shouldDisableNavItem } from '../navigation/mainNavigation';
+import { KEYBOARD_NAV_ROUTES, MAIN_NAV_ITEMS, getKeyboardNavigationRouteFromPathname, isProjectIndependentRoute, normalizeMainRoutePath, isNavItemActive, shouldDisableNavItem, type MainNavigationStage } from '../navigation/mainNavigation';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import { NavigationSections } from '../navigation/NavigationSections';
 import NavListItem from '../navigation/NavListItem';
@@ -252,9 +252,10 @@ function RootLayout() {
     // Dashboard stays reachable even without a project: it is the "home" nav
     // entry and already shows the same project-required empty state/CTA as
     // other pages, so disabling it would be a dead end rather than a guide.
-    { to: '/app/dashboard', group: undefined, accessibleLabel: undefined, label: t('dashboard'), shortLabel: t('short.dashboard'), activeAliases: [], keywords: ['übersicht', 'dashboard'], icon: <NavEmojiIcon emoji={getNavItemEmoji('/app/dashboard')} />, requiresProject: false },
+    { to: '/app/dashboard', group: undefined, stage: undefined, accessibleLabel: undefined, label: t('dashboard'), shortLabel: t('short.dashboard'), activeAliases: [], keywords: ['übersicht', 'dashboard'], icon: <NavEmojiIcon emoji={getNavItemEmoji('/app/dashboard')} />, requiresProject: false },
     ...MAIN_NAV_ITEMS.map((item) => ({
       group: item.group,
+      stage: item.stage,
       // "Tabelle", "Kalender" and "Grafik" only make sense within their section.
       accessibleLabel: item.group === 'planning' ? `${t('groups.planning')} · ${t(`short.${item.labelKey}`)}` : undefined,
       to: item.to,
@@ -267,6 +268,8 @@ function RootLayout() {
       icon: <NavEmojiIcon emoji={getNavItemEmoji(item.to)} />,
     })),
   ]), [t]);
+  /** A leaf's name with its release stage, wherever the leaf is named (#2341). */
+  const withStage = (name: string, stage?: MainNavigationStage) => (stage ? t(`stage.${stage}Name`, { name }) : name);
 
   const handleGlobalMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setGlobalMenuAnchor(event.currentTarget);
@@ -1265,7 +1268,8 @@ function RootLayout() {
                       <NavListItem
                         to={item.to}
                         label={item.shortLabel}
-                        accessibleLabel={item.accessibleLabel}
+                        accessibleLabel={withStage(item.accessibleLabel ?? item.shortLabel, item.stage)}
+                        badge={item.stage && t(`stage.${item.stage}`)}
                         icon={item.icon}
                         isActive={isActive}
                         disabled={disabled}
@@ -1273,7 +1277,7 @@ function RootLayout() {
                         itemSx={getNavigationItemSx(isActive, sidebarCollapsed, disabled, Boolean(item.group))}
                         iconSx={getNavigationIconSx(sidebarCollapsed, disabled)}
                         textProps={!sidebarCollapsed ? getNavigationTextProps(isActive, disabled) : undefined}
-                        enabledTooltip={sidebarCollapsed ? item.label : undefined}
+                        enabledTooltip={sidebarCollapsed ? withStage(item.label, item.stage) : undefined}
                       />
                     </ListItem>
                   );
@@ -1289,7 +1293,7 @@ function RootLayout() {
           an invisible stop. */}
       <Box sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
         {navItems.map((item) => {
-          const srLinkLabel = item.to === '/app/dashboard' ? t('globalMenu.dashboardLink') : item.label;
+          const srLinkLabel = item.to === '/app/dashboard' ? t('globalMenu.dashboardLink') : withStage(item.label, item.stage);
           if (shouldDisableNavItem(item, hasActiveProject)) {
             return (
               <span key={`sr-${item.to}`} aria-disabled="true">
@@ -2083,7 +2087,8 @@ function RootLayout() {
                   <NavListItem
                     to={item.to}
                     label={item.shortLabel}
-                    accessibleLabel={item.accessibleLabel}
+                    accessibleLabel={withStage(item.accessibleLabel ?? item.shortLabel, item.stage)}
+                    badge={item.stage && t(`stage.${item.stage}`)}
                     icon={item.icon}
                     isActive={isActive}
                     disabled={disabled}
