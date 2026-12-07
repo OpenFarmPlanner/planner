@@ -10,9 +10,9 @@ import { extractApiErrorCode } from '../api/errors';
 import { buildSafeImportSyncChoices, canKeepSyncFieldLocally, splitSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
 import { PublicLibraryTermsConsent } from './PublicLibraryTermsConsent';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
-import { preselectedImportTarget } from './importTargetPreselection';
+import { preselectedImportTarget, type CropLinkCandidate } from './importTargetPreselection';
 
-export type CropLinkCandidate = Pick<Crop, 'id' | 'name' | 'variety' | 'source_public_crop'> & { species_match?: boolean };
+export type { CropLinkCandidate };
 
 export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLinked, termsAlreadyAccepted = false, onTermsAccepted, onDecision, decisionProgress, allowSharing = true, batchReview }: {
   decisionProgress?: string;

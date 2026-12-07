@@ -1,4 +1,7 @@
-import type { CropLinkCandidate } from './ExistingCropLinkDialog';
+import type { Crop } from '../api/api';
+
+/** An existing culture offered as the target of a library import. */
+export type CropLinkCandidate = Pick<Crop, 'id' | 'name' | 'variety' | 'source_public_crop'> & { species_match?: boolean };
 
 /**
  * The existing culture to preselect for a library import (#2308): the only
