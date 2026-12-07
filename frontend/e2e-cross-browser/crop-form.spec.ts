@@ -120,7 +120,7 @@ for (const target of TARGETS) {
         // The rotation info icon stays beside the heading's last line instead
         // of drifting to the right edge when the heading wraps on a phone.
         const heading = dialog.getByRole('heading', { name: 'Fruchtfolge-Eigenschaften' });
-        const icon = dialog.getByLabel('Gilt für die gesamte Kultur, änderbar nur dort.');
+        const icon = dialog.getByRole('button', { name: 'Info zu Fruchtfolge-Eigenschaften' });
         const iconBox = await icon.boundingBox();
         expect(iconBox).not.toBeNull();
         const lastLine = await heading.evaluate((element) => {
