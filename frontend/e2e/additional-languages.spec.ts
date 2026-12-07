@@ -63,9 +63,16 @@ for (const language of languages) {
         demoProject: true, loginAsAdmin: true, languageCode: 'en',
       });
       await page.goto('/app/account-settings');
-      await page.getByRole('combobox', { name: /^(Sprache|Language)$/ }).click();
+      await waitForPageStable(page);
+      // A re-render while the page settles can close the menu again; reopen it rather than wait for an
+      // option that no longer appears.
+      const option = page.getByRole('option', { name: language.label, exact: true });
+      await expect(async () => {
+        if (!(await option.isVisible())) await page.getByRole('combobox', { name: /^(Sprache|Language)$/ }).click({ timeout: 2_000 });
+        await expect(option).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 15_000 });
       const saved = page.waitForResponse(response => response.url().includes('/auth/account/language/') && response.request().method() === 'PUT');
-      await page.getByRole('option', { name: language.label, exact: true }).click();
+      await option.click();
       expect((await saved).ok()).toBe(true);
       await page.reload();
       await expect(page.getByRole('combobox', { name: language.accountLabel, exact: true })).toBeVisible();

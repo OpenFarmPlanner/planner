@@ -44,12 +44,15 @@ async function seedOverlaps(page: Page) {
 /**
  * The most central screen point that lies inside every `inside` shape and outside every `outside` shape,
  * with the bed or parcel group that owns Konva's hit there. Positions come from the rendered shapes, so
- * the probe also works in a rotated view.
+ * the probe also works in a rotated view. The node tree changes on React's commit, but Konva redraws the
+ * hit canvas that `getIntersection` reads only on the next animation frame (#2356), so the probe lets
+ * two frames pass first.
  */
 async function probe(page: Page, inside: string[], outside: string[] = []): Promise<Probe> {
   let result: Probe | string = 'not probed';
   await expect.poll(async () => {
-    result = await page.evaluate(({ inside, outside }) => {
+    result = await page.evaluate(async ({ inside, outside }) => {
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
         .find(item => item.container()?.isConnected);
       if (!stage) return 'stage has not rendered';
