@@ -814,7 +814,20 @@ of the selected area, its menu and the Delete key on a focused area start it.
 Use `components/contextMenu/CustomContextMenu.tsx` for the shared menu shell,
 anchor positioning and focus behavior. Keyboard navigation is enabled by
 default. The shell handles arrows, Home, End, Enter, Escape and Tab during
-event capture, before MUI can move focus. A stationary pointer leaves the
+event capture, before MUI can move focus. Where a menu starts depends on how
+it was opened (#2350):
+- **Keyboard opening** (the `ContextMenu` key, Shift+F10, Enter on a menu
+  button): the first enabled action gets visible focus at once.
+- **Pointer opening** (right-click, long press, a click on a menu button):
+  the menu itself takes the focus, so no action is preselected. The first
+  ArrowDown then focuses the first enabled action, the first ArrowUp the
+  last one.
+
+`contextMenuFocus.ts` tells the two apart by the last `keydown` or
+`pointerdown`, not by `:focus-visible`. Chrome keeps its keyboard state when a
+right-click hits an element that already has focus. Each opening renders a
+fresh menu, so a menu reopened while it is still closing does not return to
+the action that was active last time. A stationary pointer leaves the
 keyboard-focused action highlighted. Moving the pointer over an enabled
 action gives it focus. Set `keyboardNavigation={false}` for a pointer-only
 menu or one that supplies its own list keyboard handler.
