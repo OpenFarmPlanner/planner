@@ -299,6 +299,10 @@
       "tests": 17,
       "duration_ms": 102978
     },
+    "e2e/main-navigation-groups.spec.ts": {
+      "tests": 9,
+      "duration_ms": 100000
+    },
     "e2e/notes-image-crop.spec.ts": {
       "tests": 2,
       "duration_ms": 26100
