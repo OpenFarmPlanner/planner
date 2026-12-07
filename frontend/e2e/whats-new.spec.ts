@@ -264,6 +264,9 @@ test('restored sessions return focus to an existing control after the overview a
     await expect(page).toHaveURL(/\/app\/crops$/);
     await expect(timeline).toBeHidden();
     await expect(planSearch).toHaveCount(0);
+    // Until its first load ends, the crop list shows a loading card without controls, so Tab would leave
+    // the document (#2328).
+    await expect(search).toBeVisible();
     await expectFocusAndTab(page, menuButton(page));
 
     const manualHistory = await openHistory(page);
