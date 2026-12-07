@@ -38,7 +38,7 @@ jobs:
       - name: Install pinned coding runtime
         run: |
           npm install --global @openai/codex@0.147.0
-          python -m pip install 'pdm==2.29.5' 'hishel==1.4.0'
+          python -m pip install 'pdm==2.29.8' 'hishel==2.0.0'
           git config --global user.name 'OpenFarmPlanner queue'
           git config --global user.email 'queue@openfarmplanner.org'
           # Codex's restricted Linux sandbox requires unprivileged namespaces.
