@@ -196,7 +196,12 @@ export function TimingSection({
               slotProps={{
                 inputLabel: { shrink: true },
                 htmlInput: { min: 0, step: 1, inputMode: 'numeric' },
-                input: { endAdornment: harvestDurationPin?.endAdornment },
+                input: {
+                  endAdornment: buildFieldEndAdornment(
+                    infoButton('form.harvestDurationDays', 'form.harvestDurationDaysHelp'),
+                    harvestDurationPin,
+                  ),
+                },
               }}
             />
           </>

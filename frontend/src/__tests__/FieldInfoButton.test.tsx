@@ -21,10 +21,10 @@ function FieldInDialog({ onClose, contextual = false }: { onClose: () => void; c
 }
 
 describe('FieldInfoButton', () => {
-  it('supports contextual hover, keyboard focus and explicit persistent activation', async () => {
+  it.each([false, true])('opens on hover and keyboard focus and pins on activation (contextual: %s, #1342)', async contextual => {
     const user = userEvent.setup();
     const close = vi.fn();
-    render(<FieldInDialog contextual onClose={close} />);
+    render(<FieldInDialog contextual={contextual} onClose={close} />);
     const button = screen.getByRole('button', { name: 'Info about Growth duration (days)' });
     expect(within(button).getByTestId('InfoOutlinedIcon')).toBeInTheDocument();
     await user.hover(button);
@@ -48,22 +48,42 @@ describe('FieldInfoButton', () => {
     await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
   });
 
-  it('opens on click only, not on hovering or focusing the button or the field', async () => {
+  it('stays closed while the field is hovered, focused or edited; a click pins it and keeps focus out of the input', async () => {
     const user = userEvent.setup();
     render(<FieldInDialog onClose={vi.fn()} />);
 
     const button = screen.getByRole('button', { name: 'Info about Growth duration (days)' });
-    await user.hover(screen.getByLabelText('Growth duration (days)'));
-    await user.hover(button);
-    button.focus();
+    const input = screen.getByLabelText('Growth duration (days)');
+    await user.hover(input);
+    await user.click(input);
+    await user.keyboard('42');
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(input).toHaveValue('42');
 
     await user.click(button);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Time from planting to harvest start.');
-    // The click does not move focus into the input.
-    expect(screen.getByLabelText('Growth duration (days)')).not.toHaveFocus();
+    // The click does not move focus into the input, and the pinned help outlasts the pointer.
+    expect(input).not.toHaveFocus();
+    await user.unhover(button);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.getByRole('tooltip')).toBeVisible();
     await user.click(button);
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+  });
+
+  it('closes a pinned help on a click elsewhere and when the focus moves on', async () => {
+    const user = userEvent.setup();
+    render(<FieldInDialog onClose={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Info about Growth duration (days)' });
+    await user.click(button);
+    expect(await screen.findByRole('tooltip')).toBeVisible();
+    await user.click(document.body);
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+    button.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('tooltip')).toBeVisible();
+    await user.tab({ shift: true });
     await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
   });
 

@@ -1,12 +1,11 @@
-import { useId, useState } from 'react';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import { FormControl, IconButton, MenuItem, Stack, Typography } from '@mui/material';
+import { useId } from 'react';
+import { FormControl, MenuItem, Stack, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
 import type { SeedExemptionStatus } from '../api/types';
-import { AppTooltip } from '../components/AppTooltip';
 import { wideSingleColumnFieldSx } from '../components/forms/formLayout';
 import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
 import { useTranslation } from '../i18n';
+import { FieldInfoButton } from './FieldInfoButton';
 
 interface SeedExemptionStatusFieldProps {
   value: SeedExemptionStatus;
@@ -17,7 +16,6 @@ interface SeedExemptionStatusFieldProps {
 export function SeedExemptionStatusField({ value, onChange, sx = wideSingleColumnFieldSx }: SeedExemptionStatusFieldProps) {
   const { t } = useTranslation('crops');
   const labelId = useId();
-  const [helpOpen, setHelpOpen] = useState(false);
   return (
     <FormControl sx={sx}>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
@@ -25,23 +23,8 @@ export function SeedExemptionStatusField({ value, onChange, sx = wideSingleColum
         <Typography id={labelId} variant="body2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
           {t('form.seedExemptionStatus')}
         </Typography>
-        <AppTooltip explanatory describeChild title={t('form.seedExemptionStatusHelp')}
-          open={helpOpen} onOpen={() => setHelpOpen(true)} onClose={() => setHelpOpen(false)}>
-          <IconButton
-            aria-label={t('form.seedExemptionStatusHelpButton')}
-            onClick={() => setHelpOpen(true)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && helpOpen) {
-                event.stopPropagation();
-                setHelpOpen(false);
-              }
-            }}
-            size="small"
-            sx={{ flexShrink: 0, minWidth: 36, minHeight: 36, '@media (pointer: coarse)': { minWidth: 44, minHeight: 44 } }}
-          >
-            <InfoOutlinedIcon fontSize="small" />
-          </IconButton>
-        </AppTooltip>
+        <FieldInfoButton title={t('form.seedExemptionStatusHelp')} ariaLabel={t('form.seedExemptionStatusHelpButton')}
+          sx={{ flexShrink: 0, minWidth: 36, minHeight: 36, '@media (pointer: coarse)': { minWidth: 44, minHeight: 44 } }} />
       </Stack>
       <Select
         value={value}

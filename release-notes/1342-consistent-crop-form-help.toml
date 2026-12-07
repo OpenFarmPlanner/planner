@@ -1,0 +1,25 @@
+id = "1342-consistent-crop-form-help"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Infosymbole in Kulturformularen zeigen ihre Hilfe jetzt einheitlich beim Zeigen oder Fokussieren; ein Klick hält sie offen. Neu: Hilfe zur Erntedauer."
+
+[text.en]
+summary = "Info icons in crop forms now all show their help on hover or focus, and a click keeps it open. Harvest duration now has help too."
+
+[text.fr]
+summary = "Les icônes d'information des formulaires de culture affichent leur aide au survol ou au focus ; un clic la garde ouverte. Aide ajoutée pour la durée de récolte."
+
+[text.es]
+summary = "Los iconos de información en formularios de cultivo muestran su ayuda al pasar el cursor o enfocar; un clic la fija. Nueva ayuda sobre la duración de cosecha."
+
+[text.it]
+summary = "Le icone informative dei moduli delle colture mostrano l'aiuto al passaggio del mouse o al focus; un clic lo fissa. Nuovo aiuto per la durata della raccolta."
+
+[text.pt]
+summary = "Os ícones de informação dos formulários de cultura mostram a ajuda ao passar o cursor ou focar; um clique fixa-a. Nova ajuda para a duração da colheita."
+
+[text.nl]
+summary = "Infopictogrammen in gewasformulieren tonen hun hulp nu bij aanwijzen of focus; een klik houdt die open. Nieuw: hulp bij de oogstduur."

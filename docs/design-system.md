@@ -114,12 +114,17 @@ form shares the 40px field height. Pass `size="medium"` only where a taller
 field is deliberate. A button sitting beside a field in one row matches that
 height on desktop. Use `helperText` for validation errors only. When a field
 needs explaining, put an info button at its end (`crops/FieldInfoButton.tsx`,
-combined with a library pin by `crops/fieldEndAdornment.tsx`): its tooltip
-opens on click, tap or keyboard (Escape closes it, not the dialog) and the
-button is named "Info zu {Feldname}". Hovering the field itself shows nothing,
-so a long form stays quiet under the pointer; the crop form keeps such help
-for the few fields whose meaning is not obvious (propagation, growth and
-harvest duration, thousand kernel weight). Older forms may still attach an
+combined with a library pin by `crops/fieldEndAdornment.tsx`), named
+"Info zu {Feldname}". Every info button of the crop and library forms, also in
+a label or heading (`inline`), behaves the same (#1342): hovering the icon or
+focusing it with the keyboard shows the help while the pointer or focus stays;
+a click, tap, Enter or Space pins it; activating it again, Escape (which does
+not close the dialog), a click elsewhere or moving focus away closes it, and a
+dismissal holds until the pointer leaves the icon. Hovering or focusing the
+field itself shows nothing, so a long form stays quiet under the pointer. The
+crop form keeps such help for the few fields whose meaning is not obvious
+(propagation, growth and harvest duration, rotation break, thousand kernel
+weight). Older forms may still attach an
 `AppTooltip` to the field itself; there use a placement that keeps an
 Autocomplete's options list visible (`top-start` or `right`).
 

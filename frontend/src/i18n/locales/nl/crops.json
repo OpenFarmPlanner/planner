@@ -267,6 +267,7 @@
     "growthDurationDaysError": "De groeiduur moet ≥ 0 zijn",
     "harvestDurationDays": "Oogstduur (dagen)",
     "harvestDurationDaysPlaceholder": "bijv. 28",
+    "harvestDurationDaysHelp": "Tijd van het begin tot het einde van de oogst.",
     "harvestDurationDaysRequired": "Oogstduur is verplicht",
     "harvestDurationDaysError": "De oogstduur moet ≥ 0 zijn",
     "propagationDurationDays": "Opkweekduur (dagen)",

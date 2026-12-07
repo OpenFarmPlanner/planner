@@ -15,7 +15,7 @@ import type { GetLibraryFieldPinProps } from '../libraryFieldPinProps';
 import type { PublicCropSpeciesOption } from '../publicCropNameSuggestions';
 import { CropSpeciesOptionContent } from '../CropSpeciesOptionContent';
 import { CropTagsField } from './CropTagsField';
-import { FieldInfoIcon } from '../FieldInfoIcon';
+import { FieldInfoButton } from '../FieldInfoButton';
 import { usePlantFamilies } from '../plantFamilies';
 import { SEED_TYPE_OPTIONS, SEED_TYPE_UNKNOWN_LABEL_KEY } from '../seedType';
 
@@ -446,7 +446,8 @@ export function BasicInfoSection({
         {speciesInvariantFieldsReadOnly ? (
           <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
             {'\u00A0'}
-            <FieldInfoIcon title={t('form.cropRotationInheritedTooltip')} />
+            <FieldInfoButton inline title={t('form.cropRotationInheritedTooltip')}
+              ariaLabel={t('form.fieldInfoAriaLabel', { field: t('form.sectionCropRotation') })} />
           </Box>
         ) : null}
       </Box>
@@ -507,7 +508,8 @@ export function BasicInfoSection({
             <>
               {t('form.rotationBreakYears')}
               {'\u00A0'}
-              <FieldInfoIcon title={rotationBreakTooltip} />
+              <FieldInfoButton inline title={rotationBreakTooltip}
+                ariaLabel={t('form.fieldInfoAriaLabel', { field: t('form.rotationBreakYears') })} />
             </>
           ) : t('form.rotationBreakYears')}
           value={invalidRotationBreakText ?? formData.rotation_break_years ?? ''}

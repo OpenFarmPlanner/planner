@@ -216,7 +216,7 @@ describe('CropForm variety override highlighting', () => {
     await waitFor(() => expect(cropFamilyField).toHaveValue('Carrot family'));
     expect(cropFamilyField).toBeDisabled();
     expect(screen.getByLabelText('form.rotationBreakYears')).toBeDisabled();
-    expect(screen.getByLabelText('form.cropRotationInheritedTooltip')).toBeInTheDocument();
+    expect(screen.getByRole('button', { description: 'form.cropRotationInheritedTooltip' })).toBeEnabled();
   }, 20000);
 
   it('does not turn a displayed inherited value into an own override on save', async () => {

@@ -267,6 +267,7 @@
     "growthDurationDaysError": "Wachstumsdauer muss ≥ 0 sein",
     "harvestDurationDays": "Erntedauer (Tage)",
     "harvestDurationDaysPlaceholder": "z.B. 28",
+    "harvestDurationDaysHelp": "Zeitraum vom Beginn bis zum Ende der Ernte.",
     "harvestDurationDaysRequired": "Erntedauer ist erforderlich",
     "harvestDurationDaysError": "Erntedauer muss ≥ 0 sein",
     "propagationDurationDays": "Anzuchtdauer (Tage)",

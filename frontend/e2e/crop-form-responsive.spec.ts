@@ -321,6 +321,82 @@ test.describe('crop edit dialog compact layout', () => {
   });
 });
 
+test.describe('crop form info buttons (#1342)', () => {
+  test.beforeEach(async ({ page, request }, testInfo) => {
+    await loginWithDeterministicProject(page, request, `crop-form-info-${testInfo.workerIndex}`);
+  });
+
+  test('show help on hover and focus, pin it on click and close it without closing the dialog', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const dialog = await openEditCropDialog(page);
+    const tooltip = page.getByRole('tooltip');
+    const harvest = dialog.getByLabel('Erntedauer (Tage)', { exact: true });
+    const harvestHelp = dialog.getByRole('button', { name: 'Info zu Erntedauer (Tage)', exact: true });
+    const rotationHelp = dialog.getByRole('button', { name: 'Info zu Anbaupause (Jahre)', exact: true });
+
+    // Hovering or editing the field shows nothing; hovering the icon shows the help until the pointer leaves.
+    await harvest.hover();
+    await harvest.fill('14');
+    await page.waitForTimeout(400);
+    await expect(tooltip).toHaveCount(0);
+    await harvestHelp.hover();
+    await expect(tooltip).toHaveText(de.form.harvestDurationDaysHelp);
+    await harvest.hover();
+    await expect(tooltip).toHaveCount(0);
+
+    // A click pins the help beyond the pointer; Escape closes it, not the dialog.
+    await harvestHelp.click();
+    await harvest.hover();
+    await page.waitForTimeout(400);
+    await expect(tooltip).toHaveText(de.form.harvestDurationDaysHelp);
+    await expect(harvest).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(harvest).toHaveValue('14');
+
+    // The label icon of the rotation break behaves the same.
+    await rotationHelp.hover();
+    await expect(tooltip).toContainText(de.form.rotationBreakYearsTooltip);
+    await rotationHelp.click();
+    await rotationHelp.click();
+    await expect(tooltip).toHaveCount(0);
+
+    // Keyboard focus shows it; Enter pins it; moving the focus on closes it.
+    await harvest.focus();
+    await page.keyboard.press('Tab');
+    await expect(harvestHelp).toBeFocused();
+    await expect(tooltip).toHaveText(de.form.harvestDurationDaysHelp);
+    await page.keyboard.press('Enter');
+    await expect(harvestHelp).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Shift+Tab');
+    await expect(tooltip).toHaveCount(0);
+  });
+
+  test.describe('on a touch phone', () => {
+    test.use({ viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true });
+
+    test('a tap pins the help inside the screen and a tap elsewhere closes it', async ({ page }, info) => {
+      const dialog = await openEditCropDialog(page);
+      const tooltip = page.getByRole('tooltip');
+      const harvestHelp = dialog.getByRole('button', { name: 'Info zu Erntedauer (Tage)', exact: true });
+      await harvestHelp.scrollIntoViewIfNeeded();
+      await harvestHelp.tap();
+      await expect(tooltip).toHaveText(de.form.harvestDurationDaysHelp);
+      // The visible bubble, not the positioning wrapper around it.
+      const bubble = tooltip.locator('.MuiTooltip-tooltip');
+      await expect(bubble).toHaveCSS('opacity', '1');
+      const box = (await bubble.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+      await page.screenshot({ path: info.outputPath('crop-form-info-phone.png'), animations: 'disabled' });
+      await dialog.getByRole('heading', { name: 'Kultur bearbeiten' }).tap();
+      await expect(tooltip).toHaveCount(0);
+      await expect(dialog.getByLabel('Erntedauer (Tage)', { exact: true })).not.toBeFocused();
+    });
+  });
+});
+
 test('keeps every variety form row on the shared three-column grid', async ({ page, request }, testInfo) => {
   await loginWithDeterministicProject(page, request, `crop-form-grid-${testInfo.workerIndex}`);
   const projectId = Number(await page.evaluate(() => window.localStorage.getItem('activeProjectId')));

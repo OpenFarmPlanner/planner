@@ -274,6 +274,7 @@
     "growthDurationDaysError": "La duración del cultivo debe ser ≥ 0",
     "harvestDurationDays": "Duración de la cosecha (días)",
     "harvestDurationDaysPlaceholder": "p. ej. 28",
+    "harvestDurationDaysHelp": "Tiempo desde el inicio hasta el final de la cosecha.",
     "harvestDurationDaysRequired": "La duración de la cosecha es obligatoria",
     "harvestDurationDaysError": "La duración de la cosecha debe ser ≥ 0",
     "propagationDurationDays": "Duración en semillero (días)",

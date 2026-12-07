@@ -267,6 +267,7 @@
     "growthDurationDaysError": "Growth duration must be ≥ 0",
     "harvestDurationDays": "Harvest duration (days)",
     "harvestDurationDaysPlaceholder": "e.g. 28",
+    "harvestDurationDaysHelp": "Time from the beginning to the end of harvest.",
     "harvestDurationDaysRequired": "Harvest duration is required",
     "harvestDurationDaysError": "Harvest duration must be ≥ 0",
     "propagationDurationDays": "Propagation duration (days)",
