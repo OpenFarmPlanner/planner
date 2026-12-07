@@ -184,6 +184,8 @@ interface OverlayProps {
   onConvertCropLayout?: () => void;
   onOpenCropLayoutPlan?: (id: number) => void;
   cropReference?: CropReference;
+  /** Warnings of genuinely over-allocated beds, announced with the bed target (#2313). */
+  bedCapacityWarnings?: ReadonlyMap<number, string>;
   taskLayer?: {
     summaries: ReadonlyMap<number, BedTaskSummary>;
     plantSummaries: ReadonlyMap<number, BedTaskSummary>;
@@ -225,7 +227,7 @@ export function GraphicalObjectOverlays({
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
   canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutMenu, onEditCropLayout, onConvertCropLayout, onOpenCropLayoutPlan, plantingLabels,
-  selectedEditPlant, inspectorTarget,
+  selectedEditPlant, inspectorTarget, bedCapacityWarnings,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
   const titleId = useId();
@@ -454,7 +456,9 @@ export function GraphicalObjectOverlays({
             tabIndex={object.type === 'plant' && tabKeys.get(object.id) !== object.key ? -1 : undefined}
             aria-label={object.type === 'plant' ? plantTargetLabels.get(object.key)
               : `${t(`hierarchy:details.entityType.${object.type}`)} · ${object.name}`}
-            aria-description={!editingAreas && object.type === 'bed' ? bedTaskDescription(object.id) : object.type === 'plant'
+            aria-description={!editingAreas && object.type === 'bed'
+              ? [bedCapacityWarnings?.get(object.id), bedTaskDescription(object.id)].filter(Boolean).join(' · ') || undefined
+              : object.type === 'plant'
               ? [object.phase, plantTaskDescriptions.get(object.id)].filter(Boolean).join(' · ') || undefined : undefined}
             aria-haspopup="menu" aria-keyshortcuts={object.type === 'plant'
               ? 'Shift+F10 ContextMenu ArrowLeft ArrowRight ArrowUp ArrowDown'

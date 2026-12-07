@@ -332,7 +332,9 @@
     },
     "cropLayout": {
       "automatic": "Disposizione automatica",
-      "unresolved": "Non è stato possibile individuare una striscia continua per questa superficie.",
+      "notArranged": "Non disposto automaticamente",
+      "fragmented": "La superficie basta, ma nessuna striscia continua è libera.",
+      "missing": "Per una disposizione automatica mancano superficie, date o misure dell’aiuola.",
       "conversion": {
         "title": "Converti in piante singole",
         "preview": "{{plants}} piante avranno posizioni modificabili singolarmente. L’assegnazione precedente di {{area}} m² verrà rimossa.",
@@ -456,6 +458,10 @@
       "failed": "Modifica non salvata",
       "draft": "Bozza non salvata",
       "confirmation": "Conferma necessaria"
+    },
+    "capacity": {
+      "overAllocated": "Aiuola sovraoccupata ({{dates}}): {{required}} m² pianificati, {{available}} m² disponibili, {{excess}} m² in eccesso.",
+      "succession": "Sovrapposizione delle raccolte consentita ({{dates}}): nominalmente {{required}} su {{available}} m²."
     }
   },
   "commands": {

@@ -52,3 +52,37 @@ describe('Graphic plantings of the selected bed', () => {
     expect(within(range).getAllByRole('listitem')[0]).toHaveTextContent('Geplante Belegung · 15.5.2026 bis 24.7.2026');
   });
 });
+
+describe('Graphic bed capacity feedback (#2313)', () => {
+  const reference: CropReference = { kind: 'date', date: '2026-05-20', today: false };
+  const cultivations = indexBedCultivations([plan(16), plan(17), plan(18, { crop: 4, crop_name: 'Salat' })]).get(20) ?? [];
+  const renderCapacity = (capacity?: { kind: 'overAllocated' | 'succession'; text: string }) => render(
+    <GraphicalCropPreview reference={reference} entries={projectBedCultivation(cultivations, reference, season)}
+      loading={false} failed={false} refresh={vi.fn()} placePlans={new Set([16, 17, 18])} onPlacePlan={vi.fn()}
+      arrangements={new Map([[16, { reason: 'capacity' }], [17, { reason: 'fragmented' }], [18, { reason: 'missing' }]])}
+      labels={plantingLabels(cultivations, i18n.t)} capacity={capacity} />);
+
+  it('states a genuine excess once for the bed and gives each planting its own neutral reason', () => {
+    renderCapacity({ kind: 'overAllocated', text: 'Beet überbelegt (20.5.2026): 8 m² geplant, 6 m² verfügbar, 2 m² zu viel.' });
+    const summary = screen.getByTestId('bed-capacity-summary');
+    expect(summary).toHaveAttribute('role', 'status');
+    expect(summary).toHaveClass('MuiAlert-colorWarning');
+    expect(screen.getAllByText(/überbelegt/)).toHaveLength(1);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('Nicht automatisch angeordnet');
+    expect(rows[0]).not.toHaveTextContent(/Beetfläche reicht/);
+    expect(rows[1]).toHaveTextContent('Die Fläche reicht, aber kein durchgehender Streifen ist frei.');
+    expect(rows[2]).toHaveTextContent('Für eine automatische Anordnung fehlen Fläche, Termine oder Beetmaße.');
+    expect(within(rows[0]).getByRole('button', { name: 'Pflanzmuster bearbeiten' })).toBeInTheDocument();
+    expect(within(rows[1]).getByRole('button', { name: 'Pflanzmuster bearbeiten' })).toBeInTheDocument();
+    expect(within(rows[2]).getByRole('button', { name: 'Grafisch platzieren' })).toBeInTheDocument();
+  });
+
+  it('shows a permitted harvest overlap as neutral information and nothing without a summary', () => {
+    const { unmount } = renderCapacity({ kind: 'succession', text: 'Erlaubte Ernteüberlappung' });
+    expect(screen.getByTestId('bed-capacity-summary')).toHaveClass('MuiAlert-colorInfo');
+    unmount();
+    renderCapacity();
+    expect(screen.queryByTestId('bed-capacity-summary')).not.toBeInTheDocument();
+  });
+});

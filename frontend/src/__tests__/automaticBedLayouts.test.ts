@@ -30,12 +30,27 @@ describe('automatic bed layouts', () => {
     expect([...arranged]).toEqual([[1, strip(4, 2.5)]]);
   });
 
-  it('distinguishes capacity from fragmented space and incomplete geometry or dates', () => {
+  it('distinguishes capacity from fragmented space and incomplete geometry, dates or area (#2313)', () => {
     const fixed = plan(2, 1, { layout: { kind: 'area', x_m: 0, y_m: 4, width_m: 1, length_m: 1 } });
-    expect(automaticBedLayouts([fixed, plan(1, 7)], [bed]).get(1)).toEqual({ reason: 'unresolved' });
+    expect(automaticBedLayouts([fixed, plan(1, 7)], [bed]).get(1)).toEqual({ reason: 'fragmented' });
     expect(automaticBedLayouts([fixed, plan(1, 12)], [bed]).get(1)).toEqual({ reason: 'capacity' });
-    expect(automaticBedLayouts([plan(1, 1)], [{ ...bed, width_m: null }]).get(1)).toEqual({ reason: 'unresolved' });
-    expect(automaticBedLayouts([plan(1, 1, { bed_layout_period: null })], [bed]).get(1)).toEqual({ reason: 'unresolved' });
+    expect(automaticBedLayouts([plan(1, 1)], [{ ...bed, width_m: null }]).get(1)).toEqual({ reason: 'missing' });
+    expect(automaticBedLayouts([plan(1, 1)], [{ ...bed, geometry: { reference: true } as Bed['geometry'] }]).get(1))
+      .toEqual({ reason: 'missing' });
+    expect(automaticBedLayouts([plan(1, 1, { bed_layout_period: null })], [bed]).get(1)).toEqual({ reason: 'missing' });
+    expect(automaticBedLayouts([plan(1, 0, { area_usage_sqm: null })], [bed]).get(1)).toEqual({ reason: 'missing' });
     expect(automaticBedLayouts([plan(1, 1)], [bed]).get(1)).toEqual(strip(0, 0.833333333));
+  });
+
+  it('counts only firm stages and never stems as exclusive area (#2313)', () => {
+    const harvest = plan(1, 12, { bed_layout_period: { start: '2026-04-01', end: '2026-05-14', occupied_end: '2026-06-30' } });
+    const follow = plan(2, 12, { bed_layout_period: { start: '2026-05-15', end: '2026-07-30' } });
+    expect([...automaticBedLayouts([harvest, follow], [bed]).values()]).toEqual([strip(0, 10), strip(0, 10)]);
+    const stems = plan(3, 12, { placement_mode: 'individual_bed', individual_positions: [{ id: 's', x_m: 0.3, y_m: 9.5 }] });
+    expect(automaticBedLayouts([plan(4, 6), stems], [bed]).get(4)).toEqual(strip(0, 5));
+  });
+
+  it('uses the recorded bed area as capacity', () => {
+    expect(automaticBedLayouts([plan(1, 6)], [{ ...bed, area_sqm: 5 }]).get(1)).toEqual({ reason: 'capacity' });
   });
 });

@@ -332,7 +332,9 @@
     },
     "cropLayout": {
       "automatic": "Distribución automática",
-      "unresolved": "No se ha podido determinar una franja continua para esta superficie.",
+      "notArranged": "Sin distribución automática",
+      "fragmented": "Hay superficie suficiente, pero no queda libre ninguna franja continua.",
+      "missing": "Faltan la superficie, las fechas o las medidas del bancal para una distribución automática.",
       "conversion": {
         "title": "Convertir en plantas individuales",
         "preview": "{{plants}} plantas tendrán posiciones editables. Se eliminará la asignación anterior de {{area}} m².",
@@ -456,6 +458,10 @@
       "failed": "Cambio no guardado",
       "draft": "Borrador sin guardar",
       "confirmation": "Confirmación necesaria"
+    },
+    "capacity": {
+      "overAllocated": "Bancal sobreasignado ({{dates}}): {{required}} m² planificados, {{available}} m² disponibles, {{excess}} m² de más.",
+      "succession": "Solapamiento de cosecha permitido ({{dates}}): nominalmente {{required}} de {{available}} m²."
     }
   },
   "commands": {
