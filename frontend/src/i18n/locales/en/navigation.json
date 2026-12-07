@@ -12,7 +12,12 @@
   "harvests": "Harvests",
   "seedDemand": "Seed demand",
   "youngPlantDemand": "Young plant demand",
-  "planningGroup": "Planting planning",
+  "groups": {
+    "masterData": "Master data",
+    "planning": "Planting planning",
+    "harvest": "Harvest & yield",
+    "procurement": "Purchasing"
+  },
   "graphicPlanning": "Graphical planting planner",
   "editGraphically": "Edit graphically",
   "short": {

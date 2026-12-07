@@ -43,6 +43,9 @@ return <Box ref={containerRef} sx={{ ... }}>...</Box>;
 - Hidden helper links stay out of the Tab order: the screen-reader navigation
   links in `RootLayout` are `tabIndex={-1}`, so Tab runs from the sidebar
   straight into the topbar instead of stopping on an invisible element.
+- The sidebar's section headings (#2337) only name their lists: they are no
+  links, toggles or Tab stops. Tab runs from Overview through the leaves, and
+  the Ctrl+Shift+↑/↓ page cycle (`KEYBOARD_NAV_ROUTES`) follows the same order.
 - The **active region** is tracked automatically: a single `focusin`
   listener on `document` finds which registered region contains
   `event.target`, picking the most deeply nested match when regions are

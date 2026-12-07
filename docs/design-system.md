@@ -73,6 +73,16 @@ against white), and `cropActivity` (the four seasonal crop activities, see
 [Crop activity colours](#crop-activity-colours)). Read it before introducing a
 colour — there is very likely already a token for what you need.
 
+**Main navigation sections** (#2337): Overview stands alone, the other
+destinations sit under four always-expanded sections whose order and
+membership come from `group` in `MAIN_NAV_ITEMS` (`navigation/mainNavigation.ts`).
+`NavigationSections` renders each section as a list named by its heading, in the
+desktop sidebar and the phone drawer alike. All headings share
+`getNavigationGroupHeadingSx` (14 px, weight 600, `text.primary`); leaves keep
+their own style, a common inset and the green active treatment. In the collapsed
+sidebar the headings are visually hidden and only a small gap separates the
+sections.
+
 **Breakpoints** are MUI's defaults: `sm` 600, `md` 900, `lg` 1200, `xl` 1536.
 Use the responsive object form (`px: { xs: 0, sm: 2 }`) or
 `theme.breakpoints.down('sm')`, not a hand-written media query.

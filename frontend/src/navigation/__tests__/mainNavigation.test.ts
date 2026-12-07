@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
-import { KEYBOARD_NAV_ROUTES, getKeyboardNavigationRouteFromPathname, MAIN_NAV_ITEMS, isNavItemActive, shouldDisableNavItem } from '../mainNavigation';
+import {
+  KEYBOARD_NAV_ROUTES, MAIN_NAV_GROUPS, MAIN_NAV_ITEMS, getKeyboardNavigationRouteFromPathname, groupNavigationItems,
+  isNavItemActive, shouldDisableNavItem, type MainNavigationGroup,
+} from '../mainNavigation';
 
 describe('shouldDisableNavItem', () => {
   it('disables project-dependent items when there is no active project', () => {
@@ -53,8 +56,23 @@ describe('MAIN_NAV_ITEMS', () => {
     expect(KEYBOARD_NAV_ROUTES).toEqual(['dashboard', 'fields-beds', 'crops', 'crop-library', 'planting-plans',
       'gantt-chart', 'graphic-planning', 'yield-overview', 'harvests', 'seed-demand', 'young-plant-demand', 'suppliers']
       .map(route => `/app/${route}`));
-    expect(MAIN_NAV_ITEMS.filter(item => item.planningLeaf).map(item => item.labelKey))
-      .toEqual(['plantingPlans', 'ganttChart', 'graphicPlanning']);
+  });
+
+  it('lists the leaves under their four sections in the approved order (#2337)', () => {
+    expect(groupNavigationItems(MAIN_NAV_ITEMS).map(section => [section.group, section.items.map(item => item.labelKey)]))
+      .toEqual([
+        ['masterData', ['fieldsAndBeds', 'crops', 'cropLibrary']],
+        ['planning', ['plantingPlans', 'ganttChart', 'graphicPlanning']],
+        ['harvest', ['yieldOverview', 'harvests']],
+        ['procurement', ['seedDemand', 'youngPlantDemand', 'suppliers']],
+      ]);
+    expect(groupNavigationItems(MAIN_NAV_ITEMS).map(section => section.group)).toEqual([...MAIN_NAV_GROUPS]);
+  });
+
+  it('keeps standalone entries apart from the sections', () => {
+    const overview: { to: string; group?: MainNavigationGroup } = { to: '/app/dashboard' };
+    expect(groupNavigationItems([overview, ...MAIN_NAV_ITEMS.slice(0, 1)]))
+      .toEqual([{ group: null, items: [overview] }, { group: 'masterData', items: [MAIN_NAV_ITEMS[0]] }]);
   });
 
   it('marks every current main navigation destination as project-dependent', () => {
@@ -78,6 +96,13 @@ describe('navigation menu labels', () => {
       expect(i18n.exists(`navigation:short.${key}`, { lng: language })).toBe(true);
       expect(t(`short.${key}`).length).toBeLessThanOrEqual(t(key).length);
     }
+  });
+
+  it.each(['de', 'en', 'fr', 'es', 'it', 'nl', 'pt'])('names every section in %s', (language) => {
+    const t = i18n.getFixedT(language, 'navigation');
+    const labels = MAIN_NAV_GROUPS.map(group => t(`groups.${group}`));
+    for (const group of MAIN_NAV_GROUPS) expect(i18n.exists(`navigation:groups.${group}`, { lng: language })).toBe(true);
+    expect(new Set(labels).size).toBe(MAIN_NAV_GROUPS.length);
   });
 
   it('keeps the full term as page title where the menu label is shortened', () => {

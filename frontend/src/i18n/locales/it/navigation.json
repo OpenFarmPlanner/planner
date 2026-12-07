@@ -12,7 +12,12 @@
   "harvests": "Raccolte",
   "seedDemand": "Fabbisogno di sementi",
   "youngPlantDemand": "Fabbisogno di piantine",
-  "planningGroup": "Pianificazione colturale",
+  "groups": {
+    "masterData": "Dati di base",
+    "planning": "Pianificazione colturale",
+    "harvest": "Raccolta e resa",
+    "procurement": "Approvvigionamento"
+  },
   "graphicPlanning": "Pianificazione grafica delle colture",
   "editGraphically": "Modifica nella vista grafica",
   "short": {

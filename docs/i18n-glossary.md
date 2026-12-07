@@ -66,6 +66,18 @@ and English currently use the same text for both.
 | Feldbelegung (Kalender-Modus) | Occupation / Occupation des parcelles | Ocupación / Ocupación de parcelas | Occupazione / Occupazione degli appezzamenti | Ocupação / Ocupação das parcelas | Bezetting / Perceelbezetting |
 | Anzucht (Kalender-Modus) | Pépinière / Pépinière | Semillero / Semillero | Vivaio / Vivaio | Viveiro / Viveiro | Opkweek / Opkweek |
 
+The sidebar and the phone drawer group these destinations under four section
+headings (`navigation:groups.*`, #2337). Headings are not shortened, and the
+planning heading also prefixes the accessible names of its leaves
+(*Anbauplanung · Tabelle*):
+
+| DE | EN | FR | ES | IT | PT | NL |
+| --- | --- | --- | --- | --- | --- | --- |
+| Stammdaten | Master data | Données de base | Datos maestros | Dati di base | Dados de base | Stamgegevens |
+| Anbauplanung | Planting planning | Planification des cultures | Planificación de cultivos | Pianificazione colturale | Planeamento de culturas | Teeltplanning |
+| Ernte & Ertrag | Harvest & yield | Récolte et rendement | Cosecha y rendimiento | Raccolta e resa | Colheita e rendimento | Oogst en opbrengst |
+| Beschaffung | Purchasing | Approvisionnement | Aprovisionamiento | Approvvigionamento | Aprovisionamento | Inkoop |
+
 Add actions name only the object: *Ajouter une parcelle*, *Añadir
 parcela* — never *Ajouter une nouvelle …* / *Añadir nuevo …* unless the
 German says *neu*.

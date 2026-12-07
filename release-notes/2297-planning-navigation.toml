@@ -4,22 +4,29 @@ highlight = false
 link = "/app/graphic-planning"
 
 [text.de]
-summary = "Tabelle, Kalender und Grafik findest du unter Anbauplanung. Über „Grafisch bearbeiten“ öffnest du die ausgewählte Anbaufläche direkt in der Grafik."
+summary = "Die Navigation ist in vier Bereiche gegliedert: Stammdaten, Anbauplanung mit Tabelle, Kalender und Grafik, Ernte & Ertrag sowie Beschaffung."
+details = "Über „Grafisch bearbeiten“ öffnest du die ausgewählte Anbaufläche direkt in der Grafik."
 
 [text.en]
-summary = "Table, Calendar and Graphic now sit together under Planting planning. Use Edit graphically to open the selected growing area in the planner."
+summary = "The navigation is grouped into four sections: Master data, Planting planning with Table, Calendar and Graphic, Harvest & yield, and Purchasing."
+details = "Use Edit graphically to open the selected growing area in the planner."
 
 [text.fr]
-summary = "Le tableau, le calendrier et le graphique sont réunis sous Planification des cultures. « Modifier graphiquement » ouvre la surface sélectionnée."
+summary = "La navigation compte quatre sections : Données de base, Planification des cultures (tableau, calendrier, graphique), Récolte et rendement, Approvisionnement."
+details = "« Modifier graphiquement » ouvre la surface sélectionnée."
 
 [text.es]
-summary = "La tabla, el calendario y el gráfico están en Planificación de cultivos. «Editar gráficamente» abre la zona de cultivo seleccionada."
+summary = "La navegación tiene cuatro secciones: Datos maestros, Planificación de cultivos (tabla, calendario, gráfico), Cosecha y rendimiento y Aprovisionamiento."
+details = "«Editar gráficamente» abre la zona de cultivo seleccionada."
 
 [text.it]
-summary = "Tabella, calendario e grafica sono riuniti in Pianificazione colturale. «Modifica nella vista grafica» apre la superficie selezionata."
+summary = "La navigazione è divisa in quattro sezioni: Dati di base, Pianificazione colturale (tabella, calendario, grafica), Raccolta e resa, Approvvigionamento."
+details = "«Modifica nella vista grafica» apre la superficie selezionata."
 
 [text.nl]
-summary = "Tabel, kalender en kaart staan samen onder Teeltplanning. Met Grafisch bewerken open je het geselecteerde teeltoppervlak op de kaart."
+summary = "De navigatie is verdeeld in vier secties: Stamgegevens, Teeltplanning met Tabel, Kalender en Grafisch, Oogst en opbrengst, en Inkoop."
+details = "Met Grafisch bewerken open je het geselecteerde teeltoppervlak op de kaart."
 
 [text.pt]
-summary = "A tabela, o calendário e o gráfico estão em Planeamento de culturas. «Editar graficamente» abre a área de cultivo selecionada."
+summary = "A navegação está organizada em quatro secções: Dados de base, Planeamento de culturas (tabela, calendário, gráfico), Colheita e rendimento e Aprovisionamento."
+details = "«Editar graficamente» abre a área de cultivo selecionada."

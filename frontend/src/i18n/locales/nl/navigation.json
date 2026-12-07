@@ -12,7 +12,12 @@
   "harvests": "Oogsten",
   "seedDemand": "Zaadbehoefte",
   "youngPlantDemand": "Plantgoedbehoefte",
-  "planningGroup": "Teeltplanning",
+  "groups": {
+    "masterData": "Stamgegevens",
+    "planning": "Teeltplanning",
+    "harvest": "Oogst en opbrengst",
+    "procurement": "Inkoop"
+  },
   "graphicPlanning": "Grafische teeltplanning",
   "editGraphically": "Grafisch bewerken",
   "short": {
