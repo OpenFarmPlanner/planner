@@ -10,8 +10,9 @@ import { extractApiErrorCode } from '../api/errors';
 import { buildSafeImportSyncChoices, canKeepSyncFieldLocally, splitSyncChoices, type PublicCropSyncChoices } from './publicCropSync';
 import { PublicLibraryTermsConsent } from './PublicLibraryTermsConsent';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
+import { preselectedImportTarget, type CropLinkCandidate } from './importTargetPreselection';
 
-export type CropLinkCandidate = Pick<Crop, 'id' | 'name' | 'variety' | 'source_public_crop'> & { species_match?: boolean };
+export type { CropLinkCandidate };
 
 export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLinked, termsAlreadyAccepted = false, onTermsAccepted, onDecision, decisionProgress, allowSharing = true, batchReview }: {
   decisionProgress?: string;
@@ -30,16 +31,15 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
 }) {
   const { t, i18n } = useTranslation(['crops', 'common']);
   const canCreate = Boolean(publicCrop.variety?.trim() || !candidates.some(candidate => candidate.species_match));
-  const onlyCandidate = candidates.length === 1 && candidates[0].species_match && !candidates[0].source_public_crop
-    ? candidates[0].id : undefined;
   const savedDecision = batchReview?.decision;
-  const [target, setTarget] = useState<number | 'new' | undefined>(() => {
+  const [initialTarget] = useState<number | 'new' | undefined>(() => {
     if (savedDecision?.target_id && candidates.some(candidate => candidate.id === savedDecision.target_id && !candidate.source_public_crop)) {
       return savedDecision.target_id;
     }
     if (!candidates.length || (savedDecision && !savedDecision.target_id && canCreate)) return 'new';
-    return onlyCandidate;
+    return preselectedImportTarget(candidates);
   });
+  const [target, setTarget] = useState(initialTarget);
   const [mode, setMode] = useState<'copy' | 'link'>(() => savedDecision
     ? (savedDecision.link_to_library ? 'link' : 'copy')
     : onDecision || candidates.some(candidate => !candidate.source_public_crop) ? 'link' : 'copy');
@@ -103,6 +103,10 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const selection = splitSyncChoices(changes ?? [], choices, { allowLocal: mode === 'link' });
   const needsConsent = mode === 'link' && selection.pushFields.length > 0 && !termsAlreadyAccepted;
   const hasSelectable = candidates.some(candidate => !candidate.source_public_crop);
+  // The intro names the open decision; it follows the opening state, so choosing a target does not reflow it.
+  const intro = !candidates.length ? 'library.importDecision.newCrop'
+    : typeof initialTarget === 'number' ? 'library.importDecision.existing'
+      : hasSelectable ? 'library.importDecision.chooseExisting' : null;
   const ready = target === 'new' ? canCreate && hasProject : Boolean(targetId && preview.preview && !unresolvedFields?.size);
   const confirm = async () => {
     if (!ready || (needsConsent && !acceptedLicense) || submittingRef.current) return;
@@ -160,7 +164,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
         <Stack spacing={2}>
           {decisionProgress ? <Typography role="status">{decisionProgress}</Typography> : null}
           <Typography variant="subtitle2">{getPublicCropTitle(publicCrop, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName'))}</Typography>
-          <Typography variant="body2">{t(candidates.length ? 'library.importDecision.existing' : 'library.importDecision.newCrop')}</Typography>
+          {intro ? <Typography variant="body2">{t(intro)}</Typography> : null}
           {candidates.length ? <TextField select fullWidth label={t('library.linkExisting.localTarget')} value={target ?? ''}
             disabled={submitting} onChange={event => { setTarget(event.target.value === 'new' ? 'new' : Number(event.target.value)); setBatchChoices(null); setExplicitShares(new Set()); setAcceptedLicense(false); setFailed(null); }}>
             {candidates.map(crop => <MenuItem key={crop.id} value={crop.id} disabled={Boolean(crop.source_public_crop)}>

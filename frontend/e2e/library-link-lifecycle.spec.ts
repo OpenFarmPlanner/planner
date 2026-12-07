@@ -356,9 +356,8 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
         if (resolvesDifferences) await page.getByRole('textbox').first().fill(species.name);
         await page.getByRole('button', { name: labels.library.varietyImport.importParent }).first().click();
       }
-      if (unclassified) await expect(page.getByRole('button', { name: labels.library.importDecision.link, exact: true })).toBeDisabled();
-      await page.getByRole('combobox', { name: labels.library.linkExisting.localTarget }).click();
-      await page.getByRole('option', { name: species.name, exact: true }).click();
+      // The only existing culture is preselected, matched by species or, when unclassified, by name (#2308).
+      await expect(page.getByRole('combobox', { name: labels.library.linkExisting.localTarget })).toHaveText(species.name);
       if (entryPoint === 'copy') await page.getByRole('radio', { name: labels.library.importDecision.copy, exact: true }).click();
       else await expect(page.getByRole('radio', { name: labels.library.importDecision.link, exact: true })).toBeChecked();
     } else {
@@ -514,6 +513,100 @@ for (const entryPoint of ['publish', 'import', 'copy', 'resolve', 'resolve-brows
     expect(failures).toEqual([]);
   });
 }
+
+test('an unambiguous existing culture is preselected in the library comparison and ties stay open (#2308)', async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  await loginWithDeterministicProject(page, request, `library-preselect-source-${stamp}`, { loginAsAdmin: true, libraryModerator: true });
+  const species = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name: `Synthetic Rote Rübe ${stamp}` });
+  const alias = `Synthetic Beetroot ${stamp}`;
+  await apiRequest(page, 'POST', `/crop-species/${species.id}/approve/`, {
+    translations: ['de', 'en', 'fr', 'es'].map((language_code) => ({ language_code, common_name: language_code === 'en' ? alias : species.name })),
+  });
+  const source = await apiRequest<CropRow>(page, 'POST', '/crops/', {
+    name: species.name, variety: '', crop_species: species.id, growth_duration_days: 80, harvest_duration_days: 20,
+  });
+  const published = await apiRequest<PublishResponse>(page, 'POST', `/crops/${source.id}/publish-public/`, {
+    accepted_public_library_terms: true, crop_species_id: species.id, publish_as_general: true, original_language_code: 'de',
+  });
+  await apiRequest(page, 'POST', '/auth/logout/', {});
+  await loginWithDeterministicProject(page, request, `library-preselect-target-${stamp}`, { loginAsAdmin: true });
+  // An unclassified culture of the same name is the only candidate, as for "Rote Rübe" in the report.
+  const local = await apiRequest<CropRow>(page, 'POST', '/crops/', {
+    name: species.name, variety: '', growth_duration_days: 90, harvest_duration_days: 20, notes: 'Private synthetic note',
+  });
+  type SavedCrop = CropRow & { crop_species: number | null; source_public_crop: number | null; notes: string; updated_at: string };
+  const rows = async () => (await apiRequest<{ results: SavedCrop[] }>(page, 'GET', '/crops/?page_size=500')).results;
+  const before = await rows();
+  await page.waitForLoadState('networkidle');
+  const failures = trackFailedApiCalls(page);
+  const labels = germanCrops.library;
+  const dialog = page.getByRole('dialog', { name: labels.importDecision.title, exact: true });
+  const target = dialog.getByRole('combobox', { name: labels.linkExisting.localTarget });
+  const openComparison = async () => {
+    await page.goto(`/app/crop-library?cropId=${published.public_crop.id}`);
+    await page.getByRole('button', { name: labels.varietyImport.importParent }).first().click();
+    await expect(dialog).toBeVisible();
+  };
+  const cancel = async () => {
+    await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  };
+
+  for (let opening = 0; opening < 2; opening++) {
+    await openComparison();
+    await expect(target).toHaveText(species.name);
+    await expect(dialog.getByText(labels.importDecision.existing, { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: labels.importDecision.link, exact: true })).toBeEnabled();
+    if (opening === 0) {
+      for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
+        await page.setViewportSize(viewport);
+        const bounds = await dialog.boundingBox();
+        expect(bounds?.x).toBeGreaterThanOrEqual(0);
+        expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
+        await target.scrollIntoViewIfNeeded();
+        await expect(target).toBeInViewport();
+        await page.screenshot({ path: testInfo.outputPath(`preselected-target-${viewport.width}.png`), animations: 'disabled' });
+      }
+    }
+    await cancel();
+  }
+  expect(await rows()).toEqual(before);
+
+  // Two unclassified name matches are a tie: nothing is chosen for the user.
+  const other = await apiRequest<CropRow>(page, 'POST', '/crops/', { name: alias, variety: '' });
+  await openComparison();
+  await expect(target).not.toHaveText(/\p{L}/u);
+  await expect(dialog.getByText(labels.importDecision.chooseExisting, { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: labels.importDecision.link, exact: true })).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath('ambiguous-target.png'), animations: 'disabled' });
+  await cancel();
+
+  // A species match is decisive among weaker name suggestions; a manual choice still wins.
+  await apiRequest(page, 'PATCH', `/crops/${local.id}/`, { crop_species: species.id });
+  const classified = await rows();
+  await openComparison();
+  await expect(target).toHaveText(species.name);
+  await target.click();
+  await page.getByRole('option', { name: alias, exact: true }).click();
+  await expect(target).toHaveText(alias);
+  await expect(dialog.getByRole('button', { name: labels.importDecision.link, exact: true })).toBeEnabled();
+  await target.click();
+  await page.getByRole('option', { name: species.name, exact: true }).click();
+  await dialog.getByRole('radio', { name: labels.importDecision.copy, exact: true }).click();
+  const confirm = dialog.getByRole('button', { name: labels.importDecision.copy, exact: true });
+  await expect(confirm).toBeEnabled();
+  expect(await rows()).toEqual(classified);
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+
+  const after = await rows();
+  expect(after.map(crop => crop.id).sort()).toEqual(classified.map(crop => crop.id).sort());
+  const copied = after.find(crop => crop.id === local.id);
+  expect(copied).toMatchObject({ crop_species: species.id, source_public_crop: null, notes: 'Private synthetic note' });
+  expect(after.find(crop => crop.id === other.id)).toEqual(classified.find(crop => crop.id === other.id));
+  expect(failures).toEqual([]);
+});
 
 test.describe('direct linked library imports', () => {
   // Service workers bypass page routes; these cases control refresh failures.

@@ -1,0 +1,25 @@
+id = "2308-preselect-existing-culture"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Beim Import aus der Kulturbibliothek ist eine eindeutig passende Kultur deines Projekts jetzt vorausgewählt. Gibt es mehrere, wählst du weiterhin selbst."
+
+[text.en]
+summary = "When importing from the crop library, a clearly matching crop in your project is now preselected. If several match, you still choose."
+
+[text.fr]
+summary = "Lors d'un import depuis la bibliothèque, une culture du projet clairement correspondante est désormais présélectionnée. S'il y en a plusieurs, vous choisissez."
+
+[text.es]
+summary = "Al importar de la biblioteca, un cultivo de tu proyecto que coincide claramente ya viene preseleccionado. Si coinciden varios, sigues eligiendo tú."
+
+[text.it]
+summary = "Importando dalla biblioteca, una coltura del progetto chiaramente corrispondente ora è preselezionata. Se ne corrispondono diverse, scegli tu."
+
+[text.pt]
+summary = "Ao importar da biblioteca, uma cultura do projeto claramente correspondente fica agora pré-selecionada. Se houver várias, continua a ser preciso escolher."
+
+[text.nl]
+summary = "Bij een import uit de bibliotheek is een duidelijk passend gewas uit je project nu voorgeselecteerd. Passen er meerdere, dan kies je zelf."

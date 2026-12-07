@@ -140,11 +140,13 @@ Rules that cut across cells:
 | One-time import into unlinked existing crop | Apply selected fields in place; retain/set provenance; no sync link, baseline or pins; later library changes produce no update action |
 | No matching project crop | One click on Import and link creates a linked crop from library values, without another dialog; an implicit general parent is linked only when newly created |
 | Single stable unlinked candidate | Display selected target clearly; no write until explicit confirmation |
-| Name-only or multiple candidates | Require explicit target selection; name-only suggestions permit explicit new-copy choice |
+| Single unlinked name-only candidate | Preselect it (#2308); no write until explicit confirmation; an explicit new copy stays selectable |
+| One species match among name-only suggestions | Preselect the species match (#2308); the user may choose a suggestion instead |
+| Tied candidates (two species matches, two name-only suggestions, or a species match linked elsewhere) | Require explicit target selection; name-only suggestions permit explicit new-copy choice |
 | All candidates already linked | Preserve links; explain existing update path; never replace or remove a link through one-time copy |
-| Unclassified crop matches a translated name/synonym | Suggest target; require explicit confirmation |
+| Unclassified crop matches a translated name/synonym | Suggest target (preselected only as the sole candidate); require explicit confirmation |
 | Already-linked target | Retain re-import conflict/update behavior; reject another initial link |
-| Multiple candidates | No preselected target; reject links retaining duplicate general rows of one species |
+| Multiple candidates | No preselected target unless one species match is decisive; reject links retaining duplicate general rows of one species |
 | Entry/local row changed after preview | Refuse stale confirmation; reload comparison; no partial mutation |
 | General identity writers | CRUD, initial link/copy, library sync/update, implicit general creation, species assignment and restore serialize on the project row and reject a conflicting active general identity. Busy projects return 409 rather than waiting in reverse library/project lock order. Legacy duplicates remain readable; no canonical row is selected. |
 | Legacy numbered import beside a manual general culture | Pulling the occupied library name through public-sync returns 409 crop_name_conflict; both rows, references, pins, history and public data stay unchanged, including on retry. The comparison stays open with decisions intact and a localized inline error. Correction is explicit; cancel writes nothing. |

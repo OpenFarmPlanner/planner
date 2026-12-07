@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ExistingCropLinkDialog, type CropLinkCandidate } from '../crops/ExistingCropLinkDialog';
+import { preselectedImportTarget } from '../crops/importTargetPreselection';
 import type { PublicCrop } from '../api/types';
 import i18n from '../i18n';
 
@@ -19,10 +20,12 @@ const candidate: CropLinkCandidate = { id: 1, name: 'Tomato', variety: '', sourc
 const button = (mode: 'copy' | 'link' = 'link') => screen.getByRole('button', { name: t(`library.importDecision.${mode}`) });
 const contribution = { pushFields: [], acceptedPublicLibraryTerms: false };
 
-function setup(candidates = [candidate], termsAlreadyAccepted = true) {
+const nameOnly: CropLinkCandidate = { id: 5, name: 'Paradeiser', variety: '', source_public_crop: null, species_match: false };
+
+function setup(candidates = [candidate], termsAlreadyAccepted = true, entry = publicCrop) {
   const onLinked = vi.fn();
   const onClose = vi.fn();
-  render(<MemoryRouter><ExistingCropLinkDialog publicCrop={publicCrop} candidates={candidates}
+  render(<MemoryRouter><ExistingCropLinkDialog publicCrop={entry} candidates={candidates}
     termsAlreadyAccepted={termsAlreadyAccepted} onClose={onClose} onLinked={onLinked} /></MemoryRouter>);
   return { onLinked, onClose };
 }
@@ -70,6 +73,7 @@ describe('ExistingCropLinkDialog', () => {
 
   it('requires an explicit target for multiple candidates', async () => {
     setup([candidate, { ...candidate, id: 2, name: 'Another Tomato' }]);
+    expect(screen.getByText(t('library.importDecision.chooseExisting'))).toBeVisible();
     expect(preview).not.toHaveBeenCalled();
     expect(button()).toBeDisabled();
     fireEvent.mouseDown(screen.getByRole('combobox'));
@@ -79,12 +83,64 @@ describe('ExistingCropLinkDialog', () => {
     await waitFor(() => expect(link).toHaveBeenCalledWith(2, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
   });
 
-  it('keeps name-only matches as suggestions requiring target confirmation', () => {
-    setup([{ ...candidate, species_match: false }]);
-    expect(preview).not.toHaveBeenCalled();
-    expect(button()).toBeDisabled();
+  it.each([
+    ['the only candidate, matched by name', [nameOnly], 5],
+    ['the only stable match among name-only suggestions', [nameOnly, candidate], 1],
+    ['nothing for two stable matches', [candidate, { ...candidate, id: 2 }], undefined],
+    ['nothing for two name-only suggestions', [nameOnly, { ...nameOnly, id: 6 }], undefined],
+    ['nothing when the stable match is already linked', [{ ...candidate, source_public_crop: 9 }, nameOnly], undefined],
+    ['nothing for an already linked only candidate', [{ ...nameOnly, source_public_crop: 9 }], undefined],
+    ['nothing without candidates', [], undefined],
+  ] as const)('preselects %s (#2308)', (_, candidates, expected) => {
+    expect(preselectedImportTarget(candidates)).toBe(expected);
+  });
+
+  it('preselects a single name-only suggestion and still offers a new copy (#2308)', async () => {
+    const { onLinked } = setup([nameOnly]);
+    expect(screen.getByRole('combobox')).toHaveTextContent('Paradeiser');
+    expect(screen.getByText(t('library.importDecision.existing'))).toBeVisible();
+    await waitFor(() => expect(button()).toBeEnabled());
+    expect(preview).toHaveBeenCalledWith(5, 77);
+    expect(link).not.toHaveBeenCalled();
     fireEvent.mouseDown(screen.getByRole('combobox'));
-    expect(screen.getByRole('option', { name: t('library.importConflictDialog.importAsNew') })).toBeVisible();
+    fireEvent.click(screen.getByRole('option', { name: t('library.importConflictDialog.importAsNew') }));
+    fireEvent.click(button());
+    await waitFor(() => expect(importNew).toHaveBeenCalledWith(77, 'new', { linkToLibrary: true, baseVersion: 4, expectedProjectId: 42 }));
+    expect(onLinked).toHaveBeenCalledWith({ id: 3, name: 'Tomato' });
+    expect(link).not.toHaveBeenCalled();
+  });
+
+  it('preselects the stable match among name-only suggestions and respects a manual change (#2308)', async () => {
+    setup([nameOnly, candidate]);
+    expect(screen.getByRole('combobox')).toHaveTextContent('Tomato');
+    await waitFor(() => expect(button()).toBeEnabled());
+    expect(preview).toHaveBeenLastCalledWith(1, 77);
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'Paradeiser' }));
+    await waitFor(() => expect(preview).toHaveBeenLastCalledWith(5, 77));
+    await waitFor(() => expect(button()).toBeEnabled());
+    expect(screen.getByRole('combobox')).toHaveTextContent('Paradeiser');
+    fireEvent.click(button());
+    await waitFor(() => expect(link).toHaveBeenCalledWith(5, 77, ['growth_duration_days'], 4, '2026-11-14T12:00:00Z', ['notes'], contribution));
+  });
+
+  it.each([
+    ['two stable matches', [candidate, { ...candidate, id: 2, name: 'Tomate' }]],
+    ['a stable match linked elsewhere beside a name-only suggestion', [{ ...candidate, source_public_crop: 9 }, nameOnly]],
+    ['two name-only suggestions', [nameOnly, { ...nameOnly, id: 6, name: 'Liebesapfel' }]],
+  ] as const)('leaves %s for the user to choose (#2308)', (_, candidates) => {
+    setup([...candidates]);
+    expect(screen.getByRole('combobox').textContent?.trim().replace('\u200b', '')).toBe('');
+    expect(screen.getByText(t('library.importDecision.chooseExisting'))).toBeVisible();
+    expect(button()).toBeDisabled();
+    expect(preview).not.toHaveBeenCalled();
+  });
+
+  it('preselects a matching variety with its variety name (#2308)', async () => {
+    setup([{ ...candidate, id: 8, variety: 'Roma' }], true, { ...publicCrop, variety: 'Roma' });
+    expect(screen.getByRole('combobox')).toHaveTextContent('Tomato · Roma');
+    await waitFor(() => expect(button()).toBeEnabled());
+    expect(preview).toHaveBeenCalledWith(8, 77);
   });
 
   it.each(['copy', 'link'] as const)('imports a new crop using the confirmed %s mode', async mode => {
