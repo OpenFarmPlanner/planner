@@ -332,7 +332,9 @@
     },
     "cropLayout": {
       "automatic": "Disposition automatique",
-      "unresolved": "Aucune bande continue n’a pu être déterminée pour cette surface.",
+      "notArranged": "Non disposé automatiquement",
+      "fragmented": "La surface suffit, mais aucune bande continue n’est libre.",
+      "missing": "Surface, dates ou dimensions de la planche manquantes pour une disposition automatique.",
       "conversion": {
         "title": "Convertir en plants individuels",
         "preview": "{{plants}} plants auront des positions modifiables individuellement. La surface attribuée de {{area}} m² sera supprimée.",
@@ -456,6 +458,10 @@
       "failed": "Modification non enregistrée",
       "draft": "Brouillon non enregistré",
       "confirmation": "Confirmation requise"
+    },
+    "capacity": {
+      "overAllocated": "Planche surréservée ({{dates}}) : {{required}} m² prévus, {{available}} m² disponibles, {{excess}} m² en trop.",
+      "succession": "Chevauchement de récolte autorisé ({{dates}}) : nominalement {{required}} sur {{available}} m²."
     }
   },
   "commands": {

@@ -8,6 +8,7 @@ from django.db import connection
 from django.test import TestCase, override_settings
 
 from farm.models import Bed, Crop, Field, FieldLayout, PlantingPlan, Project, Task
+from farm.services.bed_capacity import SuccessionRule, bed_occupancy_period, calculate_bed_capacity
 
 
 @override_settings(DJANGO_ENV='development')
@@ -134,10 +135,58 @@ class GraphicalLayoutSeedTests(TestCase):
         self.seed(automatic_bed_layouts=True)
         self.assertEqual(Project.objects.count(), before)
         self.seed(automatic_bed_layouts=True, apply=True)
-        bed = Bed.objects.get(project__slug=f'local-automatic-bed-layouts-{self.user.pk}')
+        bed = Bed.objects.get(project__slug=f'local-automatic-bed-layouts-{self.user.pk}',
+                              name='Strip bed')
         plans = PlantingPlan.objects.filter(bed=bed).order_by('pk')
         self.assertEqual([float(p.area_usage_sqm) for p in plans], [6, 3, 3])
         self.assertTrue(all(not p.layout and p.harvest_date for p in plans))
         plans.update(notes='Reviewed locally')
         self.seed(automatic_bed_layouts=True, apply=True)
         self.assertEqual(plans.filter(notes='Reviewed locally').count(), 3)
+
+    def test_automatic_bed_fixture_capacity_cases_follow_the_backend_rules(self):
+        """#2313: overfull, succession, fragmented and incomplete data, per the save check."""
+        self.seed(automatic_bed_layouts=True, apply=True)
+        project = Project.objects.get(slug=f'local-automatic-bed-layouts-{self.user.pk}')
+        rule = SuccessionRule.for_project(project)
+
+        def fits(plan: PlantingPlan) -> bool:
+            start, firm_end, _ = bed_occupancy_period(plan, rule, {})
+            capacity = calculate_bed_capacity(plan.bed, start=start, end=firm_end,
+                                              exclude_plan_id=plan.pk, rule=rule)
+            return capacity.has_room_for(plan.area_usage_sqm)
+
+        def plans(bed_name: str) -> list[PlantingPlan]:
+            return list(PlantingPlan.objects.filter(bed__project=project, bed__name=bed_name)
+                        .select_related('bed', 'crop').order_by('planting_date', 'pk'))
+
+        self.assertFalse(all(fits(plan) for plan in plans('Overfull bed')))
+        predecessor, follow_up = plans('Succession bed')
+        self.assertTrue(fits(predecessor) and fits(follow_up))
+        _, firm_end, occupied_end = bed_occupancy_period(predecessor, rule, {})
+        self.assertLess(firm_end, follow_up.planting_date)
+        self.assertGreaterEqual(occupied_end, follow_up.planting_date)
+        fixed, automatic = sorted(plans('Fragmented bed'), key=lambda plan: not plan.layout)
+        self.assertTrue(fits(fixed) and fits(automatic))
+        self.assertEqual(fixed.layout['y_m'], 2)
+        self.assertGreater(float(automatic.area_usage_sqm) / 1.2, 2)
+        [incomplete] = plans('Incomplete data bed')
+        self.assertIsNone(bed_occupancy_period(incomplete, rule, {}))
+        self.assertTrue(all(fits(plan) for plan in plans('Strip bed')))
+
+    def test_kept_automatic_bed_project_gains_missing_capacity_beds_only(self):
+        self.seed(automatic_bed_layouts=True, apply=True)
+        project = Project.objects.get(slug=f'local-automatic-bed-layouts-{self.user.pk}')
+        PlantingPlan.objects.filter(project=project, bed__name='Succession bed').delete()
+        Bed.objects.filter(project=project, name='Succession bed').delete()
+        PlantingPlan.objects.filter(project=project).update(notes='Reviewed locally')
+        before = set(PlantingPlan.objects.filter(project=project).values_list('pk', flat=True))
+        self.seed(automatic_bed_layouts=True, apply=True)
+        self.assertIn('Added capacity beds: Succession bed.', self.options['stdout'].getvalue())
+        after = PlantingPlan.objects.filter(project=project)
+        self.assertEqual(after.filter(notes='Reviewed locally').count(), len(before))
+        added = after.exclude(pk__in=before).values_list('crop__name', flat=True)
+        self.assertEqual(sorted(added), ['Early lettuce', 'Kale'])
+        self.seed(automatic_bed_layouts=True, apply=True)
+        self.assertIn('Capacity beds already exist.', self.options['stdout'].getvalue())
+        self.assertEqual(Bed.objects.filter(project=project).count(), 5)

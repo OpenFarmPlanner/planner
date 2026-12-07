@@ -1,4 +1,4 @@
-import type { Arrangement } from '../planting-plans/automaticBedLayouts';
+import type { Arrangement, ArrangementReason } from '../planting-plans/automaticBedLayouts';
 import { useId, type ReactNode } from 'react';
 import { Alert, Box, Button, List, ListItem, ListItemButton, Stack, Typography } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -10,6 +10,13 @@ import {
   type PlantingLabel,
 } from './graphicalCultivation';
 import { formatCropInterval, formatCropOccupation, formatCropReference } from './graphicalCropTimeLabels';
+import type { BedCapacityNotice } from './useBedCapacityNotices';
+
+const ARRANGEMENT_REASON_KEYS: Record<ArrangementReason, string> = {
+  capacity: 'graphical.cropLayout.notArranged',
+  fragmented: 'graphical.cropLayout.fragmented',
+  missing: 'graphical.cropLayout.missing',
+};
 
 export interface CropPreviewData {
   reference: CropReference;
@@ -27,12 +34,18 @@ export interface CropPreviewData {
   onSelectLayout?: (id: number) => void;
   /** The bed's planting names, with a plan number where two would otherwise look alike. */
   labels?: ReadonlyMap<number, PlantingLabel>;
+  /** The bed's one capacity summary (#2313); plantings never repeat it. */
+  capacity?: BedCapacityNotice;
 }
+
+/** A proposal, or a planting the automatic layout could not arrange although its inputs are complete. */
+const hasEditableArrangement = (arrangement: Arrangement | undefined) =>
+  Boolean(arrangement && ('layout' in arrangement || arrangement.reason !== 'missing'));
 
 /** The selected bed's plantings (#2124): crop first, then each date with its role. */
 export function GraphicalCropPreview({
   reference, entries, loading, failed, refresh, arrangements, placePlans, onPlacePlan, positionedPlans, outsidePeriodLayouts,
-  onSelectLayout, labels,
+  onSelectLayout, labels, capacity,
 }: CropPreviewData) {
   const { t, i18n } = useTranslation(['fields', 'common', 'ganttChart']);
   const headingId = useId();
@@ -53,7 +66,7 @@ export function GraphicalCropPreview({
     const occupancyPhase = entry.phase === 'occupancy' && !entry.recordedHarvest;
     return [
       arrangement && ('layout' in arrangement ? t('graphical.cropLayout.automatic')
-        : t(`graphical.cropLayout.${arrangement.reason}`)),
+        : t(ARRANGEMENT_REASON_KEYS[arrangement.reason])),
       phase && !occupancyPhase ? [phase, harvest && interval(harvest.start_date, harvest.end_date)].filter(Boolean).join(' · ') : null,
       occupation(plan),
       plan.planted ? t('graphical.display.recordedPlanting', { date: dateText(plan.planted) }) : null,
@@ -64,7 +77,7 @@ export function GraphicalCropPreview({
   const row = (plan: BedCultivationPlan, details: readonly string[], action?: ReactNode) => {
     const { name, planNumber } = labels?.get(plan.id) ?? { name: bedCropDisplayName(plan, t), planNumber: null };
     const content = (
-      <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+      <Box sx={{ flex: '1 1 12rem', minWidth: 0, overflowWrap: 'break-word' }}>
         <Typography variant="body2">
           {name}
           {planNumber && <Typography component="span" variant="caption" color="text.secondary"> · {planNumber}</Typography>}
@@ -75,14 +88,16 @@ export function GraphicalCropPreview({
       </Box>
     );
     return (
-      <ListItem key={plan.id} disablePadding sx={{ gap: 0.5, alignItems: 'center' }}>
+      <ListItem key={plan.id} disablePadding sx={{ gap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
         {positionedPlans?.has(plan.id) ? (
           <ListItemButton onClick={() => onSelectLayout?.(plan.id)}
-            sx={{ minHeight: 44, mx: -1, px: 1, py: 0.5, gap: 1, borderRadius: 1 }}>
+            sx={{ flex: '1 1 12rem', minHeight: 44, mx: -1, px: 1, py: 0.5, gap: 1, borderRadius: 1 }}>
             {content}
             <ChevronRightIcon fontSize="small" color="action" />
           </ListItemButton>
-        ) : <Box sx={{ display: 'flex', flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', py: 0.5 }}>{content}</Box>}
+        ) : <Box sx={{ display: 'flex', flex: '1 1 12rem', minWidth: 0, minHeight: 44, alignItems: 'center', py: 0.5 }}>
+          {content}
+        </Box>}
         {action}
       </ListItem>
     );
@@ -97,10 +112,15 @@ export function GraphicalCropPreview({
       {failed ? <Alert severity="error" action={<LoadRetryButton onClick={refresh} />}>
         {t('graphical.display.cropLoadError')}
       </Alert> : null}
+      {!loading && !failed && capacity ? <Alert severity={capacity.kind === 'overAllocated' ? 'warning' : 'info'} role="status"
+        data-testid="bed-capacity-summary" sx={{ py: 0, '& .MuiAlert-message': { minWidth: 0, py: 0.5 } }}>
+        {capacity.text}
+      </Alert> : null}
       {!loading && !failed && (entries.length ? <List dense disablePadding>
         {entries.map(entry => row(entry.plan, entryDetails(entry), placePlans?.has(entry.plan.id) && (
           <Button size="small" sx={{ minHeight: 44, flexShrink: 0 }} onClick={() => onPlacePlan?.(entry.plan.id)}>
-            {t(arrangements?.has(entry.plan.id) ? 'graphical.cropLayout.editAction' : 'graphical.cropLayout.place')}
+            {t(hasEditableArrangement(arrangements?.get(entry.plan.id))
+              ? 'graphical.cropLayout.editAction' : 'graphical.cropLayout.place')}
           </Button>
         )))}
       </List> : <Typography variant="caption" color="text.secondary">{t('graphical.display.noPlans')}</Typography>)}

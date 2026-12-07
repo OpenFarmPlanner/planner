@@ -1,14 +1,26 @@
 import type { Bed, PlantingPlan, PlantLayout } from '../api/types';
+import { bedCapacityArea, firmAreaExceeded } from './bedCapacityStatus';
 import { layoutRect, plantLayoutPieces, rowFootprint } from './plantLayouts';
 
-export type Arrangement = { layout: PlantLayout } | { reason: 'capacity' | 'unresolved' };
+/**
+ * Why an area plan got no automatic strip (#2313): the firm stages exceed the bed (`capacity`),
+ * enough area is left but no continuous strip (`fragmented`), or area, dates or dimensions are
+ * unknown (`missing`).
+ */
+export type ArrangementReason = 'capacity' | 'fragmented' | 'missing';
+export type Arrangement = { layout: PlantLayout } | { reason: ArrangementReason };
 type Plan = PlantingPlan & { id: number };
 type Period = NonNullable<Plan['bed_layout_period']>;
 type Block = { start: number; end: number; period?: Period | null };
 
-export function isBedAreaPlan(plan: PlantingPlan): boolean {
+/** A bed plan whose area could become an automatic strip: no footprint, rows or stems of its own. */
+function isBedAreaAllocation(plan: PlantingPlan): boolean {
   return plan.bed != null && plan.crop != null && !plan.row_count && !plan.layout
-    && (!plan.placement_mode || plan.placement_mode === 'area') && Number(plan.area_usage_sqm) > 0;
+    && (!plan.placement_mode || plan.placement_mode === 'area');
+}
+
+export function isBedAreaPlan(plan: PlantingPlan): boolean {
+  return isBedAreaAllocation(plan) && Number(plan.area_usage_sqm) > 0;
 }
 
 function fixedBlocks(plan: Plan): Block[] {
@@ -23,25 +35,6 @@ function fixedBlocks(plan: Plan): Block[] {
   return (plan.individual_positions ?? []).map(stem => ({
     start: Number(stem.y_m), end: Number(stem.y_m) + 0.01, period,
   }));
-}
-
-/** Peak allocated area during this plan's inclusive period, including numeric allocations. */
-function exceedsCapacity(plans: Plan[], period: Period, capacity: number): boolean {
-  const changes = new Map<string, number>();
-  for (const plan of plans) {
-    const other = plan.bed_layout_period;
-    const area = Number(plan.area_usage_sqm);
-    if (!other || !(area > 0) || other.start > period.end || other.end < period.start) continue;
-    const start = (other.start < period.start ? period.start : other.start) + '0';
-    const end = (other.end > period.end ? period.end : other.end) + '1';
-    changes.set(start, (changes.get(start) ?? 0) + area);
-    changes.set(end, (changes.get(end) ?? 0) - area);
-  }
-  let used = 0;
-  return [...changes.keys()].sort().some(date => {
-    used += changes.get(date)!;
-    return used > capacity + 1e-8;
-  });
 }
 
 /** Allocate before filtering the Graphic by date or layer. Never modify the source plans. */
@@ -59,18 +52,18 @@ export function automaticBedLayouts(plans: readonly PlantingPlan[], beds: readon
     const bed = dimensions.get(id);
     const width = Number(bed?.width_m);
     const length = Number(bed?.length_m);
+    const capacity = bedCapacityArea(bed);
     const blocks = group.flatMap(fixedBlocks);
-    const candidates = group.filter(isBedAreaPlan).sort((a, b) =>
+    const candidates = group.filter(isBedAreaAllocation).sort((a, b) =>
       (a.bed_layout_period?.start ?? '').localeCompare(b.bed_layout_period?.start ?? '') || a.id - b.id);
     for (const plan of candidates) {
       const area = Number(plan.area_usage_sqm);
       const period = plan.bed_layout_period;
-      if (!period || !(width > 0 && length > 0) || bed?.geometry?.reference
-        || (bed?.geometry && bed.geometry.status !== 'active')) {
-        result.set(plan.id, { reason: 'unresolved' });
+      if (!period || !(area > 0) || !(width > 0 && length > 0) || capacity === null) {
+        result.set(plan.id, { reason: 'missing' });
         continue;
       }
-      if (exceedsCapacity(group, period, width * length)) {
+      if (firmAreaExceeded(group, capacity, period)) {
         result.set(plan.id, { reason: 'capacity' });
         continue;
       }
@@ -83,7 +76,7 @@ export function automaticBedLayouts(plans: readonly PlantingPlan[], beds: readon
         y = Math.max(y, Number(block.end.toFixed(9)));
       }
       if (y + depth > length + 1e-9) {
-        result.set(plan.id, { reason: 'unresolved' });
+        result.set(plan.id, { reason: 'fragmented' });
         continue;
       }
       const layout: PlantLayout = { kind: 'area', x_m: 0, y_m: y, width_m: width, length_m: depth };
