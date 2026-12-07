@@ -1,0 +1,25 @@
+id = "2305-highlight-only-selected-layout"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Wählst du in der Grafik ein Pflanzmuster aus, ist nur noch dieses hervorgehoben, nicht mehr sein Beet, seine Parzelle oder sein Standort."
+
+[text.en]
+summary = "Selecting a planting layout in the graphic now highlights only that layout, no longer its bed, parcel or location."
+
+[text.fr]
+summary = "Lorsque vous sélectionnez un schéma de plantation dans le plan, seul ce schéma est mis en évidence, et non plus sa planche, sa parcelle ou son site."
+
+[text.es]
+summary = "Al seleccionar un diseño de plantación en el plano, ahora solo se resalta ese diseño, ya no su bancal, parcela o ubicación."
+
+[text.it]
+summary = "Selezionando uno schema di impianto nella mappa, ora viene evidenziato solo lo schema, non più la sua aiuola, il suo appezzamento o il suo sito."
+
+[text.pt]
+summary = "Ao selecionar um esquema de plantação, só esse esquema fica destacado, e já não o canteiro, a parcela ou a exploração."
+
+[text.nl]
+summary = "Als je in de tekening een plantpatroon selecteert, wordt alleen dat patroon gemarkeerd, niet meer het bed, perceel of de locatie."

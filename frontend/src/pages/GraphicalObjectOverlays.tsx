@@ -29,7 +29,7 @@ import { formatCropDisplayName } from '../crops/cropDisplay';
 import type { useBedTasks } from '../components/tasks/useBedTasks';
 import type { Rect } from './graphicalLayoutUtils';
 import { projectViewportRect, type ViewportState } from './graphicalViewport';
-import { graphicalObjectKey, isAdditiveClick, type GraphicalObjectInteraction } from './useGraphicalObjectInteraction';
+import { graphicalObjectKey, graphicalOverlayTarget, isAdditiveClick, type GraphicalObjectInteraction } from './useGraphicalObjectInteraction';
 import { bedCropPhaseLabel, plantingLabelText, type CropReference, type PlantingLabel } from './graphicalCultivation';
 import { formatCropOccupation } from './graphicalCropTimeLabels';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
@@ -236,6 +236,7 @@ export function GraphicalObjectOverlays({
   const selection = !hidePreview && interaction.selection ? objects.get(interaction.selection) : null;
   const menu = interaction.menu;
   const menuObject = menu ? objects.get(menu.key) : null;
+  const outlinedArea = graphicalOverlayTarget(interaction).areaKey;
   const [keyboardPlants, setKeyboardPlants] = useState<Record<number, string>>({});
   const plantsByPlan = useMemo(() => {
     const result = new Map<number, GraphicalIndividualPlant[]>();
@@ -434,7 +435,8 @@ export function GraphicalObjectOverlays({
       <Box sx={objectTargetsSx}>{[...objects.values()].map(object => {
         const rect = object.rect ? projectViewportRect(object.rect, viewport) : null;
         const visibleLabel = object.type === 'location' && showLocationLabel;
-        const active = selection?.key === object.key || menuObject?.key === object.key || selectedEditPlant === object.key
+        // Selecting a crop layout keeps its parent area unpressed (#2305).
+        const active = (outlinedArea === object.key && Boolean(menuObject ?? selection)) || selectedEditPlant === object.key
           || selectedEditAreas?.includes(object.key)
           || Boolean(object.type === 'plant' && plantMultiSelect?.selected.has(object.key))
           || Boolean(object.type !== 'plant' && areaMultiSelect?.selected.has(object.key));
