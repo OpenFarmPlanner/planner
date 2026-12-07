@@ -20,7 +20,8 @@
   },
   "stage": {
     "beta": "Beta",
-    "betaName": "{{name}} (Beta)"
+    "betaName": "{{name}} (Beta)",
+    "betaHelp": "Diese Funktion befindet sich noch in der Betaphase."
   },
   "graphicPlanning": "Grafische Anbauplanung",
   "editGraphically": "Grafisch bearbeiten",

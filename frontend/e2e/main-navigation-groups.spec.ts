@@ -72,7 +72,29 @@ async function expectPlainHeadings(scope: Locator, navigation: Navigation) {
   }
 }
 
-/** "Grafik" is followed by its Beta label on one row, as high as its neighbour and unclipped (#2341). */
+/** The Beta pill's own look (#2365): theme green with white 12 px text above WCAG AA, fully rounded, no border. */
+async function badgeStyle(badge: Locator) {
+  return badge.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const channels = (color: string) => (color.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+    const luminance = (color: string) => {
+      const [r, g, b] = channels(color).map(value => value / 255)
+        .map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [light, dark] = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => b - a);
+    return {
+      background: style.backgroundColor, color: style.color, fontSize: style.fontSize, fontWeight: style.fontWeight,
+      border: style.borderTopWidth, rounded: parseFloat(style.borderTopLeftRadius) >= node.getBoundingClientRect().height / 2,
+      contrastAA: (light + 0.05) / (dark + 0.05) >= 4.5,
+    };
+  });
+}
+
+/**
+ * "Grafik" is followed by its Beta pill on one row, as high as its neighbour and unclipped (#2341, #2365).
+ * The link keeps its name and is described by the localized Beta help.
+ */
 async function expectBetaLeaf(scope: Locator, navigation: Navigation) {
   const leaf = scope.getByRole('link', { name: graphicName(navigation), exact: true });
   const badge = leaf.getByText(navigation.stage.beta, { exact: true });
@@ -81,9 +103,24 @@ async function expectBetaLeaf(scope: Locator, navigation: Navigation) {
   const [leafBox, badgeBox, neighbourBox] = await Promise.all([leaf.boundingBox(), badge.boundingBox(), neighbour.boundingBox()]);
   expect(Math.abs(leafBox!.height - neighbourBox!.height)).toBeLessThan(1);
   expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(leafBox!.x + leafBox!.width);
+  expect(Math.abs((badgeBox!.y + badgeBox!.height / 2) - (leafBox!.y + leafBox!.height / 2))).toBeLessThanOrEqual(1.5);
+  // A small, consistent gap between the visible label and the pill.
+  const gap = await badge.evaluate((node) => {
+    const label = document.createRange();
+    label.setStart(node.parentElement!, 0);
+    label.setEndBefore(node);
+    return node.getBoundingClientRect().left - label.getBoundingClientRect().right;
+  });
+  expect(gap).toBeGreaterThanOrEqual(6);
+  expect(gap).toBeLessThanOrEqual(10);
+  expect(await badgeStyle(badge)).toEqual({
+    background: 'rgb(37, 111, 42)', color: 'rgb(255, 255, 255)', fontSize: '12px', fontWeight: '600',
+    border: '0px', rounded: true, contrastAA: true,
+  });
   const text = leaf.locator('.MuiListItemText-primary');
   expect(await text.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await expect(text).toContainText(navigation.short.graphicPlanning);
+  await expect(leaf).toHaveAccessibleDescription(navigation.stage.betaHelp);
 }
 
 test('groups the sidebar into four sections with one active leaf and no heading focus stops', async ({ page, request }, testInfo) => {
@@ -102,12 +139,25 @@ test('groups the sidebar into four sections with one active leaf and no heading 
   await expectBetaLeaf(sidebar, de);
   await page.screenshot({ path: testInfo.outputPath('navigation-groups-1440.png'), animations: 'disabled' });
 
+  // The Beta help shows on hover; the pill keeps its colours on the hovered active row (#2365).
+  const graphicLeaf = sidebar.getByRole('link', { name: graphicName(de), exact: true });
+  await graphicLeaf.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(de.stage.betaHelp);
+  expect(await badgeStyle(graphicLeaf.getByText(de.stage.beta, { exact: true }))).toMatchObject({
+    background: 'rgb(37, 111, 42)', color: 'rgb(255, 255, 255)', contrastAA: true,
+  });
+  await page.screenshot({ path: testInfo.outputPath('navigation-beta-help-1440.png'), animations: 'disabled' });
+  await page.mouse.move(720, 450);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+
   // Tab moves from Overview through every leaf in display order without stopping on a heading.
   await overview.focus();
   const expectedOrder = expectedSections(de).flatMap(section => section.links);
   for (const name of expectedOrder) {
     await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toHaveAccessibleName(name);
+    // Keyboard users get the same help on the Graphic leaf, without an extra focus stop.
+    if (name === graphicName(de)) await expect(page.getByRole('tooltip')).toHaveText(de.stage.betaHelp);
   }
 
   // A detail route keeps its leaf as the single active one.
@@ -128,7 +178,9 @@ test('groups the sidebar into four sections with one active leaf and no heading 
   }
   // The icon row stays as it was; the link name and the tooltip still say Beta.
   await expect(collapsed.getByText(de.stage.beta, { exact: true })).toHaveCount(0);
-  await collapsed.getByRole('link', { name: graphicName(de), exact: true }).hover();
+  const collapsedLeaf = collapsed.getByRole('link', { name: graphicName(de), exact: true });
+  await expect(collapsedLeaf).toHaveAccessibleDescription('');
+  await collapsedLeaf.hover();
   await expect(page.getByRole('tooltip')).toHaveText(withBeta(de, de.graphicPlanning));
   await page.screenshot({ path: testInfo.outputPath('navigation-groups-collapsed-1440.png'), animations: 'disabled' });
   await collapsed.getByRole('button', { name: de.globalMenu.expandSidebar }).click();

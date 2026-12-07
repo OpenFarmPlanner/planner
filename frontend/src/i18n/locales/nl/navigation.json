@@ -20,7 +20,8 @@
   },
   "stage": {
     "beta": "Bèta",
-    "betaName": "{{name}} (bèta)"
+    "betaName": "{{name}} (bèta)",
+    "betaHelp": "Deze functie bevindt zich nog in de bètafase."
   },
   "graphicPlanning": "Grafische teeltplanning",
   "editGraphically": "Grafisch bewerken",

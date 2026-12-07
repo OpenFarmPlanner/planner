@@ -116,6 +116,13 @@ describe('navigation menu labels', () => {
     expect(t('stage.betaName', { name: 'Grafik' }).toLowerCase()).toBe(`grafik (${t('stage.beta').toLowerCase()})`);
   });
 
+  it.each(['de', 'en', 'fr', 'es', 'it', 'nl', 'pt'])('explains the Beta stage in one short sentence in %s (#2365)', (language) => {
+    expect(i18n.exists('navigation:stage.betaHelp', { lng: language })).toBe(true);
+    const help = i18n.getFixedT(language, 'navigation')('stage.betaHelp');
+    expect(help).toMatch(/^[^.]+\.$/u);
+    expect(help.length).toBeLessThanOrEqual(60);
+  });
+
   it('keeps the full term as page title where the menu label is shortened', () => {
     const t = i18n.getFixedT('fr', 'navigation');
     expect(t('short.ganttChart')).toBe('Calendrier');

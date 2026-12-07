@@ -83,13 +83,17 @@ their own style, a common inset and the green active treatment. In the collapsed
 sidebar the headings are visually hidden and only a small gap separates the
 sections.
 
-**Stage label** (#2341): a destination with `stage` in `MAIN_NAV_ITEMS` shows
-a one-word label after its leaf text in the expanded sidebar and the phone
-drawer, styled like the global menu's unread marker (*Neu*: caption,
-`primary`, weight 600). It is part of the link, not a focus stop, and the
-link's accessible name and the collapsed sidebar's tooltip name it too; the
-collapsed icon row is unchanged. Remove the flag once the destination is
-finished.
+**Stage label** (#2341, #2365): a destination with `stage` in `MAIN_NAV_ITEMS`
+shows a one-word label after its leaf text in the expanded sidebar and the
+phone drawer, as a compact filled pill (`navigationStageBadgeSx`): fully
+rounded, `primary.main` with `primary.contrastText` (about 6:1; `primary.light`
+would fall below WCAG AA for 12 px text), 12 px, weight 600, 2 px × 8 px
+padding, no icon or border, 8 px after the label and vertically centred. It is
+part of the link, not a focus stop, and the link's accessible name and the
+collapsed sidebar's tooltip name it too; the collapsed icon row is unchanged.
+While the label is visible, the leaf has a delayed explanatory tooltip
+(`navigation:stage.<stage>Help`) that describes the link without renaming it.
+Remove the flag once the destination is finished.
 
 **Breakpoints** are MUI's defaults: `sm` 600, `md` 900, `lg` 1200, `xl` 1536.
 Use the responsive object form (`px: { xs: 0, sm: 2 }`) or

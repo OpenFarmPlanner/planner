@@ -143,6 +143,23 @@ export const getNavigationIconSx = (
   opacity: disabled ? NAV_ITEM_DISABLED_OPACITY : 1,
 });
 
+/**
+ * The filled pill after a leaf's label that names its release stage (#2365). `primary.main` is the theme
+ * green closest to the approved mockup that keeps white caption text above WCAG AA (about 6:1).
+ */
+export const navigationStageBadgeSx: SxProps<Theme> = (theme) => ({
+  flexShrink: 0,
+  px: 1,
+  py: 0.25,
+  borderRadius: 999,
+  bgcolor: theme.palette.primary.main,
+  color: theme.palette.primary.contrastText,
+  fontSize: '0.75rem',
+  fontWeight: 600,
+  lineHeight: 1.35,
+  whiteSpace: 'nowrap',
+});
+
 export const getNavigationTextProps = (isActive: boolean, disabled = false) => ({
   fontWeight: isActive ? 600 : 500,
   fontSize: '0.95rem',
