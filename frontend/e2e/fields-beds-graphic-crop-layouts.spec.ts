@@ -795,7 +795,8 @@ test('tells a genuine bed over-allocation from a permitted harvest overlap and a
   const target = (id: number) => page.locator(`[data-graphical-object-target="bed:${id}"]`);
   const warning = 'Beet überbelegt (5.1.2026 bis 11.4.2026): 8 m² geplant, 6 m² verfügbar, 2 m² zu viel.'
     .replaceAll('2026', String(year));
-  await expect(target(overfull.id)).toHaveAttribute('aria-description', new RegExp(`^${warning.replace(/[.()]/g, '\\$&')}`));
+  await expect.poll(async () => (await target(overfull.id).getAttribute('aria-description'))?.startsWith(warning))
+    .toBe(true);
   await expect(target(succession.id)).not.toHaveAttribute('aria-description', /überbelegt|Ernteüberlappung/);
 
   const preview = page.getByTestId('graphical-object-preview');
