@@ -40,7 +40,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install PDM
-        run: python -m pip install --upgrade pip "pdm==2.29.5" "hishel==1.4.0"
+        run: python -m pip install --upgrade pip "pdm==2.29.8" "hishel==2.0.0"
 
       - name: Ensure pdm.lock exists
         run: |

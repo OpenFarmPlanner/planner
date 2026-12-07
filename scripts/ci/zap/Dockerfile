@@ -1,7 +1,7 @@
 FROM python:3.12.12-slim-bookworm
 
 WORKDIR /app/backend
-RUN pip install --no-cache-dir pdm==2.29.5 hishel==1.4.0
+RUN pip install --no-cache-dir pdm==2.29.8 hishel==2.0.0
 COPY --chown=10001:10001 backend/pyproject.toml backend/pdm.lock backend/README.md ./
 RUN pdm sync --prod --no-self
 COPY --chown=10001:10001 backend/manage.py ./
