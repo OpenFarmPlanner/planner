@@ -46,9 +46,9 @@ from farm.services.bed_capacity import (
     HarvestOverlapIndex,
     SuccessionRule,
     actual_harvest_end,
+    bed_occupancy_period,
     crop_layout_capacity_issue,
     direct_layout_capacity_issue,
-    firm_bed_period,
     lock_crop_layout_project,
     same_bed_occupancy_start,
 )
@@ -894,8 +894,16 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 else SuccessionRule.for_project_id(obj.project_id)
             )
         crop_indexes = self.context.setdefault('_general_crop_index_by_project', {})
-        period = firm_bed_period(obj, rules[obj.project_id], crop_indexes)
-        return {'start': period[0].isoformat(), 'end': period[1].isoformat()} if period else None
+        period = bed_occupancy_period(obj, rules[obj.project_id], crop_indexes)
+        if not period:
+            return None
+        start, firm_end, occupied_end = period
+        # `end` is the last firm day; the soft stage up to `occupied_end` admits a follow-up.
+        return {
+            'start': start.isoformat(),
+            'end': firm_end.isoformat(),
+            'occupied_end': occupied_end.isoformat(),
+        }
 
     def get_layout_spacing(self, obj: PlantingPlan) -> dict[str, float] | None:
         if not obj.row_count and (obj.layout or {}).get('kind') != LAYOUT_ROWS:

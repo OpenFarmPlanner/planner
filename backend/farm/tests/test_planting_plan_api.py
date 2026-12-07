@@ -2180,7 +2180,10 @@ def test_promote_fractional_bed_strip_then_preview_optional_rows():
     }, format='json').json()
     url = f"{root}{created['id']}/"
     assert created['layout'] is None
-    assert created['bed_layout_period']['start'] == '2026-03-01'
+    # Harvest starts on 10 May: firm until 14 days later, soft until the harvest end (#2313).
+    assert created['bed_layout_period'] == {
+        'start': '2026-03-01', 'end': '2026-05-23', 'occupied_end': '2026-05-31',
+    }
     strip = {'kind': 'area', 'x_m': 0, 'y_m': 1, 'width_m': 1.2, 'length_m': 0.833333333}
     data = {'layout': strip, 'expected_updated_at': created['updated_at']}
     preview = client.post(f'{url}layout-placement/', data, format='json').json()

@@ -1,0 +1,25 @@
+id = "2313-graphic-bed-capacity"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Die Grafik markiert überbelegte Beete und zeigt den Überhang einmal pro Beet. Erlaubte Ernteüberlappungen und nicht angeordnete Flächen erklärt sie neutral."
+
+[text.en]
+summary = "Graphic marks overbooked beds and shows the excess once per bed. Permitted harvest overlaps and areas it could not arrange get a neutral note instead."
+
+[text.fr]
+summary = "La vue Graphique signale les planches surréservées et l'excédent une fois par planche. Chevauchements autorisés et surfaces non disposées restent neutres."
+
+[text.es]
+summary = "Gráfico marca los bancales sobreasignados y el exceso una vez por bancal. Los solapamientos permitidos y las superficies sin colocar reciben una nota neutra."
+
+[text.it]
+summary = "Grafica segnala le aiuole sovraoccupate e l'eccesso una volta per aiuola. Spiega in modo neutro sovrapposizioni consentite e superfici non disposte."
+
+[text.pt]
+summary = "O Gráfico assinala canteiros sobreocupados e o excesso uma vez por canteiro. Explica de forma neutra sobreposições permitidas e áreas não dispostas."
+
+[text.nl]
+summary = "Grafisch markeert overbezette bedden en toont het teveel één keer per bed. Toegestane oogstoverlap en niet ingedeelde vlakken legt het neutraal uit."

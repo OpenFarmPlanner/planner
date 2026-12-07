@@ -181,14 +181,20 @@ function periodIncludes(period: SeasonalHarvestPeriod, date: string): boolean {
   return date >= period.start_date && date <= period.end_date;
 }
 
+/** The inclusive dates a crop reference shows: one day, a range or the whole season. */
+export function cropReferenceRange(reference: CropReference, season: SeasonBounds): SeasonBounds {
+  const date = cropReferenceDate(reference);
+  return reference.kind === 'range' ? { start_date: reference.start, end_date: reference.end }
+    : date ? { start_date: date, end_date: date } : season;
+}
+
 export function projectBedCultivation(
   plans: readonly BedCultivationPlan[],
   reference: CropReference,
   season: SeasonBounds,
 ): BedCultivationEntry[] {
   const date = cropReferenceDate(reference);
-  const range = reference.kind === 'range' ? { start_date: reference.start, end_date: reference.end }
-    : date ? { start_date: date, end_date: date } : season;
+  const range = cropReferenceRange(reference, season);
   return plans.flatMap<BedCultivationEntry>(plan => {
     const recordedPeriods = plan.recordedHarvest.filter(period =>
       period.start_date <= range.end_date && period.end_date >= range.start_date,

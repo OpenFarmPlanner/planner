@@ -316,7 +316,9 @@
     },
     "cropLayout": {
       "automatic": "Automatically arranged",
-      "unresolved": "A continuous strip could not be determined for this allocation.",
+      "notArranged": "Not arranged automatically",
+      "fragmented": "Enough area, but no continuous strip is free.",
+      "missing": "Area, dates or bed dimensions are missing for an automatic arrangement.",
       "conversion": {
         "title": "Convert to individual plants",
         "preview": "{{plants}} plants will get individually editable positions. The previous allocation of {{area}} m² will be removed.",
@@ -437,6 +439,10 @@
       "failed": "Change not saved",
       "draft": "Unsaved draft",
       "confirmation": "Confirmation required"
+    },
+    "capacity": {
+      "overAllocated": "Bed overbooked ({{dates}}): {{required}} m² planned, {{available}} m² available, {{excess}} m² too much.",
+      "succession": "Permitted harvest overlap ({{dates}}): nominally {{required}} of {{available}} m²."
     }
   },
   "commands": {
