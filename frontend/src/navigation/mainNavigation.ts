@@ -1,7 +1,12 @@
+/** The functional sections of the main navigation, in display order (#2337). */
+export const MAIN_NAV_GROUPS = ['masterData', 'planning', 'harvest', 'procurement'] as const;
+export type MainNavigationGroup = typeof MAIN_NAV_GROUPS[number];
+
 export interface MainNavigationItem {
   to: string;
   labelKey: string;
-  planningLeaf?: true;
+  /** Section the leaf is listed under; Overview stands alone above the sections. */
+  group: MainNavigationGroup;
   keywords: string[];
   activeAliases?: string[];
   /** Nested routes that keep the item active, e.g. detail pages below its list. */
@@ -16,18 +21,39 @@ export interface MainNavigationItem {
 }
 
 export const MAIN_NAV_ITEMS: MainNavigationItem[] = [
-  { to: '/app/fields-beds', labelKey: 'fieldsAndBeds', activePathPrefixes: ['/app/fields-beds/'], keywords: ['anbauflächen', 'felder', 'beete'], requiresProject: true },
-  { to: '/app/crops', labelKey: 'crops', keywords: ['kulturen', 'kultur'], requiresProject: true },
-  { to: '/app/crop-library', labelKey: 'cropLibrary', keywords: ['kulturbibliothek', 'öffentliche kulturen', 'crop library'], requiresProject: true },
-  { to: '/app/planting-plans', planningLeaf: true, labelKey: 'plantingPlans', activeAliases: ['/app/anbauplaene'], activePathPrefixes: ['/app/planting-plans/', '/app/anbauplaene/'], keywords: ['anbaupläne', 'pläne', 'planung'], requiresProject: true },
-  { to: '/app/gantt-chart', planningLeaf: true, labelKey: 'ganttChart', keywords: ['anbaukalender', 'kalender', 'gantt'], requiresProject: true },
-  { to: '/app/graphic-planning', planningLeaf: true, labelKey: 'graphicPlanning', keywords: ['grafik', 'graphic', 'spatial'], requiresProject: true },
-  { to: '/app/yield-overview', labelKey: 'yieldOverview', keywords: ['ertragsübersicht', 'ertrag', 'ernte'], requiresProject: true },
-  { to: '/app/harvests', labelKey: 'harvests', keywords: ['ernten', 'erntemenge', 'harvests'], requiresProject: true },
-  { to: '/app/seed-demand', labelKey: 'seedDemand', keywords: ['saatgutbedarf', 'saatgut'], requiresProject: true },
-  { to: '/app/young-plant-demand', labelKey: 'youngPlantDemand', keywords: ['jungpflanzenbedarf', 'jungpflanzen', 'zukauf'], requiresProject: true },
-  { to: '/app/suppliers', labelKey: 'suppliers', keywords: ['lieferanten', 'einkauf'], requiresProject: true },
+  { to: '/app/fields-beds', group: 'masterData', labelKey: 'fieldsAndBeds', activePathPrefixes: ['/app/fields-beds/'], keywords: ['anbauflächen', 'felder', 'beete'], requiresProject: true },
+  { to: '/app/crops', group: 'masterData', labelKey: 'crops', keywords: ['kulturen', 'kultur'], requiresProject: true },
+  { to: '/app/crop-library', group: 'masterData', labelKey: 'cropLibrary', keywords: ['kulturbibliothek', 'öffentliche kulturen', 'crop library'], requiresProject: true },
+  { to: '/app/planting-plans', group: 'planning', labelKey: 'plantingPlans', activeAliases: ['/app/anbauplaene'], activePathPrefixes: ['/app/planting-plans/', '/app/anbauplaene/'], keywords: ['anbaupläne', 'pläne', 'planung'], requiresProject: true },
+  { to: '/app/gantt-chart', group: 'planning', labelKey: 'ganttChart', keywords: ['anbaukalender', 'kalender', 'gantt'], requiresProject: true },
+  { to: '/app/graphic-planning', group: 'planning', labelKey: 'graphicPlanning', keywords: ['grafik', 'graphic', 'spatial'], requiresProject: true },
+  { to: '/app/yield-overview', group: 'harvest', labelKey: 'yieldOverview', keywords: ['ertragsübersicht', 'ertrag', 'ernte'], requiresProject: true },
+  { to: '/app/harvests', group: 'harvest', labelKey: 'harvests', keywords: ['ernten', 'erntemenge', 'harvests'], requiresProject: true },
+  { to: '/app/seed-demand', group: 'procurement', labelKey: 'seedDemand', keywords: ['saatgutbedarf', 'saatgut'], requiresProject: true },
+  { to: '/app/young-plant-demand', group: 'procurement', labelKey: 'youngPlantDemand', keywords: ['jungpflanzenbedarf', 'jungpflanzen', 'zukauf'], requiresProject: true },
+  { to: '/app/suppliers', group: 'procurement', labelKey: 'suppliers', keywords: ['lieferanten', 'einkauf'], requiresProject: true },
 ];
+
+export interface NavigationSection<Item> {
+  /** `null` for the standalone Overview entry above the groups. */
+  group: MainNavigationGroup | null;
+  items: Item[];
+}
+
+/**
+ * Splits the rendered navigation entries into the standalone entries and the
+ * groups, keeping their order. `MAIN_NAV_ITEMS` lists each group's leaves
+ * together, so the keyboard cycle and the sidebar show the same order.
+ */
+export const groupNavigationItems = <Item extends { group?: MainNavigationGroup }>(
+  items: readonly Item[],
+): NavigationSection<Item>[] => items.reduce<NavigationSection<Item>[]>((sections, item) => {
+  const group = item.group ?? null;
+  const last = sections[sections.length - 1];
+  if (last && last.group === group) last.items.push(item);
+  else sections.push({ group, items: [item] });
+  return sections;
+}, []);
 
 /** Whether a nav item is the current page (its route, an alias or a nested detail route). */
 export const isNavItemActive = (

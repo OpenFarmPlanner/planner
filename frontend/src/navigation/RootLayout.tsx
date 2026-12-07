@@ -7,7 +7,6 @@
  */
 
 import { ResponsiveToolbarAction } from '../components/buttons/ResponsiveToolbarAction';
-import { Fragment } from 'react';
 import { Navigate, Outlet, Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import {
   AppBar,
@@ -93,6 +92,7 @@ import { appRouteUrl } from '../utils/appRouteUrl';
 import { rememberProjectRoute } from '../navigation/lastProjectRoute';
 import { KEYBOARD_NAV_ROUTES, MAIN_NAV_ITEMS, getKeyboardNavigationRouteFromPathname, isProjectIndependentRoute, normalizeMainRoutePath, isNavItemActive, shouldDisableNavItem } from '../navigation/mainNavigation';
 import { useProjectRequirement } from '../hooks/useProjectRequirement';
+import { NavigationSections } from '../navigation/NavigationSections';
 import NavListItem from '../navigation/NavListItem';
 import {
   getMobileNavigationIconSx,
@@ -252,11 +252,11 @@ function RootLayout() {
     // Dashboard stays reachable even without a project: it is the "home" nav
     // entry and already shows the same project-required empty state/CTA as
     // other pages, so disabling it would be a dead end rather than a guide.
-    { to: '/app/dashboard', planningLeaf: false, accessibleLabel: undefined, startsGroup: false, label: t('dashboard'), shortLabel: t('short.dashboard'), activeAliases: [], keywords: ['übersicht', 'dashboard'], icon: <NavEmojiIcon emoji={getNavItemEmoji('/app/dashboard')} />, requiresProject: false },
-    ...MAIN_NAV_ITEMS.map((item, index) => ({
-      planningLeaf: item.planningLeaf,
-      accessibleLabel: item.planningLeaf ? `${t('planningGroup')} · ${t(`short.${item.labelKey}`)}` : undefined,
-      startsGroup: item.planningLeaf && !MAIN_NAV_ITEMS[index - 1]?.planningLeaf,
+    { to: '/app/dashboard', group: undefined, accessibleLabel: undefined, label: t('dashboard'), shortLabel: t('short.dashboard'), activeAliases: [], keywords: ['übersicht', 'dashboard'], icon: <NavEmojiIcon emoji={getNavItemEmoji('/app/dashboard')} />, requiresProject: false },
+    ...MAIN_NAV_ITEMS.map((item) => ({
+      group: item.group,
+      // "Tabelle", "Kalender" and "Grafik" only make sense within their section.
+      accessibleLabel: item.group === 'planning' ? `${t('groups.planning')} · ${t(`short.${item.labelKey}`)}` : undefined,
       to: item.to,
       label: t(item.labelKey),
       shortLabel: t(`short.${item.labelKey}`),
@@ -1254,28 +1254,31 @@ function RootLayout() {
               </Stack>
             )}
             <List sx={{ px: 1, pt: 0.5, pb: 1, flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
-              {navItems.map((item) => {
-                const isActive = isNavItemActive(item, location.pathname);
-                const disabled = shouldDisableNavItem(item, hasActiveProject);
-                return (
-                  <Fragment key={item.to}>
-                    {item.startsGroup && !sidebarCollapsed && <Typography component="li" variant="caption" sx={{ px: 1.5, pt: 1, color: 'text.secondary' }}>{t('planningGroup')}</Typography>}
-                    <NavListItem
-                      to={item.to}
-                      label={item.shortLabel}
-                      accessibleLabel={item.accessibleLabel}
-                      icon={item.icon}
-                      isActive={isActive}
-                      disabled={disabled}
-                      disabledTooltip={t('disabledNoProjectTooltip')}
-                      itemSx={getNavigationItemSx(isActive, sidebarCollapsed, disabled, item.planningLeaf)}
-                      iconSx={getNavigationIconSx(sidebarCollapsed, disabled)}
-                      textProps={!sidebarCollapsed ? getNavigationTextProps(isActive, disabled) : undefined}
-                      enabledTooltip={sidebarCollapsed ? item.label : undefined}
-                    />
-                  </Fragment>
-                );
-              })}
+              <NavigationSections
+                items={navItems}
+                collapsed={sidebarCollapsed}
+                renderItem={(item) => {
+                  const isActive = isNavItemActive(item, location.pathname);
+                  const disabled = shouldDisableNavItem(item, hasActiveProject);
+                  return (
+                    <ListItem key={item.to} disablePadding>
+                      <NavListItem
+                        to={item.to}
+                        label={item.shortLabel}
+                        accessibleLabel={item.accessibleLabel}
+                        icon={item.icon}
+                        isActive={isActive}
+                        disabled={disabled}
+                        disabledTooltip={t('disabledNoProjectTooltip')}
+                        itemSx={getNavigationItemSx(isActive, sidebarCollapsed, disabled, Boolean(item.group))}
+                        iconSx={getNavigationIconSx(sidebarCollapsed, disabled)}
+                        textProps={!sidebarCollapsed ? getNavigationTextProps(isActive, disabled) : undefined}
+                        enabledTooltip={sidebarCollapsed ? item.label : undefined}
+                      />
+                    </ListItem>
+                  );
+                }}
+              />
             </List>
           </Stack>
         </Box>
@@ -2069,13 +2072,14 @@ function RootLayout() {
           <ListItem sx={{ py: 1.5, px: 2 }}>
             <AppLogo size={26} showText to="/app/dashboard" />
           </ListItem>
-          {navItems.map((item) => {
-            const isActive = isNavItemActive(item, location.pathname);
-            const disabled = shouldDisableNavItem(item, hasActiveProject);
-            return (
-              <Fragment key={item.to}>
-                {item.startsGroup && <Typography component="li" variant="caption" sx={{ px: 2, pt: 1, color: 'text.secondary' }}>{t('planningGroup')}</Typography>}
-                <ListItem disablePadding>
+          <NavigationSections
+            items={navItems}
+            mobile
+            renderItem={(item) => {
+              const isActive = isNavItemActive(item, location.pathname);
+              const disabled = shouldDisableNavItem(item, hasActiveProject);
+              return (
+                <ListItem key={item.to} disablePadding>
                   <NavListItem
                     to={item.to}
                     label={item.shortLabel}
@@ -2084,16 +2088,16 @@ function RootLayout() {
                     isActive={isActive}
                     disabled={disabled}
                     disabledTooltip={t('disabledNoProjectTooltip')}
-                    itemSx={getMobileNavigationItemSx(isActive, disabled, item.planningLeaf)}
+                    itemSx={getMobileNavigationItemSx(isActive, disabled, Boolean(item.group))}
                     iconSx={getMobileNavigationIconSx(disabled)}
                     textProps={getMobileNavigationTextProps(isActive, disabled)}
                     enabledTooltipPlacement="top"
                     onNavigate={closeMobileNav}
                   />
                 </ListItem>
-              </Fragment>
-            );
-          })}
+              );
+            }}
+          />
         </List>
       </Drawer>
 

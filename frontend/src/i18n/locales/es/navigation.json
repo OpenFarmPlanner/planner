@@ -12,7 +12,12 @@
   "harvests": "Cosechas",
   "seedDemand": "Necesidad de semillas",
   "youngPlantDemand": "Necesidad de plantel",
-  "planningGroup": "Planificación de cultivos",
+  "groups": {
+    "masterData": "Datos maestros",
+    "planning": "Planificación de cultivos",
+    "harvest": "Cosecha y rendimiento",
+    "procurement": "Aprovisionamiento"
+  },
   "graphicPlanning": "Planificación gráfica de cultivos",
   "editGraphically": "Editar gráficamente",
   "short": {

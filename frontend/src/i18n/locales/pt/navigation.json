@@ -12,7 +12,12 @@
   "harvests": "Colheitas",
   "seedDemand": "Necessidades de sementes",
   "youngPlantDemand": "Necessidades de plantas de viveiro",
-  "planningGroup": "Planeamento de culturas",
+  "groups": {
+    "masterData": "Dados de base",
+    "planning": "Planeamento de culturas",
+    "harvest": "Colheita e rendimento",
+    "procurement": "Aprovisionamento"
+  },
   "graphicPlanning": "Planeamento gráfico de culturas",
   "editGraphically": "Editar graficamente",
   "short": {

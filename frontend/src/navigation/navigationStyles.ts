@@ -68,6 +68,25 @@ export const navigationTooltipSx: SxProps<Theme> = (theme) => ({
   bgcolor: theme.palette.navigation.tooltipBackground,
 });
 
+/**
+ * A section of the main navigation (#2337): a noninteractive heading above its
+ * leaves. All four headings share one style, so no section reads as secondary.
+ */
+export const getNavigationGroupSx = (mobile: boolean, collapsed = false): SxProps<Theme> => ({
+  listStyle: 'none',
+  mt: mobile || collapsed ? 1 : 1.5,
+});
+
+export const getNavigationGroupHeadingSx = (mobile: boolean): SxProps<Theme> => ({
+  px: mobile ? 2 : 1.5,
+  pb: 0.75,
+  fontSize: '0.875rem',
+  fontWeight: 600,
+  lineHeight: 1.3,
+  color: 'text.primary',
+  overflowWrap: 'anywhere',
+});
+
 /** Shared opacity applied to icon + text of a disabled-during-onboarding nav item. */
 export const NAV_ITEM_DISABLED_OPACITY = 0.5;
 

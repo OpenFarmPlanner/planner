@@ -12,7 +12,12 @@
   "harvests": "Ernten",
   "seedDemand": "Saatgutbedarf",
   "youngPlantDemand": "Jungpflanzenbedarf",
-  "planningGroup": "Anbauplanung",
+  "groups": {
+    "masterData": "Stammdaten",
+    "planning": "Anbauplanung",
+    "harvest": "Ernte & Ertrag",
+    "procurement": "Beschaffung"
+  },
   "graphicPlanning": "Grafische Anbauplanung",
   "editGraphically": "Grafisch bearbeiten",
   "short": {

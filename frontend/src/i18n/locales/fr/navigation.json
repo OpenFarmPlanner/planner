@@ -12,7 +12,12 @@
   "harvests": "Récoltes",
   "seedDemand": "Besoin en semences",
   "youngPlantDemand": "Besoin en plants",
-  "planningGroup": "Planification des cultures",
+  "groups": {
+    "masterData": "Données de base",
+    "planning": "Planification des cultures",
+    "harvest": "Récolte et rendement",
+    "procurement": "Approvisionnement"
+  },
   "graphicPlanning": "Planification graphique des cultures",
   "editGraphically": "Modifier graphiquement",
   "short": {
