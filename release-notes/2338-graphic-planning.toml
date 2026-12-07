@@ -1,0 +1,86 @@
+id = "2338-graphic-planning"
+category = "new"
+highlight = true
+link = "/app/graphic-planning"
+replaces = [
+  "2112-readable-graphic-location",
+  "2115-graphic-drag-select",
+  "2116-plant-diameter-prefill",
+  "2117-direct-planting-tools",
+  "2124-graphic-selection-details",
+  "2126-direct-plant-moves",
+  "2127-raise-selected-areas",
+  "2128-keep-area-positions",
+  "2129-graphic-undo-without-selection",
+  "2140-plant-edge-spacing",
+  "2145-phone-planting-target-fit",
+  "2152-graphic-group-selection",
+  "graphic-selection-outlines",  # the id inside 2153-graphic-selection-outlines.toml
+  "2159-editable-planting-patterns",
+  "2160-schematic-row-directions",
+  "2199-editable-graphic-plant-spacing",
+  "2200-graphic-planting-snap",
+  "2202-graphic-planting-properties",
+  "2203-graphic-spacing-diagnostics",
+  "list-removal-graphic-positions",  # the id inside 2205-list-removal-graphic-positions.toml
+  "2217-graphic-area-removal-redo",
+  "2283-automatic-bed-layouts",
+  "2284-selection-outside-canvas",
+  "2294-crop-views",
+  "2295-move-layout-between-beds",
+  "2298-graphic-planting-spacing",
+  "2299-draw-several-rows",
+  "2300-keep-selection-on-zoom",
+  "2303-remove-placement-undo-redo",
+  "2305-highlight-only-selected-layout",
+  "nightly-e2e-20261204-touch-drawing-taps",
+]
+
+[text.de]
+summary = "Neu: In der Grafik planst du Pflanzungen direkt im Beet. Sie ist noch in Arbeit und wird in den nächsten Wochen deutlich überarbeitet."
+details = """
+Du kannst Pflanzen einzeln, als Reihe oder als Fläche setzen, mehrere Reihen für einen Anbauplan zeichnen, Pflanzmuster verschieben oder in ein anderes Beet ziehen und Änderungen rückgängig machen.
+
+Einzelne Abläufe und Bezeichnungen können sich noch ändern. Wenn dir etwas auffällt, schreib uns gern über „Feedback geben“ im Menü."""
+
+[text.en]
+summary = "New: in Graphic you plan plantings directly in the bed. It is still a work in progress and will be substantially reworked in the coming weeks."
+details = """
+You can place plants one by one, as a row or as an area, draw several rows for one planting plan, move planting layouts or drag them into another bed, and undo changes.
+
+Some steps and names may still change. If you notice anything, let us know via “Send feedback” in the menu."""
+
+[text.fr]
+summary = "Nouveau : dans la vue Graphique, vous planifiez vos séries sur la planche. Encore en chantier, elle sera nettement remaniée dans les semaines à venir."
+details = """
+Vous pouvez placer des plants un à un, en rang ou en zone, tracer plusieurs rangs pour une série, déplacer des dispositions de plantation ou les faire glisser vers une autre planche, et annuler vos modifications.
+
+Certaines étapes et dénominations peuvent encore changer. Si vous remarquez quelque chose, écrivez-nous via « Envoyer un retour » dans le menu."""
+
+[text.es]
+summary = "Novedad: en Gráfico planificas tus series directamente en el bancal. Todavía está en desarrollo y se revisará a fondo en las próximas semanas."
+details = """
+Puedes colocar plantas una a una, en fila o como zona, dibujar varias filas para una serie, mover disposiciones de plantación o arrastrarlas a otro bancal y deshacer cambios.
+
+Algunos pasos y nombres aún pueden cambiar. Si notas algo, escríbenos desde «Enviar comentarios» en el menú."""
+
+[text.it]
+summary = "Novità: in Grafica pianifichi le serie direttamente nell’aiuola. È ancora in lavorazione e verrà rivista a fondo nelle prossime settimane."
+details = """
+Puoi posizionare le piante singolarmente, in fila o come area, disegnare più file per una serie, spostare le disposizioni delle colture o trascinarle in un’altra aiuola e annullare le modifiche.
+
+Alcuni passaggi e nomi possono ancora cambiare. Se noti qualcosa, scrivici tramite «Invia feedback» nel menu."""
+
+[text.pt]
+summary = "Novo: no Gráfico, pode planear as séries diretamente no canteiro. Ainda está em desenvolvimento e será profundamente revisto nas próximas semanas."
+details = """
+Pode colocar plantas uma a uma, em linha ou como zona, desenhar várias linhas para uma série, mover disposições de plantação ou arrastá-las para outro canteiro e anular alterações.
+
+Alguns passos e designações ainda podem mudar. Se notar algo, escreva-nos através de «Enviar comentários» no menu."""
+
+[text.nl]
+summary = "Nieuw: in Grafisch plan je teelten direct in het bed. Het is nog in ontwikkeling en wordt de komende weken flink herzien."
+details = """
+Je kunt planten los, als rij of als vlak plaatsen, meerdere rijen voor één teelt tekenen, plantpatronen verplaatsen of naar een ander bed slepen en wijzigingen ongedaan maken.
+
+Sommige stappen en benamingen kunnen nog veranderen. Valt je iets op? Laat het ons weten via ‘Feedback versturen’ in het menu."""
