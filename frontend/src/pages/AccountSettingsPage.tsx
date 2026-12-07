@@ -265,6 +265,11 @@ export default function AccountSettingsPage() {
           <BackToProjectLink />
         </Box>
         <GuestDemoNotice messageKey="accountSettingsNotice" />
+        {/* The sections appear once the moderator status is known, so none of them shifts after a section was
+            reached by a link or is about to be tapped (#2375). */}
+        {moderatorRequestStatus === 'loading' ? (
+          <Typography color="text.secondary">{t('common:messages.loading')}</Typography>
+        ) : (
         <SettingsLayout sections={sections} navPlacement="side">
           <SettingsSection id="profile" title={t('sections.profile')}>
         <Stack spacing={2}>
@@ -346,9 +351,7 @@ export default function AccountSettingsPage() {
             {t('moderatorRequest.description')}
           </Typography>
           <SectionAlerts error={moderatorRequestSection.error} />
-          {moderatorRequestStatus === 'loading' ? (
-            <Typography variant="body2" color="text.secondary">{t('moderatorRequest.loading')}</Typography>
-          ) : moderatorRequestStatus === 'moderator' ? (
+          {moderatorRequestStatus === 'moderator' ? (
             <Alert severity="success" sx={settingsFlatAlertSx}>{t('moderatorRequest.alreadyModerator')}</Alert>
           ) : moderatorRequestStatus === 'pending' ? (
             <Alert severity="info" sx={settingsFlatAlertSx}>{t('moderatorRequest.pending')}</Alert>
@@ -552,6 +555,7 @@ export default function AccountSettingsPage() {
             </Button>
           </SettingsSection>
         </SettingsLayout>
+        )}
       </Stack>
 
       <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} fullWidth maxWidth="sm"

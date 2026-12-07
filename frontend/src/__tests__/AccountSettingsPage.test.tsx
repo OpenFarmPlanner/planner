@@ -83,6 +83,9 @@ function LocationProbe() {
 }
 
 describe('AccountSettingsPage', () => {
+  /** The sections appear once the moderator status has loaded (#2375). */
+  const sectionsShown = () => screen.findByRole('heading', { level: 2, name: 'Profil' });
+
   const createObjectURLMock = vi.fn(() => 'blob:openfarmplanner-data-export');
   const revokeObjectURLMock = vi.fn();
   let anchorClickMock: MockInstance<() => void>;
@@ -110,6 +113,7 @@ describe('AccountSettingsPage', () => {
 
   it('shows every section as an open card in a fixed order, with a section navigation', async () => {
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
     // The developer section only exists in development builds (vitest runs as one).
@@ -145,6 +149,20 @@ describe('AccountSettingsPage', () => {
     expect(screen.queryByLabelText('Neues Passwort')).not.toBeInTheDocument();
   });
 
+  it('shows the sections only once the moderator status is known, so none of them shifts afterwards (#2375)', async () => {
+    let resolveStatus: (value: { data: { is_moderator: boolean; request: null } }) => void = () => {};
+    moderatorRequestApiMocks.mine.mockReturnValueOnce(new Promise((resolve) => { resolveStatus = resolve; }));
+    render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+
+    expect(screen.getByText('Lädt...')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+
+    resolveStatus({ data: { is_moderator: false, request: null } });
+    expect(await screen.findByRole('textbox', { name: 'Warum möchtest du moderieren?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Konto löschen' })).toBeInTheDocument();
+    expect(screen.queryByText('Lädt...')).not.toBeInTheDocument();
+  });
+
   it('saves the automatic What\'s New preference and keeps the history reachable', async () => {
     const setAutoShow = vi.fn().mockResolvedValue(undefined);
     const openHistory = vi.fn();
@@ -158,6 +176,7 @@ describe('AccountSettingsPage', () => {
         <WhatsNewContext.Provider value={whatsNew}><AccountSettingsPage /></WhatsNewContext.Provider>
       </MemoryRouter>,
     );
+    await sectionsShown();
     const toggle = screen.getByRole('switch', { name: 'Updates automatisch anzeigen' });
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
@@ -168,6 +187,7 @@ describe('AccountSettingsPage', () => {
 
   it('groups both API token kinds as subsections of one API access card', async () => {
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
 
     const apiSection = screen.getByRole('region', { name: 'API-Zugriff' });
     expect(within(apiSection).getByRole('heading', { level: 3, name: 'API-Tokens für externe Tools' })).toBeInTheDocument();
@@ -175,6 +195,7 @@ describe('AccountSettingsPage', () => {
 
   it('keeps the email change disabled until its fields are filled', async () => {
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
 
     await userEvent.click(screen.getByRole('button', { name: 'E-Mail-Adresse ändern' }));
     const sendConfirmationButton = screen.getByRole('button', { name: 'Bestätigungslink senden' });
@@ -188,6 +209,7 @@ describe('AccountSettingsPage', () => {
     const listener = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
     window.addEventListener(GLOBAL_SNACKBAR_EVENT, listener);
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
 
     fireEvent.click(screen.getByRole('button', { name: 'Meine Daten herunterladen' }));
 
@@ -200,6 +222,7 @@ describe('AccountSettingsPage', () => {
 
   it('marks account deletion as the danger section and keeps delete disabled until the confirmation phrase is present', async () => {
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
 
     const dangerSection = screen.getByRole('region', { name: 'Konto löschen' });
     expect(within(dangerSection).getByText(/Projekte ohne verbleibende Mitglieder werden dann einschließlich Projektdaten gelöscht/)).toBeInTheDocument();
@@ -229,6 +252,7 @@ describe('AccountSettingsPage', () => {
     authState.user = { ...user, has_password: false };
     try {
       render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+      await sectionsShown();
       fireEvent.click(screen.getByRole('button', { name: 'Konto löschen …' }));
       const dialog = await screen.findByRole('dialog', { name: 'Konto zur Löschung vormerken' });
       expect(within(dialog).getByRole('alert')).toHaveTextContent('nach 14 Tagen anonymisiert');
@@ -259,6 +283,7 @@ describe('AccountSettingsPage', () => {
 
   it('submits a public library moderator request from account settings', async () => {
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
 
     expect(await screen.findByText('Als Moderator mithelfen')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Warum möchtest du moderieren?'), { target: { value: 'Ich kenne mich mit Kulturarten aus.' } });
@@ -278,6 +303,7 @@ describe('AccountSettingsPage', () => {
         <MemoryRouter><AccountSettingsPage /></MemoryRouter>
       </AuthContext.Provider>,
     );
+    await sectionsShown();
 
     expect(screen.getByTestId('guest-demo-notice')).toHaveTextContent('Du nutzt die Demo ohne Konto.');
     fireEvent.click(screen.getByRole('button', { name: 'Anzeigename ändern' }));
@@ -295,6 +321,7 @@ describe('AccountSettingsPage', () => {
 
   it('saves the public display name with Enter', async () => {
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
 
     await userEvent.click(screen.getByRole('button', { name: 'Namen festlegen' }));
     const input = screen.getByLabelText('Name bei Veröffentlichungen');
@@ -306,11 +333,12 @@ describe('AccountSettingsPage', () => {
 
   it('describes the moderator role in terms of reviewing proposals, not approving all public crop edits (BUG-M03 copy regression guard)', async () => {
     render(<MemoryRouter><AccountSettingsPage /></MemoryRouter>);
+    await sectionsShown();
 
     expect(await screen.findByText('Hilf dabei, Vorschläge für neue Kulturarten zu prüfen und die Kulturbibliothek konsistent zu halten.')).toBeInTheDocument();
   });
 
-  it('starts the developer onboarding preview without deleting data', () => {
+  it('starts the developer onboarding preview without deleting data', async () => {
     localStorage.setItem('activeProjectId', '1');
 
     render(
@@ -321,6 +349,7 @@ describe('AccountSettingsPage', () => {
         </Routes>
       </MemoryRouter>,
     );
+    await sectionsShown();
 
     fireEvent.click(screen.getByRole('button', { name: 'Onboarding erneut anzeigen' }));
 

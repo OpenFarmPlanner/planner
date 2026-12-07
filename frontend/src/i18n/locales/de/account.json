@@ -31,7 +31,6 @@
   "moderatorRequest": {
     "title": "Als Moderator mithelfen",
     "description": "Hilf dabei, Vorschläge für neue Kulturarten zu prüfen und die Kulturbibliothek konsistent zu halten.",
-    "loading": "Status wird geladen…",
     "alreadyModerator": "Du hast bereits Moderator-Rechte für die Kulturbibliothek.",
     "pending": "Deine Anfrage wird geprüft.",
     "rejectedHint": "Du kannst eine neue Anfrage senden, wenn du weiterhin mithelfen möchtest.",
