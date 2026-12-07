@@ -1,0 +1,25 @@
+id = "2375-account-settings-no-shift"
+category = "fixed"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "Die Kontoeinstellungen verrutschen nach dem Laden nicht mehr, ein Tipp oder Klick trifft also sicher den gewünschten Knopf."
+
+[text.en]
+summary = "Account settings no longer shift after loading, so a tap or click reliably hits the intended button."
+
+[text.fr]
+summary = "Les paramètres du compte ne se décalent plus après le chargement : un appui ou un clic atteint toujours le bon bouton."
+
+[text.es]
+summary = "Los ajustes de la cuenta ya no se desplazan tras cargar, así que un toque o clic acierta siempre el botón deseado."
+
+[text.it]
+summary = "Le impostazioni account non si spostano più dopo il caricamento, quindi un tocco o un clic colpisce sempre il pulsante giusto."
+
+[text.pt]
+summary = "As definições da conta já não se deslocam depois de carregar, por isso um toque ou clique acerta sempre no botão pretendido."
+
+[text.nl]
+summary = "Accountinstellingen verschuiven niet meer na het laden, zodat een tik of klik altijd de bedoelde knop raakt."

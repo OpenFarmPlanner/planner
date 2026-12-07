@@ -31,7 +31,6 @@
   "moderatorRequest": {
     "title": "Help as a moderator",
     "description": "Help review proposals for new crop species and keep the crop library consistent.",
-    "loading": "Loading status…",
     "alreadyModerator": "You already have moderator rights for the crop library.",
     "pending": "Your request is being reviewed.",
     "rejectedHint": "You can send a new request if you still want to help.",
