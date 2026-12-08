@@ -26,15 +26,11 @@ import {
   type CropLayoutConfirmation, type CropLayoutEdit, type CropLayoutValues,
 } from './useCropLayoutEdit';
 import { GraphicalCropLayoutParts, type CropLayoutDrawing } from './GraphicalCropLayoutParts';
+import { GraphicalCropLayoutValues } from './GraphicalCropLayoutValues';
+import { cropLayoutPlantingValues, savedPlantingValues } from './cropLayoutPlantingValues';
 
 const toInput = (value: number | null, locale: string) =>
   value === null ? '' : formatLocalizedNumberForInput(value, locale, { maximumFractionDigits: 9 });
-
-// Match the backend's decimal allocation and plant-count rounding at exact halves.
-function roundHalfEven(value: number): number {
-  const floor = Math.floor(value);
-  return Math.abs(value - floor - 0.5) <= 1e-8 ? floor + floor % 2 : Math.round(value);
-}
 
 /** Preserve the last preview while an edited metric is incomplete. */
 function MetreField({ label, value, precision = 2, min = 0.01, disabled, inputRef, onChange, onInvalid }: {
@@ -137,15 +133,11 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   const canSave = complete && !hasInvalidMetric && !problem && !saving && !recovery?.draft && (placing || cropLayoutChanged(edit));
   const inputsDisabled = saving;
   const rows = cropLayoutRows(edit);
-  const partAreas = summaries ? summaries.parts.map(part => part.widthM !== null && part.lengthM !== null
-    ? part.widthM * part.lengthM : null) : [values.widthM !== null && values.lengthM !== null ? values.widthM * values.lengthM : null];
-  const area = partAreas.every(value => value !== null)
-    ? roundHalfEven(partAreas.reduce<number>((sum, value) => sum + value!, 0) * 100) / 100 : null;
-  const density = edit.creation?.plantsPerSqm ?? plantsPerSqm;
-  const plantCount = layout?.kind === 'rows' ? rows?.plantCount ?? null
-    : edit.plan.plant_count_method !== 'rows' && edit.plan.plants_count != null && area === Number(edit.plan.area_usage_sqm) ? edit.plan.plants_count
-    : areaEstimate != null && area === Number(edit.plan.area_usage_sqm) ? areaEstimate
-    : density && area != null ? Math.round(area * density) : null;
+  const plantingValues = cropLayoutPlantingValues(edit, { plantsPerSqm, areaEstimate });
+  const { areaSqm: area, plants: plantCount } = plantingValues;
+  // A saved plan compares its draft with what it saved; placing it changes what the plan saved without a layout.
+  const savedValues = !edit.creation && (edit.placingExisting || cropLayoutChanged(edit))
+    ? savedPlantingValues(edit.plan, { areaEstimate }) : null;
   const spacing = cropLayoutSpacing(values);
   const metric = (key: Metric) => ({
     value: values[key], disabled: inputsDisabled,
@@ -334,9 +326,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             </Stack>
           </Disclosure>
         </Stack>}
-        {area !== null && <Typography variant="body2">
-          {t('fields:graphical.cropLayout.allocationArea', { value: number(area) })}
-        </Typography>}
+        <GraphicalCropLayoutValues current={plantingValues} saved={savedValues} />
         {rows && rows.plantCount < rows.capacity &&
           <Typography role="status" variant="body2" color="text.secondary">
             {t('fields:individualPlants.tools.cappedPreview', {

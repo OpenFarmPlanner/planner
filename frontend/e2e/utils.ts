@@ -27,6 +27,17 @@ export async function graphicSelectionKeys(page: Page) {
   });
 }
 
+/** The page position of a Konva Transformer handle, such as `bottom-right`, and the screen pixels of one metre. */
+export const transformerAnchorPoint = (page: Page, name: string) => page.evaluate(anchorName => {
+  const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+    .find(item => item.container()?.isConnected);
+  const anchor = stage?.findOne<Konva.Transformer>('Transformer')?.findOne(`.${anchorName}`);
+  if (!stage || !anchor) return null;
+  const frame = stage.container().getBoundingClientRect();
+  const rect = anchor.getClientRect();
+  return { x: frame.left + rect.x + rect.width / 2, y: frame.top + rect.y + rect.height / 2, meter: 18 * stage.scaleX() };
+}, name);
+
 export async function canvasInteractionPoint(page: Page, testId: string) {
   await page.locator('.konvajs-content').scrollIntoViewIfNeeded();
   let point = { x: 0, y: 0 };

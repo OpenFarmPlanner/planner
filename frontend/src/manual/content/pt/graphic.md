@@ -33,6 +33,8 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
 
 As hortícolas desenhadas como zona num canteiro passam a ser uma disposição da plantação. Nas plantas individuais, o ponto indica a posição do caule e o círculo translúcido o diâmetro da planta.
 
+Ao alterar uma disposição da plantação, **Valores do cultivo** mostra logo como mudam a área, as linhas, o comprimento total das linhas e o número de plantas (atual → novo). **Guardar** aplica a alteração diretamente; a vista gráfica só pergunta antes se já houver trabalho registado.
+
 ## Mover plantas guardadas
 
 Arraste uma planta guardada para corrigir a sua posição; nos ecrãs táteis, toque-lhe primeiro. Se ficar noutra área de cultivo, a série é dividida ou a planta junta-se a uma série correspondente. A colheita atribuída é repartida pelo número de plantas.

@@ -341,6 +341,7 @@
       "deletedPlan": "Teeltplan verwijderd.",
       "place": "Plaatsen in de grafische weergave",
       "confirmAllocation": "Wijzigingen aan het teeltplan bevestigen",
+      "values": "Teeltwaarden",
       "allocationArea": "Oppervlakte: {{value}} m²",
       "allocationRows": "Rijen: {{count}} ({{metres}} m totaal)",
       "allocationPlants": "Planten voor de berekening van de behoefte: {{value}}",

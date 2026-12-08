@@ -1,0 +1,25 @@
+id = "2348-graphic-live-planting-values"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In der Grafik siehst du beim Ändern eines Pflanzmusters sofort, wie sich Fläche, Reihen und Pflanzenzahl ändern; Speichern fragt nicht mehr extra nach."
+
+[text.en]
+summary = "In Graphic, changing a planting layout now shows at once how area, rows and plant count change, and Save no longer asks for a second confirmation."
+
+[text.fr]
+summary = "Dans le plan, modifier une disposition de plantation montre aussitôt l’évolution de la surface, des rangs et du nombre de plants, sans seconde confirmation."
+
+[text.es]
+summary = "En el plano, al cambiar una disposición de la plantación ves al momento cómo cambian superficie, filas y plantas; guardar ya no pide otra confirmación."
+
+[text.it]
+summary = "Nella mappa, modificando una disposizione della coltura vedi subito come cambiano superficie, file e piante; il salvataggio non chiede più conferma."
+
+[text.pt]
+summary = "No esquema, ao alterar uma disposição da plantação vê logo como mudam a área, as linhas e as plantas; guardar já não pede outra confirmação."
+
+[text.nl]
+summary = "In de tekening zie je bij het wijzigen van een plantpatroon meteen hoe oppervlakte, rijen en aantal planten veranderen; opslaan vraagt geen extra bevestiging."

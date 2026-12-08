@@ -33,6 +33,8 @@ Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gel
 
 Gemüse in einem Bereich eines Beets wird ein Pflanzmuster. Bei Einzelpflanzen zeigt der Punkt die Stammposition und der durchscheinende Kreis den Pflanzendurchmesser.
 
+Änderst du ein Pflanzmuster, zeigt **Anbauwerte** sofort, wie sich Fläche, Reihen, Reihenmeter und Pflanzenzahl ändern (bisher → neu). **Speichern** übernimmt die Änderung direkt; nur wenn schon Ist-Daten erfasst sind, fragt die Grafik vorher nach.
+
 ## Gespeicherte Pflanzen verschieben
 
 Ziehe eine gespeicherte Pflanze, um ihre Position zu korrigieren; auf Touchscreens tippst du sie zuerst an. Liegt sie danach in einer anderen Anbaufläche, wird der Anbauplan aufgeteilt oder die Pflanze einem passenden Anbauplan hinzugefügt. Ernteanteile werden nach Pflanzenzahl verteilt.
