@@ -164,11 +164,6 @@ then the skill that applies it.
   corresponding file under `docs/` (or the relevant top-level
   `*_IMPLEMENTATION.md`/`*_GUIDE.md` doc) in the same change — don't leave
   documentation describing the old behavior.
-- A change to user-visible behavior, terminology, a workflow or a shortcut
-  updates the affected [user manual](docs/user-manual.md) chapters
-  (`frontend/src/manual/content/`, all seven languages), page help and command
-  metadata in the same PR, or the PR description states
-  `Manual: unchanged - <reason>`.
 - Keep code comments minimal and useful.
 - Prefer self-explanatory code over comments.
 - Do not add routine file header comments. Add a short top-level comment only

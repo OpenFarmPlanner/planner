@@ -22,6 +22,15 @@ import { usePublicPageLanguage } from '../../seo/usePublicPagePath';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
+/** A malformed escape in a hand-typed URL fragment must not crash the page. */
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 const chapterTitleKey = (chapter: ManualChapterId) => `manual.chapters.${manualChapterKey(chapter)}.title`;
 const chapterDescriptionKey = (chapter: ManualChapterId) => `manual.chapters.${manualChapterKey(chapter)}.description`;
 
@@ -161,7 +170,7 @@ function ChapterArticle({ chapter, language, t }: { chapter: ManualChapterId; la
   const { hash } = useLocation();
   useEffect(() => {
     if (content.status !== 'ready') return;
-    const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    const target = hash ? document.getElementById(safeDecode(hash.slice(1))) : null;
     if (target) target.scrollIntoView();
     else window.scrollTo({ top: 0 });
   }, [content.status, hash]);

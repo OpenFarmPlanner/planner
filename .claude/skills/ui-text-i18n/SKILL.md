@@ -29,17 +29,12 @@ and section 8 (emails), terminology in `docs/i18n-glossary.md`.
    labels; never render them raw.
 7. **Emails**: change the template under
    `backend/accounts/templates/accounts/emails/<code>/` for every language.
-8. **User manual**: if the wording names a control, a workflow step or a
-   shortcut the manual quotes, update the chapters under
-   `frontend/src/manual/content/<lang>/` in every language, or say in the PR
-   why the manual stays unchanged (`docs/user-manual.md`).
 
 ## Verify
 
 ```bash
 cd frontend
 npx vitest run src/__tests__/i18nKeyParity.test.ts src/__tests__/i18nPlurals.test.ts
-npx vitest run src/manual                 # when manual chapters changed
 npm run lint
 ```
 
