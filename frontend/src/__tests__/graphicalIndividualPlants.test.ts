@@ -71,7 +71,23 @@ describe('individual plants in Graphic', () => {
     stem.rect = { x: 100, y: 100, width: 0, height: 0 };
     const label = getIndividualPlantLabels([stem], [], { x: 0, y: 0, scale: 1 }, { width: 500, height: 400 },
       value => value.length * 6).get(stem.stemId);
-    expect(label).toMatchObject({ width: 'Apfel (Topaz)'.length * 6 + 10, height: 17 });
+    expect(label).toMatchObject({ width: 'Apfel (Topaz)'.length * 6 + 10, height: 17, text: 'Apfel (Topaz)' });
+  });
+
+  it('shows the crop alone when crop and variety do not fit whole, and no label when neither does (#2347)', () => {
+    const labelFor = (name: string, shortName: string, viewportWidth = 500) => {
+      const [stem] = placeIndividualPlantObjects(growth(), dimensions, surface, 0, name, null, shortName);
+      stem.rect = { x: 100, y: 100, width: 0, height: 0 };
+      return getIndividualPlantLabels([stem], [], { x: 0, y: 0, scale: 1 }, { width: viewportWidth, height: 400 },
+        value => value.length * 6).get(stem.stemId);
+    };
+    const variety = 'Apfel (Schöner aus Boskoop, Spätsorte vom Bodensee)';
+    expect(labelFor(variety, 'Apfel')).toMatchObject({ text: 'Apfel', width: 'Apfel'.length * 6 + 10 });
+    expect(labelFor('Rote Rübe (Detroit)', 'Rote Rübe')).toMatchObject({ text: 'Rote Rübe (Detroit)' });
+    // Too little room beside the plant for the full name: the shorter crop name still fits.
+    expect(labelFor('Rote Rübe (Detroit)', 'Rote Rübe', 290)).toMatchObject({ text: 'Rote Rübe' });
+    expect(labelFor('Sehr lange Kultur ohne Sorte, die nirgends hinpasst', 'Sehr lange Kultur ohne Sorte, die nirgends hinpasst'))
+      .toBeUndefined();
   });
 
   it('can place a label beside a marker even when the label and marker share a search cell', () => {

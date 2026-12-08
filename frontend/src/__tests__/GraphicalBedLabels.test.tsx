@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Task } from '../api/types';
 import { GraphicalBedLabels } from '../pages/GraphicalBedLabels';
+import { getBedLabelGeometry } from '../pages/graphicalBedLabelLayout';
 import type { BedCultivationEntry } from '../pages/graphicalCultivation';
 
 vi.mock('react-konva', () => ({
@@ -63,5 +64,22 @@ describe('graphical bed labels', () => {
     rerender(labels(bed, [{ ...crop, phase: null }]));
     expect(screen.getByTestId('bed-crop-label-1-0')).toHaveTextContent('Mangold');
     expect(screen.queryByTestId('bed-phase-label-1-1')).not.toBeInTheDocument();
+  });
+
+  it('reserves the drawn name, task badge and rows that crop labels must leave free (#2347)', () => {
+    const geometry = getBedLabelGeometry(bed, 1, { cropCount: 1, taskCount: 4, urgency: 'upcoming', tasksShown: true });
+    expect(geometry).toMatchObject({ cropRow: true, taskRows: 2, moreTasksRow: true });
+    expect(geometry.badgeWidth).toBeGreaterThan(0);
+    expect(geometry.reserved).toEqual([
+      { x: 190 - geometry.badgeWidth, y: 4, width: geometry.badgeWidth, height: 14 },
+      { x: 4, y: 4, width: 190 - geometry.badgeWidth - 8, height: 12 },
+      { x: 4, y: 19, width: 182, height: 3 * 15 + 12 },
+    ]);
+    // Without rows the name sits in the middle of the bed.
+    const plain = getBedLabelGeometry(bed, 1, { cropCount: 0, taskCount: 0, urgency: null, tasksShown: false });
+    expect(plain.reserved).toEqual([{ x: 4, y: (115 - 12) / 2, width: 182, height: 12 }]);
+    // A bed too small for its name reserves nothing.
+    expect(getBedLabelGeometry({ width: 12, height: 6 }, 1, { cropCount: 0, taskCount: 0, tasksShown: false }).reserved)
+      .toEqual([]);
   });
 });

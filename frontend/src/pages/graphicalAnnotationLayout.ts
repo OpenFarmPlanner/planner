@@ -1,11 +1,20 @@
 import { rectsOverlap, type Position, type Rect, type RectSize } from './graphicalLayoutUtils';
 
+/** One complete text a label may show, with its width measured in the label's font. */
+export interface AnnotationText {
+  text: string;
+  width: number;
+}
+
 export interface AreaAnnotationSubject {
   key: string;
   testId: string;
   kind: 'location' | 'field' | 'layout';
-  text: string;
-  textWidth: number;
+  /**
+   * Complete texts in order of preference, such as crop and variety before the crop alone:
+   * the first one with room is shown, otherwise none (#2347). Names are never cut.
+   */
+  texts: readonly AnnotationText[];
   footprint: Rect;
   gaps: readonly Rect[];
   parentKeys?: readonly string[];
@@ -19,6 +28,7 @@ export interface AreaAnnotationObstacle {
 
 export interface AreaAnnotation {
   subject: AreaAnnotationSubject;
+  text: string;
   rect: Rect;
   placement: 'inside' | 'gap' | 'outside';
   leader?: [Position, Position];
@@ -26,8 +36,12 @@ export interface AreaAnnotation {
 
 const CELL_SIZE = 64;
 const LABEL_HEIGHT = 20;
+/** Text inset within a label box; the box adds one pixel so a measured text never touches its edge. */
+export const ANNOTATION_TEXT_INSET = { x: 6, y: 4 } as const;
 const LABEL_INSET = 6;
 const LEADER_LENGTH = 9;
+/** Site and parcel names claim their space before crop labels. */
+const KIND_PRIORITY: Record<AreaAnnotationSubject['kind'], number> = { location: 0, field: 1, layout: 2 };
 const CLEARANCE = 2;
 
 function containsRect(container: Rect, item: Rect, margin = 0): boolean {
@@ -121,6 +135,27 @@ function leaderBounds([start, b]: [Position, Position], trimStart = false): Rect
     width: Math.abs(a.x - b.x) + 1, height: Math.abs(a.y - b.y) + 1 };
 }
 
+type CollisionIndex = ReturnType<typeof collisionIndex>;
+
+function placeAnnotation(
+  subject: AreaAnnotationSubject, size: RectSize, shown: Rect, view: Rect, collisions: CollisionIndex,
+): Pick<AreaAnnotation, 'rect' | 'placement' | 'leader'> | null {
+  const clear = (rect: Rect) => containsRect(view, rect, 4) && !collisions.overlaps(rect, subject);
+  const findOutside = () => outsideCandidates(subject.footprint, size, shown)
+    .find(candidate => clear(candidate.rect) && clear(leaderBounds(candidate.leader, true)));
+  const edge = subject.kind === 'layout' ? findOutside() : undefined;
+  const interior = edge ? undefined : labelCandidates(subject.footprint, size, LABEL_INSET).find(clear)
+    ?? labelCandidates(shown, size, LABEL_INSET).find(clear);
+  const nearbyGaps = edge || interior ? [] : subject.gaps.filter(gap => clipRect(gap, view))
+    .sort((a, b) => b.width * b.height - a.width * a.height || a.y - b.y || a.x - b.x).slice(0, 20);
+  const gap = nearbyGaps.flatMap(space => labelCandidates(clipRect(space, view) ?? space, size, CLEARANCE + 2))
+    .find(candidate => containsRect(subject.footprint, candidate, CLEARANCE) && clear(candidate));
+  const outside = edge ?? (interior || gap || subject.kind === 'layout' ? undefined : findOutside());
+  const rect = outside?.rect ?? interior ?? gap;
+  if (!rect) return null;
+  return { rect, placement: outside ? 'outside' : interior ? 'inside' : 'gap', leader: outside?.leader };
+}
+
 /** Names are laid out in screen pixels. None of the input footprints are changed. */
 export function layoutAreaAnnotations(
   subjects: readonly AreaAnnotationSubject[], obstacles: readonly AreaAnnotationObstacle[], viewport: RectSize,
@@ -129,28 +164,24 @@ export function layoutAreaAnnotations(
   const collisions = collisionIndex(view);
   obstacles.forEach(collisions.add);
   const placed: AreaAnnotation[] = [];
-  const ordered = [...subjects].sort((a, b) => Number(b.kind === 'location') - Number(a.kind === 'location')
+  const ordered = [...subjects].sort((a, b) => KIND_PRIORITY[a.kind] - KIND_PRIORITY[b.kind]
     || a.key.localeCompare(b.key, 'en'));
   for (const subject of ordered) {
     const shown = clipRect(subject.footprint, view);
-    if (!shown || shown.width < 4 || shown.height < 4 || !subject.text.trim()) continue;
-    const size = { width: Math.ceil(subject.textWidth) + 13, height: LABEL_HEIGHT };
-    const clear = (rect: Rect) => containsRect(view, rect, 4) && !collisions.overlaps(rect, subject);
-    const findOutside = () => outsideCandidates(subject.footprint, size, shown)
-      .find(candidate => clear(candidate.rect) && clear(leaderBounds(candidate.leader, true)));
-    const edge = subject.kind === 'layout' ? findOutside() : undefined;
-    const interior = edge ? undefined : labelCandidates(subject.footprint, size, LABEL_INSET).find(clear)
-      ?? labelCandidates(shown, size, LABEL_INSET).find(clear);
-    const nearbyGaps = edge || interior ? [] : subject.gaps.filter(gap => clipRect(gap, view))
-      .sort((a, b) => b.width * b.height - a.width * a.height || a.y - b.y || a.x - b.x).slice(0, 20);
-    const gap = nearbyGaps.flatMap(space => labelCandidates(clipRect(space, view) ?? space, size, CLEARANCE + 2))
-      .find(candidate => containsRect(subject.footprint, candidate, CLEARANCE) && clear(candidate));
-    const outside = edge ?? (interior || gap || subject.kind === 'layout' ? undefined : findOutside());
-    const rect = outside?.rect ?? interior ?? gap;
-    if (!rect) continue;
-    placed.push({ subject, rect, placement: outside ? 'outside' : interior ? 'inside' : 'gap', leader: outside?.leader });
-    collisions.add({ rect });
-    if (outside) collisions.add({ rect: leaderBounds(outside.leader) });
+    if (!shown || shown.width < 4 || shown.height < 4) continue;
+    for (const { text, width } of subject.texts) {
+      if (!text.trim()) continue;
+      const size = { width: Math.ceil(width) + 2 * ANNOTATION_TEXT_INSET.x + 1, height: LABEL_HEIGHT };
+      // A crop label is shown only while its layout's visible footprint is at least as large as the
+      // label, so a zoomed-out or tiny layout keeps its colored geometry free (#2347).
+      if (subject.kind === 'layout' && size.width * size.height > shown.width * shown.height) continue;
+      const placement = placeAnnotation(subject, size, shown, view, collisions);
+      if (!placement) continue;
+      placed.push({ subject, text, ...placement });
+      collisions.add({ rect: placement.rect });
+      if (placement.leader) collisions.add({ rect: leaderBounds(placement.leader) });
+      break;
+    }
   }
   return placed;
 }

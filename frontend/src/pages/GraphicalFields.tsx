@@ -78,7 +78,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
-import { formatCropDisplayName } from '../crops/cropDisplay';
+import { formatCropDisplayName, getCropDisplayName } from '../crops/cropDisplay';
 import { formatSeasonDate } from '../seasons/formatSeasonDate';
 import {
   layoutExceedsBed, layoutIntersectsRect, layoutRect, layoutRowPattern, plantLayoutPieces, preferredRowDirection, rowFootprint,
@@ -154,6 +154,8 @@ import { toolNoticeMessage } from './toolNoticeMessage';
 import { GraphicalAreaAnnotations } from './GraphicalAreaAnnotations';
 import { useGraphicalAnnotationOverlays } from './useGraphicalAnnotationOverlays';
 import { layoutAreaAnnotations, type AreaAnnotationObstacle, type AreaAnnotationSubject } from './graphicalAnnotationLayout';
+import { AREA_ANNOTATION_FONTS, createCanvasTextMeasurer, PLANT_LABEL_FONT } from './graphicalLabelFonts';
+import { bedCropRowEntries, getBedLabelGeometry } from './graphicalBedLabelLayout';
 import { createGraphicPlacementContext, createParentLocalPlacement, parcelLayoutScene, type GraphicPlacementContext, type GraphicPlacementResolution } from "./graphicalPlantPlacement";
 import { GraphicalGeometryWarnings } from "./GraphicalGeometryWarnings";
 import { GraphicalScaleIndicator, QUALIFIED_SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_CLEARANCE } from './GraphicalScaleIndicator';
@@ -232,13 +234,6 @@ const SIDEBAR_STORAGE_KEY = 'graphicalSidebar';
 /** Expanded on first use; afterwards the grower's explicit choice for this browser session. */
 function readSidebarExpanded(): boolean {
   try { return sessionStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'collapsed'; } catch { return true; }
-}
-
-function createCanvasTextMeasurer(font: string) {
-  const context = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1).getContext('2d')
-    : typeof CanvasRenderingContext2D !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
-  if (context) context.font = font;
-  return (value: string) => context?.measureText(value).width ?? Array.from(value).length * 6.5;
 }
 
 type AreaMoveDragOptions = Pick<AreaDragOptions, 'area' | 'neighbors' | 'snapping' | 'offset' | 'onGuides'>;
@@ -397,9 +392,10 @@ export default function GraphicalFields({
   } | null>(null);
   const focusedPlanId = individualPlants.editor.draft ? individualPlants.editor.draft.planId ?? null : null;
   const measureText = useMemo(() => ({
-    plant: createCanvasTextMeasurer('11px Arial, sans-serif'),
-    location: createCanvasTextMeasurer('12px Arial, sans-serif'),
-    parcel: createCanvasTextMeasurer('bold 12px Arial, sans-serif'),
+    plant: createCanvasTextMeasurer(PLANT_LABEL_FONT),
+    location: createCanvasTextMeasurer(AREA_ANNOTATION_FONTS.location),
+    parcel: createCanvasTextMeasurer(AREA_ANNOTATION_FONTS.field),
+    layout: createCanvasTextMeasurer(AREA_ANNOTATION_FONTS.layout),
   }), []);
   const [layoutsByBed, setLayoutsByBed] = useState<
     Record<number, BedLayoutEntry>
@@ -1414,7 +1410,8 @@ export default function GraphicalFields({
       for (const projection of parentPlans) {
         const name = bedCropDisplayName(projection.crop.plan, t);
         const phase = bedCropPhaseLabel(projection.crop, t);
-        for (const plant of placeIndividualPlantObjects(projection, dimensions, surface, rotation, name, phase)) {
+        const shortName = bedCropDisplayName(projection.crop.plan, t, false);
+        for (const plant of placeIndividualPlantObjects(projection, dimensions, surface, rotation, name, phase, shortName)) {
           result.set(plant.key, plant);
         }
       }
@@ -5231,6 +5228,27 @@ export default function GraphicalFields({
           const parcelPlantingSurfaces = new Map(parcels.map(({ rect, layout: { usableArea } }) => [
             rect.id, { ...usableArea, x: rect.x + usableArea.x, y: rect.y + usableArea.y },
           ]));
+          const bedDrawn = (bedId: number) => visibility.showBeds
+            || matchesPlacementParent(stemDraft?.parent, { kind: 'bed', id: bedId })
+            || plansByParent.has(graphicalObjectKey('bed', bedId));
+          /** The crops and tasks a bed lists itself: plans without a layout or plants, and tasks targeting the bed. */
+          const bedMarkerContent = (bedId: number) => {
+            const bed = bedsById.get(bedId);
+            const measured = bed && parcelMeters(bed);
+            const cropLayouts = measured ? cropLayoutsByBed.get(bedId) ?? [] : [];
+            const positionedIds = new Set(cropLayouts.map(entry => entry.plan.id));
+            const entries = showCrops && !locationIsEditable ? (cropsByBed.get(bedId) ?? [])
+              .filter(entry => !positionedIds.has(entry.plan.id)) : [];
+            const targetIds = new Set(positionedIds);
+            for (const { plan } of measured ? plansByParent.get(graphicalObjectKey('bed', bedId)) ?? [] : []) {
+              if (plan.individual_positions?.length) targetIds.add(plan.id);
+            }
+            // The bed marker owns only tasks whose target is the bed.
+            const tasks = showTasks && !locationIsEditable ? (openTasksByBed.get(bedId) ?? [])
+              .filter(task => !task.planting_plan || !targetIds.has(task.planting_plan)) : [];
+            const urgency = tasks.length ? summarizeBedTasks(tasks, { today, upcomingEnd }).urgency : undefined;
+            return { entries, tasks, urgency };
+          };
           const annotations = (() => {
             if (!annotationOverlays) return [];
             const project = (rect: PlacementRect) => projectViewportRect(rect, viewport);
@@ -5247,7 +5265,7 @@ export default function GraphicalFields({
               obstacles.push(...siteEdges.map(rect => ({ rect, owner: locationKey })));
               subjects.push({
                 key: locationKey, testId: `location-boundary-label-${locationId}`, kind: 'location',
-                text: locationLabel, textWidth: measureText.location(locationLabel), footprint,
+                texts: [{ text: locationLabel, width: measureText.location(locationLabel) }], footprint,
                 gaps: getGraphicalFreeRects(locationCoverage, boundary,
                   { x: FIELD_WORLD_PX_PER_METER, y: FIELD_WORLD_PX_PER_METER }).map(project),
               });
@@ -5261,15 +5279,28 @@ export default function GraphicalFields({
               for (const bed of layout.bedRects) bedRotations.set(bed.id, bed.placementRotation);
               obstacles.push({ rect: footprint, owner: key });
               subjects.push({
-                key, testId: `field-label-${rect.id}`, kind: 'field', text: field.name,
-                textWidth: measureText.parcel(field.name), footprint,
+                key, testId: `field-label-${rect.id}`, kind: 'field',
+                texts: [{ text: field.name, width: measureText.parcel(field.name) }], footprint,
                 gaps: pixelsPerMeter ? getGraphicalFreeRects(area.coverage,
                   { x: area.rect.x + usableArea.x, y: area.rect.y + usableArea.y }, pixelsPerMeter).map(project) : [],
               });
             }
             for (const { key, type, id, metrics, rect } of areaObjects.values()) {
               // Bed names, crop rows and task indicators are drawn within their bed footprints.
-              if (type === 'bed' && rect) obstacles.push({ rect: project(rect), owner: key });
+              if (type === 'bed' && rect) {
+                const footprint = project(rect);
+                obstacles.push({ rect: footprint, owner: key });
+                // Crop labels inside a bed leave its name, task badge and own rows readable (#2347).
+                if (visibility.showBedLabels && bedDrawn(id)) {
+                  const { entries, tasks, urgency } = bedMarkerContent(id);
+                  const shownMode = locationIsEditable ? 'geometry' : displayMode;
+                  const { reserved } = getBedLabelGeometry(rect, viewport.scale, {
+                    cropCount: bedCropRowEntries(entries, shownMode).length, taskCount: tasks.length, urgency,
+                    tasksShown: includesTasks(shownMode),
+                  });
+                  obstacles.push(...reserved.map(area => ({ rect: { ...area, x: footprint.x + area.x, y: footprint.y + area.y } })));
+                }
+              }
               if (locationIsEditable || displayMode === 'tasks' || !rect) continue;
               const surface = type === 'field' ? parcelPlantingSurfaces.get(id) : rect;
               if (!surface) continue;
@@ -5299,10 +5330,12 @@ export default function GraphicalFields({
                     }
                   }
                 }
-                const text = formatCropDisplayName(plan);
+                // The crop and variety, else the crop alone, else no label (#2347).
+                const texts = [...new Set([formatCropDisplayName(plan), getCropDisplayName(plan)])]
+                  .map(text => ({ text, width: measureText.layout(text) }));
                 subjects.push({
-                  key: layoutKey, testId: `crop-layout-label-${plan.id}`, kind: 'layout', footprint, text,
-                  textWidth: measureText.plant(text), parentKeys, gaps: [],
+                  key: layoutKey, testId: `crop-layout-label-${plan.id}`, kind: 'layout', footprint, texts,
+                  parentKeys, gaps: [],
                 });
               }
             }
@@ -5551,7 +5584,7 @@ export default function GraphicalFields({
                   previewOffset: savedStemPreview?.keys.includes(stem.id) && savedStemPreview.plant.id === plan.id
                     && savedStemPreview.plant.plan.updated_at === plan.updated_at ? savedStemPreview.offset : undefined,
                   canopy: Number(plan.estimated_canopy_diameter_m ?? 0),
-                  label: label && object ? { ...label, name: object.name } : undefined,
+                  label: label && object ? { ...label, name: label.text } : undefined,
                   selected: key === overlayKey || selectedPlantKeys.has(key) || key === graphicEditPlantKey
                     || Boolean(showIndividualPanel) && stem.id === individualPlants.editor.selectedKey };
               });
@@ -6041,26 +6074,11 @@ export default function GraphicalFields({
                             />
                             {pixelsPerMeter && plantingSurface &&
                               renderCropLayouts({ kind: 'field', id: fieldId }, field, fieldUsableArea, rotation, plantingSurface)}
-                            {raiseSelected(bedRects, isRaisedBed).filter(bedVm => visibility.showBeds
-                              || matchesPlacementParent(stemDraft?.parent, { kind: 'bed', id: bedVm.id })
-                              || plansByParent.has(graphicalObjectKey('bed', bedVm.id))
-                            ).map((bedVm) => {
+                            {raiseSelected(bedRects, isRaisedBed).filter(bedVm => bedDrawn(bedVm.id)).map((bedVm) => {
                                 const shownMode = locationIsEditable ? 'geometry' : displayMode;
                                 const bedKey = graphicalObjectKey('bed', bedVm.id);
                                 const bed = bedsById.get(bedVm.id);
-                                const measured = bed && parcelMeters(bed);
-                                const cropLayouts = measured ? cropLayoutsByBed.get(bedVm.id) ?? [] : [];
-                                const positionedIds = new Set(cropLayouts.map(entry => entry.plan.id));
-                                const entries = showCrops && !locationIsEditable ? (cropsByBed.get(bedVm.id) ?? [])
-                                  .filter(entry => !positionedIds.has(entry.plan.id)) : [];
-                                const targetIds = new Set(positionedIds);
-                                for (const { plan } of measured ? plansByParent.get(bedKey) ?? [] : []) {
-                                  if (plan.individual_positions?.length) targetIds.add(plan.id);
-                                }
-                                // The bed marker owns only tasks whose target is the bed.
-                                const tasks = showTasks && !locationIsEditable ? (openTasksByBed.get(bedVm.id) ?? [])
-                                  .filter(task => !task.planting_plan || !targetIds.has(task.planting_plan)) : [];
-                                const urgency = tasks.length ? summarizeBedTasks(tasks, { today, upcomingEnd }).urgency : undefined;
+                                const { entries, tasks, urgency } = bedMarkerContent(bedVm.id);
                                 const taskColors = urgency ? bedTaskColors(theme, urgency) : null;
                                 const phase = entries.length === 1 ? entries[0].phase : null;
                                 const cropFill = entries.length ? graphicalBedCropFill(theme, phase, entries[0].plan.color) : undefined;
