@@ -277,7 +277,8 @@
             "Ziehe eine gespeicherte Pflanze, um ihre Position zu korrigieren; auf Touchscreens tippst du sie zuerst an. Liegt sie danach in einer anderen Anbaufläche, wird der Anbauplan aufgeteilt oder die Pflanze einem passenden Anbauplan hinzugefügt, und Ernteanteile werden nach Pflanzenzahl verteilt.",
             "„Pflanzen hinzufügen“ arbeitet in der ausgewählten Fläche: „Einzeln“ setzt eine Pflanze pro Klick, „Reihe“ und „Bereich“ brauchen zwei Punkte (ziehen oder zweimal klicken bzw. tippen), „Ganze Fläche füllen“ bepflanzt die ganze Fläche. Gemüse in einem Bereich eines Beets wird ein Pflanzmuster.",
             "Wechsle zu „Flächen bearbeiten“, um Parzellen und Beete hinzuzufügen, zu verschieben oder ihre Maße zu ändern. Entf prüft das Entfernen der Auswahl.",
-            "Ziehe mit der mittleren Maustaste oder mit gedrückter Leertaste, um die Ansicht zu verschieben, auch über Objekten. Auf Touchscreens ziehst du mit einem Finger.",
+            "Ziehe mit der mittleren Maustaste, mit gedrückter Leertaste oder mit dem Hand-Werkzeug (H) aus den Grafikwerkzeugen, um die Ansicht zu verschieben, auch über Objekten und während du etwas bearbeitest. Auf Touchscreens ziehst du mit einem Finger.",
+            "Mit Fokus in der Grafik verschieben die Pfeiltasten eine verschiebbare Auswahl, etwa eine Pflanze oder ein Pflanzmuster in Bearbeitung, sonst die Ansicht. Ist das Verschieben gerade gesperrt, bleibt auch die Ansicht stehen. Strg + Pfeiltaste (am Mac ⌘ + Pfeiltaste) verschiebt immer die Ansicht.",
             "Zoome mit Mausrad oder Pinch-Geste.",
             "Mit Umschalt-, Strg- oder ⌘-Klick Objekte zur Auswahl hinzufügen oder abwählen. Auf Touchscreens ein Objekt lange drücken, „Mehrere auswählen“ wählen und weitere Objekte antippen.",
             "Ziehe auf freier Fläche ein Auswahlrechteck. Auf Touchscreens nutzt du „Mit Rahmen auswählen“ in den Grafikwerkzeugen. Ein markiertes Objekt ziehen, um die Gruppe zu verschieben."

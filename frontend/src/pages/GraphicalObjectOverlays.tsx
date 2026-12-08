@@ -313,6 +313,8 @@ export function GraphicalObjectOverlays({
   };
 
   const keyboardPlant = (event: KeyboardEvent<HTMLButtonElement>, plant: GraphicalIndividualPlant) => {
+    // Ctrl/⌘ + arrow pans the view (#2345) instead of moving the focus.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const related = plantsByPlan.get(plant.id) ?? [];
     const direction = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1
       : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0;
