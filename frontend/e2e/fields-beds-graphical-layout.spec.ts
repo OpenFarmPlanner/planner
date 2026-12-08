@@ -2204,7 +2204,8 @@ test('shows the only location with its name and gross area in the list and the g
   await page.setViewportSize({ width: 1440, height: 900 });
   await openPlanningDestination(page, 'graphic-planning');
   await expect(page.getByRole('combobox', { name: 'Standort', exact: true })).toHaveCount(0);
-  await expect(graphicWorkspaceToolbar(page).getByTestId('graphical-location-name')).toHaveText(location.name);
+  // A single location has no toolbar control; the canvas names it (#2352).
+  await expect(graphicWorkspaceToolbar(page).getByTestId('graphical-location-name')).toHaveCount(0);
   await expect.poll(async () => (await canvasRects(page, `location-boundary-${location.id}`)).length).toBe(1);
   await expect.poll(async () => (await canvasRects(page, `location-boundary-label-${location.id}`))[0]?.text).toContain(location.name);
   await expect(page.getByTestId('location-boundary-overflow-hint')).toHaveCount(0);
@@ -2222,7 +2223,7 @@ test('shows the location selector only while there is a choice of locations', as
   const selector = workspace.getByRole('combobox', { name: 'Standort', exact: true });
   const addLocation = page.getByRole('button', { name: /^Standort hinzufügen(?: \(|$)/ });
   await expect(selector).toHaveCount(0);
-  await expect(workspace.getByTestId('graphical-location-name')).toHaveText(location.name);
+  await expect(workspace.getByTestId('graphical-location-name')).toHaveCount(0);
   await expect(addLocation).toHaveCount(0);
   await expect(page.getByText(/Dieser Standort hat noch keine Parzellen/)).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Parzelle fehlt', exact: true })).toHaveCount(0);
@@ -2261,6 +2262,7 @@ test('shows the location selector only while there is a choice of locations', as
   await openPlanningDestination(page, 'graphic-planning');
   await expect(page.getByRole('region', { name: `Standort: ${location.name}`, exact: true })).toBeVisible();
   await expect(selector).toHaveCount(0);
+  await expect(workspace.getByTestId('graphical-location-name')).toHaveCount(0);
   await expect(addLocation).toHaveCount(0);
 });
 

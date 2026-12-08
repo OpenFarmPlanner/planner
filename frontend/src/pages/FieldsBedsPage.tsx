@@ -587,15 +587,13 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
       data-testid="graphical-workspace-controls"
       sx={{ alignItems: 'center', gap: 0.75, minHeight: 44, minWidth: 0, mb: 1,
         containerType: 'inline-size', containerName: 'growing-areas-toolbar' }}>
-      {(selectedLocation || showAreaActions) && <Stack direction="row"
+      {((hasLocationChoice && selectedLocation) || showAreaActions) && <Stack direction="row"
         sx={{ alignItems: 'center', gap: 0.75, minWidth: 0,
           '& .MuiButton-contained': { border: '1px solid transparent' } }}>
         {showAreaActions && <GraphicalModeSelector mode={graphicEditing ? 'areas' : 'planning'}
           areasDisabledReason={cropDraftActive ? t('fields:graphical.mode.draftOpen') : null}
           onChange={mode => { if ((mode === 'areas') !== graphicEditing) toggleGraphicEditing(); }} />}
-        {selectedLocation && !hasLocationChoice && <Stack direction="row" spacing={0.25}
-          sx={{ minWidth: 0, maxWidth: 200, alignItems: 'center' }}><LocationOnOutlinedIcon fontSize="small" />
-          <TruncatedTextWithTooltip data-testid="graphical-location-name" text={selectedLocation.name} /></Stack>}
+        {/* A single location needs no control here: it is selected and the canvas names it (#2352). */}
         {hasLocationChoice && selectedLocation && (
           <TextField select label={locationLabel} value={selectedLocation.id}
             disabled={dimensionDraftStatus === 'saving'}

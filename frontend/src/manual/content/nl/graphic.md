@@ -4,7 +4,7 @@ De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoal
 
 ## Locatie en modus kiezen
 
-1. Kies de locatie in de werkbalk boven de grafische weergave.
+1. Heb je meerdere locaties, kies dan de locatie in de werkbalk boven de grafische weergave. Eén enkele locatie wordt automatisch geselecteerd.
 2. Kies de modus:
    - **Teeltplanning**: planten in bedden zetten en teelten positioneren.
    - **Oppervlakten bewerken**: percelen en bedden toevoegen, verplaatsen en draaien en hun afmetingen wijzigen.

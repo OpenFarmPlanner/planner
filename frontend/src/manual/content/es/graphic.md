@@ -4,7 +4,7 @@ La vista gráfica muestra tus superficies de cultivo como plano a escala, tal co
 
 ## Elegir ubicación y modo
 
-1. Elige la ubicación en la barra de herramientas sobre el gráfico.
+1. Si tienes varias ubicaciones, elige la ubicación en la barra de herramientas sobre el gráfico. Si solo hay una, se selecciona automáticamente.
 2. Elige el modo:
    - **Planificación**: colocar plantas en los bancales y situar las series.
    - **Editar superficies**: añadir, mover y girar parcelas y bancales y cambiar sus medidas.
