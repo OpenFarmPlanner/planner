@@ -291,8 +291,10 @@ test('changes apple spacing independently of diameter and retains a capped layou
     .toEqual([400, 400, 4]);
 
   await page.reload();
-  const region = at(await screenRect(page, `crop-layout-region-${saved.id}`), 0.5, 0.5);
+  // Click only once the restored camera has settled, so the click lands on the layout.
+  const region = at((await settledTarget(page, `crop-layout-region-${saved.id}`)).rect, 0.5, 0.5);
   await page.mouse.click(region.x, region.y);
+  await screenRect(page, `graphical-layout-selection-${saved.id}`);
   const direct = layoutInspector(page);
   await direct.getByRole('button', { name: 'Weitere Optionen' }).click();
   await expect(direct.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('2,00');
@@ -543,8 +545,8 @@ test('snaps a diagonal gesture on a parcel and lets the row turn and extend afte
 
   await page.reload();
   await expect(page).toHaveURL(/\/app\/graphic-planning/);
-  const region = await screenRect(page, `crop-layout-region-${row.id}`);
-  await page.mouse.click(region.x + region.width / 2, region.y + region.height / 2);
+  const region = at((await settledTarget(page, `crop-layout-region-${row.id}`)).rect, 0.5, 0.5);
+  await page.mouse.click(region.x, region.y);
   await screenRect(page, `graphical-layout-selection-${row.id}`);
   // The direction saves at once; a length typed meanwhile is saved after it (#2349).
   const alternateAngle = Number(row.layout!.angle_deg) === 0 ? 90 : 0;
@@ -558,8 +560,9 @@ test('snaps a diagonal gesture on a parcel and lets the row turn and extend afte
   expect(extended.layout!.width_m).toBe(row.layout!.width_m);
   expect(extended.individual_positions).toEqual([]);
   await page.reload();
-  const reloaded = at(await screenRect(page, `crop-layout-region-${row.id}`), 0.5, 0.5);
+  const reloaded = at((await settledTarget(page, `crop-layout-region-${row.id}`)).rect, 0.5, 0.5);
   await page.mouse.click(reloaded.x, reloaded.y);
+  await screenRect(page, `graphical-layout-selection-${row.id}`);
   // Dragging a selected row's end lengthens it and saves on release.
   const start = at(await screenRect(page, 'crop-layout-row-handle-0'), 0.5, 0.5);
   const end = at(await screenRect(page, 'crop-layout-row-handle-1'), 0.5, 0.5);
@@ -597,8 +600,9 @@ test('keeps an existing diagonal row until a direction is explicitly chosen', as
   await page.reload();
   await screenRect(page, `crop-layout-region-${row.id}`);
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
-  const point = at(await screenRect(page, `crop-layout-region-${row.id}`), 0.5, 0.5);
+  const point = at((await settledTarget(page, `crop-layout-region-${row.id}`)).rect, 0.5, 0.5);
   await page.mouse.click(point.x, point.y);
+  await screenRect(page, `graphical-layout-selection-${row.id}`);
   const toolbar = layoutInspector(page);
   await expect(toolbar.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,50');
   await expect(toolbar.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveCount(0);
