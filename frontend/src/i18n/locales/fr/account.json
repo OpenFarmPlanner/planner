@@ -31,7 +31,6 @@
   "moderatorRequest": {
     "title": "Aider en tant que modérateur",
     "description": "Aidez à examiner les propositions de nouvelles espèces cultivées et à maintenir la cohérence de la bibliothèque de cultures.",
-    "loading": "Chargement du statut…",
     "alreadyModerator": "Vous disposez déjà des droits de modérateur pour la bibliothèque de cultures.",
     "pending": "Votre demande est en cours d'examen.",
     "rejectedHint": "Vous pouvez envoyer une nouvelle demande si vous souhaitez toujours aider.",

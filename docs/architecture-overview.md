@@ -783,7 +783,11 @@ The account settings sections are, in this order and never collapsed:
 token as `h3` subsections), **Datenschutz & Datenexport**, **Entwickler**
 (development builds only) and **Konto löschen** (danger tone, opens the
 existing confirmation dialog). Successful saves are confirmed through the
-global snackbar; errors stay at the form.
+global snackbar; errors stay at the form. The sections appear once the
+moderator status for the *Profil* card has loaded, with the common loading text
+until then. Its form would otherwise grow the card by about 120 px after the
+first render, moving every section below it, including one a `#id` link has
+just scrolled to (#2375).
 
 The **API tokens for external tools** subsection renders active tokens in a MUI
 DataGrid table with columns for name, rights, project, creation time, expiry,

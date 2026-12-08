@@ -31,7 +31,6 @@
   "moderatorRequest": {
     "title": "Ayudar como moderador",
     "description": "Ayuda a revisar las propuestas de nuevas especies de cultivo y a mantener la coherencia de la biblioteca de cultivos.",
-    "loading": "Cargando estado…",
     "alreadyModerator": "Ya tienes derechos de moderador para la biblioteca de cultivos.",
     "pending": "Tu solicitud se está revisando.",
     "rejectedHint": "Puedes enviar una nueva solicitud si todavía quieres ayudar.",

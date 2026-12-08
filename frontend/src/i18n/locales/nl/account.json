@@ -31,7 +31,6 @@
   "moderatorRequest": {
     "title": "Help mee als moderator",
     "description": "Help voorstellen voor nieuwe gewassoorten te beoordelen en de gewassenbibliotheek consistent te houden.",
-    "loading": "Status laden…",
     "alreadyModerator": "Je hebt al moderatorrechten voor de gewassenbibliotheek.",
     "pending": "Je aanvraag wordt beoordeeld.",
     "rejectedHint": "Je kunt een nieuwe aanvraag sturen als je nog steeds wilt helpen.",
