@@ -16,8 +16,8 @@ from rest_framework.test import APITestCase as DRFAPITestCase
 
 from accounts.consent import record_acceptance
 from accounts.guest_demo import create_guest_demo_session
-from accounts.models import DocumentConsent, PublicProfile
-from accounts.trust import grant_established_trust
+from accounts.models import AccountTrustProfile, DocumentConsent, PublicProfile
+from accounts.trust import grant_established_trust, resolve_trust_level
 from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
 from farm.models import (
@@ -25,6 +25,7 @@ from farm.models import (
     Crop,
     CropCompanion,
     EntityRevision,
+    PlantingPlan,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -40,7 +41,7 @@ from farm.models import (
 )
 from farm.services.crop_inheritance import get_general_crop
 from farm.services.crop_library_usage import OperationTotal, build_crop_library_operations
-from farm.services.demo_project import DEMO_PROJECT_DESCRIPTION
+from farm.services.demo_project import DEMO_PROJECT_DESCRIPTION, create_personal_demo_project
 from farm.services.engagement_dashboard import build_engagement_dashboard
 from farm.services.public_crops import (
     build_public_crop_payload,
@@ -9320,3 +9321,165 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         self.assertIsNone(sorte.growth_duration_days)
         self.assertEqual(public_crop_update_changes(sorte), [])
         self.assertEqual(self._get(sorte).data['public_publish_blocked_reason'], 'no_local_changes')
+
+
+class AutomaticTrustContainmentApiTest(DRFAPITestCase):
+    """#2413: age, activity and a revoked automatic promotion never write the library live.
+
+    The account is a month old and its project template brings far more than
+    three crops and planting plans, which used to promote it automatically.
+    """
+
+    ENTRY_NOTES = 'Researched note'
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='seasoned-grower', email='seasoned-grower@example.com',
+            password='testpass', is_active=True,
+        )
+        User.objects.filter(pk=self.user.pk).update(
+            date_joined=timezone.now() - timedelta(days=30),
+        )
+        self.user.refresh_from_db()
+        demo = create_personal_demo_project(user=self.user, language_code='en')
+        self.project = demo.project
+        record_acceptance(self.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY)
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        author = User.objects.create_user(
+            username='library-author', email='library-author@example.com', is_active=True,
+        )
+        entry = PublicCrop.objects.create(
+            name='Synthetic lettuce', variety='', status=PublicCrop.STATUS_PUBLISHED,
+            created_by=author, notes='Earlier researched note', original_language_code='en',
+        )
+        self.entry = update_public_crop_directly(
+            public_crop=entry, user=author, data={'notes': self.ENTRY_NOTES},
+        )
+
+    def _revoke_automatic_promotion(self) -> None:
+        """The state migration accounts 0022 leaves an automatically promoted account in."""
+        promoted_at = timezone.now() - timedelta(days=20)
+        AccountTrustProfile.objects.update_or_create(user=self.user, defaults={
+            'trust_level': AccountTrustProfile.TRUST_NEW,
+            'established_at': promoted_at,
+            'write_limit_lifted_at': promoted_at,
+            'automatic_trust_revoked_at': timezone.now(),
+        })
+
+    def _edit(self, client: APIClient, notes: str):
+        url = f'/openfarmplanner/api/public-crops/{self.entry.id}/'
+        return client.patch(url, {'notes': notes}, format='json')
+
+    def _assert_entry_unchanged(self, entry: PublicCrop, notes: str, version: int) -> None:
+        entry.refresh_from_db()
+        self.assertEqual(
+            (entry.notes, entry.version, entry.status),
+            (notes, version, PublicCrop.STATUS_PUBLISHED),
+        )
+
+    def _publish(self, crop: Crop, **extra):
+        return self.client.post(
+            f'/openfarmplanner/api/crops/{crop.id}/publish-public/',
+            {'accepted_public_library_terms': True, 'original_language_code': 'en', **extra},
+            format='json',
+        )
+
+    def _own_published_crop(self, name: str) -> tuple[Crop, PublicCrop]:
+        """A crop the account published live while it was still established."""
+        species = CropSpecies.objects.create(name=name)
+        crop = Crop.objects.create(
+            project=self.project, name=name, variety='Synthetic', crop_species=species,
+            growth_duration_days=60, harvest_duration_days=30, notes='Published note',
+        )
+        grant_established_trust(self.user)
+        response = self._publish(crop, crop_species_id=species.id)
+        self.assertIn(
+            response.status_code, (status.HTTP_200_OK, status.HTTP_201_CREATED), response.data,
+        )
+        crop.refresh_from_db()
+        entry = crop.source_public_crop
+        self.assertEqual(entry.status, PublicCrop.STATUS_PUBLISHED)
+        self._revoke_automatic_promotion()
+        Crop.objects.filter(pk=crop.pk).update(notes='Overwriting note', growth_duration_days=999)
+        crop.refresh_from_db()
+        return crop, entry
+
+    def test_old_account_with_a_template_project_stays_moderated_across_repeated_edits(self):
+        crops = Crop.objects.filter(project=self.project, deleted_at__isnull=True).count()
+        plans = PlantingPlan.objects.filter(project=self.project).count()
+        self.assertGreater(crops + plans, 3)
+
+        for notes in ('Wider lettuce spacing', 'Even wider lettuce spacing', 'Implausible yield'):
+            response = self._edit(self.client, notes)
+            self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+
+        self._assert_entry_unchanged(self.entry, self.ENTRY_NOTES, 2)
+        pending = PublicCropChangeProposal.objects.filter(
+            proposed_by=self.user, status=PublicCropChangeProposal.STATUS_PENDING,
+        )
+        self.assertEqual(pending.count(), 3)
+        self.assertEqual(resolve_trust_level(self.user), AccountTrustProfile.TRUST_NEW)
+        promoted = AccountTrustProfile.objects.filter(user=self.user, established_at__isnull=False)
+        self.assertFalse(promoted.exists())
+
+    def test_revoked_promotion_queues_wiki_edits_restores_and_token_edits(self):
+        self._revoke_automatic_promotion()
+
+        edit = self._edit(self.client, 'Overwriting a researched recommendation')
+        restore = self.client.post(
+            f'/openfarmplanner/api/public-crops/{self.entry.id}/revert/',
+            {'version': 1, 'base_version': 2}, format='json',
+        )
+        _token, raw_token = ProjectApiToken.create_token(
+            user=self.user, project=self.project, name='Agent token',
+            scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        token_client = APIClient()
+        token_client.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {raw_token}', HTTP_X_CLIENT_DECLARED_TYPE='agent',
+        )
+        token_edit = self._edit(token_client, 'Agent overwrite')
+
+        for response in (edit, restore, token_edit):
+            self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+        self._assert_entry_unchanged(self.entry, self.ENTRY_NOTES, 2)
+        proposals = PublicCropChangeProposal.objects.filter(
+            public_crop=self.entry, proposed_by=self.user,
+        )
+        origins = sorted(proposals.values_list('origin_api', flat=True))
+        self.assertEqual(origins, [False, False, True])
+
+    def test_revoked_promotion_queues_a_republish_over_an_owned_live_entry(self):
+        crop, entry = self._own_published_crop('Synthetic chard')
+        notes, version = entry.notes, entry.version
+
+        response = self._publish(crop)
+
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+        self.assertEqual(response.data['operation'], 'pending_moderation')
+        kind = response.data['change_proposal']['kind']
+        self.assertEqual(kind, PublicCropChangeProposal.KIND_EDIT)
+        self._assert_entry_unchanged(entry, notes, version)
+        self.assertNotEqual(entry.growth_duration_days, 999)
+
+    def test_revoked_promotion_queues_a_project_sync_push(self):
+        crop, entry = self._own_published_crop('Synthetic beet')
+        notes, version = entry.notes, entry.version
+
+        response = self.client.post(
+            f'/openfarmplanner/api/crops/{crop.id}/public-sync/',
+            {
+                'public_crop_id': entry.id, 'pull_fields': [], 'push_fields': ['notes'],
+                'base_version': version,
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['operation'], 'pending_moderation')
+        self._assert_entry_unchanged(entry, notes, version)
+        proposal = PublicCropChangeProposal.objects.get(
+            public_crop=entry, status=PublicCropChangeProposal.STATUS_PENDING,
+        )
+        self.assertEqual(proposal.proposed_data, {'notes': 'Overwriting note'})

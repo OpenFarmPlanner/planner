@@ -13,7 +13,7 @@ in a queue.
 ## Contents
 
 - [The two levels](#the-two-levels)
-- [Promotion](#promotion)
+- [No automatic promotion](#no-automatic-promotion)
 - [What the "new" level restricts](#what-the-new-level-restricts)
 - [Moderated crop-library contributions](#moderated-crop-library-contributions)
 - [Provenance flags](#provenance-flags)
@@ -27,45 +27,73 @@ in a queue.
 
 | Level | Constant | Meaning |
 |---|---|---|
-| `new` | `AccountTrustProfile.TRUST_NEW` | The default for every account. Narrowed write throughput; crop-library contributions are queued for review. |
-| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | Pre-existing behavior: normal write throughput, direct edit/publish to the crop library. |
+| `new` | `AccountTrustProfile.TRUST_NEW` | The default for every account. Crop-library contributions are queued for review; writes are capped until the account's write limit is lifted (below). |
+| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | Granted explicitly only: normal write throughput, direct edit/publish to the crop library. |
 
-There is deliberately no third level and no manual "trusted" flag on the
-model. If an account needs to skip the eligibility rule — a test fixture, or
-future admin tooling grandfathering someone in — `accounts.trust.
-grant_established_trust()` forces the promotion directly.
+There is deliberately no third level. `accounts.trust.
+grant_established_trust()` is the only way to make an account established;
+tests, E2E fixtures and local development data use it. There is no grant or
+revocation UI yet: that, and any risk-based direct publication, belong to a
+later policy issue.
 
-## Promotion
+## No automatic promotion
 
-`accounts.trust.resolve_trust_level(user)` is the single place the rule
-lives. It is **lazy**: promotion is decided the next time the function runs
-for that user, not on a schedule, so this feature needs no cron entry and no
-management command. (Worth knowing when reading `ops/cron.d/` and wondering
-what runs this — nothing does.)
+Until #2413, `resolve_trust_level()` promoted an account to `established`
+the first time it ran after the account was 7 days old with 3 crops and
+planting plans. A production moderation review on 2026-12-08 showed why that
+is not evidence of contribution quality: three recent accounts submitted 29
+proposals that changed general lettuce spacing again and again, claimed
+implausible yields and would have overwritten researched recommendations,
+and project templates satisfy the activity count on their own. Those
+accounts would have edited the library directly a few days later, without a
+moderator deciding it.
 
-An account at `new` is promoted when **both** hold:
+Now `accounts.trust.resolve_trust_level(user)` only reads the stored level
+and never changes it (nor creates the profile row), so the GET preview that
+asks "will this publish be moderated?" no longer writes. An account becomes
+established only through `grant_established_trust()`.
 
-- the account is at least `TRUST_ESTABLISHED_MIN_AGE_DAYS` old (default 7),
-  measured from `user.date_joined`; and
-- `TRUST_ESTABLISHED_MIN_ACTIVITY` (default 3) or more crops and planting
-  plans exist across the projects they belong to.
+Migration `accounts/0022_no_automatic_library_trust` revoked the automatic
+promotions that already existed. Production had no other way to become
+established — the profile is not in the Django admin, and the explicit grant
+was only used by tests, E2E fixtures and local development data — so every
+established account was reset to `new`, except staff, superusers and
+crop-library moderators (`crops.moderate_crop_species`, directly or through a
+group), who keep their level. A reset account keeps `established_at` as the
+record of the revoked promotion and gets `automatic_trust_revoked_at`, the
+audit marker of this migration. Its pending proposals, drafts and histories
+are untouched. Reversing the migration restores exactly these accounts.
+
+### The write limit is separate
+
+The age and activity rule survives for one purpose only: lifting the
+new-account write cap (`TrustAwareWriteRateThrottle`, below) until #2376
+replaces it with one per-user write budget. `accounts.trust.
+write_limit_lifted(user)` answers it: an established account is never
+capped; any other account is released once it is at least
+`TRUST_ESTABLISHED_MIN_AGE_DAYS` old (default 7, from `user.date_joined`)
+with `TRUST_ESTABLISHED_MIN_ACTIVITY` (default 3) or more crops and planting
+plans across the projects it belongs to. The release is recorded lazily in
+`write_limit_lifted_at` the first time a write request finds the rule met, so
+the counts run at most until then. It grants no crop-library trust, and the
+migration set it for every reset account (to its old `established_at`), so
+no account's private work is throttled harder than before.
 
 The activity count is a coarse "this looks like a real gardener, not a bulk
 -write bot" signal. It is explicitly **not** an ownership check — it counts
 rows in projects the user is a member of, not rows they personally created.
 Don't reuse `_plausible_usage_count()` for anything that needs to be right
-about authorship.
-
-Promotion is one-way in practice: nothing demotes an account back to `new`.
+about authorship, and never for trust.
 
 ## What the "new" level restricts
 
 **1. Write throughput.** `accounts.throttling.TrustAwareWriteRateThrottle`
 runs as a global default throttle class and caps writes from `new` accounts
-at the `write_new_account` scope (default 100/hour). It is a no-op for safe
-methods (`GET`/`HEAD`/`OPTIONS`), anonymous requests, and established
-accounts — an established account is simply left to whatever other throttle
-scopes the endpoint already declares.
+at the `write_new_account` scope (default 100/hour) until their write limit
+is lifted ([above](#the-write-limit-is-separate)). It is a no-op for safe
+methods (`GET`/`HEAD`/`OPTIONS`), anonymous requests, established accounts
+and accounts whose limit was lifted — those are simply left to whatever other
+throttle scopes the endpoint already declares.
 
 Because it is a global default class, it is on for every endpoint. There is
 no per-view opt-in for this one, by design: the point is a ceiling across the
@@ -110,15 +138,16 @@ decision point. It returns true for:
 - any request authenticated with a `ProjectApiToken` — **regardless of the
   token's scopes, and regardless of the account's trust level**. A token
   belonging to a long-established member still queues.
-- any session-authenticated user still at the `new` trust level.
+- any session-authenticated user still at the `new` trust level, however
+  old or active the account is.
 
-Established users on a normal session keep the pre-existing direct
+Explicitly established users on a normal session keep the direct
 edit/publish behavior.
 
 | Caller | Crop-library write |
 |---|---|
-| Session, `established` | Applies live (unchanged behavior) |
-| Session, `new` | Queued as a `PublicCropChangeProposal` |
+| Session, `established` (explicit grant) | Applies live |
+| Session, `new` (including revoked automatic promotions) | Queued as a `PublicCropChangeProposal` |
 | API token, any trust level | Queued as a `PublicCropChangeProposal` |
 | Anonymous | Rejected earlier by authentication, never reaches this check |
 
@@ -565,8 +594,8 @@ All are read from the environment in `backend/config/settings.py`.
 
 | Setting | Default | Effect |
 |---|---|---|
-| `TRUST_ESTABLISHED_MIN_AGE_DAYS` | `7` | Minimum account age for promotion |
-| `TRUST_ESTABLISHED_MIN_ACTIVITY` | `3` | Minimum crops + planting plans for promotion |
+| `TRUST_ESTABLISHED_MIN_AGE_DAYS` | `7` | Minimum account age for lifting the new-account write cap (never promotes) |
+| `TRUST_ESTABLISHED_MIN_ACTIVITY` | `3` | Minimum crops + planting plans for lifting the new-account write cap (never promotes) |
 | `THROTTLE_WRITE_NEW_ACCOUNT` | `100/hour` | Write ceiling for `new` accounts |
 | `THROTTLE_AUTH_REGISTER` | `5/minute` | Registration attempts per IP |
 | `THROTTLE_AUTH_REGISTER_DOMAIN` | `10/hour` | Registration attempts per email domain |
@@ -608,22 +637,15 @@ Stated plainly so nobody re-derives them from the code:
   default page size that is 100 waiting contributions before the 101st
   becomes unreachable from the UI, so a backlog that deep needs a "load more"
   control (or a filter) before it can be worked through.
-- **Existing accounts are not backfilled.** Migration
-  `accounts/0012_accounttrustprofile` creates the table and nothing else, and
-  `trust_level` defaults to `new`. On deploy, *every* pre-existing account
-  therefore starts at `new`. Most promote on their first write, since they
-  clear the age threshold trivially and the activity threshold is low — but a
-  long-standing account with fewer than `TRUST_ESTABLISHED_MIN_ACTIVITY`
-  crops and planting plans stays at `new` indefinitely, and will find its
-  crop-library contributions moderated without anything having changed on its
-  side. If that turns out to matter, a data migration promoting accounts
-  older than the age threshold is the obvious fix.
-- **`resolve_trust_level()` costs queries on the write path.** It runs
-  `get_or_create` plus, for an account still at `new` that is old enough, two
-  `COUNT` queries — on every write request from such an account, via the
-  global throttle class. Acceptable at current volumes, but it is a
-  per-request cost on a hot path, and the obvious fix (cache the resolved
-  level) has not been done.
+- **No grant or revocation UI.** Since #2413 every ordinary account stays
+  moderated until someone calls `grant_established_trust()` for it; there is
+  no admin screen for that yet, by design (see
+  [No automatic promotion](#no-automatic-promotion)).
+- **The write limit still costs queries until it is lifted.**
+  `write_limit_lifted()` runs `get_or_create` plus, for an account that is old
+  enough but not yet released, two `COUNT` queries — on every write request
+  from such an account, via the global throttle class. Once the rule is met
+  the release is stored and only the profile lookup remains.
 
 ## Related documentation
 

@@ -1454,7 +1454,7 @@
       "contributions": {
         "title": "Contributi alla biblioteca delle colture",
         "empty": "Nessun contributo aperto.",
-        "intro": "I contributi dei nuovi account e dei token API vengono esaminati qui prima di apparire nella biblioteca.",
+        "intro": "I contributi vengono esaminati qui prima di apparire nella biblioteca.",
         "review": "Esamina",
         "kind": {
           "edit": "Modifica",

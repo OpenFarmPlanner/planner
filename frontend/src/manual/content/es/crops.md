@@ -34,7 +34,7 @@ La biblioteca de cultivos contiene cultivos mantenidos por la comunidad que cual
 - **Importar**: llevar un cultivo a tu proyecto como copia propia.
 - **Actualizar**: cuando un cultivo importado cambia en la biblioteca, lo ves en tu cultivo y decides qué valores adoptas.
 - **Fijar**: puedes fijar localmente tus propios valores. Las actualizaciones no los sobrescriben.
-- **Compartir**: **Compartir en la biblioteca** publica tu propio cultivo o tus mejoras.
+- **Compartir**: **Compartir en la biblioteca** publica tu propio cultivo o tus mejoras. Lo que compartes aparece en la biblioteca en cuanto un moderador lo aprueba.
 
 Cada cambio en la biblioteca se guarda como versión. En **Debates** hablas con otras personas sobre una ficha.
 

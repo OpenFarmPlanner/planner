@@ -1416,7 +1416,7 @@
       "contributions": {
         "title": "Crop library contributions",
         "empty": "No open contributions.",
-        "intro": "Contributions from new accounts and from API tokens are reviewed here before they appear in the library.",
+        "intro": "Contributions are reviewed here before they appear in the library.",
         "review": "Review",
         "kind": {
           "edit": "Edit",

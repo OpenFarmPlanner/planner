@@ -741,8 +741,9 @@ erDiagram
   `withdrawn`/`removed` transition, which is what makes contributor withdrawal
   and moderator removal auditable instead of destructive.
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
-  contributions that may not apply live: those from accounts still at the
-  `new` trust level and those made with a `ProjectApiToken`. `kind`
+  contributions that may not apply live: those from accounts at the `new`
+  trust level (every account without an explicit grant; age and activity
+  never promote since #2413) and those made with a `ProjectApiToken`. `kind`
   distinguishes an edit from a new publish, the latter pointing at a
   still-`draft` `PublicCrop`. See
   [account-trust-levels.md](./account-trust-levels.md). Moderators review

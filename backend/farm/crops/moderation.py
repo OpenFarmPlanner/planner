@@ -24,8 +24,9 @@ def requires_moderation_queue(request: Request) -> bool:
 
     True for any API-token-authenticated write (regardless of scope — a
     project's own established members still queue when writing through a
-    token) and for any session user whose account is still at the "new"
-    trust level. Established, session-authenticated users keep the existing
+    token) and for any session user whose account is not explicitly
+    established. Age and project activity never make an account established
+    (#2413). Established, session-authenticated users keep the existing
     direct-edit/publish behavior.
     """
     if get_request_api_token(request) is not None:

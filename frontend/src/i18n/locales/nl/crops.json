@@ -1416,7 +1416,7 @@
       "contributions": {
         "title": "Bijdragen aan de gewassenbibliotheek",
         "empty": "Geen openstaande bijdragen.",
-        "intro": "Bijdragen van nieuwe accounts en API-tokens worden hier beoordeeld voordat ze in de bibliotheek verschijnen.",
+        "intro": "Bijdragen worden hier beoordeeld voordat ze in de bibliotheek verschijnen.",
         "review": "Beoordelen",
         "kind": {
           "edit": "Bewerken",

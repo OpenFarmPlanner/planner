@@ -34,7 +34,7 @@ Die Kulturbibliothek enthält gemeinschaftlich gepflegte Kulturen, die alle Proj
 - **Importieren**: Übernimm eine Kultur als eigene Kopie in dein Projekt.
 - **Aktualisieren**: Ändert sich eine importierte Kultur in der Bibliothek, siehst du das bei deiner Kultur und entscheidest, welche Werte du übernimmst.
 - **Fixieren**: Eigene Werte kannst du lokal fixieren. Sie werden bei Updates nicht überschrieben.
-- **Teilen**: Mit **In Bibliothek teilen** veröffentlichst du eine eigene Kultur oder deine Verbesserungen.
+- **Teilen**: Mit **In Bibliothek teilen** veröffentlichst du eine eigene Kultur oder deine Verbesserungen. Geteilte Inhalte erscheinen in der Bibliothek, sobald die Moderation sie freigegeben hat.
 
 Jede Änderung in der Bibliothek wird als Version gespeichert. Unter **Diskussionen** tauschst du dich mit anderen über einen Eintrag aus.
 
