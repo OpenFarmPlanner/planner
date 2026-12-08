@@ -68,6 +68,10 @@ cd ../ops
 ./deploy/deploy_all.sh --env staging
 ```
 
+The same deploy runs unattended in GitHub Actions, without a local planner
+checkout: `gh workflow run deploy.yml -R OpenFarmPlanner/ops -f environment=staging -f tag=vX.Y.Z`
+(ops `docs/github-actions-deploy.md`).
+
 `deploy_all.sh` runs backup → services → backend → frontend → cron → verify.
 The backup is mandatory; a failed backup aborts with the server untouched.
 Have the user test the change on `staging.openfarmplanner.org`.
@@ -88,6 +92,25 @@ Production is outward-facing: confirm with the user before running it. Use
 `--allow-dirty-tree` only when the user explicitly asks; the final summary
 then names the exact commit and every override used.
 
+### Unattended production deploy (GitHub Actions)
+
+The ops **Deploy** workflow runs the same `deploy_all.sh` on a GitHub-hosted
+runner, so nobody has to keep a machine on. It checks out the exact tag itself,
+applies every gate, offers no overrides, waits for open tabs (up to 4 h), and
+mails one result to `alerts@openfarmplanner.org`. Production runs only from ops
+`main`. Dispatching it for production is a production deploy: only after the
+user's explicit go-ahead for that tag.
+
+```bash
+gh workflow run deploy.yml -R OpenFarmPlanner/ops -f environment=production -f tag=vX.Y.Z -f dry_run=true   # read-only preview, no mail
+gh workflow run deploy.yml -R OpenFarmPlanner/ops -f environment=production -f tag=vX.Y.Z
+gh run list -R OpenFarmPlanner/ops --workflow deploy.yml --limit 1   # then: gh run watch <id> -R OpenFarmPlanner/ops
+```
+
+Every deploy, rollback and staged hotfix holds a lock on the target host, so a
+laptop run and a workflow run of the same environment cannot overlap; the
+second one stops and names the holder (`./deploy/deploy_lock.sh --env <env> status`).
+
 ## 4. When it fails
 
 - The maintenance window stays open after an abort:
@@ -95,5 +118,10 @@ then names the exact commit and every override used.
 - If migrations had already started, restore the step-1 dump with the
   command the deploy prints:
   `./deploy/rollback.sh <tag> --env <env> --restore-db <dump>`.
+- A workflow run reports its stage, maintenance and verify state in the result
+  mail and on the run page. A failed step can usually be repeated with
+  **Re-run all jobs** (the deploy is idempotent). Its pre-deploy backup is
+  archived on the target host (and, for production, encrypted on staging):
+  restore it as in ops README "Restore a pre-deploy backup".
 - Report what ran, what failed (with the output) and the current state of the
   environment; never claim a deploy succeeded without `verify.sh` passing.

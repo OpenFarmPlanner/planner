@@ -4,7 +4,9 @@
 pushes version commits directly to `main`. Conventional Commits and the existing
 python-semantic-release 10.5.3 configuration in `pyproject.toml` still calculate
 the next version; `release:*` labels remain the existing classification hints.
-No deployment to staging or production is part of this workflow.
+No deployment to staging or production is part of this workflow. Deploys run
+from Ops, on a laptop or unattended with its GitHub Actions **Deploy** workflow
+(Ops `docs/github-actions-deploy.md`).
 
 ## Version and PR classification
 
@@ -223,7 +225,9 @@ After the live Playwright test, the agent preparing the hotfix runs
 published tag checked out in Planner. Inspect the output for warnings that
 a gate would abort the real deploy. Resolve any such blocker and repeat the
 dry-run before reporting the tag, commit, test result and readiness to the
-release owner. The owner runs `./deploy/deploy_all.sh --env production`.
+release owner. The owner runs `./deploy/deploy_all.sh --env production`, or
+dispatches the Ops **Deploy** workflow for the tag (Ops
+`docs/github-actions-deploy.md`), which applies the same gates.
 After production verification, run `./deploy/stage_hotfix.sh restore` to bring
 back and verify regular staging. The Ops hotfix runbook covers rollback and
 interrupted deploys. After the release and staging restoration, remove the
