@@ -1456,7 +1456,7 @@
       "contributions": {
         "title": "Contributions à la bibliothèque de cultures",
         "empty": "Aucune contribution ouverte.",
-        "intro": "Les contributions des nouveaux comptes et des jetons d'API sont examinées ici avant d'apparaître dans la bibliothèque.",
+        "intro": "Les contributions sont examinées ici avant d'apparaître dans la bibliothèque.",
         "review": "Examiner",
         "kind": {
           "edit": "Modification",

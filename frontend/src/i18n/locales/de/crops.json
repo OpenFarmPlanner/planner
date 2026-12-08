@@ -1416,7 +1416,7 @@
       "contributions": {
         "title": "Beiträge zur Kulturbibliothek",
         "empty": "Keine offenen Beiträge.",
-        "intro": "Beiträge von neuen Konten und von API-Zugängen werden hier geprüft, bevor sie in der Bibliothek erscheinen.",
+        "intro": "Beiträge werden hier geprüft, bevor sie in der Bibliothek erscheinen.",
         "review": "Prüfen",
         "kind": {
           "edit": "Änderung",

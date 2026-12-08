@@ -1,0 +1,25 @@
+id = "2413-library-changes-reviewed"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Änderungen an der Kulturbibliothek erscheinen erst nach Freigabe durch die Moderation, auch von älteren und aktiven Konten. So bleiben geprüfte Werte erhalten."
+
+[text.en]
+summary = "Changes to the crop library appear only after a moderator approves them, also from older and active accounts, so reviewed values stay intact."
+
+[text.fr]
+summary = "Les modifications de la bibliothèque de cultures n'apparaissent qu'après validation par un modérateur, même pour les comptes anciens et actifs."
+
+[text.es]
+summary = "Los cambios en la biblioteca de cultivos solo aparecen tras la aprobación de un moderador, también desde cuentas antiguas y activas."
+
+[text.it]
+summary = "Le modifiche alla biblioteca delle colture compaiono solo dopo l'approvazione di un moderatore, anche da account meno recenti e attivi."
+
+[text.pt]
+summary = "As alterações à biblioteca de culturas só aparecem depois de um moderador as aprovar, também a partir de contas antigas e ativas."
+
+[text.nl]
+summary = "Wijzigingen in de gewassenbibliotheek verschijnen pas na goedkeuring door een moderator, ook van oudere en actieve accounts."

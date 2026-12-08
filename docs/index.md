@@ -91,8 +91,8 @@ for step-by-step procedures of recurring tasks, see the skills in
   names without a browser session. Not project-bound, and not the same
   credential as the one above.
 - **[Account Trust Levels](./account-trust-levels.md)** — the anti-abuse
-  `new`/`established` split: how an account is promoted, the narrowed write
-  throttle, which crop-library contributions get queued for moderation
+  `new`/`established` split: why only an explicit grant establishes an
+  account (no automatic promotion since #2413), the narrowed write throttle, which crop-library contributions get queued for moderation
   instead of applying live, the registration hardening layers
   (including the Cloudflare Turnstile bot check), and the operator alerts
   for registration failures that are not the visitor's fault.
