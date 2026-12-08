@@ -1481,8 +1481,8 @@
           "value": "Valore proposto"
         },
         "noFieldChanges": "Nessuna modifica ai campi inclusa.",
-        "reviewNote": "Nota sulla decisione (facoltativa)",
-        "reviewNoteHint": "Condivisa con la persona che ha inviato il contributo.",
+        "reviewNote": "Feedback per chi ha inviato il contributo (facoltativo)",
+        "reviewNoteHint": "Viene mostrato con la decisione. Se rifiuti, indica brevemente il motivo.",
         "approveSuccess": "Il contributo è stato approvato ed è ora nella biblioteca.",
         "rejectSuccess": "Il contributo è stato rifiutato."
       },

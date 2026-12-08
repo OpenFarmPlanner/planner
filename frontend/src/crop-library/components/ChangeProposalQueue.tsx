@@ -36,6 +36,9 @@ import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHi
  */
 const INTERNAL_PROPOSED_DATA_PREFIX = '_';
 
+/** The backend's bound for the moderator's note to the contributor (#2422). */
+const REVIEW_NOTE_MAX_LENGTH = 2000;
+
 export interface ChangeProposalQueueProps {
   proposals: PublicCropChangeProposal[];
   loading: boolean;
@@ -263,6 +266,7 @@ export default function ChangeProposalQueue({
                 multiline
                 minRows={2}
                 fullWidth
+                slotProps={{ htmlInput: { maxLength: REVIEW_NOTE_MAX_LENGTH } }}
               />
             </Stack>
           ) : null}

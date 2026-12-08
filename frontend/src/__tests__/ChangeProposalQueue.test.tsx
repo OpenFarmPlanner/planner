@@ -309,11 +309,11 @@ describe('ChangeProposalQueue', () => {
       await openReview(user);
 
       expect(
-        within(dialog()).getByRole('textbox', { name: /Notiz zur Entscheidung/ }),
+        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
       ).toHaveValue('');
     });
 
-    it('says the note reaches the submitter', async () => {
+    it('says the note reaches the submitter and asks for a reason on rejection', async () => {
       const user = userEvent.setup();
       renderQueue();
 
@@ -321,8 +321,14 @@ describe('ChangeProposalQueue', () => {
 
       // Worth knowing before writing one.
       expect(
-        within(dialog()).getByText('Wird der einreichenden Person mitgeteilt.'),
+        within(dialog()).getByText(
+          'Wird mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund.',
+        ),
       ).toBeInTheDocument();
+      // The backend's bound (#2422), enforced while typing.
+      expect(
+        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
+      ).toHaveAttribute('maxlength', '2000');
     });
 
     it('forgets a note that was typed but not submitted', async () => {
@@ -334,7 +340,7 @@ describe('ChangeProposalQueue', () => {
       const [first, second] = screen.getAllByRole('button', { name: 'Prüfen' });
       await user.click(first);
       await user.type(
-        within(dialog()).getByRole('textbox', { name: /Notiz zur Entscheidung/ }),
+        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
         'passt nicht',
       );
       await user.click(within(dialog()).getByRole('button', { name: 'Abbrechen' }));
@@ -345,7 +351,7 @@ describe('ChangeProposalQueue', () => {
       // A note meant for one submission must not follow the moderator to the
       // next one.
       expect(
-        within(dialog()).getByRole('textbox', { name: /Notiz zur Entscheidung/ }),
+        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
       ).toHaveValue('');
     });
   });
@@ -368,7 +374,7 @@ describe('ChangeProposalQueue', () => {
 
       await openReview(user);
       await user.type(
-        within(dialog()).getByRole('textbox', { name: /Notiz zur Entscheidung/ }),
+        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
         'Dublette',
       );
       await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
@@ -382,7 +388,7 @@ describe('ChangeProposalQueue', () => {
 
       await openReview(user);
       await user.type(
-        within(dialog()).getByRole('textbox', { name: /Notiz zur Entscheidung/ }),
+        within(dialog()).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
         '  Dublette  ',
       );
       await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
@@ -424,7 +430,7 @@ describe('ChangeProposalQueue', () => {
       await user.click(reviewButton());
       const panel = await screen.findByRole('dialog');
       await user.type(
-        within(panel).getByRole('textbox', { name: /Notiz zur Entscheidung/ }),
+        within(panel).getByRole('textbox', { name: /Rückmeldung an die einreichende Person/ }),
         'Dublette',
       );
       await user.click(within(panel).getByRole('button', { name: 'Ablehnen' }));

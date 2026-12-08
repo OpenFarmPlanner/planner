@@ -21,7 +21,9 @@ revision and entry version the moderator reviewed, and rechecks everything
 while holding the row locks of the write. New publications keep their exact
 identity check and restores their exact version check.
 
-One service serves the single approval and any later bulk path.
+One service serves the single approval and rejection and any later bulk
+path. Every decision reaches the contributor through the same review
+notification, with the moderator's note (#2422).
 """
 
 from __future__ import annotations
@@ -47,10 +49,12 @@ from farm.services.public_crops import (
     approve_public_crop_version_restore,
     build_public_crop_snapshot,
     is_species_level_entry,
+    notify_change_proposal_reviewed,
     prepare_public_crop_edit_values,
     public_crop_proposed_restore_version,
     public_crop_restore_base_version,
     public_crop_revision_values,
+    reject_new_publish_proposal,
     update_public_crop_directly,
 )
 
@@ -109,6 +113,10 @@ REVIEW_INVALID = 'invalid'
 REVIEW_IDENTITY_CONFLICT = 'identity_conflict'
 REVIEW_DEPENDENCY_PENDING = 'dependency_pending'
 REVIEW_NOT_PENDING = 'not_pending'
+
+# The moderator's feedback to the contributor (#2422): long enough for a
+# reasoned rejection, short enough to read in a notification.
+REVIEW_NOTE_MAX_LENGTH = 2000
 
 
 class ChangeProposalReviewError(Exception):
@@ -539,17 +547,29 @@ def _approve_edit(
         update_public_crop_directly(public_crop=public_crop, user=user, data=to_apply)
 
 
-@transaction.atomic
-def _approve_locked(
-    *,
-    public_crop: PublicCrop,
-    proposal_id: int | str,
-    user: Any,
-    review_note: str,
-    expected_version: int | None,
-    expected_proposal_updated_at: str | None,
-    review_against_current: bool,
+def clean_review_note(value: Any) -> str:
+    """The moderator's note to the contributor, kept verbatim apart from outer whitespace."""
+    if value is None:
+        return ''
+    if not isinstance(value, str):
+        raise ChangeProposalReviewError(
+            'invalid_review_note', 'The review note must be text.', status_code=400,
+        )
+    note = value.strip()
+    if len(note) > REVIEW_NOTE_MAX_LENGTH:
+        raise ChangeProposalReviewError(
+            'review_note_too_long',
+            f'The review note may have at most {REVIEW_NOTE_MAX_LENGTH} characters.',
+            status_code=400,
+            max_length=REVIEW_NOTE_MAX_LENGTH,
+        )
+    return note
+
+
+def _lock_pending_proposal(
+    public_crop: PublicCrop, proposal_id: int | str,
 ) -> PublicCropChangeProposal:
+    """The pending proposal, locked for a decision; a decided one is never decided twice."""
     proposal = (
         PublicCropChangeProposal.objects
         .select_for_update(of=('self',))
@@ -565,6 +585,33 @@ def _approve_locked(
             'Only pending change proposals can be reviewed.',
             status_code=400,
         )
+    return proposal
+
+
+def _record_decision(
+    proposal: PublicCropChangeProposal, status: str, user: Any, review_note: str,
+) -> None:
+    proposal.status = status
+    proposal.reviewed_by = user
+    proposal.reviewed_at = timezone.now()
+    proposal.review_note = review_note
+    proposal.save(
+        update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_note', 'updated_at'],
+    )
+
+
+@transaction.atomic
+def _approve_locked(
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    review_note: str,
+    expected_version: int | None,
+    expected_proposal_updated_at: str | None,
+    review_against_current: bool,
+) -> PublicCropChangeProposal:
+    proposal = _lock_pending_proposal(public_crop, proposal_id)
     locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     _check_reviewed_state(
         proposal, locked,
@@ -596,13 +643,7 @@ def _approve_locked(
         approve_public_crop_version_restore(proposal, user)
     else:
         _approve_edit(proposal, locked, user, review_against_current=review_against_current)
-    proposal.status = PublicCropChangeProposal.STATUS_APPROVED
-    proposal.reviewed_by = user
-    proposal.reviewed_at = timezone.now()
-    proposal.review_note = review_note
-    proposal.save(
-        update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_note', 'updated_at'],
-    )
+    _record_decision(proposal, PublicCropChangeProposal.STATUS_APPROVED, user, review_note)
     return proposal
 
 
@@ -611,7 +652,7 @@ def approve_change_proposal(
     public_crop: PublicCrop,
     proposal_id: int | str,
     user: Any,
-    review_note: str = '',
+    review_note: Any = '',
     expected_version: int | None,
     expected_proposal_updated_at: str | None,
     review_against_current: bool = False,
@@ -624,16 +665,43 @@ def approve_change_proposal(
     proposal needs. The decision, the entry's new version and its history are
     written in one transaction; the contributor is notified after it.
     """
-    from farm.services.public_crops import notify_change_proposal_reviewed
-
     proposal = _approve_locked(
         public_crop=public_crop,
         proposal_id=proposal_id,
         user=user,
-        review_note=review_note,
+        review_note=clean_review_note(review_note),
         expected_version=expected_version,
         expected_proposal_updated_at=expected_proposal_updated_at,
         review_against_current=review_against_current,
+    )
+    notify_change_proposal_reviewed(proposal)
+    return proposal
+
+
+@transaction.atomic
+def _reject_locked(
+    *, public_crop: PublicCrop, proposal_id: int | str, user: Any, review_note: str,
+) -> PublicCropChangeProposal:
+    proposal = _lock_pending_proposal(public_crop, proposal_id)
+    if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+        reject_new_publish_proposal(public_crop=public_crop, user=user)
+    _record_decision(proposal, PublicCropChangeProposal.STATUS_REJECTED, user, review_note)
+    return proposal
+
+
+def reject_change_proposal(
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    review_note: Any = '',
+) -> PublicCropChangeProposal:
+    """Reject one pending proposal; the contributor is notified with the note after it."""
+    proposal = _reject_locked(
+        public_crop=public_crop,
+        proposal_id=proposal_id,
+        user=user,
+        review_note=clean_review_note(review_note),
     )
     notify_change_proposal_reviewed(proposal)
     return proposal

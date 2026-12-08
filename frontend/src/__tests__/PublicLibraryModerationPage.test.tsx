@@ -142,7 +142,7 @@ describe('PublicLibraryModerationPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
     // The moderator must see what they are approving, not just a summary.
     expect(within(dialog).getByText('55')).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText(/Notiz zur Entscheidung/), 'Plausibel.');
+    await user.type(within(dialog).getByLabelText(/Rückmeldung an die einreichende Person/), 'Plausibel.');
     await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
 
     // The approval confirms the entry version and proposal revision that were reviewed (#2414).

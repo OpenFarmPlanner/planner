@@ -88,7 +88,7 @@ All but one producer live in `crops.services`:
   admin* (`crops.permissions.public_library_admin_users()`) — not every
   moderator, since only admins can review these requests.
 
-Two further producers are the exception, and live next to the code that raises
+Further producers are the exception, and live next to the code that raises
 the situation rather than in `crops.services`:
 
 - `farm.services.public_crops._notify_relink_request_cancelled()`, reached
@@ -119,6 +119,23 @@ the situation rather than in `crops.services`:
   diff shape the public-update preview renders, so the frontend reuses
   `formatPublicCropFieldChanges()` and the crop library's field labels instead
   of a second formatter.
+
+- `farm.services.public_crops.notify_change_proposal_reviewed(proposal)`,
+  called by the review service `farm.services.public_crop_proposals` after
+  every approval or rejection of a crop-library contribution. Tells the
+  *contributor* the decision. `context` carries `name` (the crop in the
+  contributor's chosen UI language, with its variety), `status` (`approved`/`rejected`, which picks the localized
+  sentence), `kind` (`edit`/`new_publish`) and `proposal` (the proposal id),
+  so a contributor with several contributions can tell them apart, and
+  `review_note` when the moderator wrote one (#2422). The note is plain text,
+  rendered verbatim and never translated: in full on the history page,
+  clamped to three lines in the dropdowns. Only a decision on a published
+  entry links to it (`target_type` `public_crop`); a rejected draft cannot be
+  opened, so its notification carries the whole decision. Older
+  notifications without `proposal` or `review_note` render as before.
+  Field-group decisions (#2415), undoing a rejection (#2380) and bulk
+  decisions (#2394) reuse this producer rather than adding another. See
+  [account-trust-levels.md](./account-trust-levels.md#feedback-to-the-contributor).
 
 The two moderation-queue producers both use
 `target_type = Notification.TARGET_PUBLIC_LIBRARY_MODERATION`,

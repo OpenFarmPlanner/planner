@@ -1,4 +1,4 @@
-"""Conflict-safe review and approval of crop-library change proposals (#2414)."""
+"""Review of crop-library change proposals: conflict-safe approval (#2414) and feedback (#2422)."""
 
 from typing import Any
 
@@ -7,8 +7,9 @@ from rest_framework import status
 from rest_framework.test import APIClient
 from rest_framework.test import APITestCase as DRFAPITestCase
 
+from accounts.models import UserProjectSettings
 from accounts.trust import grant_established_trust
-from crops.models import CropSpecies
+from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
 from farm.models import PublicCrop, PublicCropChangeProposal
 from farm.services.public_crop_proposals import (
@@ -21,11 +22,13 @@ from farm.services.public_crop_proposals import (
     REVIEW_APPROVABLE,
     REVIEW_CONFLICT,
     REVIEW_IDENTITY_CONFLICT,
+    REVIEW_NOTE_MAX_LENGTH,
     REVIEW_UNKNOWN_BASE,
     review_change_proposal,
 )
 from farm.services.public_crops import update_public_crop_directly
 from farm.tests.api_base import User
+from notifications.models import Notification
 
 API = '/openfarmplanner/api/public-crops/'
 
@@ -354,3 +357,199 @@ class PublicCropProposalReviewTest(DRFAPITestCase):
         proposal.refresh_from_db()
         self.assertEqual(draft.status, PublicCrop.STATUS_DRAFT)
         self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+
+class PublicCropProposalFeedbackTest(DRFAPITestCase):
+    """The moderator's note reaches the contributor with the decision (#2422)."""
+
+    def setUp(self) -> None:
+        self.moderator = User.objects.create_user(
+            username='feedback-moderator', password='pw', is_active=True,
+        )
+        grant_established_trust(self.moderator)
+        grant_public_library_moderator_access(self.moderator)
+        self.client.force_authenticate(self.moderator)
+        self.contributor = User.objects.create_user(
+            username='feedback-contributor', password='pw', is_active=True,
+        )
+        self.contributor_client = APIClient()
+        self.contributor_client.force_authenticate(self.contributor)
+        self.bystander = User.objects.create_user(
+            username='feedback-bystander', password='pw', is_active=True,
+        )
+        self.bystander_client = APIClient()
+        self.bystander_client.force_authenticate(self.bystander)
+        self.entry = PublicCrop.objects.create(
+            name='Spinat', variety='Matador', status=PublicCrop.STATUS_PUBLISHED,
+            created_by=self.moderator, growth_duration_days=50, harvest_duration_days=20,
+        )
+
+    def _proposal(self, **values: Any) -> PublicCropChangeProposal:
+        return PublicCropChangeProposal.objects.create(
+            public_crop=self.entry, proposed_by=self.contributor, summary='Change notes',
+            **{'proposed_data': {'notes': 'Sow thinly.'}, **values},
+        )
+
+    def _reject(self, proposal: PublicCropChangeProposal, payload: dict[str, Any]):
+        return self.client.post(
+            f'{API}{proposal.public_crop_id}/change-proposals/{proposal.pk}/reject/',
+            payload, format='json',
+        )
+
+    def _approve(self, proposal: PublicCropChangeProposal, **body: Any):
+        proposal.refresh_from_db()
+        return self.client.post(
+            f'{API}{proposal.public_crop_id}/change-proposals/{proposal.pk}/approve/',
+            {
+                'expected_version': proposal.public_crop.version,
+                'expected_proposal_updated_at': proposal.updated_at.isoformat(),
+                'review_against_current': True,
+                **body,
+            },
+            format='json',
+        )
+
+    def _notifications(self, client: APIClient) -> list[dict[str, Any]]:
+        response = client.get('/openfarmplanner/api/notifications/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data['results']
+
+    def test_a_rejection_reaches_the_contributor_with_the_note(self):
+        proposal = self._proposal()
+
+        response = self._reject(proposal, {'review_note': '  Please cite a source.\nThanks!  '})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['review_note'], 'Please cite a source.\nThanks!')
+        [notification] = self._notifications(self.contributor_client)
+        self.assertEqual(
+            notification['notification_type'],
+            Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+        )
+        self.assertEqual(notification['context'], {
+            'name': 'Spinat (Matador)',
+            'status': PublicCropChangeProposal.STATUS_REJECTED,
+            'kind': PublicCropChangeProposal.KIND_EDIT,
+            'proposal': str(proposal.pk),
+            'review_note': 'Please cite a source.\nThanks!',
+        })
+        self.assertEqual(
+            (notification['target_type'], notification['target_id']),
+            (Notification.TARGET_PUBLIC_CROP, self.entry.pk),
+        )
+        self.assertEqual(self._notifications(self.bystander_client), [])
+
+    def test_the_crop_is_named_in_the_contributors_language(self):
+        species = CropSpecies.objects.create(name='Spinacia oleracea')
+        CropSpeciesTranslation.objects.create(
+            species=species, language_code='de', common_name='Spinat',
+        )
+        CropSpeciesTranslation.objects.create(
+            species=species, language_code='en', common_name='Spinach',
+        )
+        self.entry.crop_species = species
+        self.entry.save(update_fields=['crop_species'])
+        UserProjectSettings.objects.create(user=self.contributor, ui_language='en')
+
+        self._reject(self._proposal(), {'review_note': 'Please cite a source.'})
+
+        [notification] = self._notifications(self.contributor_client)
+        self.assertEqual(notification['context']['name'], 'Spinach (Matador)')
+
+    def test_an_approval_carries_its_note_and_a_blank_note_is_left_out(self):
+        noted = self._proposal()
+        silent = self._proposal(proposed_data={'growth_duration_days': 55})
+
+        noted_response = self._approve(noted, review_note='Thanks, checked against the catalogue.')
+        silent_response = self._approve(silent, review_note='   ')
+
+        self.assertEqual(noted_response.status_code, status.HTTP_200_OK, noted_response.data)
+        self.assertEqual(silent_response.status_code, status.HTTP_200_OK, silent_response.data)
+        contexts = {
+            item['context']['proposal']: item['context']
+            for item in self._notifications(self.contributor_client)
+        }
+        self.assertEqual(
+            contexts[str(noted.pk)]['review_note'], 'Thanks, checked against the catalogue.',
+        )
+        self.assertEqual(
+            contexts[str(noted.pk)]['status'], PublicCropChangeProposal.STATUS_APPROVED,
+        )
+        self.assertNotIn('review_note', contexts[str(silent.pk)])
+        silent.refresh_from_db()
+        self.assertEqual(silent.review_note, '')
+
+    def test_a_rejected_new_publication_explains_itself_without_a_dead_link(self):
+        self.entry.status = PublicCrop.STATUS_DRAFT
+        self.entry.save(update_fields=['status'])
+        proposal = self._proposal(
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            proposed_data={'_source_crop_id': None, '_publish_as_general': False},
+        )
+
+        response = self._reject(proposal, {'review_note': 'This variety already exists.'})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.status, PublicCrop.STATUS_REMOVED)
+        [notification] = self._notifications(self.contributor_client)
+        self.assertEqual(notification['context']['kind'], PublicCropChangeProposal.KIND_NEW_PUBLISH)
+        self.assertEqual(notification['context']['review_note'], 'This variety already exists.')
+        self.assertEqual((notification['target_type'], notification['target_id']), ('', None))
+
+    def test_an_invalid_note_changes_nothing(self):
+        proposal = self._proposal()
+        too_long = 'x' * (REVIEW_NOTE_MAX_LENGTH + 1)
+        cases = {
+            'not text': ({'review_note': 42}, 'invalid_review_note'),
+            'object': ({'review_note': {'text': 'Hi'}}, 'invalid_review_note'),
+            'too long': ({'review_note': too_long}, 'review_note_too_long'),
+        }
+        for label, (payload, code) in cases.items():
+            with self.subTest(label):
+                responses = (self._reject(proposal, payload), self._approve(proposal, **payload))
+                for response in responses:
+                    self.assertEqual(
+                        response.status_code, status.HTTP_400_BAD_REQUEST, response.data,
+                    )
+                    self.assertEqual(response.data['code'], code)
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertFalse(Notification.objects.exists())
+
+        response = self._reject(proposal, {'review_note': 'x' * REVIEW_NOTE_MAX_LENGTH})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+    def test_a_decided_proposal_is_not_decided_or_notified_twice(self):
+        proposal = self._proposal()
+        self.assertEqual(self._reject(proposal, {'review_note': 'First.'}).status_code, 200)
+
+        repeated = self._reject(proposal, {'review_note': 'Second.'})
+        approved = self._approve(proposal, review_note='Third.')
+
+        for response in (repeated, approved):
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+            self.assertEqual(response.data['code'], 'proposal_not_pending')
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.review_note, 'First.')
+        self.assertEqual(Notification.objects.filter(recipient=self.contributor).count(), 1)
+
+    def test_the_entry_proposal_list_shows_others_nothing_of_a_proposal(self):
+        proposal = self._proposal()
+        self._reject(proposal, {'review_note': 'Private feedback.'})
+        url = f'{API}{self.entry.pk}/change-proposals/'
+
+        listed = {
+            'moderator': self.client.get(url),
+            'contributor': self.contributor_client.get(url),
+            'bystander': self.bystander_client.get(url),
+        }
+
+        for response in listed.values():
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual([item['id'] for item in listed['moderator'].data], [proposal.pk])
+        self.assertEqual(
+            [item['review_note'] for item in listed['contributor'].data], ['Private feedback.'],
+        )
+        self.assertEqual(listed['bystander'].data, [])

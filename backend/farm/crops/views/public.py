@@ -77,12 +77,10 @@ from farm.services.public_crops import (
     UnsupportedPublicCropFieldsError,
     hard_delete_public_crop,
     import_public_crop_into_project,
-    notify_change_proposal_reviewed,
     notify_moderators_of_change_proposal,
     public_crop_import_candidates,
     queue_public_crop_version_restore,
     reinstate_removed_public_crop,
-    reject_new_publish_proposal,
     relink_public_crop_species,
     remove_public_crop,
     replace_public_crop_translations,
@@ -335,14 +333,6 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
         if is_active_guest_demo_user(request.user):
             return guest_demo_forbidden_response()
         return None
-
-    @staticmethod
-    def _proposal_status_error() -> Response:
-        return api_error_response(
-            code='proposal_not_pending',
-            detail='Only pending change proposals can be reviewed.',
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
 
     @staticmethod
     def _crop_species_pending_forbidden(public_crop: PublicCrop) -> Response | None:
@@ -1159,6 +1149,10 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
         public_crop = self.get_object()
         if request.method == 'GET':
             proposals = public_crop.change_proposals.select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
+            # A proposal and the moderator's note on it are private to the
+            # contributor and the moderators (#2422).
+            if not self._is_moderator(request.user):
+                proposals = proposals.filter(proposed_by=request.user)
             serializer = PublicCropChangeProposalSerializer(proposals, many=True)
             return Response(serializer.data)
 
@@ -1175,15 +1169,6 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
                 ),
             )
         return Response(PublicCropChangeProposalSerializer(proposal).data, status=status.HTTP_201_CREATED)
-
-    @staticmethod
-    def _lock_change_proposal(
-        public_crop: PublicCrop, proposal_id: str | None,
-    ) -> PublicCropChangeProposal:
-        proposals = public_crop.change_proposals.select_for_update(of=('self',)).select_related(
-            'proposed_by__public_profile', 'reviewed_by__public_profile',
-        )
-        return get_object_or_404(proposals, pk=proposal_id)
 
     @staticmethod
     def _proposal_review_error_response(
@@ -1234,7 +1219,7 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
                 public_crop=public_crop,
                 proposal_id=proposal_id,
                 user=request.user,
-                review_note=(request.data.get('review_note') or '').strip(),
+                review_note=request.data.get('review_note'),
                 expected_version=_optional_int(request.data.get('expected_version')),
                 expected_proposal_updated_at=request.data.get('expected_proposal_updated_at'),
                 review_against_current=request.data.get('review_against_current') is True,
@@ -1259,18 +1244,17 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
             return api_error_response(code='moderator_required', detail='Moderator privileges are required.', status_code=status.HTTP_403_FORBIDDEN)
 
         public_crop = self.get_object()
-        with transaction.atomic():
-            proposal = self._lock_change_proposal(public_crop, proposal_id)
-            if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
-                return self._proposal_status_error()
-            if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
-                reject_new_publish_proposal(public_crop=public_crop, user=request.user)
-            proposal.status = PublicCropChangeProposal.STATUS_REJECTED
-            proposal.reviewed_by = request.user
-            proposal.reviewed_at = timezone.now()
-            proposal.review_note = (request.data.get('review_note') or '').strip()
-            proposal.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_note', 'updated_at'])
-        notify_change_proposal_reviewed(proposal)
+        try:
+            proposal = public_crop_proposals.reject_change_proposal(
+                public_crop=public_crop,
+                proposal_id=proposal_id,
+                user=request.user,
+                review_note=request.data.get('review_note'),
+            )
+        except PublicCropChangeProposal.DoesNotExist:
+            raise Http404('No PublicCropChangeProposal matches the given query.') from None
+        except public_crop_proposals.ChangeProposalReviewError as error:
+            return self._proposal_review_error_response(error)
         return Response(PublicCropChangeProposalSerializer(proposal).data)
 
     @action(detail=True, methods=['post'], url_path='remove')

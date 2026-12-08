@@ -1443,8 +1443,8 @@
           "value": "Vorgeschlagener Wert"
         },
         "noFieldChanges": "Keine Feldänderungen enthalten.",
-        "reviewNote": "Notiz zur Entscheidung (optional)",
-        "reviewNoteHint": "Wird der einreichenden Person mitgeteilt.",
+        "reviewNote": "Rückmeldung an die einreichende Person (optional)",
+        "reviewNoteHint": "Wird mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund.",
         "approveSuccess": "Der Beitrag wurde angenommen und ist jetzt in der Bibliothek.",
         "rejectSuccess": "Der Beitrag wurde abgelehnt."
       },

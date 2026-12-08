@@ -1443,8 +1443,8 @@
           "value": "Voorgestelde waarde"
         },
         "noFieldChanges": "Geen veldwijzigingen opgenomen.",
-        "reviewNote": "Toelichting bij de beslissing (optioneel)",
-        "reviewNoteHint": "Wordt gedeeld met de indiener.",
+        "reviewNote": "Feedback voor de indiener (optioneel)",
+        "reviewNoteHint": "Wordt getoond bij de beslissing. Geef bij een afwijzing kort de reden.",
         "approveSuccess": "De bijdrage is goedgekeurd en staat nu in de bibliotheek.",
         "rejectSuccess": "De bijdrage is afgewezen."
       },

@@ -59,3 +59,13 @@ export const NOTIFICATION_UNREAD_DOT_SX = {
   // Kept in the layout when read so switching a row to read does not shift its text.
   mt: 0.75,
 } as const;
+
+/**
+ * A moderator's note inside a notification: plain text kept as written, its
+ * line breaks included, and long words or links wrapped instead of widening
+ * the row.
+ */
+export const NOTIFICATION_REVIEW_NOTE_SX = {
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+} as const;

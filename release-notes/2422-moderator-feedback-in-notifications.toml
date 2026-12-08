@@ -1,0 +1,25 @@
+id = "2422-moderator-feedback-in-notifications"
+category = "improved"
+highlight = false
+link = "/app/notifications"
+
+[text.de]
+summary = "Die Benachrichtigung zu deinem Beitrag zur Kulturbibliothek zeigt jetzt die Rückmeldung der Moderation, auch wenn sie einen neuen Eintrag ablehnt."
+
+[text.en]
+summary = "The notification about your crop library contribution now shows the moderator's feedback, also when they reject a new entry."
+
+[text.fr]
+summary = "La notification sur votre contribution à la bibliothèque de cultures affiche désormais le retour de la modération, même si elle refuse une nouvelle fiche."
+
+[text.es]
+summary = "La notificación sobre tu contribución a la biblioteca de cultivos muestra ahora los comentarios de la moderación, también si rechaza una ficha nueva."
+
+[text.it]
+summary = "La notifica sul tuo contributo alla biblioteca delle colture mostra ora il feedback della moderazione, anche quando rifiuta una nuova voce."
+
+[text.pt]
+summary = "A notificação sobre uma contribuição para a biblioteca de culturas mostra agora os comentários da moderação, também quando rejeita um novo registo."
+
+[text.nl]
+summary = "De melding over je bijdrage aan de gewassenbibliotheek toont nu de feedback van de moderatie, ook als die een nieuw item afwijst."

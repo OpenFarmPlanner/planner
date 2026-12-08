@@ -34,7 +34,7 @@ De gewassenbibliotheek bevat gewassen die de gemeenschap bijhoudt en die elk pro
 - **Importeren**: neem een gewas als eigen kopie in je project over.
 - **Bijwerken**: verandert een geïmporteerd gewas in de bibliotheek, dan zie je dat bij je gewas en kies je welke waarden je overneemt.
 - **Lokaal vastzetten**: eigen waarden kun je lokaal vastzetten. Updates overschrijven ze niet.
-- **Delen**: **Delen met de bibliotheek** publiceert je eigen gewas of je verbeteringen. Wat je deelt, verschijnt in de bibliotheek zodra een moderator het heeft goedgekeurd.
+- **Delen**: **Delen met de bibliotheek** publiceert je eigen gewas of je verbeteringen. Wat je deelt, verschijnt in de bibliotheek zodra een moderator het heeft goedgekeurd. Je krijgt de beslissing als melding, met de feedback van de moderatie als die er is.
 
 Elke wijziging in de bibliotheek wordt als versie opgeslagen. Onder **Discussies** praat je met anderen over een item.
 

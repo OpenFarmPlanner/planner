@@ -34,7 +34,7 @@ La biblioteca delle colture contiene colture curate dalla comunità che tutti i 
 - **Importare**: portare una coltura nel tuo progetto come copia propria.
 - **Aggiornare**: quando una coltura importata cambia nella biblioteca, lo vedi sulla tua coltura e decidi quali valori adottare.
 - **Fissare**: puoi fissare localmente i tuoi valori. Gli aggiornamenti non li sovrascrivono.
-- **Condividere**: **Condividi nella biblioteca** pubblica la tua coltura o i tuoi miglioramenti. Ciò che condividi compare nella biblioteca non appena un moderatore lo ha approvato.
+- **Condividere**: **Condividi nella biblioteca** pubblica la tua coltura o i tuoi miglioramenti. Ciò che condividi compare nella biblioteca non appena un moderatore lo ha approvato. Ricevi la decisione come notifica, con il feedback della moderazione se presente.
 
 Ogni modifica nella biblioteca viene salvata come versione. In **Discussioni** parli con altri di una voce.
 

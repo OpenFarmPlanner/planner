@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -3817,20 +3818,48 @@ def notify_moderators_of_change_proposal(proposal: PublicCropChangeProposal) -> 
         )
 
 
+def _recipient_language(user: User) -> str:
+    """The recipient's chosen UI language, or '' when it follows the browser."""
+    try:
+        language = user.project_settings.ui_language
+    except ObjectDoesNotExist:
+        return ''
+    return '' if language == 'auto' else language
+
+
 def notify_change_proposal_reviewed(proposal: PublicCropChangeProposal) -> None:
-    """Tell the proposer their change proposal was approved or rejected."""
+    """Tell the proposer their proposal was approved or rejected, with the moderator's note."""
     from notifications.models import Notification
     from notifications.services import create_notification
 
     if proposal.proposed_by_id is None:
         return
+    public_crop = proposal.public_crop
+    # The crop named in the contributor's own language; the variety name is
+    # never translated.
+    species_name = public_crop.display_name(_recipient_language(proposal.proposed_by))[0]
+    label = format_crop_display_name(species_name, public_crop.variety) or public_crop.name
+    context = {
+        'name': label,
+        'status': proposal.status,
+        'kind': proposal.kind,
+        'proposal': str(proposal.pk),
+    }
+    message = f'Your contribution to "{label}" was {proposal.status}.'
+    if proposal.review_note:
+        # Verbatim, in the language the moderator wrote it in (#2422).
+        context['review_note'] = proposal.review_note
+        message = f'{message} Moderator note: {proposal.review_note}'
+    # A rejected draft or an entry no longer in the library cannot be opened;
+    # the notification itself then carries the whole decision.
+    linked = public_crop.status == PublicCrop.STATUS_PUBLISHED
     create_notification(
         recipient=proposal.proposed_by,
         notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
-        message=f'Your change proposal for "{proposal.public_crop.name}" was {proposal.status}.',
-        context={'name': proposal.public_crop.name, 'status': proposal.status, 'kind': proposal.kind},
-        target_type=Notification.TARGET_PUBLIC_CROP,
-        target_id=proposal.public_crop_id,
+        message=message,
+        context=context,
+        target_type=Notification.TARGET_PUBLIC_CROP if linked else '',
+        target_id=proposal.public_crop_id if linked else None,
     )
 
 

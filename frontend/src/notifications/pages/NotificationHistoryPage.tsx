@@ -130,7 +130,7 @@ export default function NotificationHistoryPage(): ReactElement {
                   '&:last-of-type': { borderBottom: 'none' },
                 }}
               >
-                <NotificationItemContent notification={notification} showUnreadDot />
+                <NotificationItemContent notification={notification} showUnreadDot showFullReviewNote />
               </ListItemButton>
             ))}
           </List>
