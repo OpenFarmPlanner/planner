@@ -13,7 +13,7 @@ De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoal
 
 - Klik op een bed, perceel of beplanting om details en taken in de zijbalk te zien. Op een telefoon verschijnen ze in een paneel onderaan.
 - `Shift`, `Ctrl` of `⌘` + klik voegt objecten aan de selectie toe of haalt ze eruit.
-- Sleep vanuit een lege ruimte een selectierechthoek.
+- Sleep vanuit een lege ruimte een selectierechthoek, in **Oppervlakten bewerken** ook vanuit een niet-geselecteerd perceel; met `Shift` vult die de selectie aan.
 - Houd op een aanraakscherm een object ingedrukt, kies **Meerdere selecteren** en tik op andere objecten. **Selecteren met een kader** staat in het tekengereedschap.
 
 ## Verschuiven en zoomen
@@ -41,7 +41,7 @@ Versleep een opgeslagen plant om de positie te corrigeren; tik op een aanraaksch
 
 ## Oppervlakten bewerken
 
-In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats je ze of wijzig je hun afmetingen. `Delete` controleert of de selectie kan worden verwijderd.
+In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats je ze of wijzig je hun afmetingen. Verplaats een perceel aan de rand of, als het geselecteerd is, vanuit het midden. `Delete` controleert of de selectie kan worden verwijderd.
 
 - Lichtblauw toont vrije oppervlakte buiten percelen, lichtgroen vrije oppervlakte binnen percelen buiten de bedden.
 - Een indelingswaarschuwing wijst op te smalle paden, een indelingsprobleem op overlappingen of oppervlakken buiten de grens.

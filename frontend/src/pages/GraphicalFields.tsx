@@ -153,7 +153,9 @@ import { GraphicalFreePlantPlacement } from "./GraphicalFreePlantPlacement";
 import { toolNoticeMessage } from './toolNoticeMessage';
 import { GraphicalAreaAnnotations } from './GraphicalAreaAnnotations';
 import { useGraphicalAnnotationOverlays } from './useGraphicalAnnotationOverlays';
-import { layoutAreaAnnotations, type AreaAnnotationObstacle, type AreaAnnotationSubject } from './graphicalAnnotationLayout';
+import {
+  ANNOTATION_TEXT_INSET, layoutAreaAnnotations, type AreaAnnotationObstacle, type AreaAnnotationSubject,
+} from './graphicalAnnotationLayout';
 import { AREA_ANNOTATION_FONTS, createCanvasTextMeasurer, PLANT_LABEL_FONT } from './graphicalLabelFonts';
 import { bedCropRowEntries, getBedLabelGeometry } from './graphicalBedLabelLayout';
 import { createGraphicPlacementContext, createParentLocalPlacement, parcelLayoutScene, type GraphicPlacementContext, type GraphicPlacementResolution } from "./graphicalPlantPlacement";
@@ -229,6 +231,8 @@ import { hasPendingFieldLayout, saveTrackedFieldLayout, waitForLocationLayoutSav
 
 /** Space kept between the dimension toolbar and an area selected near the top of the canvas (#1776). */
 const TOOLBAR_SELECTION_MARGIN = 8;
+/** Screen pixels inside a parcel's edge that grab the parcel itself in Edit areas (#2353). */
+const PARCEL_EDGE_GRIP_PX = 12;
 const SIDEBAR_STORAGE_KEY = 'graphicalSidebar';
 
 /** Expanded on first use; afterwards the grower's explicit choice for this browser session. */
@@ -627,6 +631,8 @@ export default function GraphicalFields({
   const [handTool, setHandTool] = useState(false);
   const consumedBox = useRef(false);
   const cancelMouseBox = useRef<(() => void) | null>(null);
+  /** A mouse press that may still become a selection box, so a parcel under it does not drag (#2353). */
+  const mouseBoxPress = useRef(false);
   const [selectionBox, setSelectionBox] = useState<{
     locationId: number; start: Point; current: Point; additive: boolean;
     /** In Edit graphic the box feeds the move selection, otherwise the plant or area multi-selection. */
@@ -4064,7 +4070,8 @@ export default function GraphicalFields({
       const draggable = key && target?.getAttr('data-graphical-drag-key') === key && target.draggable();
       const stage = event.target.getStage();
       const selectable = key && (canEditAreas && areaObjects.has(key) || editGraphicStems && plantObjects.has(key));
-      if (stage) stage.container().style.cursor = draggable ? 'move' : selectable ? 'pointer' : '';
+      const boxes = draggable && target && boxesInsideParcel(target, event);
+      if (stage) stage.container().style.cursor = boxes ? 'crosshair' : draggable ? 'move' : selectable ? 'pointer' : '';
     }
     continuePanSession(locationId, event);
   };
@@ -4121,9 +4128,38 @@ export default function GraphicalFields({
     if (target === stage) return true;
     if (target.hasName('individual-placement-surface')) return false;
     for (let node: Konva.Node | null = target; node && node !== stage; node = node.getParent()) {
-      if (node.draggable()) return false;
+      if (node.draggable()) return boxesInsideParcel(node, event);
     }
     return canStartPanSession(event);
+  };
+  /** Whether an area was selected before the press: open for its measurements or in the move selection. */
+  const areaSelectedBeforePress = (kind: 'field' | 'bed', id: number) => (dimensionEdit?.kind === kind && dimensionEdit.id === id)
+    || selectionGroups(moveSelection.selection).some(group => group.kind === kind && group.items.some(item => item.id === id));
+  /**
+   * In Edit areas a plain drag from the free interior of an unselected parcel draws the selection box
+   * (#2353). Its edge, its name label, a selected parcel and its beds keep dragging themselves.
+   */
+  const boxesInsideParcel = (group: Konva.Node, event: KonvaEventObject<MouseEvent>) => {
+    const key = group.getAttrs()['data-graphical-drag-key'];
+    const area = typeof key === 'string' ? areaObjects.get(key) : undefined;
+    if (!editingAreas || !area || area.type !== 'field' || area.id === DRAFT_AREA_ID || graphicalObjectAt(event) !== key
+      || areaSelectedBeforePress('field', area.id)) return false;
+    const surface = event.target.getAttrs()['data-testid'];
+    if (surface !== `field-rect-${area.id}` && surface !== `field-usable-area-${area.id}`) return false;
+    const outline = (group as Konva.Group).findOne((node: Konva.Node) => node.getAttrs()['data-testid'] === `field-rect-${area.id}`);
+    const pointer = group.getStage()?.getPointerPosition();
+    if (!outline || !pointer) return false;
+    const rect = outline.getClientRect({ skipStroke: true });
+    return Math.min(pointer.x - rect.x, rect.x + rect.width - pointer.x,
+      pointer.y - rect.y, rect.y + rect.height - pointer.y) > PARCEL_EDGE_GRIP_PX && !onAreaLabel(group, area.id, pointer);
+  };
+  /** The parcel name is drawn on a layer that does not listen, so a press on it reaches the parcel and moves it. */
+  const onAreaLabel = (node: Konva.Node, fieldId: number, pointer: { x: number; y: number }) => {
+    const label = node.getStage()?.findOne((item: Konva.Node) => item.getAttrs()['data-testid'] === `field-label-${fieldId}`);
+    if (!label) return false;
+    const rect = label.getClientRect();
+    return pointer.x >= rect.x - ANNOTATION_TEXT_INSET.x && pointer.x <= rect.x + rect.width + ANNOTATION_TEXT_INSET.x
+      && pointer.y >= rect.y - ANNOTATION_TEXT_INSET.y && pointer.y <= rect.y + rect.height + ANNOTATION_TEXT_INSET.y;
   };
   const beginMouseBox = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
     const explicit = boxToolLocation === locationId;
@@ -4134,6 +4170,7 @@ export default function GraphicalFields({
     if (!stage || !start) return false;
     const box = { locationId, start, current: start, additive: isAdditiveClick(event.evt),
       target: isLocationEditMode(locationId) ? 'move' as const : 'select' as const };
+    mouseBoxPress.current = true;
     cancelMouseBox.current = trackGraphicalMouseBox(stage, event.evt, explicit, {
       start: () => {
         consumedBox.current = true;
@@ -4145,10 +4182,12 @@ export default function GraphicalFields({
       move: current => setSelectionBox({ ...box, current }),
       end: current => {
         cancelMouseBox.current = null;
+        mouseBoxPress.current = false;
         if (current) finishSelectionBox({ ...box, current });
       },
       cancel: () => {
         cancelMouseBox.current = null;
+        mouseBoxPress.current = false;
         consumedBox.current = true;
         savedStemPress.current = null;
         objects.cancelPress();
@@ -4582,6 +4621,11 @@ export default function GraphicalFields({
     kind: MoveSelection['kind'], id: number, options: AreaMoveDragOptions) => {
     if (event.target !== event.currentTarget) return;
     event.cancelBubble = true;
+    // A press that draws the selection box from a parcel's interior never moves it (#2353).
+    if (mouseBoxPress.current) {
+      event.target.stopDrag();
+      return;
+    }
     const key = graphicalObjectKey(kind, id);
     const described = moveTargets.get(key);
     const session = objects.claimStageDrag(event, key) && !moveKeys.current && described ? startAreaMove(described) : null;

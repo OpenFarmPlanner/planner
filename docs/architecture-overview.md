@@ -623,7 +623,15 @@ from free space draws it without a modifier or tool: the canvas, the free area
 inside the location boundary, and areas or objects that are not themselves a
 drag target, such as a parcel outside Edit areas. An object that drags (an
 area in Edit areas, a selected group, a placement tool's surface) keeps its own
-gesture. A press shorter than the drag distance stays a click. Only fully
+gesture, with one exception in Edit areas (#2353): a primary drag from the free
+interior of an unselected parcel draws the box too (`boxesInsideParcel`), so
+several beds can be boxed without a modifier. That parcel still drags by its
+edge (`PARCEL_EDGE_GRIP_PX` inside its outline), by its name label (drawn on a
+layer that does not listen, so the label area is excluded) and from anywhere
+once it was selected before the press; its beds and resize handles keep their own drags,
+and explicit pan wins as before. The cursor shows a crosshair over such box
+space and the move cursor over what drags. A press shorter than the drag
+distance stays a click. Only fully
 contained footprints count; whole parcels win over their beds, and beds of
 several parcels are refused with a notice instead of being split. A plain box
 replaces an unmoved selection and an empty one clears it like a click on empty

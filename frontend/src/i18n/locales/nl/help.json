@@ -282,7 +282,7 @@
             "Met de focus in de grafische weergave verplaatsen de pijltjestoetsen een verplaatsbare selectie, zoals een plant of een plantpatroon dat je bewerkt, anders de weergave. Is verplaatsen op dat moment geblokkeerd, dan blijft ook de weergave staan. Ctrl + pijltjestoets (⌘ + pijltjestoets op een Mac) verschuift altijd de weergave.",
             "Zoom met het muiswiel of een knijpbeweging.",
             "Voeg objecten toe of verwijder ze met Shift-klik of Ctrl/⌘-klik. Houd op een aanraakscherm een object ingedrukt, kies ‘Meerdere selecteren’ en tik op andere objecten.",
-            "Sleep vanuit een lege ruimte een selectierechthoek. Gebruik op een aanraakscherm ‘Selecteren met een kader’ in het tekengereedschap. Versleep een geselecteerd object om de groep te verplaatsen."
+            "Sleep vanuit een lege ruimte een selectierechthoek, in ‘Oppervlakten bewerken’ ook vanuit een niet-geselecteerd perceel; met Shift vult die de selectie aan. Verplaats een perceel aan de rand of, als het geselecteerd is, vanuit het midden. Gebruik op een aanraakscherm ‘Selecteren met een kader’ in het tekengereedschap. Versleep een geselecteerd object om de groep te verplaatsen."
           ]
         },
         {

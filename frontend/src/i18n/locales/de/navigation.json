@@ -415,7 +415,7 @@
         "toggleGraphicalEdit": "Flächenbearbeitung ein-/ausschalten",
         "selectAllOfKind": "In der Grafik alle Anbauflächen derselben Art auswählen (Umschalt- oder Strg-Klick ergänzt die Auswahl)",
         "moveSelection": "Auswahl gemeinsam verschieben (mit Umschalt um 1 m); sonst die Ansicht",
-        "selectionBox": "Auswahlrechteck auf freier Fläche ziehen. Auf Touchscreens „Mit Rahmen auswählen“ in den Grafikwerkzeugen nutzen.",
+        "selectionBox": "Auswahlrechteck auf freier Fläche ziehen, in „Flächen bearbeiten“ auch in einer nicht ausgewählten Parzelle (Umschalt ergänzt). Parzellen am Rand oder ausgewählt verschieben. Auf Touchscreens „Mit Rahmen auswählen“ in den Grafikwerkzeugen nutzen.",
         "selectionBoxGesture": "Ziehen",
         "pan": "Ansicht verschieben, auch über Objekten. Auf Touchscreens mit einem Finger ziehen.",
         "panGesture": "Mittlere Maustaste / Leertaste + Ziehen",

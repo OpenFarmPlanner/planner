@@ -13,7 +13,7 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
 
 - Clique num canteiro, parcela ou plantação para ver os detalhes e as tarefas no painel lateral. No telemóvel, aparecem num painel na parte inferior.
 - `Shift`, `Ctrl` ou `⌘` + clique acrescenta objetos à seleção ou retira-os.
-- Trace um retângulo de seleção a partir de um espaço vazio.
+- Trace um retângulo de seleção a partir de um espaço vazio e, em **Editar áreas**, também a partir do interior de uma parcela não selecionada; com `Shift` junta-se à seleção.
 - Nos ecrãs táteis, prima um objeto sem soltar, escolha **Selecionar vários** e toque nos outros objetos. **Selecionar com uma caixa** está nas ferramentas do esquema.
 
 ## Deslocar a vista e ampliar
@@ -41,7 +41,7 @@ Arraste uma planta guardada para corrigir a sua posição; nos ecrãs táteis, t
 
 ## Editar áreas
 
-No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as suas dimensões. `Delete` verifica se a seleção pode ser removida.
+No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as suas dimensões. Mova uma parcela pelo rebordo ou, depois de selecionada, a partir do interior. `Delete` verifica se a seleção pode ser removida.
 
 - O azul-claro indica a área livre fora das parcelas e o verde-claro a área livre dentro das parcelas, fora dos canteiros.
 - Um aviso de disposição assinala caminhos demasiado estreitos; um problema de disposição, sobreposições ou áreas fora do limite.

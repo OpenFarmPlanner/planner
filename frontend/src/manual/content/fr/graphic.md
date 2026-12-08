@@ -13,7 +13,7 @@ La vue graphique montre vos surfaces de culture sous forme de plan à l’échel
 
 - Cliquez sur une planche, une parcelle ou une plantation pour voir ses détails et ses tâches dans le panneau latéral. Sur téléphone, ils s’affichent dans un panneau en bas de l’écran.
 - `Maj`, `Ctrl` ou `⌘` + clic ajoute un objet à la sélection ou l’en retire.
-- Tracez un rectangle de sélection depuis un espace vide.
+- Tracez un rectangle de sélection depuis un espace vide et, dans **Modifier les surfaces**, aussi depuis l’intérieur d’une parcelle non sélectionnée ; avec `Maj`, il complète la sélection.
 - Sur écran tactile, appuyez longuement sur un objet, choisissez **Sélection multiple** et touchez d’autres objets. **Sélectionner avec un cadre** se trouve dans les outils du plan.
 
 ## Déplacer la vue et zoomer
@@ -41,7 +41,7 @@ Faites glisser une plante enregistrée pour corriger sa position ; sur écran 
 
 ## Modifier les surfaces
 
-En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, les déplacez ou modifiez leurs dimensions. `Suppr` vérifie si la sélection peut être supprimée.
+En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, les déplacez ou modifiez leurs dimensions. Déplacez une parcelle par son bord ou, une fois sélectionnée, depuis l’intérieur. `Suppr` vérifie si la sélection peut être supprimée.
 
 - Le bleu clair montre l’espace libre hors des parcelles, le vert clair l’espace libre dans les parcelles hors des planches.
 - Un avertissement de disposition signale des passages trop étroits, un problème de disposition des chevauchements ou des surfaces hors limites.

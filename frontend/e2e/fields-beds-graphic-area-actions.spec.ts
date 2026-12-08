@@ -1823,3 +1823,174 @@ test('duplicates a bed and a parcel from Graphic and places the copies beside th
   expect(overlaps(await screenRect(page, `field-rect-${parcelCopy.id}`, true), await screenRect(page, `field-rect-${field.id}`, true))).toBe(false);
   expect(page.url()).toBe(url);
 });
+
+
+test('draws a box from inside an unselected parcel and moves a parcel by its edge or once selected (#2353)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-parcel-interior-box', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, width_m: 30, length_m: 36, snap_to_path_spacing: false,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: PARCEL, location: location.id, length_m: 20, width_m: 10,
+  });
+  const beds: { id: number }[] = [];
+  for (const name of ['Beet West', 'Beet Ost']) {
+    beds.push(await apiRequest<{ id: number }>(page, 'POST', '/beds/', { name, field: field.id, length_m: 5, width_m: 1.2 }));
+  }
+  const path = `/locations/${location.id}/layouts/`;
+  await apiRequest(page, 'PUT', path, {
+    location_boundary: { x: 0, y: 0 }, field_layouts: [{ field: field.id, x: 130, y: 105 }],
+    bed_layouts: [{ bed: beds[0].id, x: 54, y: 72 }, { bed: beds[1].id, x: 108, y: 72 }],
+  });
+  await openGraphic(page, location.id);
+  await toggleGraphicEdit(page);
+  await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+  const writes: { kind?: string; ids?: number[] }[] = [];
+  page.on('request', item => {
+    if (new URL(item.url()).pathname === `/api${path}` && item.method() === 'PATCH') writes.push(item.postDataJSON());
+  });
+  const parcelRect = () => screenRect(page, `field-rect-${field.id}`);
+  const bedRects = () => Promise.all(beds.map(bed => screenRect(page, `bed-rect-${bed.id}`)));
+  const center = (rect: { x: number; y: number; width: number; height: number }) => ({
+    x: rect.x + rect.width / 2, y: rect.y + rect.height / 2,
+  });
+  const parcel = await parcelRect();
+  const originalBeds = await bedRects();
+  const union = {
+    x: Math.min(...originalBeds.map(rect => rect.x)), y: Math.min(...originalBeds.map(rect => rect.y)),
+    right: Math.max(...originalBeds.map(rect => rect.x + rect.width)),
+    bottom: Math.max(...originalBeds.map(rect => rect.y + rect.height)),
+  };
+  const interior = { x: union.x - 14, y: union.y - 14 };
+  const beyond = { x: union.right + 14, y: union.bottom + 14 };
+  // Both corners lie in free parcel space, well clear of its edge.
+  for (const point of [interior, beyond]) {
+    expect(Math.min(point.x - parcel.x, parcel.x + parcel.width - point.x,
+      point.y - parcel.y, parcel.y + parcel.height - point.y)).toBeGreaterThan(20);
+  }
+  const edge = { x: parcel.x + 5, y: parcel.y + parcel.height - 30 };
+  const cursorAt = async (point: { x: number; y: number }) => {
+    await page.mouse.move(point.x, point.y);
+    return page.evaluate(() => (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+      .find(stage => stage.container().isConnected)!.container().style.cursor);
+  };
+  const hitAt = (point: { x: number; y: number }) => page.evaluate(({ x, y }) => {
+    const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages.find(item => item.container().isConnected)!;
+    const canvas = stage.getContent().getBoundingClientRect();
+    if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') return 'covered';
+    return String(stage.getIntersection({ x: x - canvas.x, y: y - canvas.y })?.getAttr('data-testid') ?? 'none');
+  }, point);
+  const parcelSurface = new RegExp(`^field-(rect|usable-area)-${field.id}$`);
+  // After Undo or a closing panel the drawing re-renders; each press waits until it reaches the intended shape.
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, target: RegExp) => {
+    await expect.poll(() => hitAt(from)).toMatch(target);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+  };
+  const parcelTarget = page.locator(`[data-graphical-object-target="field:${field.id}"]`);
+  /** Escape closes the measurements and then returns the focus to the parcel. */
+  const closeDimensions = async () => {
+    await page.keyboard.press('Escape');
+    await expect(dimensions).toHaveCount(0);
+    await expect(parcelTarget).toBeFocused();
+  };
+  const bedToolbar = page.getByRole('region', { name: 'Ausgewählte Beete' });
+  const dimensions = page.getByRole('region', { name: `Abmessungen von „${PARCEL}“` });
+  const history = page.getByTestId('graphical-history-tools');
+  const undo = async () => {
+    const reverted = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
+    await history.getByRole('button', { name: 'Rückgängig' }).click();
+    expect((await reverted).ok()).toBe(true);
+    await expect.poll(parcelRect).toEqual(parcel);
+    await expect.poll(bedRects).toEqual(originalBeds);
+    // The next gesture starts on the reloaded scene.
+    await page.waitForLoadState('networkidle');
+  };
+
+  // Cursors tell the box space from the parts that move before anything is pressed.
+  expect(await cursorAt(interior)).toBe('crosshair');
+  expect(await cursorAt(edge)).toBe('move');
+  expect(await cursorAt(center(originalBeds[0]))).toBe('move');
+
+  // A plain drag from the free interior of the unselected parcel selects both beds and moves nothing.
+  await drag(interior, beyond, parcelSurface);
+  await expect(bedToolbar).toContainText('2 Beete ausgewählt');
+  expect(await parcelRect()).toEqual(parcel);
+  expect(await bedRects()).toEqual(originalBeds);
+  expect(writes).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(bedToolbar).toHaveCount(0);
+
+  // Shift adds a box to a clicked bed; a press that moves less than the drag distance stays a click.
+  await page.mouse.click(center(originalBeds[0]).x, center(originalBeds[0]).y);
+  await page.keyboard.down('Shift');
+  await drag({ x: originalBeds[1].x - 10, y: interior.y }, beyond, parcelSurface);
+  await page.keyboard.up('Shift');
+  await expect(bedToolbar).toContainText('2 Beete ausgewählt');
+  await page.keyboard.press('Escape');
+  await expect(bedToolbar).toHaveCount(0);
+  await page.mouse.move(interior.x, interior.y);
+  await page.mouse.down();
+  await page.mouse.move(interior.x + 4, interior.y + 3, { steps: 2 });
+  await page.mouse.up();
+  await expect(dimensions).toBeVisible();
+  expect(await parcelRect()).toEqual(parcel);
+  expect(writes).toEqual([]);
+
+  // Once selected, the parcel drags from its interior and takes its beds along exactly once.
+  expect(await cursorAt(interior)).toBe('move');
+  await drag(interior, { x: interior.x + 40, y: interior.y + 30 }, parcelSurface);
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toMatchObject({ kind: 'field', ids: [field.id] });
+  const moved = await parcelRect();
+  const delta = { x: moved.x - parcel.x, y: moved.y - parcel.y };
+  expect(Math.hypot(delta.x, delta.y)).toBeGreaterThan(20);
+  for (const [index, rect] of (await bedRects()).entries()) {
+    expect(Math.abs(rect.x - originalBeds[index].x - delta.x)).toBeLessThan(1);
+    expect(Math.abs(rect.y - originalBeds[index].y - delta.y)).toBeLessThan(1);
+  }
+  await undo();
+
+  // Unselected, the parcel still drags by its edge, and a bed drags itself.
+  await closeDimensions();
+  await drag(edge, { x: edge.x + 40, y: edge.y + 30 }, parcelSurface);
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1]).toMatchObject({ kind: 'field', ids: [field.id] });
+  await expect.poll(async () => (await parcelRect()).x).not.toBe(parcel.x);
+  await undo();
+  await closeDimensions();
+  const bedStart = center(originalBeds[0]);
+  await drag(bedStart, { x: bedStart.x, y: bedStart.y + 40 }, new RegExp(`^bed-rect-${beds[0].id}$`));
+  await expect.poll(() => writes.length).toBe(3);
+  expect(writes[2]).toMatchObject({ kind: 'bed', ids: [beds[0].id] });
+  await undo();
+
+  // Space + drag from the interior pans the zoomed view instead of drawing a box or selecting.
+  // A fresh view keeps the Undo selection restore above out of this check.
+  await openGraphic(page, location.id);
+  const editAreas = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
+  if (await editAreas.getAttribute('aria-pressed') !== 'true') await editAreas.click();
+  await expect(editAreas).toHaveAttribute('aria-pressed', 'true');
+  await canvasInteractionPoint(page, `bed-rect-${beds[0].id}`);
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await expect.poll(async () => (await parcelRect()).width).toBeGreaterThan(parcel.width * 1.2);
+  const zoomed = await parcelRect();
+  const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+  const press = { x: Math.max(zoomed.x, canvas.x) + 40, y: zoomed.y + zoomed.height / 2 };
+  // Space belongs to the focused toolbar button until the workspace has the focus.
+  await page.getByRole('region', { name: `Standort: ${LOCATION}`, exact: true }).focus();
+  await page.keyboard.down('Space');
+  await drag(press, { x: press.x + 30, y: press.y + 20 }, parcelSurface);
+  await page.keyboard.up('Space');
+  await expect.poll(async () => {
+    const panned = await parcelRect();
+    return [Math.round(panned.x - zoomed.x), Math.round(panned.y - zoomed.y)];
+  }).toEqual([30, 20]);
+  await expect(bedToolbar).toHaveCount(0);
+  await expect(dimensions).toHaveCount(0);
+  expect(writes).toHaveLength(3);
+});

@@ -282,7 +282,7 @@
             "Com o foco no gráfico, as teclas de seta movem uma seleção deslocável, como uma planta ou uma disposição da plantação em edição; caso contrário, a vista. Se a deslocação estiver bloqueada nesse momento, a vista também não se move. Ctrl + seta (⌘ + seta no Mac) move sempre a vista.",
             "Amplie com a roda do rato ou um gesto de pinça.",
             "Use Shift-clique ou Ctrl/⌘-clique para adicionar ou remover objetos. Num ecrã tátil, prima um objeto sem soltar, escolha «Selecionar vários» e toque nos outros objetos.",
-            "Trace um retângulo de seleção a partir de um espaço vazio. Num ecrã tátil, use «Selecionar com uma caixa» nas ferramentas do esquema. Arraste um objeto selecionado para mover o grupo."
+            "Trace um retângulo de seleção a partir de um espaço vazio e, em «Editar áreas», também a partir do interior de uma parcela não selecionada; com Shift junta-se à seleção. Mova uma parcela pelo rebordo ou, depois de selecionada, a partir do interior. Num ecrã tátil, use «Selecionar com uma caixa» nas ferramentas do esquema. Arraste um objeto selecionado para mover o grupo."
           ]
         },
         {

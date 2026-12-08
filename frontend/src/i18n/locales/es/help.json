@@ -282,7 +282,7 @@
             "Con el foco en el gráfico, las teclas de flecha mueven una selección desplazable, como una planta o una disposición de la plantación en edición; si no, la vista. Si el desplazamiento está bloqueado en ese momento, la vista tampoco se mueve. Ctrl + flecha (⌘ + flecha en Mac) siempre mueve la vista.",
             "Amplía con la rueda del ratón o pellizcando.",
             "Usa Mayús-clic o Ctrl/⌘-clic para añadir o quitar objetos. En una pantalla táctil, mantén pulsado un objeto, elige «Seleccionar varios» y toca otros objetos.",
-            "Dibuja un rectángulo de selección desde un espacio vacío. En una pantalla táctil, usa «Seleccionar con un recuadro» en las herramientas del plano. Arrastra un objeto seleccionado para mover el grupo."
+            "Dibuja un rectángulo de selección desde un espacio vacío y, en «Editar superficies», también desde el interior de una parcela no seleccionada; con Mayús se añade a la selección. Mueve una parcela por su borde o, una vez seleccionada, desde dentro. En una pantalla táctil, usa «Seleccionar con un recuadro» en las herramientas del plano. Arrastra un objeto seleccionado para mover el grupo."
           ]
         },
         {

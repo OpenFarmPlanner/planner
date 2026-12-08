@@ -415,7 +415,7 @@
         "toggleGraphicalEdit": "Oppervlaktebewerking in- of uitschakelen",
         "selectAllOfKind": "Alle teeltoppervlakken van hetzelfde soort in de grafiek selecteren (Shift- of Ctrl-klik vult de selectie aan)",
         "moveSelection": "Selectie samen verplaatsen (1 m met Shift); anders de weergave",
-        "selectionBox": "Een selectierechthoek slepen vanuit een lege ruimte. Gebruik op een aanraakscherm ‘Selecteren met een kader’ in het tekengereedschap.",
+        "selectionBox": "Een selectierechthoek slepen vanuit een lege ruimte, in ‘Oppervlakten bewerken’ ook in een niet-geselecteerd perceel (Shift vult aan). Percelen aan de rand of geselecteerd verplaatsen. Gebruik op een aanraakscherm ‘Selecteren met een kader’ in het tekengereedschap.",
         "selectionBoxGesture": "Slepen",
         "pan": "De weergave verschuiven, ook boven objecten. Sleep op een aanraakscherm met één vinger.",
         "panGesture": "Middelste muisknop / Spatie + slepen",

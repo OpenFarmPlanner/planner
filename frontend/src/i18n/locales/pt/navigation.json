@@ -436,7 +436,7 @@
         "toggleGraphicalEdit": "Ativar ou desativar a edição de áreas",
         "selectAllOfKind": "Selecionar no gráfico todas as áreas de cultivo do mesmo tipo (Shift- ou Ctrl-clique acrescenta à seleção)",
         "moveSelection": "Mover a seleção (1 m com Shift); caso contrário, a vista",
-        "selectionBox": "Traçar um retângulo de seleção a partir de um espaço vazio. Num ecrã tátil, use «Selecionar com uma caixa» nas ferramentas do esquema.",
+        "selectionBox": "Traçar um retângulo de seleção a partir de um espaço vazio e, em «Editar áreas», também dentro de uma parcela não selecionada (Shift junta). Mover uma parcela pelo rebordo ou já selecionada. Num ecrã tátil, use «Selecionar com uma caixa» nas ferramentas do esquema.",
         "selectionBoxGesture": "Arrastar",
         "pan": "Mover a vista, também sobre objetos. Num ecrã tátil, arraste com um dedo.",
         "panGesture": "Botão do meio do rato / Espaço + arrastar",
