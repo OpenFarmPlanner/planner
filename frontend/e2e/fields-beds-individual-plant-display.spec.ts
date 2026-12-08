@@ -202,12 +202,17 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
       .find(item => item.container()?.isConnected);
     return (stage?.find('Group') ?? [])
       .filter(group => String(group.getAttr('data-testid') ?? '').startsWith('individual-label-'))
-      .map(group => (group as Konva.Group).find('Text').map(text => (text as Konva.Text).text()));
+      .map(group => (group as Konva.Group).find('Text').map(node => ({
+        text: (node as Konva.Text).text(),
+        // The lines Konva draws: one complete line means the name was neither cut nor ellipsized (#2347).
+        lines: (node as unknown as { textArr: { text: string }[] }).textArr.map(line => line.text),
+      })));
   });
   expect(labelTexts.length).toBeGreaterThan(0);
   for (const texts of labelTexts) {
     expect(texts).toHaveLength(1);
-    expect(texts[0]).not.toMatch(/Geplante|Geplantes|Ernte|Wachstum|Belegung/);
+    expect(texts[0].text).not.toMatch(/Geplante|Geplantes|Ernte|Wachstum|Belegung/);
+    expect(texts[0].lines).toEqual([texts[0].text]);
   }
   await page.screenshot({ path: info.outputPath('individual-crop-labels-zoom.png') });
   expect(await apiRequest(page, 'GET', `/planting-plans/${area.id}/`)).toMatchObject({ placement_mode: 'area' });

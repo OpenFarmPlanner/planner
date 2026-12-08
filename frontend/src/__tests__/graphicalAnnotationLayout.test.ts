@@ -4,8 +4,11 @@ import { rectsOverlap, type Rect } from '../pages/graphicalLayoutUtils';
 
 const viewport = { width: 400, height: 300 };
 const subject = (footprint: Rect, options: Partial<AreaAnnotationSubject> = {}): AreaAnnotationSubject => ({
-  key: 'field:1', testId: 'field-label-1', kind: 'field', text: 'North plot', textWidth: 54, footprint, gaps: [], ...options,
+  key: 'field:1', testId: 'field-label-1', kind: 'field', texts: [{ text: 'North plot', width: 54 }], footprint, gaps: [],
+  ...options,
 });
+/** Crop and variety, then the crop alone, measured at 6 px per character. */
+const cropTexts = (...texts: string[]) => texts.map(text => ({ text, width: text.length * 6 }));
 
 describe('growing-area annotations', () => {
   it('uses an unobstructed interior and follows panning without resizing the text or the plot', () => {
@@ -22,7 +25,7 @@ describe('growing-area annotations', () => {
 
   it('places each crop name outside the rows and clears tree markers and other crop names', () => {
     const rows = { x: 100, y: 120, width: 140, height: 54 };
-    const crop = subject(rows, { key: 'layout:1', kind: 'layout', text: 'Karotte · Nantaise' });
+    const crop = subject(rows, { key: 'layout:1', kind: 'layout', texts: [{ text: 'Karotte · Nantaise', width: 54 }] });
     const succession = { ...crop, key: 'layout:2' };
     const marker = { x: 150, y: 95, width: 40, height: 22 };
     const labels = layoutAreaAnnotations([crop, succession], [{ rect: marker }], viewport);
@@ -63,7 +66,7 @@ describe('growing-area annotations', () => {
     const crowded = [subject(left), subject(right, { key: 'field:2' })];
     expect(layoutAreaAnnotations(crowded, [{ rect: left }, { rect: right }], { width: 170, height: 70 })).toEqual([]);
     const translated = subject({ x: 90, y: 60, width: 130, height: 90 }, {
-      text: 'Äußerst langes Gewächshaus · 도시 농업 연구소의 두 번째 밭', textWidth: 395,
+      texts: [{ text: 'Äußerst langes Gewächshaus · 도시 농업 연구소의 두 번째 밭', width: 395 }],
     });
     expect(layoutAreaAnnotations([translated], [], viewport)).toEqual([]);
     expect(layoutAreaAnnotations([subject({ x: 395, y: 20, width: 3, height: 100 })], [], viewport)).toEqual([]);
@@ -81,5 +84,78 @@ describe('growing-area annotations', () => {
     expect(placements.every(({ rect }) => !rectsOverlap(rect, control) && !rectsOverlap(rect, marker))).toBe(true);
     expect(rectsOverlap(placements[0].rect, placements[1].rect)).toBe(false);
     expect(layoutAreaAnnotations([location, field], obstacles, viewport)).toEqual(placements);
+  });
+
+  it('shows the crop and variety, then the crop alone, then no label as a layout shrinks, and back (#2347)', () => {
+    const texts = cropTexts('Karotte (Nantaise)', 'Karotte');
+    const crop = (scale: number) => subject({ x: 60, y: 90, width: 40 * scale, height: 12 * scale },
+      { key: 'layout:7', kind: 'layout', texts });
+    const shownText = (scale: number) => layoutAreaAnnotations([crop(scale)], [], viewport).map(label => label.text);
+    // A full label of 122 × 20 px needs a visible footprint of at least that area.
+    expect(shownText(3)).toEqual(['Karotte (Nantaise)']);
+    expect(shownText(1.6)).toEqual(['Karotte']);
+    expect(shownText(0.8)).toEqual([]);
+    expect(shownText(1.6)).toEqual(['Karotte']);
+    expect(shownText(3)).toEqual(['Karotte (Nantaise)']);
+    for (const scale of [3, 1.6]) {
+      const [label] = layoutAreaAnnotations([crop(scale)], [], viewport);
+      expect(label.rect.width).toBe(label.text.length * 6 + 13);
+    }
+  });
+
+  it('falls back to the crop alone or hides it between dense neighbours instead of overlapping them (#2347)', () => {
+    // A packed 3 × 3 grid of beds leaves no room outside any layout.
+    const footprints = Array.from({ length: 9 }, (_, index) => ({
+      x: 4 + (index % 3) * 132, y: 4 + Math.floor(index / 3) * 98, width: 128, height: 94,
+    }));
+    const crops = footprints.map((footprint, index) => subject(footprint, {
+      key: `layout:${index + 1}`, kind: 'layout', texts: cropTexts('Rote Rübe (Tondo di Chioggia)', 'Rote Rübe'),
+    }));
+    const obstacles = footprints.map((rect, index) => ({ rect, owner: `layout:${index + 1}` }));
+    const labels = layoutAreaAnnotations(crops, obstacles, viewport);
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.every(label => label.text === 'Rote Rübe')).toBe(true);
+    for (const label of labels) {
+      footprints.forEach((footprint, index) => {
+        if (label.subject.key !== `layout:${index + 1}`) expect(rectsOverlap(label.rect, footprint)).toBe(false);
+      });
+    }
+    for (const [index, label] of labels.entries()) {
+      for (const other of labels.slice(index + 1)) expect(rectsOverlap(label.rect, other.rect)).toBe(false);
+    }
+    expect(layoutAreaAnnotations([...crops].reverse(), obstacles, viewport)).toEqual(labels);
+  });
+
+  it('lets site and parcel names claim their space before crop labels (#2347)', () => {
+    const location = subject({ x: 20, y: 20, width: 360, height: 260 }, { key: 'location:1', kind: 'location' });
+    const field = subject({ x: 40, y: 40, width: 300, height: 220 }, { key: 'field:9' });
+    const crop = subject({ x: 40, y: 40, width: 300, height: 220 }, {
+      key: 'layout:1', kind: 'layout', texts: cropTexts('Salat (Maikönig)', 'Salat'),
+    });
+    const labels = layoutAreaAnnotations([crop, field, location], [], viewport);
+    expect(labels.map(label => label.subject.key)).toEqual([location.key, field.key, crop.key]);
+    for (const [index, label] of labels.entries()) {
+      for (const other of labels.slice(index + 1)) expect(rectsOverlap(label.rect, other.rect)).toBe(false);
+    }
+  });
+
+  it.each([
+    ['de', 'Rote Rübe (Tondo di Chioggia)', 'Rote Rübe'],
+    ['en', 'Beetroot (Tondo di Chioggia)', 'Beetroot'],
+    ['fr', 'Betterave potagère (Tondo di Chioggia)', 'Betterave potagère'],
+    ['es', 'Remolacha de mesa (Tondo di Chioggia)', 'Remolacha de mesa'],
+    ['it', 'Barbabietola da orto (Tondo di Chioggia)', 'Barbabietola da orto'],
+    ['pt', 'Beterraba de mesa (Tondo di Chioggia)', 'Beterraba de mesa'],
+    ['nl', 'Kroot (Tondo di Chioggia)', 'Kroot'],
+  ])('shows a %s crop name whole or not at all as the layout narrows (#2347)', (_, full, crop) => {
+    const texts = cropTexts(full, crop);
+    for (const width of [400, 260, 180, 120, 80, 40]) {
+      const layout = subject({ x: 0, y: 150, width, height: 60 }, { key: 'layout:3', kind: 'layout', texts });
+      for (const label of layoutAreaAnnotations([layout], [], viewport)) {
+        expect([full, crop]).toContain(label.text);
+        expect(label.rect.width).toBe(label.text.length * 6 + 13);
+        expect(label.rect.width * label.rect.height).toBeLessThanOrEqual(width * 60);
+      }
+    }
   });
 });

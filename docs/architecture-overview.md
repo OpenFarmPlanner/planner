@@ -708,6 +708,15 @@ Bed crop labels and individual-plant labels show only the compact crop and
 variety name. The crop phase, occupancy and dates stay in the hover tooltip
 and the preview, and the phase colors are explained by the legend. Label
 sizes and collision bounds are measured from that visible name alone.
+Crop-layout and individual-plant labels use progressive disclosure (#2347):
+the crop and variety, else the crop alone, else no label. A name is never cut
+or ellipsized. A layout label also needs a visible footprint at least as large
+as the label in CSS pixels, so the overview keeps only the colored geometry.
+Site and parcel names are placed before crop labels, and each drawn bed
+reserves its name, task badge and own rows (`getBedLabelGeometry`, shared with
+`GraphicalBedLabels`). `graphicalLabelFonts.ts` holds the one font of each
+label kind, used both to measure and to draw, so a measured name always fits
+its box.
 The location also keeps a fixed preview button when its boundary is unmeasured
 or outside the viewport. The canvas has no numeric zoom readout; the metric
 scale is the size reference (#1993).

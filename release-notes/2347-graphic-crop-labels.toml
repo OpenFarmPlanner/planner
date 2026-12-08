@@ -1,0 +1,25 @@
+id = "2347-graphic-crop-labels"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In der Grafik verdecken Kulturnamen beim Herauszoomen keine Flächen mehr und werden nie abgeschnitten: je nach Platz Kultur und Sorte, nur Kultur oder nichts."
+
+[text.en]
+summary = "In Graphic, crop names no longer cover areas when you zoom out and are never cut off: depending on space, crop and variety, just the crop or no name."
+
+[text.fr]
+summary = "Dans le graphique, les noms des cultures ne masquent plus les surfaces en dézoomant et ne sont plus coupés : culture et variété, culture seule ou aucun nom."
+
+[text.es]
+summary = "En el gráfico, los nombres de cultivo ya no tapan las superficies al alejar la vista ni se cortan: según el espacio, cultivo y variedad, solo el cultivo o nada."
+
+[text.it]
+summary = "Nella grafica i nomi delle colture non coprono più le superfici riducendo lo zoom e non sono troncati: coltura e varietà, solo la coltura o nessun nome."
+
+[text.pt]
+summary = "No gráfico, os nomes das culturas já não tapam as superfícies ao afastar a vista nem são cortados: cultura e variedade, só a cultura ou nenhum nome."
+
+[text.nl]
+summary = "In de grafische weergave bedekken gewasnamen bij uitzoomen de vlakken niet meer en worden niet afgekapt: gewas en ras, alleen het gewas of geen naam."

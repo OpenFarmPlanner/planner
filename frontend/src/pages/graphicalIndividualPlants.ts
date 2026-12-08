@@ -49,20 +49,22 @@ export interface GraphicalIndividualPlant extends IndividualPlanProjection {
   count: number;
   id: number;
   name: string;
+  /** The crop without its variety, the label's fallback when the full name has no room (#2347). */
+  shortName: string;
   phase: string | null;
   rect: Rect;
 }
 
 export function placeIndividualPlantObjects(
   projection: IndividualPlanProjection, dimensions: PlacementDimensions, surface: Rect, rotation: GraphicalRotation,
-  name: string, phase: string | null,
+  name: string, phase: string | null, shortName = name,
 ): GraphicalIndividualPlant[] {
   const positions = projection.plan.individual_positions ?? [];
   return positions.flatMap((stem, index) => {
     const point = stemToCanvas(stem, dimensions, surface, rotation);
     if (!point) return [];
     return [{ ...projection, id: projection.plan.id, key: individualPlantObjectKey(stem.id), stemId: stem.id,
-      type: 'plant', name, phase, index: index + 1, count: positions.length, rect: { ...point, width: 0, height: 0 } }];
+      type: 'plant', name, shortName, phase, index: index + 1, count: positions.length, rect: { ...point, width: 0, height: 0 } }];
   });
 }
 
@@ -71,7 +73,11 @@ interface PlantLabel {
   y: number;
   width: number;
   height: number;
+  /** The complete name the label shows. */
+  text: string;
 }
+
+const PLANT_LABEL_MAX_WIDTH = 185;
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width
   && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -112,21 +118,35 @@ export function getIndividualPlantLabels(
     }
     return false;
   };
-  const measuredPlans = new Map<number, number>();
-  for (const { plant, point } of points) {
-    if (labels.size >= 36) break;
-    if (point.x < inset || point.x >= right || point.y < inset || point.y >= size.height - inset) continue;
+  // The full name, else the crop alone; a name that cannot be shown whole gets no label (#2347).
+  const measuredPlans = new Map<number, { text: string; width: number }[]>();
+  const textsOf = (plant: GraphicalIndividualPlant) => {
     const remembered = measuredPlans.get(plant.id);
-    const width = remembered ?? Math.min(185, Math.ceil(measure(plant.name)) + 10);
-    measuredPlans.set(plant.id, width);
-    const height = 17;
+    if (remembered) return remembered;
+    const texts = [...new Set([plant.name, plant.shortName])].filter(text => text.trim())
+      .map(text => ({ text, width: Math.ceil(measure(text)) + 10 }))
+      .filter(({ width }) => width <= PLANT_LABEL_MAX_WIDTH);
+    measuredPlans.set(plant.id, texts);
+    return texts;
+  };
+  const height = 17;
+  const place = (point: Rect, width: number) => {
     const top = point.y - height / 2;
-    const choices = [point.x + 18, point.x - 18 - width];
-    for (const x of choices) {
+    for (const x of [point.x + 18, point.x - 18 - width]) {
       const rect = { x, y: top, width, height };
       if (x < inset || x + width > right || top < inset || top + height > size.height - inset) continue;
       if (occupied.some(area => overlaps(area, rect)) || coversMarker(rect)) continue;
-      labels.set(plant.stemId, { ...rect, x: x - point.x, y: top - point.y });
+      return rect;
+    }
+    return null;
+  };
+  for (const { plant, point } of points) {
+    if (labels.size >= 36) break;
+    if (point.x < inset || point.x >= right || point.y < inset || point.y >= size.height - inset) continue;
+    for (const { text, width } of textsOf(plant)) {
+      const rect = place(point, width);
+      if (!rect) continue;
+      labels.set(plant.stemId, { ...rect, x: rect.x - point.x, y: rect.y - point.y, text });
       occupied.push({ ...rect, x: rect.x - 2, y: rect.y - 2, width: width + 4, height: height + 4 });
       break;
     }

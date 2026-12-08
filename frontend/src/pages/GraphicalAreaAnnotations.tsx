@@ -1,6 +1,7 @@
 import { alpha, useTheme } from '@mui/material/styles';
 import { Group, Layer, Line, Rect, Text } from 'react-konva';
-import type { AreaAnnotation } from './graphicalAnnotationLayout';
+import { ANNOTATION_TEXT_INSET, type AreaAnnotation } from './graphicalAnnotationLayout';
+import { AREA_ANNOTATION_FONTS } from './graphicalLabelFonts';
 import type { ViewportState } from './graphicalViewport';
 
 export function GraphicalAreaAnnotations({ labels, viewport }: { labels: readonly AreaAnnotation[]; viewport: ViewportState }) {
@@ -10,15 +11,15 @@ export function GraphicalAreaAnnotations({ labels, viewport }: { labels: readonl
     <Layer listening={false} data-testid="growing-area-annotations">
       <Group x={-viewport.x / viewport.scale} y={-viewport.y / viewport.scale}
         scaleX={1 / viewport.scale} scaleY={1 / viewport.scale}>
-        {labels.map(({ subject, rect, leader, placement }) => (
+        {labels.map(({ subject, text, rect, leader, placement }) => (
           <Group key={subject.key}>
             {leader && <Line points={leader.flatMap(point => [point.x, point.y])}
               stroke={theme.palette.text.secondary} strokeWidth={1.5} lineCap="round"
               data-testid={`${subject.testId}-leader`} />}
             <Rect {...rect} cornerRadius={3} fill={alpha(theme.palette.background.paper, 0.92)} />
-            <Text x={rect.x + 6} y={rect.y + 4} width={rect.width - 12} height={14}
-              text={subject.text} fontSize={12} fontFamily="Arial, sans-serif" wrap="none"
-              fontStyle={subject.kind === 'field' ? 'bold' : 'normal'} fill={theme.palette.text.primary}
+            <Text x={rect.x + ANNOTATION_TEXT_INSET.x} y={rect.y + ANNOTATION_TEXT_INSET.y}
+              width={rect.width - 2 * ANNOTATION_TEXT_INSET.x} height={14}
+              text={text} {...AREA_ANNOTATION_FONTS[subject.kind]} wrap="none" fill={theme.palette.text.primary}
               data-testid={subject.testId} data-area-annotation-placement={placement} />
           </Group>
         ))}

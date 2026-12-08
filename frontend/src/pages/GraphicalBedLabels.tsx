@@ -7,9 +7,9 @@ import { taskDisplayTitle } from '../components/tasks/taskTitles';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import type { BedViewModel } from './graphicalFieldsGeometry';
-import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
-import { bedCropDisplayName, includesCrops, includesTasks, type BedCultivationEntry, type GraphicalRenderMode } from './graphicalCultivation';
-import { getBedLabelLayout } from './graphicalViewport';
+import { BED_DETAIL_ROW_HEIGHT, BED_DETAIL_ROW_TOP, bedCropRowEntries, getBedLabelGeometry } from './graphicalBedLabelLayout';
+import { bedTaskColors } from './graphicalBedTaskStyle';
+import { bedCropDisplayName, includesTasks, type BedCultivationEntry, type GraphicalRenderMode } from './graphicalCultivation';
 
 interface Props {
   bed: BedViewModel;
@@ -25,35 +25,27 @@ export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, task
   const { t, i18n } = useTranslation(['fields', 'dashboard', 'common', 'ganttChart']);
   const theme = useTheme();
   const width = bed.width * scale;
-  const height = bed.height * scale;
   const origin = { x: 0, y: 0 };
+  const cropList = bedCropRowEntries(crops, mode);
+  const { badgeText, badgeWidth, name: label, cropRow, taskRows, moreTasksRow } = getBedLabelGeometry(bed, scale, {
+    cropCount: cropList.length, taskCount: tasks.length, urgency, tasksShown: includesTasks(mode),
+  });
   const showTasks = includesTasks(mode) && tasks.length > 0 && urgency && urgency !== 'completed';
-  const badge = showTasks ? BED_TASK_SYMBOLS[urgency] : null;
   const colors = showTasks ? bedTaskColors(theme, urgency) : null;
-  const badgeText = badge && width >= 64 ? `${badge} ${tasks.length}` : badge;
-  const badgeWidth = badgeText && width >= 44 && height >= 20 ? badgeText.length * 7 + 7 : 0;
-  const label = getBedLabelLayout({ ...bed, width: bed.width - badgeWidth / scale }, scale);
-  const detailRows = width >= 64 ? Math.max(0, Math.floor((height - 20) / 15)) : 0;
-  const cropList = includesCrops(mode) ? crops.filter(({ plan }) => plan.name || plan.crop !== null) : [];
   const names = cropList.slice(0, 2).map(({ plan }) => bedCropDisplayName(plan, t, width >= 160));
   const locale = resolveSeasonDateLocale(i18n);
   const rows: { kind: string; text: string; due?: string }[] = [];
-  if (detailRows >= 1 && names.length) rows.push({
+  if (cropRow) rows.push({
     kind: 'crop',
     text: `${names.join(', ')}${cropList.length > 2 ? ` +${cropList.length - 2}` : ''}`,
   });
-  const available = detailRows - rows.length;
-  if (available > 0 && width >= 150 && showTasks) {
-    const needsMoreRow = tasks.length > Math.min(2, available);
-    const taskCount = Math.min(2, available - Number(needsMoreRow));
-    for (const task of tasks.slice(0, taskCount)) {
-      rows.push({ kind: 'task', text: taskDisplayTitle(task, t),
-        due: task.due_date ? formatSeasonDate(task.due_date, locale) : t('dashboard:board.noDate') });
-    }
-    if (taskCount > 0 && needsMoreRow) rows.push({
-      kind: 'more-tasks', text: t('graphical.objects.moreTasks', { count: tasks.length - taskCount }),
-    });
+  for (const task of tasks.slice(0, taskRows)) {
+    rows.push({ kind: 'task', text: taskDisplayTitle(task, t),
+      due: task.due_date ? formatSeasonDate(task.due_date, locale) : t('dashboard:board.noDate') });
   }
+  if (moreTasksRow) rows.push({
+    kind: 'more-tasks', text: t('graphical.objects.moreTasks', { count: tasks.length - taskRows }),
+  });
   const hasRows = rows.length > 0;
   const radius = Math.min(3 / scale, bed.width / 5, bed.height / 5);
 
@@ -72,7 +64,7 @@ export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, task
           radius={radius} fill={colors?.glyph} listening={false} data-testid={`bed-task-dot-${bed.id}`} />
       )}
       {label && (
-        <Text x={origin.x + label.x} y={origin.y + (hasRows ? 4 / scale : label.y)}
+        <Text x={origin.x + label.x} y={origin.y + label.top / scale}
           text={detailedArea && !hasRows && !names.length && !showTasks && !label.compact
             ? `${bed.name} (${bed.area || '-'} ${t('common:units.squareMeters')})` : bed.name}
           fontSize={label.fontSize} width={label.width} height={label.height} rotation={label.rotation}
@@ -81,7 +73,7 @@ export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, task
       )}
       {label && rows.map(({ kind, text, due }, index) => {
         const dueWidth = due ? Math.min(due.length * 7, width * 0.45) : 0;
-        const y = origin.y + (19 + index * 15) / scale;
+        const y = origin.y + (BED_DETAIL_ROW_TOP + index * BED_DETAIL_ROW_HEIGHT) / scale;
         return (
           <Fragment key={index}>
             <Text x={origin.x + 4 / scale} y={y}

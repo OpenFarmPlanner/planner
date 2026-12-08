@@ -1104,6 +1104,109 @@ test('draws a generated row layout at its spacing in both crop views', async ({ 
   });
 });
 
+/**
+ * Each crop label's text and the lines Konva actually draws, where one complete line means nothing was
+ * cut, and whether it covers a bed name (#2347).
+ */
+const renderedCropLabels = (page: Page) => page.evaluate(() => {
+  const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+    .find(item => item.container().isConnected);
+  const texts = stage?.find<import('konva').default.Text>('Text') ?? [];
+  const withPrefix = (prefix: string) => texts.filter(node => String(node.getAttr('data-testid') ?? '').startsWith(prefix));
+  const bedNames = withPrefix('bed-label-').map(node => node.getClientRect());
+  return withPrefix('crop-layout-label-').map(node => {
+    const box = node.getClientRect();
+    return {
+      id: Number(String(node.getAttr('data-testid')).slice('crop-layout-label-'.length)),
+      text: node.text(),
+      lines: (node as unknown as { textArr: { text: string }[] }).textArr.map(line => line.text),
+      coversBedName: bedNames.some(name => name.x < box.x + box.width && box.x < name.x + name.width
+        && name.y < box.y + box.height && box.y < name.y + name.height),
+    };
+  });
+});
+
+test('hides crop labels at overview zoom and shows only complete names as space allows (#2347)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-crop-label-visibility', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  // A small garden on a large site: the fitted overview leaves its layouts only a few pixels wide.
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: 'Etikettenhof', width_m: 80, length_m: 50,
+  });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Etikettenparzelle', location: location.id, length_m: 6, width_m: 5,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Etikettenbeet', field: field.id, length_m: 3, width_m: 3.6,
+  });
+  // The parcel sits in the middle of the site, at 18 world pixels per metre.
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 0, y: 0 }, field_layouts: [{ field: field.id, x: 37 * 18, y: 22 * 18 }], bed_layouts: [],
+  });
+  const names = [
+    ['Karotte', 'Nantaise'], ['Salat', 'Maikönig'], ['Rote Rübe', 'Tondo di Chioggia'],
+  ] as const;
+  const plans = new Map<number, readonly [string, string]>();
+  for (const [index, [name, variety]] of names.entries()) {
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name, variety, cultivation_type: 'direct_sowing', growth_duration_days: 300,
+      row_spacing_m: 0.3, distance_within_row_m: 0.1,
+    });
+    // Three neighbouring layouts, 1.2 m wide each.
+    const plan = await apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', {
+      season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-01-02`, cultivation_type: 'direct_sowing',
+      layout: { kind: 'rows', x_m: index * 1.2, y_m: 0, width_m: 1.2, length_m: 2.5 },
+    });
+    plans.set(plan.id, [`${name} (${variety})`, name]);
+  }
+
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto('/app/fields-beds');
+  await openPlanningDestination(page, 'graphic-planning');
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name: 'Etikettenhof', exact: true }).click();
+  await selectGraphicDisplay(page, 'Kulturen');
+  await expect.poll(async () => (await shapes(page, 'crop-layout-region-')).length).toBe(3);
+  await expect.poll(() => renderedCropLabels(page)).toEqual([]);
+
+  const beetroot = [...plans].find(([, [, name]]) => name === 'Rote Rübe')![0];
+  const seen = new Map<number, Set<string>>([...plans.keys()].map(id => [id, new Set()]));
+  const complete = () => [...plans].every(([id, [full]]) => seen.get(id)!.has(full));
+  for (let step = 0; step < 40 && !complete(); step += 1) {
+    // Zoom in around the beetroot layout, aiming at it again after every step.
+    const centre = await canvasInteractionPoint(page, `crop-layout-region-${beetroot}`);
+    await page.mouse.move(centre.x, centre.y);
+    const before = await graphicZoom(page);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(() => graphicZoom(page)).not.toBe(before);
+    await page.waitForTimeout(50);
+    for (const label of await renderedCropLabels(page)) {
+      // Only the full name or the crop alone, always drawn whole on one line.
+      expect(plans.get(label.id)).toContain(label.text);
+      expect(label.lines).toEqual([label.text]);
+      expect(label.coversBedName).toBe(false);
+      seen.get(label.id)!.add(label.text);
+    }
+  }
+  expect(complete()).toBe(true);
+  await page.screenshot({ path: info.outputPath('crop-labels-complete.png'), animations: 'disabled' });
+  // The long beetroot name first appears as the crop alone before the variety has room.
+  expect([...seen.get(beetroot)!]).toEqual(['Rote Rübe', 'Rote Rübe (Tondo di Chioggia)']);
+  expect(await shapes(page, 'crop-layout-region-')).toHaveLength(3);
+
+  for (let step = 0; step < 40 && (await renderedCropLabels(page)).length; step += 1) {
+    const before = await graphicZoom(page);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => graphicZoom(page)).not.toBe(before);
+  }
+  await expect.poll(() => renderedCropLabels(page)).toEqual([]);
+  expect(await shapes(page, 'crop-layout-region-')).toHaveLength(3);
+});
+
 function proceduralPoints(page: Page, planId: number) {
   return page.evaluate(id => {
     const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages

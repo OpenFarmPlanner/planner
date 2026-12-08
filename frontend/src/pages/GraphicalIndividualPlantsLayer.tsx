@@ -15,6 +15,7 @@ import { canvasToStem, displayedStemPoint, stemToCanvas, type PlacementDimension
 import { AGGREGATE_MIN_TASK_STEMS, aggregateDenseStems, aggregateZoomTarget, isInViewport } from './individualPlantAggregation';
 import type { GraphicalRotation, Position, Rect as CanvasRect } from './graphicalLayoutUtils';
 import type { PlantSnapResult } from './individualPlantSnapping';
+import { PLANT_LABEL_FONT } from './graphicalLabelFonts';
 
 export interface CanvasStem extends StemCoordinates {
   key: string;
@@ -252,7 +253,7 @@ export function GraphicalIndividualPlantsLayer({
             listening={false} data-testid={`individual-label-${stem.key}`}>
             <Rect width={label.width} height={label.height} cornerRadius={3} fill={theme.palette.background.paper}
               stroke={theme.palette.divider} strokeWidth={1} />
-            <Text x={5} y={3} width={label.width - 10} height={12} text={label.name} fontSize={11} fontFamily="Arial, sans-serif"
+            <Text x={5} y={3} width={label.width - 10} height={12} text={label.name} {...PLANT_LABEL_FONT}
               wrap="none" ellipsis fill={theme.palette.text.primary} />
           </Group>}
         </Group>;
