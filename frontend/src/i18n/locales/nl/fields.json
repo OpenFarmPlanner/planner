@@ -405,6 +405,14 @@
       "tool": "Selecteren met een kader",
       "mixedParents": "Bedden van verschillende percelen kunnen niet samen worden verplaatst."
     },
+    "handTool": {
+      "select": "Selecteren",
+      "pan": "Weergave verschuiven",
+      "shortcut": "H of spatiebalk ingedrukt houden + slepen",
+      "group": "Aanwijsgereedschap",
+      "on": "Handgereedschap: weergave verschuiven",
+      "off": "Terug naar selecteren"
+    },
     "duplicateSelection": {
       "parcelsOneByOne": "Percelen kunnen alleen één voor één worden gedupliceerd.",
       "mixedParents": "Bedden van verschillende percelen kunnen niet samen worden gedupliceerd.",

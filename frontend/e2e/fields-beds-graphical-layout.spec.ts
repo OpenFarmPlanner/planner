@@ -677,6 +677,18 @@ test('keeps camera shortcuts and hides position editing with read-only access', 
   await page.mouse.move(point.x + 24, point.y + 16, { steps: 4 });
   await page.mouse.up({ button: 'middle' });
   await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(startPan.x);
+  // Ctrl + arrow and a drag with the hand tool pan a read-only view too (#2345).
+  const beforeKeyboard = await activeCamera(page);
+  await card.press('Control+ArrowLeft');
+  await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(beforeKeyboard.x);
+  await page.getByTestId('graphical-canvas-tools').getByRole('button', { name: 'Ansicht verschieben', exact: true }).click();
+  const beforeHand = await activeCamera(page);
+  const overBed = await canvasInteractionPoint(page, `bed-rect-${bed.id}`);
+  await page.mouse.move(overBed.x, overBed.y);
+  await page.mouse.down();
+  await page.mouse.move(overBed.x + 24, overBed.y + 16, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await activeCamera(page)).x).toBeGreaterThan(beforeHand.x);
   expect(await apiRequest(page, 'GET', path)).toEqual(initial);
 });
 

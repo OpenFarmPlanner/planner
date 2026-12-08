@@ -34,11 +34,12 @@ from farm.models.crops import (
 )
 from farm.services.timing_windows import (
     KIND_HARVEST,
+    TIMING_WINDOW_ENVIRONMENTS,
     TIMING_WINDOW_KINDS,
     TimingWindow,
     TimingWindowIndex,
     sort_windows,
-    windows_by_kind,
+    windows_by_group,
 )
 
 # Crop fields a Sorte inherits from its general Kultur. Kept in sync with the
@@ -854,8 +855,10 @@ def resolve_effective_rotation_break_years(
 
 
 # The timing-window kinds a Sorte inherits from its general Kultur, each on its
-# own: a Sorte with own Direktsaat windows but none for Pflanzung uses its own
-# Direktsaat windows and the Kultur's Pflanzung windows. Like the scalar fields in
+# own and per growing environment: a Sorte with own Direktsaat windows but none
+# for Pflanzung uses its own Direktsaat windows and the Kultur's Pflanzung
+# windows, and a Sorte with own polytunnel Pflanzung windows still uses the
+# Kultur's general and greenhouse Pflanzung windows. Like the scalar fields in
 # CROP_INHERITABLE_FIELDS the fallback is live, never a copy. Kept in sync with
 # the frontend's `VARIETY_INHERITABLE_TIMING_WINDOW_KINDS`
 # (frontend/src/crops/varietyValueSource.ts).
@@ -869,25 +872,29 @@ def resolve_effective_timing_windows(
 ) -> list[tuple[TimingWindow, bool]]:
     """The windows a crop plans with, each paired with whether it is inherited.
 
-    Per kind: the crop's own windows when it has any, otherwise its general
-    Kultur's (for a linked Sorte), otherwise none. ``windows_index`` maps crop
-    ids to their own windows (see ``load_timing_window_index``) and must cover
-    the general Kultur too.
+    Per kind and environment (general or one growing environment): the crop's
+    own windows when it has any, otherwise its general Kultur's (for a linked
+    Sorte), otherwise none. Which of them apply on a given parcel is decided
+    later, by ``applicable_windows``. ``windows_index`` maps crop ids to their
+    own windows (see ``load_timing_window_index``) and must cover the general
+    Kultur too.
     """
     if crop is None:
         return []
-    own = windows_by_kind(windows_index.get(crop.pk, ()))
+    own = windows_by_group(windows_index.get(crop.pk, ()))
     general_crop = get_general_crop(crop, index)
-    inherited = windows_by_kind(windows_index.get(general_crop.pk, ())) if general_crop else {}
+    inherited = windows_by_group(windows_index.get(general_crop.pk, ())) if general_crop else {}
     effective: list[tuple[TimingWindow, bool]] = []
     for kind in TIMING_WINDOW_KINDS:
-        if kind == KIND_HARVEST and (kind in own or kind in inherited):
+        if kind == KIND_HARVEST and any(group[0] == kind for group in (*own, *inherited)):
             if resolve_crop_field(crop, 'life_cycle', index) == 'perennial':
                 continue
-        if own.get(kind):
-            effective.extend((window, False) for window in own[kind])
-        elif kind in INHERITABLE_TIMING_WINDOW_KINDS and inherited.get(kind):
-            effective.extend((window, True) for window in inherited[kind])
+        for environment in (None, *TIMING_WINDOW_ENVIRONMENTS):
+            group = (kind, environment)
+            if own.get(group):
+                effective.extend((window, False) for window in own[group])
+            elif kind in INHERITABLE_TIMING_WINDOW_KINDS and inherited.get(group):
+                effective.extend((window, True) for window in inherited[group])
     return effective
 
 

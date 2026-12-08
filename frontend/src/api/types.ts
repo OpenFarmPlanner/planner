@@ -307,8 +307,13 @@ export interface Crop {
   timing_windows?: CropTimingWindow[];
   /** Per kind the own windows, else (for a Sorte) the Kultur's, flagged `inherited` (read-only). */
   effective_timing_windows?: EffectiveCropTimingWindow[];
-  /** Months (1-12) an effective Anzucht or Direktsaat window overlaps this year (read-only). */
+  /** Months (1-12) an effective Anzucht or Direktsaat window overlaps this year, any environment (read-only). */
   sowing_months?: number[];
+  /**
+   * Per growing environment, the months that apply there: per kind its own
+   * windows, otherwise the general ones, as the planting-plan hints resolve them (read-only).
+   */
+  sowing_months_by_environment?: Partial<Record<CultivationEnvironment, number[]>>;
 
   created_at?: string;
   updated_at?: string;
@@ -335,17 +340,24 @@ export interface CropTimingWindow {
   end_decade: TimingWindowDecade | null;
   start_week: number | null;
   end_week: number | null;
+  /**
+   * The final growing environment the window is limited to (a parcel's
+   * cultivation environment); null or missing means general.
+   */
+  environment?: CultivationEnvironment | null;
 }
 
 export interface EffectiveCropTimingWindow extends CropTimingWindow {
   inherited: boolean;
 }
 
-/** A plan date outside every window of one kind (see docs/timing-windows.md). */
+/** A plan date outside every applicable window of one kind (see docs/timing-windows.md). */
 export interface TimingWindowFinding {
   kind: TimingWindowKind;
   /** ISO date that was checked. */
   date: string;
+  /** The growing environment the windows are limited to; null when the general windows applied. */
+  environment?: CultivationEnvironment | null;
   windows: CropTimingWindow[];
 }
 

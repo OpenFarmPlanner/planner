@@ -9,6 +9,10 @@ separated by ";", a line break or the word "or" ("oder", "o.", "or", "ou":
 "02a o. 11a" is two windows). Only "or" is accepted: "and" could also be read
 as one range ("Mitte März und April").
 
+A window limited to one growing environment starts with that environment and
+a colon, in any of the seven languages: "Folientunnel: März bis April". The
+prefix belongs to its own window only; one without a prefix is general.
+
 Nothing is guessed: a cell that is not exactly one of the supported forms is
 rejected as a whole with a machine code (see ``PARSE_ERROR_MESSAGES``), and
 the import keeps the rest of the row. Resolution and the canonical text live
@@ -20,12 +24,16 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from farm.services.timing_windows import (
     DECADE_EARLY,
     DECADE_LATE,
     DECADE_MID,
+    ENVIRONMENT_GREENHOUSE,
+    ENVIRONMENT_LABELS,
+    ENVIRONMENT_OPEN_FIELD,
+    ENVIRONMENT_POLYTUNNEL,
     MAX_ISO_WEEK,
     TimingWindow,
 )
@@ -36,6 +44,7 @@ ERROR_AMBIGUOUS_SLASH = 'timing_window_ambiguous_slash'
 ERROR_DAY_DATES = 'timing_window_day_dates'
 ERROR_MIXED_UNITS = 'timing_window_mixed_units'
 ERROR_INVALID_WEEK = 'timing_window_invalid_week'
+ERROR_UNKNOWN_ENVIRONMENT = 'timing_window_unknown_environment'
 
 PARSE_ERROR_MESSAGES: dict[str, str] = {
     ERROR_NOT_RECOGNIZED: (
@@ -52,6 +61,10 @@ PARSE_ERROR_MESSAGES: dict[str, str] = {
     ),
     ERROR_MIXED_UNITS: 'Do not mix months and calendar weeks within one window.',
     ERROR_INVALID_WEEK: 'Calendar weeks must be between 1 and 52.',
+    ERROR_UNKNOWN_ENVIRONMENT: (
+        'Unknown growing environment before the colon. Use Open field, Polytunnel or '
+        'Greenhouse, e.g. "Polytunnel: March to April", or leave it out for a general window.'
+    ),
 }
 
 
@@ -117,6 +130,37 @@ SEPARATOR_WORDS = frozenset({
     'até', 'ate', 'tot',
 })
 
+def _environment_words() -> dict[str, str | None]:
+    """Labels of every language plus common aliases; ``None`` marks an explicit general window."""
+    words: dict[str, str | None] = {
+        label.lower(): environment
+        for labels in ENVIRONMENT_LABELS.values()
+        for environment, label in labels.items()
+    }
+    words.update(dict.fromkeys(
+        ('freiland', 'freilandanbau', 'outdoors', 'outdoor', 'open ground', 'plein air',
+         'pleine terre', 'aire libre', 'al aire libre', 'campo aperto', 'pieno campo',
+         'ar livre', 'campo aberto', 'buiten', 'vollegrond'),
+        ENVIRONMENT_OPEN_FIELD,
+    ))
+    words.update(dict.fromkeys(
+        ('tunnel', 'folientunnel', 'polytunnel', 'foil tunnel', 'túnel', 'tunel', 'foliekas',
+         'tunnel plastique', 'serre tunnel', 'invernadero de túnel', 'tunnelkas'),
+        ENVIRONMENT_POLYTUNNEL,
+    ))
+    words.update(dict.fromkeys(
+        ('gewächshaus', 'gewaechshaus', 'glashaus', 'greenhouse', 'glasshouse', 'serre',
+         'invernadero', 'serra', 'estufa', 'kas', 'glastuinbouw'),
+        ENVIRONMENT_GREENHOUSE,
+    ))
+    words.update(dict.fromkeys(
+        ('allgemein', 'general', 'général', 'generale', 'geral', 'algemeen'), None,
+    ))
+    return words
+
+
+ENVIRONMENT_WORDS = _environment_words()
+
 # "from": a filler before a start, but alone it leaves the window open.
 FROM_WORDS = frozenset({
     'von', 'vom', 'ab', 'from', 'since', 'starting', 'du', 'dès', 'depuis', 'desde', 'da', 'dal',
@@ -177,7 +221,25 @@ def parse_timing_window_cell(kind: str, value: object) -> list[TimingWindow]:
 
 
 def _parse_part(kind: str, part: str) -> TimingWindow:
-    normalized = _normalize(part)
+    environment, window_text = _split_environment(part)
+    window = _parse_window(kind, window_text, part)
+    return replace(window, environment=environment) if environment else window
+
+
+def _split_environment(part: str) -> tuple[str | None, str]:
+    """The growing environment of a "<environment>: <window>" part, and the window text."""
+    # Plain partition instead of a regex: whitespace runs made the lazy pattern backtrack cubically.
+    head, colon, rest = part.partition(':')
+    if not colon or ';' in head or not head.strip():
+        return None, part
+    label = ' '.join(unicodedata.normalize('NFC', head).lower().split())
+    if label not in ENVIRONMENT_WORDS:
+        raise TimingWindowParseError(ERROR_UNKNOWN_ENVIRONMENT, part)
+    return ENVIRONMENT_WORDS[label], rest.lstrip()
+
+
+def _parse_window(kind: str, text: str, part: str) -> TimingWindow:
+    normalized = _normalize(text)
     if _NUMERIC_DATE.search(normalized):
         raise TimingWindowParseError(ERROR_DAY_DATES, part)
     if '/' in normalized:

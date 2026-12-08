@@ -424,6 +424,14 @@
       "tool": "Sélectionner avec un cadre",
       "mixedParents": "Les planches de parcelles différentes ne peuvent pas être déplacées ensemble."
     },
+    "handTool": {
+      "select": "Sélectionner",
+      "pan": "Déplacer la vue",
+      "shortcut": "H ou maintenir Espace + glisser",
+      "group": "Outil de pointage",
+      "on": "Outil main : déplacer la vue",
+      "off": "Revenir à la sélection"
+    },
     "duplicateSelection": {
       "parcelsOneByOne": "Les parcelles ne peuvent être dupliquées qu’une par une.",
       "mixedParents": "Les planches de parcelles différentes ne peuvent pas être dupliquées ensemble.",

@@ -424,6 +424,14 @@
       "tool": "Seleziona con un riquadro",
       "mixedParents": "Le aiuole di appezzamenti diversi non si possono spostare insieme."
     },
+    "handTool": {
+      "select": "Seleziona",
+      "pan": "Sposta la vista",
+      "shortcut": "H o tieni premuto Spazio + trascina",
+      "group": "Strumento puntatore",
+      "on": "Strumento mano: sposta la vista",
+      "off": "Torna alla selezione"
+    },
     "duplicateSelection": {
       "parcelsOneByOne": "Gli appezzamenti si possono duplicare solo uno alla volta.",
       "mixedParents": "Le aiuole di appezzamenti diversi non si possono duplicare insieme.",

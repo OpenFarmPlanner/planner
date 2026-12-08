@@ -263,7 +263,7 @@ type AreaPositionDraft = {
   position: Point;
 };
 
-type CameraCommand = 'fit' | 'zoomSelection' | 'rotateLeft' | 'rotateRight' | 'fullscreen';
+type CameraCommand = 'fit' | 'zoomSelection' | 'rotateLeft' | 'rotateRight' | 'fullscreen' | 'handTool';
 
 type LayoutMoveSession = {
   selection: MoveSelection<'layout'>;
@@ -624,6 +624,8 @@ export default function GraphicalFields({
   const [draftStemSelection, setDraftStemSelection] = useState<{ requestId: string; keys: string[] } | null>(null);
   // The selection box (#1779): a mouse drag from free canvas space (#2115), or one box from the touch tool.
   const [boxToolLocation, setBoxToolLocation] = useState<number | null>(null);
+  // The hand tool (#2345): a primary mouse or pen drag pans the view instead of selecting.
+  const [handTool, setHandTool] = useState(false);
   const consumedBox = useRef(false);
   const cancelMouseBox = useRef<(() => void) | null>(null);
   const [selectionBox, setSelectionBox] = useState<{
@@ -813,6 +815,8 @@ export default function GraphicalFields({
   // The box tool is the touch route to a selection box; mice drag one directly (#2115).
   const touchInput = useMediaQuery('(any-pointer: coarse)');
   const finePointer = useMediaQuery('(pointer: fine)');
+  // The hand tool pans with a mouse or pen; touch already pans with one finger (#2345).
+  const mouseInput = useMediaQuery('(any-pointer: fine)');
   const hoverPointer = useMediaQuery('(any-hover: hover)');
   const touchOnly = useTouchOnly();
   const device = touchOnly ? 'touch' : objects.device ?? (coarsePointer ? 'touch' : finePointer ? 'desktop' : null);
@@ -857,6 +861,7 @@ export default function GraphicalFields({
   const explicitPan = useGraphicalExplicitPan({
     acceptsSpace: target => acceptsGraphicKeys(target),
     canStart: locationId => !activePinches.current.has(locationId),
+    handTool: () => handTool,
     onStart: (locationId, pointer) => {
       cancelMouseBox.current?.();
       savedStemPress.current = null;
@@ -4236,7 +4241,14 @@ export default function GraphicalFields({
   });
   const toggleSelectionBoxTool = (locationId: number) => {
     setSelectionBox(null);
+    setHandTool(false);
     setBoxToolLocation(current => (current === locationId ? null : locationId));
+  };
+  const toggleHandTool = () => {
+    cancelMouseBox.current?.();
+    setSelectionBox(null);
+    setBoxToolLocation(null);
+    setHandTool(current => !current);
   };
   // Escape first ends the selection-box tool, before it reaches the move draft.
   useEffect(() => {
@@ -4668,6 +4680,10 @@ export default function GraphicalFields({
       || explicitPan.isPanning())));
   const objectOwnsArrows = Boolean((selectedSavedStem && canMoveGraphicStem(selectedSavedStem)) || layoutMoveSelection || cropLayout.edit || (activeDraft && individualPlants.editor.selectedKey)
     || editingAreas && (physicalSelection || (dimensionEdit && dimensionEdit.kind !== 'location')));
+  // A selected plant the user may edit keeps plain arrows even while its move is refused, so a locked or
+  // blocked move never turns into a camera move; Ctrl/⌘ + arrow still pans (#2345). A merely inspected
+  // layout is no arrow target, so plain arrows keep panning there.
+  const objectHoldsArrows = objectOwnsArrows || Boolean(!editingAreas && canEditIndividualPlants && selectedSavedStem);
   const zoomSelectionKey = (() => {
     if (graphicEditPlantKey || selectedCropLayout) return null;
     if (activeMoveSelection) return activeMoveSelection.kind !== 'layout' && !activeMoveSelection.peers?.length && activeMoveSelection.items.length === 1
@@ -4688,6 +4704,7 @@ export default function GraphicalFields({
     else if (id === 'zoomSelection' && zoomRect) zoomToAreaAtLocation(locationId, zoomRect);
     else if (id === 'rotateRight' || id === 'rotateLeft') handleRotate(locationId, id === 'rotateRight' ? 1 : -1);
     else if (id === 'fullscreen') return toggleGraphicFullscreen(locationId);
+    else if (id === 'handTool') toggleHandTool();
   });
   const canZoomSelection = Boolean(zoomRect);
   const graphicIsFullscreen = activeLocationId !== null && activeLocationId === fullscreenLocationId;
@@ -4700,11 +4717,13 @@ export default function GraphicalFields({
       shortcutHint: t('fields:graphical.navigation.rotateLeftShortcut') },
     { id: 'fullscreen', label: t(graphicIsFullscreen ? 'fields:graphical.exitFullscreen' : 'fields:graphical.enterFullscreen'),
       keys: { key: 'f' }, shortcutHint: 'F' },
+    { id: 'handTool', label: t(handTool ? 'fields:graphical.handTool.off' : 'fields:graphical.handTool.on'),
+      keys: { key: 'h' }, shortcutHint: 'H', isEnabled: () => mouseInput },
   ] satisfies Array<Pick<CommandSpec, 'label' | 'keys' | 'shortcutHint' | 'isEnabled'> & { id: CameraCommand }>).map(command => ({
     ...command, id: `graphic.${command.id}`, keywords: [t('fields:representation.graphical')],
     group: 'navigation', contextTags: ['areas'], isVisible: () => canNavigateGraphic,
     shortcutWhen: canRunCameraShortcut, action: () => runCameraCommand(command.id),
-  })), [t, canNavigateGraphic, canZoomSelection, graphicIsFullscreen, canRunCameraShortcut, runCameraCommand]);
+  })), [t, canNavigateGraphic, canZoomSelection, graphicIsFullscreen, handTool, mouseInput, canRunCameraShortcut, runCameraCommand]);
   useRegisterCommands('areas.graphic', cameraCommands);
 
   useEffect(() => {
@@ -4766,8 +4785,14 @@ export default function GraphicalFields({
         case "ArrowDown":
         case "ArrowLeft":
         case "ArrowRight": {
-          if (!acceptsGraphicKeys(target) || event.altKey || event.ctrlKey || event.metaKey
-            || objectOwnsArrows || cameraGestureActive()) break;
+          // Ctrl/⌘ + arrow always moves the view; Ctrl+Shift+↑/↓ stays the global page navigation.
+          const cameraArrow = event.ctrlKey || event.metaKey;
+          if (!acceptsGraphicKeys(target) || event.altKey || cameraGestureActive() || (cameraArrow && event.shiftKey)) break;
+          if (!cameraArrow && objectHoldsArrows) {
+            // A refused move of the selected object neither pans nor scrolls the page.
+            if (!objectOwnsArrows) event.preventDefault();
+            break;
+          }
           const direction = NUDGE_DIRECTIONS.get(event.key)!;
           event.preventDefault();
           handlePanByOffset(activeLocationId, -step * direction[0], -step * direction[1]);
@@ -4800,7 +4825,7 @@ export default function GraphicalFields({
   }, [acceptsGraphicKeys, activeLocationId, cameraGestureActive, cancelAreaGesture, cancelLayoutMoveGesture, cancelObjectPress, areaDrag, cropDraftActive,
     cancelCropHandleGesture, clearCropSnap,
     handlePanByOffset, handleZoom, individualPlants, layoutFailed, layoutReady,
-    objectOwnsArrows, planningBed, plantingAnchor, resetViewport]);
+    objectHoldsArrows, objectOwnsArrows, planningBed, plantingAnchor, resetViewport]);
 
   if (loading || !layoutReady) {
     return (
@@ -5856,6 +5881,7 @@ export default function GraphicalFields({
                     onRotate={direction => handleRotate(locationId, direction)}
                     warnings={<GraphicalGeometryWarnings t={t} parcels={parcels} analysis={geometry}
                       outsideParcels={fieldsOutsideBoundary} focusArea={focusArea} />}
+                    handTool={mouseInput ? { active: handTool, toggle: toggleHandTool } : undefined}
                     selectionBox={touchInput ? {
                       active: boxToolLocation === locationId, toggle: () => toggleSelectionBoxTool(locationId),
                       disabled: !areaInteractionEnabled || Boolean(cropLayout.edit),

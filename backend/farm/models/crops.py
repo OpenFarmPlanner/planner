@@ -50,6 +50,7 @@ from .base import TimestampedModel
 from .harvests import MIN_HARVEST_QUANTITY, HarvestUnit
 from .history import EntityRevision
 from .projects import Project
+from .structure import CULTIVATION_ENVIRONMENT_CHOICES
 
 # Temporary, read-only copy of the free text ``crop_family`` held before it
 # became a reference to the curated plant-family list (migration 0112). Kept so
@@ -1102,7 +1103,7 @@ class Crop(TimestampedModel):
         if not self.pk:
             return []
         windows = load_timing_window_index([self.pk]).get(self.pk, [])
-        return [window.as_dict() for window in windows]
+        return [window.snapshot_dict() for window in windows]
 
     def _save_pending_timing_windows(self, previous_windows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Replace the windows when a write set ``_pending_timing_windows``; return the current ones.
@@ -1125,7 +1126,7 @@ class Crop(TimestampedModel):
             for window in pending
         )
         replace_crop_timing_windows(self, windows)
-        return [window.as_dict() for window in windows]
+        return [window.snapshot_dict() for window in windows]
 
     def _normalize_library_pinned_fields(self) -> None:
         """Drop pins that no longer hold: without a sync link, or on a cleared field."""
@@ -2404,9 +2405,10 @@ class CropTimingWindow(models.Model):
     Stored in the unit it was entered in (thirds of a month or ISO weeks) and
     resolved to dates only for a concrete year, by
     ``farm/services/timing_windows.py``. A Sorte without own windows of a kind
-    inherits that kind from its Kultur. Project data only: never published to,
-    synced with or compared against the crop library. Details:
-    ``docs/timing-windows.md``.
+    inherits that kind from its Kultur. ``environment`` limits a window to one
+    final growing environment (the parcel values of #1075); empty means general,
+    without restriction. Project data only: never published to, synced with or
+    compared against the crop library. Details: ``docs/timing-windows.md``.
     """
 
     KIND_PRE_CULTIVATION = 'pre_cultivation'
@@ -2440,6 +2442,15 @@ class CropTimingWindow(models.Model):
     )
     start_week = models.PositiveSmallIntegerField(null=True, blank=True, help_text='ISO week 1-52 (unit iso_week).')
     end_week = models.PositiveSmallIntegerField(null=True, blank=True, help_text='ISO week 1-52 (unit iso_week).')
+    environment = models.CharField(
+        max_length=20, choices=CULTIVATION_ENVIRONMENT_CHOICES, null=True, blank=True,
+        help_text=(
+            'Final growing environment the window applies to, as on parcels '
+            '(open_field, polytunnel, greenhouse); empty = general, no restriction. '
+            'For Anzucht it is the environment the young plants are grown on in, '
+            'not the nursery.'
+        ),
+    )
     position = models.PositiveSmallIntegerField(default=0, help_text='Order within the crop and kind.')
 
     class Meta:
@@ -2448,6 +2459,11 @@ class CropTimingWindow(models.Model):
             models.CheckConstraint(
                 condition=Q(kind__in=['pre_cultivation', 'direct_sowing', 'planting', 'harvest']),
                 name='crop_timing_window_kind_valid',
+            ),
+            models.CheckConstraint(
+                condition=Q(environment__isnull=True)
+                | Q(environment__in=['open_field', 'polytunnel', 'greenhouse']),
+                name='crop_timing_window_environment_valid',
             ),
             models.CheckConstraint(
                 condition=Q(unit__in=['decade', 'iso_week']),
@@ -2481,4 +2497,4 @@ class CropTimingWindow(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f'{self.crop_id} {self.kind} {self.unit}'
+        return f'{self.crop_id} {self.kind} {self.unit} {self.environment or "general"}'

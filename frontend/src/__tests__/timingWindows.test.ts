@@ -1,7 +1,10 @@
 import i18n from '../i18n/config';
-import type { CropTimingWindow } from '../api/types';
+import type { CropTimingWindow, CultivationEnvironment } from '../api/types';
 import {
+  applicableTimingWindows,
+  canBeSownInMonth,
   computedHarvestYearSegments,
+  formatTimingWindowEnvironmentGroup,
   formatTimingWindow,
   formatTimingWindows,
   monthsCoveredByTimingWindows,
@@ -46,6 +49,14 @@ describe('timing windows (shared fixture)', () => {
     for (const testCase of cases.months) {
       const windows = testCase.windows.map((window) => toWindow(window as FixtureWindow));
       expect(monthsCoveredByTimingWindows(windows, testCase.year)).toEqual(testCase.months);
+    }
+  });
+
+  it('selects the windows of a growing environment like the backend', () => {
+    for (const testCase of cases.applicable) {
+      const windows = testCase.windows as CropTimingWindow[];
+      expect(applicableTimingWindows(windows, testCase.environment as CultivationEnvironment | null))
+        .toEqual(testCase.applicable.map((index) => windows[index]));
     }
   });
 });
@@ -149,5 +160,31 @@ describe('computedHarvestYearSegments', () => {
       growthDurationDays: 120, harvestDurationDays: 0, propagationDurationDays: null,
     }, YEAR);
     expectSegments(segments.slice(0, 1), [[at('2026-01-29'), after('2026-02-28')]]);
+  });
+});
+
+describe('growing environments', () => {
+  const crop = { sowing_months: [2, 3, 4, 5], sowing_months_by_environment: { open_field: [4, 5], polytunnel: [2, 3] } };
+
+  it('filters by sowing month in any or in one environment', () => {
+    expect(canBeSownInMonth(crop, '2')).toBe(true);
+    expect(canBeSownInMonth(crop, '2', 'polytunnel')).toBe(true);
+    expect(canBeSownInMonth(crop, '2', 'open_field')).toBe(false);
+    expect(canBeSownInMonth(crop, '4', 'open_field')).toBe(true);
+    // A crop the backend returned no environment months for matches no environment.
+    expect(canBeSownInMonth(crop, '4', 'greenhouse')).toBe(false);
+    expect(canBeSownInMonth(crop, '', 'greenhouse')).toBe(true);
+  });
+
+  it('names an environment once for its windows', () => {
+    const t = i18n.getFixedT('de');
+    const windows: CropTimingWindow[] = [
+      { kind: 'direct_sowing', unit: 'decade', start_month: 2, start_decade: 'early', end_month: 3, end_decade: 'late', start_week: null, end_week: null, environment: 'polytunnel' },
+      { kind: 'direct_sowing', unit: 'iso_week', start_month: null, start_decade: null, end_month: null, end_decade: null, start_week: 40, end_week: 42, environment: 'polytunnel' },
+    ];
+    expect(formatTimingWindowEnvironmentGroup('polytunnel', windows, t)).toBe('Folientunnel: Februar bis März; KW 40 bis 42');
+    expect(formatTimingWindowEnvironmentGroup(null, windows, t)).toBe('Februar bis März; KW 40 bis 42');
+    expect(formatTimingWindowEnvironmentGroup('polytunnel', windows, i18n.getFixedT('fr')))
+      .toBe('Tunnel\u202f: février à mars; semaines 40 à 42');
   });
 });

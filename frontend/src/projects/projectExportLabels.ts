@@ -40,6 +40,7 @@ export const fieldLabels: Readonly<Record<string, string>> = {
   distance_within_row_m: 'crops:library.publishWizard.comparison.fields.distance_within_row_m',
   due_date: 'dashboard:form.date',
   due_date_overridden: 'dashboard:board.dateOverride',
+  environment: 'hierarchy:siteConditions.labels.cultivation_environment',
   estimated_canopy_diameter_m: 'fields:individualPlants.canopy',
   exposure: 'locations:columns.exposure',
   extent_unit: 'plantingPlans:cropLosses.unit',

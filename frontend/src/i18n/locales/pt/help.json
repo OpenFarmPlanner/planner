@@ -155,7 +155,8 @@
             "O ícone {{moreIcon}} abre mais ações, como versões, exportação ou eliminação da cultura selecionada.",
             "Utilize «Importar/Exportar» para trocar culturas através de folhas de cálculo. É possível transferir um modelo no diálogo de importação.",
             "Partilhe culturas através de «Partilhar na biblioteca» na cultura ou do ícone ao lado da cultura na lista. Na biblioteca encontram-se culturas de outras pessoas que podem ser importadas para o projeto.",
-            "A duração da colheita conta os dias entre o início e o fim da colheita de uma série. Os períodos sazonais indicam os meses ou semanas habituais do ano."
+            "A duração da colheita conta os dias entre o início e o fim da colheita de uma série. Os períodos sazonais indicam os meses ou semanas habituais do ano.",
+            "Podes limitar um período a um ambiente de cultivo: ar livre, túnel ou estufa. As séries em parcelas com esse ambiente usam então esses períodos; caso contrário, os gerais."
           ]
         },
         {
@@ -276,7 +277,8 @@
             "Arraste uma planta guardada para corrigir a sua posição; num ecrã tátil, toque-lhe primeiro. Se ficar noutra área de cultivo, a série é dividida ou a planta junta-se a uma série correspondente, e a colheita atribuída é repartida pelo número de plantas.",
             "«Adicionar plantas» trabalha na área selecionada: «Uma a uma» coloca uma planta por clique, «Linha» e «Zona» precisam de dois pontos (arraste, ou clique ou toque duas vezes) e «Preencher toda a área» planta a área inteira. Hortícolas desenhadas como zona num canteiro passam a ser uma única disposição da plantação.",
             "Muda para Editar áreas para adicionar, mover ou redimensionar parcelas e canteiros. Delete verifica se a seleção pode ser removida.",
-            "Arraste com o botão do meio do rato ou com a tecla Espaço premida para deslocar a vista, também sobre objetos. Num ecrã tátil, arraste com um dedo.",
+            "Arraste com o botão do meio do rato, com a tecla Espaço premida ou com a ferramenta mão (H) das ferramentas do esquema para deslocar a vista, também sobre objetos e durante uma edição. Num ecrã tátil, arraste com um dedo.",
+            "Com o foco no gráfico, as teclas de seta movem uma seleção deslocável, como uma planta ou uma disposição da plantação em edição; caso contrário, a vista. Se a deslocação estiver bloqueada nesse momento, a vista também não se move. Ctrl + seta (⌘ + seta no Mac) move sempre a vista.",
             "Amplie com a roda do rato ou um gesto de pinça.",
             "Use Shift-clique ou Ctrl/⌘-clique para adicionar ou remover objetos. Num ecrã tátil, prima um objeto sem soltar, escolha «Selecionar vários» e toque nos outros objetos.",
             "Trace um retângulo de seleção a partir de um espaço vazio. Num ecrã tátil, use «Selecionar com uma caixa» nas ferramentas do esquema. Arraste um objeto selecionado para mover o grupo."

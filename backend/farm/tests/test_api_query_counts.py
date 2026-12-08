@@ -61,6 +61,7 @@ from farm.models import (
     Supplier,
     Task,
 )
+from farm.services.timing_windows import TIMING_WINDOW_ENVIRONMENTS
 from farm.tests.api_base import ProjectApiTestCase
 
 User = get_user_model()
@@ -459,11 +460,22 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             SeedPackage.objects.create(
                 crop=crop, size_value=10, size_unit='g', project=self.project,
             )
-            # One timing window per row: the crop list loads them for the
-            # whole page, never per crop.
+            # A general timing window per row plus one limited to a growing
+            # environment, and parcels in different environments: the crop
+            # list loads the windows for the whole page, never per crop, and
+            # the windows a plan's parcel selects are resolved in memory.
             CropTimingWindow.objects.create(
                 crop=crop, kind='direct_sowing', unit='decade',
                 start_month=3, start_decade=1, end_month=5, end_decade=3,
+            )
+            environments = TIMING_WINDOW_ENVIRONMENTS
+            CropTimingWindow.objects.create(
+                crop=crop, kind='direct_sowing', unit='decade',
+                start_month=2, start_decade=1, end_month=2, end_decade=3,
+                environment=environments[index % len(environments)],
+            )
+            Field.objects.filter(pk=self.fields[index].pk).update(
+                cultivation_environment=environments[(index + 1) % len(environments)],
             )
             season = Season.objects.create(
                 project=self.project, start_date=date(2020 + index, 1, 1), end_date=date(2020 + index, 12, 31),

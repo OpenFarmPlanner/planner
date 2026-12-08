@@ -4,7 +4,8 @@ import type { Crop } from '../api/types';
 import { useTranslation } from '../i18n';
 import {
   computedHarvestYearSegments,
-  formatTimingWindows,
+  formatTimingWindowEnvironmentGroup,
+  timingWindowEnvironmentGroups,
   timingWindowYearSegments,
   type YearSegment,
 } from './timingWindows';
@@ -102,7 +103,7 @@ function TimingWindowYearBar({ kinds, harvest, year }: { kinds: KindWindows[]; h
  * and, below, a year bar. Week windows are drawn in the current year.
  */
 export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindowsDetailProps) {
-  const { t } = useTranslation(['crops', 'common']);
+  const { t } = useTranslation(['crops', 'common', 'hierarchy']);
   const kinds = collectKinds(crop);
   const year = new Date().getFullYear();
   const computedHarvest = kinds.some(({ kind }) => kind === 'harvest') ? [] : computedHarvestYearSegments(
@@ -125,17 +126,21 @@ export function CropTimingWindowsDetail({ crop, isVarietyView }: CropTimingWindo
         {t('crops:timingWindows.sectionTitle')}
       </Typography>
       <Box sx={detailGridSx}>
-        {kinds.map(({ kind, windows, inherited }) => (
+        {kinds.map(({ kind, windows }) => (
           <Box key={kind}>
             <Typography variant="body2" color="text.secondary">
               {t(`crops:timingWindows.categoryHeadings.${kind}`)}
             </Typography>
-            <Typography
-              variant="body1"
-              sx={isVarietyView && !inherited ? varietySpecificValueHighlightSx : undefined}
-            >
-              {formatTimingWindows(windows, t)}
-            </Typography>
+            {timingWindowEnvironmentGroups(windows).map((group) => (
+              <Typography
+                key={group.environment ?? 'general'}
+                variant="body1"
+                sx={isVarietyView && !group.windows.every((window) => window.inherited)
+                  ? varietySpecificValueHighlightSx : undefined}
+              >
+                {formatTimingWindowEnvironmentGroup(group.environment, group.windows, t)}
+              </Typography>
+            ))}
           </Box>
         ))}
       </Box>

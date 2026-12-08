@@ -29,7 +29,8 @@
     "clearSelection": "Clear selection",
     "tagsSelected_one": "{{count}} tag selected",
     "tagsSelected_other": "{{count}} tags selected",
-    "sowingMonth": "Can be sown in month"
+    "sowingMonth": "Can be sown in month",
+    "anyEnvironment": "Any environment"
   },
   "emptySearch": {
     "title": "No crops found",
@@ -929,6 +930,7 @@
         "weeks": "Calendar weeks: “{{weekExample}}”",
         "short": "Short form with thirds of a month: “03a-04c” (a = first, b = second, c = last third of the month)",
         "several": "Separate several time windows with “;”.",
+        "environment": "A window that applies in one cultivation environment only starts with it: “{{example}}”. Without one, it applies in general.",
         "durations": "“{{harvest}}” counts the days from harvest start to harvest end of one planting plan. The usual harvest months or calendar weeks go in “{{window}}”.",
         "noDates": "Day dates are not possible.",
         "preview": "The preview shows how each value was read."
@@ -2205,6 +2207,7 @@
     "wrapsYearEnd": "Across the turn of the year",
     "incomplete": "Please enter a start and an end.",
     "inheritedFromCrop": "Taken from the crop",
+    "environmentGeneral": "General",
     "yearBarLabel": "Time windows in {{year}}",
     "text": {
       "decadeMonth": {
@@ -2214,7 +2217,8 @@
       },
       "range": "{{start}} to {{end}}",
       "week": "week {{week}}",
-      "weekRange": "week {{start}} to {{end}}"
+      "weekRange": "week {{start}} to {{end}}",
+      "withEnvironment": "{{environment}}: {{window}}"
     },
     "importErrors": {
       "timing_window_not_recognized": "“{{value}}” is not a time window. Examples include “early March to late April”, “week 10 to 14” or “03a-04c”. Separate several windows with “;”, for example “March; October”.",
@@ -2222,7 +2226,8 @@
       "timing_window_ambiguous_slash": "“{{value}}” is ambiguous. Write “March to April” for one window, “March; April” for two.",
       "timing_window_day_dates": "Day dates are not supported. Please use thirds of a month (for example “mid March”) or calendar weeks (for example “week 11”).",
       "timing_window_mixed_units": "Please do not mix months and calendar weeks within one window.",
-      "timing_window_invalid_week": "Calendar weeks run from 1 to 52."
+      "timing_window_invalid_week": "Calendar weeks run from 1 to 52.",
+      "timing_window_unknown_environment": "There is no cultivation environment before the colon. Use Open field, Polytunnel or Greenhouse, for example “Polytunnel: March to April”; without one, the window applies in general."
     },
     "computedHarvest": "Harvest (calculated)"
   },

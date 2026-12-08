@@ -1,0 +1,25 @@
+id = "2345-graphic-hand-tool"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In der Grafik verschiebst du die Ansicht jetzt auch während einer Auswahl oder Bearbeitung: mit dem Hand-Werkzeug (H) oder mit Strg/⌘ + Pfeiltaste."
+
+[text.en]
+summary = "In Graphic you can now move the view while something is selected or being edited: with the hand tool (H) or with Ctrl/⌘ + arrow key."
+
+[text.fr]
+summary = "Dans le plan, vous déplacez désormais la vue même pendant une sélection ou une modification, avec l’outil main (H) ou Ctrl/⌘ + flèche."
+
+[text.es]
+summary = "En el plano ahora puedes mover la vista también mientras hay algo seleccionado o en edición: con la herramienta mano (H) o con Ctrl/⌘ + flecha."
+
+[text.it]
+summary = "Nella mappa ora puoi spostare la vista anche mentre qualcosa è selezionato o in modifica: con lo strumento mano (H) o con Ctrl/⌘ + freccia."
+
+[text.pt]
+summary = "No esquema, agora pode mover a vista também enquanto algo está selecionado ou em edição: com a ferramenta mão (H) ou com Ctrl/⌘ + seta."
+
+[text.nl]
+summary = "In de tekening verschuif je de weergave nu ook tijdens een selectie of bewerking: met het handgereedschap (H) of met Ctrl/⌘ + pijltoets."

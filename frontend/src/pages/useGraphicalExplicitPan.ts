@@ -8,13 +8,15 @@ export interface GraphicalExplicitPanHandlers {
   acceptsSpace: (target: Element | null) => boolean;
   /** Whether a pan may start on this canvas now. */
   canStart: (locationId: number) => boolean;
+  /** Whether the hand tool is on, so a primary drag pans without Space (#2345). */
+  handTool: () => boolean;
   onStart: (locationId: number, pointer: GraphicalPanPoint) => void;
   onMove: (locationId: number, pointer: GraphicalPanPoint) => void;
   onEnd: (locationId: number) => void;
 }
 
-type PanSource = 'middle' | 'space';
-const BUTTON_MASK: Record<PanSource, number> = { middle: 4, space: 1 };
+type PanSource = 'middle' | 'space' | 'hand';
+const BUTTON_MASK: Record<PanSource, number> = { middle: 4, space: 1, hand: 1 };
 /** Controls that use Space themselves keep it, even inside the workspace. */
 const SPACE_OWNERS = 'button, a[href], input, select, textarea, summary, [contenteditable=""], [contenteditable="true"], '
   + '[role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="slider"], '
@@ -32,8 +34,8 @@ interface Attached { stage: Konva.Stage; detach: () => void }
 interface ActivePan { locationId: number; pointerId: number; source: PanSource; container: HTMLElement; content: HTMLElement }
 
 /**
- * Mouse and trackpad pan for Graphic (#2115): middle-button drag, or Space + primary drag,
- * also over objects. The pan claims the press in the capture phase on the stage container,
+ * Mouse and trackpad pan for Graphic (#2115): middle-button drag, Space + primary drag, or a
+ * primary drag with the hand tool on (#2345), also over objects. The pan claims the press in the capture phase on the stage container,
  * so Konva never starts a click, selection, context action or object drag for it.
  * Touch is left to the stage's own one-finger pan and pinch.
  */
@@ -47,7 +49,8 @@ export function useGraphicalExplicitPan(handlers: GraphicalExplicitPanHandlers) 
   const showCursor = useCallback(() => {
     attached.current.forEach(({ stage }, locationId) => {
       const panning = active.current?.locationId === locationId;
-      stage.getContent().style.cursor = panning ? 'grabbing' : spaceHeld.current ? 'grab' : '';
+      const ready = spaceHeld.current || handlersRef.current.handTool();
+      stage.getContent().style.cursor = panning ? 'grabbing' : ready ? 'grab' : '';
     });
   }, []);
 
@@ -85,7 +88,7 @@ export function useGraphicalExplicitPan(handlers: GraphicalExplicitPanHandlers) 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === 'touch' || active.current) return;
       const source: PanSource | null = event.button === 1 ? 'middle'
-        : event.button === 0 && spaceHeld.current ? 'space' : null;
+        : event.button !== 0 ? null : spaceHeld.current ? 'space' : handlersRef.current.handTool() ? 'hand' : null;
       // Another held button means another gesture already owns the canvas.
       if (!source || event.buttons !== BUTTON_MASK[source] || !handlersRef.current.canStart(locationId)) return;
       claim(event);

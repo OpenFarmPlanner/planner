@@ -19,18 +19,19 @@ function pointer(type: string, init: PointerEventInit & { pointerType?: string }
   return event;
 }
 
-function setup(canStart = true) {
+function setup(canStart = true, handTool = false) {
   const handlers = {
     acceptsSpace: vi.fn(() => true),
     canStart: vi.fn(() => canStart),
+    handTool: vi.fn(() => handTool),
     onStart: vi.fn(),
     onMove: vi.fn(),
     onEnd: vi.fn(),
   };
   const hook = renderHook(() => useGraphicalExplicitPan(handlers));
-  const { stage, container } = fakeStage();
+  const { stage, container, content } = fakeStage();
   act(() => hook.result.current.sync({ 1: stage }));
-  return { handlers, hook, container };
+  return { handlers, hook, container, content };
 }
 
 describe('useGraphicalExplicitPan', () => {
@@ -68,6 +69,37 @@ describe('useGraphicalExplicitPan', () => {
     expect(handlers.onStart).toHaveBeenCalledTimes(1);
     act(() => { window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ' })); });
     expect(handlers.onEnd).toHaveBeenCalledWith(1);
+  });
+
+  it('pans with a primary drag while the hand tool is on, and shows a grab cursor (#2345)', () => {
+    const { handlers, hook, container, content } = setup(true, true);
+    expect(content.style.cursor).toBe('grab');
+    act(() => { container.dispatchEvent(pointer('pointerdown', { button: 0, buttons: 1 })); });
+    expect(handlers.onStart).toHaveBeenCalledTimes(1);
+    expect(content.style.cursor).toBe('grabbing');
+    act(() => { container.dispatchEvent(pointer('pointerup', { button: 0 })); });
+    expect(handlers.onEnd).toHaveBeenCalledWith(1);
+    expect(hook.result.current.isPanning()).toBe(false);
+    expect(content.style.cursor).toBe('grab');
+  });
+
+  it('leaves touch, secondary and chorded presses to other gestures with the hand tool on', () => {
+    const { handlers, container } = setup(true, true);
+    act(() => { container.dispatchEvent(pointer('pointerdown', { button: 0, buttons: 1, pointerType: 'touch' })); });
+    act(() => { container.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 })); });
+    act(() => { container.dispatchEvent(pointer('pointerdown', { button: 0, buttons: 3 })); });
+    expect(handlers.onStart).not.toHaveBeenCalled();
+  });
+
+  it('ends a hand-tool pan on Escape without another key handler seeing it', () => {
+    const { handlers, container } = setup(true, true);
+    const later = vi.fn();
+    window.addEventListener('keydown', later);
+    act(() => { container.dispatchEvent(pointer('pointerdown', { button: 0, buttons: 1 })); });
+    act(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+    expect(handlers.onEnd).toHaveBeenCalledWith(1);
+    expect(later).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', later);
   });
 
   it('does not start while the canvas refuses a pan', () => {

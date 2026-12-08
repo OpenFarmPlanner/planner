@@ -424,6 +424,14 @@
       "tool": "Selecionar com uma caixa",
       "mixedParents": "Canteiros de parcelas diferentes não podem ser movidos juntos."
     },
+    "handTool": {
+      "select": "Selecionar",
+      "pan": "Mover a vista",
+      "shortcut": "H ou manter Espaço premido + arrastar",
+      "group": "Ferramenta de ponteiro",
+      "on": "Ferramenta mão: mover a vista",
+      "off": "Voltar a selecionar"
+    },
     "duplicateSelection": {
       "parcelsOneByOne": "As parcelas só podem ser duplicadas uma de cada vez.",
       "mixedParents": "Canteiros de parcelas diferentes não podem ser duplicados juntos.",

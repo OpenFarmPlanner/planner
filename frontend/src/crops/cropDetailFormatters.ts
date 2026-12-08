@@ -4,7 +4,7 @@
  */
 
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
-import type { PlantHealthSelection } from '../api/types';
+import type { CultivationEnvironment, PlantHealthSelection } from '../api/types';
 
 export const CROP_FILTERS_STORAGE_KEY = 'cropsDetailFiltersV1';
 /** Pre-"Crop" spelling, still present in a tab opened before the rename. */
@@ -30,6 +30,8 @@ export interface PersistedCropFilters {
   yieldMax: string;
   /** "Aussaat möglich im Monat": '1'-'12', or '' for any month. */
   sowingMonth: string;
+  /** Narrows `sowingMonth` to one growing environment; '' for any environment. */
+  sowingEnvironment: CultivationEnvironment | '';
 }
 
 /**

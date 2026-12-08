@@ -23,7 +23,7 @@ from django.db.models import (
 )
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce
-from django.http import Http404
+from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -45,8 +45,10 @@ from farm.models import (
     Crop,
     CropLoss,
     EntityRevision,
+    Field,
     HarvestAllocation,
     PlantingPlan,
+    Project,
     Season,
     Task,
 )
@@ -330,6 +332,28 @@ def _succession_limit_payload(
         'min_days_after_harvest_start': min_days,
         'earliest_date': (predecessor_harvest_start + timedelta(days=min_days)).isoformat(),
     }
+
+
+def _timing_window_check_area(
+    query_params: QueryDict, project: Project,
+) -> tuple[dict[str, Bed | Field], str | None]:
+    """The bed or parcel of an unsaved plan, whose parcel's growing environment selects its windows.
+
+    An id outside the project is ignored, so the general windows apply.
+    """
+    bed_id, error = _parse_optional_int(query_params.get('bed_id'), 'bed_id')
+    if error:
+        return {}, error
+    parcel_id, error = _parse_optional_int(query_params.get('parcel_id'), 'parcel_id')
+    if error:
+        return {}, error
+    if bed_id is not None:
+        bed = Bed.objects.select_related('field').filter(pk=bed_id, project=project).first()
+        return ({'bed': bed} if bed else {}), None
+    if parcel_id is not None:
+        parcel = Field.objects.filter(pk=parcel_id, project=project).first()
+        return ({'parcel': parcel} if parcel else {}), None
+    return {}, None
 
 
 def _parse_optional_int(value: str | None, name: str) -> tuple[int | None, str | None]:
@@ -1476,6 +1500,8 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         (farm/services/timing_window_check.py). Hints only, never blocking.
         """
         crop_id, error_detail = _parse_optional_int(request.query_params.get('crop_id'), 'crop_id')
+        area, area_error = _timing_window_check_area(request.query_params, request.active_project)
+        error_detail = error_detail or area_error
         try:
             planting_date = parse_date(request.query_params.get('planting_date') or '')
         except ValueError:  # well-formed but not a calendar date, e.g. 2026-02-30
@@ -1508,7 +1534,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         candidate = PlantingPlan(
             project=request.active_project, crop=crop,
             planting_date=planting_date, cultivation_type=cultivation_type,
-            **nursery_dates,
+            **area, **nursery_dates,
         )
         findings = checker.check_plan(candidate)
         return Response({

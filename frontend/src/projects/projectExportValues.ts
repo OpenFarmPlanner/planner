@@ -52,6 +52,7 @@ const VALUE_KEYS: Readonly<Record<string, ValueKeys>> = {
   'task.origin': keys('dashboard:board.origin', ['manual', 'automatic', 'template']),
   'timing_window.kind': keys('crops:timingWindows.categoryHeadings', ['pre_cultivation', 'direct_sowing', 'planting', 'harvest']),
   'timing_window.unit': { decade: 'crops:timingWindows.decade', iso_week: 'crops:timingWindows.week' },
+  'timing_window.environment': keys('hierarchy:siteConditions.values.cultivation_environment', ['open_field', 'polytunnel', 'greenhouse']),
   'geometry_version.state': keys('projectInvitations:tabular.values.geometry_state', ['active', 'retired']),
   'geometry_version.measurement_basis': keys('projectInvitations:tabular.values.measurement_basis', ['dimensions', 'declared_area', 'unknown']),
   'geometry_version.origin': keys('projectInvitations:tabular.values.geometry_origin', [

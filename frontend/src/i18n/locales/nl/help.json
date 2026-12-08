@@ -155,7 +155,8 @@
             "Het {{moreIcon}} opent verdere acties, zoals versies, exporteren of het geselecteerde gewas verwijderen.",
             "Gebruik ‘Importeren/exporteren’ om gewassen als spreadsheet uit te wisselen. In het importvenster kun je een sjabloon downloaden.",
             "Deel je eigen gewassen via ‘Delen met de bibliotheek’ bij het gewas, of met het pictogram naast het gewas in de gewassenlijst. In de gewassenbibliotheek vind je gewassen van anderen die je in je project kunt importeren.",
-            "De oogstduur telt de dagen van begin tot einde van de oogst van één teelt. De seizoensperioden geven de gebruikelijke maanden of weken van het jaar aan."
+            "De oogstduur telt de dagen van begin tot einde van de oogst van één teelt. De seizoensperioden geven de gebruikelijke maanden of weken van het jaar aan.",
+            "Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die teeltomgeving gebruiken dan deze perioden, anders de algemene."
           ]
         },
         {
@@ -276,7 +277,8 @@
             "Versleep een opgeslagen plant om de positie te corrigeren; tik op een aanraakscherm eerst op de plant. Ligt hij daarna in een ander teeltoppervlak, dan wordt de teelt opgesplitst of komt de plant bij een passende teelt, en wordt de toegewezen oogst naar aantal planten verdeeld.",
             "‘Planten toevoegen’ werkt in het geselecteerde oppervlak: ‘Los’ zet één plant per klik, ‘Rij’ en ‘Vlak’ hebben twee punten nodig (slepen, of twee keer klikken of tikken) en ‘Hele oppervlak vullen’ beplant het hele oppervlak. Groenten die als vlak in een bed worden getekend, worden één plantpatroon.",
             "Ga naar Oppervlakten bewerken om percelen en bedden toe te voegen, te verplaatsen of van maat te veranderen. Delete controleert of de selectie kan worden verwijderd.",
-            "Sleep met de middelste muisknop of met ingedrukte spatiebalk om de weergave te verschuiven, ook boven objecten. Sleep op een aanraakscherm met één vinger.",
+            "Sleep met de middelste muisknop, met ingedrukte spatiebalk of met het handgereedschap (H) uit het tekengereedschap om de weergave te verschuiven, ook boven objecten en terwijl je iets bewerkt. Sleep op een aanraakscherm met één vinger.",
+            "Met de focus in de grafische weergave verplaatsen de pijltjestoetsen een verplaatsbare selectie, zoals een plant of een plantpatroon dat je bewerkt, anders de weergave. Is verplaatsen op dat moment geblokkeerd, dan blijft ook de weergave staan. Ctrl + pijltjestoets (⌘ + pijltjestoets op een Mac) verschuift altijd de weergave.",
             "Zoom met het muiswiel of een knijpbeweging.",
             "Voeg objecten toe of verwijder ze met Shift-klik of Ctrl/⌘-klik. Houd op een aanraakscherm een object ingedrukt, kies ‘Meerdere selecteren’ en tik op andere objecten.",
             "Sleep vanuit een lege ruimte een selectierechthoek. Gebruik op een aanraakscherm ‘Selecteren met een kader’ in het tekengereedschap. Versleep een geselecteerd object om de groep te verplaatsen."

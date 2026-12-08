@@ -8,6 +8,8 @@ import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import HighlightAltIcon from '@mui/icons-material/HighlightAlt';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import PanToolAltOutlinedIcon from '@mui/icons-material/PanToolAltOutlined';
+import PanToolOutlinedIcon from '@mui/icons-material/PanToolOutlined';
 import ParkOutlinedIcon from '@mui/icons-material/ParkOutlined';
 import RemoveIcon from '@mui/icons-material/Remove';
 import RotateLeftIcon from '@mui/icons-material/RotateLeft';
@@ -37,6 +39,8 @@ interface CanvasToolsProps {
   individualPlants?: { active: boolean; toggle: () => void; add?: () => void };
   /** The touch selection-box tool (#1779); mice drag a box directly (#2115). Disabled while a placement owns the canvas. */
   selectionBox?: { active: boolean; toggle: () => void; disabled?: boolean };
+  /** The hand tool (#2345), offered where a mouse or pen can drag: on, a primary drag pans the view. */
+  handTool?: { active: boolean; toggle: () => void };
   history?: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   /** The workspace toolbar's icon group (#1993): wide layouts show Undo, Redo and the selection box there. */
   wideHistoryTarget?: HTMLElement | null;
@@ -54,15 +58,18 @@ interface Tool {
   shortcutHint?: string;
 }
 
-/** Tools that only move the camera: pressing them keeps the selection (#2300). */
-const CAMERA_TOOLS = new Set(['zoomIn', 'zoomOut', 'fitToView']);
+/** A long tooltip without room beside a narrow canvas moves below or above its button instead of off screen. */
+const TOOLTIP_MODIFIERS = [{ name: 'flip', options: { fallbackPlacements: ['bottom', 'top'] } }];
+
+/** Tools that only move the camera or switch the pointer tool: pressing them keeps the selection (#2300). */
+const CAMERA_TOOLS = new Set(['zoomIn', 'zoomOut', 'fitToView', 'selectTool', 'handTool']);
 
 function CanvasToolButton({ label, icon, active, disabled, shortcuts, shortcutHint, ref, onClick, toolId, camera, ...buttonProps }: Pick<Tool, 'label' | 'icon' | 'active' | 'disabled' | 'shortcuts' | 'shortcutHint'>
-  & Pick<IconButtonProps, 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'onClick'>
+  & Pick<IconButtonProps, 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'aria-description' | 'onClick'>
   & { ref?: Ref<HTMLButtonElement>; toolId?: string; camera?: boolean }) {
   return (
     <AppTooltip title={shortcutHint ? `${label} (${shortcutHint})` : label} placement="left" disableInteractive
-      slotProps={{ popper: { container: getGraphicalPortalContainer } }}>
+      slotProps={{ popper: { container: getGraphicalPortalContainer, modifiers: TOOLTIP_MODIFIERS } }}>
       <IconButton ref={ref} data-canvas-tool={toolId} aria-label={label} aria-pressed={active} aria-disabled={disabled || undefined}
         data-graphical-camera={camera || (toolId && CAMERA_TOOLS.has(toolId)) ? '' : undefined}
         aria-keyshortcuts={shortcuts}
@@ -76,7 +83,7 @@ function CanvasToolButton({ label, icon, active, disabled, shortcuts, shortcutHi
 
 export function GraphicalCanvasTools({
   width, height, fullscreen, onZoom, atZoomLimit, onFit, onFullscreen, onRotate, onTriggerChange,
-  warnings, layers, bottomInset = 12, individualPlants, selectionBox, history, wideHistoryTarget,
+  warnings, layers, bottomInset = 12, individualPlants, selectionBox, handTool, history, wideHistoryTarget,
 }: CanvasToolsProps) {
   const { t } = useTranslation(['fields', 'common']);
   const theme = useTheme();
@@ -143,6 +150,22 @@ export function GraphicalCanvasTools({
       icon: fullscreen ? <FullscreenExitIcon fontSize="small" /> : <FullscreenIcon fontSize="small" />, action: onFullscreen,
       shortcuts: 'F', shortcutHint: 'F' },
   ];
+  // Selecting and panning are one exclusive choice: the active tool is pressed (#2345).
+  const pointerTools: Tool[] = handTool ? [
+    { id: 'selectTool', label: t('graphical.handTool.select'), icon: <PanToolAltOutlinedIcon fontSize="small" />,
+      active: !handTool.active, action: () => { if (handTool.active) handTool.toggle(); } },
+    { id: 'handTool', label: t('graphical.handTool.pan'), icon: <PanToolOutlinedIcon fontSize="small" />,
+      active: handTool.active, action: () => { if (!handTool.active) handTool.toggle(); },
+      shortcuts: 'H', shortcutHint: t('graphical.handTool.shortcut') },
+  ] : [];
+  const handOnCollapsedTrigger = compact && !expanded && Boolean(handTool?.active);
+  const pointerToolRow = (divider: 'top' | 'bottom' | 'left') => pointerTools.length > 0 && (
+    <Box role="group" aria-label={t('graphical.handTool.group')} sx={{ display: 'flex', justifyContent: 'center',
+      ...(divider === 'left' ? { borderLeft: '1px solid' } : divider === 'top' ? { borderTop: '1px solid' } : { borderBottom: '1px solid' }),
+      borderColor: 'divider' }}>
+      {pointerTools.map(toolButton)}
+    </Box>
+  );
   const additional: Tool[] = [];
   const selectionTool: Tool | null = selectionBox ? {
     id: 'selectionBox', label: t('graphical.selectionBox.tool'), icon: <HighlightAltIcon fontSize="small" />,
@@ -226,7 +249,10 @@ export function GraphicalCanvasTools({
                 triggerRef.current = button;
                 onTriggerChange(button);
               }} label={promoted?.label ?? title}
-                icon={promoted?.icon ?? <MoreVertIcon fontSize="small" />} active={promoted?.active}
+                // A collapsed compact strip still shows that the hand tool is on.
+                icon={promoted?.icon ?? (handOnCollapsedTrigger
+                  ? <PanToolOutlinedIcon fontSize="small" /> : <MoreVertIcon fontSize="small" />)} active={promoted?.active}
+                aria-description={handOnCollapsedTrigger ? `${t('graphical.handTool.pan')} · ${t('graphical.toolActive')}` : undefined}
                 // On compact canvases the trigger only discloses the navigation tools.
                 camera={compact}
                 aria-haspopup={hasMenu ? 'menu' : undefined}
@@ -246,6 +272,7 @@ export function GraphicalCanvasTools({
                     : { gridTemplateColumns: 'repeat(3, 44px)' }) }}>
                     {[...core, ...rotation, ...additional].map(toolButton)}
                   </Box>
+                  {pointerToolRow(useHorizontalDisclosure ? 'left' : 'top')}
                   {history && !historyInWorkspace && <Box sx={{ display: 'flex', alignSelf: 'stretch', justifyContent: 'flex-end',
                     ...(useHorizontalDisclosure ? { borderLeft: '1px solid' } : { borderTop: '1px solid' }),
                     borderColor: 'divider' }}>
@@ -256,6 +283,7 @@ export function GraphicalCanvasTools({
             </Box>
           ) : (
             <Box key="wide" ref={setNavigation}>
+              {pointerToolRow('bottom')}
               <Stack direction="row" sx={{ justifyContent: 'center' }}>{rotation.map(toolButton)}</Stack>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 44px)', justifyContent: 'center' }}>
                 <CanvasToolButton ref={zoomButtonRef} toolId={core[0].id} label={core[0].label} icon={core[0].icon}

@@ -61,6 +61,46 @@ describe('GraphicalCanvasTools', () => {
     }
   });
 
+  it('offers selecting and panning as one exclusive choice in the wide and compact strips (#2345)', () => {
+    const toggle = vi.fn();
+    const props = { height: 900, fullscreen: false, onZoom: vi.fn(), onFit: vi.fn(), onFullscreen: vi.fn(),
+      onRotate: vi.fn(), onTriggerChange: vi.fn(), warnings: null };
+    const select = () => screen.getByRole('button', { name: 'Auswählen', exact: true });
+    const pan = () => screen.getByRole('button', { name: 'Ansicht verschieben', exact: true });
+    const { rerender } = render(<GraphicalCanvasTools width={1500} {...props} />);
+    expect(screen.queryByRole('group', { name: 'Zeigerwerkzeug' })).not.toBeInTheDocument();
+
+    rerender(<GraphicalCanvasTools width={1500} {...props} handTool={{ active: false, toggle }} />);
+    expect(within(screen.getByRole('group', { name: 'Zeigerwerkzeug' })).getAllByRole('button')).toEqual([select(), pan()]);
+    expect(select()).toHaveAttribute('aria-pressed', 'true');
+    expect(pan()).toHaveAttribute('aria-pressed', 'false');
+    expect(pan()).toHaveAttribute('aria-keyshortcuts', 'H');
+    expect(pan()).toHaveAttribute('data-graphical-camera');
+    fireEvent.click(select());
+    expect(toggle).not.toHaveBeenCalled();
+    fireEvent.click(pan());
+    expect(toggle).toHaveBeenCalledOnce();
+
+    rerender(<GraphicalCanvasTools width={1500} {...props} handTool={{ active: true, toggle }} />);
+    expect(pan()).toHaveAttribute('aria-pressed', 'true');
+    expect(select()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(pan());
+    expect(toggle).toHaveBeenCalledOnce();
+    fireEvent.click(select());
+    expect(toggle).toHaveBeenCalledTimes(2);
+
+    // A collapsed compact strip shows the hand on its trigger; the pair sits in the disclosed tools.
+    rerender(<GraphicalCanvasTools width={320} {...props} handTool={{ active: true, toggle }} />);
+    const trigger = screen.getByRole('button', { name: labels.more, expanded: false });
+    expect(trigger.querySelector('[data-testid="PanToolOutlinedIcon"]')).not.toBeNull();
+    expect(trigger).toHaveAttribute('aria-description', 'Ansicht verschieben · Aktiv');
+    expect(screen.queryByRole('button', { name: 'Ansicht verschieben', exact: true })).not.toBeInTheDocument();
+    fireEvent.click(trigger);
+    expect(pan()).toHaveAttribute('aria-pressed', 'true');
+    expect(trigger.querySelector('[data-testid="MoreVertIcon"]')).not.toBeNull();
+    expect(trigger).not.toHaveAttribute('aria-description');
+  });
+
   it('discloses compact camera tools without pan and returns focus on Escape', () => {
     const onZoom = vi.fn();
     const onFit = vi.fn();

@@ -405,6 +405,14 @@
       "tool": "Select with a box",
       "mixedParents": "Beds of different plots can't be moved together."
     },
+    "handTool": {
+      "select": "Select",
+      "pan": "Move the view",
+      "shortcut": "H or hold Space + drag",
+      "group": "Pointer tool",
+      "on": "Hand tool: move the view",
+      "off": "Back to selecting"
+    },
     "duplicateSelection": {
       "parcelsOneByOne": "Plots can only be duplicated one at a time.",
       "mixedParents": "Beds of different plots can't be duplicated together.",

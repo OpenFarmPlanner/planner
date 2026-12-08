@@ -737,6 +737,9 @@ export const plantingPlanAPI = {
     cultivation_type?: string;
     planned_propagation_start_date?: string;
     planned_sowing_date?: string;
+    /** The planned bed or parcel: its parcel's growing environment selects the windows. */
+    bed_id?: number;
+    parcel_id?: number;
   }) =>
     http.get<{ timing_window_findings: TimingWindowFinding[] } & Pick<PlantingPlan, 'germination_findings' | 'expected_emergence'>>('/planting-plans/timing-window-check/', { params }),
 };

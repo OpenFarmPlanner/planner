@@ -155,7 +155,8 @@
             "El icono {{moreIcon}} abre más acciones, como las versiones, la exportación o la eliminación del cultivo seleccionado.",
             "Con «Importación/Exportación» intercambias cultivos como hoja de cálculo. Puedes descargar una plantilla en el diálogo de importación.",
             "Comparte tus propios cultivos con «Compartir en la biblioteca» en el cultivo, o con el icono junto al cultivo en la lista de cultivos. En la biblioteca de cultivos encuentras los cultivos de otras personas y los importas a tu proyecto.",
-            "La duración de la cosecha cuenta los días entre el inicio y el fin de cosecha de una serie. Los periodos estacionales indican los meses o semanas habituales del año."
+            "La duración de la cosecha cuenta los días entre el inicio y el fin de cosecha de una serie. Los periodos estacionales indican los meses o semanas habituales del año.",
+            "Puedes limitar un periodo a un entorno de cultivo: campo abierto, túnel o invernadero. Las series en parcelas con ese entorno usan entonces esos periodos; si no, los generales."
           ]
         },
         {
@@ -276,7 +277,8 @@
             "Arrastra una planta guardada para corregir su posición; en una pantalla táctil, tócala primero. Si queda en otra superficie de cultivo, la serie se divide o la planta se une a una serie correspondiente, y la cosecha asignada se reparte según el número de plantas.",
             "«Añadir plantas» trabaja en la superficie seleccionada: «Una a una» coloca una planta por clic, «Fila» y «Zona» necesitan dos puntos (arrastra, o haz clic o toca dos veces) y «Llenar toda la superficie» planta toda la superficie. Las hortalizas dibujadas como zona en un bancal se convierten en una sola disposición de la plantación.",
             "Cambia a Editar superficies para añadir, mover o redimensionar parcelas y bancales. Supr comprueba si se puede eliminar la selección.",
-            "Arrastra con el botón central del ratón o manteniendo pulsado Espacio para desplazar la vista, también sobre objetos. En una pantalla táctil, arrastra con un dedo.",
+            "Arrastra con el botón central del ratón, manteniendo pulsado Espacio o con la herramienta mano (H) de las herramientas del plano para desplazar la vista, también sobre objetos y mientras editas algo. En una pantalla táctil, arrastra con un dedo.",
+            "Con el foco en el gráfico, las teclas de flecha mueven una selección desplazable, como una planta o una disposición de la plantación en edición; si no, la vista. Si el desplazamiento está bloqueado en ese momento, la vista tampoco se mueve. Ctrl + flecha (⌘ + flecha en Mac) siempre mueve la vista.",
             "Amplía con la rueda del ratón o pellizcando.",
             "Usa Mayús-clic o Ctrl/⌘-clic para añadir o quitar objetos. En una pantalla táctil, mantén pulsado un objeto, elige «Seleccionar varios» y toca otros objetos.",
             "Dibuja un rectángulo de selección desde un espacio vacío. En una pantalla táctil, usa «Seleccionar con un recuadro» en las herramientas del plano. Arrastra un objeto seleccionado para mover el grupo."
