@@ -46,6 +46,18 @@ test.describe('user manual', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Jungpflanzenbedarf' })).toBeInViewport();
   });
 
+  test('keeps the chapter on a malformed link fragment', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.goto('/handbuch/anbauflaechen#%E0%A4%A');
+
+    await expect(page.getByRole('heading', { level: 2, name: 'Parzellen und Beete anlegen' })).toBeVisible();
+    await chapterNav(page).getByRole('link', { name: 'Kulturen und Kulturbibliothek' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Kulturen und Kulturbibliothek' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('searches all chapters and opens a result at its section', async ({ page }) => {
     await page.goto('/handbuch');
 
