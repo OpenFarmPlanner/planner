@@ -1809,6 +1809,9 @@ test('duplicates a bed and a parcel from Graphic and places the copies beside th
   expect(overlaps(await screenRect(page, `bed-rect-${copy.id}`, true), await screenRect(page, `bed-rect-${bed.id}`, true))).toBe(false);
 
   await page.keyboard.press('Escape');
+  // Closing the details returns focus to the copy after a tick; let it land before focusing the parcel.
+  await expect(page.getByTestId('graphical-area-dimensions')).toHaveCount(0);
+  await expect(page.locator(`[data-graphical-object-target="bed:${copy.id}"]`)).toBeFocused();
   await page.locator(`[data-graphical-object-target="field:${field.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: PARCEL }).getByRole('menuitem', { name: 'Parzelle duplizieren' }).click();
   const dialog = page.getByRole('dialog', { name: 'Parzelle duplizieren' });
