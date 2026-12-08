@@ -149,8 +149,9 @@ backend: the same forms in `timing_windows.py`):
 | weeks | KW 10 bis 14 | week 10 to 14 | semaines 10 à 14 | semanas 10 a 14 | settimana 10 a 14 | semana 10 a 14 | week 10 tot 14 |
 
 A window limited to an environment starts with its label and a colon
-(`crops:timingWindows.text.withEnvironment`; French puts a space before the
-colon): "Folientunnel: März bis April", "Tunnel : mars à avril",
+(`crops:timingWindows.text.withEnvironment`; French puts a narrow no-break space,
+U+202F, before the colon; the importer accepts any space or none): "Folientunnel:
+März bis April", "Tunnel : mars à avril",
 "Kas: week 10 tot 14". General windows have no prefix. Where the windows of one
 environment are shown together (the detail view, the planting hints) the
 label stands once: "Folientunnel: Februar bis März; KW 36 bis 38".

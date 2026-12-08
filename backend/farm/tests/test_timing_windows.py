@@ -349,6 +349,7 @@ class ParserTest(SimpleTestCase):
         for text, environment in (
             ('tunnel : 02a-03c', 'polytunnel'), ('GEWÄCHSHAUS: 02a-03c', 'greenhouse'),
             ('Gewaechshaus:02a-03c', 'greenhouse'), ('Plein champ : 02a-03c', 'open_field'),
+            ('Serre\u202f: 02a-03c', 'greenhouse'),
             ('open  field: 02a-03c', 'open_field'), ('Allgemein: 02a-03c', None), ('general: 02a-03c', None),
         ):
             with self.subTest(text=text):

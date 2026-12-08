@@ -185,6 +185,6 @@ describe('growing environments', () => {
     expect(formatTimingWindowEnvironmentGroup('polytunnel', windows, t)).toBe('Folientunnel: Februar bis März; KW 40 bis 42');
     expect(formatTimingWindowEnvironmentGroup(null, windows, t)).toBe('Februar bis März; KW 40 bis 42');
     expect(formatTimingWindowEnvironmentGroup('polytunnel', windows, i18n.getFixedT('fr')))
-      .toBe('Tunnel : février à mars; semaines 40 à 42');
+      .toBe('Tunnel\u202f: février à mars; semaines 40 à 42');
   });
 });

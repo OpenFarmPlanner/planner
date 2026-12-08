@@ -13,7 +13,7 @@ details = "Planting plans on parcels with that cultivation environment check the
 
 [text.fr]
 summary = "Les périodes saisonnières d’une culture peuvent être limitées au plein champ, au tunnel ou à la serre."
-details = "Les séries sur les parcelles de cet environnement de culture vérifient alors leurs dates par rapport à ces périodes, sinon par rapport aux périodes générales. Le filtre « Semis possible en » peut être limité à un environnement de culture."
+details = "Les séries sur les parcelles de cet environnement de culture vérifient alors leurs dates par rapport à ces périodes, sinon par rapport aux périodes générales. Le filtre « Semis possible en » peut être limité à un environnement de culture."
 
 [text.es]
 summary = "Los periodos estacionales de un cultivo se pueden limitar a campo abierto, túnel o invernadero."

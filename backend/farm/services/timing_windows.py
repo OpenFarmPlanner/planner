@@ -445,7 +445,8 @@ DEFAULT_TEXT_LANGUAGE = 'de'
 # "<environment>: <window>" in the canonical text of a window limited to one
 # growing environment; a general window has no prefix.
 # French sets a space before the colon, as the frontend's `text.withEnvironment` does.
-ENVIRONMENT_PREFIX_SEPARATORS: dict[str, str] = {'fr': ' : '}
+# French puts a narrow no-break space before the colon (docs/i18n-glossary.md).
+ENVIRONMENT_PREFIX_SEPARATORS: dict[str, str] = {'fr': '\u202f: '}
 DEFAULT_ENVIRONMENT_PREFIX_SEPARATOR = ': '
 
 # Kept identical to the frontend's parcel labels
