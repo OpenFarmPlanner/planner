@@ -230,7 +230,7 @@ test('moves focus one action at a time in the crop menu and the planting-plan ta
 
   await page.mouse.click(point.x, point.y, { button: 'right' });
   await expect(menu).toBeVisible();
-  const edit = menu.getByRole('menuitem', { name: 'Pflanzmuster bearbeiten' });
+  const edit = menu.getByRole('menuitem', { name: 'Zur Kultur zoomen' });
   await page.keyboard.press('Home');
   for (let index = 0; index < await enabled.count() && !await edit.evaluate(el => el === document.activeElement); index++) {
     await page.keyboard.press('ArrowDown');
@@ -243,7 +243,6 @@ test('moves focus one action at a time in the crop menu and the planting-plan ta
   });
   await page.keyboard.press('Enter');
   await expect(menu).toBeHidden();
-  await expect(page.getByTestId('graphical-crop-layout')).toBeVisible();
   expect(await clicks.jsonValue()).toEqual({ count: 1 });
 
   await page.goto('/app/planting-plans');
@@ -930,7 +929,7 @@ test('tells a genuine bed over-allocation from a permitted harvest overlap and a
   expect(split.id).toBeGreaterThan(0);
 });
 
-test('places the exact existing area and numeric row plans from details and bed preview', async ({ page, request }) => {
+test('places the exact existing area and numeric row plans from details and bed preview', async ({ page, request }, info) => {
   await page.setViewportSize({ width: 800, height: 375 });
   await loginWithDeterministicProject(page, request, 'graphic-place-existing-layout', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -1007,32 +1006,52 @@ test('places the exact existing area and numeric row plans from details and bed 
   expect(await getPlan(rowPlan.id)).toMatchObject({ id: rowPlan.id, layout: { kind: 'rows' }, plants_count: 300 });
   const plans = await apiRequest<{ results: Plan[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
   expect(plans.results.map(plan => plan.id).sort()).toEqual([areaPlan.id, rowPlan.id].sort());
-  // Both placed layouts reopen compact. Neither resizing the viewport nor opening
-  // the sheet commits its localized field draft.
-  for (const [plan, width] of [[areaPlan, 320], [rowPlan, 375]] as const) {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto(`/app/fields-beds?cropLayoutPlan=${plan.id}&locationId=${location.id}`);
-    const disclosure = editor.getByRole('button', { name: 'Platzierungsmöhre', exact: true });
-    await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
-    const before = await getPlan(plan.id);
-    const length = editor.getByRole('textbox', { name: 'Länge (m)' });
-    await expect(length).toBeHidden();
-    await expect(editor.getByRole('status')).toContainText('Pflanzen');
-    await expect.poll(async () => {
-      const canvas = (await page.locator('.konvajs-content').boundingBox())!;
-      return canvas.height > 400 && canvas.y + canvas.height <= (await editor.boundingBox())!.y + 1;
-    }).toBe(true);
-    await disclosure.press('Enter');
-    await editor.getByRole('button', { name: 'Position und Maße' }).click();
-    await length.fill('0,8');
-    await disclosure.press('Enter');
-    await page.setViewportSize({ width: 800, height: 375 });
-    await expect(length).toBeHidden();
-    await disclosure.press('Enter');
-    await expect(length).toHaveValue('0,8');
-    await editor.getByRole('button', { name: 'Abbrechen' }).click();
-    expect((await getPlan(plan.id)).layout).toEqual(before.layout);
-  }
+  // A layout outside the shown date opens its editor, compact below the canvas. Neither resizing the
+  // viewport nor opening the sheet commits its localized field draft.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`/app/fields-beds?cropLayoutPlan=${areaPlan.id}&locationId=${location.id}`);
+  const disclosure = editor.getByRole('button', { name: 'Platzierungsmöhre', exact: true });
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  const areaBefore = await getPlan(areaPlan.id);
+  const areaLength = editor.getByRole('textbox', { name: 'Länge (m)' });
+  await expect(areaLength).toBeHidden();
+  await expect(editor.getByRole('status')).toContainText('Pflanzen');
+  await expect.poll(async () => {
+    const canvas = (await page.locator('.konvajs-content').boundingBox())!;
+    return canvas.height > 400 && canvas.y + canvas.height <= (await editor.boundingBox())!.y + 1;
+  }).toBe(true);
+  await disclosure.press('Enter');
+  await editor.getByRole('button', { name: 'Position und Maße' }).click();
+  await areaLength.fill('0,8');
+  await disclosure.press('Enter');
+  await page.setViewportSize({ width: 800, height: 375 });
+  await expect(areaLength).toBeHidden();
+  await disclosure.press('Enter');
+  await expect(areaLength).toHaveValue('0,8');
+  await editor.getByRole('button', { name: 'Abbrechen' }).click();
+  expect((await getPlan(areaPlan.id)).layout).toEqual(areaBefore.layout);
+
+  // A layout drawn at the shown date opens selected and is edited in the inspector's sheet (#2349).
+  // Resizing the viewport keeps a typed value unsaved; Escape drops it.
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto(`/app/fields-beds?cropLayoutPlan=${rowPlan.id}&locationId=${location.id}`);
+  const direct = page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
+  const rowBefore = await getPlan(rowPlan.id);
+  const rowLength = direct.getByRole('textbox', { name: 'Länge (m)' });
+  await expect(direct.getByTestId('crop-layout-values')).toContainText('Pflanzen');
+  await expect(rowLength).toBeHidden();
+  await expect.poll(async () => (await page.locator('.konvajs-content').boundingBox())!.height).toBeGreaterThan(300);
+  await page.screenshot({ path: info.outputPath('direct-phone.png'), animations: 'disabled' });
+  await direct.getByRole('button', { name: 'Position und Maße' }).click();
+  await rowLength.fill('0,8');
+  await page.setViewportSize({ width: 800, height: 375 });
+  await expect(rowLength).toHaveValue('0,8');
+  await page.screenshot({ path: info.outputPath('direct-phone-landscape.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(rowLength).toHaveValue('0,8');
+  await rowLength.press('Escape');
+  await expect(rowLength).not.toHaveValue('0,8');
+  expect((await getPlan(rowPlan.id)).layout).toEqual(rowBefore.layout);
 });
 
 test('draws a generated row layout at its spacing in both crop views', async ({ page, request }) => {
@@ -1339,30 +1358,26 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await expect(inspector).toBeHidden();
   await page.getByTestId('graphical-sidebar-toggle').click();
   await expect(inspector).toBeVisible();
-  await inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' }).click();
-  const toolbar = page.getByTestId('graphical-crop-layout');
-  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('1.500 Pflanzen');
+  // The inspector edits the selected layout directly (#2349); typed values only preview.
+  const toolbar = inspector.getByTestId('graphical-crop-layout-inspector');
+  const plantsValue = toolbar.getByTestId('crop-layout-values').getByText(/^Pflanzen für die Bedarfsberechnung:/);
+  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 1.500');
   await expectGraphicDisplayMode(page, 'Kulturen & Aufgaben');
   await expect.poll(() => cropLayoutNames(page, plan.id)).toEqual(['Punktmöhre']);
   await toolbar.getByRole('textbox', { name: 'Abstand in der Reihe (m)' }).fill('0,08');
-  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('750 Pflanzen');
+  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 1.500 → 750');
   await expect.poll(async () => {
     const [first, second] = (await points())?.points ?? [];
     return first && second ? Math.abs(second.x - first.x) : 0;
   }).toBeCloseTo(2 * firstGap, 4);
-  await toolbar.getByLabel('Reihenrichtung').selectOption('across_width');
-  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('720 Pflanzen');
-  await expect.poll(async () => {
-    const [first, second] = (await points())?.points ?? [];
-    return first && second ? Math.abs(second.y - first.y) : 0;
-  }).toBeCloseTo(2 * firstGap, 4);
   await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
   await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('10');
-  await expect(toolbar.getByTestId('crop-layout-rows')).toContainText('360 Pflanzen');
-  await toolbar.getByRole('textbox', { name: 'Randabstand (m, optional)' }).fill('0,5');
+  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 1.500 → 375');
+  const margin = toolbar.getByRole('textbox', { name: 'Randabstand (m, optional)' });
+  await margin.fill('0,5');
   await expect.poll(points).toBeNull();
-  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(toolbar).toBeHidden();
+  await margin.press('Escape');
+  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 1.500');
   expect(await readPlan()).toMatchObject({
     layout: initial.layout, plants_count: 1500, individual_positions: initial.individual_positions,
   });
@@ -1742,26 +1757,31 @@ test('reviews recorded work before correcting a layout from plan details', async
   const readPlan = () => apiRequest<{ plants_count: number; actual_sowing_date: string }>(page, 'GET', planPath);
   await page.clock.setFixedTime(new Date(year, 3, 10, 12));
   await page.goto(`/app/planting-plans/${plan.id}`);
+  // The link selects the layout in Graphic, whose inspector edits it directly (#2349).
   await page.getByRole('link', { name: 'Pflanzmuster bearbeiten' }).click();
-  const toolbar = page.getByTestId('graphical-crop-layout');
+  const editor = page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
   const dialog = page.getByRole('dialog', { name: 'Anbauplan nachträglich ändern?' });
-  const width = toolbar.getByRole('textbox', { name: 'Breite (m)' });
-  const save = toolbar.getByRole('button', { name: 'Speichern', exact: true });
+  const width = editor.getByRole('textbox', { name: 'Breite (m)' });
+  const dimensions = editor.getByRole('button', { name: 'Position und Maße' });
   const confirm = dialog.getByRole('button', { name: 'Änderung übernehmen' });
-  await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
+  await dimensions.click();
   await expect(width).toHaveValue('0,75');
   await width.fill('1');
-  await save.click();
+  await width.press('Enter');
   await expect(dialog.getByText(/Ist-Aussaattermin .*8\.3\./)).toBeVisible();
   await expect(dialog.getByText(/120 → 160/)).toBeVisible();
   await expect(dialog.getByText(/Saatgutbedarf und Ernteprognose/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('correction-desktop.png'), animations: 'disabled' });
+  // Declining keeps the saved layout.
   await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(width).toHaveValue('0,75');
   expect(await readPlan()).toMatchObject({ plants_count: 120, actual_sowing_date: day });
 
   await page.setViewportSize({ width: 375, height: 800 });
   await activateCanvasTool(page, 'Vollbild öffnen');
-  await save.click();
+  if (await dimensions.getAttribute('aria-expanded') !== 'true') await dimensions.click();
+  await width.fill('1');
+  await width.press('Enter');
   await expect(dialog).toBeVisible();
   expect(await dialog.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
   await apiRequest(page, 'POST', '/crop-losses/', {
@@ -1774,22 +1794,22 @@ test('reviews recorded work before correcting a layout from plan details', async
   expect(await readPlan()).toMatchObject({ plants_count: 120, actual_sowing_date: day });
   await confirm.click();
   await expect(dialog).toBeHidden();
-  await expect(toolbar).toBeHidden();
-  expect(await readPlan()).toMatchObject({ plants_count: 160, actual_sowing_date: day });
+  await expect.poll(readPlan).toMatchObject({ plants_count: 160, actual_sowing_date: day });
+  await expect(width).toHaveValue('1');
 
+  // A correction below the recorded loss is refused with the reason, and the saved layout stays.
   await page.goto(`/app/planting-plans/${plan.id}`);
   await page.getByRole('link', { name: 'Pflanzmuster bearbeiten' }).click();
-  await toolbar.getByRole('button', { name: 'Korrekturmöhre', exact: true }).click();
-  await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
+  await dimensions.click();
   await width.fill('0,5');
-  await toolbar.getByRole('button', { name: 'Korrekturmöhre', exact: true }).click();
-  await save.click();
-  await expect(toolbar.getByRole('alert')).toContainText(/125 Pflanzen erfasst, neu geplant 80 Pflanzen/);
+  await width.press('Enter');
+  await expect(editor.getByRole('alert')).toContainText(/125 Pflanzen erfasst, neu geplant 80 Pflanzen/);
   await expect(dialog).toHaveCount(0);
+  await expect(width).toHaveValue('1');
   expect(await readPlan()).toMatchObject({ plants_count: 160, actual_sowing_date: day });
 });
 
-test('edits and removes a placed crop layout from its contextual toolbar', async ({ page, request }) => {
+test('edits a placed crop layout in its selection and removes it (#2349)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layout-edit', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -1840,164 +1860,121 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
       if (point) await page.mouse.click(point.x, point.y, { button });
     }).toPass({ timeout: 10_000 });
   };
-  const toolbar = page.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
   const inspector = page.getByRole('region', { name: 'Reihenmöhre', exact: true });
-  const editLayout = inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' });
-  const openEdit = async () => {
-    await clickRegion();
-    await expect(inspector).toBeVisible();
-    await editLayout.click();
-  };
+  // The selection is the editor (#2349): its fields sit in the inspector and save on Enter, without Save.
+  const toolbar = inspector.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
+  const plantsValue = toolbar.getByTestId('crop-layout-values').getByText(/^Pflanzen für die Bedarfsberechnung:/);
+  const path = `/planting-plans/${plan.id}/layout-placement/`;
+  const commits: unknown[] = [];
+  page.on('request', sent => {
+    if (sent.method() === 'POST' && sent.url().endsWith(path) && sent.postDataJSON().confirmed_allocation) commits.push(sent.url());
+  });
+  const isCommit = (response: import('@playwright/test').Response) => response.url().endsWith(path)
+    && response.request().method() === 'POST' && response.request().postDataJSON().confirmed_allocation !== undefined;
   await clickRegion();
   await expect(inspector).toBeVisible();
-  await expect(inspector.getByText('300 Pflanzen')).toBeVisible();
-  await expect(toolbar).toHaveCount(0);
-  await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(0);
+  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 300');
+  await expect(inspector.getByRole('button', { name: /^(Pflanzmuster bearbeiten|Speichern|Abbrechen)$/ })).toHaveCount(0);
   const layoutSnapshot = () => apiRequest<{ layout: { x_m: string; y_m: string } }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
   );
   expect((await layoutSnapshot()).layout).toMatchObject({ x_m: '0.00', y_m: '0.00' });
+  // Plain arrows belong to the selected layout like any editable object; one filling its bed cannot move.
   await activateCanvasTool(page, 'Hineinzoomen');
-  const camera = () => page.evaluate(() => (window as unknown as { Konva: { stages: import('konva').default.Stage[] } })
-    .Konva.stages.find(stage => stage.container().isConnected)!.position());
-  const beforePan = await camera();
   await page.getByRole('region', { name: 'Standort: Reihenhof', exact: true }).press('ArrowLeft');
-  await expect.poll(camera).not.toEqual(beforePan);
+  await expect(toolbar).toBeVisible();
   expect((await layoutSnapshot()).layout).toMatchObject({ x_m: '0.00', y_m: '0.00' });
   await activateCanvasTool(page, 'Alles einpassen');
   await clickRegion();
-  await editLayout.click();
   await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
-  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
+  const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
+  await expect(length).toHaveValue('3');
   await expect(offsetFields(toolbar)).toHaveCount(0);
-  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   const betweenRows = toolbar.getByRole('textbox', { name: 'Reihenabstand (m)' });
   await expect(betweenRows).toHaveValue('0,25');
   await expect(toolbar.getByRole('textbox', { name: 'Abstand in der Reihe (m)' })).toHaveValue('0,04');
   await betweenRows.fill('0');
   await expect(betweenRows).toHaveAttribute('aria-invalid', 'true');
-  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveCount(0);
+  // Unsaved values block Edit areas until they are saved or dropped.
+  await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toBeDisabled();
   await betweenRows.fill('0,4');
   await betweenRows.press('Tab');
-  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('3 Reihen à 3 m · 225 Pflanzen');
-  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 3 m · 300 Pflanzen');
-  await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('1,5');
-  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('4 Reihen à 1,48 m · 148 Pflanzen');
-  await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
-  const saveButton = toolbar.getByRole('button', { name: 'Speichern' });
-  await expect(saveButton).toBeEnabled();
-  await saveButton.focus();
-  await page.keyboard.press('Alt+e');
-  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
-  await expect(saveButton).toBeEnabled();
-  // Observe the draft on canvas. The drag remains one undo step while the
-  // changed length still needs a checked allocation save.
-  const proxyGeometry = async () => {
-    const [proxy] = await shapes(page, 'crop-layout-drag-proxy');
-    return proxy && { x: proxy.x, y: proxy.y };
-  };
-  const draftBeforeDrag = await proxyGeometry();
-  const proxy = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
+  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 300 → 225');
+  await page.keyboard.press('Escape');
+  await expect(betweenRows).toHaveValue('0,25');
+  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 300');
+  await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toBeEnabled();
+  // A value outside the bed is shown with its problem and never saved.
+  await length.fill('3,5');
+  await expect(toolbar.getByText('Die Anordnung muss im Beet liegen.')).toBeVisible();
+  await length.press('Enter');
+  await length.fill('1,5');
+  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 300 → 148');
+  const lengthSaved = page.waitForResponse(isCommit);
+  await length.press('Enter');
+  expect((await lengthSaved).status()).toBe(200);
+  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 148');
+  expect(commits).toHaveLength(1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(toolbar).toBeVisible();
+  type SavedPlan = { plants_count: number; layout: { y_m: string; length_m: string } };
+  const readSaved = () => apiRequest<SavedPlan>(page, 'GET', `/planting-plans/${plan.id}/`);
+  expect([(await readSaved()).plants_count, Number((await readSaved()).layout.length_m)]).toEqual([148, 1.5]);
+
+  // Dragging the selected layout moves it with the selection and saves on release (#2295).
+  const storedOffset = async () => Number((await readSaved()).layout.y_m);
+  const start = await canvasInteractionPoint(page, `crop-layout-region-${plan.id}`);
   const [bedShape] = await shapes(page, `bed-rect-${bed.id}`);
   const canvas = (await page.locator('.konvajs-content').boundingBox())!;
-  await page.mouse.move(proxy.x, proxy.y);
-  await page.mouse.down();
-  await page.mouse.move(canvas.x + bedShape.x + bedShape.width / 2,
-    canvas.y + bedShape.y + bedShape.height / 2, { steps: 5 });
-  await page.mouse.up();
-  await expect.poll(proxyGeometry).not.toEqual(draftBeforeDrag);
-  const draftAfterDrag = await proxyGeometry();
-  await expect(toolbar).toBeVisible();
-  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect.poll(proxyGeometry).toEqual(draftBeforeDrag);
-  const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
-  await expect(length).toHaveValue('1,5');
-  await toolbar.getByRole('button', { name: 'Wiederholen' }).click();
-  await expect.poll(proxyGeometry).toEqual(draftAfterDrag);
-  await length.fill('3');
-  await expect(toolbar.getByText('Die Anordnung muss im Beet liegen.')).toBeVisible();
-  await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
-  await length.fill('1,5');
-  await expect(toolbar.getByTestId('crop-layout-values')).toContainText('Pflanzen für die Bedarfsberechnung: ');
-  await toolbar.getByRole('button', { name: 'Speichern' }).click();
-  await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(toolbar).toBeHidden();
-  const saved = await apiRequest<{ plants_count: number; layout: { y_m: string; length_m: string } }>(
-    page, 'GET', `/planting-plans/${plan.id}/`,
-  );
-  expect([saved.plants_count, Number(saved.layout.length_m)]).toEqual([148, 1.5]);
-  const savedOffset = Number(saved.layout.y_m);
-  expect(savedOffset).toBeGreaterThan(0.5);
-  expect(savedOffset).toBeLessThanOrEqual(1.5);
-  expect(Number(saved.layout.y_m).toFixed(2)).toBe(saved.layout.y_m);
-
-  await openEdit();
-  await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
-  await expect(toolbar.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,5');
-  const path = `/planting-plans/${plan.id}/layout-placement/`;
-  const isCommit = (response: import('@playwright/test').Response) => response.url().endsWith(path)
-    && response.request().method() === 'POST' && response.request().postDataJSON().confirmed_allocation !== undefined;
-  const storedOffset = async () => Number((await apiRequest<typeof saved>(page, 'GET', `/planting-plans/${plan.id}/`)).layout.y_m);
-  const beforeDrop = await proxyGeometry();
-  const start = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
+  const moved = page.waitForResponse(item => item.request().method() === 'POST' && layoutMovePath.test(item.url()));
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
-  await page.mouse.move(start.x + 25, start.y, { steps: 6 });
-  await expect.poll(proxyGeometry).not.toEqual(beforeDrop);
-  expect(await storedOffset()).toBe(savedOffset);
-  const drop = page.waitForResponse(isCommit);
+  await page.mouse.move(canvas.x + bedShape.x + bedShape.width / 2, canvas.y + bedShape.y + bedShape.height / 2, { steps: 6 });
+  expect(await storedOffset()).toBe(0);
   await page.mouse.up();
-  const dropped = await drop;
-  expect(dropped.ok()).toBe(true);
-  const moved = await dropped.json() as typeof saved;
-  expect(moved.plants_count).toBe(148);
-  expect(Number(moved.layout.length_m)).toBe(1.5);
-  const movedOffset = Number(moved.layout.y_m);
-  expect(movedOffset).not.toBe(savedOffset);
-  await expect(saveButton).toBeDisabled();
+  expect((await moved).status()).toBe(200);
+  await expect.poll(storedOffset).toBeGreaterThan(0.5);
+  const saved = await readSaved();
+  const movedOffset = Number(saved.layout.y_m);
+  expect(movedOffset).toBeLessThanOrEqual(1.5);
+  expect(movedOffset.toFixed(2)).toBe(saved.layout.y_m);
+  expect([saved.plants_count, Number(saved.layout.length_m)]).toEqual([148, 1.5]);
+  expect(commits).toHaveLength(1);
   // The saved move is undone from the workspace toolbar's history (#1993).
   const history = page.getByTestId('graphical-history-tools');
   await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
   await history.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect.poll(storedOffset).toBe(savedOffset);
+  await expect.poll(storedOffset).toBe(0);
   await history.getByRole('button', { name: 'Wiederholen' }).click();
   await expect.poll(storedOffset).toBe(movedOffset);
-  await history.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect.poll(storedOffset).toBe(savedOffset);
-  // Editing physical areas is unavailable while a crop draft is open.
-  await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toBeDisabled();
-  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(toolbar).toBeHidden();
+  // The buttons keep the selection like the shortcuts and return once Graphic has refreshed (#2349).
+  await expect(history.getByRole('button', { name: 'Rückgängig' })).toBeEnabled();
+  await expect(toolbar.getByRole('textbox', { name: 'Y (m)' })).toHaveValue(movedOffset.toLocaleString('de-DE'));
+  // Edit areas ends the layout's selection and its editor.
+  await clickRegion();
+  await expect(toolbar).toBeVisible();
+  const areasMode = page.getByRole('button', { name: 'Flächen bearbeiten', exact: true });
   await toggleGraphicEdit(page);
+  await expect(areasMode).toHaveAttribute('aria-pressed', 'true');
   await expect(toolbar).toHaveCount(0);
   await toggleGraphicEdit(page);
+  await expect(areasMode).toHaveAttribute('aria-pressed', 'false');
+
+  // Switching the row direction from the menu is one saved, undoable change.
   await clickRegion('right');
+  const directionSaved = page.waitForResponse(isCommit);
   await page.getByRole('menu', { name: 'Reihenmöhre' })
     .getByRole('menuitem', { name: 'Reihenrichtung wechseln' }).click();
-  const direction = toolbar.getByLabel('Reihenrichtung');
-  await expect(direction).toHaveValue('across_width');
-  await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('6 Reihen à 1,2 m · 180 Pflanzen');
-  await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(6);
-  await toolbar.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(direction).toHaveValue('along_length');
-  await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(4);
-  await direction.selectOption('across_width');
-  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await openEdit();
-  await expect(direction).toHaveValue('along_length');
-  await direction.selectOption('across_width');
-  const directionSaved = page.waitForResponse(response => response.request().method() === 'POST'
-    && new URL(response.url()).pathname === `/api/planting-plans/${plan.id}/layout-placement/`
-    && Boolean(response.request().postDataJSON().confirmed_allocation));
-  await toolbar.getByRole('button', { name: 'Speichern' }).click();
   expect((await directionSaved).status()).toBe(200);
-  await expect(toolbar).toBeHidden();
+  await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(6);
   const rotated = await apiRequest<{ plants_count: number; layout: { direction: string } }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
   );
   expect(rotated).toMatchObject({ plants_count: 180, layout: { direction: 'across_width' } });
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(4);
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(6);
   await page.keyboard.press('Escape');
 
   const removeName = 'Grafische Platzierung entfernen';
@@ -2073,7 +2050,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await toast.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect.poll(regions).toBe(1);
   await clickRegion();
-  await expect(editLayout).toBeVisible();
+  await expect(toolbar).toBeVisible();
 
   await page.goto(`/app/planting-plans/${plan.id}`);
   await page.getByRole('button', { name: removeName }).click();
@@ -2083,7 +2060,7 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(page.getByRole('button', { name: removeName })).toBeVisible();
 });
 
-test('shows the changed planting values while a layout is resized and saves them without a dialog (#2348)', async ({ page, request }, info) => {
+test('resizes a selected saved layout at its handles, saves on release and edits exact values in the inspector (#2348, #2349)', async ({ page, request }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layout-live-values', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -2107,21 +2084,33 @@ test('shows the changed planting values while a layout is resized and saves them
     layout: { kind: 'rows', x_m: 0.7, y_m: 1.5, width_m: 1, length_m: 2 },
   });
   expect(plan.plants_count).toBe(80);
-  const readPlan = () => apiRequest<{ plants_count: number; area_usage_sqm: number }>(page, 'GET', `/planting-plans/${plan.id}/`);
-  const writes: string[] = [];
+  const readPlan = () => apiRequest<{ plants_count: number; area_usage_sqm: number; layout: { length_m: number } }>(
+    page, 'GET', `/planting-plans/${plan.id}/`);
+  const saves: unknown[] = [];
+  const previews: unknown[] = [];
   page.on('request', sent => {
-    if (sent.method() !== 'GET' && sent.url().includes(`/planting-plans/${plan.id}/`)) writes.push(sent.url());
+    if (sent.method() !== 'POST' || !sent.url().includes(`/planting-plans/${plan.id}/layout-placement/`)) return;
+    const body = sent.postDataJSON() as { confirmed_allocation?: unknown };
+    (body.confirmed_allocation ? saves : previews).push(body);
   });
+  // A crop date within the culture, so the link selects the drawn layout instead of opening its editor.
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
   await page.goto(`/app/fields-beds?cropLayoutPlan=${plan.id}&locationId=${location.id}`);
-  const toolbar = page.getByTestId('graphical-crop-layout');
-  const values = toolbar.getByTestId('crop-layout-values');
+  // The selection itself is the editor: no edit command, no Save or Cancel, and nothing is written.
+  const inspector = page.getByTestId('graphical-object-preview');
+  const editor = inspector.getByTestId('graphical-crop-layout-inspector');
+  const values = editor.getByTestId('crop-layout-values');
   await expect(values).toContainText('Fläche: 2 m²');
   await expect(values).toContainText('Reihen: 4');
   await expect(values).toContainText('Reihenmeter insgesamt: 8 m');
   await expect(values).toContainText('Pflanzen für die Bedarfsberechnung: 80');
   await expect(values.locator('[data-changed]')).toHaveCount(0);
+  await expect(inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' })).toHaveCount(0);
+  await expect(inspector.getByRole('button', { name: /^(Speichern|Abbrechen)$/ })).toHaveCount(0);
+  await expect(inspector.getByRole('button', { name: 'Anbauplan öffnen' })).toBeVisible();
+  expect(previews).toEqual([]);
 
-  // The values follow the handle while it is held, before the release ends the gesture.
+  // The values follow the handle while it is held; the release saves one checked edit.
   await activateCanvasTool(page, 'Alles einpassen');
   await expect.poll(() => transformerAnchorPoint(page, 'bottom-right')).not.toBeNull();
   const corner = (await transformerAnchorPoint(page, 'bottom-right'))!;
@@ -2130,21 +2119,51 @@ test('shows the changed planting values while a layout is resized and saves them
   await page.mouse.move(corner.x + corner.meter / 2, corner.y + corner.meter / 2, { steps: 8 });
   await expect(values.getByText(/^Fläche: 2 → [\d,]+ m²$/)).toHaveAttribute('data-changed', 'true');
   await expect(values.getByText(/^Pflanzen für die Bedarfsberechnung: 80 → \d+$/)).toBeVisible();
-  await page.screenshot({ path: info.outputPath('live-values-dragging.png'), animations: 'disabled' });
-  await page.mouse.up();
+  await page.screenshot({ path: info.outputPath('direct-resize-dragging.png'), animations: 'disabled' });
+  expect(previews).toEqual([]);
   const proposed = Number((await values.getByText(/^Pflanzen für die Bedarfsberechnung:/).textContent())!.split('→')[1].trim());
   expect(proposed).toBeGreaterThan(80);
-  expect(writes).toEqual([]);
-  expect((await readPlan()).plants_count).toBe(80);
-
-  await toolbar.getByRole('button', { name: 'Speichern', exact: true }).click();
-  await expect(page.getByText('Anordnung von „Wertmöhre“ gespeichert.')).toBeVisible();
+  await page.mouse.up();
+  await expect.poll(async () => (await readPlan()).plants_count).toBe(proposed);
+  expect(saves).toHaveLength(1);
+  await expect(values.locator('[data-changed]')).toHaveCount(0);
+  await expect(values).toContainText(`Pflanzen für die Bedarfsberechnung: ${proposed}`);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(toolbar).toBeHidden();
-  expect((await readPlan()).plants_count).toBe(proposed);
+  await expect(inspector).toBeVisible();
+  await expect.poll(() => transformerAnchorPoint(page, 'bottom-right')).not.toBeNull();
+
+  // The checked history undoes the resize in one step and redoes it; the selection shows each version.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await readPlan()).plants_count).toBe(80);
+  await expect(values).toContainText('Pflanzen für die Bedarfsberechnung: 80');
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect.poll(async () => (await readPlan()).plants_count).toBe(proposed);
+  await expect(values).toContainText(`Pflanzen für die Bedarfsberechnung: ${proposed}`);
+
+  // A typed value previews, Escape restores it, and Enter saves it once.
+  await editor.getByRole('button', { name: 'Position und Maße' }).click();
+  const length = editor.getByRole('textbox', { name: 'Länge (m)' });
+  const savedLength = await length.inputValue();
+  await length.fill('3');
+  await expect(values.locator('[data-changed]').first()).toBeVisible();
+  await length.press('Escape');
+  await expect(length).toHaveValue(savedLength);
+  await expect(values.locator('[data-changed]')).toHaveCount(0);
+  await expect(inspector).toBeVisible();
+  const savesBefore = saves.length;
+  await length.fill('3');
+  await length.press('Enter');
+  await expect.poll(async () => Number((await readPlan()).layout.length_m)).toBe(3);
+  expect(saves).toHaveLength(savesBefore + 1);
+  await expect(length).toBeFocused();
+  await length.blur();
+  await page.waitForTimeout(300);
+  expect(saves).toHaveLength(savesBefore + 1);
+  await page.screenshot({ path: info.outputPath('direct-inspector.png'), animations: 'disabled' });
 });
 
-test('temporarily shows crops from Tasks for a layout opened from the bed menu', async ({ page, request }) => {
+test('edits a layout opened from the bed menu by keyboard and recovers from a failed save (#2349)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layout-keyboard', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -2176,28 +2195,21 @@ test('temporarily shows crops from Tasks for a layout opened from the bed menu',
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${plan.id}`)).length).toBe(1);
   await page.keyboard.press('Escape');
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
-  const date = page.getByTestId('graphical-crop-date');
-  const browsingDate = (await date.getAttribute('aria-label'))!;
   await selectGraphicDisplay(page, 'Aufgaben');
-  await expect(date).toBeHidden();
+  await page.keyboard.press('Escape');
 
+  // The bed menu selects the layout and focuses its fields; the direct edit keeps the view.
   await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
   await page.getByRole('menu', { name: 'Reihenbeet' })
     .getByRole('menuitem', { name: 'Anordnung von „Reihenmöhre“ bearbeiten' }).press('Enter');
-  const toolbar = page.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
-  const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
-  await expect(toolbar.getByRole('checkbox', { name: 'Reihen festlegen' })).toBeFocused();
-  await toolbar.getByRole('button', { name: 'Position und Maße' }).press('Enter');
+  const editor = page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
+  const length = editor.getByRole('textbox', { name: 'Länge (m)' });
+  await expect(editor.getByRole('checkbox', { name: 'Reihen festlegen' })).toBeFocused();
+  await editor.getByRole('button', { name: 'Position und Maße' }).press('Enter');
   await expect(length).toBeVisible();
-  await expectGraphicDisplayMode(page, 'Kulturen');
-  const dateDialog = page.getByRole('dialog', { name: 'Stichtag für Kulturen' });
-  await date.click();
-  await dateDialog.getByRole('button', { name: 'Stichtag', exact: true }).click();
-  await dateDialog.locator('input[type="date"]').fill(`${year}-12-31`);
-  await page.keyboard.press('Escape');
-  await expect(date).toHaveAccessibleName(new RegExp(`31\\.12\\.${year}`));
-  await expect.poll(async () => (await shapes(page, `crop-layout-row-${plan.id}`)).length).toBe(4);
+  await expectGraphicDisplayMode(page, 'Aufgaben');
 
+  // A failed save shows the shared localized error and restores the saved values on the canvas.
   const planPath = `**/api/planting-plans/${plan.id}/layout-placement/`;
   await page.route(planPath, route => route.request().method() === 'POST'
     ? route.fulfill({ status: 400, json: {} }) : route.fallback());
@@ -2205,22 +2217,17 @@ test('temporarily shows crops from Tasks for a layout opened from the bed menu',
     && response.request().method() === 'POST');
   await length.fill('2');
   await length.press('Enter');
-  const save = toolbar.getByRole('button', { name: 'Speichern', exact: true });
-  await save.click();
   expect((await failedSave).status()).toBe(400);
-  // An unrecognized response uses the shared localized error and keeps the draft open.
-  await expect(toolbar.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
-  await expectGraphicDisplayMode(page, 'Kulturen');
-  await expect(length).toHaveValue('2');
+  await expect(editor.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
+  await expect(length).toHaveValue('3');
   await page.unroute(planPath);
-  await save.click();
-  await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
+  await length.fill('2');
+  await length.press('Enter');
+  await expect.poll(async () => Number((await apiRequest<{ layout: { length_m: string } }>(
+    page, 'GET', `/planting-plans/${plan.id}/`)).layout.length_m)).toBe(2);
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await expect(length).toHaveValue('2');
   await expectGraphicDisplayMode(page, 'Aufgaben');
-  await expect(date).toBeHidden();
-  await selectGraphicDisplay(page, 'Kulturen');
-  await expect(date).toHaveAccessibleName(browsingDate);
-  const saved = await apiRequest<{ layout: { length_m: string } }>(page, 'GET', `/planting-plans/${plan.id}/`);
-  expect(Number(saved.layout.length_m)).toBe(2);
 });
 
 test('hands a crop chosen in Add plants to the individual plant editor', async ({ page, request }) => {
@@ -2537,7 +2544,8 @@ test('keeps the selected layout through zoom and fit until it is deselected on p
   const point = await canvasInteractionPoint(page, region(layout));
   await page.mouse.click(point.x, point.y);
   await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
-  const details = page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true });
+  // The selection is the layout's editor (#2349).
+  const details = page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
   await expect(details).toBeVisible();
   const keepsSelection = async () => {
     await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
@@ -2621,7 +2629,7 @@ test('keeps the selected layout through zoom and fit until it is deselected on p
   expect(writes).toEqual([]);
 });
 
-test('pans the view while a layout is edited, without touching the draft or its history (#2345)', async ({ page, request }) => {
+test('pans the view while a selected layout is edited directly, without changing it (#2345, #2349)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { plans, region } = await openPlacedLayoutGroup(page, request, 'graphic-camera-hand-tool');
   const writes: string[] = [];
@@ -2666,51 +2674,36 @@ test('pans the view while a layout is edited, without touching the draft or its 
   await activateCanvasTool(page, 'Hineinzoomen');
   await expectPanned(() => canvas.press('ArrowLeft'));
 
-  // Open the row layout's editor and change a value without saving it.
+  // Select the row layout: it is edited directly in the inspector (#2349).
   const layout = plans[1].id;
   const layoutPoint = await canvasInteractionPoint(page, region(layout));
   await page.mouse.click(layoutPoint.x, layoutPoint.y);
   await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
-  const inspector = page.getByRole('region', { name: 'Mustermöhre', exact: true });
-  await inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' }).click();
-  const toolbar = page.getByRole('region', { name: 'Anordnung von „Mustermöhre“' });
-  const betweenRows = toolbar.getByRole('textbox', { name: 'Reihenabstand (m)' });
-  const rows = toolbar.getByTestId('crop-layout-rows');
+  const editor = page.getByRole('region', { name: 'Mustermöhre', exact: true }).getByTestId('graphical-crop-layout-inspector');
+  const betweenRows = editor.getByRole('textbox', { name: 'Reihenabstand (m)' });
   await expect(betweenRows).toHaveValue('0,25');
-  const savedRows = await rows.textContent();
-  await betweenRows.fill('0,4');
-  await betweenRows.press('Tab');
-  await expect(rows).not.toHaveText(savedRows ?? '');
-  const editedRows = await rows.textContent();
-  const keepsDraft = async () => {
-    await expect(toolbar).toBeVisible();
-    await expect(betweenRows).toHaveValue('0,4');
-    await expect(rows).toHaveText(editedRows ?? '');
+  const keepsEditor = async () => {
+    await expect(editor).toBeVisible();
+    await expect(betweenRows).toHaveValue('0,25');
     await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
   };
 
   // In a number field Ctrl + arrow stays the field's own key.
   await expectStill(() => betweenRows.press('Control+ArrowLeft'));
-  // With canvas focus a plain arrow belongs to the layout; Ctrl/⌘ + arrow moves the view.
-  await expectStill(async () => {
-    await canvas.focus();
-    await page.keyboard.down('ArrowLeft');
-    await page.keyboard.up('ArrowLeft');
-  });
-  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await keepsDraft();
+  // With canvas focus Ctrl/⌘ + arrow moves the view and leaves the selected layout alone.
+  await canvas.focus();
   await expectPanned(() => canvas.press('Control+ArrowLeft'));
   await expectPanned(() => canvas.press('Meta+ArrowUp'));
-  await keepsDraft();
+  await keepsEditor();
 
-  // Space + drag and the middle button pan over the edited layout itself.
-  const overLayout = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
+  // Space + drag and the middle button pan over the selected layout itself.
+  const overLayout = await canvasInteractionPoint(page, region(layout));
   await canvas.focus();
   await page.keyboard.down('Space');
   await expectPanned(() => drag('left', overLayout));
   await page.keyboard.up('Space');
-  await expectPanned(async () => drag('middle', await canvasInteractionPoint(page, 'crop-layout-drag-proxy')));
-  await keepsDraft();
+  await expectPanned(async () => drag('middle', await canvasInteractionPoint(page, region(layout))));
+  await keepsEditor();
 
   // The hand tool pans with a plain drag over objects and empty space; H switches back. Beside the
   // sidebar the canvas tools are compact, so the choice sits in the disclosed tools.
@@ -2728,15 +2721,15 @@ test('pans the view while a layout is edited, without touching the draft or its 
   await expect(hand).toHaveAttribute('aria-pressed', 'true');
   await expect(select).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.konvajs-content').first()).toHaveCSS('cursor', 'grab');
-  await expectPanned(async () => drag('left', await canvasInteractionPoint(page, 'crop-layout-drag-proxy')));
+  await expectPanned(async () => drag('left', await canvasInteractionPoint(page, region(layout))));
   // The press closed the disclosure; its trigger shows the active hand.
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(trigger).toHaveAttribute('aria-description', 'Ansicht verschieben · Aktiv');
   await expectPanned(async () => drag('left', await canvasInteractionPoint(page, region(plans[0].id))));
   await expectPanned(async () => drag('left', await canvasSpot()));
-  await keepsDraft();
+  await keepsEditor();
 
-  // Escape ends a hand-tool pan in progress; the draft and the tool stay.
+  // Escape ends a hand-tool pan in progress; the selection and the tool stay.
   const from = await canvasSpot();
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -2747,7 +2740,7 @@ test('pans the view while a layout is edited, without touching the draft or its 
   await page.mouse.up();
   expect(await camera()).toEqual(ended);
   await expect(trigger).toHaveAttribute('aria-description', 'Ansicht verschieben · Aktiv');
-  await keepsDraft();
+  await keepsEditor();
 
   await canvas.press('h');
   await expect(trigger).not.toHaveAttribute('aria-description');
@@ -2756,11 +2749,14 @@ test('pans the view while a layout is edited, without touching the draft or its 
   await expect(select).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
 
-  // None of it was a step of the draft: one Undo returns the row spacing, and nothing was saved.
-  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(betweenRows).toHaveValue('0,25');
-  await expect(rows).toHaveText(savedRows ?? '');
+  // None of it changed the layout: nothing was saved.
   expect(writes).toEqual([]);
+  // A plain arrow with canvas focus belongs to the selected layout, not to the view.
+  await expectStill(async () => {
+    await canvas.focus();
+    await page.keyboard.down('ArrowLeft');
+    await page.keyboard.up('ArrowLeft');
+  });
 });
 
 test('keeps the selected bed in Edit areas through zoom and fit (#2300)', async ({ page, request }) => {

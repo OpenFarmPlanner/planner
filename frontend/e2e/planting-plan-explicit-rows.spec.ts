@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject } from './utils';
+import { activateCanvasTool, apiRequest, loginWithDeterministicProject } from './utils';
 
 // A planting plan can opt into explicit rows in its details, without Graphic:
 // the rows decide its count, the table shows it exactly and read-only, and an
@@ -176,39 +176,48 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
   expect(original.plants_count).toBe(781);
   await page.clock.setFixedTime(new Date(year, 6, 15, 12));
   const graphicUrl = `/app/fields-beds?cropLayoutPlan=${plan.id}&locationId=${location.id}`;
-  const panel = page.getByTestId('graphical-crop-layout');
-  const checkbox = panel.getByRole('checkbox', { name: 'Reihen festlegen' });
-  const save = panel.getByRole('button', { name: 'Speichern' });
-  const undo = panel.getByRole('button', { name: 'Rückgängig' });
-  const redo = panel.getByRole('button', { name: 'Wiederholen' });
+  // In Graphic the selected layout is edited in its inspector: each choice saves at once and is one
+  // step of the checked history (#2349).
+  const direct = page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
+  const directRows = direct.getByRole('checkbox', { name: 'Reihen festlegen' });
+  const plantsValue = direct.getByTestId('crop-layout-values').getByText(/^Pflanzen für die Bedarfsberechnung:/);
+  const plants = async () => (await read()).plants_count;
+  const step = async (name: 'Rückgängig' | 'Wiederholen', expected: number) => {
+    await activateCanvasTool(page, name);
+    await expect.poll(plants).toBe(expected);
+  };
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(graphicUrl);
-    await expect(checkbox).not.toBeChecked();
-    await expect(panel.getByRole('status')).toContainText('≈ 781');
-    await expect(panel.getByLabel('Reihenrichtung')).toBeHidden();
-    await expect(redo).toBeVisible();
-    const before = await save.boundingBox();
-    await checkbox.check();
-    await expect(panel.getByTestId('crop-layout-rows')).toContainText(/2 Reihen.*624 Pflanzen/);
-    const after = await save.boundingBox();
-    expect(Math.abs(after!.y - before!.y)).toBeLessThan(3);
+    await expect(directRows).not.toBeChecked();
+    await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 781');
+    await expect(direct.getByLabel('Reihenrichtung')).toBeHidden();
+    // The rows choice stays at the top of the editor; a saved rows layout may add actions above it.
+    const offset = async () => (await directRows.boundingBox())!.y - (await direct.boundingBox())!.y;
+    const before = await offset();
+    await directRows.check();
+    await expect.poll(plants).toBe(624);
+    await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 624');
+    expect(Math.abs(await offset() - before)).toBeLessThan(3);
     await page.screenshot({ path: info.outputPath(`specified-rows-${width}.png`), animations: 'disabled' });
-    await panel.getByRole('button', { name: /Reiheneinstellungen übernehmen/ }).click();
-    await expect(panel.getByTestId('crop-layout-rows')).toContainText(/1 Reihe.*250 Pflanzen/);
-    const spacing = panel.getByRole('textbox', { name: 'Abstand in der Reihe (m)' });
+    await direct.getByRole('button', { name: /Reiheneinstellungen übernehmen/ }).click();
+    await expect.poll(plants).toBe(250);
+    const spacing = direct.getByRole('textbox', { name: 'Abstand in der Reihe (m)' });
     await spacing.fill('0,05');
-    await expect(panel.getByTestId('crop-layout-rows')).toContainText(/1 Reihe.*500 Pflanzen/);
-    await undo.click();
-    await expect(panel.getByTestId('crop-layout-rows')).toContainText('250 Pflanzen');
-    await undo.click();
-    await expect(panel.getByTestId('crop-layout-rows')).toContainText('624 Pflanzen');
-    await redo.click();
-    await expect(panel.getByTestId('crop-layout-rows')).toContainText('250 Pflanzen');
-    await checkbox.uncheck();
-    await expect(panel.getByRole('status')).toContainText('≈ 781');
+    await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 250 → 500');
     await page.screenshot({ path: info.outputPath(`optional-rows-${width}.png`), animations: 'disabled' });
+    await spacing.press('Enter');
+    await expect.poll(plants).toBe(500);
+    await step('Rückgängig', 250);
+    await step('Rückgängig', 624);
+    await step('Wiederholen', 250);
+    await step('Rückgängig', 624);
+    await step('Rückgängig', 781);
+    await expect.poll(async () => (await read()).layout).toEqual(original.layout);
   }
+  const panel = page.getByTestId('graphical-crop-layout');
+  const checkbox = panel.getByRole('checkbox', { name: 'Reihen festlegen' });
+  const save = panel.getByRole('button', { name: 'Speichern' });
   expect((await read()).layout).toEqual(original.layout);
   await page.goto(`/app/planting-plans/${plan.id}`);
   await checkbox.check();

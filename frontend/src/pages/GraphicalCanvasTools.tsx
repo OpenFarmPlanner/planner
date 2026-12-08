@@ -61,8 +61,12 @@ interface Tool {
 /** A long tooltip without room beside a narrow canvas moves below or above its button instead of off screen. */
 const TOOLTIP_MODIFIERS = [{ name: 'flip', options: { fallbackPlacements: ['bottom', 'top'] } }];
 
-/** Tools that only move the camera or switch the pointer tool: pressing them keeps the selection (#2300). */
-const CAMERA_TOOLS = new Set(['zoomIn', 'zoomOut', 'fitToView', 'selectTool', 'handTool']);
+/**
+ * Tools that keep the selection and its editor when pressed: those that only change the view or switch
+ * the pointer tool (#2300, #2345), and Undo and Redo like their shortcuts, whose selection then shows the
+ * restored version (#2349).
+ */
+const CAMERA_TOOLS = new Set(['zoomIn', 'zoomOut', 'fitToView', 'fullscreen', 'selectTool', 'handTool', 'undo', 'redo']);
 
 function CanvasToolButton({ label, icon, active, disabled, shortcuts, shortcutHint, ref, onClick, toolId, camera, ...buttonProps }: Pick<Tool, 'label' | 'icon' | 'active' | 'disabled' | 'shortcuts' | 'shortcutHint'>
   & Pick<IconButtonProps, 'aria-haspopup' | 'aria-expanded' | 'aria-controls' | 'aria-description' | 'onClick'>

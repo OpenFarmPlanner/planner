@@ -331,9 +331,27 @@ editor. Undo and Redo sit in the toolbar's icon group on wide layouts and inside
 the canvas tools disclosure on compact layouts. Ctrl/⌘+Z, Ctrl/⌘+Y and
 Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo.
 In either crop view, clicking a placed crop layout (#1582)
-opens its preview. *Edit planting pattern* opens the layout toolbar
-(`GraphicalCropLayoutToolbar`, `useCropLayoutEdit`) with length, width, planting
-spacing and a live draft. Dragging or arrow keys move the pattern. *Remove
+selects it. A saved layout of an editable plan is edited directly (#2349): the
+inspector embeds the layout fields (`GraphicalCropLayoutToolbar` with
+`onCommit`, `useCropLayoutEdit.startDirect`) and the canvas shows its handles.
+Dragging the layout uses the committed region move; resizing saves once on
+release, a typed value on Enter or when the focus leaves the fields, and a
+choice (direction, rows, reuse, part removal) at once, each through the same
+layout-placement write and committed history, without draft history, Save or
+Cancel. Rows switched on in the selection keep the offer to reuse earlier row
+settings although they are already saved. Escape restores typed values that are
+not saved yet. Values typed while
+a save runs stay in the fields, and a value confirmed meanwhile is saved after
+it; values waiting for a recorded-work decision are not sent again. Leaving the layout (another selection or none) saves a valid unsaved value
+first. A rejected or declined write restores the saved layout. Plain arrow keys
+nudge the selected layout and save on release. A layout too small on screen for
+its handles (less than three handle widths) can still be dragged as a whole;
+zooming in shows them. Fullscreen, like zoom and fit, keeps the selection, and
+so do the Undo and Redo buttons, like their shortcuts. A
+link to a layout outside the shown crop date opens the layout toolbar instead.
+New layouts, automatic strips and layouts that cannot be edited directly
+keep *Edit planting pattern*, which opens the layout toolbar with length, width,
+planting spacing and a live draft. Dragging or arrow keys move the pattern. *Remove
 placement* preserves the plan's area and rows. Rows run along the bed's
 length by default. Creation and editing can preview the across-width direction
 using the same row and in-row spacings. *Switch row direction* opens the same
@@ -345,7 +363,7 @@ direction alone. Existing angled rows retain their angle until a user chooses
 an axis. `schematicRowDirection.ts` holds this policy so georeferenced Map
 tools can use bearings without changing the saved angle format. The server
 regenerates and saves the rows on confirmation.
-The layout draft has the same local undo history (#1780): a whole drag or resize
+An explicit layout draft has the same local undo history (#1780): a whole drag or resize
 with the handles, each field's typed value and each direction change are one
 step each. Ctrl/⌘+Z,
 Ctrl/⌘+Y or Ctrl/⌘+Shift+Z and the toolbar's Undo/Redo step through them, and
@@ -360,10 +378,14 @@ Starting from Tasks temporarily shows Crops. The edited layout stays visible
 outside the selected crop date. Saving or canceling restores the browsing view
 and date. A failed save keeps the draft and its preview.
 The bed's context menu offers the same per layout (*Edit layout of …*), which
-focuses the length input, so the route also works by keyboard and touch.
-While open, the layout can also be dragged and resized on the canvas: a proxy
+focuses the length input, so the route also works by keyboard and touch; for a
+directly editable layout it selects the layout instead.
+While an explicit draft is open, the layout can also be dragged and resized on the canvas: a proxy
 without an object key (so a drag never pans) and a Transformer report the
 rectangle in bed metres, clamped to the bed on a 1 cm grid, into the toolbar.
+A direct edit uses the same Transformer; its proxy does not listen, so the
+layout moves with the selection. Handles carry `GRAPHICAL_HANDLE_NAME`, so
+pressing one never closes the selection.
 The location's spacing toggle and Shift bypass also apply to individual stems.
 Plant snapping projects eligible neighbours into the metric layout and uses the
 moving crop's effective within-row distance. Eligibility uses intersecting

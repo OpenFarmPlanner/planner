@@ -17,6 +17,11 @@ export function graphicalObjectKey(type: HierarchyEntityType, id: number): strin
 // Read the single Konva hit. Decorative paint is non-listening, so nested beds
 // and plant controls keep their own target instead of activating a parent.
 const OBJECT_ATTR = 'data-graphical-object-key';
+/** Konva name of a selected object's handles (#2349): pressing one keeps the selection. */
+export const GRAPHICAL_HANDLE_NAME = 'graphical-handle';
+
+const isSelectionHandle = (node: Konva.Node) => node.hasName(GRAPHICAL_HANDLE_NAME)
+  || Boolean(node.getParent()?.hasName(GRAPHICAL_HANDLE_NAME));
 
 /** Shift or the primary modifier (Ctrl, ⌘ on Apple) adds to or removes from a selection (#1779). */
 export function isAdditiveClick(event: { shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }): boolean {
@@ -163,7 +168,8 @@ export function useGraphicalObjectInteraction(
     }
     const key = graphicalObjectAt(event);
     if (!key && event.target !== event.target.getStage()) {
-      close();
+      if (isSelectionHandle(event.target)) cancelPress();
+      else close();
       return;
     }
     const point = eventPoint(event.evt);

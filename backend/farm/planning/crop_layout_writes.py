@@ -18,6 +18,7 @@ from farm.history.records import (
     _entity_display_name,
     _serialize_instance,
     record_entity_revision,
+    restored_batch_revision,
     revision_batch,
     start_batch_operation,
     unchanged_batch_revision,
@@ -404,7 +405,7 @@ def undo_crop_layout(
         raise CropLayoutUndoConflict()
     matches = (
         current_position_revision(plan) == position_after if position_after
-        else unchanged_batch_revision(plan, batch)
+        else unchanged_batch_revision(plan, batch) or restored_batch_revision(plan, batch)
     )
     if not matches:
         raise CropLayoutUndoConflict()

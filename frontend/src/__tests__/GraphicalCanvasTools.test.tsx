@@ -26,17 +26,19 @@ describe('GraphicalCanvasTools', () => {
     expect(onZoom).toHaveBeenCalledWith(1);
   });
 
-  it('marks only the camera tools and the compact disclosure as camera moves that keep the selection (#2300)', () => {
+  it('marks only the view tools, Undo, Redo and the compact disclosure as keeping the selection (#2300, #2349)', () => {
     const props = { height: 900, fullscreen: false, onZoom: vi.fn(), onFit: vi.fn(), onFullscreen: vi.fn(),
-      onRotate: vi.fn(), onTriggerChange: vi.fn(), warnings: null };
+      onRotate: vi.fn(), onTriggerChange: vi.fn(), warnings: null,
+      history: { canUndo: true, canRedo: true, onUndo: vi.fn(), onRedo: vi.fn() } };
     const camera = () => screen.getAllByRole('button').filter(button => button.hasAttribute('data-graphical-camera'))
       .map(button => button.getAttribute('aria-label'));
     const { rerender } = render(<GraphicalCanvasTools width={1500} {...props} />);
-    expect(camera()).toEqual(['Hineinzoomen', 'Herauszoomen', 'Alles einpassen']);
+    expect(camera()).toEqual(['Rückgängig', 'Wiederholen', 'Hineinzoomen', 'Herauszoomen', 'Alles einpassen', 'Vollbild öffnen']);
     rerender(<GraphicalCanvasTools width={320} {...props} />);
     expect(camera()).toEqual([labels.more]);
     fireEvent.click(screen.getByRole('button', { name: labels.more }));
-    expect(camera()).toEqual([labels.more, 'Hineinzoomen', 'Herauszoomen', 'Alles einpassen']);
+    expect(camera()).toEqual([labels.more, 'Hineinzoomen', 'Herauszoomen', 'Alles einpassen', 'Vollbild öffnen',
+      'Rückgängig', 'Wiederholen']);
   });
 
   it('adds the touch box tool to the workspace toolbar only when it is offered (#2115)', () => {

@@ -1,0 +1,25 @@
+id = "2349-graphic-direct-layout-edit"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In der Grafik änderst du ein ausgewähltes Pflanzmuster direkt: Griffpunkte ziehen oder genaue Werte eingeben. Gespeichert wird beim Loslassen oder mit Enter."
+
+[text.en]
+summary = "In Graphic you now change a selected planting layout directly: drag its handles or enter exact values. It saves when you release or press Enter."
+
+[text.fr]
+summary = "Dans le plan, vous modifiez directement une disposition sélectionnée : tirez ses poignées ou saisissez des valeurs, enregistrées au relâchement ou avec Entrée."
+
+[text.es]
+summary = "En el plano cambias directamente una disposición seleccionada: arrastra sus tiradores o introduce valores exactos. Se guarda al soltar o al pulsar Intro."
+
+[text.it]
+summary = "Nella mappa modifichi direttamente una disposizione selezionata: trascina le maniglie o inserisci valori esatti. Si salva al rilascio o con Invio."
+
+[text.pt]
+summary = "No esquema, pode alterar diretamente uma disposição selecionada: arraste as pegas ou introduza valores exatos. É guardada ao largar ou com Enter."
+
+[text.nl]
+summary = "In de tekening wijzig je een geselecteerd plantpatroon direct: sleep aan de grepen of voer exacte waarden in. Opslaan gebeurt bij loslaten of met Enter."

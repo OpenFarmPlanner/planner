@@ -1082,7 +1082,8 @@ Reviewed change proposals (`PublicCropChangeProposal`) were dormant for a
 long stretch — retained for audit and transition safety, with no UI creating
 or reviewing them. **They are in use again.** Rather than build a parallel
 structure, the account-trust-level work revived this queue: a crop-library
-contribution from an account still at the `new` trust level, or from any
+contribution from an account at the `new` trust level (every account without
+an explicit grant, since #2413 however old or active), or from any
 `ProjectApiToken`-authenticated request, is now routed into it instead of
 applying live. The model gained a `kind` field (`edit` vs. `new_publish`) and
 the `origin_api`/`origin_declared_agent` provenance flags. A `new_publish`

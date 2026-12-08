@@ -1456,7 +1456,7 @@
       "contributions": {
         "title": "Contribuciones a la biblioteca de cultivos",
         "empty": "No hay contribuciones abiertas.",
-        "intro": "Las contribuciones de cuentas nuevas y de tokens de API se revisan aquí antes de aparecer en la biblioteca.",
+        "intro": "Las contribuciones se revisan aquí antes de aparecer en la biblioteca.",
         "review": "Revisar",
         "kind": {
           "edit": "Edición",

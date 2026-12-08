@@ -225,7 +225,11 @@ length and plan-local spacings plus the allocation basis used to check restorati
 leaves the plan's existing allocation and linked records intact.
 
 Administrators can undo the committed change from Graphic or Project History.
-The checked undo requires the saved plan revision to still be current. It checks
+The checked undo requires the saved plan revision to still be current, or every
+later change of the plan to be undone again with the plan back at exactly that
+revision's result (`restored_batch_revision`), so the steps of a directly edited
+layout (#2349) undo and redo one after another. Any other later change of the
+plan refuses the undo. It checks
 that the prior footprint fits the present bed, the restored allocation still
 uses the recorded plant count and effective spacings, and no newer harvest or
 loss records depend on the layout. It restores only those layout and allocation

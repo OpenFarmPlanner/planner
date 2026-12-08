@@ -1454,7 +1454,7 @@
       "contributions": {
         "title": "Contribuições para a biblioteca de culturas",
         "empty": "Sem contribuições pendentes.",
-        "intro": "As contribuições de novas contas e de tokens de API são analisadas aqui antes de aparecerem na biblioteca.",
+        "intro": "As contribuições são analisadas aqui antes de aparecerem na biblioteca.",
         "review": "Rever",
         "kind": {
           "edit": "Editar",

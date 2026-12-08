@@ -543,8 +543,10 @@ erDiagram
   with those proposed values. The editor already shows the draft's planting
   values against the saved ones while it changes, computed like the canvas, so
   an ordinary change saves without a second confirmation; only recorded work or
-  a refreshed preview asks for a decision (#2348). A graphical rows draft can also submit plan-local
-  row spacing and in-row spacing. The server checks the plan version, originating
+  a refreshed preview asks for a decision (#2348). A selected saved layout
+  edited directly in Graphic runs the same preview and save on release, Enter
+  or a choice, without a Save button (#2349). A graphical rows draft can also
+  submit plan-local row spacing and in-row spacing. The server checks the plan version, originating
   season, measured bed and allocation again. A null draft removes the layout
   while retaining the exact plan, allocation, linked tasks and recorded work.
   For a correction that changes allocation or effective spacing after recorded
@@ -739,8 +741,9 @@ erDiagram
   `withdrawn`/`removed` transition, which is what makes contributor withdrawal
   and moderator removal auditable instead of destructive.
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
-  contributions that may not apply live: those from accounts still at the
-  `new` trust level and those made with a `ProjectApiToken`. `kind`
+  contributions that may not apply live: those from accounts at the `new`
+  trust level (every account without an explicit grant; age and activity
+  never promote since #2413) and those made with a `ProjectApiToken`. `kind`
   distinguishes an edit from a new publish, the latter pointing at a
   still-`draft` `PublicCrop`. See
   [account-trust-levels.md](./account-trust-levels.md). Moderators review

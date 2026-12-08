@@ -33,7 +33,7 @@ La vista grafica mostra le tue superfici coltivate come pianta in scala, così c
 
 Gli ortaggi disegnati come area in un’aiuola diventano una disposizione della coltura. Per le piante singole il punto indica la posizione del fusto e il cerchio trasparente il diametro della pianta.
 
-Mentre modifichi una disposizione della coltura, **Valori colturali** mostra subito come cambiano superficie, file, lunghezza totale delle file e numero di piante (attuale → nuovo). **Salva** applica subito la modifica; la vista grafica chiede conferma solo se sono già state registrate delle attività.
+Seleziona una disposizione della coltura salvata per modificarla direttamente: trascinala per spostarla, trascina le sue maniglie per ridimensionarla oppure inserisci valori esatti nel pannello laterale. La vista grafica salva al rilascio, con `Invio` o quando lasci i campi; `Esc` annulla i valori digitati e `Ctrl` + `Z` (`⌘` + `Z` su Mac) annulla una modifica salvata. **Valori colturali** mostra come cambiano superficie, file, lunghezza totale delle file e numero di piante (attuale → nuovo); la vista grafica chiede conferma solo se sono già state registrate delle attività.
 
 ## Spostare piante salvate
 

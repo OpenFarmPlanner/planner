@@ -48,27 +48,28 @@ class EmailDomainRateThrottle(SimpleRateThrottle):
 
 
 class TrustAwareWriteRateThrottle(SimpleRateThrottle):
-    """Lowers the write-request rate for accounts still in the "new" trust level.
+    """Lowers the write-request rate for accounts still under the new-account cap.
 
-    Reads/safe methods, anonymous requests, and established accounts are
-    never throttled by this class — it only narrows the ceiling for a freshly
-    registered account's writes, per the account-trust-levels design
-    (docs/account-trust-levels.md). Established accounts keep whatever other
-    throttle scopes already apply to the endpoint they're calling.
+    Reads/safe methods, anonymous requests, established accounts and accounts
+    whose cap was lifted by age and activity (`accounts.trust.
+    write_limit_lifted`) are never throttled by this class — it only narrows
+    the ceiling for a freshly registered account's writes, per the
+    account-trust-levels design (docs/account-trust-levels.md). Lifting the
+    cap grants no crop-library trust (#2413). Other accounts keep whatever
+    other throttle scopes already apply to the endpoint they're calling.
     """
 
     scope = 'write_new_account'
 
     def allow_request(self, request: Request, view: APIView) -> bool:
-        from accounts.models import AccountTrustProfile
-        from accounts.trust import resolve_trust_level
+        from accounts.trust import write_limit_lifted
 
         if request.method in ('GET', 'HEAD', 'OPTIONS'):
             return True
         user = getattr(request, 'user', None)
         if user is None or not user.is_authenticated:
             return True
-        if resolve_trust_level(user) != AccountTrustProfile.TRUST_NEW:
+        if write_limit_lifted(user):
             return True
         return super().allow_request(request, view)
 

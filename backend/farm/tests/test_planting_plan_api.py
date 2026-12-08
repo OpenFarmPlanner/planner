@@ -1798,6 +1798,63 @@ def test_crop_layout_spacing_preview_save_and_undo_restore_inheritance():
 
 
 @pytest.mark.django_db
+def test_successive_crop_layout_saves_undo_and_redo_one_after_another():
+    """Direct edits save each value (#2349); checked Undo and Redo walk back through all of them."""
+    client, project, crop, bed = _inheritance_fixture('layout-successive-undo')
+    _with_season(client, project)
+    _measured_bed(bed)
+    layout = {'kind': 'rows', 'x_m': 0, 'y_m': 0, 'width_m': 0.5, 'length_m': 3}
+    created = client.post('/openfarmplanner/api/planting-plans/', {
+        'bed': bed.id, 'crop': crop.id, 'planting_date': '2026-04-01', 'layout': layout,
+    }, format='json')
+    assert created.status_code == 201, created.content
+    plan = PlantingPlan.objects.get(pk=created.json()['id'])
+    url = f'/openfarmplanner/api/planting-plans/{plan.pk}/layout-placement/'
+    revert = '/openfarmplanner/api/history/batch/{}/revert/'
+
+    def width() -> float:
+        plan.refresh_from_db()
+        return plan.layout['width_m']
+
+    def save(width_m: float) -> int:
+        plan.refresh_from_db()
+        payload = {
+            'layout': {**layout, 'width_m': width_m},
+            'expected_updated_at': plan.updated_at.isoformat(),
+        }
+        preview = client.post(url, payload, format='json')
+        assert preview.status_code == 200, preview.content
+        saved = client.post(url, {
+            **payload, 'confirmed_allocation': preview.json()['after'],
+            'confirmation_token': preview.json()['confirmation_token'],
+        }, format='json')
+        assert saved.status_code == 200, saved.content
+        return saved.json()['undo_batch_id']
+
+    def undo(batch_id: int) -> int:
+        response = client.post(revert.format(batch_id))
+        assert response.status_code == 200, response.content
+        return response.json()['batch_id']
+
+    steps = [save(width_m) for width_m in (0.6, 0.7, 0.8)]
+    redos = [undo(batch_id) for batch_id in reversed(steps)]
+    assert width() == 0.5
+    redone = [undo(batch_id) for batch_id in reversed(redos)]
+    assert width() == 0.8
+    assert undo(redone[-1]) and width() == 0.7
+
+    # An ordinary edit in between is a later change that the older step must not overwrite.
+    changed = client.patch(
+        f'/openfarmplanner/api/planting-plans/{plan.pk}/', {'notes': 'Hand'}, format='json',
+    )
+    assert changed.status_code == 200, changed.content
+    refused = client.post(revert.format(redone[1]))
+    assert refused.status_code == 409, refused.content
+    assert refused.json()['code'] == 'crop_layout_undo_changed'
+    assert width() == 0.7
+
+
+@pytest.mark.django_db
 def test_crop_layouts_respect_space_and_time_alongside_unlocated_plans():
     client, project, crop, bed = _inheritance_fixture('layout-capacity')
     Crop.objects.filter(pk=crop.pk).update(growth_duration_days=9, harvest_duration_days=0)

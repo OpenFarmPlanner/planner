@@ -222,14 +222,14 @@ class PublicProfile(models.Model):
 class AccountTrustProfile(models.Model):
     """Tracks the anti-abuse trust level of an account.
 
-    A brand-new account starts at ``TRUST_NEW``: stricter write throttling
-    (see ``accounts.throttling.TrustAwareWriteRateThrottle``) and every public
-    crop-library contribution forced into the moderation queue regardless of
-    the existing direct-edit workflow (see
-    ``farm.crops.moderation.requires_moderation_queue``). The transition to
-    ``TRUST_ESTABLISHED`` is decided by ``accounts.trust.resolve_trust_level``,
-    not by this model directly, so the eligibility rule stays a single,
-    testable function. See docs/account-trust-levels.md.
+    Every account starts at ``TRUST_NEW``: its public crop-library
+    contributions go through the moderation queue (see
+    ``farm.crops.moderation.requires_moderation_queue``). Only an explicit
+    grant (``accounts.trust.grant_established_trust``) sets
+    ``TRUST_ESTABLISHED``; age and project activity never do (#2413). They only
+    lift the new-account write cap (``write_limit_lifted_at``, see
+    ``accounts.throttling.TrustAwareWriteRateThrottle``). See
+    docs/account-trust-levels.md.
     """
 
     TRUST_NEW = 'new'
@@ -245,7 +245,24 @@ class AccountTrustProfile(models.Model):
         related_name='trust_profile',
     )
     trust_level = models.CharField(max_length=20, choices=TRUST_LEVEL_CHOICES, default=TRUST_NEW)
-    established_at = models.DateTimeField(null=True, blank=True)
+    established_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When the account became established; kept as a record after an '
+        'automatic promotion was revoked.',
+    )
+    write_limit_lifted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When the account met the age and activity rule that lifts the '
+        'new-account write cap. Never grants crop-library trust.',
+    )
+    automatic_trust_revoked_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When an automatic promotion to established was revoked by migration '
+        'accounts 0022 (#2413); empty for every other account.',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
