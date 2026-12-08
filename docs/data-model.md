@@ -747,7 +747,9 @@ erDiagram
   trust level (every account without an explicit grant; age and activity
   never promote since #2413) and those made with a `ProjectApiToken`. `kind`
   distinguishes an edit from a new publish, the latter pointing at a
-  still-`draft` `PublicCrop`. See
+  still-`draft` `PublicCrop`. An edit records the entry version it was
+  submitted against (`base_version`) and the base of its field groups
+  (`base_state`), so approval detects values that changed since. See
   [account-trust-levels.md](./account-trust-levels.md). Moderators review
   them in the contributions queue on the moderation page.
 - **`PublicLibraryModeratorRequest`** backs the "request moderator access"

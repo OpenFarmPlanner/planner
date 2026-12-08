@@ -37,6 +37,7 @@ import type {
   CropSpeciesTranslation,
   PublicCrop,
   PublicCropChangeProposal,
+  PublicCropChangeProposalReviewedState,
   PublicLibraryModeratorRequest,
 } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
@@ -69,6 +70,24 @@ const ALIAS_SEARCH_DEBOUNCE_MS = 250;
 // Browser-storage key of the "show all languages" toggle; keep the spelling stable.
 const SPECIES_ALL_LANGUAGES_STORAGE_KEY = 'moderationSpeciesAllLanguages';
 const ALIAS_SPECIES_PAGE_SIZE = 20;
+
+const PROPOSAL_REVIEW_ERROR_MESSAGES: Record<string, string> = {
+  proposal_base_conflict: 'library.moderation.contributions.baseConflict',
+  proposal_review_stale: 'library.moderation.contributions.reviewStale',
+};
+
+/**
+ * The entry version and proposal revision the moderator saw, which the
+ * approval must still match. Opening the review dialog of a proposal without
+ * a recorded base shows that it is reviewed against the current entry.
+ */
+const reviewedProposalState = (
+  proposal: PublicCropChangeProposal,
+): PublicCropChangeProposalReviewedState => ({
+  expected_version: proposal.public_crop_version ?? 0,
+  expected_proposal_updated_at: proposal.updated_at ?? '',
+  ...(proposal.base_status === 'unknown' ? { review_against_current: true } : {}),
+});
 
 const speciesSelectionCellSx = {
   position: 'sticky', left: 0, zIndex: 2, bgcolor: 'background.paper',
@@ -368,7 +387,9 @@ export default function PublicLibraryModerationPage() {
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
       if (action === 'approve') {
-        await publicCropAPI.approveChangeProposal(proposal.public_crop, proposal.id, reviewNote);
+        await publicCropAPI.approveChangeProposal(
+          proposal.public_crop, proposal.id, reviewNote, reviewedProposalState(proposal),
+        );
       } else {
         await publicCropAPI.rejectChangeProposal(proposal.public_crop, proposal.id, reviewNote);
       }
@@ -380,12 +401,12 @@ export default function PublicLibraryModerationPage() {
     } catch (error) {
       const code = (error as { response?: { data?: { code?: string } } }).response?.data?.code;
       const staleRestore = proposal.restore_version != null && code === 'stale_public_crop_version';
-      showGlobalSnackbar({
-        message: t(staleRestore
-          ? 'library.moderation.contributions.restoreStale'
-          : 'library.moderation.actionError'),
-        severity: 'error',
-      });
+      const message = staleRestore
+        ? 'library.moderation.contributions.restoreStale'
+        : PROPOSAL_REVIEW_ERROR_MESSAGES[code ?? ''] ?? 'library.moderation.actionError';
+      showGlobalSnackbar({ message: t(message), severity: 'error' });
+      // The queue shows the state the next review has to confirm.
+      if (code === 'proposal_review_stale') await loadQueues();
     } finally {
       setBusyAction(null);
     }

@@ -221,6 +221,11 @@ export default function ChangeProposalQueue({
                   {t('library.moderation.contributions.origin.agentTooltip')}
                 </Alert>
               ) : null}
+              {reviewing.base_status === 'unknown' ? (
+                <Alert severity="warning">
+                  {t('library.moderation.contributions.unknownBase')}
+                </Alert>
+              ) : null}
               {proposedFields.length === 0 ? (
                 isNewPublish ? null : (
                   <Typography color="text.secondary">

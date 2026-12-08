@@ -113,9 +113,13 @@ describe('PublicLibraryModerationPage', () => {
             origin_declared_agent: true,
             summary: 'Direct edit awaiting moderation (1 field(s) changed)',
             proposed_data: { growth_duration_days: 55 },
+            public_crop_version: 4,
+            base_version: 3,
+            base_status: 'recorded',
             status: 'pending',
             proposed_by_label: 'Mara',
             created_at: '2026-07-27T08:00:00Z',
+            updated_at: '2026-07-27T08:00:00.123456Z',
           },
         ],
       },
@@ -141,7 +145,59 @@ describe('PublicLibraryModerationPage', () => {
     await user.type(within(dialog).getByLabelText(/Notiz zur Entscheidung/), 'Plausibel.');
     await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
 
-    await waitFor(() => expect(apiMocks.approveChangeProposal).toHaveBeenCalledWith(42, 11, 'Plausibel.'));
+    // The approval confirms the entry version and proposal revision that were reviewed (#2414).
+    await waitFor(() => expect(apiMocks.approveChangeProposal).toHaveBeenCalledWith(42, 11, 'Plausibel.', {
+      expected_version: 4,
+      expected_proposal_updated_at: '2026-07-27T08:00:00.123456Z',
+    }));
+    expect(within(dialog).queryByText(/älter als die Konfliktprüfung/)).not.toBeInTheDocument();
+  });
+
+  it('confirms a proposal without a recorded base against the current entry', async () => {
+    const proposal = (await apiMocks.pendingChangeProposals()).data.results[0];
+    apiMocks.pendingChangeProposals.mockResolvedValue({
+      data: { count: 1, results: [{ ...proposal, base_version: null, base_status: 'unknown' }] },
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+    expect(within(dialog).getByText(/Dieser Vorschlag ist älter als die Konfliktprüfung/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+    await waitFor(() => expect(apiMocks.approveChangeProposal).toHaveBeenCalledWith(42, 11, '', {
+      expected_version: 4,
+      expected_proposal_updated_at: '2026-07-27T08:00:00.123456Z',
+      review_against_current: true,
+    }));
+  });
+
+  it.each([
+    ['proposal_base_conflict', 'Der Bibliothekseintrag wurde seit dem Vorschlag geändert', 1],
+    ['proposal_review_stale', 'hat sich während der Prüfung geändert', 2],
+  ])('explains a refused approval (%s)', async (code, message, loads) => {
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    apiMocks.approveChangeProposal.mockRejectedValue({ response: { status: 409, data: { code } } });
+    const user = userEvent.setup();
+
+    try {
+      render(<PublicLibraryModerationPage />);
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'error',
+        message: expect.stringContaining(message),
+      })));
+      // A stale review reloads the queue so the next review confirms the new state.
+      expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(loads);
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
   });
 
   it('rejects a queued contribution and reloads the queue', async () => {

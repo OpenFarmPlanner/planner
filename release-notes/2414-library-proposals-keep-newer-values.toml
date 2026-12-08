@@ -1,0 +1,25 @@
+id = "2414-library-proposals-keep-newer-values"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Ältere Änderungsvorschläge überschreiben in der Kulturbibliothek keine Werte mehr, die nach dem Einreichen ergänzt oder korrigiert wurden."
+
+[text.en]
+summary = "Older change proposals no longer overwrite crop library values that were added or corrected after they were submitted."
+
+[text.fr]
+summary = "Les anciennes propositions de modification n'écrasent plus les valeurs de la bibliothèque de cultures ajoutées ou corrigées après leur envoi."
+
+[text.es]
+summary = "Las propuestas de cambio antiguas ya no sobrescriben valores de la biblioteca de cultivos añadidos o corregidos después de su envío."
+
+[text.it]
+summary = "Le proposte di modifica meno recenti non sovrascrivono più i valori della biblioteca delle colture aggiunti o corretti dopo il loro invio."
+
+[text.pt]
+summary = "As propostas de alteração mais antigas já não substituem valores da biblioteca de culturas acrescentados ou corrigidos depois do seu envio."
+
+[text.nl]
+summary = "Oudere wijzigingsvoorstellen overschrijven geen waarden in de gewassenbibliotheek meer die na het indienen zijn toegevoegd of gecorrigeerd."

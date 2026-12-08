@@ -41,6 +41,7 @@ from farm.project_context import get_active_project_optional
 from farm.services.crop_companions import CompanionRelationIndex, attach_relation_index
 from farm.services.crop_inheritance import GeneralCropIndex, build_general_crop_index
 from farm.services.crop_plant_health import canonical_public_plant_health
+from farm.services.public_crop_proposals import proposal_base_status
 from farm.services.public_crops import (
     PUBLIC_CROP_EDITABLE_FIELDS,
     find_general_public_crop,
@@ -1028,6 +1029,9 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     # queryset must `select_related('public_crop')` — see
     # farm/tests/test_api_query_counts.py.
     public_crop_label = serializers.SerializerMethodField()
+    # The entry version a moderator reviews, sent back on approval (#2414).
+    public_crop_version = serializers.IntegerField(source='public_crop.version', read_only=True)
+    base_status = serializers.SerializerMethodField()
 
     class Meta:
         model = PublicCropChangeProposal
@@ -1035,11 +1039,14 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'id',
             'public_crop',
             'public_crop_label',
+            'public_crop_version',
             'kind',
             'origin_api',
             'origin_declared_agent',
             'summary',
             'proposed_data',
+            'base_version',
+            'base_status',
             'status',
             'proposed_by_label',
             'reviewed_by_label',
@@ -1053,9 +1060,12 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'id',
             'public_crop',
             'public_crop_label',
+            'public_crop_version',
             'kind',
             'origin_api',
             'origin_declared_agent',
+            'base_version',
+            'base_status',
             'status',
             'proposed_by_label',
             'reviewed_by_label',
@@ -1071,6 +1081,10 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
 
     def get_restore_version(self, obj: PublicCropChangeProposal) -> int | None:
         return public_crop_proposed_restore_version(obj)
+
+    def get_base_status(self, obj: PublicCropChangeProposal) -> str:
+        """``recorded``, ``unknown`` (submitted before bases existed) or ``not_applicable``."""
+        return proposal_base_status(obj)
 
     def validate_proposed_data(self, value: Any) -> dict[str, Any]:
         if not isinstance(value, dict):

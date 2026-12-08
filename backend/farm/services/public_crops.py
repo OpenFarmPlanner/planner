@@ -6,7 +6,7 @@ import re
 # Application bridge between project-owned crops and the public library.
 # Transactions and domain policy stay here; model-free value comparison lives
 # in public_crop_values so callers do not need this orchestration dependency.
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -811,6 +811,27 @@ def _validated_public_plant_health(value: Any, existing_value: Any) -> dict | No
         raise ApiValidationError({'plant_health': error.messages}) from error
 
 
+def prepare_public_crop_edit_values(
+    public_crop: PublicCrop, data: Mapping[str, Any],
+) -> dict[str, Any]:
+    """``data`` as a direct edit writes it onto ``public_crop``.
+
+    Plant health is canonicalized and companion notes are merged into the
+    entry's other languages, so a comparison with the entry's snapshot sees
+    the values the write would store.
+    """
+    prepared = dict(data)
+    if 'plant_health' in prepared:
+        prepared['plant_health'] = _validated_public_plant_health(
+            prepared['plant_health'], public_crop.plant_health,
+        )
+    if COMPANIONS_FIELD in prepared:
+        prepared[COMPANIONS_FIELD] = merge_library_notes(
+            prepared[COMPANIONS_FIELD], public_crop.companions, 'de',
+        )
+    return prepared
+
+
 def update_public_crop_directly(
     *,
     public_crop: PublicCrop,
@@ -845,13 +866,7 @@ def update_public_crop_directly(
                 'Administrator privileges are required to rename a public crop variety.',
                 code='public_crop_identity_admin_required',
             )
-        data = dict(data)
-        if 'plant_health' in data:
-            data['plant_health'] = _validated_public_plant_health(
-                data['plant_health'], locked.plant_health,
-            )
-        if COMPANIONS_FIELD in data:
-            data[COMPANIONS_FIELD] = merge_library_notes(data[COMPANIONS_FIELD], locked.companions, 'de')
+        data = prepare_public_crop_edit_values(locked, data)
         changed_field_names = []
         for field, value in data.items():
             if previous_snapshot.get(field) == _json_safe(value):
@@ -910,14 +925,47 @@ def _lock_public_crop_for_version_restore(
     return locked
 
 
+def public_crop_revision_values(
+    public_crop: PublicCrop, revision: PublicCropRevision,
+) -> dict[str, Any]:
+    """The editable values of ``revision`` in the form a restore writes them.
+
+    Historical snapshots are read without being rewritten: germination
+    requirements are upgraded, light and family references normalized and
+    companion notes reduced to the entry's original language.
+    """
+    from farm.germination import upgrade_germination_snapshot
+
+    snapshot = upgrade_germination_snapshot(revision.snapshot)
+    snapshot['light_requirement'] = normalize_crop_light(snapshot.get('light_requirement'))
+    if isinstance(snapshot.get('companions'), list):
+        language = (
+            snapshot.get('original_language_code') or public_crop.original_language_code or 'de'
+        )
+        snapshot['companions'] = [
+            {**item, 'notes': notes_of(item, language)} if isinstance(item, dict) else item
+            for item in snapshot['companions']
+        ]
+    values = {}
+    for field in PUBLIC_CROP_EDITABLE_FIELDS:
+        value = snapshot.get(field, {} if field == 'specific_properties' else None)
+        if field in PLANT_FAMILY_REFERENCE_FIELDS:
+            value = coerce_plant_family_key(value)
+        if field in {
+            'botanical_name', 'seed_type', 'pests_diseases',
+            'water_requirement', 'life_cycle', 'winter_hardiness', 'annual_harvest_window',
+        } and value is None:
+            value = ''
+        values[field] = value
+    return values
+
+
 def _public_crop_version_changes(
     public_crop: PublicCrop,
     version: int,
     previous_snapshot: dict[str, Any],
     actors: tuple[User | None, ...],
 ) -> dict[str, Any]:
-    from farm.germination import upgrade_germination_snapshot
-
     revision = public_crop.revisions.filter(version=version).first()
     if revision is None:
         raise PublicCropRevisionNotFoundError()
@@ -930,28 +978,10 @@ def _public_crop_version_changes(
             code='public_crop_identity_admin_required',
         )
 
-    snapshot = upgrade_germination_snapshot(revision.snapshot)
-    snapshot['light_requirement'] = normalize_crop_light(snapshot.get('light_requirement'))
-    if isinstance(snapshot.get('companions'), list):
-        language = (
-            snapshot.get('original_language_code') or public_crop.original_language_code or 'de'
-        )
-        snapshot['companions'] = [
-            {**item, 'notes': notes_of(item, language)} if isinstance(item, dict) else item
-            for item in snapshot['companions']
-        ]
-    changes = {}
-    for field in PUBLIC_CROP_EDITABLE_FIELDS:
-        value = snapshot.get(field, {} if field == 'specific_properties' else None)
-        if field in PLANT_FAMILY_REFERENCE_FIELDS:
-            value = coerce_plant_family_key(value)
-        if field in {
-            'botanical_name', 'seed_type', 'pests_diseases',
-            'water_requirement', 'life_cycle', 'winter_hardiness', 'annual_harvest_window',
-        } and value is None:
-            value = ''
-        if previous_snapshot.get(field) != value:
-            changes[field] = value
+    values = public_crop_revision_values(public_crop, revision)
+    changes = {
+        field: value for field, value in values.items() if previous_snapshot.get(field) != value
+    }
     if 'variety' in changes:
         conflict = find_public_crop_identity_conflict(public_crop, variety=changes['variety'])
         if conflict is not None:
@@ -1037,6 +1067,13 @@ def public_crop_proposed_restore_version(proposal: PublicCropChangeProposal) -> 
     if proposal.kind != PublicCropChangeProposal.KIND_EDIT:
         return None
     return proposal.proposed_data.get(_RESTORE_VERSION_KEY)
+
+
+def public_crop_restore_base_version(proposal: PublicCropChangeProposal) -> int | None:
+    """The version a restore proposal was requested on, if it is one."""
+    if public_crop_proposed_restore_version(proposal) is None:
+        return None
+    return proposal.proposed_data.get(_RESTORE_BASE_VERSION_KEY)
 
 
 def approve_public_crop_version_restore(
@@ -1961,8 +1998,10 @@ def _queue_public_crop_edit_proposal(
     origin_api: bool,
     origin_declared_agent: bool,
 ) -> PublicCropChangeProposal:
-    # Local import: the moderation helpers live with the views' request logic.
+    # Local imports: the moderation helpers live with the views' request
+    # logic, and the proposal review service builds on this module.
     from farm.crops.moderation import truncate_proposal_summary
+    from farm.services.public_crop_proposals import edit_proposal_base
 
     label = format_crop_display_name(public_crop.name, public_crop.variety)
     proposal = PublicCropChangeProposal.objects.create(
@@ -1973,6 +2012,7 @@ def _queue_public_crop_edit_proposal(
         proposed_by=user,
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
+        **edit_proposal_base(public_crop, data),
     )
     notify_moderators_of_change_proposal(proposal)
     return proposal
