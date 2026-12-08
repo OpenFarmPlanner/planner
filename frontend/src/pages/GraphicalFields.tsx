@@ -102,7 +102,7 @@ import ControlPointDuplicateIcon from "@mui/icons-material/ControlPointDuplicate
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import {
   activeCropLayout, cropLayoutChanged, cropLayoutFromEdit, cropLayoutRect, cropLayoutSiblings, cropLayoutSpacing, invalidCropLayoutOptions,
-  isMultiPartCropLayout, useCropLayoutEdit,
+  isMultiPartCropLayout, useCropLayoutEdit, type CropLayoutEdit,
 } from "./useCropLayoutEdit";
 import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
 import { automaticBedLayouts } from '../planting-plans/automaticBedLayouts';
@@ -475,6 +475,9 @@ export default function GraphicalFields({
   const locationPlans = useAreaPlantingPlans('location', activeLocationId, activeSeasonId);
   const cropLayout = useCropLayoutEdit();
   const { cancelGesture: cancelCropHandleGesture } = cropLayout;
+  // A selected saved layout is edited in place (#2349); only an explicit edit replaces the inspector.
+  const explicitCropEdit = cropLayout.edit && !cropLayout.edit.direct ? cropLayout.edit : null;
+  const directCropEdit = cropLayout.edit?.direct ? cropLayout.edit : null;
   const editedCropLayoutId = cropLayout.edit?.plan.id;
   useEffect(() => {
     cropHandleGesture.current = false;
@@ -507,7 +510,7 @@ export default function GraphicalFields({
     if (cropLayout.edit) cropLayout.close();
   }
   const planningBed = bedPlanningScope === cropLayoutScope;
-  const cropDraftActive = Boolean(activeDraft || cropLayout.edit);
+  const cropDraftActive = Boolean(activeDraft || explicitCropEdit || (directCropEdit && cropLayoutChanged(directCropEdit)));
   const temporaryPlantingDetails = !globalEditMode && (planningBed || cropDraftActive);
   const displayMode = temporaryPlantingDetails && browsingMode === 'tasks' ? 'crops' : browsingMode;
   const showCrops = includesCrops(displayMode);
@@ -778,7 +781,11 @@ export default function GraphicalFields({
     ? cropLayoutsByParent.get(inspectedKey)?.find(entry => entry.plan.id === selectedCropLayoutId) : undefined;
   const canEditPlacedCropLayout = (entry: CropLayoutEntry) => canEditIndividualPlants
     && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !editingAreas && !cropLayout.saving
-    && (!cropLayout.edit || cropLayout.edit.plan.id === entry.plan.id);
+    && (!explicitCropEdit || explicitCropEdit.plan.id === entry.plan.id);
+  /** A saved layout is changed directly in the selection (#2349); an automatic proposal is placed explicitly. */
+  const editsCropLayoutDirectly = (entry: CropLayoutEntry) => !entry.proposed && Boolean(entry.plan.updated_at)
+    && canEditIndividualPlants && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !editingAreas
+    && !explicitCropEdit;
   const openTasksByBed = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
     ([id, tasks]) => [id, orderBedTasks(tasks.filter(isOpenTask))])), [bedTasks.tasksByBed]);
   const { today, upcomingEnd } = useBedTaskDateBounds();
@@ -1385,6 +1392,19 @@ export default function GraphicalFields({
       locationId, focusInputs, false, undefined, parent.kind !== 'bed' ? layoutScene : undefined, entry.proposed);
     if (switchDirection) cropLayout.changeDirection(previous => previous === 'along_length' ? 'across_width' : 'along_length');
   });
+  // Exactly one selected saved layout shows its handles and editable values (#2349). The edit
+  // follows the selection and newer saved versions, but never drops a value that is being saved.
+  const focusDirectCropLayout = useRef<number | null>(null);
+  const directCropCandidate = selectedCropLayout && activeLocationId !== null && editsCropLayoutDirectly(selectedCropLayout)
+    ? selectedCropLayout : null;
+  const directCropParent = directCropCandidate && cropLayoutParent(directCropCandidate.plan);
+  const directCropMetrics = directCropParent && areaObjects.get(graphicalObjectKey(directCropParent.kind, directCropParent.id))?.metrics;
+  const directCropSize = directCropMetrics ? parcelMeters(directCropMetrics) : null;
+  /** The area menu's per-layout edit command selects the layout with its fields focused (#2349). */
+  const selectCropLayoutForEditing = useEventCallback((key: string, planId: number) => {
+    focusDirectCropLayout.current = planId;
+    selectObject(key, [planId]);
+  });
   const planChoice = (plan: CropLayoutEntry['plan']) => {
     const locale = getActiveFormattingLocale();
     const date = plan.planting_date ? formatSeasonDate(plan.planting_date, locale) : null;
@@ -1398,7 +1418,8 @@ export default function GraphicalFields({
       id: `crop-layout-${entry.plan.id}`, group: 'details',
       label: t('fields:graphical.cropLayout.edit', { name: entries.length === 1 ? formatCropDisplayName(entry.plan) : planChoice(entry.plan) }),
       icon: <OpenWithIcon fontSize="small" />,
-      onClick: () => openCropLayout(entry, locationId, { focusInputs: true }),
+      onClick: () => editsCropLayoutDirectly(entry) ? selectCropLayoutForEditing(key, entry.plan.id)
+        : openCropLayout(entry, locationId, { focusInputs: true }),
     }));
   };
 
@@ -3036,6 +3057,43 @@ export default function GraphicalFields({
       showGlobalSnackbar({ severity: 'success', message });
     }
   };
+  // The direct edit follows the selected layout (#2349), see `directCropCandidate`.
+  useEffect(() => {
+    if (explicitCropEdit || cropLayout.isPending()) return;
+    const current = directCropEdit;
+    const candidate = directCropParent && directCropSize && activeLocationId !== null ? directCropCandidate : null;
+    // Leaving a layout leaves its fields: a valid unsaved value is saved before the edit moves on.
+    if (current && current.plan.id !== candidate?.plan.id && cropLayoutChanged(current) && !cropLayout.problem
+      && cropLayoutFromEdit(current)) {
+      cropLayout.commit(finishCropLayoutChange);
+      return;
+    }
+    if (!candidate || !directCropParent || !directCropSize || activeLocationId === null) {
+      if (current) cropLayout.close();
+      return;
+    }
+    const { plan } = candidate;
+    if (current?.plan.id === plan.id && (cropLayoutChanged(current)
+      || (current.plan.updated_at ?? '') >= (plan.updated_at ?? ''))) return;
+    const focusInputs = focusDirectCropLayout.current === plan.id;
+    focusDirectCropLayout.current = null;
+    cropLayout.startDirect(plan, { widthM: directCropSize.width, lengthM: directCropSize.height }, activeLocationId,
+      directCropParent.kind !== 'bed' ? layoutScene : undefined, focusInputs);
+  });
+  /** Turning a saved layout's rows is one checked edit; the layout stays selected (#2349). */
+  const switchCropLayoutDirection = useEventCallback((key: string | null, entry: CropLayoutEntry) => {
+    const parent = cropLayoutParent(entry.plan);
+    const metrics = parent && areaObjects.get(graphicalObjectKey(parent.kind, parent.id))?.metrics;
+    const size = metrics ? parcelMeters(metrics) : null;
+    if (key === null || !parent || !size || activeLocationId === null || cropLayout.isPending()) return;
+    selectObject(key, [entry.plan.id]);
+    if (directCropEdit?.plan.id !== entry.plan.id) {
+      cropLayout.startDirect(entry.plan, { widthM: size.width, lengthM: size.height }, activeLocationId,
+        parent.kind !== 'bed' ? layoutScene : undefined);
+    }
+    cropLayout.changeDirection(previous => previous === 'along_length' ? 'across_width' : 'along_length');
+    cropLayout.commit(finishCropLayoutChange);
+  });
   const removeCropLayoutNow = async (layout: EditableCropLayoutPlan) => {
     if (cropLayoutRemovalPending.current) return;
     cropLayoutRemovalPending.current = true;
@@ -3403,7 +3461,7 @@ export default function GraphicalFields({
   // returns to the grower's explicit choice (#1993). Selections never expand it.
   const sidebarEditorKey = cropLayout.edit?.creation ? `layout:${cropLayout.edit.plan.id ?? 'new'}`
     : activeDraft && individualPlants.editor.open ? `plants:${activeDraft.requestId}`
-    : cropLayout.edit ? `layout:${cropLayout.edit.plan.id ?? 'new'}`
+    : explicitCropEdit ? `layout:${explicitCropEdit.plan.id ?? 'new'}`
       : areaDraft ? `area:${areaDraft.kind}:${areaDraft.parentId}`
         : dimensionEdit ? `dimensions:${dimensionEdit.kind}:${dimensionEdit.id}` : null;
   const [sidebarReveal, setSidebarReveal] = useState({ key: sidebarEditorKey, open: false });
@@ -3484,7 +3542,10 @@ export default function GraphicalFields({
       const shortcut = undoRedoShortcut(event);
       if (shortcut && cropLayoutHasDraft) {
         event.preventDefault();
-        if (!cropLayout.saving) cropLayout[shortcut]();
+        // A direct edit has no draft steps (#2349): Undo drops its unsaved values like Escape.
+        if (cropLayout.saving) return;
+        if (!edit.direct) cropLayout[shortcut]();
+        else if (shortcut === 'undo') cropLayout.escape();
         return;
       }
       const direction = NUDGE_DIRECTIONS.get(event.key);
@@ -3572,7 +3633,7 @@ export default function GraphicalFields({
     focusIndividualParent(parent);
   });
   const startAutomaticIndividualPlan = useEventCallback((reference?: PlacementParent) => {
-    if (activeLocationId === null || cropLayout.edit || keepOpenDraft()) return;
+    if (activeLocationId === null || explicitCropEdit || keepOpenDraft()) return;
     objects.close();
     setPlacementCursor(null);
     individualPlants.startDraft(reference ?? { kind: 'location', id: activeLocationId });
@@ -3604,7 +3665,12 @@ export default function GraphicalFields({
       const entry = { plan: proposed ? { ...plan, layout: proposed } : plan, phase: null, proposed: Boolean(proposed) };
       if (!canEditPlacedCropLayout(entry)) return false;
       focusIndividualParent(parent);
-      openCropLayout(entry, activeLocationId, { focusInputs: true });
+      // The object interaction drops its selection in a microtask once it is enabled; a link handled
+      // in that same commit selects the layout after it.
+      // A layout drawn at the shown date is selected and edited there (#2349); one outside it opens its editor.
+      const drawn = (cropLayoutsByParent.get(key) ?? []).some(item => item.plan.id === planId);
+      if (drawn && editsCropLayoutDirectly(entry)) queueMicrotask(() => selectCropLayoutForEditing(key, planId));
+      else openCropLayout(entry, activeLocationId, { focusInputs: true });
       return true;
     }
     const metrics = areaObjects.get(key)?.metrics;
@@ -3618,15 +3684,17 @@ export default function GraphicalFields({
   });
   const handledCropLayout = useRef<string | null>(null);
   useEffect(() => {
+    // The shown crop date decides whether the link selects the drawn layout or opens its editor (#2349).
     if (!requestedCropLayout || requestedCropLayout.locationId !== activeLocationId || !objectInteractionEnabled
-      || activeSeasonId === undefined || locationPlans.loading || locationPlans.failed || cropDraftActive) return;
+      || activeSeasonId === undefined || !cropReference || !individualSeason
+      || locationPlans.loading || locationPlans.failed || cropDraftActive) return;
     if (handledCropLayout.current === requestedCropLayout.requestKey) return;
     handledCropLayout.current = requestedCropLayout.requestKey;
     if (!openExistingCropLayout(requestedCropLayout.planId)) {
       showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.cropLayout.unavailable') });
     }
-  }, [requestedCropLayout, activeLocationId, activeSeasonId, objectInteractionEnabled, locationPlans.loading,
-    locationPlans.failed, cropDraftActive, openExistingCropLayout, t]);
+  }, [requestedCropLayout, activeLocationId, activeSeasonId, cropReference, individualSeason, objectInteractionEnabled,
+    locationPlans.loading, locationPlans.failed, cropDraftActive, openExistingCropLayout, t]);
   const focusedRequest = useRef<string | null>(null);
   useEffect(() => {
     if (!individualCreationTarget || !individualSeason || !canEditIndividualPlants || loading || !layoutReady
@@ -3662,7 +3730,8 @@ export default function GraphicalFields({
   });
 
   const toggleGraphicFullscreen = useEventCallback(async (locationId: number) => {
-    objects.close();
+    // Fullscreen only changes the view: the selection and its inspector stay, like on zoom (#2300, #2349).
+    objects.closeMenu();
     await toggleFullscreen(locationId);
     focusGraphicWorkspace();
   });
@@ -3738,7 +3807,7 @@ export default function GraphicalFields({
   const contextToolbarHeight = wideSidebar ? 0 : measuredToolbarHeight;
   const editorToolbarRef = wideSidebar ? undefined : contextToolbarRef;
   // A placement still fits its bed when it opens in the sidebar, as it did when it shortened the drawing.
-  const placementSignal = wideSidebar ? (cropLayout.edit || layoutMoveSelection?.group ? 1 : 0) : contextToolbarHeight;
+  const placementSignal = wideSidebar ? (explicitCropEdit || layoutMoveSelection?.group ? 1 : 0) : contextToolbarHeight;
   const drawingHeight = Math.max(1, stageHeight - contextToolbarHeight);
   // While the toolbar is open the drawing starts lower. The camera follows, so the picture
   // stays where it was, except that a selected area near the top moves down just enough to
@@ -3751,9 +3820,9 @@ export default function GraphicalFields({
     if ((!stageResized && placementSignal === previous.height) || activeLocationId === null) return;
     const measurement = { height: placementSignal, stageWidth, stageHeight };
     // Fit after the toolbar is measured and when the available canvas changes size.
-    const placementBed = cropLayout.edit?.plan.bed ?? layoutMoveSelection?.parentId;
-    const fitPlacement = cropLayout.edit?.placingExisting || cropLayout.edit?.creation
-      || (compactPlanting && cropLayout.edit) || (objects.device === 'touch' && layoutMoveSelection?.group);
+    const placementBed = explicitCropEdit?.plan.bed ?? layoutMoveSelection?.parentId;
+    const fitPlacement = explicitCropEdit?.placingExisting || explicitCropEdit?.creation
+      || (compactPlanting && explicitCropEdit) || (objects.device === 'touch' && layoutMoveSelection?.group);
     // The stage and sheet resize independently during rotation. Finish fitting the bed
     // after either measurement settles, until the grower takes control of the camera.
     const stillFitted = fittedPlacementViewport.current === viewportByLocation[activeLocationId];
@@ -3775,7 +3844,7 @@ export default function GraphicalFields({
     const overview = fitCanvas(getContentBoundsForLocation(activeLocationId));
     const current = readViewport(viewportByLocation[activeLocationId], overview);
     let offset = 0;
-    if (contextToolbarHeight > 0 && !(compactPlanting && cropLayout.edit)) {
+    if (contextToolbarHeight > 0 && !(compactPlanting && explicitCropEdit)) {
       const key = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
       const rect = key ? areaObjects.get(key)?.rect : undefined;
       const top = rect ? current.y + rect.y * current.scale : Infinity;
@@ -4059,7 +4128,7 @@ export default function GraphicalFields({
   const beginMouseBox = (locationId: number, event: KonvaEventObject<MouseEvent>): boolean => {
     const explicit = boxToolLocation === locationId;
     if (event.evt.button !== 0 || !canBoxSelect(locationId)
-      || (!explicit && (!areaInteractionEnabled || cropLayout.edit || !isFreeBoxSpace(event)))) return false;
+      || (!explicit && (!areaInteractionEnabled || explicitCropEdit || !isFreeBoxSpace(event)))) return false;
     const stage = stageRefs.current[locationId];
     const start = boxPoint(locationId);
     if (!stage || !start) return false;
@@ -5412,7 +5481,8 @@ export default function GraphicalFields({
               if (rect) actions.push({ id: 'zoom-crop', group: 'details',
                 label: t('fields:graphical.cropLayout.zoomToCrop'), icon: <ZoomInMapIcon fontSize="small" />,
                 onClick: () => zoomToArea(rect) });
-              if (canManage) actions.push({ id: 'edit-layout', group: 'create',
+              // A saved layout is edited in its selection (#2349); only a proposal opens the placement editor.
+              if (canManage && !editsCropLayoutDirectly(entry)) actions.push({ id: 'edit-layout', group: 'create',
                 label: t('fields:graphical.cropLayout.editAction'), icon: <OpenWithIcon fontSize="small" />,
                 onClick: () => openCropLayout(entry, locationId, { focusInputs: true }) });
               if (canManage && (objects.menu?.gesture === 'touch' || objects.menu?.trigger)) actions.push({ id: 'select-layouts', group: 'create',
@@ -5421,7 +5491,8 @@ export default function GraphicalFields({
             }
             if (switching) actions.push({ id: 'switch-direction', group: 'create',
               label: t('fields:graphical.cropLayout.switchDirection'), icon: <AutorenewIcon fontSize="small" />,
-              onClick: () => openCropLayout(entry, locationId, { switchDirection: true }) });
+              onClick: () => editsCropLayoutDirectly(entry) ? switchCropLayoutDirection(cropMenuKey, entry)
+                : openCropLayout(entry, locationId, { switchDirection: true }) });
             if (!cropDraftActive && canManage && canModifyCropLayout(plan, activeSeasonId)) {
               if (!entry.proposed) actions.push({ id: 'unplace-layout', group: 'destructive', label: t('fields:graphical.cropLayout.remove'),
                 onClick: () => requestPlanningRemoval(undefined, plan) });
@@ -5542,7 +5613,7 @@ export default function GraphicalFields({
               objectKey={objectInteractionEnabled ? parentKey : undefined} moveSelection={selectedMove}
               moveEvents={objectInteractionEnabled && !cropDraftActive
                 ? (entry, selected) => cropMoveEvents(parentKey, entry, selected) : undefined}
-              coarse={coarsePointer}
+              moveWithRegion={Boolean(directCropEdit)} coarse={coarsePointer}
               onDraft={cropLayout.saving || moveSaving ? undefined : previewHandles}
               onSelectPart={cropLayout.saving || moveSaving ? undefined : cropLayout.selectPart}
               onGesture={(phase, kind, cancelled, stop) => {
@@ -5689,23 +5760,26 @@ export default function GraphicalFields({
           // A new plan keeps drawing with the tool of its first layout, so all of them share its spacing (#2299).
           const drawingTool = cropLayout.edit?.creation && showIndividualPanel
             ? cropLayout.edit.creation.layout.angle_deg !== undefined ? 'row' as const : 'area' as const : null;
-          const cropLayoutEditor = cropLayout.edit?.locationId === locationId && !dimensionEdit && (
-                    <GraphicalCropLayoutToolbar projectId={projectId} ref={editorToolbarRef} key={`crop-layout-${cropLayout.edit.plan.id}`}
+          // An explicit edit opens in the sidebar; a direct edit of the selected layout sits in its inspector (#2349).
+          const renderCropLayoutToolbar = (edit: CropLayoutEdit, direct: boolean) => (
+                    <GraphicalCropLayoutToolbar projectId={projectId} ref={direct ? undefined : editorToolbarRef}
+                      key={`${direct ? 'direct-' : ''}crop-layout-${edit.plan.id}`}
                       targetName={editedCropParent
                         ? areaObjects.get(graphicalObjectKey(editedCropParent.kind, editedCropParent.id))?.name : undefined}
                       plantsPerSqm={cropOptions.crops?.find(crop => crop.id === editingAreaCrop)?.plants_per_m2}
-                      edit={cropLayout.edit} saving={cropLayout.saving || moveSaving} error={cropLayout.error}
+                      edit={edit} saving={cropLayout.saving || moveSaving} error={cropLayout.error}
                       recovery={cropLayout.recovery ? { draft: cropLayout.recovery === 'draft',
                         onReload: () => { void cropLayout.reloadConflict(); } } : undefined}
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
-                      history={{ canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
+                      history={direct ? undefined : { canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
                       onSave={() => { void cropLayout.save(finishCropLayoutChange, false, finishCropPlanCreation); }}
+                      onCommit={direct ? () => cropLayout.commit(finishCropLayoutChange) : undefined}
                       confirmation={cropLayout.confirmation}
                       onConfirm={() => { void cropLayout.save(finishCropLayoutChange, true); }}
                       onDismissConfirmation={cropLayout.dismissConfirmation}
                       onCancel={cropLayout.close} onEscape={cropLayout.escape}
-                      parts={cropLayout.edit.creation || isMultiPartCropLayout(cropLayout.edit)
+                      parts={edit.creation || isMultiPartCropLayout(edit)
                         ? { onSelect: cropLayout.selectPart, onRemove: cropLayout.removePart } : undefined}
                       drawing={drawingTool && plantingTools ? {
                         tool: drawingTool, active: placingTool === drawingTool,
@@ -5713,6 +5787,10 @@ export default function GraphicalFields({
                         notice: individualPlants.editor.toolNotice && toolNoticeMessage(t, individualPlants.editor.toolNotice),
                       } : undefined} />
                   );
+          const cropLayoutEditor = explicitCropEdit?.locationId === locationId && !dimensionEdit
+            && renderCropLayoutToolbar(explicitCropEdit, false);
+          const directCropLayoutEditor = directCropEdit?.locationId === locationId
+            && selectedCropLayout?.plan.id === directCropEdit.plan.id ? renderCropLayoutToolbar(directCropEdit, true) : undefined;
           // The sidebar shows the selected area's own actions beside its measurements (#1993).
           const dimensionKey = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
           const dimensionExtraActions = wideSidebar && dimensionEdit && dimensionKey && canStartPhysicalAreaAction
@@ -5809,7 +5887,7 @@ export default function GraphicalFields({
                       onAreaRect: rect => { if (editableArea) fillToolArea(rect, editableArea); },
                     } : undefined} />
           );
-          const hasInspector = !locationIsEditable && areaInteractionEnabled && !cropLayout.edit
+          const hasInspector = !locationIsEditable && areaInteractionEnabled && !explicitCropEdit
             && Boolean(inspectedKey && objectModel.has(inspectedKey));
           const sidebarEditor = individualPanel || cropLayoutEditor || dimensionEditor || areaDraftPanel || moveToolbar || null;
           const sidebarHasContent = Boolean(sidebarEditor) || showSelectionBars || hasInspector;
@@ -5917,7 +5995,7 @@ export default function GraphicalFields({
                     handTool={mouseInput ? { active: handTool, toggle: toggleHandTool } : undefined}
                     selectionBox={touchInput ? {
                       active: boxToolLocation === locationId, toggle: () => toggleSelectionBoxTool(locationId),
-                      disabled: !areaInteractionEnabled || Boolean(cropLayout.edit),
+                      disabled: !areaInteractionEnabled || Boolean(explicitCropEdit),
                     } : undefined}
                     individualPlants={individualSeason && individualPlants.canEdit && !individualPlantsInWorkspaceToolbar
                       && !locationIsEditable && fullscreenLocationId !== locationId ? {
@@ -6244,7 +6322,7 @@ export default function GraphicalFields({
                   {areaInteractionEnabled && <GraphicalObjectOverlays interaction={inspection} onDismiss={dismissInspection} objects={objectModel}
                     viewport={viewport} stageWidth={stageWidth} stageHeight={drawingHeight}
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
-                    editingAreas={editingAreas} hidePreview={Boolean(cropLayout.edit)} selectedEditPlant={graphicEditPlantKey}
+                    editingAreas={editingAreas} hidePreview={Boolean(explicitCropEdit)} selectedEditPlant={graphicEditPlantKey}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
                     editPositionAction={object => areaPositionBasis(object.key) ? {
                       id: 'edit-position', group: 'details', label: t('fields:graphical.position.title'),
@@ -6333,10 +6411,10 @@ export default function GraphicalFields({
                       },
                     } : undefined} bedTasks={previewTasks} plantTasks={bedTasks} cropPreview={cropPreview}
                     plantingLabels={selectedBedPlantings}
-                    cropLayout={selectedCropLayout} cropLayoutMenu={cropLayoutMenu}
+                    cropLayout={selectedCropLayout} cropLayoutMenu={cropLayoutMenu} cropLayoutEditor={directCropLayoutEditor}
                     onOpenCropLayoutPlan={onOpenIndividualPlan}
                     onEditCropLayout={selectedCropLayout && canEditPlacedCropLayout(selectedCropLayout)
-                      ? () => {
+                      && !editsCropLayoutDirectly(selectedCropLayout) ? () => {
                         dismissInspection();
                         openCropLayout(selectedCropLayout, locationId, { focusInputs: true });
                       } : undefined}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { AxiosError, AxiosHeaders } from 'axios';
 import type { PlantingPlan } from '../api/types';
 import {
@@ -174,6 +174,149 @@ describe('crop-layout draft history', () => {
       await act(async () => { await result.current.save(onSaved, true); });
       expect(saveMock).toHaveBeenCalledTimes(1);
       expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('editing a selected saved layout directly (#2349)', () => {
+    const allocation = (area: string, plants: number) => ({ area_sqm: area, row_count: null, row_metres: null, plants });
+    const previewed = (recorded = false) => ({ data: {
+      before: allocation('2.00', 80), after: allocation('3.00', 120), expected_updated_at: plan.updated_at,
+      confirmation_token: 'signed', recorded_work: recorded
+        ? { events: { count: 1, items: [{ kind: 'sowing', date: '2026-04-01', year: null }] },
+          harvests: { count: 0, items: [] }, losses: { count: 0, items: [] } } : null,
+    } });
+    const saved = { ...plan, updated_at: '2026-05-01T10:05:00Z', undo_batch_id: 9,
+      layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1, length_m: 3 } };
+    const direct = () => {
+      previewMock.mockReset();
+      saveMock.mockReset();
+      getMock.mockReset();
+      const hook = renderHook(() => useCropLayoutEdit());
+      act(() => { hook.result.current.startDirect(plan, { widthM: 2, lengthM: 4 }, 1); });
+      return hook;
+    };
+    const resize = (result: ReturnType<typeof direct>['result'], onSaved: () => void) => {
+      act(() => { expect(result.current.beginGesture('resize')).toBe(true); });
+      act(() => { result.current.changeByGesture({ xM: 0, yM: 0, widthM: 1, lengthM: 3 }); });
+      act(() => { result.current.endGesture(onSaved); });
+    };
+
+    it('writes nothing when selected and saves a finished resize once, staying selected without draft steps', async () => {
+      const { result } = direct();
+      expect(result.current.edit).toMatchObject({ direct: true, focusInputs: false });
+      expect(previewMock).not.toHaveBeenCalled();
+      previewMock.mockResolvedValueOnce(previewed());
+      saveMock.mockResolvedValueOnce({ data: saved });
+      const onSaved = vi.fn();
+      resize(result, onSaved);
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect(saveMock).toHaveBeenCalledTimes(1);
+      expect(saveMock).toHaveBeenCalledWith(7, expect.objectContaining({ length_m: 3 }), plan.updated_at,
+        allocation('3.00', 120), {}, 'signed', undefined);
+      expect(onSaved).toHaveBeenCalledWith(9, 'fields:graphical.cropLayout.saved', true, false);
+      expect(result.current.edit).toMatchObject({ direct: true, plan: { updated_at: saved.updated_at } });
+      expect(result.current.edit?.values.lengthM).toBe(3);
+      expect(result.current.canUndo).toBe(false);
+    });
+
+    it('saves typed values once when they are confirmed and restores them with Escape before that', async () => {
+      const { result } = direct();
+      const onSaved = vi.fn();
+      act(() => { result.current.change({ ...result.current.edit!.values, lengthM: 3 }); });
+      act(() => { result.current.change({ ...result.current.edit!.values, lengthM: 2.5 }); });
+      expect(previewMock).not.toHaveBeenCalled();
+      act(() => { result.current.escape(); });
+      expect(result.current.edit).toMatchObject({ direct: true, values: { lengthM: 2 } });
+      act(() => { result.current.commit(onSaved); });
+      expect(previewMock).not.toHaveBeenCalled();
+      previewMock.mockResolvedValueOnce(previewed());
+      saveMock.mockResolvedValueOnce({ data: saved });
+      act(() => { result.current.change({ ...result.current.edit!.values, lengthM: 3 }); });
+      await act(async () => { result.current.commit(onSaved); });
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(previewMock).toHaveBeenCalledTimes(1);
+      expect(result.current.edit?.direct).toBe(true);
+    });
+
+    it('saves a value confirmed during a running save after it, on the newer version', async () => {
+      const { result } = direct();
+      const onSaved = vi.fn();
+      let finishFirst: (value: { data: typeof saved }) => void = () => undefined;
+      previewMock.mockResolvedValue(previewed());
+      saveMock.mockReturnValueOnce(new Promise(resolve => { finishFirst = resolve; }));
+      resize(result, onSaved);
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+      act(() => { result.current.change({ ...result.current.edit!.values, widthM: 0.8 }); });
+      act(() => { result.current.commit(onSaved); });
+      expect(saveMock).toHaveBeenCalledTimes(1);
+      saveMock.mockResolvedValueOnce({ data: { ...saved, updated_at: '2026-05-01T10:06:00Z', undo_batch_id: 10,
+        layout: { ...saved.layout, width_m: 0.8 } } });
+      await act(async () => { finishFirst({ data: saved }); });
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
+      expect(previewMock).toHaveBeenLastCalledWith(7, expect.objectContaining({ width_m: 0.8, length_m: 3 }),
+        saved.updated_at, {}, undefined);
+      expect(saveMock).toHaveBeenCalledTimes(2);
+      expect(result.current.edit).toMatchObject({ direct: true, values: { widthM: 0.8, lengthM: 3 } });
+    });
+
+    it('does not save an invalid result and restores the saved values when the grower declines recorded work', async () => {
+      const { result } = direct();
+      const onSaved = vi.fn();
+      act(() => { result.current.beginGesture('resize'); });
+      act(() => { result.current.changeByGesture({ xM: 1.5, yM: 0, widthM: 1, lengthM: 2 }); });
+      act(() => { result.current.endGesture(onSaved); });
+      expect(result.current.problem).toBe('fields:graphical.cropLayout.outside');
+      expect(previewMock).not.toHaveBeenCalled();
+      act(() => { result.current.escape(); });
+      previewMock.mockResolvedValueOnce(previewed(true));
+      resize(result, onSaved);
+      await waitFor(() => expect(result.current.confirmation).not.toBeNull());
+      expect(saveMock).not.toHaveBeenCalled();
+      // Leaving the fields for the decision sends the same values only once.
+      act(() => { result.current.commit(onSaved); });
+      expect(previewMock).toHaveBeenCalledTimes(1);
+      act(() => { result.current.dismissConfirmation(); });
+      expect(result.current.edit).toMatchObject({ direct: true, values: { lengthM: 2 } });
+      expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    it('recovers the saved values and the newest version after a rejected edit', async () => {
+      const { result } = direct();
+      const onSaved = vi.fn();
+      previewMock.mockRejectedValueOnce(new AxiosError('conflict', '409', undefined, undefined, {
+        status: 409, statusText: 'Conflict', headers: {}, config: { headers: new AxiosHeaders() },
+        data: { code: 'layout_preview_stale', conflict: { subject: 'crop_layout', actor: 'other' } },
+      }));
+      getMock.mockResolvedValueOnce({ data: { ...plan, updated_at: '2026-05-01T10:07:00Z' } });
+      resize(result, onSaved);
+      await waitFor(() => expect(getMock).toHaveBeenCalled());
+      await waitFor(() => expect(result.current.saving).toBe(false));
+      expect(result.current.edit).toMatchObject({ direct: true, values: { lengthM: 2 },
+        plan: { updated_at: '2026-05-01T10:07:00Z' } });
+      expect(result.current.recovery).toBe('move');
+      expect(saveMock).not.toHaveBeenCalled();
+      expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    it('keeps a value typed while the saved version reloads after a failed save, and saves it next', async () => {
+      const { result } = direct();
+      const onSaved = vi.fn();
+      previewMock.mockRejectedValueOnce(new AxiosError('bad', '400', undefined, undefined, {
+        status: 400, statusText: 'Bad Request', headers: {}, config: { headers: new AxiosHeaders() }, data: {},
+      }));
+      let finishReload: (value: { data: typeof plan }) => void = () => undefined;
+      getMock.mockReturnValueOnce(new Promise(resolve => { finishReload = resolve; }));
+      resize(result, onSaved);
+      await waitFor(() => expect(getMock).toHaveBeenCalled());
+      expect(result.current.edit).toMatchObject({ values: { lengthM: 2 } });
+      act(() => { result.current.change({ ...result.current.edit!.values, lengthM: 2.5 }); });
+      act(() => { result.current.commit(onSaved); });
+      previewMock.mockResolvedValueOnce(previewed());
+      saveMock.mockResolvedValueOnce({ data: { ...saved, layout: { ...saved.layout, length_m: 2.5 } } });
+      await act(async () => { finishReload({ data: plan }); });
+      await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1));
+      expect(previewMock).toHaveBeenLastCalledWith(7, expect.objectContaining({ length_m: 2.5 }), plan.updated_at, {}, undefined);
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     });
   });
 

@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
+import useEventCallback from '@mui/utils/useEventCallback';
 import { plantingPlanAPI } from '../api/api';
 import { extractApiErrorMessage } from '../api/errors';
 import type {
@@ -87,6 +88,11 @@ export interface CropLayoutEdit {
   originalParts?: CropLayoutValues[];
   /** Undo and redo of the draft (#1780): one step per drag, resize, field's typed value or added layout. */
   history?: DraftHistory<CropLayoutDraftState>;
+  /**
+   * A selected saved layout edited in place (#2349): a finished gesture or a confirmed value is
+   * saved at once and undone through the checked history, so the draft keeps no Save or steps.
+   */
+  direct?: boolean;
 }
 
 /** Everything one draft step restores: the layouts and which one is selected. */
@@ -156,6 +162,12 @@ const sameParts = (a: readonly CropLayoutValues[], b: readonly CropLayoutValues[
 
 const sameState = (a: CropLayoutDraftState, b: CropLayoutDraftState) => (
   (a.activePart ?? 0) === (b.activePart ?? 0) && sameParts(cropLayoutParts(a), cropLayoutParts(b)));
+
+/** Values typed in a direct edit (#2349) since `since` stay a draft on the reloaded saved state. */
+function withTypedValues(reloaded: CropLayoutEdit, current: CropLayoutEdit, since?: CropLayoutDraftState): CropLayoutEdit {
+  return since && current.direct && !sameState(draftState(current), since)
+    ? { ...reloaded, values: current.values, siblings: current.siblings, activePart: current.activePart } : reloaded;
+}
 
 export function cropLayoutChanged(edit: CropLayoutEdit): boolean {
   if (isMultiPartCropLayout(edit)) return !sameParts(cropLayoutParts(edit), edit.originalParts ?? [edit.original]);
@@ -381,6 +393,8 @@ export function useCropLayoutEdit() {
     values: CropLayoutValues; automatic: boolean } | null>(null);
   const pendingWrite = useRef(false);
   const editGeneration = useRef(0);
+  const commitRequest = useRef<SavedCropLayout | null>(null);
+  const [commitTick, setCommitTick] = useState(0);
 
   /** `part` selects one layout of a plan saved as several (#2299). */
   const start = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
@@ -405,6 +419,21 @@ export function useCropLayoutEdit() {
     setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, scene, original, ...state,
       focusInputs, placingExisting, proposed, creation });
   };
+  /** Shows a selected saved layout's handles and values for direct editing (#2349); writes nothing. */
+  const startDirect = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
+    locationId: number, scene?: GraphicPlacementScene, focusInputs = false) => {
+    const state = plan.layout && layoutDraftState(plan);
+    if (!state || pendingWrite.current) return;
+    editGeneration.current += 1;
+    typing.current = false;
+    gesture.current = null;
+    commitRequest.current = null;
+    setError(null);
+    setRecovery(null);
+    setConfirmation(null);
+    setEdit({ plan, name: formatCropDisplayName(plan), locationId, bed, scene, original: state.originalParts?.[0] ?? state.values,
+      ...state, focusInputs, direct: true });
+  };
   const startCreation = (creation: CropLayoutCreation, locationId: number) => {
     const { input, layout, spacing, recommendedSpacing, bed } = creation;
     start({ ...input, id: NEW_CROP_LAYOUT_ID, layout, layout_spacing: spacing, layout_recommended_spacing: recommendedSpacing },
@@ -412,7 +441,7 @@ export function useCropLayoutEdit() {
   };
   const withState = (current: CropLayoutEdit, before: CropLayoutDraftState, next: CropLayoutDraftState): CropLayoutEdit => {
     const updated = { ...current, values: next.values, siblings: next.siblings, activePart: next.activePart };
-    return sameState(before, next) ? updated
+    return current.direct || sameState(before, next) ? updated
       : { ...updated, history: recordDraftStep(current.history ?? emptyDraftHistory(), before) };
   };
   const withStep = (current: CropLayoutEdit, before: CropLayoutValues, values: CropLayoutValues): CropLayoutEdit => (
@@ -523,6 +552,7 @@ export function useCropLayoutEdit() {
     editGeneration.current += 1;
     typing.current = false;
     gesture.current = null;
+    commitRequest.current = null;
     setEdit(null);
     setError(null);
     setRecovery(null);
@@ -575,8 +605,7 @@ export function useCropLayoutEdit() {
     return t(current.plan.layout?.procedural ? 'fields:individualPlants.generation.noFit' : 'plantingPlans:placement.noFit');
   };
   // The selected layout reports first; every other layout of the plan must be valid too (#2299).
-  const problem = (() => {
-    if (!edit) return null;
+  const problemOf = (edit: CropLayoutEdit) => {
     const own = partProblem(edit, edit.values);
     if (own || !edit.siblings?.length) return own;
     const parts = cropLayoutParts(edit);
@@ -593,7 +622,8 @@ export function useCropLayoutEdit() {
       return t('fields:graphical.cropLayout.parts.overlap');
     }
     return null;
-  })();
+  };
+  const problem = edit ? problemOf(edit) : null;
 
   const create = async (layout: PlantLayout, onCreated: (plan: PlantingPlan) => void) => {
     if (!edit?.creation || pendingWrite.current) return;
@@ -617,7 +647,8 @@ export function useCropLayoutEdit() {
     }
   };
 
-  const refreshSaved = async (id = edit?.plan.id) => {
+  /** `typedSince`: a direct edit's state when the reload started; values typed after it stay a draft. */
+  const refreshSaved = async (id = edit?.plan.id, typedSince?: CropLayoutDraftState) => {
     if (id === undefined) return false;
     const generation = editGeneration.current;
     const version = edit?.plan.id === id ? edit.plan.updated_at : undefined;
@@ -627,7 +658,7 @@ export function useCropLayoutEdit() {
       const loaded = Boolean(layoutDraftState(data));
       if (loaded) setEdit(current => current?.plan.id === id
         && (current.plan.updated_at ?? '') <= (data.updated_at ?? '')
-        ? reloadedEdit(current, { ...data, id }) ?? current : current);
+        ? withTypedValues(reloadedEdit(current, { ...data, id }) ?? current, current, typedSince) : current);
       return loaded;
     } catch { /* The edit can still show its last confirmed position and save error. */ }
     return false;
@@ -656,6 +687,8 @@ export function useCropLayoutEdit() {
     if (!currentEdit.plan.updated_at || pendingWrite.current || recovery === 'draft') return;
     const { id, updated_at } = currentEdit.plan;
     const generation = editGeneration.current;
+    // An automatic move and a direct edit (#2349) stay selected and recover the saved values on failure.
+    const inPlace = automatic || Boolean(currentEdit.direct);
     const spacing: CropLayoutSpacingInput = {};
     const { inRowSpacingM } = currentEdit.values;
     const rowSpacingM = cropLayoutSpacing(currentEdit.values)?.row_m;
@@ -683,12 +716,16 @@ export function useCropLayoutEdit() {
         id, layout, preview.expected_updated_at ?? updated_at, preview.after, spacing, preview.confirmation_token, currentEdit.scene,
       );
       if (editGeneration.current === generation) {
-        if (automatic) {
-          setEdit(current => current?.plan.id === id
-            ? { ...(reloadedEdit(current, { ...result.data, id }) ?? current), proposed: false } : current);
+        setConfirmation(null);
+        if (inPlace) {
+          setEdit(current => {
+            if (current?.plan.id !== id) return current;
+            const reloaded = { ...(reloadedEdit(current, { ...result.data, id }) ?? current), proposed: false };
+            return withTypedValues(reloaded, current, draftState(currentEdit));
+          });
         } else close();
       }
-      const quiet = automatic || Boolean(layout.procedural || currentEdit.plan.parcel || currentEdit.plan.site);
+      const quiet = inPlace || Boolean(layout.procedural || currentEdit.plan.parcel || currentEdit.plan.site);
       onSaved(result.data.undo_batch_id, t('fields:graphical.cropLayout.saved', { name: currentEdit.name }), quiet, currentEdit.plan.bed != null);
     } catch (failure) {
       if (editGeneration.current !== generation) return;
@@ -704,19 +741,20 @@ export function useCropLayoutEdit() {
       const conflict = readGraphicConflict(failure);
       setError(response?.code === 'layout_allocation_conflict' && response.record
         ? cropLayoutCorrectionMessage(response.record, t)
-        : conflict ? graphicConflictMessage(t, conflict, automatic ? 'move' : 'layoutDraft')
+        : conflict ? graphicConflictMessage(t, conflict, inPlace ? 'move' : 'layoutDraft')
           : extractApiErrorMessage(failure, t, t('fields:graphical.cropLayout.saveError')));
       setConfirmation(null);
       if (conflict) {
-        setRecovery(automatic ? 'move' : 'draft');
+        setRecovery(inPlace ? 'move' : 'draft');
       }
-      if (automatic) {
+      if (inPlace) {
         setEdit(current => current?.plan.id === id ? { ...current, ...savedSelection(current) } : current);
-        await refreshSaved(id);
+        await refreshSaved(id, savedSelection(currentEdit));
       }
     } finally {
       pendingWrite.current = false;
       setSaving(false);
+      if (commitRequest.current) setCommitTick(tick => tick + 1);
     }
   };
   const save = (onSaved: SavedCropLayout, confirm = false, onCreated?: (plan: PlantingPlan) => void) => {
@@ -725,12 +763,19 @@ export function useCropLayoutEdit() {
     return onCreated && edit.creation ? create(layout, onCreated) : write(edit, layout, confirm, onSaved);
   };
 
+  /** Saves the direct edit's confirmed values (#2349) after the change that confirmed them has rendered. */
+  const commit = (onSaved: SavedCropLayout) => {
+    typing.current = false;
+    commitRequest.current = onSaved;
+    setCommitTick(tick => tick + 1);
+  };
   const endGesture = (onSaved?: SavedCropLayout, cancelled = false) => {
     if (cancelled) { cancelGesture(); return; }
     const active = gesture.current;
     gesture.current = null;
     if (!active || edit?.plan.id !== active.planId || sameValues(active.before, active.values)) return;
-    const next = withStep({ ...edit, values: active.before }, active.before, active.values);
+    const next = edit.direct ? { ...edit, values: active.values }
+      : withStep({ ...edit, values: active.before }, active.before, active.values);
     setEdit(next);
     const layout = edit.plan.layout;
     if (onSaved && active.automatic && layout && active.values.xM !== null && active.values.yM !== null) {
@@ -738,13 +783,36 @@ export function useCropLayoutEdit() {
       const moved = isMultiPartCropLayout(next) ? cropLayoutFromEdit(next)
         : { ...layout, x_m: active.values.xM, y_m: active.values.yM };
       if (moved) void write(next, moved, false, onSaved, true);
+    } else if (onSaved && next.direct) {
+      // A finished resize is one checked edit (#2349); an invalid one stays visible with its problem.
+      commit(onSaved);
     }
+  };
+  const runCommit = useEventCallback(() => {
+    // A value confirmed while another one is saved waits for that write, then is saved on the newer state.
+    if (pendingWrite.current) return;
+    const onSaved = commitRequest.current;
+    commitRequest.current = null;
+    // Values waiting for their recorded-work decision are not sent again when the focus moves to it.
+    if (!onSaved || confirmation || !edit?.direct || !cropLayoutChanged(edit) || problemOf(edit)) return;
+    const layout = cropLayoutFromEdit(edit);
+    if (layout) void write(edit, layout, false, onSaved);
+  });
+  useEffect(() => {
+    if (commitTick) runCommit();
+  }, [commitTick, runCommit]);
+  /** A declined decision keeps a draft open, but restores a direct edit's saved values (#2349). */
+  const dismissConfirmation = () => {
+    setConfirmation(null);
+    if (edit?.direct) setEdit(current => current && { ...current, ...savedSelection(current) });
   };
 
   return {
-    edit, saving, error, recovery, reloadConflict, problem, start, startCreation, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, cancelGesture, nudge, close, escape, refreshSaved,
+    edit, saving, error, recovery, reloadConflict, problem, start, startDirect, commit, startCreation, change, changeDirection, endTyping, beginGesture, changeByGesture, endGesture, cancelGesture, nudge, close, escape, refreshSaved,
     addPart, selectPart, removePart,
-    confirmation, dismissConfirmation: () => setConfirmation(null),
+    confirmation, dismissConfirmation,
+    /** A write or a requested commit is under way: the selection waits before it replaces the edit. */
+    isPending: () => pendingWrite.current || commitRequest.current !== null,
     save, undo: () => step('undo'), redo: () => step('redo'),
     canUndo: Boolean(edit?.history?.past.length), canRedo: Boolean(edit?.history?.future.length),
   };

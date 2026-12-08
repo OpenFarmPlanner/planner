@@ -213,7 +213,9 @@ test.describe('the same Graphic details for one object however it was selected (
     // A click shows the layout's facts, tasks and actions.
     await click(layout);
     const clickedLayout = await inspected(page, 3);
-    expect(clickedLayout.actions).toContain('Pflanzmuster bearbeiten');
+    // The inspector edits the saved layout directly, without an edit command (#2349).
+    expect(clickedLayout.actions).not.toContain('Pflanzmuster bearbeiten');
+    expect(clickedLayout.text).toContain('Anbauwerte');
     await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${fixture.layout}`]);
     await preview.getByRole('button', { name: 'Schließen', exact: true }).click();
     await nothingSelected();
@@ -281,7 +283,7 @@ test.describe('the same Graphic details for one object however it was selected (
     await canvasInteractionPoint(page, layout);
     await boxAround(page, layout);
     await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Blattgemüse');
-    await expect(preview.getByRole('button', { name: 'Edit planting layout' })).toBeVisible();
+    await expect(preview.getByRole('region', { name: 'Planting allocation' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Selected planting layouts' })).toHaveCount(0);
     await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'de' });
   });

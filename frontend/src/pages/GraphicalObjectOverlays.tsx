@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, Button, IconButton, MenuItem, Stack, Typography } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
@@ -75,7 +75,10 @@ function SelectionLines({ lines }: { lines: readonly Fact[] }) {
   ))}</>;
 }
 
-function CropLayoutFacts({ crop, bed, phase }: { crop: CropLayoutEntry; bed: string; phase: string | null }) {
+/** With `editable`, the inspector's editor shows the area, rows and plants as planting values (#2349). */
+function CropLayoutFacts({ crop, bed, phase, editable }: {
+  crop: CropLayoutEntry; bed: string; phase: string | null; editable: boolean;
+}) {
   const { t, i18n } = useTranslation(['fields', 'plantingPlans', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
   const { plan } = crop;
@@ -93,8 +96,8 @@ function CropLayoutFacts({ crop, bed, phase }: { crop: CropLayoutEntry; bed: str
     joinFacts(crop.proposed ? t('graphical.cropLayout.automatic') : t('graphical.objects.layoutType'), bed),
     joinFacts(width !== null && length !== null
       && t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) }),
-    plan.area_usage_sqm != null && `${format(plan.area_usage_sqm, 2)} ${t('common:units.squareMeters')}`),
-    joinFacts(plan.row_count != null && plan.planned_row_metres != null
+    !editable && plan.area_usage_sqm != null && `${format(plan.area_usage_sqm, 2)} ${t('common:units.squareMeters')}`),
+    !editable && joinFacts(plan.row_count != null && plan.planned_row_metres != null
       && t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), metres: format(plan.planned_row_metres) }),
     plants),
     joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) })),
@@ -180,6 +183,8 @@ interface OverlayProps {
   plantingLabels?: ReadonlyMap<number, PlantingLabel>;
   cropLayout?: CropLayoutEntry;
   cropLayoutMenu?: { name: string; actions: HierarchyRowAction[] };
+  /** The selected saved layout's direct editor (#2349), between its actions and its tasks. */
+  cropLayoutEditor?: ReactNode;
   onEditCropLayout?: () => void;
   onConvertCropLayout?: () => void;
   onOpenCropLayoutPlan?: (id: number) => void;
@@ -228,7 +233,7 @@ export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
   canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
-  canComplete, showLocationLabel, cropLayout, cropLayoutMenu, onEditCropLayout, onConvertCropLayout, onOpenCropLayoutPlan, plantingLabels,
+  canComplete, showLocationLabel, cropLayout, cropLayoutMenu, cropLayoutEditor, onEditCropLayout, onConvertCropLayout, onOpenCropLayoutPlan, plantingLabels,
   selectedEditPlant, inspectorTarget, bedCapacityWarnings, onDismiss,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
@@ -278,7 +283,7 @@ export function GraphicalObjectOverlays({
     if (!selection) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!(event.target instanceof Element) || preview.current?.contains(event.target)) return;
-      // Zooming, fitting and disclosing the navigation tools are camera moves, not a click away (#2300).
+      // Zooming, fitting, disclosing the navigation tools (#2300) and Undo or Redo (#2349) are no click away.
       if (event.target.closest('[data-graphical-crop-time], [role="menu"], [role="dialog"], [data-graphical-sidebar], [data-graphical-camera]')) return;
       keyboardPreview.current = null;
       if (!event.target.closest('.konvajs-content, [data-graphical-object-target]')) dismiss();
@@ -570,7 +575,8 @@ export function GraphicalObjectOverlays({
                   keyboardPreview.current = null;
                 }} sx={{ width: 36, height: 36 }}><CloseIcon fontSize="small" /></IconButton>
               </Stack>
-              {cropLayout ? <CropLayoutFacts crop={cropLayout} bed={selection.name} phase={layoutPhase} />
+              {cropLayout ? <CropLayoutFacts crop={cropLayout} bed={selection.name} phase={layoutPhase}
+                editable={Boolean(cropLayoutEditor)} />
                 : selection.type === 'plant' ? plantFacts(selection) : <ObjectFacts object={selection} />}
             </Box>
             {/* One action per purpose (#2124): the edit command, then the specific detail navigation. */}
@@ -596,6 +602,7 @@ export function GraphicalObjectOverlays({
                 </Button>
               </>}
             </Stack>
+            {cropLayout && cropLayoutEditor}
             {selection.type === 'bed' && !cropLayout && cropPreview && <GraphicalCropPreview {...cropPreview} />}
             {selection.type === 'bed' && !cropLayout && seasonId !== undefined && (
               <Box>
