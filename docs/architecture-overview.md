@@ -236,7 +236,9 @@ two-option mode selector `GraphicalModeSelector` (Planning, the default, and
 Edit areas) on the left, followed on wide layouts by the Undo/Redo/selection
 rectangle group; the crop date, the save status (`GraphicalSaveStatus`,
 derived in `graphicalSaveStatus.ts`) and Graphic settings on the right. The
-selector appears when there are multiple locations, and the mode options become
+selector appears only when there are multiple locations; a single location is
+selected automatically and has no toolbar control, as the canvas names it
+(#2352). The mode options become
 icons with tooltips as space tightens. Edit areas hides plant creation and the
 crop date. While a plant draft is open, Edit areas stays visible but disabled
 with the reason in its tooltip. The remaining controls keep their positions.

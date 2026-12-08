@@ -4,7 +4,7 @@ La vista grafica mostra le tue superfici coltivate come pianta in scala, così c
 
 ## Scegliere sito e modalità
 
-1. Scegli il sito nella barra degli strumenti sopra il grafico.
+1. Se hai più siti, scegli il sito nella barra degli strumenti sopra il grafico. Un sito unico viene selezionato automaticamente.
 2. Scegli la modalità:
    - **Pianificazione**: collocare piante nelle aiuole e posizionare le serie.
    - **Modifica superfici**: aggiungere, spostare e ruotare appezzamenti e aiuole e cambiarne le dimensioni.

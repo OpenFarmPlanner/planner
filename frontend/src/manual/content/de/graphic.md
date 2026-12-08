@@ -4,7 +4,7 @@ Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gel
 
 ## Standort und Modus wählen
 
-1. Wähle den Standort in der Werkzeugleiste über der Grafik.
+1. Hast du mehrere Standorte, wähle den Standort in der Werkzeugleiste über der Grafik. Ein einziger Standort ist automatisch ausgewählt.
 2. Wähle den Modus:
    - **Anbauplanung**: Pflanzen in Beete setzen und Anbaupläne platzieren.
    - **Flächen bearbeiten**: Parzellen und Beete hinzufügen, verschieben, drehen und ihre Maße ändern.

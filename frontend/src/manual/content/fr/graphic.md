@@ -4,7 +4,7 @@ La vue graphique montre vos surfaces de culture sous forme de plan à l’échel
 
 ## Choisir le site et le mode
 
-1. Choisissez le site dans la barre d’outils au-dessus du graphique.
+1. Si vous avez plusieurs sites, choisissez le site dans la barre d’outils au-dessus du graphique. Un site unique est sélectionné automatiquement.
 2. Choisissez le mode :
    - **Planification** : placer des plantes dans les planches et positionner les séries.
    - **Modifier les surfaces** : ajouter, déplacer et faire pivoter parcelles et planches et modifier leurs dimensions.

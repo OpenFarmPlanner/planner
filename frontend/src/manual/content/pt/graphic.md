@@ -4,7 +4,7 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
 
 ## Escolher exploração e modo
 
-1. Escolha a exploração na barra de ferramentas acima do gráfico.
+1. Se tiver várias explorações, escolha a exploração na barra de ferramentas acima do gráfico. Uma exploração única é selecionada automaticamente.
 2. Escolha o modo:
    - **Planeamento**: colocar plantas nos canteiros e posicionar séries.
    - **Editar áreas**: adicionar, mover e rodar parcelas e canteiros e alterar as suas dimensões.

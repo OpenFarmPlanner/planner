@@ -4,7 +4,7 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
 
 ## Choose location and mode
 
-1. Choose the location in the toolbar above the Graphic.
+1. If you have several locations, choose the location in the toolbar above the Graphic. A single location is selected automatically.
 2. Choose the mode:
    - **Planning**: place plants in beds and position planting plans.
    - **Edit areas**: add, move and rotate fields and beds and change their dimensions.

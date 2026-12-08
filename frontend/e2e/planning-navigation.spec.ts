@@ -55,21 +55,48 @@ test('opens the selected parcel in Graphic and preserves its draft on cancelled 
   await expect(toolbar.getByRole('button', { name: 'Anbauplanung', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
+/** A single location has no control in the toolbar: nothing follows the mode but the workspace tools (#2352). */
+async function expectNoLocationControl(page: Page, width: number, fullscreen = false) {
+  const toolbar = page.getByTestId('graphical-workspace-controls');
+  const mode = toolbar.getByTestId('graphical-mode-selector');
+  await expect(mode).toBeVisible();
+  await expect(toolbar.getByTestId('graphical-location-name')).toHaveCount(0);
+  await expect(toolbar.getByRole('combobox')).toHaveCount(0);
+  await expect(toolbar.getByTestId('LocationOnOutlinedIcon')).toHaveCount(0);
+  // Undo and Redo leave the toolbar for the canvas in fullscreen and on narrow toolbars.
+  if (width < 1200 || fullscreen) return;
+  // No space stays reserved between the mode and the Undo/Redo group.
+  const tools = toolbar.getByTestId('graphical-history-tools');
+  await expect.poll(async () => {
+    const [modeBox, toolsBox] = await Promise.all([mode.boundingBox(), tools.boundingBox()]);
+    return modeBox && toolsBox ? Math.round(toolsBox.x - (modeBox.x + modeBox.width)) : null;
+  }).toBeLessThanOrEqual(8);
+}
+
 for (const width of [1440, 375]) {
-  test(`keeps the location beside the mode at ${width}px and remembers an explicit switch`, async ({ page, request }) => {
+  test(`hides a single location, keeps a choice beside the mode at ${width}px and remembers an explicit switch`, async ({
+    page, request,
+  }) => {
     await page.setViewportSize({ width, height: 900 });
     await loginWithDeterministicProject(page, request, `graphic-planning-site-${width}`, { loginAsAdmin: true });
+    const { results: [only] } = await apiRequest<{ results: { name: string }[] }>(page, 'GET', '/locations/');
+    const original = only.name;
     await page.goto('/app/fields-beds');
     await openPlanningDestination(page, 'graphic-planning');
     const toolbar = page.getByTestId('graphical-workspace-controls');
     const name = toolbar.getByTestId('graphical-location-name');
-    await expect(name).toBeVisible();
-    const original = await name.innerText();
-    expect(original.trim()).toBeTruthy();
-    await expect(toolbar.getByRole('combobox')).toHaveCount(0);
-    await expectToolbarOrder(page);
+    await expectNoLocationControl(page, width);
+    await toolbar.getByRole('button', { name: 'Flächen bearbeiten' }).click();
+    await expectNoLocationControl(page, width);
+    await toolbar.getByRole('button', { name: 'Anbauplanung', exact: true }).click();
+    await activateCanvasTool(page, 'Vollbild öffnen');
+    await expect.poll(() => toolbar.evaluate(node => document.fullscreenElement?.contains(node))).toBe(true);
+    await expectNoLocationControl(page, width, true);
+    await activateCanvasTool(page, 'Vollbild schließen');
     await apiRequest(page, 'POST', '/locations/', { name: 'Am langen Felsenweg' });
     await page.reload();
+    await expect(name).toHaveText(original);
+    await expectToolbarOrder(page);
     await toolbar.getByRole('button', { name: 'Flächen bearbeiten' }).click();
     await toolbar.getByRole('combobox').click();
     await page.getByRole('option', { name: 'Am langen Felsenweg' }).click();
@@ -120,7 +147,9 @@ test('remembers a separate Graphic location for each project', async ({ page, re
     // Creating a project makes it active and gives it an initial location.
     await page.reload();
     await expect(switcher).toContainText(secondName);
-    await expect(name).toHaveText(secondName);
+    // Its only location is selected and named by the canvas, not the toolbar (#2352).
+    await expect(page.getByRole('region', { name: `Standort: ${secondName}`, exact: true })).toBeVisible();
+    await expect(name).toHaveCount(0);
     await apiRequest(page, 'POST', '/locations/', { name: 'Zusatzfläche Ost' });
     await page.reload();
     await page.getByRole('combobox', { name: /^Standort/ }).click();

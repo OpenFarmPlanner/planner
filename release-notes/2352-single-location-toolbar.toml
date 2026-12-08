@@ -1,0 +1,25 @@
+id = "2352-single-location-toolbar"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Hat ein Projekt nur einen Standort, zeigt die Grafik oben keine Standortangabe mehr; der Standort steht bereits in der Zeichnung."
+
+[text.en]
+summary = "When a project has only one location, the graphic no longer shows a location control above it; the drawing already names the location."
+
+[text.fr]
+summary = "Quand un projet n'a qu'un site, le plan n'affiche plus de choix de site au-dessus ; le dessin indique déjà le site."
+
+[text.es]
+summary = "Si un proyecto tiene una sola ubicación, el plano ya no muestra la ubicación encima; el dibujo ya la indica."
+
+[text.it]
+summary = "Se un progetto ha un solo sito, la mappa non mostra più il sito in alto; il disegno lo indica già."
+
+[text.pt]
+summary = "Quando um projeto tem apenas uma exploração, o esquema deixa de a mostrar por cima; o desenho já a indica."
+
+[text.nl]
+summary = "Heeft een project maar één locatie, dan toont de tekening die niet meer erboven; de tekening noemt de locatie al."

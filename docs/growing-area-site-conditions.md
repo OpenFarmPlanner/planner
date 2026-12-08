@@ -131,8 +131,8 @@ logic stays separate: `components/hierarchy/utils/growingAreaSearch.ts` here,
 
 List and Graphic stay in the shared topbar. Add location appears there in List
 and in Edit areas. The Graphic workspace has exactly one content toolbar
-(#1993). Its left side holds the location selector (with more than one
-location) and a two-option mode selector, **Planning** (default) and **Edit
+(#1993). Its left side holds the location selector (only with more than one
+location; a single location has no control there, #2352) and a two-option mode selector, **Planning** (default) and **Edit
 areas**; from 1200 px it also holds the icon group Undo, Redo and the
 multi-selection rectangle, which stays reachable whether the sidebar is open or
 not. Its right side holds the reference date (Planning only), the save status
