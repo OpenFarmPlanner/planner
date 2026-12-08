@@ -12,6 +12,11 @@ windows of the matching kind; without them there is no hint:
   planting date minus the effective propagation duration;
 - transplanting bought-in plants: the planting date against the Pflanzung windows.
 
+The windows are those that apply in the plan's growing environment, the
+cultivation environment of its parcel (or its bed's parcel): per kind the
+windows limited to that environment, otherwise the general ones. A location
+plan, or a parcel without an environment, uses only the general windows.
+
 General harvest periods are shown on the crop. Plan dates follow the plan's
 explicit dates or its planting date and durations.
 
@@ -26,7 +31,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
-from farm.models import Crop, PlantingPlan
+from farm.models import Bed, Crop, Field, PlantingPlan
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_general_crop_index,
@@ -40,7 +45,9 @@ from farm.services.timing_windows import (
     TimingWindow,
     TimingWindowIndex,
     any_window_contains,
+    applicable_windows,
     load_timing_window_index,
+    normalize_environment,
     windows_by_kind,
 )
 
@@ -49,18 +56,42 @@ PRE_CULTIVATION = 'pre_cultivation'
 
 @dataclass(frozen=True)
 class TimingWindowFinding:
-    """A plan date outside every window of one kind."""
+    """A plan date outside every applicable window of one kind.
+
+    ``environment`` is the growing environment the windows are limited to, or
+    ``None`` when the general windows applied.
+    """
 
     kind: str
     checked_date: date
     windows: tuple[TimingWindow, ...]
 
+    @property
+    def environment(self) -> str | None:
+        return self.windows[0].environment if self.windows else None
+
     def as_dict(self) -> dict[str, Any]:
         return {
             'kind': self.kind,
             'date': self.checked_date.isoformat(),
+            'environment': self.environment,
             'windows': [window.as_dict() for window in self.windows],
         }
+
+
+def plan_environment(plan: PlantingPlan) -> str | None:
+    """The plan's final growing environment: its parcel's, or its bed's parcel's.
+
+    ``None`` for a location plan, a plan without an area and a parcel without
+    a recorded environment. Reads the related rows the plan list already
+    selects (``bed__field``, ``parcel``).
+    """
+    area: Bed | Field | None = None
+    if plan.bed_id:
+        area = plan.bed.field
+    elif plan.parcel_id:
+        area = plan.parcel
+    return normalize_environment(area.cultivation_environment if area else None)
 
 
 def plan_uses_own_propagation(
@@ -133,14 +164,19 @@ class TimingWindowChecker:
             self._windows = load_timing_window_index(project_id=self.project_id)
         return self._windows
 
+    def applicable_windows(self, plan: PlantingPlan) -> list[TimingWindow]:
+        """The crop's effective windows that apply in the plan's growing environment."""
+        if plan.crop is None or not self.windows:
+            return []
+        return applicable_windows(
+            resolve_effective_timing_window_list(plan.crop, self.windows, self.general_crop_index),
+            plan_environment(plan),
+        )
+
     def check_plan(self, plan: PlantingPlan) -> list[TimingWindowFinding]:
         crop = plan.crop
-        if crop is None or not self.windows:
-            return []
-        effective = windows_by_kind(resolve_effective_timing_window_list(
-            crop, self.windows, self.general_crop_index,
-        ))
-        if not effective:
+        effective = windows_by_kind(self.applicable_windows(plan))
+        if crop is None or not effective:
             return []
         findings: list[TimingWindowFinding] = []
         checks = dates_to_check(plan, crop, effective.keys(), self.general_crop_index)

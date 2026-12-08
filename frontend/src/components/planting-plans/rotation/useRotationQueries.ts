@@ -88,17 +88,26 @@ const fetchTimingWindowCheck = (params: Parameters<typeof plantingPlanAPI.timing
   plantingPlanAPI.timingWindowCheck(params)
 );
 
+/** The planned area whose parcel's growing environment selects the timing windows. */
+export interface TimingWindowCheckTarget {
+  bedId?: number | null;
+  parcelId?: number | null;
+}
+
 /**
  * The plan's timing-window hints as entered, live (docs/timing-windows.md):
- * needs crop and planting date and can use independently planned nursery dates.
+ * needs crop and planting date and can use independently planned nursery dates
+ * and the planned bed or parcel.
  */
 export function useTimingWindowCheck(
   cropId: number | null,
   plantingDate: string | null,
   cultivationType: string,
   nurseryDates: Pick<PlantingPlan, 'planned_propagation_start_date' | 'planned_sowing_date'>,
+  target: TimingWindowCheckTarget = {},
 ): RotationQueryResult<{ timing_window_findings: TimingWindowFinding[] } & Pick<PlantingPlan, 'germination_findings' | 'expected_emergence'>> {
   const { planned_propagation_start_date, planned_sowing_date } = nurseryDates;
+  const { bedId, parcelId } = target;
   const request = useMemo(() => {
     if (!cropId || !plantingDate) {
       return null;
@@ -109,8 +118,9 @@ export function useTimingWindowCheck(
       ...(cultivationType ? { cultivation_type: cultivationType } : {}),
       ...(planned_propagation_start_date ? { planned_propagation_start_date } : {}),
       ...(planned_sowing_date ? { planned_sowing_date } : {}),
+      ...(bedId ? { bed_id: bedId } : parcelId ? { parcel_id: parcelId } : {}),
     };
-  }, [cropId, cultivationType, plantingDate, planned_propagation_start_date, planned_sowing_date]);
+  }, [bedId, cropId, cultivationType, parcelId, plantingDate, planned_propagation_start_date, planned_sowing_date]);
   return useDebouncedRotationQuery(request, fetchTimingWindowCheck);
 }
 

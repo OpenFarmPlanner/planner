@@ -16,7 +16,13 @@ import EditIcon from '@mui/icons-material/EditOutlined';
 import DeleteIcon from '@mui/icons-material/Delete';
 import type { TFunction } from 'i18next';
 
-import type { CropTimingWindow, TimingWindowDecade, TimingWindowKind, TimingWindowUnit } from '../../api/types';
+import type {
+  CropTimingWindow,
+  CultivationEnvironment,
+  TimingWindowDecade,
+  TimingWindowKind,
+  TimingWindowUnit,
+} from '../../api/types';
 import {
   segmentedToggleButtonGroupSx,
   segmentedToggleButtonSx,
@@ -25,10 +31,13 @@ import { varietySpecificValueHighlightSx } from '../varietyValueAccent';
 import {
   MAX_ISO_WEEK,
   TIMING_WINDOW_DECADES,
+  TIMING_WINDOW_ENVIRONMENTS,
   TIMING_WINDOW_KINDS,
   emptyTimingWindow,
   formatTimingWindow,
   isTimingWindowComplete,
+  timingWindowEnvironment,
+  timingWindowEnvironmentLabel,
   wrapsYearEnd,
 } from '../timingWindows';
 
@@ -150,6 +159,7 @@ function TimingWindowRow({ window, error, t, onChange, onRemove, position, added
   const monthOptions = MONTH_KEYS.map((key, index) => ({ value: String(index + 1), label: t(`common:months.${key}`) }));
   const decadeOptions = TIMING_WINDOW_DECADES.map((decade) => ({ value: decade, label: t(`timingWindows.decades.${decade}`) }));
   const weekOptions = WEEKS.map((week) => ({ value: String(week), label: t('timingWindows.weekOption', { week }) }));
+  const environmentLabel = t('hierarchy:siteConditions.labels.cultivation_environment');
 
   const endpoint = (side: 'start' | 'end') => {
     const sideLabel = t(side === 'start' ? 'timingWindows.from' : 'timingWindows.to');
@@ -180,7 +190,7 @@ function TimingWindowRow({ window, error, t, onChange, onRemove, position, added
           sx={segmentedToggleButtonGroupSx}
           onChange={(_, unit: TimingWindowUnit | null) => {
             if (unit !== null && unit !== window.unit) {
-              onChange(emptyTimingWindow(window.kind, unit));
+              onChange(emptyTimingWindow(window.kind, unit, timingWindowEnvironment(window)));
             }
           }}
         >
@@ -200,6 +210,27 @@ function TimingWindowRow({ window, error, t, onChange, onRemove, position, added
           </ToggleButton>
         </ToggleButtonGroup>
         {removeButton}
+      </Box>
+      <Box sx={endpointSx}>
+        <Typography variant="body2" component="span">{environmentLabel}</Typography>
+        <TextField
+          select
+          size="small"
+          value={timingWindowEnvironment(window) ?? ''}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            onChange({ ...window, environment: (event.target.value || null) as CultivationEnvironment | null });
+          }}
+          sx={selectSx}
+          slotProps={{
+            select: { native: true },
+            htmlInput: { 'aria-label': environmentLabel },
+          }}
+        >
+          <option value="">{t('timingWindows.environmentGeneral')}</option>
+          {TIMING_WINDOW_ENVIRONMENTS.map((environment) => (
+            <option key={environment} value={environment}>{timingWindowEnvironmentLabel(environment, t)}</option>
+          ))}
+        </TextField>
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', columnGap: 2, rowGap: 1, flexWrap: 'wrap' }}>
         {endpoint('start')}

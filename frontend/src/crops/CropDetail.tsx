@@ -270,6 +270,7 @@ const detailSectionGridSx = {
         filters.yieldMin,
         filters.yieldMax,
         filters.sowingMonth,
+        filters.sowingMonth ? filters.sowingEnvironment : '',
       ];
       return filterValues.filter((value) => value.length > 0).length;
     },
@@ -380,7 +381,7 @@ const detailSectionGridSx = {
       ];
       const supplierMatches = selectedSupplierId === null
         || supplierIds.some((supplierId) => supplierId === selectedSupplierId);
-      const sowingMatches = canBeSownInMonth(crop, filters.sowingMonth);
+      const sowingMatches = canBeSownInMonth(crop, filters.sowingMonth, filters.sowingEnvironment);
       const seedTypeMatches = matchesSeedTypeFilter(crop, filters.selectedSeedTypeFilter);
       const originMatches = !filters.selectedOriginFilter
         || (crop.creation_origin ?? 'unknown') === filters.selectedOriginFilter;

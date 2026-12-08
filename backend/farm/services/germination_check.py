@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from farm.models import PlantingPlan
-from farm.services.crop_inheritance import resolve_crop_field, resolve_effective_timing_window_list
+from farm.services.crop_inheritance import resolve_crop_field
 from farm.services.timing_window_check import TimingWindowChecker, plan_uses_own_propagation
 from farm.services.timing_windows import any_window_contains
 
@@ -51,15 +51,7 @@ def check_germination(plan: PlantingPlan, checker: TimingWindowChecker) -> dict[
     requirement = resolve_crop_field(crop, "germination_temperature_requirement", index)
     if requirement in {"cold_stratification", "frost_treatment"} and 4 <= sowing.month <= 8:
         kind = "pre_cultivation" if own_propagation else "direct_sowing"
-        windows = [
-            window
-            for window in resolve_effective_timing_window_list(
-                crop,
-                checker.windows,
-                index,
-            )
-            if window.kind == kind
-        ]
+        windows = [window for window in checker.applicable_windows(plan) if window.kind == kind]
         if not any_window_contains(windows, sowing):
             result["germination_findings"].append({"code": "cold_period_required"})
     minimum = resolve_crop_field(crop, "germination_days_min", index)

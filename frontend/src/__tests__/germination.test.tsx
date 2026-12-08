@@ -134,4 +134,17 @@ describe('germination plan information', () => {
     render(<TimingWindowIcon findings={[]} germinationFindings={[{ code: 'cold_period_required' }]} />);
     expect(screen.getByTestId('timing-window-icon')).toBeInTheDocument();
   });
+
+  it('names the growing environment of the windows a timing hint uses', async () => {
+    const { TimingWindowAlert } = await import('../components/planting-plans/TimingWindowInfo');
+    render(<TimingWindowAlert findings={[{
+      kind: 'direct_sowing', date: '2026-04-15', environment: 'polytunnel',
+      windows: [{
+        kind: 'direct_sowing', unit: 'decade', start_month: 2, start_decade: 'early', end_month: 3, end_decade: 'late',
+        start_week: null, end_week: null, environment: 'polytunnel',
+      }],
+    }]} />);
+    expect(screen.getByText('Aussaattermin liegt außerhalb der Direktsaatfenster (Folientunnel: Februar bis März).'))
+      .toBeInTheDocument();
+  });
 });

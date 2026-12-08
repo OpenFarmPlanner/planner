@@ -43,10 +43,14 @@ import {
 } from "../forms/formLayout";
 import { BedSuggestionsPanel } from "./rotation/BedSuggestionsPanel";
 import { RotationCheckPanel, type RotationAcceptanceControls } from "./rotation/RotationCheckPanel";
-import { useHarvestOverlapCheck, useTimingWindowCheck } from "./rotation/useRotationQueries";
+import {
+  type TimingWindowCheckTarget,
+  useHarvestOverlapCheck,
+  useTimingWindowCheck,
+} from "./rotation/useRotationQueries";
 import { TimingWindowAlert } from "./TimingWindowInfo";
 import { HarvestOverlapAlert } from "./HarvestOverlapInfo";
-import { readIndividualPlacementChoice } from '../../pages/individualPlantGeometry';
+import { type PlacementParent, readIndividualPlacementChoice } from '../../pages/individualPlantGeometry';
 
 export interface MobilePlanRotationProps {
   /** The edited plan, excluded from its own bed history; null when creating. */
@@ -113,6 +117,17 @@ interface MobilePlanFormDialogProps {
   submitDisabled?: boolean;
 }
 
+/** The bed or parcel whose growing environment selects the crop's timing windows. */
+function timingWindowCheckTarget(bedId: number | null, individual: PlacementParent | null): TimingWindowCheckTarget {
+  if (individual?.kind === 'bed') {
+    return { bedId: individual.id };
+  }
+  if (individual?.kind === 'field') {
+    return { parcelId: individual.id };
+  }
+  return { bedId };
+}
+
 /**
  * Presentational mobile create/edit/duplicate form for a planting plan.
  * All state (form draft, edit id, error) and the submit handlers live in
@@ -176,7 +191,8 @@ export function MobilePlanFormDialog({
     cultivationType: form.cultivation_type,
     areaSqm: placementAreaSqm ?? toAreaNumericValue(form.area_m2, numberLocale),
   };
-  const individual = Boolean(readIndividualPlacementChoice(form.bed));
+  const individualChoice = readIndividualPlacementChoice(form.bed);
+  const individual = Boolean(individualChoice);
   const removedBed = bedOptions.find((option) => option.historicalSuffix && String(option.value) === form.bed);
   const showSuggestions = Boolean(rotation) && !individual && isSuggestionsOpen;
   const harvestOverlapCheck = useHarvestOverlapCheck(rotationInput);
@@ -191,6 +207,7 @@ export function MobilePlanFormDialog({
         : undefined,
       planned_sowing_date: form.planned_sowing_date,
     },
+    timingWindowCheckTarget(rotationInput.bedId, individualChoice),
   );
 
   const pickerValue = toIsoDateString(parseGermanDateText(form.planting_date)) ?? "";

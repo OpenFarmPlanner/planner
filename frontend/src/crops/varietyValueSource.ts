@@ -1,5 +1,11 @@
 import type { Crop, CropInheritableField, CropTimingWindow, TimingWindowKind } from '../api/types';
-import { TIMING_WINDOW_KINDS, toTimingWindowPayload, windowsOfKind } from './timingWindows';
+import {
+  TIMING_WINDOW_GROUPS,
+  TIMING_WINDOW_KINDS,
+  sortTimingWindows,
+  toTimingWindowPayload,
+  windowsOfGroup,
+} from './timingWindows';
 
 export type CropValueSource = 'ownValue' | null;
 
@@ -228,19 +234,20 @@ export function resolveSpacingEditCropId(
 
 /**
  * Timing-window kinds a Sorte inherits from its general Kultur, each on its
- * own: per kind, a Sorte without own windows uses the Kultur's, live. The
- * same prefill-and-strip principle as `VARIETY_INHERITABLE_FIELDS`, kept
- * separate because a kind holds a list of windows, not one value. Mirrors
+ * own and per growing environment: per kind and environment (or general), a
+ * Sorte without own windows uses the Kultur's, live. The same
+ * prefill-and-strip principle as `VARIETY_INHERITABLE_FIELDS`, kept separate
+ * because a group holds a list of windows, not one value. Mirrors
  * `INHERITABLE_TIMING_WINDOW_KINDS` in backend/farm/services/crop_inheritance.py.
  */
 export const VARIETY_INHERITABLE_TIMING_WINDOW_KINDS: readonly TimingWindowKind[] = TIMING_WINDOW_KINDS;
 
-const sortByKind = (windows: CropTimingWindow[]): CropTimingWindow[] => TIMING_WINDOW_KINDS
-  .flatMap((kind) => windowsOfKind(windows, kind));
+const INHERITABLE_GROUPS = TIMING_WINDOW_GROUPS
+  .filter((group) => VARIETY_INHERITABLE_TIMING_WINDOW_KINDS.includes(group.kind));
 
 /**
- * The windows a Sorte inherits from its Kultur (kinds it has none of itself),
- * as the backend resolved them. Empty for a Kultur or a free-text Sorte.
+ * The windows a Sorte inherits from its Kultur (kinds and environments it has
+ * none of itself), as the backend resolved them. Empty for a Kultur or a free-text Sorte.
  */
 export function buildInheritedTimingWindows(crop: Crop | null | undefined): CropTimingWindow[] {
   if (!crop?.general_crop) {
@@ -253,12 +260,12 @@ export function buildInheritedTimingWindows(crop: Crop | null | undefined): Crop
 
 /**
  * What the edit form shows: the crop's own windows plus, for a Sorte, the
- * inherited ones of every kind it has none of itself, so the form displays
- * what the Sorte effectively plans with (like `buildInheritedValueBaseline`).
+ * inherited ones of every kind and environment it has none of itself, so the
+ * form displays what the Sorte effectively plans with (like `buildInheritedValueBaseline`).
  */
 export function buildDisplayedTimingWindows(crop: Crop | null | undefined): CropTimingWindow[] {
   const own = (crop?.timing_windows ?? []).map(toTimingWindowPayload);
-  return sortByKind([...own, ...buildInheritedTimingWindows(crop)]);
+  return sortTimingWindows([...own, ...buildInheritedTimingWindows(crop)]);
 }
 
 /** The Kultur's windows a new Sorte's form starts with ("Add variety"). */
@@ -268,27 +275,28 @@ export function buildVarietyTimingWindowBaseline(cropCrop: Crop): CropTimingWind
 }
 
 /**
- * Clears every kind whose windows still equal the baseline it was prefilled
- * from, so the Sorte keeps inheriting that kind instead of freezing a copy
- * (the window counterpart of `stripValuesMatchingBaseline`).
+ * Clears every kind and environment whose windows still equal the baseline it
+ * was prefilled from, so the Sorte keeps inheriting that group instead of
+ * freezing a copy (the window counterpart of `stripValuesMatchingBaseline`).
  */
 export function stripTimingWindowsMatchingBaseline(
   windows: readonly CropTimingWindow[],
   baseline: readonly CropTimingWindow[],
 ): CropTimingWindow[] {
-  const keptKinds = VARIETY_INHERITABLE_TIMING_WINDOW_KINDS.filter((kind) => {
-    const baselineOfKind = windowsOfKind(baseline, kind);
-    return baselineOfKind.length === 0
-      || !areCropValuesEqual(windowsOfKind(windows, kind).map(toTimingWindowPayload), baselineOfKind);
+  const strippedGroups = INHERITABLE_GROUPS.filter((group) => {
+    const baselineOfGroup = windowsOfGroup(baseline, group).map(toTimingWindowPayload);
+    return baselineOfGroup.length > 0
+      && areCropValuesEqual(windowsOfGroup(windows, group).map(toTimingWindowPayload), baselineOfGroup);
   });
   return windows
-    .filter((window) => keptKinds.includes(window.kind) || !VARIETY_INHERITABLE_TIMING_WINDOW_KINDS.includes(window.kind))
+    .filter((window) => !strippedGroups.some((group) => windowsOfGroup([window], group).length > 0))
     .map(toTimingWindowPayload);
 }
 
 /**
- * `'ownValue'` when a Sorte's windows of `kind` differ from its Kultur's — the
- * window counterpart of `getVarietyOwnValueSource`, for the same highlight.
+ * `'ownValue'` when, for one environment (or general) of `kind`, a Sorte's
+ * windows differ from its Kultur's — the window counterpart of
+ * `getVarietyOwnValueSource`, for the same highlight.
  */
 export function getVarietyOwnTimingWindowSource(
   windows: readonly CropTimingWindow[] | undefined,
@@ -299,10 +307,13 @@ export function getVarietyOwnTimingWindowSource(
   if (!isVariety || !speciesCrop) {
     return null;
   }
-  const ownOfKind = windowsOfKind(windows, kind).map(toTimingWindowPayload);
-  if (ownOfKind.length === 0) {
-    return null;
-  }
-  const cropOfKind = windowsOfKind(buildDisplayedTimingWindows(speciesCrop as Crop), kind);
-  return areCropValuesEqual(ownOfKind, cropOfKind) ? null : 'ownValue';
+  const cropWindows = buildDisplayedTimingWindows(speciesCrop as Crop);
+  const differs = TIMING_WINDOW_GROUPS.some((group) => {
+    if (group.kind !== kind) {
+      return false;
+    }
+    const ownOfGroup = windowsOfGroup(windows, group).map(toTimingWindowPayload);
+    return ownOfGroup.length > 0 && !areCropValuesEqual(ownOfGroup, windowsOfGroup(cropWindows, group));
+  });
+  return differs ? 'ownValue' : null;
 }

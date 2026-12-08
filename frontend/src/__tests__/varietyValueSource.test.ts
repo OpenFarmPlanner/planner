@@ -199,6 +199,7 @@ describe('timing windows inherited per kind', () => {
     end_decade: null,
     start_week: startWeek,
     end_week: endWeek,
+    environment: null,
   });
   const ownDirect = window('direct_sowing', 12, 16);
   const kulturHarvest = window('planting', 28, 40);
@@ -235,6 +236,32 @@ describe('timing windows inherited per kind', () => {
   it('prefills a new Sorte with the Kultur windows', () => {
     const kultur = { id: 1, name: 'Karotte', variety: '', timing_windows: [kulturHarvest] } as Crop;
     expect(buildVarietyTimingWindowBaseline(kultur)).toEqual([kulturHarvest]);
+  });
+
+  it('inherits and strips each growing environment of a kind on its own', () => {
+    const kulturTunnel = { ...window('planting', 10, 14), environment: 'polytunnel' as const };
+    const ownGreenhouse = { ...window('planting', 8, 12), environment: 'greenhouse' as const };
+    const sorteWithEnvironments = {
+      ...sorte,
+      timing_windows: [ownGreenhouse],
+      effective_timing_windows: [
+        { ...kulturHarvest, inherited: true },
+        { ...kulturTunnel, inherited: true },
+        { ...ownGreenhouse, inherited: false },
+      ],
+    } as Crop;
+    expect(buildDisplayedTimingWindows(sorteWithEnvironments)).toEqual([kulturHarvest, kulturTunnel, ownGreenhouse]);
+    // The unchanged general and tunnel windows keep inheriting; the greenhouse window is the Sorte's own.
+    expect(stripTimingWindowsMatchingBaseline(
+      [kulturHarvest, kulturTunnel, ownGreenhouse], [kulturHarvest, kulturTunnel],
+    )).toEqual([ownGreenhouse]);
+    const changedTunnel = { ...kulturTunnel, end_week: 16 };
+    expect(stripTimingWindowsMatchingBaseline(
+      [kulturHarvest, changedTunnel], [kulturHarvest, kulturTunnel],
+    )).toEqual([changedTunnel]);
+    const kultur = { id: 1, name: 'Karotte', variety: '', timing_windows: [kulturHarvest, kulturTunnel] } as Crop;
+    expect(getVarietyOwnTimingWindowSource([kulturHarvest, kulturTunnel], true, kultur, 'planting')).toBeNull();
+    expect(getVarietyOwnTimingWindowSource([kulturHarvest, changedTunnel], true, kultur, 'planting')).toBe('ownValue');
   });
 
   it('marks a kind as own only when it differs from the Kultur', () => {

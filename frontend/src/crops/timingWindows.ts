@@ -9,6 +9,7 @@
 import type {
   Crop,
   CropTimingWindow,
+  CultivationEnvironment,
   TimingWindowDecade,
   TimingWindowKind,
   TimingWindowUnit,
@@ -23,6 +24,9 @@ export const TIMING_WINDOW_KINDS: readonly TimingWindowKind[] = [
 
 export const TIMING_WINDOW_DECADES: readonly TimingWindowDecade[] = ['early', 'mid', 'late'];
 
+/** The growing environments a window can be limited to, in display order (a parcel's values). */
+export const TIMING_WINDOW_ENVIRONMENTS: readonly CultivationEnvironment[] = ['open_field', 'polytunnel', 'greenhouse'];
+
 export const MAX_ISO_WEEK = 52;
 
 const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
@@ -35,7 +39,11 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 /** An inclusive date range as ISO `YYYY-MM-DD` strings. */
 export type IsoDateRange = [string, string];
 
-export function emptyTimingWindow(kind: TimingWindowKind, unit: TimingWindowUnit): CropTimingWindow {
+export function emptyTimingWindow(
+  kind: TimingWindowKind,
+  unit: TimingWindowUnit,
+  environment: CultivationEnvironment | null = null,
+): CropTimingWindow {
   return {
     kind,
     unit,
@@ -45,7 +53,33 @@ export function emptyTimingWindow(kind: TimingWindowKind, unit: TimingWindowUnit
     end_decade: null,
     start_week: null,
     end_week: null,
+    environment,
   };
+}
+
+/** The window's growing environment; null for a general window, also when the field is missing. */
+export function timingWindowEnvironment(window: Pick<CropTimingWindow, 'environment'>): CultivationEnvironment | null {
+  return window.environment ?? null;
+}
+
+/**
+ * The windows that apply in `environment`, in the given order: per kind the
+ * windows limited to that environment when there are any, otherwise the
+ * general ones. An unknown environment (null) uses only general windows.
+ * Twin of `applicable_windows` in backend/farm/services/timing_windows.py.
+ */
+export function applicableTimingWindows<TWindow extends CropTimingWindow>(
+  windows: readonly TWindow[],
+  environment: CultivationEnvironment | null,
+): TWindow[] {
+  const specificKinds = new Set(
+    environment === null ? [] : windows
+      .filter((window) => timingWindowEnvironment(window) === environment)
+      .map((window) => window.kind),
+  );
+  return windows.filter((window) => timingWindowEnvironment(window) === (
+    specificKinds.has(window.kind) ? environment : null
+  ));
 }
 
 /** Whether every field of the window's own unit is set (the form refuses to save otherwise). */
@@ -246,12 +280,34 @@ export function computedHarvestYearSegments(
 
 const monthName = (month: number, t: Translate): string => t(`common:months.${MONTH_KEYS[month - 1]}`);
 
+/** The label of a growing environment, as on parcels. */
+export function timingWindowEnvironmentLabel(environment: CultivationEnvironment, t: Translate): string {
+  return t(`hierarchy:siteConditions.values.cultivation_environment.${environment}`);
+}
+
 /**
  * The canonical text of one window, e.g. "Anfang März bis Mitte Mai", "März",
- * "KW 10 bis 14". The same text the spreadsheet export writes and the import
- * reads back. Pass a translator that resolves `common:` and `crops:` keys.
+ * "KW 10 bis 14", "Folientunnel: März bis April". The same text the
+ * spreadsheet export writes and the import reads back. Pass a translator that
+ * resolves `common:`, `crops:` and `hierarchy:` keys. `withEnvironment: false`
+ * leaves out the environment for places that show it separately.
  */
-export function formatTimingWindow(window: CropTimingWindow, t: Translate): string {
+export function formatTimingWindow(
+  window: CropTimingWindow,
+  t: Translate,
+  { withEnvironment = true }: { withEnvironment?: boolean } = {},
+): string {
+  const range = formatTimingWindowRange(window, t);
+  const environment = timingWindowEnvironment(window);
+  if (!range || !withEnvironment || environment === null) {
+    return range;
+  }
+  return t('crops:timingWindows.text.withEnvironment', {
+    environment: timingWindowEnvironmentLabel(environment, t), window: range,
+  });
+}
+
+function formatTimingWindowRange(window: CropTimingWindow, t: Translate): string {
   if (!isTimingWindowComplete(window)) {
     return '';
   }
@@ -278,9 +334,13 @@ export function formatTimingWindow(window: CropTimingWindow, t: Translate): stri
 }
 
 /** Several windows of one kind, joined with "; ". */
-export function formatTimingWindows(windows: readonly CropTimingWindow[], t: Translate): string {
+export function formatTimingWindows(
+  windows: readonly CropTimingWindow[],
+  t: Translate,
+  options?: { withEnvironment?: boolean },
+): string {
   return windows
-    .map((window) => formatTimingWindow(window, t))
+    .map((window) => formatTimingWindow(window, t, options))
     .filter((text) => text.length > 0)
     .join('; ');
 }
@@ -288,14 +348,22 @@ export function formatTimingWindows(windows: readonly CropTimingWindow[], t: Tra
 /**
  * The crop list's "Aussaat möglich im Monat" filter: whether an effective
  * Anzucht or Direktsaat window overlaps the month ('1'-'12'; '' matches every
- * crop). The months come from the backend (`sowing_months`), which resolves
- * week windows in the current year.
+ * crop). The months come from the backend, which resolves week windows in the
+ * current year: `sowing_months` for any environment, or for one environment
+ * the months its windows (falling back to the general ones per kind) cover.
  */
-export function canBeSownInMonth(crop: Pick<Crop, 'sowing_months'>, month: string): boolean {
+export function canBeSownInMonth(
+  crop: Pick<Crop, 'sowing_months' | 'sowing_months_by_environment'>,
+  month: string,
+  environment: CultivationEnvironment | '' = '',
+): boolean {
   if (!month) {
     return true;
   }
-  return (crop.sowing_months ?? []).includes(Number(month));
+  const months = environment
+    ? crop.sowing_months_by_environment?.[environment] ?? []
+    : crop.sowing_months ?? [];
+  return months.includes(Number(month));
 }
 
 export function windowsOfKind<TWindow extends CropTimingWindow>(
@@ -303,6 +371,58 @@ export function windowsOfKind<TWindow extends CropTimingWindow>(
   kind: TimingWindowKind,
 ): TWindow[] {
   return (windows ?? []).filter((window) => window.kind === kind);
+}
+
+/** A kind together with general (null) or one growing environment: the unit a Sorte inherits or overrides. */
+export interface TimingWindowGroup {
+  kind: TimingWindowKind;
+  environment: CultivationEnvironment | null;
+}
+
+/** Every group in display order: per kind the general windows, then each environment. */
+export const TIMING_WINDOW_GROUPS: readonly TimingWindowGroup[] = TIMING_WINDOW_KINDS.flatMap((kind) => [
+  { kind, environment: null },
+  ...TIMING_WINDOW_ENVIRONMENTS.map((environment) => ({ kind, environment })),
+]);
+
+export function windowsOfGroup<TWindow extends CropTimingWindow>(
+  windows: readonly TWindow[] | null | undefined,
+  group: TimingWindowGroup,
+): TWindow[] {
+  return windowsOfKind(windows, group.kind)
+    .filter((window) => timingWindowEnvironment(window) === group.environment);
+}
+
+/** The windows per environment, general first; only environments that have windows. */
+export function timingWindowEnvironmentGroups<TWindow extends CropTimingWindow>(
+  windows: readonly TWindow[],
+): Array<{ environment: CultivationEnvironment | null; windows: TWindow[] }> {
+  return [null, ...TIMING_WINDOW_ENVIRONMENTS]
+    .map((environment) => ({
+      environment,
+      windows: windows.filter((window) => timingWindowEnvironment(window) === environment),
+    }))
+    .filter((group) => group.windows.length > 0);
+}
+
+/** One environment's windows on one line: "März bis April; Mai" or "Folientunnel: Februar; Oktober". */
+export function formatTimingWindowEnvironmentGroup(
+  environment: CultivationEnvironment | null,
+  windows: readonly CropTimingWindow[],
+  t: Translate,
+): string {
+  const text = formatTimingWindows(windows, t, { withEnvironment: false });
+  if (environment === null || !text) {
+    return text;
+  }
+  return t('crops:timingWindows.text.withEnvironment', {
+    environment: timingWindowEnvironmentLabel(environment, t), window: text,
+  });
+}
+
+/** Grouped by kind, then general before each environment, keeping the order within (backend `sort_windows`). */
+export function sortTimingWindows<TWindow extends CropTimingWindow>(windows: readonly TWindow[]): TWindow[] {
+  return TIMING_WINDOW_GROUPS.flatMap((group) => windowsOfGroup(windows, group));
 }
 
 /** The window fields the API accepts, without read-only extras such as `inherited`. */
@@ -316,5 +436,6 @@ export function toTimingWindowPayload(window: CropTimingWindow): CropTimingWindo
     end_decade: window.end_decade,
     start_week: window.start_week,
     end_week: window.end_week,
+    environment: timingWindowEnvironment(window),
   };
 }

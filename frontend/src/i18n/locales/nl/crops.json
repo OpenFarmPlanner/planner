@@ -29,7 +29,8 @@
     "clearSelection": "Selectie wissen",
     "tagsSelected_one": "{{count}} label geselecteerd",
     "tagsSelected_other": "{{count}} labels geselecteerd",
-    "sowingMonth": "Kan in deze maand worden gezaaid"
+    "sowingMonth": "Kan in deze maand worden gezaaid",
+    "anyEnvironment": "Elke omgeving"
   },
   "emptySearch": {
     "title": "Geen gewassen gevonden",
@@ -929,6 +930,7 @@
         "weeks": "Weken: ‘{{weekExample}}’",
         "short": "Korte vorm met maanddelen: ‘03a-04c’ (a = eerste, b = tweede, c = laatste deel van de maand)",
         "several": "Scheid meerdere perioden met ‘;’.",
+        "environment": "Een periode die alleen in één teeltomgeving geldt, begint daarmee: ‘{{example}}’. Zonder vermelding geldt ze algemeen.",
         "durations": "‘{{harvest}}’ telt de dagen van begin tot einde van de oogst van één teelt. De gebruikelijke oogstmaanden of -weken horen in ‘{{window}}’.",
         "noDates": "Exacte data zijn niet mogelijk.",
         "preview": "In het voorbeeld zie je hoe elke waarde is gelezen."
@@ -2205,6 +2207,7 @@
     "wrapsYearEnd": "Over de jaarwisseling heen",
     "incomplete": "Voer een begin en een einde in.",
     "inheritedFromCrop": "Overgenomen van het gewas",
+    "environmentGeneral": "Algemeen",
     "yearBarLabel": "Periodes in {{year}}",
     "text": {
       "decadeMonth": {
@@ -2214,7 +2217,8 @@
       },
       "range": "{{start}} tot {{end}}",
       "week": "week {{week}}",
-      "weekRange": "week {{start}} tot {{end}}"
+      "weekRange": "week {{start}} tot {{end}}",
+      "withEnvironment": "{{environment}}: {{window}}"
     },
     "importErrors": {
       "timing_window_not_recognized": "‘{{value}}’ is geen periode. Voorbeelden zijn ‘begin maart tot eind april’, ‘week 10 tot 14’ of ‘03a-04c’. Scheid meerdere periodes met ‘;’, bijvoorbeeld ‘maart; oktober’.",
@@ -2222,7 +2226,8 @@
       "timing_window_ambiguous_slash": "‘{{value}}’ is dubbelzinnig. Schrijf ‘maart tot april’ voor één periode en ‘maart; april’ voor twee.",
       "timing_window_day_dates": "Dagdatums worden niet ondersteund. Gebruik derde delen van een maand, bijvoorbeeld ‘midden maart’, of kalenderweken, bijvoorbeeld ‘week 11’.",
       "timing_window_mixed_units": "Combineer geen maanden en kalenderweken binnen één periode.",
-      "timing_window_invalid_week": "Kalenderweken lopen van 1 tot 52."
+      "timing_window_invalid_week": "Kalenderweken lopen van 1 tot 52.",
+      "timing_window_unknown_environment": "Voor de dubbele punt staat geen teeltomgeving. Gebruik Vollegrond, Foliekas of Kas, bijvoorbeeld ‘Foliekas: maart tot april’; zonder vermelding geldt de periode algemeen."
     },
     "computedHarvest": "Oogst (berekend)"
   },

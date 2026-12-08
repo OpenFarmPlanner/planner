@@ -377,6 +377,7 @@
     {"key": "end_decade", "type": "number", "target": null},
     {"key": "start_week", "type": "number", "target": null},
     {"key": "end_week", "type": "number", "target": null},
+    {"key": "environment", "type": "string", "target": null, "choices": ["open_field", "polytunnel", "greenhouse"]},
     {"key": "position", "type": "number", "target": null}
   ],
   "geometry_version": [

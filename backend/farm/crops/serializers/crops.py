@@ -108,7 +108,10 @@ from farm.services.public_crops import (
 )
 from farm.services.timing_windows import (
     SOWING_KINDS,
+    TIMING_WINDOW_ENVIRONMENTS,
+    TimingWindow,
     TimingWindowIndex,
+    applicable_windows,
     load_timing_window_index,
     months_covered,
 )
@@ -399,7 +402,16 @@ class CropSerializer(serializers.ModelSerializer):
         read_only=True,
         help_text=(
             'Months (1-12) of the current year that one of the effective Anzucht or '
-            'Direktsaat windows overlaps; week windows are resolved in the current year.'
+            'Direktsaat windows overlaps, whatever its growing environment; week windows '
+            'are resolved in the current year.'
+        ),
+    )
+    sowing_months_by_environment = serializers.SerializerMethodField(
+        read_only=True,
+        help_text=(
+            'Per growing environment (open_field, polytunnel, greenhouse), the months of '
+            'sowing_months that apply there: per kind the windows limited to that '
+            'environment, otherwise the general ones, as the planting-plan hints resolve them.'
         ),
     )
     supplier_data = serializers.SerializerMethodField()
@@ -656,11 +668,24 @@ class CropSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=12)))
     def get_sowing_months(self, obj: Crop) -> list[int]:
-        sowing_windows = [
+        return months_covered(self._sowing_windows(obj), timezone.localdate().year)
+
+    @extend_schema_field(serializers.DictField(
+        child=serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=12)),
+    ))
+    def get_sowing_months_by_environment(self, obj: Crop) -> dict[str, list[int]]:
+        sowing_windows = self._sowing_windows(obj)
+        year = timezone.localdate().year
+        return {
+            environment: months_covered(applicable_windows(sowing_windows, environment), year)
+            for environment in TIMING_WINDOW_ENVIRONMENTS
+        }
+
+    def _sowing_windows(self, obj: Crop) -> list[TimingWindow]:
+        return [
             window for window, _inherited in self._effective_timing_windows(obj)
             if window.kind in SOWING_KINDS
         ]
-        return months_covered(sowing_windows, timezone.localdate().year)
 
     def get_crop_family_display_name(self, obj: Crop) -> str | None:
         return plant_family_display_name(self.context, obj.crop_family_id)

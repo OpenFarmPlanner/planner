@@ -42,6 +42,29 @@ describe('CropTimingWindowsDetail', () => {
     expect(within(bar).queryByTestId('timing-window-lane-computed-harvest')).toBeNull();
   });
 
+  it('lists the windows of each growing environment on their own line, general first', () => {
+    const crop = {
+      id: 2,
+      name: 'Salat',
+      variety: 'Grün',
+      general_crop: 1,
+      effective_timing_windows: [
+        window({ kind: 'direct_sowing', unit: 'decade', start_month: 4, start_decade: 'early', end_month: 5, end_decade: 'late', inherited: true }),
+        window({ kind: 'direct_sowing', unit: 'decade', start_month: 2, start_decade: 'early', end_month: 3, end_decade: 'late', environment: 'polytunnel' }),
+        window({ kind: 'direct_sowing', unit: 'iso_week', start_week: 36, end_week: 38, environment: 'polytunnel' }),
+      ],
+    } as Crop;
+
+    render(<CropTimingWindowsDetail crop={crop} isVarietyView />);
+
+    const general = screen.getByText('April bis Mai');
+    const tunnel = screen.getByText('Folientunnel: Februar bis März; KW 36 bis 38');
+    expect(general.compareDocumentPosition(tunnel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Only the Sorte's own tunnel windows carry the variety highlight.
+    expect(getComputedStyle(general).display).not.toBe('inline-block');
+    expect(getComputedStyle(tunnel).display).toBe('inline-block');
+  });
+
   it('adds a labelled, hatched "Ernte (berechnet)" lane from the effective durations', () => {
     const crop = {
       id: 3,

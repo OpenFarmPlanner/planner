@@ -141,7 +141,9 @@ def capture_project_state(project: Project, *, lock: bool = False) -> ProjectSta
         if model is Crop:
             windows = load_timing_window_index([row["id"] for row in rows])
             for row in rows:
-                row["timing_windows"] = [window.as_dict() for window in windows.get(row["id"], [])]
+                row["timing_windows"] = [
+                    window.snapshot_dict() for window in windows.get(row["id"], [])
+                ]
         state[label] = {str(row["id"]): row for row in rows}
     return json.loads(json.dumps(state, cls=ProjectStateEncoder))
 
@@ -849,7 +851,7 @@ def _effective_target(
                 ]
                 if any(validate_timing_window(window) for window in windows):
                     raise ProjectRestoreConflict("invalid historical crop timing window")
-                row["timing_windows"] = [window.as_dict() for window in sort_windows(windows)]
+                row["timing_windows"] = [window.snapshot_dict() for window in sort_windows(windows)]
             effective[label][key] = row
     return effective
 
