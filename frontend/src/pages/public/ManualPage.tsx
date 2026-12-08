@@ -89,10 +89,10 @@ function SearchResults({ query, language, t, onNavigate }: SearchResultsProps): 
       </Box>
       {results.status === 'ready' && results.value.length > 0 && (
         <Stack component="ol" spacing={2} sx={{ listStyle: 'none', p: 0, m: 0 }}>
-          {results.value.map(({ entry, excerpt }) => {
+          {results.value.map(({ entry, excerpt }, position) => {
             const path = manualChapterPath(entry.chapter, language);
             return (
-              <Box component="li" key={`${entry.chapter}#${entry.anchor ?? ''}`}>
+              <Box component="li" key={`${entry.chapter}#${entry.anchor ?? ''}#${position}`}>
                 <Link
                   component={RouterLink}
                   to={entry.anchor ? `${path}#${entry.anchor}` : path}
