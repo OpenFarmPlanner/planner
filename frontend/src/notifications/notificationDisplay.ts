@@ -51,6 +51,41 @@ export function getNotificationMessage(
   });
 }
 
+/**
+ * The moderator's note on a crop-library decision (#2422), or `null` when the
+ * decision came without one (and for every notification from before notes
+ * were delivered). Shown verbatim: it is written in the recipient's language
+ * by a person, never translated.
+ */
+export function getNotificationReviewNote(notification: AppNotification): string | null {
+  const note = notification.context?.review_note;
+  return typeof note === 'string' && note.trim() !== '' ? note : null;
+}
+
+/**
+ * Which contribution a review decision is about — its kind and number — so a
+ * contributor with several proposals on one entry can tell them apart. An
+ * unknown kind falls back to the neutral wording; `null` for other types.
+ */
+export function getNotificationProposalLabel(
+  notification: AppNotification,
+  t: TFunction,
+): string | null {
+  const proposal = notification.context?.proposal;
+  if (
+    notification.notification_type !== 'public_crop_change_proposal_reviewed'
+    || typeof proposal !== 'string'
+    || proposal === ''
+  ) {
+    return null;
+  }
+  const kind = notification.context?.kind;
+  return t('reviewFeedback.proposal', {
+    proposal,
+    context: typeof kind === 'string' ? kind : undefined,
+  });
+}
+
 /** The full notification history — where both dropdowns link to. */
 export const NOTIFICATION_HISTORY_ROUTE = '/app/notifications';
 

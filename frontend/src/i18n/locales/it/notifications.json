@@ -35,5 +35,11 @@
     "public_crop_change_proposal_reviewed_rejected": "Il tuo contributo a «{{name}}» è stato rifiutato.",
     "public_crop_change_proposal_reviewed": "Il tuo contributo a «{{name}}» è stato esaminato.",
     "public_crop_trade_name_reported": "Il nome commerciale «{{name}}» della varietà «{{variety}}» è stato segnalato."
+  },
+  "reviewFeedback": {
+    "label": "Feedback della moderazione",
+    "proposal": "Contributo #{{proposal}}",
+    "proposal_edit": "Proposta di modifica #{{proposal}}",
+    "proposal_new_publish": "Nuova voce #{{proposal}}"
   }
 }

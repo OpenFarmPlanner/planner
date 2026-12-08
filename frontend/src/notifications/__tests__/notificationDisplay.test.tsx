@@ -53,3 +53,83 @@ describe('crop species reassignment notification', () => {
     expect(screen.getByText(/„Bohne“ wurde aus der Kulturbibliothek entfernt/)).toBeInTheDocument();
   });
 });
+
+describe('crop library review decision notification (#2422)', () => {
+  const NOTE = 'Bitte nenne eine Quelle.\n<b>Danke</b> <script>alert(1)</script>';
+  const REJECTED_EDIT = {
+    id: 3,
+    notification_type: 'public_crop_change_proposal_reviewed',
+    message: 'Your contribution to "Spinat (Matador)" was rejected. Moderator note: …',
+    context: {
+      name: 'Spinat (Matador)',
+      status: 'rejected',
+      kind: 'edit',
+      proposal: '12',
+      review_note: NOTE,
+    },
+    target_type: 'public_crop',
+    target_id: 7,
+    is_read: false,
+    created_at: new Date().toISOString(),
+  } as unknown as AppNotification;
+
+  it('shows the decision, the contribution and the moderator note verbatim', () => {
+    const { container } = render(
+      <NotificationItemContent notification={REJECTED_EDIT} showFullReviewNote />,
+    );
+
+    expect(screen.getByText('Dein Beitrag zu „Spinat (Matador)“ wurde abgelehnt.')).toBeInTheDocument();
+    expect(screen.getByText('Rückmeldung der Moderation')).toBeInTheDocument();
+    const note = screen.getByTestId('notification-review-note');
+    // Plain text: the markup is shown as typed, never interpreted.
+    expect(note.textContent).toBe(NOTE);
+    expect(container.querySelector('b, script')).toBeNull();
+    expect(note).toHaveStyle({ whiteSpace: 'pre-wrap' });
+    expect(note).not.toHaveStyle({ overflow: 'hidden' });
+    expect(screen.getByText(/^Änderungsvorschlag #12 · /)).toBeInTheDocument();
+  });
+
+  it('clamps a long note in the compact dropdowns', () => {
+    render(<NotificationItemContent notification={REJECTED_EDIT} />);
+
+    expect(screen.getByTestId('notification-review-note')).toHaveStyle({ overflow: 'hidden' });
+  });
+
+  it('explains a rejected new publication without a link to the removed draft', () => {
+    const rejectedDraft = {
+      ...REJECTED_EDIT,
+      context: { ...REJECTED_EDIT.context, kind: 'new_publish', proposal: '13', review_note: 'Gibt es schon.' },
+      target_type: '',
+      target_id: null,
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={rejectedDraft} showFullReviewNote />);
+
+    expect(screen.getByTestId('notification-review-note').textContent).toBe('Gibt es schon.');
+    expect(screen.getByText(/^Neuer Eintrag #13 · /)).toBeInTheDocument();
+    expect(getNotificationLink(rejectedDraft)).toBeNull();
+  });
+
+  it('keeps an approval without a note and an older notification as before', () => {
+    const approved = {
+      ...REJECTED_EDIT,
+      context: { name: 'Spinat (Matador)', status: 'approved', kind: 'edit', proposal: '14', review_note: '  ' },
+    } as unknown as AppNotification;
+    const legacy = {
+      ...REJECTED_EDIT,
+      id: 4,
+      context: { name: 'Feldsalat', status: 'approved', kind: 'edit' },
+    } as unknown as AppNotification;
+
+    const { unmount } = render(<NotificationItemContent notification={approved} />);
+    expect(screen.getByText('Dein Beitrag zu „Spinat (Matador)“ wurde angenommen.')).toBeInTheDocument();
+    expect(screen.queryByText('Rückmeldung der Moderation')).not.toBeInTheDocument();
+    unmount();
+
+    render(<NotificationItemContent notification={legacy} />);
+    expect(screen.getByText('Dein Beitrag zu „Feldsalat“ wurde angenommen.')).toBeInTheDocument();
+    expect(screen.queryByText('Rückmeldung der Moderation')).not.toBeInTheDocument();
+    expect(screen.queryByText(/#/)).not.toBeInTheDocument();
+    expect(getNotificationLink(legacy)).toBe('/app/crop-library?cropId=7');
+  });
+});

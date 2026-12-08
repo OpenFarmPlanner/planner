@@ -1483,8 +1483,8 @@
           "value": "Valeur proposée"
         },
         "noFieldChanges": "Aucune modification de champ incluse.",
-        "reviewNote": "Remarque sur la décision (facultatif)",
-        "reviewNoteHint": "Communiquée à la personne qui l'a soumise.",
+        "reviewNote": "Retour pour la personne qui l'a soumise (facultatif)",
+        "reviewNoteHint": "Affiché avec la décision. En cas de refus, indiquez brièvement la raison.",
         "approveSuccess": "La contribution a été approuvée et figure désormais dans la bibliothèque.",
         "rejectSuccess": "La contribution a été refusée."
       },

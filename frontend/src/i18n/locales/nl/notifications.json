@@ -35,5 +35,11 @@
     "public_crop_change_proposal_reviewed_rejected": "Je bijdrage aan ‘{{name}}’ is afgewezen.",
     "public_crop_change_proposal_reviewed": "Je bijdrage aan ‘{{name}}’ is beoordeeld.",
     "public_crop_trade_name_reported": "De handelsnaam ‘{{name}}’ van het ras ‘{{variety}}’ is gemeld."
+  },
+  "reviewFeedback": {
+    "label": "Feedback van de moderatie",
+    "proposal": "Bijdrage #{{proposal}}",
+    "proposal_edit": "Wijzigingsvoorstel #{{proposal}}",
+    "proposal_new_publish": "Nieuw item #{{proposal}}"
   }
 }

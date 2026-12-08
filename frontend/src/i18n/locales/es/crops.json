@@ -1483,8 +1483,8 @@
           "value": "Valor propuesto"
         },
         "noFieldChanges": "No incluye cambios de campos.",
-        "reviewNote": "Nota sobre la decisión (opcional)",
-        "reviewNoteHint": "Se comparte con la persona que la envió.",
+        "reviewNote": "Comentarios para quien la envió (opcional)",
+        "reviewNoteHint": "Se muestran con la decisión. Si la rechazas, indica brevemente el motivo.",
         "approveSuccess": "La contribución se ha aprobado y ya está en la biblioteca.",
         "rejectSuccess": "Se ha rechazado la contribución."
       },

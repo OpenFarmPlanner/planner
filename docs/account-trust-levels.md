@@ -292,6 +292,32 @@ plumbing: `TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED` to every moderator on
 submission, `TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED` back to the proposer
 on the decision.
 
+#### Feedback to the contributor
+
+Approval and rejection both go through `farm/services/public_crop_proposals.py`,
+which records the decision once under a row lock and then notifies the
+contributor (#2422). The moderator's optional note (`review_note`) is the
+feedback: plain text, at most 2000 characters (`REVIEW_NOTE_MAX_LENGTH`;
+`400 invalid_review_note` for anything but text, `400 review_note_too_long`
+beyond the bound), stored and delivered verbatim apart from outer whitespace.
+The moderator writes it in the contributor's language; it is never
+translated. The notification carries it with the crop name in the
+contributor's chosen language (and the variety), the decision, the contribution's kind and its number, so a
+contributor can read the reason even for a rejected draft that can no longer
+be opened. A retried decision fails with `400 proposal_not_pending` and sends
+nothing twice.
+
+The note is private to the contributor and the moderators. Notifications are
+listed only for their recipient, and the per-entry
+`GET /public-crops/<id>/change-proposals/` returns every proposal to a
+moderator but only a signed-in user's own proposals to anyone else. No public
+library history or discussion endpoint exposes proposals.
+
+Field-group decisions (#2415), undoing a rejection (#2380) and bulk decisions
+(#2394) must reuse this service and its notification instead of adding
+another path. Undoing a rejection has to send its own decision notification,
+so the earlier rejection feedback is not left as the last word.
+
 ### Where a moderator actually reviews them
 
 `/app/public-library-moderation` opens with the contributions queue
@@ -299,8 +325,8 @@ on the decision.
 and moderator-request queues, because that is where the submission
 notification links. Each row names the entry, its kind and provenance, and
 opens a review dialog; approve/reject post to the per-entry actions above,
-with an optional note that reaches the proposer through the reviewed
-notification. The library page's moderation badge counts this queue too.
+with optional feedback that reaches the proposer through the reviewed
+notification (see "Feedback to the contributor"). The library page's moderation badge counts this queue too.
 
 The list behind it is `GET /public-crops/pending-change-proposals/`, a
 moderator-only action added for this screen: the per-entry
