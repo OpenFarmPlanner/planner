@@ -2714,7 +2714,9 @@ test('pans the view while a selected layout is edited directly, without changing
   await expandCompactCanvasTools(page);
   await expect(select).toHaveAttribute('aria-pressed', 'true');
   await hand.hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Ansicht verschieben (H oder Leertaste halten + ziehen)');
+  // The disclosure trigger's tooltip may still be fading out beside the new one.
+  await expect(page.getByRole('tooltip').filter({ hasText: 'Ansicht verschieben' }))
+    .toHaveText('Ansicht verschieben (H oder Leertaste halten + ziehen)');
   await hand.click();
   await expect(hand).toHaveAttribute('aria-pressed', 'true');
   await expect(select).toHaveAttribute('aria-pressed', 'false');
