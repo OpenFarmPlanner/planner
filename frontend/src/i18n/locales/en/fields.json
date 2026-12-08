@@ -341,6 +341,7 @@
       "deletedPlan": "Planting plan deleted.",
       "place": "Place in Graphic",
       "confirmAllocation": "Confirm changes to the planting allocation",
+      "values": "Planting allocation",
       "allocationArea": "Area: {{value}} m²",
       "allocationRows": "Rows: {{count}} ({{metres}} m total)",
       "allocationPlants": "Plants used to calculate demand: {{value}}",

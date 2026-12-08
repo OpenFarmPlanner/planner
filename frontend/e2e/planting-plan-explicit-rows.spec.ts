@@ -213,17 +213,18 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
   await page.goto(`/app/planting-plans/${plan.id}`);
   await checkbox.check();
   await expect(panel.getByTestId('crop-layout-rows')).toContainText('624 Pflanzen');
+  // The changed planting values show before Save, which then saves without a second dialog (#2348).
+  const values = panel.getByTestId('crop-layout-values');
+  await expect(values).toContainText('Pflanzen für die Bedarfsberechnung: 781 → 624');
   await save.click();
-  const confirm = page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' });
-  await expect(confirm).toContainText('781 → 624');
-  await confirm.getByRole('button', { name: 'Speichern' }).click();
   await expect.poll(async () => (await read()).plants_count).toBe(624);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
   await expect(checkbox).toBeChecked();
   await checkbox.uncheck();
   await expect(panel.getByRole('status')).toContainText('≈ 781');
+  await expect(values).toContainText('Pflanzen für die Bedarfsberechnung: 624 → 781');
   await save.click();
-  await expect(confirm).toContainText('624 → 781');
-  await confirm.getByRole('button', { name: 'Speichern' }).click();
   await expect.poll(async () => (await read()).layout).toEqual(original.layout);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

@@ -357,6 +357,7 @@
       "deletedPlan": "Plan de culture supprimé.",
       "place": "Placer dans le plan graphique",
       "confirmAllocation": "Confirmer les changements de plantation",
+      "values": "Valeurs de plantation",
       "allocationArea": "Surface : {{value}} m²",
       "allocationRows": "Rangs : {{count}} ({{metres}} m au total)",
       "allocationPlants": "Plants pris en compte dans le calcul des besoins : {{value}}",

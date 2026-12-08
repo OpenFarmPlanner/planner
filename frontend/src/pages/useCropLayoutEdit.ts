@@ -674,18 +674,13 @@ export function useCropLayoutEdit() {
       const preview = confirm && confirmation
         ? confirmation : (await plantingPlanAPI.previewCropLayoutPlacement(id, layout, updated_at, spacing, currentEdit.scene)).data;
       if (editGeneration.current !== generation) return;
-      const { before, after } = preview;
-      const changed = before.area_sqm !== after.area_sqm || before.row_count !== after.row_count
-        || before.row_metres !== after.row_metres || before.plants !== after.plants
-        || preview.before_details?.in_row_spacing_m !== preview.after_details?.in_row_spacing_m
-        || preview.before_details?.row_spacing_m !== preview.after_details?.row_spacing_m
-        || Boolean(preview.recorded_work);
-      if (changed && !confirm) {
+      // The inspector already showed the changed values (#2348); only recorded work needs a decision.
+      if (preview.recorded_work && !confirm) {
         setConfirmation(preview);
         return;
       }
       const result = await plantingPlanAPI.saveCropLayoutPlacement(
-        id, layout, preview.expected_updated_at ?? updated_at, after, spacing, preview.confirmation_token, currentEdit.scene,
+        id, layout, preview.expected_updated_at ?? updated_at, preview.after, spacing, preview.confirmation_token, currentEdit.scene,
       );
       if (editGeneration.current === generation) {
         if (automatic) {

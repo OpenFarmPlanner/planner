@@ -540,7 +540,10 @@ erDiagram
   `POST /planting-plans/{id}/layout-placement/` with `expected_updated_at` and
   the draft `layout`. The first request returns the current and proposed area,
   row count, row metres and plant count. Saving submits `confirmed_allocation`
-  with those proposed values. A graphical rows draft can also submit plan-local
+  with those proposed values. The editor already shows the draft's planting
+  values against the saved ones while it changes, computed like the canvas, so
+  an ordinary change saves without a second confirmation; only recorded work or
+  a refreshed preview asks for a decision (#2348). A graphical rows draft can also submit plan-local
   row spacing and in-row spacing. The server checks the plan version, originating
   season, measured bed and allocation again. A null draft removes the layout
   while retaining the exact plan, allocation, linked tasks and recorded work.

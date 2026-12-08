@@ -1,7 +1,9 @@
 import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
 import type Konva from 'konva';
-import { activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, loginWithDeterministicProject } from './utils';
+import {
+  activateCanvasTool, apiRequest, canvasInteractionPoint, expandCompactCanvasTools, loginWithDeterministicProject, transformerAnchorPoint,
+} from './utils';
 
 // In Edit graphic a selected parcel, bed or site gets resize handles. Dragging
 // an edge changes that dimension in 10 cm steps; the form follows, contained
@@ -22,8 +24,6 @@ async function openGraphicEditor(page: Page, locationId: number) {
   await page.getByRole('button', { name: 'Flächen bearbeiten' }).click();
 }
 
-type Box = { x: number; y: number; width: number; height: number };
-
 /** Use page coordinates for pointer input and stage coordinates for checking stored geometry. */
 const shapeBox = (page: Page, testId: string, coordinates: 'page' | 'stage' = 'page') =>
   page.evaluate(({ id, space }) => {
@@ -37,18 +37,7 @@ const shapeBox = (page: Page, testId: string, coordinates: 'page' | 'stage' = 'p
     return { x: frame.left + rect.x, y: frame.top + rect.y, width: rect.width, height: rect.height };
   }, { id: testId, space: coordinates });
 
-/** The page position of a resize handle, and the screen pixels of one meter. */
-const handle = (page: Page, name: string) => page.evaluate(anchorName => {
-  const stage = (window as unknown as { Konva?: { stages: Array<{
-    container(): HTMLElement; scaleX(): number;
-    findOne(selector: string): { findOne(selector: string): { getClientRect(): Box } | undefined } | undefined;
-  }> } }).Konva?.stages.find(item => item.container()?.isConnected);
-  const anchor = stage?.findOne('Transformer')?.findOne(`.${anchorName}`);
-  if (!stage || !anchor) return null;
-  const frame = stage.container().getBoundingClientRect();
-  const rect = anchor.getClientRect();
-  return { x: frame.left + rect.x + rect.width / 2, y: frame.top + rect.y + rect.height / 2, meter: 18 * stage.scaleX() };
-}, name);
+const handle = transformerAnchorPoint;
 
 async function dragHandle(page: Page, name: string, metersX: number, metersY: number, cancel = false) {
   await expect.poll(() => handle(page, name)).not.toBeNull();

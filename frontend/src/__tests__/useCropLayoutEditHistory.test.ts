@@ -6,8 +6,10 @@ import {
   cropLayoutFromEdit, cropLayoutPartSummaries, cropLayoutRows, useCropLayoutEdit, type CropLayoutCreation,
 } from '../pages/useCropLayoutEdit';
 
-const { previewMock, getMock } = vi.hoisted(() => ({ previewMock: vi.fn(), getMock: vi.fn() }));
-vi.mock('../api/api', () => ({ plantingPlanAPI: { previewCropLayoutPlacement: previewMock, get: getMock } }));
+const { previewMock, saveMock, getMock } = vi.hoisted(() => ({ previewMock: vi.fn(), saveMock: vi.fn(), getMock: vi.fn() }));
+vi.mock('../api/api', () => ({
+  plantingPlanAPI: { previewCropLayoutPlacement: previewMock, saveCropLayoutPlacement: saveMock, get: getMock },
+}));
 vi.mock('../i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 const plan = {
@@ -133,6 +135,46 @@ describe('crop-layout draft history', () => {
     await act(async () => { await result.current.reloadConflict(); });
     expect(result.current.recovery).toBeNull();
     expect(result.current.edit?.values.xM).toBe(0.2);
+  });
+
+  describe('saving a changed allocation (#2348)', () => {
+    const allocation = (area: string, plants: number) => ({ area_sqm: area, row_count: null, row_metres: null, plants });
+    const preview = (recorded: boolean) => ({ data: {
+      before: allocation('2.00', 80), after: allocation('3.00', 120), expected_updated_at: plan.updated_at,
+      confirmation_token: 'signed', recorded_work: recorded
+        ? { events: { count: 1, items: [{ kind: 'sowing', date: '2026-04-01', year: null }] },
+          harvests: { count: 0, items: [] }, losses: { count: 0, items: [] } } : null,
+    } });
+    const resized = async (recorded: boolean) => {
+      previewMock.mockResolvedValueOnce(preview(recorded));
+      saveMock.mockResolvedValue({ data: { ...plan, updated_at: '2026-05-01T10:05:00Z', undo_batch_id: 4 } });
+      const onSaved = vi.fn();
+      const hook = renderHook(() => useCropLayoutEdit());
+      act(() => { hook.result.current.start(plan, { widthM: 2, lengthM: 4 }, 1); });
+      act(() => { hook.result.current.change({ xM: 0, yM: 0, widthM: 1, lengthM: 3 }); });
+      await act(async () => { await hook.result.current.save(onSaved); });
+      return { ...hook, onSaved };
+    };
+
+    it('saves an ordinary change with the previewed values and no second confirmation', async () => {
+      saveMock.mockClear();
+      const { result, onSaved } = await resized(false);
+      expect(result.current.confirmation).toBeNull();
+      expect(saveMock).toHaveBeenCalledWith(7, expect.objectContaining({ length_m: 3 }), plan.updated_at,
+        allocation('3.00', 120), {}, 'signed', undefined);
+      expect(onSaved).toHaveBeenCalledWith(4, 'fields:graphical.cropLayout.saved', false, false);
+      expect(result.current.edit).toBeNull();
+    });
+
+    it('still asks for a decision before correcting a plan with recorded work', async () => {
+      saveMock.mockClear();
+      const { result, onSaved } = await resized(true);
+      expect(result.current.confirmation?.recorded_work?.events.count).toBe(1);
+      expect(saveMock).not.toHaveBeenCalled();
+      await act(async () => { await result.current.save(onSaved, true); });
+      expect(saveMock).toHaveBeenCalledTimes(1);
+      expect(onSaved).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('layouts drawn in one session (#2299)', () => {

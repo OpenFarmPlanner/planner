@@ -357,6 +357,7 @@
       "deletedPlan": "Plano de cultivo eliminado.",
       "place": "Posicionar na vista gráfica",
       "confirmAllocation": "Confirmar alterações ao plano de cultivo",
+      "values": "Valores do cultivo",
       "allocationArea": "Área: {{value}} m²",
       "allocationRows": "Linhas: {{count}} ({{metres}} m no total)",
       "allocationPlants": "Plantas usadas para calcular a necessidade: {{value}}",

@@ -33,6 +33,8 @@ La vue graphique montre vos surfaces de culture sous forme de plan à l’échel
 
 Des légumes tracés en zone dans une planche deviennent une disposition de plantation. Pour les plantes individuelles, le point indique la position du tronc et le cercle translucide le diamètre de la plante.
 
+Quand vous modifiez une disposition de plantation, **Valeurs de plantation** montre aussitôt l’évolution de la surface, des rangs, de la longueur totale des rangs et du nombre de plants (actuel → nouveau). **Enregistrer** applique la modification directement ; la vue graphique ne demande confirmation que si des travaux ont déjà été enregistrés.
+
 ## Déplacer des plants enregistrés
 
 Faites glisser une plante enregistrée pour corriger sa position ; sur écran tactile, touchez-la d’abord. Si elle se trouve ensuite dans une autre surface de culture, la série est divisée ou la plante rejoint une série correspondante. La récolte affectée est répartie selon le nombre de plants.

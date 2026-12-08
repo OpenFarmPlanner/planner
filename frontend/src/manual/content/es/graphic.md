@@ -33,6 +33,8 @@ La vista gráfica muestra tus superficies de cultivo como plano a escala, tal co
 
 Las hortalizas dibujadas como zona en un bancal se convierten en una disposición de la plantación. En las plantas individuales, el punto marca la posición del tronco y el círculo translúcido el diámetro de la planta.
 
+Al cambiar una disposición de la plantación, **Valores de cultivo** muestra al momento cómo cambian la superficie, las filas, la longitud total de las filas y el número de plantas (actual → nuevo). **Guardar** aplica el cambio directamente; la vista gráfica solo pregunta antes si ya hay trabajos registrados.
+
 ## Mover plantas guardadas
 
 Arrastra una planta guardada para corregir su posición; en pantallas táctiles, tócala primero. Si después queda en otra superficie de cultivo, la serie se divide o la planta se une a una serie adecuada. La cosecha asignada se reparte según el número de plantas.

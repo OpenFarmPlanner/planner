@@ -33,6 +33,8 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
 
 Vegetables drawn as an area in a bed become a planting layout. For individual plants, the dot shows the stem position and the translucent circle the plant diameter.
 
+While you change a planting layout, **Planting allocation** shows at once how area, rows, total row length and plant count change (saved → new). **Save** applies the change directly; the Graphic only asks first when work has already been recorded.
+
 ## Move saved plants
 
 Drag a saved plant to correct its position; on touchscreens, tap it first. If it then lies in another growing area, its planting plan is split or the plant joins a matching planting plan. Assigned harvest is divided by plant count.

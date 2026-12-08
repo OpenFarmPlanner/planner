@@ -2,6 +2,7 @@ import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionKeys, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+  transformerAnchorPoint,
 } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: crop views draw the
@@ -996,16 +997,12 @@ test('places the exact existing area and numeric row plans from details and bed 
   await page.getByTestId('graphical-object-preview').getByRole('button', { name: 'Grafisch platzieren', exact: true }).click();
   await expect(editor).toBeVisible();
   await expect(offsetFields(editor)).toHaveCount(0);
-  await editor.getByRole('button', { name: 'Speichern' }).click();
-  const confirmation = page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' });
-  await expect(confirmation).toBeVisible();
-  await expect(confirmation.getByText('Pflanzen für die Bedarfsberechnung: 670 → 300')).toBeVisible();
+  // Placing shows how the plan's values change before Save, which commits without a second dialog (#2348).
+  await expect(editor.getByTestId('crop-layout-values')).toContainText('Pflanzen für die Bedarfsberechnung: 670 → 300');
   expect((await getPlan(rowPlan.id)).layout).toBeNull();
-  await confirmation.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(editor).toBeVisible();
   await editor.getByRole('button', { name: 'Speichern' }).click();
-  await confirmation.getByRole('button', { name: 'Grafisch platzieren' }).click();
   await expect(editor).toBeHidden();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expectGraphicDisplayMode(page, 'Kulturen');
   expect(await getPlan(rowPlan.id)).toMatchObject({ id: rowPlan.id, layout: { kind: 'rows' }, plants_count: 300 });
   const plans = await apiRequest<{ results: Plan[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
@@ -1922,10 +1919,10 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(toolbar.getByText('Die Anordnung muss im Beet liegen.')).toBeVisible();
   await expect(toolbar.getByRole('button', { name: 'Speichern' })).toBeDisabled();
   await length.fill('1,5');
+  await expect(toolbar.getByTestId('crop-layout-values')).toContainText('Pflanzen für die Bedarfsberechnung: ');
   await toolbar.getByRole('button', { name: 'Speichern' }).click();
-  const allocation = page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' });
-  await allocation.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(toolbar).toBeHidden();
   const saved = await apiRequest<{ plants_count: number; layout: { y_m: string; length_m: string } }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
@@ -1991,11 +1988,10 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await openEdit();
   await expect(direction).toHaveValue('along_length');
   await direction.selectOption('across_width');
-  await toolbar.getByRole('button', { name: 'Speichern' }).click();
   const directionSaved = page.waitForResponse(response => response.request().method() === 'POST'
     && new URL(response.url()).pathname === `/api/planting-plans/${plan.id}/layout-placement/`
     && Boolean(response.request().postDataJSON().confirmed_allocation));
-  await allocation.getByRole('button', { name: 'Speichern' }).click();
+  await toolbar.getByRole('button', { name: 'Speichern' }).click();
   expect((await directionSaved).status()).toBe(200);
   await expect(toolbar).toBeHidden();
   const rotated = await apiRequest<{ plants_count: number; layout: { direction: string } }>(
@@ -2087,6 +2083,67 @@ test('edits and removes a placed crop layout from its contextual toolbar', async
   await expect(page.getByRole('button', { name: removeName })).toBeVisible();
 });
 
+test('shows the changed planting values while a layout is resized and saves them without a dialog (#2348)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-crop-layout-live-values', { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Werthof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Wertparzelle', location: location.id, length_m: 8, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Wertbeet', field: field.id, length_m: 5, width_m: 2.4,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Wertmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 100,
+    row_spacing_m: 0.25, distance_within_row_m: 0.1,
+  });
+  const plan = await apiRequest<{ id: number; plants_count: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-04-01`, cultivation_type: 'direct_sowing',
+    // Away from the bed edges, so the handle can grow the layout whichever way the bed is drawn.
+    layout: { kind: 'rows', x_m: 0.7, y_m: 1.5, width_m: 1, length_m: 2 },
+  });
+  expect(plan.plants_count).toBe(80);
+  const readPlan = () => apiRequest<{ plants_count: number; area_usage_sqm: number }>(page, 'GET', `/planting-plans/${plan.id}/`);
+  const writes: string[] = [];
+  page.on('request', sent => {
+    if (sent.method() !== 'GET' && sent.url().includes(`/planting-plans/${plan.id}/`)) writes.push(sent.url());
+  });
+  await page.goto(`/app/fields-beds?cropLayoutPlan=${plan.id}&locationId=${location.id}`);
+  const toolbar = page.getByTestId('graphical-crop-layout');
+  const values = toolbar.getByTestId('crop-layout-values');
+  await expect(values).toContainText('Fläche: 2 m²');
+  await expect(values).toContainText('Reihen: 4');
+  await expect(values).toContainText('Reihenmeter insgesamt: 8 m');
+  await expect(values).toContainText('Pflanzen für die Bedarfsberechnung: 80');
+  await expect(values.locator('[data-changed]')).toHaveCount(0);
+
+  // The values follow the handle while it is held, before the release ends the gesture.
+  await activateCanvasTool(page, 'Alles einpassen');
+  await expect.poll(() => transformerAnchorPoint(page, 'bottom-right')).not.toBeNull();
+  const corner = (await transformerAnchorPoint(page, 'bottom-right'))!;
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + corner.meter / 2, corner.y + corner.meter / 2, { steps: 8 });
+  await expect(values.getByText(/^Fläche: 2 → [\d,]+ m²$/)).toHaveAttribute('data-changed', 'true');
+  await expect(values.getByText(/^Pflanzen für die Bedarfsberechnung: 80 → \d+$/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath('live-values-dragging.png'), animations: 'disabled' });
+  await page.mouse.up();
+  const proposed = Number((await values.getByText(/^Pflanzen für die Bedarfsberechnung:/).textContent())!.split('→')[1].trim());
+  expect(proposed).toBeGreaterThan(80);
+  expect(writes).toEqual([]);
+  expect((await readPlan()).plants_count).toBe(80);
+
+  await toolbar.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText('Anordnung von „Wertmöhre“ gespeichert.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(toolbar).toBeHidden();
+  expect((await readPlan()).plants_count).toBe(proposed);
+});
+
 test('temporarily shows crops from Tasks for a layout opened from the bed menu', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layout-keyboard', { loginAsAdmin: true });
@@ -2157,8 +2214,6 @@ test('temporarily shows crops from Tasks for a layout opened from the bed menu',
   await expect(length).toHaveValue('2');
   await page.unroute(planPath);
   await save.click();
-  await page.getByRole('dialog', { name: 'Geänderte Anbauwerte bestätigen' })
-    .getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByText('Anordnung von „Reihenmöhre“ gespeichert.')).toBeVisible();
   await expectGraphicDisplayMode(page, 'Aufgaben');
   await expect(date).toBeHidden();

@@ -33,6 +33,8 @@ De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoal
 
 Groenten die je als vlak in een bed tekent, worden een plantpatroon. Bij losse planten toont de stip de stamplaats en de doorschijnende cirkel de plantdiameter.
 
+Terwijl je een plantpatroon wijzigt, toont **Teeltwaarden** meteen hoe oppervlakte, rijen, totale rijlengte en aantal planten veranderen (huidig → nieuw). **Opslaan** past de wijziging direct toe; de grafische weergave vraagt alleen eerst als er al werk is geregistreerd.
+
 ## Opgeslagen planten verplaatsen
 
 Versleep een opgeslagen plant om de positie te corrigeren; tik op een aanraakscherm eerst op de plant. Ligt hij daarna in een ander teeltoppervlak, dan wordt de teelt opgesplitst of komt de plant bij een passende teelt. Toegewezen oogst wordt naar aantal planten verdeeld.

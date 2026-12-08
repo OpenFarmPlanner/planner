@@ -297,7 +297,6 @@ test('changes apple spacing independently of diameter and retains a capped layou
   await expect(cap).toHaveValue('13');
   await editor.getByRole('textbox', { name: 'Länge (m)' }).fill('8');
   await save.click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(async () => Number((await plansOf(page, apple.id))[0].layout!.length_m)).toBe(8);
   const plans = await plansOf(page, apple.id);
   expect(plans).toHaveLength(1);
@@ -550,7 +549,6 @@ test('snaps a diagonal gesture on a parcel and lets the row turn and extend afte
   const length = layoutToolbar(page).getByRole('textbox', { name: 'Länge (m)' });
   await length.fill('6');
   await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBe(12);
   const [extended] = await plansOf(page, lettuce.id);
   expect(Number(extended.layout!.angle_deg)).toBe(alternateAngle);
@@ -565,7 +563,6 @@ test('snaps a diagonal gesture on a parcel and lets the row turn and extend afte
   await drag(page, end, { x: end.x + (end.x - start.x) * 0.18, y: end.y + (end.y - start.y) * 0.18 });
   await expect.poll(async () => Number((await length.inputValue()).replace(',', '.'))).toBeGreaterThan(6);
   await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBeGreaterThan(12);
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBe(12);
@@ -610,7 +607,6 @@ test('keeps an existing diagonal row until a direction is explicitly chosen', as
   expect(await readLayout()).toEqual(row.layout);
   await direction.selectOption('along_length');
   await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(async () => Number((await readLayout())!.angle_deg)).toBe(0);
   await expect.poll(async () => Number((await plansOf(page, lettuce.id))[0].row_spacing_m)).toBe(0.5);
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();

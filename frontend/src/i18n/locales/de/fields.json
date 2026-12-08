@@ -341,6 +341,7 @@
       "deletedPlan": "Anbauplan gelöscht.",
       "place": "Grafisch platzieren",
       "confirmAllocation": "Geänderte Anbauwerte bestätigen",
+      "values": "Anbauwerte",
       "allocationArea": "Fläche: {{value}} m²",
       "allocationRows": "Reihen: {{count}} ({{metres}} m insgesamt)",
       "allocationPlants": "Pflanzen für die Bedarfsberechnung: {{value}}",
