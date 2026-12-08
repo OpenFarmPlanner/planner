@@ -2,6 +2,7 @@
 
 from collections import ChainMap
 from datetime import timedelta
+from typing import Any
 
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
@@ -60,6 +61,7 @@ from farm.models import (
     PublicCropChangeProposal,
     format_crop_display_name,
 )
+from farm.services import public_crop_proposals
 from farm.services.crop_colors import (
     CropColorResetConflict,
     reset_variety_colors,
@@ -981,6 +983,19 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
 
         return None
 
+    @staticmethod
+    def _edit_proposal_base(
+        crop: Crop, public_crop: PublicCrop, proposed_data: dict[str, Any],
+    ) -> dict[str, Any]:
+        """The base of a publish queued as an edit: the entry version the crop last synced with."""
+        synced_version = (
+            crop.source_public_version if crop.source_public_crop_id == public_crop.id else None
+        )
+        return public_crop_proposals.edit_proposal_base(
+            public_crop, proposed_data,
+            base_revision=public_crop_proposals.proposal_base_revision(public_crop, synced_version),
+        )
+
     def _pending_crop_publication_response(
         self, request, crop, public_crop, duplicates, operation, *,
         publish_as_general, parent_decision, pending_parent_id,
@@ -1031,6 +1046,7 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
             proposed_by=request.user,
             origin_api=origin_api,
             origin_declared_agent=origin_declared_agent,
+            **(self._edit_proposal_base(crop, public_crop, proposed_data) if is_edit else {}),
         )
         notify_moderators_of_change_proposal(proposal)
         return Response({

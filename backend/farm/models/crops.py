@@ -2136,6 +2136,20 @@ class PublicCropChangeProposal(models.Model):
     )
     summary = models.CharField(max_length=240)
     proposed_data = models.JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
+    base_version = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Version of the entry an edit proposal was submitted against. Empty for a new '
+        'publish and for edit proposals recorded before base revisions existed (#2414).',
+    )
+    base_state = models.JSONField(
+        default=dict,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text='Canonical values of the proposed field groups at submission: the stored and '
+        'the effective value of each field and the entry it was inherited from. Empty when the '
+        'base is unknown. See farm/services/public_crop_proposals.py.',
+    )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
     proposed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

@@ -234,6 +234,54 @@ Both live on `PublicCropViewSet` as moderator-only actions
   would cascade to the `PublicCropChangeProposal` row and destroy the audit
   record of the decision.
 
+### Conflict-safe approval (#2414)
+
+A queued edit may wait while the entry changes, so approving it must never
+silently overwrite newer values. `farm/services/public_crop_proposals.py` is
+the one service for reviewing and approving a proposal; the single approval
+uses it, and a bulk approval (#2394) must too.
+
+- **Base at submission.** Every edit proposal records `base_version` and
+  `base_state`: for each proposed field group the stored value, the effective
+  value (a variety entry inherits unset values from its published species
+  entry), the entry it was inherited from, and the entry's species and status.
+  The base is the version the contributor saw: the `base_version` sent with a
+  moderated edit (an older one is read from its revision; an unknown one is
+  refused with `stale_public_crop_version`), the version a moderated
+  publish's linked crop last synced with, otherwise the current entry.
+- **Field groups.** Values that only make sense together are judged as one
+  group: range ends, quantity and unit or basis (`seed_rate`,
+  `seeding_requirement`, `expected_yield` with `harvest_method`), and the
+  cultivation methods with the values that depend on them. Every other field
+  is its own group.
+- **Three-way diff per group.** `unchanged` (the proposal equals the base)
+  and `already_applied` (the entry already holds it) are no-ops; `apply`
+  when the stored and effective values, the inheritance source, the species
+  and the status still match the base; otherwise `conflict`. One conflicting
+  group refuses the whole approval with `409 proposal_base_conflict` and the
+  group-level `review`; unrelated changes to other groups do not.
+- **Reviewed state.** An approval sends `expected_version` (the entry version,
+  `public_crop_version` in the proposal listing) and
+  `expected_proposal_updated_at`; a missing value is
+  `400 review_state_required`, a changed entry or proposal
+  `409 proposal_review_stale`. Everything is rechecked under row locks in the
+  transaction that writes the entry, its revision, the decision and the
+  proposal status.
+- **Unknown base.** Proposals from before #2414 have `base_status: unknown`.
+  They are never `bulk_eligible`; a moderator approves one only with
+  `review_against_current: true` (`409 proposal_base_unknown` otherwise),
+  which the review dialog sends after showing that the proposal predates the
+  conflict check. No base is invented for them.
+- **Unchanged checks.** A new publication keeps its exact identity check and
+  its wait for a co-published species entry; a restore stays bound to the
+  exact version it was requested on.
+
+`GET .../change-proposals/<id>/review/` (moderators only) returns the review
+as data: the status (`approvable`, `conflict`, `unknown_base`, `invalid`,
+`identity_conflict`, `dependency_pending`, `not_pending`), `bulk_eligible`,
+and base, current and proposed values per group, for the group-level review
+UI (#2415).
+
 Both actions widen `get_queryset()` to all statuses, because a pending
 `KIND_NEW_PUBLISH` proposal points at a draft the class-level published-only
 queryset would hide. Moderator privileges are already checked before that

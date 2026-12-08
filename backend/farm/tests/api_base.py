@@ -1,5 +1,7 @@
 """Shared base test case for the farm API domain test modules."""
 
+from typing import Any
+
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase as DRFAPITestCase
 
@@ -11,8 +13,10 @@ from farm.models import (
     Location,
     Project,
     ProjectMembership,
+    PublicCropChangeProposal,
     Supplier,
 )
+from farm.services.public_crop_proposals import BASE_UNKNOWN, proposal_base_status
 
 User = get_user_model()
 
@@ -27,6 +31,22 @@ def record_later_revision(project: Project) -> EntityRevision:
         action=EntityRevision.ACTION_UPDATED,
         snapshot={},
     )
+
+
+def reviewed_approval(proposal_id: int, **extra: Any) -> dict[str, Any]:
+    """The body of a change-proposal approval confirming the state as reviewed now (#2414).
+
+    Like the moderation page, it confirms a proposal without a recorded base
+    against the current entry.
+    """
+    proposal = PublicCropChangeProposal.objects.select_related('public_crop').get(pk=proposal_id)
+    body: dict[str, Any] = {
+        'expected_version': proposal.public_crop.version,
+        'expected_proposal_updated_at': proposal.updated_at.isoformat(),
+    }
+    if proposal_base_status(proposal) == BASE_UNKNOWN:
+        body['review_against_current'] = True
+    return {**body, **extra}
 
 
 class ProjectApiTestCase(DRFAPITestCase):

@@ -31,7 +31,7 @@ from farm.services.public_crops import (
     ensure_public_crop_revision,
     public_crop_field_changes,
 )
-from farm.tests.api_base import ProjectApiTestCase, User
+from farm.tests.api_base import ProjectApiTestCase, User, reviewed_approval
 
 CROPS_URL = "/openfarmplanner/api/crops/"
 
@@ -830,7 +830,7 @@ class PublicPlantHealthTests(ProjectApiTestCase):
         self.client.force_authenticate(self.user)
         approved = self.client.post(
             self.public_url + f"change-proposals/{proposal.pk}/approve/",
-            {},
+            reviewed_approval(proposal.pk),
             format="json",
         )
         self.assertEqual(approved.status_code, 200, approved.data)
@@ -881,7 +881,7 @@ class PublicPlantHealthTests(ProjectApiTestCase):
                 reviewer.force_authenticate(self.user)
                 approved = reviewer.post(
                     self.public_url + f"change-proposals/{proposal.pk}/approve/",
-                    {},
+                    reviewed_approval(proposal.pk),
                     format="json",
                 )
                 self.assertEqual(approved.status_code, 200, approved.data)
@@ -936,7 +936,7 @@ class PublicPlantHealthTests(ProjectApiTestCase):
         grant_public_library_moderator_access(self.user)
         approved = self.client.post(
             self.public_url + f"change-proposals/{proposal.pk}/approve/",
-            {},
+            reviewed_approval(proposal.pk),
             format="json",
         )
         self.assertEqual(approved.status_code, 200, approved.data)

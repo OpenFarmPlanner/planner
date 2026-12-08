@@ -1092,7 +1092,11 @@ every listing filters out until a moderator approves it.
 
 `farm/crops/moderation.py` holds the routing decision; see
 [`account-trust-levels.md`](./account-trust-levels.md) for the full rules,
-the approve/reject paths, and the draft lifecycle.
+the approve/reject paths, and the draft lifecycle. An edit proposal records
+the base it was submitted against, and approval compares base, current and
+proposed values per field group in `farm/services/public_crop_proposals.py`,
+so a queued edit cannot overwrite values that changed while it waited
+([conflict-safe approval](./account-trust-levels.md#conflict-safe-approval-2414)).
 
 Moderators review them in the contributions queue at the top of
 `/app/public-library-moderation`, which lists everything pending across

@@ -686,6 +686,16 @@ export type PublicCropChangeProposalStatus = 'pending' | 'approved' | 'rejected'
 /** An edit to an existing entry, or a brand-new publish awaiting approval. */
 export type PublicCropChangeProposalKind = 'edit' | 'new_publish';
 
+export type PublicCropChangeProposalBaseStatus = 'recorded' | 'unknown' | 'not_applicable';
+
+/** The state a moderator reviewed, which an approval must still match. */
+export interface PublicCropChangeProposalReviewedState {
+  expected_version: number;
+  expected_proposal_updated_at: string;
+  /** Explicit confirmation for a proposal without a recorded base. */
+  review_against_current?: boolean;
+}
+
 export interface PublicCropChangeProposal {
   id: number;
   public_crop: number;
@@ -699,6 +709,12 @@ export interface PublicCropChangeProposal {
   summary: string;
   proposed_data: Partial<PublicCrop>;
   restore_version?: number | null;
+  /** Current version of the entry; approval sends back the version that was reviewed. */
+  public_crop_version?: number;
+  /** Entry version an edit proposal was submitted against. */
+  base_version?: number | null;
+  /** `unknown` for edit proposals submitted before their base was recorded. */
+  base_status?: PublicCropChangeProposalBaseStatus;
   status: PublicCropChangeProposalStatus;
   proposed_by_label?: string;
   reviewed_by_label?: string;

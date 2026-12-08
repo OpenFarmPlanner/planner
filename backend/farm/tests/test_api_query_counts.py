@@ -61,6 +61,7 @@ from farm.models import (
     Supplier,
     Task,
 )
+from farm.services.public_crop_proposals import edit_proposal_base
 from farm.services.timing_windows import TIMING_WINDOW_ENVIRONMENTS
 from farm.tests.api_base import ProjectApiTestCase
 
@@ -1586,7 +1587,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
 
         Two queries above the other list endpoints here: this one gates on
         `is_public_library_moderator`, which reads the user's permissions.
-        That pair is per-request, not per-row.
+        That pair is per-request, not per-row. The entry version and base
+        status a moderator reviews (#2414) read only the selected row.
         """
         grant_public_library_moderator_access(self.user)
         for index in range(ROW_COUNT):
@@ -1607,6 +1609,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 proposed_by=proposer,
                 summary=f'Proposal {index}',
                 proposed_data={'notes': f'note {index}'},
+                **edit_proposal_base(entry, ['notes']),
             )
 
         self.assert_list_query_count(

@@ -25,6 +25,7 @@ from farm.models import (
     PublicCrop,
     PublicCropChangeProposal,
 )
+from farm.services.public_crop_proposals import edit_proposal_base
 from farm.services.public_crops import ensure_public_crop_revision
 
 User = get_user_model()
@@ -287,6 +288,7 @@ def _apply_state(crop: Crop, entry: PublicCrop, state: str, owner: User, user: U
         PublicCropChangeProposal.objects.create(
             public_crop=entry, kind=PublicCropChangeProposal.KIND_EDIT, proposed_by=user,
             origin_api=True, summary='Matrix proposal', proposed_data={},
+            **edit_proposal_base(PublicCrop.objects.get(pk=entry.pk), ()),
         )
 
 

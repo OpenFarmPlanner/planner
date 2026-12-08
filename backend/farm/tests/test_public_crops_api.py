@@ -57,7 +57,7 @@ from farm.services.public_crops import (
     restore_public_crop_version,
     update_public_crop_directly,
 )
-from farm.tests.api_base import User
+from farm.tests.api_base import User, reviewed_approval
 from notifications.models import Notification
 
 
@@ -1618,7 +1618,9 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             f"/openfarmplanner/api/public-crops/{proposal['public_crop']}"
             f"/change-proposals/{proposal['id']}/approve/"
         )
-        approved = self.client.post(moderation_url, {}, format='json')
+        approved = self.client.post(
+            moderation_url, reviewed_approval(proposal['id']), format='json',
+        )
         self.assertEqual(approved.status_code, 200, approved.data)
         parent.refresh_from_db()
         self.crop.refresh_from_db()
@@ -4760,7 +4762,9 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(self.client.post(url, {}, format='json').status_code, 403)
         moderator = self._make_moderator('restore-moderator')
         self.client.force_authenticate(user=moderator)
-        approved = self.client.post(url, {'review_note': 'Reviewed note'}, format='json')
+        approved = self.client.post(
+            url, reviewed_approval(proposal.pk, review_note='Reviewed note'), format='json',
+        )
         self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
         proposal.refresh_from_db()
         crop.refresh_from_db()
@@ -4781,7 +4785,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.client.force_authenticate(user=self._make_moderator('stale-restore-moderator'))
         url = f'/openfarmplanner/api/public-crops/{crop.pk}/change-proposals/{proposal.pk}/approve/'
 
-        response = self.client.post(url, {}, format='json')
+        response = self.client.post(url, reviewed_approval(proposal.pk), format='json')
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
         self.assertEqual(response.data['code'], 'stale_public_crop_version')
@@ -5013,7 +5017,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
         approval = self.client.post(
             f'/openfarmplanner/api/public-crops/{public_crop.id}/change-proposals/{proposal.id}/approve/',
-            {},
+            reviewed_approval(proposal.id),
             format='json',
         )
 
@@ -5040,7 +5044,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
         response = self.client.post(
             f'/openfarmplanner/api/public-crops/{public_crop.id}/change-proposals/{proposal.id}/approve/',
-            {},
+            reviewed_approval(proposal.id),
             format='json',
         )
 
@@ -5081,7 +5085,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.client.force_authenticate(user=moderator)
         approved_response = self.client.post(
             f'/openfarmplanner/api/public-crops/{public_crop.id}/change-proposals/{proposal.id}/approve/',
-            {'review_note': 'Looks plausible.'},
+            reviewed_approval(proposal.id, review_note='Looks plausible.'),
             format='json',
         )
 
@@ -5313,7 +5317,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         proposal = PublicCropChangeProposal.objects.get(public_crop=draft)
         approve = self.client.post(
             f'/openfarmplanner/api/public-crops/{draft.id}/change-proposals/{proposal.id}/approve/',
-            {}, format='json',
+            reviewed_approval(proposal.id), format='json',
         )
         self.assertEqual(approve.status_code, status.HTTP_200_OK)
         draft.refresh_from_db()
@@ -5353,7 +5357,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.client.force_authenticate(user=moderator)
         approve_edit = self.client.post(
             f'/openfarmplanner/api/public-crops/{draft.id}/change-proposals/{queued.id}/approve/',
-            {}, format='json',
+            reviewed_approval(queued.id), format='json',
         )
         self.assertEqual(approve_edit.status_code, status.HTTP_200_OK, approve_edit.data)
         draft.refresh_from_db()
@@ -5385,7 +5389,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
         approve = self.client.post(
             f'/openfarmplanner/api/public-crops/{draft.id}/change-proposals/{proposal.id}/approve/',
-            {}, format='json',
+            reviewed_approval(proposal.id), format='json',
         )
 
         self.assertEqual(approve.status_code, status.HTTP_200_OK)
@@ -5472,7 +5476,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
         approve_response = self.client.post(
             f'/openfarmplanner/api/public-crops/{draft.id}/change-proposals/{proposal.id}/approve/',
-            {}, format='json',
+            reviewed_approval(proposal.id), format='json',
         )
 
         self.assertEqual(approve_response.status_code, status.HTTP_200_OK)
@@ -7822,7 +7826,7 @@ class PublicCropSeedTypeTest(DRFAPITestCase):
                 )
                 denied = session.post(approve, {}, format='json')
                 self.assertEqual(denied.status_code, 403, denied.data)
-                approved = self.client.post(approve, {}, format='json')
+                approved = self.client.post(approve, reviewed_approval(proposal.pk), format='json')
                 self.assertEqual(approved.status_code, 200, approved.data)
                 entry.refresh_from_db()
                 self.assertEqual(entry.seed_type, 'f1_hybrid')
