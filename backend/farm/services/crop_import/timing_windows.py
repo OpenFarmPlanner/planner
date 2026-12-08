@@ -160,7 +160,6 @@ def _environment_words() -> dict[str, str | None]:
 
 
 ENVIRONMENT_WORDS = _environment_words()
-_ENVIRONMENT_PREFIX = re.compile(r'^\s*([^:;]+?)\s*:\s*(.*)$', re.DOTALL)
 
 # "from": a filler before a start, but alone it leaves the window open.
 FROM_WORDS = frozenset({
@@ -229,13 +228,14 @@ def _parse_part(kind: str, part: str) -> TimingWindow:
 
 def _split_environment(part: str) -> tuple[str | None, str]:
     """The growing environment of a "<environment>: <window>" part, and the window text."""
-    match = _ENVIRONMENT_PREFIX.match(part)
-    if match is None:
+    # Plain partition instead of a regex: whitespace runs made the lazy pattern backtrack cubically.
+    head, colon, rest = part.partition(':')
+    if not colon or ';' in head or not head.strip():
         return None, part
-    label = ' '.join(unicodedata.normalize('NFC', match[1]).lower().split())
+    label = ' '.join(unicodedata.normalize('NFC', head).lower().split())
     if label not in ENVIRONMENT_WORDS:
         raise TimingWindowParseError(ERROR_UNKNOWN_ENVIRONMENT, part)
-    return ENVIRONMENT_WORDS[label], match[2]
+    return ENVIRONMENT_WORDS[label], rest.lstrip()
 
 
 def _parse_window(kind: str, text: str, part: str) -> TimingWindow:
