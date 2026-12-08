@@ -1,6 +1,6 @@
 import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Page } from '@playwright/test';
-import { activateCanvasTool, apiRequest, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
+import { activateCanvasTool, apiRequest, graphicModeButton, loginWithDeterministicProject, toggleGraphicEdit } from './utils';
 
 // A parcel or bed is created in Graphic with exact dimensions, placed as a
 // measured rectangle before an explicit save, and saved with its position (#1635).
@@ -9,15 +9,19 @@ test.use({ serviceWorkers: 'block' });
 
 const LOCATION = 'Planungshof';
 
-async function openGraphic(page: Page, locationId: number) {
+const chooseLocation = async (page: Page, name: string) => {
+  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
+  await page.getByRole('option', { name, exact: true }).click();
+};
+
+async function openGraphic(page: Page, locationId: number, editAreas = true) {
   await page.goto('/app/fields-beds');
   const layouts = page.waitForResponse(response => response.url().endsWith(`/locations/${locationId}/layouts/`));
   await openPlanningDestination(page, 'graphic-planning');
-  await page.getByRole('combobox', { name: /^Standort(?: · .+)?$/ }).click();
-  await page.getByRole('option', { name: LOCATION, exact: true }).click();
+  await chooseLocation(page, LOCATION);
   await layouts;
   await page.waitForLoadState('networkidle');
-  await toggleGraphicEdit(page);
+  if (editAreas) await toggleGraphicEdit(page);
 }
 
 const canvasRect = (page: Page, testId: string) => page.evaluate(id => {
@@ -230,4 +234,58 @@ test('creates a parcel and a bed with exact dimensions, placed before saving', a
   await page.getByRole('region', { name: 'Neues Beet' }).getByRole('textbox', { name: 'Name' }).press('Escape');
   await expect(page.getByRole('region', { name: 'Neues Beet' })).toHaveCount(0);
   await expect.poll(() => canvasRect(page, 'bed-rect--1')).toBeNull();
+});
+
+test('guides an empty location to a parcel draft in Edit areas and to its row in the list (#2358)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-empty-location', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION, width_m: 40, length_m: 30 });
+  const neighbour = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Nachbarhof' });
+  await apiRequest(page, 'POST', '/fields/', { name: 'Nachbarparzelle', location: neighbour.id, length_m: 20, width_m: 10 });
+  await openGraphic(page, location.id, false);
+
+  const card = page.locator('.MuiPaper-root', { has: page.getByText('Noch keine Parzellen', { exact: true }) });
+  const addParcel = card.getByRole('button', { name: 'Parzelle hinzufügen', exact: true });
+  const growingAreas = card.getByRole('link', { name: 'Zu den Anbauflächen', exact: true });
+  await expect(card).toContainText('Plane direkt am Standort oder füge Parzellen hinzu, um ihn aufzuteilen.');
+  await expect(page.getByText(/Wechsle zur Liste/)).toHaveCount(0);
+  await expect(growingAreas).toHaveAttribute('href', `/app/fields-beds?highlight=location:${location.id}`);
+  // The canvas stays below the card, so planting directly at the location remains possible.
+  await expect(page.locator(`[data-graphical-object-target="location:${location.id}"]`)).toBeAttached();
+
+  // The guidance follows the selected location.
+  await chooseLocation(page, 'Nachbarhof');
+  await expect(card).toHaveCount(0);
+  await chooseLocation(page, LOCATION);
+  await expect(card).toBeVisible();
+
+  await page.setViewportSize({ width: 375, height: 800 });
+  for (const action of [addParcel, growingAreas]) {
+    const box = (await action.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(box.height).toBeGreaterThanOrEqual(30);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await growingAreas.click();
+  await expect(page).toHaveURL(new RegExp(`/app/fields-beds\\?highlight=location:${location.id}$`));
+  await expect(page.locator(`[role="row"][data-id="location-${location.id}"]`)).toBeVisible();
+  await page.goBack();
+  await expect(card).toBeVisible();
+
+  await addParcel.focus();
+  await page.keyboard.press('Enter');
+  await expect(graphicModeButton(page, 'Flächen bearbeiten')).toHaveAttribute('aria-pressed', 'true');
+  const panel = page.getByRole('region', { name: 'Neue Parzelle' });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('textbox', { name: 'Name' }).fill('Erste Parzelle');
+  await panel.getByRole('textbox', { name: 'Länge (m)' }).fill('12');
+  await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('8');
+  await expect.poll(() => canvasRect(page, 'field-rect--1')).not.toBeNull();
+  await panel.getByRole('button', { name: 'Speichern' }).click();
+  await expect(panel).toBeHidden();
+  await expect(card).toHaveCount(0);
+  const { results: fields } = await apiRequest<{ results: Array<{ location: number; name: string }> }>(page, 'GET', '/fields/');
+  expect(fields.filter(field => field.location === location.id).map(field => field.name)).toEqual(['Erste Parzelle']);
 });

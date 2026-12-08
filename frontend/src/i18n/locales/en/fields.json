@@ -167,7 +167,12 @@
       "saveError": "Could not save the spacing settings."
     },
     "layoutLoadError": "The graphic could not be loaded. Try again.",
-    "noFields": "This location has no fields yet. Switch to List to add fields.",
+    "emptyLocation": {
+      "title": "No fields yet",
+      "description": "Plan directly at the location, or add fields to divide it.",
+      "descriptionReadOnly": "This location has no fields yet.",
+      "openGrowingAreas": "Go to growing areas"
+    },
     "locationSelector": "Location",
     "title": "Graphical field view",
     "viewMode": "Mode",

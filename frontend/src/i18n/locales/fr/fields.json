@@ -175,7 +175,12 @@
       "saveError": "Impossible d’enregistrer les espacements."
     },
     "layoutLoadError": "Le graphique n’a pas pu être chargé. Veuillez réessayer.",
-    "noFields": "Ce site ne contient pas encore de parcelles. Passez à la liste pour en ajouter.",
+    "emptyLocation": {
+      "title": "Pas encore de parcelles",
+      "description": "Planifiez directement sur le site ou ajoutez des parcelles pour le diviser.",
+      "descriptionReadOnly": "Ce site ne contient pas encore de parcelles.",
+      "openGrowingAreas": "Aller aux surfaces de culture"
+    },
     "locationSelector": "Site",
     "title": "Vue graphique des parcelles",
     "viewMode": "Mode",

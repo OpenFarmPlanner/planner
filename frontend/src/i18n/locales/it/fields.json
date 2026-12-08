@@ -175,7 +175,12 @@
       "saveError": "Non è stato possibile salvare le distanze."
     },
     "layoutLoadError": "Impossibile caricare la grafica. Riprova.",
-    "noFields": "Questo sito non ha ancora appezzamenti. Passa all’elenco per aggiungerli.",
+    "emptyLocation": {
+      "title": "Ancora nessun appezzamento",
+      "description": "Pianifica direttamente nel sito oppure aggiungi appezzamenti per suddividerlo.",
+      "descriptionReadOnly": "Questo sito non ha ancora appezzamenti.",
+      "openGrowingAreas": "Vai alle superfici coltivate"
+    },
     "locationSelector": "Sito",
     "title": "Vista grafica degli appezzamenti",
     "viewMode": "Modalità",

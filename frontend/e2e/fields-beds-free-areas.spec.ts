@@ -125,7 +125,7 @@ test.describe('free areas on touch', () => {
     await selectLocation(page, 'Messbarer Leerstand', true);
     await expect.poll(async () => (await free(page, 'site')).length).toBe(1);
     expect(await free(page, 'parcel')).toEqual([]);
-    await expect(page.getByText(/Dieser Standort hat noch keine Parzellen/)).toBeVisible();
+    await expect(page.getByText('Noch keine Parzellen', { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('free-areas-empty-mobile.png'), animations: 'disabled' });
     await selectLocation(page, 'Unvollständiger Standort', true);
     await expect.poll(async () => (await rectangles(page, `field-rect-${parcel.id}`)).length).toBe(1);

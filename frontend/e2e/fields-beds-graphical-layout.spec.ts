@@ -2230,7 +2230,7 @@ test('shows the location selector only while there is a choice of locations', as
   await expect(selector).toHaveCount(0);
   await expect(workspace.getByTestId('graphical-location-name')).toHaveCount(0);
   await expect(addLocation).toHaveCount(0);
-  await expect(page.getByText(/Dieser Standort hat noch keine Parzellen/)).toHaveCount(1);
+  await expect(page.getByText('Noch keine Parzellen', { exact: true })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Parzelle fehlt', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: `Standort · ${location.name}`, exact: true }).click();
   const preview = page.getByTestId('graphical-object-preview');

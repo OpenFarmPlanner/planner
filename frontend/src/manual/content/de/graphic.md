@@ -43,5 +43,6 @@ Ziehe eine gespeicherte Pflanze, um ihre Position zu korrigieren; auf Touchscree
 
 Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebst sie oder änderst ihre Maße. Eine Parzelle verschiebst du an ihrem Rand oder, wenn sie ausgewählt ist, von innen. `Entf` prüft das Entfernen der Auswahl.
 
+- Hat ein Standort noch keine Parzellen, bietet die Karte über der Grafik **Parzelle hinzufügen** und **Zu den Anbauflächen** an. Du kannst auch ohne Parzellen direkt am Standort planen.
 - Hellblau zeigt freie Fläche außerhalb von Parzellen, Hellgrün freie Fläche innerhalb von Parzellen außerhalb der Beete.
 - Eine Layoutwarnung weist auf zu geringe Wegabstände hin, ein Layoutproblem auf Überlappungen oder Flächen außerhalb der Grenze.

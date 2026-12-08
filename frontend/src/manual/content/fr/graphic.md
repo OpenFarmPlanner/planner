@@ -43,5 +43,6 @@ Faites glisser une plante enregistrée pour corriger sa position ; sur écran 
 
 En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, les déplacez ou modifiez leurs dimensions. Déplacez une parcelle par son bord ou, une fois sélectionnée, depuis l’intérieur. `Suppr` vérifie si la sélection peut être supprimée.
 
+- Si un site n’a pas encore de parcelles, la carte au-dessus du graphique propose **Ajouter une parcelle** et **Aller aux surfaces de culture**. Vous pouvez aussi planifier directement sur le site sans parcelles.
 - Le bleu clair montre l’espace libre hors des parcelles, le vert clair l’espace libre dans les parcelles hors des planches.
 - Un avertissement de disposition signale des passages trop étroits, un problème de disposition des chevauchements ou des surfaces hors limites.

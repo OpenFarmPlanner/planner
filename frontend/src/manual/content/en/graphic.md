@@ -43,5 +43,6 @@ Drag a saved plant to correct its position; on touchscreens, tap it first. If it
 
 In **Edit areas** mode you add fields and beds, move them or change their dimensions. Move a field by its edge or, once selected, from inside. `Delete` checks removal of the selection.
 
+- If a location has no fields yet, the card above the graphic offers **Add field** and **Go to growing areas**. You can also plan directly at the location without fields.
 - Light blue shows free space outside fields, light green free space inside fields outside the beds.
 - A layout warning points to paths that are too narrow, a layout problem to overlaps or areas outside the boundary.

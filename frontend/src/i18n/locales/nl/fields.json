@@ -167,7 +167,12 @@
       "saveError": "De afstanden konden niet worden opgeslagen."
     },
     "layoutLoadError": "De grafische weergave kon niet worden geladen. Probeer het opnieuw.",
-    "noFields": "Deze locatie heeft nog geen percelen. Ga naar de lijst om percelen toe te voegen.",
+    "emptyLocation": {
+      "title": "Nog geen percelen",
+      "description": "Plan direct op de locatie of voeg percelen toe om deze in te delen.",
+      "descriptionReadOnly": "Deze locatie heeft nog geen percelen.",
+      "openGrowingAreas": "Naar de teeltoppervlakken"
+    },
     "locationSelector": "Locatie",
     "title": "Grafische perceelweergave",
     "viewMode": "Modus",
