@@ -28,7 +28,7 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
 **Add plants** works in the selected area:
 
 - **Single** places one plant per click, for example a fruit tree.
-- **Row** and **Area** take two points: drag, or click or tap twice.
+- **Row** and **Area** take two points: drag, or click or tap twice. Without a selection, they draw into the growing area where you start, which the Graphic highlights.
 - **Fill the whole area** plants the whole area.
 
 Vegetables drawn as an area in a bed become a planting layout. For individual plants, the dot shows the stem position and the translucent circle the plant diameter.

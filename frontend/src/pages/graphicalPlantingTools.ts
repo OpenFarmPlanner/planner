@@ -2,7 +2,7 @@ import type { Crop, GraphicPlacementScene, PlantLayout, PlantingPlan, StemCoordi
 import { layoutRowPattern, limitingRowClearance, preferredRowDirection, rowFootprint, rowLayoutMargins, type RowDirection } from '../planting-plans/plantLayouts';
 import type { CropLayoutCreation } from './useCropLayoutEdit';
 import type { GraphicPlacementContext, GraphicPlacementError } from './graphicalPlantPlacement';
-import type { Rect } from './graphicalLayoutUtils';
+import type { Position, Rect } from './graphicalLayoutUtils';
 import {
   collectOccupiedPlantPositions, defaultEdgeMargins, individualCropSpacings, individualPositionLimit, type PlantingPeriod, type RegularPlantPreview,
 } from './individualPlantGeneration';
@@ -49,6 +49,23 @@ export interface ToolSegment {
 }
 
 export interface ToolArea extends DraftArea { keys: string[] }
+
+/**
+ * The area a new row or area drawn from `start` (world coordinates) joins (#2351). A new plan opened
+ * on a location, without a narrower explicit target, takes the deepest measured bed or parcel at the
+ * start, as Single does for each plant. It never falls back to a larger area: an unmeasured or
+ * ambiguous start is an error. An explicit parcel or bed, a saved plan and a draft that already holds
+ * plants keep their target, with its exclusions.
+ */
+export function resolveDrawingTarget(draft: Pick<ToolDraft, 'parent' | 'planId' | 'stems'>,
+  context: Pick<GraphicPlacementContext, 'resolveWorld'>, start: Position,
+): { parent: PlacementParent } | { error: GraphicPlacementError } {
+  if (draft.parent.kind !== 'location' || draft.planId || draft.stems.length) return { parent: draft.parent };
+  const resolution = context.resolveWorld(start);
+  if ('frame' in resolution) return { parent: resolution.frame.parent };
+  // A start outside the location is clamped into it, as before.
+  return resolution.error === 'outsideLocation' ? { parent: draft.parent } : { error: resolution.error };
+}
 
 /**
  * The row and area tools of the Graphic planting editor (#2117), in the draft target's metres:
@@ -111,6 +128,15 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
     };
   };
 
+  /** Whether a row or area may start here: inside the target, never clamped into it from outside (#2351). */
+  const startsInside = (world: { x: number; y: number }) => {
+    if (!frame || !geometry) return false;
+    const local = frame.toLocal(world);
+    const { bounds } = geometry;
+    const tolerance = 0.005;
+    return local.x_m >= bounds.x - tolerance && local.y_m >= bounds.y - tolerance
+      && local.x_m <= bounds.x + bounds.width + tolerance && local.y_m <= bounds.y + bounds.height + tolerance;
+  };
   // Drawn points snap to centimetres, the precision of typed positions, and stay inside the target.
   const toTarget = (world: { x: number; y: number }) => {
     if (!frame || !geometry) return null;
@@ -205,6 +231,8 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
   };
 
   return {
+    /** The area these tools draw into. */
+    target, startsInside,
     frame, geometry, plantSpacing, rowSpacing, marginWidth, marginLength, regularLayout, segment, resolve, areas,
     fillArea, areaLayout, layoutCreation,
     rowClearance: (rect: Rect) => singleRowSpacing ? limitingRowClearance(rect,

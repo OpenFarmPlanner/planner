@@ -135,7 +135,9 @@ export function createGraphicPlacementContext(location: Location, boundary: Rect
     const point = localToMetric(parent, stem);
     return point ? stemToCanvas({ x_m: point.x, y_m: point.y }, location, boundary, rotation) : null;
   };
-  return { scene, resolveWorld, resolveLocal, resolveMetric, generationGeometry, projectBetweenParents, projectToWorld };
+  /** The placement frame of an area, for outlining the target a row or area is drawn into (#2351). */
+  const targetFrame = (parent: PlacementParent) => getFrame(parent) ?? null;
+  return { scene, resolveWorld, resolveLocal, resolveMetric, generationGeometry, projectBetweenParents, projectToWorld, targetFrame };
 }
 
 /** A measured parcel still has a metric placement frame at a site without dimensions. */
@@ -204,7 +206,7 @@ export function createParentLocalPlacement(parent: PlacementParent, parcels: rea
     }, surface, peer.placementRotation);
   };
   return { scene: undefined, surface: world, resolveLocal, resolveWorld,
-    projectToWorld,
+    projectToWorld, targetFrame: (target: PlacementParent) => matchesPlacementParent(target, parent) ? frame : null,
     generationGeometry: (target: PlacementParent) => matchesPlacementParent(target, parent) ? { bounds, excluded } : null,
     projectBetweenParents: (source: PlacementParent, target: PlacementParent, stem: StemCoordinates) =>
       matchesPlacementParent(source, target) ? stem : null };

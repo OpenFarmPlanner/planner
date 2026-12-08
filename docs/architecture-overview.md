@@ -433,8 +433,22 @@ clicks, taps or Enter presses on the keyboard preview point; Escape first drops
 an unfinished second point, then leaves the tool. The working target is the
 selected bed, else the selected parcel, else the location (camera unchanged
 on wide layouts; compact layouts fit every target above the sheet, see below);
-the editor names it, and drawn points are clamped to it and snapped to
-centimetres. In an existing individual draft, a row places stems from start to
+the editor names it, and drawn end points are clamped to it and snapped to
+centimetres. A new Row or Area started from the location, with no narrower
+target selected, joins the deepest measured area at its start, bed before
+parcel before location, as Single does per plant (#2351,
+`resolveDrawingTarget`): the canvas outlines that area at the hovered start
+and while drawing, the editor names it, and the tools work in its frame,
+bounds and exclusions. An unmeasured or overlapping start is named instead of
+falling back to a larger parent. A start outside a chosen area (a selected
+parcel or bed, or the area of a plan whose further rows are being drawn,
+#2299) is refused with the layout-outside message rather than clamped into
+it; a start outside the location is still clamped, as before. A selected
+parcel or bed stays the target over its children, which keep their
+exclusion. Before #2351 the tools always drew into the editor's target, so a
+row on a parcel or bed drawn after Add plants on the location ran into the
+location's child exclusion; the browser tests had always selected the target
+first or drawn in free location space, which hid this. In an existing individual draft, a row places stems from start to
 end and an area fills the available part of the rectangle at the effective
 spacing (`areaPlants`). These tools skip excluded child areas (#1669) and
 occupied positions. New layout drawings must fit clear of excluded growing
