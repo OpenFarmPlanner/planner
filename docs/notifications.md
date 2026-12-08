@@ -124,7 +124,8 @@ the situation rather than in `crops.services`:
   called by the review service `farm.services.public_crop_proposals` after
   every approval or rejection of a crop-library contribution. Tells the
   *contributor* the decision. `context` carries `name` (the crop in the
-  contributor's chosen UI language, with its variety), `status` (`approved`/`rejected`, which picks the localized
+  contributor's chosen UI language, with its variety), `status`
+  (`approved`/`partially_approved`/`rejected`, which picks the localized
   sentence), `kind` (`edit`/`new_publish`) and `proposal` (the proposal id),
   so a contributor with several contributions can tell them apart, and
   `review_note` when the moderator wrote one (#2422). The note is plain text,
@@ -133,8 +134,11 @@ the situation rather than in `crops.services`:
   entry links to it (`target_type` `public_crop`); a rejected draft cannot be
   opened, so its notification carries the whole decision. Older
   notifications without `proposal` or `review_note` render as before.
-  Field-group decisions (#2415), undoing a rejection (#2380) and bulk
-  decisions (#2394) reuse this producer rather than adding another. See
+  A field-group decision (#2415) adds `groups`: one
+  `{fields, decision, note?}` per decided group, rendered as the applied and
+  the not-applied field labels, each group with a note on its own line.
+  Undoing a rejection (#2380) and bulk decisions (#2394) reuse this producer
+  rather than adding another. See
   [account-trust-levels.md](./account-trust-levels.md#feedback-to-the-contributor).
 
 The two moderation-queue producers both use

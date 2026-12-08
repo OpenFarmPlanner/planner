@@ -66,6 +66,8 @@ import type {
   PublicCrop,
   PublicCropChangeProposal,
   PublicCropChangeProposalReviewedState,
+  PublicCropProposalGroupDecision,
+  PublicCropProposalReview,
   PublicCropDiscussionComment,
   PublicCropDiscussionTopic,
   PublicCropMatchResponse,
@@ -458,15 +460,22 @@ export const publicCropAPI = {
     http.get<PaginatedResponse<PublicCropChangeProposal>>('/public-crops/pending-change-proposals/', { params }),
   createChangeProposal: (id: number, data: { summary: string; proposed_data: Partial<PublicCrop> }) =>
     http.post<PublicCropChangeProposal>(`/public-crops/${id}/change-proposals/`, data),
+  changeProposalReview: (id: number, proposalId: number) =>
+    http.get<PublicCropProposalReview>(`/public-crops/${id}/change-proposals/${proposalId}/review/`),
   approveChangeProposal: (
     id: number,
     proposalId: number,
     reviewNote: string,
     reviewed: PublicCropChangeProposalReviewedState,
+    groupDecisions?: PublicCropProposalGroupDecision[],
   ) =>
     http.post<PublicCropChangeProposal>(
       `/public-crops/${id}/change-proposals/${proposalId}/approve/`,
-      { review_note: reviewNote, ...reviewed },
+      {
+        review_note: reviewNote,
+        ...reviewed,
+        ...(groupDecisions ? { group_decisions: groupDecisions } : {}),
+      },
     ),
   rejectChangeProposal: (id: number, proposalId: number, reviewNote = '') =>
     http.post<PublicCropChangeProposal>(`/public-crops/${id}/change-proposals/${proposalId}/reject/`, { review_note: reviewNote }),

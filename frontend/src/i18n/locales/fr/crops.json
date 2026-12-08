@@ -1469,7 +1469,7 @@
         },
         "dialogTitle": "Examiner la contribution",
         "restoreStale": "La fiche a changé. Refusez cette restauration et demandez une nouvelle proposition.",
-        "baseConflict": "La fiche a changé depuis cette proposition, et l’accepter écraserait des valeurs plus récentes. Refusez la contribution et demandez-en une nouvelle.",
+        "baseConflict": "La fiche a changé pendant l’examen. Examinez à nouveau la contribution : les groupes modifiés ne peuvent être que refusés.",
         "reviewStale": "La contribution ou la fiche a changé pendant votre examen. Examinez-la à nouveau.",
         "unknownBase": "Cette proposition est antérieure au contrôle des conflits. Comparez-la avec la fiche actuelle : l’accepter applique les valeurs proposées.",
         "dialogIntroRestore": "Examinez la demande de restauration de la version {{version}} de « {{name}} ».",
@@ -1486,7 +1486,58 @@
         "reviewNote": "Retour pour la personne qui l'a soumise (facultatif)",
         "reviewNoteHint": "Affiché avec la décision. En cas de refus, indiquez brièvement la raison.",
         "approveSuccess": "La contribution a été approuvée et figure désormais dans la bibliothèque.",
-        "rejectSuccess": "La contribution a été refusée."
+        "rejectSuccess": "La contribution a été refusée.",
+        "groups": {
+          "inheritedValue": "{{value}} (hérité)",
+          "current": "Actuel",
+          "base": "À la soumission",
+          "proposed": "Proposé",
+          "withoutValue": "Sans cette valeur",
+          "changes": {
+            "added": "Nouveau",
+            "changed": "Modifié",
+            "removed": "Supprimé",
+            "inherits": "De nouveau hérité",
+            "overrides_inherited": "Remplace la valeur héritée",
+            "same_as_inherited": "Identique à la valeur héritée"
+          },
+          "status": {
+            "conflict": "Conflit",
+            "unknown_base": "Sans état de départ",
+            "unchanged": "inchangé",
+            "already_applied": "déjà appliqué"
+          },
+          "conflictHint": "Modifié depuis la proposition – ne peut être que refusé.",
+          "identityHint": "Identité de la nouvelle fiche – toujours conservée.",
+          "wholeHint": "Décidé uniquement avec l’ensemble de la contribution.",
+          "accept": "Appliquer",
+          "reject": "Ne pas appliquer",
+          "decisionLabel": "Décision pour {{group}}",
+          "note": "Motif (facultatif)",
+          "noOpGroup": "{{group}} : {{status}}",
+          "inheritsFrom": "Les valeurs non renseignées sont héritées de « {{name}} ».",
+          "summary": {
+            "accepted": "Appliquer : {{number}}",
+            "rejected": "Ne pas appliquer : {{number}}",
+            "conflicts": "Conflits : {{number}}"
+          },
+          "showNoOps": "Afficher les groupes inchangés ({{number}})",
+          "hideNoOps": "Masquer les groupes inchangés",
+          "showInherited": "Afficher les valeurs héritées ({{number}})",
+          "hideInherited": "Masquer les valeurs héritées",
+          "conflictIntro": "Certaines valeurs ont changé depuis la proposition. Ces groupes sont marqués pour être refusés.",
+          "invalid": "Avec la fiche actuelle, cette proposition donne des valeurs non valides et ne peut être que refusée.",
+          "dependencyPending": "Examinez d’abord la publication de la fiche générale.",
+          "notPending": "Cette contribution a déjà été traitée.",
+          "identityConflict": "« {{name}} » figure déjà dans la bibliothèque. La nouvelle fiche ne peut être que refusée.",
+          "loadError": "L’examen n’a pas pu être chargé. Vous pouvez refuser la contribution ou rouvrir la boîte de dialogue.",
+          "loading": "Chargement de l’examen…",
+          "noGroupAccepted": "Aucun groupe approuvé – refusez plutôt toute la contribution.",
+          "rejectOnly": "Cette contribution ne peut être que refusée.",
+          "approvePartial": "Approuver en partie",
+          "partialSuccess": "La contribution a été approuvée en partie.",
+          "resultInvalid": "Les valeurs approuvées ne forment pas à elles seules une fiche valide. Approuvez ou refusez ensemble les groupes liés."
+        }
       },
       "speciesAliases": {
         "title": "Alias des espèces cultivées",

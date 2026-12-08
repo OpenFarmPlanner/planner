@@ -1467,7 +1467,7 @@
         },
         "dialogTitle": "Rever contribuição",
         "restoreStale": "A ficha da biblioteca mudou. Rejeita este restauro e pede um novo pedido.",
-        "baseConflict": "A ficha da biblioteca mudou desde esta proposta, e aprová-la substituiria valores mais recentes. Rejeita a contribuição e pede uma nova.",
+        "baseConflict": "A ficha da biblioteca mudou durante a revisão. Revê a contribuição de novo: os grupos alterados só podem ser rejeitados.",
         "reviewStale": "A contribuição ou a ficha da biblioteca mudou durante a revisão. Analisa-a novamente.",
         "unknownBase": "Esta proposta é anterior à verificação de conflitos. Compara-a com a ficha atual: aprová-la aplica os valores propostos.",
         "dialogIntroRestore": "Revê o pedido de restauro da versão {{version}} de «{{name}}».",
@@ -1484,7 +1484,58 @@
         "reviewNote": "Comentários para quem enviou a contribuição (opcional)",
         "reviewNoteHint": "São apresentados com a decisão. Em caso de rejeição, indique brevemente o motivo.",
         "approveSuccess": "A contribuição foi aprovada e já está na biblioteca.",
-        "rejectSuccess": "A contribuição foi rejeitada."
+        "rejectSuccess": "A contribuição foi rejeitada.",
+        "groups": {
+          "inheritedValue": "{{value}} (herdado)",
+          "current": "Atual",
+          "base": "Ao submeter",
+          "proposed": "Proposto",
+          "withoutValue": "Sem este valor",
+          "changes": {
+            "added": "Novo",
+            "changed": "Alterado",
+            "removed": "Removido",
+            "inherits": "Volta a ser herdado",
+            "overrides_inherited": "Substitui o valor herdado",
+            "same_as_inherited": "Igual ao herdado"
+          },
+          "status": {
+            "conflict": "Conflito",
+            "unknown_base": "Sem estado de partida",
+            "unchanged": "sem alterações",
+            "already_applied": "já aplicado"
+          },
+          "conflictHint": "Alterado desde a proposta – só pode ser rejeitado.",
+          "identityHint": "Identidade do novo registo – mantém-se sempre.",
+          "wholeHint": "Só é decidido com toda a contribuição.",
+          "accept": "Aplicar",
+          "reject": "Não aplicar",
+          "decisionLabel": "Decisão sobre {{group}}",
+          "note": "Motivo (opcional)",
+          "noOpGroup": "{{group}}: {{status}}",
+          "inheritsFrom": "Os valores não definidos são herdados de «{{name}}».",
+          "summary": {
+            "accepted": "Aplicar: {{number}}",
+            "rejected": "Não aplicar: {{number}}",
+            "conflicts": "Conflitos: {{number}}"
+          },
+          "showNoOps": "Mostrar grupos sem alterações ({{number}})",
+          "hideNoOps": "Ocultar grupos sem alterações",
+          "showInherited": "Mostrar valores herdados ({{number}})",
+          "hideInherited": "Ocultar valores herdados",
+          "conflictIntro": "Alguns valores mudaram desde a proposta. Esses grupos estão marcados para rejeição.",
+          "invalid": "Com a ficha atual, esta proposta dá valores inválidos e só pode ser rejeitada.",
+          "dependencyPending": "Revê primeiro a publicação do registo geral.",
+          "notPending": "Esta contribuição já foi decidida.",
+          "identityConflict": "«{{name}}» já está na biblioteca. O novo registo só pode ser rejeitado.",
+          "loadError": "Não foi possível carregar a revisão. Podes rejeitar a contribuição ou abrir a caixa de diálogo de novo.",
+          "loading": "A carregar a revisão…",
+          "noGroupAccepted": "Nenhum grupo aprovado – rejeita a contribuição inteira.",
+          "rejectOnly": "Esta contribuição só pode ser rejeitada.",
+          "approvePartial": "Aprovar em parte",
+          "partialSuccess": "A contribuição foi aprovada em parte.",
+          "resultInvalid": "Os valores aprovados não formam sozinhos um registo válido. Aprova ou rejeita em conjunto os grupos relacionados."
+        }
       },
       "speciesAliases": {
         "title": "Nomes alternativos de espécies cultivadas",

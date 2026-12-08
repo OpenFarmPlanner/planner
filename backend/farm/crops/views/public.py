@@ -1207,6 +1207,8 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
         The body carries the entry version and proposal revision that were
         reviewed (``expected_version``, ``expected_proposal_updated_at``) and,
         for a proposal without a recorded base, ``review_against_current``.
+        ``group_decisions`` accepts or rejects each open field group with an
+        optional note (#2415); without it the whole proposal is approved.
         """
         if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
             return forbidden
@@ -1223,6 +1225,7 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
                 expected_version=_optional_int(request.data.get('expected_version')),
                 expected_proposal_updated_at=request.data.get('expected_proposal_updated_at'),
                 review_against_current=request.data.get('review_against_current') is True,
+                group_decisions=request.data.get('group_decisions'),
             )
         except PublicCropChangeProposal.DoesNotExist:
             raise Http404('No PublicCropChangeProposal matches the given query.') from None

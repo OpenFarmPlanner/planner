@@ -1,0 +1,25 @@
+id = "2415-partial-crop-library-contributions"
+category = "improved"
+highlight = false
+link = "/app/notifications"
+
+[text.de]
+summary = "Die Moderation kann von einem Beitrag zur Kulturbibliothek auch nur einzelne Werte übernehmen. Die Benachrichtigung nennt, was übernommen wurde und was nicht."
+
+[text.en]
+summary = "Moderators can now apply just some values of a crop library contribution. The notification lists what was applied and what was not."
+
+[text.fr]
+summary = "La modération peut n'appliquer qu'une partie des valeurs d'une contribution à la bibliothèque. La notification indique ce qui a été appliqué ou non."
+
+[text.es]
+summary = "La moderación puede aplicar solo algunos valores de una contribución a la biblioteca de cultivos. La notificación indica qué se aplicó y qué no."
+
+[text.it]
+summary = "La moderazione può applicare solo alcuni valori di un contributo alla biblioteca delle colture. La notifica indica cosa è stato applicato e cosa no."
+
+[text.pt]
+summary = "A moderação pode aplicar só alguns valores de uma contribuição para a biblioteca de culturas. A notificação indica o que foi aplicado e o que não foi."
+
+[text.nl]
+summary = "De moderatie kan nu ook maar enkele waarden van een bijdrage aan de gewassenbibliotheek toepassen. De melding noemt wat wel en niet is toegepast."

@@ -32,6 +32,7 @@
     "crop_species_reassigned": "La specie coltivata di «{{crop_name}}» è stata corretta da «{{old_name}}» a «{{new_name}}». Valori ereditati modificati: {{changes}}.",
     "public_crop_change_proposal_submitted": "Un contributo a «{{name}}» è in attesa di esame.",
     "public_crop_change_proposal_reviewed_approved": "Il tuo contributo a «{{name}}» è stato approvato.",
+    "public_crop_change_proposal_reviewed_partially_approved": "Il tuo contributo a «{{name}}» è stato approvato in parte.",
     "public_crop_change_proposal_reviewed_rejected": "Il tuo contributo a «{{name}}» è stato rifiutato.",
     "public_crop_change_proposal_reviewed": "Il tuo contributo a «{{name}}» è stato esaminato.",
     "public_crop_trade_name_reported": "Il nome commerciale «{{name}}» della varietà «{{variety}}» è stato segnalato."
@@ -40,6 +41,10 @@
     "label": "Feedback della moderazione",
     "proposal": "Contributo #{{proposal}}",
     "proposal_edit": "Proposta di modifica #{{proposal}}",
-    "proposal_new_publish": "Nuova voce #{{proposal}}"
+    "proposal_new_publish": "Nuova voce #{{proposal}}",
+    "accepted": "Applicato: {{fields}}",
+    "acceptedWithNote": "Applicato: {{fields}} – {{note}}",
+    "rejected": "Non applicato: {{fields}}",
+    "rejectedWithNote": "Non applicato: {{fields}} – {{note}}"
   }
 }

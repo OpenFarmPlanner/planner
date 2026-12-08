@@ -3828,7 +3828,7 @@ def _recipient_language(user: User) -> str:
 
 
 def notify_change_proposal_reviewed(proposal: PublicCropChangeProposal) -> None:
-    """Tell the proposer their proposal was approved or rejected, with the moderator's note."""
+    """Tell the proposer how their proposal was decided, with the moderator's notes."""
     from notifications.models import Notification
     from notifications.services import create_notification
 
@@ -3845,11 +3845,21 @@ def notify_change_proposal_reviewed(proposal: PublicCropChangeProposal) -> None:
         'kind': proposal.kind,
         'proposal': str(proposal.pk),
     }
-    message = f'Your contribution to "{label}" was {proposal.status}.'
+    message = f'Your contribution to "{label}" was {proposal.status.replace("_", " ")}.'
     if proposal.review_note:
         # Verbatim, in the language the moderator wrote it in (#2422).
         context['review_note'] = proposal.review_note
         message = f'{message} Moderator note: {proposal.review_note}'
+    if proposal.group_decisions:
+        # Which proposed values were taken over and which were not (#2415).
+        context['groups'] = [
+            {
+                'fields': record['fields'],
+                'decision': record['decision'],
+                **({'note': record['note']} if record.get('note') else {}),
+            }
+            for record in proposal.group_decisions
+        ]
     # A rejected draft or an entry no longer in the library cannot be opened;
     # the notification itself then carries the whole decision.
     linked = public_crop.status == PublicCrop.STATUS_PUBLISHED

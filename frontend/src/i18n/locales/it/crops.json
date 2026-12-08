@@ -1467,7 +1467,7 @@
         },
         "dialogTitle": "Esamina contributo",
         "restoreStale": "La scheda della biblioteca è cambiata. Rifiuta questo ripristino e chiedi una nuova richiesta.",
-        "baseConflict": "La scheda della biblioteca è cambiata dopo questa proposta, e approvarla sovrascriverebbe valori più recenti. Rifiuta il contributo e chiedine uno nuovo.",
+        "baseConflict": "La scheda della biblioteca è cambiata durante l’esame. Esamina di nuovo il contributo: i gruppi modificati si possono solo rifiutare.",
         "reviewStale": "Il contributo o la scheda della biblioteca è cambiato durante la revisione. Esaminalo di nuovo.",
         "unknownBase": "Questa proposta è precedente al controllo dei conflitti. Confrontala con la scheda attuale: approvarla applica i valori proposti.",
         "dialogIntroRestore": "Esamina la richiesta di ripristino della versione {{version}} di «{{name}}».",
@@ -1484,7 +1484,58 @@
         "reviewNote": "Feedback per chi ha inviato il contributo (facoltativo)",
         "reviewNoteHint": "Viene mostrato con la decisione. Se rifiuti, indica brevemente il motivo.",
         "approveSuccess": "Il contributo è stato approvato ed è ora nella biblioteca.",
-        "rejectSuccess": "Il contributo è stato rifiutato."
+        "rejectSuccess": "Il contributo è stato rifiutato.",
+        "groups": {
+          "inheritedValue": "{{value}} (ereditato)",
+          "current": "Attuale",
+          "base": "All’invio",
+          "proposed": "Proposto",
+          "withoutValue": "Senza questo valore",
+          "changes": {
+            "added": "Nuovo",
+            "changed": "Modificato",
+            "removed": "Rimosso",
+            "inherits": "Di nuovo ereditato",
+            "overrides_inherited": "Sostituisce il valore ereditato",
+            "same_as_inherited": "Uguale al valore ereditato"
+          },
+          "status": {
+            "conflict": "Conflitto",
+            "unknown_base": "Senza stato di partenza",
+            "unchanged": "invariato",
+            "already_applied": "già applicato"
+          },
+          "conflictHint": "Modificato dopo la proposta – si può solo rifiutare.",
+          "identityHint": "Identità della nuova voce – viene sempre mantenuta.",
+          "wholeHint": "Si decide solo con l’intero contributo.",
+          "accept": "Applica",
+          "reject": "Non applicare",
+          "decisionLabel": "Decisione per {{group}}",
+          "note": "Motivo (facoltativo)",
+          "noOpGroup": "{{group}}: {{status}}",
+          "inheritsFrom": "I valori non impostati vengono ereditati da «{{name}}».",
+          "summary": {
+            "accepted": "Applica: {{number}}",
+            "rejected": "Non applicare: {{number}}",
+            "conflicts": "Conflitti: {{number}}"
+          },
+          "showNoOps": "Mostra gruppi invariati ({{number}})",
+          "hideNoOps": "Nascondi gruppi invariati",
+          "showInherited": "Mostra valori ereditati ({{number}})",
+          "hideInherited": "Nascondi valori ereditati",
+          "conflictIntro": "Alcuni valori sono cambiati dopo la proposta. Questi gruppi sono contrassegnati per il rifiuto.",
+          "invalid": "Con la scheda attuale, questa proposta dà valori non validi e si può solo rifiutare.",
+          "dependencyPending": "Esamina prima la pubblicazione della voce generale.",
+          "notPending": "Questo contributo è già stato deciso.",
+          "identityConflict": "«{{name}}» è già nella biblioteca. La nuova voce si può solo rifiutare.",
+          "loadError": "Non è stato possibile caricare l’esame. Puoi rifiutare il contributo o riaprire la finestra di dialogo.",
+          "loading": "Caricamento dell’esame…",
+          "noGroupAccepted": "Nessun gruppo approvato – rifiuta l’intero contributo.",
+          "rejectOnly": "Questo contributo si può solo rifiutare.",
+          "approvePartial": "Approva in parte",
+          "partialSuccess": "Il contributo è stato approvato in parte.",
+          "resultInvalid": "I valori approvati da soli non formano una voce valida. Approva o rifiuta insieme i gruppi collegati."
+        }
       },
       "speciesAliases": {
         "title": "Nomi alternativi delle specie coltivate",

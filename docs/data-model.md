@@ -749,7 +749,10 @@ erDiagram
   distinguishes an edit from a new publish, the latter pointing at a
   still-`draft` `PublicCrop`. An edit records the entry version it was
   submitted against (`base_version`) and the base of its field groups
-  (`base_state`), so approval detects values that changed since. See
+  (`base_state`), so approval detects values that changed since. A
+  field-group review stores the moderator's decision on each group in
+  `group_decisions`; a proposal with rejected groups ends as
+  `partially_approved`. See
   [account-trust-levels.md](./account-trust-levels.md). Moderators review
   them in the contributions queue on the moderation page.
 - **`PublicLibraryModeratorRequest`** backs the "request moderator access"

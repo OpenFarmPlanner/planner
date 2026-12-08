@@ -1429,7 +1429,7 @@
         },
         "dialogTitle": "Bijdrage beoordelen",
         "restoreStale": "De bibliotheekvermelding is gewijzigd. Wijs dit herstel af en vraag om een nieuw verzoek.",
-        "baseConflict": "De bibliotheekvermelding is sinds dit voorstel gewijzigd, en goedkeuren zou nieuwere waarden overschrijven. Wijs de bijdrage af en vraag om een nieuwe.",
+        "baseConflict": "De bibliotheekvermelding is tijdens de beoordeling gewijzigd. Beoordeel de bijdrage opnieuw: gewijzigde groepen kunnen alleen worden afgewezen.",
         "reviewStale": "De bijdrage of de bibliotheekvermelding is tijdens het beoordelen gewijzigd. Beoordeel de bijdrage opnieuw.",
         "unknownBase": "Dit voorstel is ouder dan de conflictcontrole. Vergelijk het met de huidige vermelding: goedkeuren past de voorgestelde waarden toe.",
         "dialogIntroRestore": "Beoordeel het verzoek om versie {{version}} van ‘{{name}}’ te herstellen.",
@@ -1446,7 +1446,58 @@
         "reviewNote": "Feedback voor de indiener (optioneel)",
         "reviewNoteHint": "Wordt getoond bij de beslissing. Geef bij een afwijzing kort de reden.",
         "approveSuccess": "De bijdrage is goedgekeurd en staat nu in de bibliotheek.",
-        "rejectSuccess": "De bijdrage is afgewezen."
+        "rejectSuccess": "De bijdrage is afgewezen.",
+        "groups": {
+          "inheritedValue": "{{value}} (overgeërfd)",
+          "current": "Huidig",
+          "base": "Bij indienen",
+          "proposed": "Voorgesteld",
+          "withoutValue": "Zonder deze waarde",
+          "changes": {
+            "added": "Nieuw",
+            "changed": "Gewijzigd",
+            "removed": "Verwijderd",
+            "inherits": "Weer overgeërfd",
+            "overrides_inherited": "Vervangt overgeërfde waarde",
+            "same_as_inherited": "Gelijk aan overgeërfde waarde"
+          },
+          "status": {
+            "conflict": "Conflict",
+            "unknown_base": "Zonder uitgangssituatie",
+            "unchanged": "ongewijzigd",
+            "already_applied": "al toegepast"
+          },
+          "conflictHint": "Gewijzigd sinds het voorstel – kan alleen worden afgewezen.",
+          "identityHint": "Identiteit van het nieuwe item – blijft altijd behouden.",
+          "wholeHint": "Wordt alleen met de hele bijdrage beslist.",
+          "accept": "Toepassen",
+          "reject": "Niet toepassen",
+          "decisionLabel": "Beslissing voor {{group}}",
+          "note": "Reden (optioneel)",
+          "noOpGroup": "{{group}}: {{status}}",
+          "inheritsFrom": "Niet ingevulde waarden worden overgeërfd van ‘{{name}}’.",
+          "summary": {
+            "accepted": "Toepassen: {{number}}",
+            "rejected": "Niet toepassen: {{number}}",
+            "conflicts": "Conflicten: {{number}}"
+          },
+          "showNoOps": "Ongewijzigde groepen tonen ({{number}})",
+          "hideNoOps": "Ongewijzigde groepen verbergen",
+          "showInherited": "Overgeërfde waarden tonen ({{number}})",
+          "hideInherited": "Overgeërfde waarden verbergen",
+          "conflictIntro": "Sommige waarden zijn sinds het voorstel gewijzigd. Die groepen staan op afwijzen.",
+          "invalid": "Met de huidige vermelding geeft dit voorstel ongeldige waarden en kan het alleen worden afgewezen.",
+          "dependencyPending": "Beoordeel eerst de publicatie van het algemene item.",
+          "notPending": "Over deze bijdrage is al beslist.",
+          "identityConflict": "‘{{name}}’ staat al in de bibliotheek. Het nieuwe item kan alleen worden afgewezen.",
+          "loadError": "De beoordeling kon niet worden geladen. Je kunt de bijdrage afwijzen of het dialoogvenster opnieuw openen.",
+          "loading": "Beoordeling laden…",
+          "noGroupAccepted": "Geen groep goedgekeurd – wijs de hele bijdrage af.",
+          "rejectOnly": "Deze bijdrage kan alleen worden afgewezen.",
+          "approvePartial": "Gedeeltelijk goedkeuren",
+          "partialSuccess": "De bijdrage is gedeeltelijk goedgekeurd.",
+          "resultInvalid": "De goedgekeurde waarden vormen op zichzelf geen geldig item. Keur de samenhangende groepen samen goed of wijs ze samen af."
+        }
       },
       "speciesAliases": {
         "title": "Aliassen van gewassoorten",

@@ -32,6 +32,7 @@
     "crop_species_reassigned": "A espécie cultivada de «{{crop_name}}» foi corrigida de «{{old_name}}» para «{{new_name}}». Valores herdados que mudaram: {{changes}}.",
     "public_crop_change_proposal_submitted": "Uma contribuição para «{{name}}» aguarda análise.",
     "public_crop_change_proposal_reviewed_approved": "A contribuição para «{{name}}» foi aprovada.",
+    "public_crop_change_proposal_reviewed_partially_approved": "A contribuição para «{{name}}» foi aprovada em parte.",
     "public_crop_change_proposal_reviewed_rejected": "A contribuição para «{{name}}» foi rejeitada.",
     "public_crop_change_proposal_reviewed": "A contribuição para «{{name}}» foi analisada.",
     "public_crop_trade_name_reported": "O nome comercial «{{name}}» da variedade «{{variety}}» foi denunciado."
@@ -40,6 +41,10 @@
     "label": "Comentários da moderação",
     "proposal": "Contribuição #{{proposal}}",
     "proposal_edit": "Proposta de alteração #{{proposal}}",
-    "proposal_new_publish": "Novo registo #{{proposal}}"
+    "proposal_new_publish": "Novo registo #{{proposal}}",
+    "accepted": "Aplicado: {{fields}}",
+    "acceptedWithNote": "Aplicado: {{fields}} – {{note}}",
+    "rejected": "Não aplicado: {{fields}}",
+    "rejectedWithNote": "Não aplicado: {{fields}} – {{note}}"
   }
 }

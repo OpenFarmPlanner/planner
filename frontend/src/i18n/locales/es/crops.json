@@ -1469,7 +1469,7 @@
         },
         "dialogTitle": "Revisar contribución",
         "restoreStale": "La ficha de la biblioteca ha cambiado. Rechaza esta restauración y pide una nueva solicitud.",
-        "baseConflict": "La ficha de la biblioteca ha cambiado desde esta propuesta, y aprobarla sobrescribiría valores más recientes. Rechaza la contribución y pide una nueva.",
+        "baseConflict": "La ficha de la biblioteca ha cambiado durante la revisión. Vuelve a revisar la contribución: los grupos cambiados solo se pueden rechazar.",
         "reviewStale": "La contribución o la ficha de la biblioteca cambió durante tu revisión. Revísala de nuevo.",
         "unknownBase": "Esta propuesta es anterior a la comprobación de conflictos. Compárala con la ficha actual: aprobarla aplica los valores propuestos.",
         "dialogIntroRestore": "Revisa la solicitud para restaurar la versión {{version}} de «{{name}}».",
@@ -1486,7 +1486,58 @@
         "reviewNote": "Comentarios para quien la envió (opcional)",
         "reviewNoteHint": "Se muestran con la decisión. Si la rechazas, indica brevemente el motivo.",
         "approveSuccess": "La contribución se ha aprobado y ya está en la biblioteca.",
-        "rejectSuccess": "Se ha rechazado la contribución."
+        "rejectSuccess": "Se ha rechazado la contribución.",
+        "groups": {
+          "inheritedValue": "{{value}} (heredado)",
+          "current": "Actual",
+          "base": "Al enviarla",
+          "proposed": "Propuesto",
+          "withoutValue": "Sin este valor",
+          "changes": {
+            "added": "Nuevo",
+            "changed": "Cambiado",
+            "removed": "Eliminado",
+            "inherits": "Vuelve a heredarse",
+            "overrides_inherited": "Sustituye el valor heredado",
+            "same_as_inherited": "Igual que el heredado"
+          },
+          "status": {
+            "conflict": "Conflicto",
+            "unknown_base": "Sin estado de partida",
+            "unchanged": "sin cambios",
+            "already_applied": "ya aplicado"
+          },
+          "conflictHint": "Ha cambiado desde la propuesta: solo se puede rechazar.",
+          "identityHint": "Identidad de la ficha nueva: se mantiene siempre.",
+          "wholeHint": "Solo se decide con toda la contribución.",
+          "accept": "Aplicar",
+          "reject": "No aplicar",
+          "decisionLabel": "Decisión sobre {{group}}",
+          "note": "Motivo (opcional)",
+          "noOpGroup": "{{group}}: {{status}}",
+          "inheritsFrom": "Los valores no indicados se heredan de «{{name}}».",
+          "summary": {
+            "accepted": "Aplicar: {{number}}",
+            "rejected": "No aplicar: {{number}}",
+            "conflicts": "Conflictos: {{number}}"
+          },
+          "showNoOps": "Mostrar grupos sin cambios ({{number}})",
+          "hideNoOps": "Ocultar grupos sin cambios",
+          "showInherited": "Mostrar valores heredados ({{number}})",
+          "hideInherited": "Ocultar valores heredados",
+          "conflictIntro": "Algunos valores han cambiado desde la propuesta. Esos grupos están marcados para rechazarse.",
+          "invalid": "Con la ficha actual, esta propuesta da valores no válidos y solo se puede rechazar.",
+          "dependencyPending": "Revisa primero la publicación de la ficha general.",
+          "notPending": "Esta contribución ya se ha decidido.",
+          "identityConflict": "«{{name}}» ya está en la biblioteca. La ficha nueva solo se puede rechazar.",
+          "loadError": "No se ha podido cargar la revisión. Puedes rechazar la contribución o volver a abrir el diálogo.",
+          "loading": "Cargando la revisión…",
+          "noGroupAccepted": "Ningún grupo aprobado: rechaza toda la contribución.",
+          "rejectOnly": "Esta contribución solo se puede rechazar.",
+          "approvePartial": "Aprobar en parte",
+          "partialSuccess": "La contribución se ha aprobado en parte.",
+          "resultInvalid": "Los valores aprobados no forman por sí solos una ficha válida. Aprueba o rechaza juntos los grupos relacionados."
+        }
       },
       "speciesAliases": {
         "title": "Alias de especies de cultivo",

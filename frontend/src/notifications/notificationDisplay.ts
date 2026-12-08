@@ -9,6 +9,7 @@
 import type { TFunction } from 'i18next';
 import type { AppNotification, PublicCropFieldChange } from '../api/types';
 import { formatPublicCropFieldChanges } from '../crop-library/components/publicCropLibrary/formatters';
+import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
 
 /**
  * `context`, with any `changed_fields` diff rendered into a `changes` string.
@@ -83,6 +84,54 @@ export function getNotificationProposalLabel(
   return t('reviewFeedback.proposal', {
     proposal,
     context: typeof kind === 'string' ? kind : undefined,
+  });
+}
+
+interface NotificationGroupOutcome {
+  fields: string[];
+  decision: 'accept' | 'reject';
+  note?: string;
+}
+
+function isGroupOutcome(value: unknown): value is NotificationGroupOutcome {
+  if (!value || typeof value !== 'object') return false;
+  const { fields, decision } = value as { fields?: unknown; decision?: unknown };
+  return Array.isArray(fields)
+    && fields.every((field) => typeof field === 'string')
+    && (decision === 'accept' || decision === 'reject');
+}
+
+/**
+ * Which proposed values a field-group review took over and which it did not
+ * (#2415), one line per outcome; a group with the moderator's note gets a
+ * line of its own. Empty for every other notification.
+ */
+export function getNotificationGroupOutcomes(
+  notification: AppNotification,
+  t: TFunction,
+  tCrops: TFunction,
+): string[] {
+  const groups = notification.context?.groups;
+  if (
+    notification.notification_type !== 'public_crop_change_proposal_reviewed'
+    || !Array.isArray(groups)
+  ) {
+    return [];
+  }
+  const outcomes = groups.filter(isGroupOutcome);
+  const label = (outcome: NotificationGroupOutcome): string => (
+    outcome.fields.map((field) => getCropFieldLabel(field, tCrops as TFunction<'crops'>)).join(' / ')
+  );
+  return (['accept', 'reject'] as const).flatMap((decision) => {
+    const key = decision === 'accept' ? 'reviewFeedback.accepted' : 'reviewFeedback.rejected';
+    const matching = outcomes.filter((outcome) => outcome.decision === decision);
+    const withoutNote = matching.filter((outcome) => !outcome.note?.trim());
+    return [
+      ...(withoutNote.length > 0 ? [t(key, { fields: withoutNote.map(label).join(', ') })] : []),
+      ...matching
+        .filter((outcome) => outcome.note?.trim())
+        .map((outcome) => t(`${key}WithNote`, { fields: label(outcome), note: outcome.note })),
+    ];
   });
 }
 

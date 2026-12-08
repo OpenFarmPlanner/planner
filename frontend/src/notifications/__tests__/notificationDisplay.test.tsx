@@ -133,3 +133,59 @@ describe('crop library review decision notification (#2422)', () => {
     expect(getNotificationLink(legacy)).toBe('/app/crop-library?cropId=7');
   });
 });
+
+describe('partial review decision notification (#2415)', () => {
+  const PARTIAL = {
+    id: 5,
+    notification_type: 'public_crop_change_proposal_reviewed',
+    message: 'Your contribution to "Tomate" was partially approved.',
+    context: {
+      name: 'Tomate',
+      status: 'partially_approved',
+      kind: 'edit',
+      proposal: '128',
+      review_note: 'Danke für den Namen.',
+      groups: [
+        { fields: ['botanical_name'], decision: 'accept' },
+        { fields: ['distance_within_row_m'], decision: 'reject', note: 'Bewährter Abstand' },
+        { fields: ['row_spacing_m'], decision: 'reject' },
+        { fields: ['germination_days_min', 'germination_days_max'], decision: 'reject' },
+      ],
+    },
+    target_type: 'public_crop',
+    target_id: 7,
+    is_read: false,
+    created_at: new Date().toISOString(),
+  } as unknown as AppNotification;
+
+  it('names what was applied and what was not, with each reason', () => {
+    render(<NotificationItemContent notification={PARTIAL} showFullReviewNote />);
+
+    expect(screen.getByText('Dein Beitrag zu „Tomate“ wurde teilweise angenommen.')).toBeInTheDocument();
+    const outcomes = screen.getByTestId('notification-group-outcomes');
+    expect(outcomes.textContent).toBe([
+      'Übernommen: Lateinischer Name',
+      'Nicht übernommen: Reihenabstand (cm), Keimdauer von (Tage) / Keimdauer bis (Tage)',
+      'Nicht übernommen: Abstand in der Reihe (cm) – Bewährter Abstand',
+    ].join('\n'));
+    expect(screen.getByTestId('notification-review-note')).toHaveTextContent('Danke für den Namen.');
+    expect(getNotificationLink(PARTIAL)).toBe('/app/crop-library?cropId=7');
+  });
+
+  it('clamps the outcomes in the compact dropdowns', () => {
+    render(<NotificationItemContent notification={PARTIAL} />);
+
+    expect(screen.getByTestId('notification-group-outcomes')).toHaveStyle({ WebkitLineClamp: '3' });
+  });
+
+  it('ignores malformed group outcomes', () => {
+    const malformed = {
+      ...PARTIAL,
+      context: { ...PARTIAL.context, groups: [{ fields: 'notes', decision: 'accept' }, { decision: 'maybe' }] },
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={malformed} />);
+
+    expect(screen.queryByTestId('notification-group-outcomes')).not.toBeInTheDocument();
+  });
+});

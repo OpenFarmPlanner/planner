@@ -34,7 +34,7 @@ The crop library contains community-maintained crops that every project can use.
 - **Import**: take a crop into your project as your own copy.
 - **Update**: when an imported crop changes in the library, you see it on your crop and decide which values to take over.
 - **Pin**: you can pin your own values locally. Updates do not overwrite them.
-- **Share**: **Share to library** publishes your own crop or your improvements. Shared entries appear in the library once a moderator has approved them. You get the decision as a notification, with the moderator's feedback if there is any.
+- **Share**: **Share to library** publishes your own crop or your improvements. Shared entries appear in the library once a moderator has approved them. You get the decision as a notification, with the moderator's feedback if there is any. A moderator may also apply only some of your values; the notification then lists what was applied and what was not.
 
 Every change in the library is saved as a version. Under **Discussions** you can talk with others about an entry.
 

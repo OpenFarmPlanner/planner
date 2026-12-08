@@ -32,6 +32,7 @@
     "crop_species_reassigned": "De gewassoort van ‘{{crop_name}}’ is gecorrigeerd van ‘{{old_name}}’ naar ‘{{new_name}}’. Gewijzigde overgenomen waarden: {{changes}}.",
     "public_crop_change_proposal_submitted": "Een bijdrage aan ‘{{name}}’ wacht op beoordeling.",
     "public_crop_change_proposal_reviewed_approved": "Je bijdrage aan ‘{{name}}’ is goedgekeurd.",
+    "public_crop_change_proposal_reviewed_partially_approved": "Je bijdrage aan ‘{{name}}’ is gedeeltelijk goedgekeurd.",
     "public_crop_change_proposal_reviewed_rejected": "Je bijdrage aan ‘{{name}}’ is afgewezen.",
     "public_crop_change_proposal_reviewed": "Je bijdrage aan ‘{{name}}’ is beoordeeld.",
     "public_crop_trade_name_reported": "De handelsnaam ‘{{name}}’ van het ras ‘{{variety}}’ is gemeld."
@@ -40,6 +41,10 @@
     "label": "Feedback van de moderatie",
     "proposal": "Bijdrage #{{proposal}}",
     "proposal_edit": "Wijzigingsvoorstel #{{proposal}}",
-    "proposal_new_publish": "Nieuw item #{{proposal}}"
+    "proposal_new_publish": "Nieuw item #{{proposal}}",
+    "accepted": "Toegepast: {{fields}}",
+    "acceptedWithNote": "Toegepast: {{fields}} – {{note}}",
+    "rejected": "Niet toegepast: {{fields}}",
+    "rejectedWithNote": "Niet toegepast: {{fields}} – {{note}}"
   }
 }
