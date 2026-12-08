@@ -20,12 +20,22 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
   primaryControl?: (expand: () => void) => ReactNode;
   testId?: string;
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
+  /** Part of the selection inspector (#2349), which already names the object and owns its actions. */
+  embedded?: boolean;
 }>(function GraphicalPlantingEditor({
   title, label, count, target, summaryTestId, actions, children, footer, collapsedFeedback, disclosureRef, individual,
-  initiallyExpanded, stableActions, primaryControl, testId, onKeyDown,
+  initiallyExpanded, stableActions, primaryControl, testId, onKeyDown, embedded,
 }, ref) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const fieldsId = useId();
+  if (embedded) {
+    return <Box ref={ref} component="section" aria-label={label} tabIndex={-1} data-testid={testId} data-planting-editor
+      onKeyDown={onKeyDown} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+      {footer && <Box sx={{ overflowWrap: 'anywhere' }} data-testid="graphic-planting-status">{footer}</Box>}
+      {primaryControl && <Box>{primaryControl(() => undefined)}</Box>}
+      <Box data-testid="graphic-planting-properties" sx={{ minWidth: 0 }}>{children}</Box>
+    </Box>;
+  }
   return <Box ref={ref} component="section" aria-label={label} tabIndex={-1}
     data-testid={testId} data-individual-plants-panel={individual || undefined} data-planting-editor
     onKeyDown={onKeyDown}

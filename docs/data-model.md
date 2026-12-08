@@ -543,8 +543,10 @@ erDiagram
   with those proposed values. The editor already shows the draft's planting
   values against the saved ones while it changes, computed like the canvas, so
   an ordinary change saves without a second confirmation; only recorded work or
-  a refreshed preview asks for a decision (#2348). A graphical rows draft can also submit plan-local
-  row spacing and in-row spacing. The server checks the plan version, originating
+  a refreshed preview asks for a decision (#2348). A selected saved layout
+  edited directly in Graphic runs the same preview and save on release, Enter
+  or a choice, without a Save button (#2349). A graphical rows draft can also
+  submit plan-local row spacing and in-row spacing. The server checks the plan version, originating
   season, measured bed and allocation again. A null draft removes the layout
   while retaining the exact plan, allocation, linked tasks and recorded work.
   For a correction that changes allocation or effective spacing after recorded

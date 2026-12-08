@@ -33,7 +33,7 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
 
 Vegetables drawn as an area in a bed become a planting layout. For individual plants, the dot shows the stem position and the translucent circle the plant diameter.
 
-While you change a planting layout, **Planting allocation** shows at once how area, rows, total row length and plant count change (saved → new). **Save** applies the change directly; the Graphic only asks first when work has already been recorded.
+Select a saved planting layout to change it directly: drag it to move it or drag its handles to resize it, or enter exact values in the sidebar. The Graphic saves when you release, press `Enter` or leave the fields; `Esc` discards typed values and `Ctrl` + `Z` (`⌘` + `Z` on a Mac) undoes a saved change. **Planting allocation** shows how area, rows, total row length and plant count change (saved → new); the Graphic only asks first when work has already been recorded.
 
 ## Move saved plants
 

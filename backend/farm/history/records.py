@@ -171,6 +171,43 @@ def unchanged_batch_revision(instance, batch: BatchOperation) -> EntityRevision 
     return revision if snapshot == _serialize_instance(instance) else None
 
 
+REVISION_BOOKKEEPING = frozenset({'updated_at', 'updated_by_id'})
+
+
+def restored_batch_revision(instance, batch: BatchOperation) -> EntityRevision | None:
+    """Return a receipt's revision when every later change was undone and the record matches it.
+
+    Successive checked edits of one record are undone one after another: once the later ones are
+    reverted, the record is back at exactly this receipt's result, apart from who saved it when.
+    """
+    revisions = EntityRevision.objects.filter(
+        project=batch.project, entity_type=_entity_type_for(instance), object_id=instance.pk,
+    )
+    revision = revisions.filter(batch_operation=batch).order_by('-id').first()
+    if revision is None:
+        return None
+    later = revisions.filter(id__gt=revision.id).select_related('batch_operation')
+    # Only reverted changes and the checked undos or redos themselves may follow.
+    if any(
+        later_revision.batch_operation is None
+        or (
+            later_revision.batch_operation.reverted_at is None
+            and not later_revision.batch_operation.context.get('reverted_batch_id')
+        )
+        for later_revision in later
+    ):
+        return None
+
+    def comparable(values: dict[str, Any]) -> dict[str, Any]:
+        return {
+            name: value for name, value in values.items()
+            if not name.startswith('_') and name not in REVISION_BOOKKEEPING
+        }
+
+    current = comparable(_serialize_instance(instance))
+    return revision if comparable(revision.snapshot) == current else None
+
+
 def _diff_changed_fields(previous: dict[str, Any], current: dict[str, Any]) -> list[str]:
     return [
         key for key, value in current.items()

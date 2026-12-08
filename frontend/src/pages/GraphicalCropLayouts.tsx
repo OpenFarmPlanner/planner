@@ -20,6 +20,7 @@ import type { MoveSelection } from './useGraphicalMoveSelection';
 import { displayedCropLayout, type CropLayoutDraft } from './graphicalCropLayoutGeometry';
 import { hasShift } from './graphicalAreaDrag';
 import { resizeCropRow, type CropLayoutSnapGesture } from './cropLayoutSnapping';
+import { GRAPHICAL_HANDLE_NAME } from './useGraphicalObjectInteraction';
 
 export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
@@ -33,7 +34,7 @@ type LayoutGestureLifecycle = (
   phase: 'start' | 'end', kind: CropLayoutGestureKind, cancelled?: boolean, stop?: () => void,
 ) => void;
 
-function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corners, onDraft, onGesture }: {
+function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corners, onDraft, onGesture, moveWithRegion }: {
   rect: LayoutRect;
   angle: number;
   scale: number;
@@ -43,6 +44,7 @@ function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corne
   corners: number[];
   onDraft: DraftLayoutGesture;
   onGesture?: LayoutGestureLifecycle;
+  moveWithRegion?: boolean;
 }) {
   const theme = useTheme();
   const drag = useRef<{ rect: LayoutRect; point: { x: number; y: number }; end?: 0 | 1 } | null>(null);
@@ -91,13 +93,13 @@ function RowLayoutHandles({ rect, angle, scale, coarse, toCanvas, toLocal, corne
     };
   };
   return <>
-    <Line points={corners} closed fill="transparent" draggable name="graphical-editable"
+    <Line points={corners} closed fill="transparent" draggable name="graphical-editable" listening={!moveWithRegion}
       data-testid="crop-layout-drag-proxy" {...events('move')} />
     {ends.map((end, index) => {
       const { x, y } = toCanvas({ ...end, width: 0, height: 0 });
       return <Circle key={index} x={x} y={y} radius={(coarse ? 11 : 6) / scale}
         stroke={theme.palette.primary.main} fill={theme.palette.background.paper} strokeScaleEnabled={false}
-        draggable name="graphical-editable" data-testid={`crop-layout-row-handle-${index}`}
+        draggable name={`graphical-editable ${GRAPHICAL_HANDLE_NAME}`} data-testid={`crop-layout-row-handle-${index}`}
         {...events('resize', index === 0 ? 0 : 1)} />;
     })}
   </>;
@@ -130,7 +132,7 @@ function resizeAxis(origin: number, size: number, limit: number, delta: number, 
 }
 
 /** Keep pointer input separate from the snapped proxy, including at the end of a transform. */
-function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onGesture }: {
+function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onGesture, moveWithRegion }: {
   rect: LayoutRect;
   surface: Surface;
   size: { width: number; height: number };
@@ -138,6 +140,7 @@ function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onG
   coarse: boolean;
   onDraft: DraftLayoutGesture;
   onGesture?: LayoutGestureLifecycle;
+  moveWithRegion?: boolean;
 }) {
   const theme = useTheme();
   const proxy = useRef<Konva.Rect | null>(null);
@@ -192,9 +195,10 @@ function CropLayoutHandles({ rect, surface, size, rotation, coarse, onDraft, onG
   const press = () => { pressed.current = pointer() ?? null; };
   return <>
     <Rect ref={proxy} {...projectRectInParent(rect, size, surface, rotation)} fill="transparent" draggable
+      listening={!moveWithRegion}
       name="graphical-editable" data-testid="crop-layout-drag-proxy" onMouseDown={press} onTouchStart={press}
       onDragStart={() => begin({ kind: 'move' })} onDragMove={report} onDragEnd={end} />
-    <Transformer ref={transformer} rotateEnabled={false} flipEnabled={false} keepRatio={false} ignoreStroke
+    <Transformer ref={transformer} name={GRAPHICAL_HANDLE_NAME} rotateEnabled={false} flipEnabled={false} keepRatio={false} ignoreStroke
       anchorSize={coarse ? 22 : 11} anchorCornerRadius={2}
       borderStroke={theme.palette.primary.main} anchorStroke={theme.palette.primary.main}
       anchorFill={theme.palette.background.paper}
@@ -300,7 +304,7 @@ function CropLayoutPlantPoints({ planId, points, region, fill }: {
  */
 export function GraphicalCropLayouts({
   entries, bed, surface, rotation, mode, taskSummaries, visibleRect, scale, selected, highlightedPlanId, timeRange,
-  objectKey, onDraft, onGesture, onSelectPart, moveSelection, moveEvents, coarse = false,
+  objectKey, onDraft, onGesture, onSelectPart, moveSelection, moveEvents, moveWithRegion = false, coarse = false,
 }: {
   entries: readonly CropLayoutEntry[];
   bed: PlacementDimensions;
@@ -323,6 +327,11 @@ export function GraphicalCropLayouts({
   onSelectPart?: (part: number) => void;
   moveSelection?: MoveSelection<'layout'> | null;
   moveEvents?: (entry: CropLayoutEntry, selected: boolean) => KonvaNodeEvents;
+  /**
+   * A directly edited layout (#2349) moves with the region's checked move, which can change its bed
+   * (#2295); its handles only resize and step aside while it moves.
+   */
+  moveWithRegion?: boolean;
   coarse?: boolean;
 }) {
   const theme = useTheme();
@@ -332,6 +341,10 @@ export function GraphicalCropLayouts({
   const taskLayer = includesTasks(mode);
   const toCanvas = (rect: LayoutRect) => projectRectInParent(rect, size, surface, rotation);
   const inverse = ((360 - rotation) % 360) as GraphicalRotation;
+  // A directly edited layout (#2349) too small on screen for its handles stays draggable as a whole;
+  // its exact values remain in the inspector, and zooming in brings the handles back.
+  const handlesFit = (region: LayoutRect, row: boolean) =>
+    (row ? Math.max(region.width, region.height) : Math.min(region.width, region.height)) * scale >= 3 * (coarse ? 22 : 11);
   const visible = visibleRect && rotateRectBetweenSizes({
     ...visibleRect, x: visibleRect.x - surface.x, y: visibleRect.y - surface.y,
   }, surface, size, inverse);
@@ -357,6 +370,7 @@ export function GraphicalCropLayouts({
       : plan.crop_display_color || theme.palette.success.main;
     const isSelected = selected?.planId === plan.id;
     const moving = movingItems.get(plan.id);
+    const translating = Boolean(moving && (moveSelection?.dx || moveSelection?.dy));
     const highlighted = isHighlighted(plan.id);
     const succession = timeRange && !isSelected;
     const draft = isSelected && selected.rect;
@@ -422,15 +436,16 @@ export function GraphicalCropLayouts({
               fontSize={12 / scale} padding={4 / scale} align="center" verticalAlign="middle" wrap="none" ellipsis
               text={taskLabel} fill={taskColors?.glyph ?? theme.palette.text.primary} listening={false}
               data-testid={`crop-layout-label-${plan.id}`} />}
-            {part === activePart && onDraft && (corners && angle !== undefined
+            {part === activePart && onDraft && !(moveWithRegion && (translating || !handlesFit(region, Boolean(corners))))
+              && (corners && angle !== undefined
               ? <RowLayoutHandles key={multiPart ? `part-${part}` : undefined} rect={rect} angle={angle} scale={scale}
                 coarse={coarse} toCanvas={toCanvas}
                 toLocal={point => rotateRectBetweenSizes({ ...point, x: point.x - surface.x, y: point.y - surface.y },
                   surface, size, inverse)}
-                corners={corners} onDraft={onDraft} onGesture={onGesture} />
+                corners={corners} onDraft={onDraft} onGesture={onGesture} moveWithRegion={moveWithRegion} />
               : (
               <CropLayoutHandles key={multiPart ? `part-${part}` : undefined} rect={rect} surface={surface} size={size}
-                rotation={rotation} coarse={coarse} onDraft={onDraft} onGesture={onGesture} />
+                rotation={rotation} coarse={coarse} onDraft={onDraft} onGesture={onGesture} moveWithRegion={moveWithRegion} />
               ))}
           </Group>;
         })}

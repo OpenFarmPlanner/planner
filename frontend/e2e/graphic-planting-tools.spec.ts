@@ -104,6 +104,8 @@ async function scaleBarMeters(page: Page) {
 }
 
 const layoutToolbar = (page: Page) => page.getByTestId('graphical-crop-layout');
+/** The inspector editing a selected saved layout (#2349). */
+const layoutInspector = (page: Page) => page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
 
 async function saveNewLayout(page: Page) {
   const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planting-plans/'
@@ -291,12 +293,13 @@ test('changes apple spacing independently of diameter and retains a capped layou
   await page.reload();
   const region = at(await screenRect(page, `crop-layout-region-${saved.id}`), 0.5, 0.5);
   await page.mouse.click(region.x, region.y);
-  await page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true }).click();
-  await editor.getByRole('button', { name: 'Weitere Optionen' }).click();
-  await expect(spacing).toHaveValue('2,00');
-  await expect(cap).toHaveValue('13');
-  await editor.getByRole('textbox', { name: 'Länge (m)' }).fill('8');
-  await save.click();
+  const direct = layoutInspector(page);
+  await direct.getByRole('button', { name: 'Weitere Optionen' }).click();
+  await expect(direct.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('2,00');
+  await expect(direct.getByRole('textbox', { name: 'Höchstzahl neuer Pflanzen' })).toHaveValue('13');
+  const length = direct.getByRole('textbox', { name: 'Länge (m)' });
+  await length.fill('8');
+  await length.press('Enter');
   await expect.poll(async () => Number((await plansOf(page, apple.id))[0].layout!.length_m)).toBe(8);
   const plans = await plansOf(page, apple.id);
   expect(plans).toHaveLength(1);
@@ -543,12 +546,12 @@ test('snaps a diagonal gesture on a parcel and lets the row turn and extend afte
   const region = await screenRect(page, `crop-layout-region-${row.id}`);
   await page.mouse.click(region.x + region.width / 2, region.y + region.height / 2);
   await screenRect(page, `graphical-layout-selection-${row.id}`);
-  await page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true }).click();
+  // The direction saves at once; a length typed meanwhile is saved after it (#2349).
   const alternateAngle = Number(row.layout!.angle_deg) === 0 ? 90 : 0;
-  await layoutToolbar(page).getByLabel('Reihenrichtung').selectOption(alternateAngle === 0 ? 'along_length' : 'across_width');
-  const length = layoutToolbar(page).getByRole('textbox', { name: 'Länge (m)' });
+  await layoutInspector(page).getByLabel('Reihenrichtung').selectOption(alternateAngle === 0 ? 'along_length' : 'across_width');
+  const length = layoutInspector(page).getByRole('textbox', { name: 'Länge (m)' });
   await length.fill('6');
-  await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
+  await length.press('Enter');
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBe(12);
   const [extended] = await plansOf(page, lettuce.id);
   expect(Number(extended.layout!.angle_deg)).toBe(alternateAngle);
@@ -557,13 +560,12 @@ test('snaps a diagonal gesture on a parcel and lets the row turn and extend afte
   await page.reload();
   const reloaded = at(await screenRect(page, `crop-layout-region-${row.id}`), 0.5, 0.5);
   await page.mouse.click(reloaded.x, reloaded.y);
-  await page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true }).click();
+  // Dragging a selected row's end lengthens it and saves on release.
   const start = at(await screenRect(page, 'crop-layout-row-handle-0'), 0.5, 0.5);
   const end = at(await screenRect(page, 'crop-layout-row-handle-1'), 0.5, 0.5);
   await drag(page, end, { x: end.x + (end.x - start.x) * 0.18, y: end.y + (end.y - start.y) * 0.18 });
-  await expect.poll(async () => Number((await length.inputValue()).replace(',', '.'))).toBeGreaterThan(6);
-  await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBeGreaterThan(12);
+  await expect.poll(async () => Number((await length.inputValue()).replace(',', '.'))).toBeGreaterThan(6);
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
   await expect.poll(async () => (await plansOf(page, lettuce.id))[0].plants_count).toBe(12);
   await page.getByRole('button', { name: 'Wiederholen', exact: true }).click();
@@ -597,16 +599,15 @@ test('keeps an existing diagonal row until a direction is explicitly chosen', as
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   const point = at(await screenRect(page, `crop-layout-region-${row.id}`), 0.5, 0.5);
   await page.mouse.click(point.x, point.y);
-  await page.getByRole('button', { name: 'Pflanzmuster bearbeiten', exact: true }).click();
-  const toolbar = layoutToolbar(page);
+  const toolbar = layoutInspector(page);
   await expect(toolbar.getByRole('textbox', { name: 'Pflanzabstand (m)' })).toHaveValue('0,50');
   await expect(toolbar.getByRole('textbox', { name: 'Reihenabstand (m)' })).toHaveCount(0);
   const direction = toolbar.getByLabel('Reihenrichtung');
   await expect(direction).toHaveValue('existing');
   const readLayout = async () => (await plansOf(page, lettuce.id))[0].layout;
   expect(await readLayout()).toEqual(row.layout);
+  // Choosing a direction is the explicit choice that replaces the angle; it saves at once (#2349).
   await direction.selectOption('along_length');
-  await layoutToolbar(page).getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect.poll(async () => Number((await readLayout())!.angle_deg)).toBe(0);
   await expect.poll(async () => Number((await plansOf(page, lettuce.id))[0].row_spacing_m)).toBe(0.5);
   await page.getByRole('button', { name: 'Rückgängig', exact: true }).click();
