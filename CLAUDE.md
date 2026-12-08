@@ -486,6 +486,10 @@ build a throwaway local integration branch; never a shared branch:
 - If `HEAD` is not exactly tagged, do not proceed as though the build is a
   release. Either deploy an existing tag intentionally, or create the release
   through the repository's existing version/release flow first.
+- The ops **Deploy** GitHub Actions workflow deploys an exact tag unattended,
+  with the same gates and without overrides; it checks out the tag itself.
+  Dispatching it for production is a production deploy and needs the owner's
+  explicit go-ahead. See the `release-deploy` skill.
 - Use the existing version bump tooling for manual release preparation:
   `make bump-version TYPE={feat|fix|breaking}`. This updates the central
   backend version via `scripts/bump_version.py`; do not edit version files by
