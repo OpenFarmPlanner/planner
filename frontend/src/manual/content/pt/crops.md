@@ -34,7 +34,7 @@ A biblioteca de culturas contém culturas mantidas pela comunidade, que qualquer
 - **Importar**: copia uma cultura para o projeto como cópia própria.
 - **Atualizar**: quando uma cultura importada muda na biblioteca, a alteração aparece na sua cultura e pode decidir que valores adotar.
 - **Fixar**: os valores próprios podem ser fixados localmente. As atualizações não os substituem.
-- **Partilhar**: **Partilhar na biblioteca** publica uma cultura própria ou as suas melhorias. O que partilha aparece na biblioteca assim que um moderador o aprovar. A decisão chega como notificação, com os comentários da moderação, se os houver.
+- **Partilhar**: **Partilhar na biblioteca** publica uma cultura própria ou as suas melhorias. O que partilha aparece na biblioteca assim que um moderador o aprovar. A decisão chega como notificação, com os comentários da moderação, se os houver. A moderação também pode aplicar só uma parte dos seus valores; a notificação indica então o que foi aplicado e o que não foi.
 
 Cada alteração na biblioteca fica guardada como versão. Em **Discussões** pode falar sobre uma entrada com outras pessoas.
 

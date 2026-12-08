@@ -24,6 +24,15 @@ identity check and restores their exact version check.
 One service serves the single approval and rejection and any later bulk
 path. Every decision reaches the contributor through the same review
 notification, with the moderator's note (#2422).
+
+A moderator may also decide each open field group on its own (#2415):
+accept the useful ones and reject the others, each with an optional note.
+A conflicting group can only be rejected, an edit needs at least one
+accepted group, and a new entry's identity is never rejected. The accepted
+groups are validated as the resulting entry before anything is written;
+the rejected values of a new entry are left out, so the entry inherits or
+leaves them empty. The proposal is then ``partially_approved`` and records
+every group decision.
 """
 
 from __future__ import annotations
@@ -31,6 +40,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any
 
 from django.db import transaction
@@ -38,9 +48,16 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError as ApiValidationError
 
-from farm.models import Crop, PublicCrop, PublicCropChangeProposal, PublicCropRevision
+from farm.models import (
+    Crop,
+    PublicCrop,
+    PublicCropChangeProposal,
+    PublicCropRevision,
+    format_crop_display_name,
+)
 from farm.models.crops import set_crop_field_value
 from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS, is_unset_crop_value
+from farm.services.public_crop_trade_names import find_variety_identity_conflict
 from farm.services.public_crop_values import json_safe, same_snapshot_value
 from farm.services.public_crops import (
     PUBLIC_CROP_EDITABLE_FIELDS,
@@ -48,6 +65,7 @@ from farm.services.public_crops import (
     approve_new_publish_proposal,
     approve_public_crop_version_restore,
     build_public_crop_snapshot,
+    find_general_public_crop,
     is_species_level_entry,
     notify_change_proposal_reviewed,
     prepare_public_crop_edit_values,
@@ -105,6 +123,25 @@ GROUP_UNCHANGED = 'unchanged'
 GROUP_ALREADY_APPLIED = 'already_applied'
 GROUP_CONFLICT = 'conflict'
 GROUP_UNKNOWN_BASE = 'unknown_base'
+# A value of a new entry, published with it unless the moderator rejects it.
+GROUP_NEW = 'new'
+# The groups a moderator decides; the others are no-ops.
+DECIDABLE_GROUP_STATUSES = frozenset({GROUP_APPLY, GROUP_UNKNOWN_BASE, GROUP_CONFLICT, GROUP_NEW})
+# A new entry is never published without its identity.
+IDENTITY_GROUPS = frozenset({'variety'})
+
+DECISION_ACCEPT = 'accept'
+DECISION_REJECT = 'reject'
+
+# How a proposed value relates to the value the entry shows without it.
+CHANGE_UNCHANGED = 'unchanged'
+CHANGE_ADDED = 'added'
+CHANGE_CHANGED = 'changed'
+CHANGE_REMOVED = 'removed'
+# Clearing a variety's own value, so its species entry's value applies.
+CHANGE_INHERITS = 'inherits'
+CHANGE_OVERRIDES_INHERITED = 'overrides_inherited'
+CHANGE_SAME_AS_INHERITED = 'same_as_inherited'
 
 REVIEW_APPROVABLE = 'approvable'
 REVIEW_CONFLICT = 'conflict'
@@ -140,10 +177,19 @@ class FieldGroupReview:
     fields: tuple[str, ...]
     status: str
     # field -> {'value', 'effective', 'inherited_from'}; ``None`` while unknown.
+    # For a new entry: what each field would show without the proposed value.
     base: dict[str, dict[str, Any]] | None
     current: dict[str, dict[str, Any]]
     # The proposed stored value of each proposed field of the group.
     proposed: dict[str, Any]
+    # field -> one of the CHANGE_* kinds, for each proposed field.
+    changes: dict[str, str] = dataclass_field(default_factory=dict)
+    # Whether a moderator may reject this group on its own.
+    rejectable: bool = True
+
+    @property
+    def decidable(self) -> bool:
+        return self.status in DECIDABLE_GROUP_STATUSES
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -153,6 +199,9 @@ class FieldGroupReview:
             'base': self.base,
             'current': self.current,
             'proposed': self.proposed,
+            'changes': self.changes,
+            'decidable': self.decidable,
+            'rejectable': self.rejectable,
         }
 
 
@@ -167,6 +216,14 @@ class ProposalReview:
     current_version: int
     groups: tuple[FieldGroupReview, ...] = ()
     errors: Any = None
+    # A new entry's values it would show from its species entry (#2415).
+    inherited: dict[str, dict[str, Any]] = dataclass_field(default_factory=dict)
+    # The published species entry a variety inherits from, as {'id', 'label'}.
+    inherits_from: dict[str, Any] | None = None
+    # The published entry that already has a new entry's identity.
+    identity_conflict: dict[str, Any] | None = None
+    # The recorded group decisions of a decided proposal.
+    decisions: list[dict[str, Any]] = dataclass_field(default_factory=list)
 
     @property
     def bulk_eligible(self) -> bool:
@@ -185,7 +242,20 @@ class ProposalReview:
             'bulk_eligible': self.bulk_eligible,
             'groups': [group.as_dict() for group in self.groups],
             'errors': self.errors,
+            'inherited': self.inherited,
+            'inherits_from': self.inherits_from,
+            'identity_conflict': self.identity_conflict,
+            'decisions': self.decisions,
         }
+
+
+@dataclass(frozen=True)
+class GroupDecision:
+    """A moderator's decision on one field group, with an optional note."""
+
+    group: str
+    decision: str
+    note: str = ''
 
 
 def proposal_field_groups(fields: Iterable[str]) -> list[tuple[str, tuple[str, ...]]]:
@@ -341,20 +411,17 @@ def _group_status(
     return GROUP_APPLY
 
 
-def _validated_edit_data(
-    public_crop: PublicCrop, proposal: PublicCropChangeProposal,
+def _validated_values(
+    public_crop: PublicCrop, values: Mapping[str, Any],
 ) -> tuple[dict[str, Any] | None, Any]:
-    """The proposal's values validated against the entry, or ``(None, errors)``."""
+    """``values`` validated as a change of the entry, or ``(None, errors)``."""
     # The approval has always validated through the entry's update serializer;
     # imported here because serializers sit above services.
     from farm.crops.serializers.public import PublicCropUpdateSerializer
 
     serializer = PublicCropUpdateSerializer(
         public_crop,
-        data={
-            field: proposal.proposed_data[field]
-            for field in proposed_fields(proposal.proposed_data)
-        },
+        data=dict(values),
         partial=True,
         context={'companion_legacy_language': public_crop.original_language_code or 'de'},
     )
@@ -369,6 +436,50 @@ def _validated_edit_data(
     return data, None
 
 
+def _validated_edit_data(
+    public_crop: PublicCrop,
+    proposal: PublicCropChangeProposal,
+    fields: Iterable[str] | None = None,
+) -> tuple[dict[str, Any] | None, Any]:
+    """The proposal's values (or those of ``fields``) validated against the entry."""
+    selected = proposed_fields(proposal.proposed_data) if fields is None else fields
+    return _validated_values(
+        public_crop, {field: proposal.proposed_data[field] for field in selected},
+    )
+
+
+def _entry_reference(entry: PublicCrop | None) -> dict[str, Any] | None:
+    if entry is None:
+        return None
+    return {'id': entry.pk, 'label': format_crop_display_name(entry.name, entry.variety)}
+
+
+def _fallback_value(
+    field: str, species_entry: PublicCrop | None, species_snapshot: Mapping[str, Any],
+) -> Any:
+    """The value a variety shows for ``field`` while its own is unset."""
+    if species_entry is None or field not in PUBLIC_INHERITABLE_FIELDS:
+        return None
+    return species_snapshot.get(field)
+
+
+def _field_change(field: str, state: Mapping[str, Any], value: Any, fallback: Any) -> str:
+    """How proposing ``value`` changes what the entry in ``state`` stores and shows."""
+    stored = state.get('value')
+    if same_snapshot_value(value, stored, field=field):
+        return CHANGE_UNCHANGED
+    inheritable = not is_unset_crop_value(fallback)
+    if is_unset_crop_value(value):
+        return CHANGE_INHERITS if inheritable else CHANGE_REMOVED
+    if is_unset_crop_value(stored):
+        if not inheritable:
+            return CHANGE_ADDED
+        if same_snapshot_value(value, fallback, field=field):
+            return CHANGE_SAME_AS_INHERITED
+        return CHANGE_OVERRIDES_INHERITED
+    return CHANGE_CHANGED
+
+
 def _review(
     proposal: PublicCropChangeProposal,
     public_crop: PublicCrop,
@@ -376,6 +487,7 @@ def _review(
     status: str,
     groups: tuple[FieldGroupReview, ...] = (),
     errors: Any = None,
+    **details: Any,
 ) -> ProposalReview:
     return ProposalReview(
         proposal_id=proposal.pk,
@@ -391,19 +503,77 @@ def _review(
         current_version=public_crop.version,
         groups=groups,
         errors=errors,
+        decisions=list(proposal.group_decisions or []),
+        **details,
     )
 
 
+def _identity_conflict(draft: PublicCrop) -> PublicCrop | None:
+    """The published entry that already has the identity of ``draft``."""
+    if not draft.crop_species_id or not _publication_identity_is_taken(draft):
+        return None
+    if is_species_level_entry(draft):
+        return find_general_public_crop(draft.crop_species)
+    return find_variety_identity_conflict(
+        draft, names=[draft.variety], crop_species_id=draft.crop_species_id,
+    )
+
+
+def _new_entry_groups(
+    draft: PublicCrop, species_entry: PublicCrop | None, species_snapshot: Mapping[str, Any],
+) -> tuple[tuple[FieldGroupReview, ...], dict[str, dict[str, Any]]]:
+    """Every value of a new entry as a decidable group, and the values it would inherit."""
+    snapshot = build_public_crop_snapshot(draft)
+    own = [
+        field for field in PUBLIC_CROP_EDITABLE_FIELDS
+        if not is_unset_crop_value(snapshot.get(field))
+    ]
+    groups = []
+    for key, fields in proposal_field_groups(own):
+        # What the entry would show for the group without the proposed values.
+        without = _field_states({}, fields, species_entry, species_snapshot)
+        proposed = {field: snapshot.get(field) for field in fields if field in own}
+        groups.append(FieldGroupReview(
+            key=key, fields=fields, status=GROUP_NEW, base=None, current=without,
+            proposed=proposed,
+            changes={
+                field: _field_change(
+                    field, without[field], value,
+                    _fallback_value(field, species_entry, species_snapshot),
+                )
+                for field, value in proposed.items()
+            },
+            rejectable=key not in IDENTITY_GROUPS,
+        ))
+    inherited = {
+        field: _field_states({}, (field,), species_entry, species_snapshot)[field]
+        for field in PUBLIC_CROP_EDITABLE_FIELDS
+        if field not in own
+        and not is_unset_crop_value(_fallback_value(field, species_entry, species_snapshot))
+    }
+    return tuple(groups), inherited
+
+
 def _review_new_publish(proposal: PublicCropChangeProposal, draft: PublicCrop) -> ProposalReview:
+    species_entry = _species_entry(draft)
+    species_snapshot = build_public_crop_snapshot(species_entry) if species_entry else {}
+    groups, inherited = _new_entry_groups(draft, species_entry, species_snapshot)
+    identity_conflict = _identity_conflict(draft)
+    details = {
+        'groups': groups,
+        'inherited': inherited,
+        'inherits_from': _entry_reference(species_entry),
+        'identity_conflict': _entry_reference(identity_conflict),
+    }
     parent_id = proposal.proposed_data.get('_batch_public_parent_id')
     if parent_id and not PublicCrop.objects.filter(
         pk=parent_id, crop_species_id=draft.crop_species_id,
         status=PublicCrop.STATUS_PUBLISHED, variety_normalized='',
     ).exists():
-        return _review(proposal, draft, status=REVIEW_DEPENDENCY_PENDING)
-    if draft.crop_species_id and _publication_identity_is_taken(draft):
-        return _review(proposal, draft, status=REVIEW_IDENTITY_CONFLICT)
-    return _review(proposal, draft, status=REVIEW_APPROVABLE)
+        return _review(proposal, draft, status=REVIEW_DEPENDENCY_PENDING, **details)
+    if identity_conflict is not None:
+        return _review(proposal, draft, status=REVIEW_IDENTITY_CONFLICT, **details)
+    return _review(proposal, draft, status=REVIEW_APPROVABLE, **details)
 
 
 def _review_restore(proposal: PublicCropChangeProposal, public_crop: PublicCrop) -> ProposalReview:
@@ -420,6 +590,8 @@ def _review_restore(proposal: PublicCropChangeProposal, public_crop: PublicCrop)
             base=None,
             current=_field_states(snapshot, group, None, {}),
             proposed={field: proposal.proposed_data[field] for field in group if field in fields},
+            # A restore brings back one whole version, never a part of it.
+            rejectable=False,
         )
         for key, group in proposal_field_groups(fields)
     )
@@ -462,6 +634,13 @@ def _review_edit(
         status = _group_status(fields, proposed, base, current, context_changed=context_changed)
         groups.append(FieldGroupReview(
             key=key, fields=fields, status=status, base=base, current=current, proposed=proposed,
+            changes={
+                field: _field_change(
+                    field, current[field], value,
+                    _fallback_value(field, species_entry, species_snapshot),
+                )
+                for field, value in proposed.items()
+            },
         ))
         if status in (GROUP_APPLY, GROUP_UNKNOWN_BASE):
             to_apply.update({field: data[field] for field in proposed})
@@ -472,7 +651,11 @@ def _review_edit(
         status = REVIEW_UNKNOWN_BASE
     else:
         status = REVIEW_APPROVABLE
-    return _review(proposal, public_crop, status=status, groups=tuple(groups)), to_apply
+    review = _review(
+        proposal, public_crop, status=status, groups=tuple(groups),
+        inherits_from=_entry_reference(species_entry),
+    )
+    return review, to_apply
 
 
 def review_change_proposal(proposal: PublicCropChangeProposal) -> ProposalReview:
@@ -519,16 +702,138 @@ def _check_reviewed_state(
         )
 
 
+def _resolve_group_decisions(
+    review: ProposalReview,
+    decisions: Mapping[str, GroupDecision],
+    *,
+    review_against_current: bool,
+) -> list[dict[str, Any]]:
+    """The decision records for ``decisions``, if they decide every open group validly."""
+    open_groups = [group for group in review.groups if group.decidable]
+    keys = {group.key for group in open_groups}
+    if set(decisions) != keys:
+        raise ChangeProposalReviewError(
+            'group_decisions_mismatch',
+            'Decide every open field group of the proposal exactly once.',
+            review=review,
+            missing=sorted(keys - set(decisions)),
+            unknown=sorted(set(decisions) - keys),
+        )
+    accepted = [group for group in open_groups if decisions[group.key].decision == DECISION_ACCEPT]
+    rejected = [group for group in open_groups if decisions[group.key].decision == DECISION_REJECT]
+    if any(group.status == GROUP_CONFLICT for group in accepted):
+        raise ChangeProposalReviewError(
+            'proposal_base_conflict',
+            'A conflicting field group can only be rejected; '
+            'accepting it would overwrite newer values.',
+            review=review,
+        )
+    if any(not group.rejectable for group in rejected):
+        raise ChangeProposalReviewError(
+            'group_not_rejectable',
+            'This field group can only be decided with the whole proposal.',
+            status_code=400,
+            groups=[group.key for group in rejected if not group.rejectable],
+        )
+    if any(group.status == GROUP_UNKNOWN_BASE for group in accepted) and not review_against_current:
+        raise ChangeProposalReviewError(
+            'proposal_base_unknown',
+            'This proposal has no recorded base; '
+            'approve it only after reviewing it against the current entry.',
+            review=review,
+        )
+    if review.kind == PublicCropChangeProposal.KIND_EDIT and open_groups and not accepted:
+        raise ChangeProposalReviewError(
+            'no_group_accepted',
+            'Accept at least one field group, or reject the whole proposal.',
+            status_code=400,
+        )
+    return [
+        {
+            'group': group.key,
+            'fields': list(group.proposed),
+            'decision': decisions[group.key].decision,
+            'note': decisions[group.key].note,
+        }
+        for group in open_groups
+    ]
+
+
+def _decided_fields(records: Iterable[Mapping[str, Any]], decision: str) -> list[str]:
+    return [
+        field
+        for record in records if record['decision'] == decision
+        for field in record['fields']
+    ]
+
+
+def _approve_edit_groups(
+    proposal: PublicCropChangeProposal,
+    public_crop: PublicCrop,
+    user: Any,
+    review: ProposalReview,
+    decisions: Mapping[str, GroupDecision],
+    *,
+    review_against_current: bool,
+) -> list[dict[str, Any]]:
+    """Apply the accepted groups of an edit, validated as the resulting entry."""
+    records = _resolve_group_decisions(
+        review, decisions, review_against_current=review_against_current,
+    )
+    fields = _decided_fields(records, DECISION_ACCEPT)
+    if fields:
+        data, errors = _validated_edit_data(public_crop, proposal, fields)
+        if data is None:
+            raise _invalid_result(errors)
+        update_public_crop_directly(public_crop=public_crop, user=user, data=data)
+    return records
+
+
+def _invalid_result(errors: Any) -> ChangeProposalReviewError:
+    return ChangeProposalReviewError(
+        'group_result_invalid',
+        'The accepted field groups do not make a valid entry on their own.',
+        status_code=400,
+        errors=errors,
+    )
+
+
+def _unset_value(field: str) -> Any:
+    """What an entry stores for ``field`` when it has no value of its own."""
+    model_field = PublicCrop._meta.get_field(field)
+    if model_field.has_default() and callable(model_field.default):
+        return model_field.default()
+    return None if model_field.null else ''
+
+
+def _omit_new_entry_values(draft: PublicCrop, fields: list[str]) -> None:
+    """Leave the rejected values out of a new entry, if the rest is a valid entry."""
+    if not fields:
+        return
+    data, errors = _validated_values(draft, {field: _unset_value(field) for field in fields})
+    if data is None:
+        raise _invalid_result(errors)
+    for field in fields:
+        set_crop_field_value(draft, field, _unset_value(field))
+    draft.save()
+
+
 def _approve_edit(
     proposal: PublicCropChangeProposal,
     public_crop: PublicCrop,
     user: Any,
     *,
     review_against_current: bool,
-) -> None:
+    decisions: Mapping[str, GroupDecision] | None = None,
+) -> list[dict[str, Any]]:
     review, to_apply = _review_edit(proposal, public_crop, lock=True)
     if review.status == REVIEW_INVALID:
         raise ApiValidationError(review.errors)
+    if decisions is not None:
+        return _approve_edit_groups(
+            proposal, public_crop, user, review, decisions,
+            review_against_current=review_against_current,
+        )
     if review.status == REVIEW_CONFLICT:
         raise ChangeProposalReviewError(
             'proposal_base_conflict',
@@ -545,6 +850,7 @@ def _approve_edit(
         )
     if to_apply:
         update_public_crop_directly(public_crop=public_crop, user=user, data=to_apply)
+    return []
 
 
 def clean_review_note(value: Any) -> str:
@@ -564,6 +870,34 @@ def clean_review_note(value: Any) -> str:
             max_length=REVIEW_NOTE_MAX_LENGTH,
         )
     return note
+
+
+def clean_group_decisions(value: Any) -> dict[str, GroupDecision] | None:
+    """The moderator's decision per field group, or ``None`` to decide the whole proposal."""
+    if value is None:
+        return None
+    invalid = ChangeProposalReviewError(
+        'invalid_group_decisions',
+        'Group decisions must be a list of {"group", "decision": "accept" or "reject", "note"}.',
+        status_code=400,
+    )
+    if not isinstance(value, list):
+        raise invalid
+    decisions: dict[str, GroupDecision] = {}
+    for item in value:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get('group'), str)
+            or item.get('decision') not in (DECISION_ACCEPT, DECISION_REJECT)
+            or item['group'] in decisions
+        ):
+            raise invalid
+        decisions[item['group']] = GroupDecision(
+            group=item['group'],
+            decision=item['decision'],
+            note=clean_review_note(item.get('note')),
+        )
+    return decisions
 
 
 def _lock_pending_proposal(
@@ -589,15 +923,20 @@ def _lock_pending_proposal(
 
 
 def _record_decision(
-    proposal: PublicCropChangeProposal, status: str, user: Any, review_note: str,
+    proposal: PublicCropChangeProposal,
+    status: str,
+    user: Any,
+    review_note: str,
+    group_decisions: list[dict[str, Any]] | None = None,
 ) -> None:
     proposal.status = status
     proposal.reviewed_by = user
     proposal.reviewed_at = timezone.now()
     proposal.review_note = review_note
-    proposal.save(
-        update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_note', 'updated_at'],
-    )
+    proposal.group_decisions = group_decisions or []
+    proposal.save(update_fields=[
+        'status', 'reviewed_by', 'reviewed_at', 'review_note', 'group_decisions', 'updated_at',
+    ])
 
 
 @transaction.atomic
@@ -610,6 +949,7 @@ def _approve_locked(
     expected_version: int | None,
     expected_proposal_updated_at: str | None,
     review_against_current: bool,
+    decisions: Mapping[str, GroupDecision] | None,
 ) -> PublicCropChangeProposal:
     proposal = _lock_pending_proposal(public_crop, proposal_id)
     locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
@@ -618,6 +958,7 @@ def _approve_locked(
         expected_version=expected_version,
         expected_proposal_updated_at=expected_proposal_updated_at,
     )
+    records: list[dict[str, Any]] = []
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         review = _review_new_publish(proposal, locked)
         if review.status == REVIEW_DEPENDENCY_PENDING:
@@ -625,6 +966,11 @@ def _approve_locked(
                 'copublished_parent_not_approved',
                 'Review the general crop publication before this variety.',
             )
+        if decisions is not None:
+            records = _resolve_group_decisions(
+                review, decisions, review_against_current=review_against_current,
+            )
+            _omit_new_entry_values(locked, _decided_fields(records, DECISION_REJECT))
         source_crop_id = proposal.proposed_data.get('_source_crop_id')
         approve_new_publish_proposal(
             public_crop=locked,
@@ -635,6 +981,12 @@ def _approve_locked(
             expected_source_version=proposal.proposed_data.get('_source_updated_at'),
         )
     elif public_crop_proposed_restore_version(proposal) is not None:
+        if decisions is not None:
+            raise ChangeProposalReviewError(
+                'group_not_rejectable',
+                'A version restore can only be decided as a whole.',
+                status_code=400,
+            )
         if locked.crop_species_id and locked.crop_species.is_pending:
             raise ChangeProposalReviewError(
                 'crop_species_pending',
@@ -642,8 +994,17 @@ def _approve_locked(
             )
         approve_public_crop_version_restore(proposal, user)
     else:
-        _approve_edit(proposal, locked, user, review_against_current=review_against_current)
-    _record_decision(proposal, PublicCropChangeProposal.STATUS_APPROVED, user, review_note)
+        records = _approve_edit(
+            proposal, locked, user,
+            review_against_current=review_against_current, decisions=decisions,
+        )
+    partial = any(record['decision'] == DECISION_REJECT for record in records)
+    _record_decision(
+        proposal,
+        PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED
+        if partial else PublicCropChangeProposal.STATUS_APPROVED,
+        user, review_note, records,
+    )
     return proposal
 
 
@@ -656,23 +1017,28 @@ def approve_change_proposal(
     expected_version: int | None,
     expected_proposal_updated_at: str | None,
     review_against_current: bool = False,
+    group_decisions: Any = None,
 ) -> PublicCropChangeProposal:
     """Approve one proposal exactly as reviewed, or raise without writing anything.
 
     ``expected_version`` and ``expected_proposal_updated_at`` are the entry
     version and proposal revision the moderator reviewed.
     ``review_against_current`` is the explicit confirmation an unknown-base
-    proposal needs. The decision, the entry's new version and its history are
-    written in one transaction; the contributor is notified after it.
+    proposal needs. ``group_decisions`` accepts or rejects each open field
+    group (#2415); without it the proposal is approved as a whole. The
+    decision, the entry's new version and its history are written in one
+    transaction; the contributor is notified after it.
     """
+    review_note = clean_review_note(review_note)
     proposal = _approve_locked(
         public_crop=public_crop,
         proposal_id=proposal_id,
         user=user,
-        review_note=clean_review_note(review_note),
+        review_note=review_note,
         expected_version=expected_version,
         expected_proposal_updated_at=expected_proposal_updated_at,
         review_against_current=review_against_current,
+        decisions=clean_group_decisions(group_decisions),
     )
     notify_change_proposal_reviewed(proposal)
     return proposal

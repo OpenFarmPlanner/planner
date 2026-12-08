@@ -681,7 +681,7 @@ export interface PublicCropTranslations {
   crop_species_translations?: Record<string, string>;
 }
 
-export type PublicCropChangeProposalStatus = 'pending' | 'approved' | 'rejected';
+export type PublicCropChangeProposalStatus = 'pending' | 'approved' | 'partially_approved' | 'rejected';
 
 /** An edit to an existing entry, or a brand-new publish awaiting approval. */
 export type PublicCropChangeProposalKind = 'edit' | 'new_publish';
@@ -694,6 +694,91 @@ export interface PublicCropChangeProposalReviewedState {
   expected_proposal_updated_at: string;
   /** Explicit confirmation for a proposal without a recorded base. */
   review_against_current?: boolean;
+}
+
+export type PublicCropProposalGroupDecisionValue = 'accept' | 'reject';
+
+/** A moderator's decision on one field group of a proposal (#2415). */
+export interface PublicCropProposalGroupDecision {
+  group: string;
+  decision: PublicCropProposalGroupDecisionValue;
+  note: string;
+  /** The proposed fields of the group; set on recorded decisions. */
+  fields?: string[];
+}
+
+/** A field as an entry stores and shows it: a variety shows its species entry's value while unset. */
+export interface PublicCropProposalFieldState {
+  value: unknown;
+  effective: unknown;
+  inherited_from: number | null;
+  inherited_version?: number | null;
+}
+
+/** How a proposed value relates to what the entry shows without it. */
+export type PublicCropProposalFieldChange =
+  | 'unchanged'
+  | 'added'
+  | 'changed'
+  | 'removed'
+  | 'inherits'
+  | 'overrides_inherited'
+  | 'same_as_inherited';
+
+export type PublicCropProposalGroupStatus =
+  | 'apply'
+  | 'unchanged'
+  | 'already_applied'
+  | 'conflict'
+  | 'unknown_base'
+  | 'new';
+
+export interface PublicCropProposalGroupReview {
+  key: string;
+  fields: string[];
+  status: PublicCropProposalGroupStatus;
+  /** The group when the proposal was submitted; `null` when unknown or for a new entry. */
+  base: Record<string, PublicCropProposalFieldState> | null;
+  /** The group now; for a new entry, what it would show without the proposed values. */
+  current: Record<string, PublicCropProposalFieldState>;
+  proposed: Record<string, unknown>;
+  changes: Partial<Record<string, PublicCropProposalFieldChange>>;
+  /** Whether the moderator decides this group; no-op groups need no decision. */
+  decidable: boolean;
+  /** Whether the group may be rejected on its own (never a new entry's identity or a restore). */
+  rejectable: boolean;
+}
+
+export type PublicCropProposalReviewStatus =
+  | 'approvable'
+  | 'conflict'
+  | 'unknown_base'
+  | 'invalid'
+  | 'identity_conflict'
+  | 'dependency_pending'
+  | 'not_pending';
+
+export interface PublicCropEntryReference {
+  id: number;
+  label: string;
+}
+
+/** The moderator-only field-group review of a proposal (#2414, #2415). */
+export interface PublicCropProposalReview {
+  proposal: number;
+  proposal_updated_at: string;
+  kind: PublicCropChangeProposalKind;
+  status: PublicCropProposalReviewStatus;
+  base_status: PublicCropChangeProposalBaseStatus;
+  base_version: number | null;
+  current_version: number;
+  bulk_eligible: boolean;
+  groups: PublicCropProposalGroupReview[];
+  /** A new entry's values it would show from its species entry. */
+  inherited: Record<string, PublicCropProposalFieldState>;
+  inherits_from: PublicCropEntryReference | null;
+  identity_conflict: PublicCropEntryReference | null;
+  decisions: PublicCropProposalGroupDecision[];
 }
 
 export interface PublicCropChangeProposal {
@@ -719,6 +804,8 @@ export interface PublicCropChangeProposal {
   proposed_by_label?: string;
   reviewed_by_label?: string;
   review_note?: string;
+  /** The decision on each field group, when the proposal was decided group by group. */
+  group_decisions?: PublicCropProposalGroupDecision[];
   reviewed_at?: string | null;
   created_at?: string;
   updated_at?: string;

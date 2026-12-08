@@ -2,7 +2,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ChangeProposalQueue from '../crop-library/components/ChangeProposalQueue';
-import type { PublicCrop, PublicCropChangeProposal } from '../api/types';
+import type {
+  PublicCrop,
+  PublicCropChangeProposal,
+  PublicCropProposalGroupReview,
+  PublicCropProposalReview,
+} from '../api/types';
 
 const proposal = (overrides: Partial<PublicCropChangeProposal> = {}): PublicCropChangeProposal => ({
   id: 1,
@@ -17,16 +22,41 @@ const proposal = (overrides: Partial<PublicCropChangeProposal> = {}): PublicCrop
   ...overrides,
 });
 
+/** The field-group review of `item`; without groups the dialog lists the proposed values. */
+const groupReview = (
+  item: PublicCropChangeProposal,
+  overrides: Partial<PublicCropProposalReview> = {},
+): PublicCropProposalReview => ({
+  proposal: item.id,
+  proposal_updated_at: '2026-03-23T14:48:00.000Z',
+  kind: item.kind ?? 'edit',
+  status: 'approvable',
+  base_status: 'recorded',
+  base_version: 4,
+  current_version: 5,
+  bulk_eligible: true,
+  groups: [],
+  inherited: {},
+  inherits_from: null,
+  identity_conflict: null,
+  decisions: [],
+  ...overrides,
+});
+
+const emptyReviewLoader = (item: PublicCropChangeProposal) => Promise.resolve(groupReview(item));
+
 interface RenderOptions {
   proposals?: PublicCropChangeProposal[];
   loading?: boolean;
   busyAction?: string | null;
+  loadReview?: (item: PublicCropChangeProposal) => Promise<PublicCropProposalReview>;
 }
 
 const renderQueue = ({
   proposals = [proposal()],
   loading = false,
   busyAction = null,
+  loadReview = emptyReviewLoader,
 }: RenderOptions = {}) => {
   const onReview = vi.fn().mockResolvedValue(undefined);
   const formatDate = (value?: string | null) => (value ? '23.03.2026' : '');
@@ -36,6 +66,7 @@ const renderQueue = ({
       loading={loading}
       busyAction={busyAction}
       formatDate={formatDate}
+      loadReview={loadReview}
       onReview={onReview}
     />,
   );
@@ -46,7 +77,9 @@ const reviewButton = () => screen.getByRole('button', { name: 'Prüfen' });
 const dialog = () => screen.getByRole('dialog');
 const openReview = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(reviewButton());
-  return screen.findByRole('dialog');
+  const panel = await screen.findByRole('dialog');
+  await waitFor(() => expect(within(panel).queryByRole('progressbar')).not.toBeInTheDocument());
+  return panel;
 };
 
 /**
@@ -363,9 +396,14 @@ describe('ChangeProposalQueue', () => {
       const { onReview } = renderQueue({ proposals: [proposal({ id: 1 }), target] });
 
       await user.click(screen.getAllByRole('button', { name: 'Prüfen' })[1]);
-      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annehmen' }));
+      const panel = await screen.findByRole('dialog');
+      await waitFor(() => expect(within(panel).getByRole('button', { name: 'Annehmen' })).toBeEnabled());
+      await user.click(within(panel).getByRole('button', { name: 'Annehmen' }));
 
-      expect(onReview).toHaveBeenCalledWith(target, 'approve', '');
+      expect(onReview).toHaveBeenCalledWith(target, 'approve', '', {
+        review: expect.objectContaining({ proposal: 2 }),
+        groupDecisions: undefined,
+      });
     });
 
     it('rejects with the same note field', async () => {
@@ -379,7 +417,9 @@ describe('ChangeProposalQueue', () => {
       );
       await user.click(within(dialog()).getByRole('button', { name: 'Ablehnen' }));
 
-      expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'reject', 'Dublette');
+      expect(onReview).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 1 }), 'reject', 'Dublette', expect.anything(),
+      );
     });
 
     it('trims the note before passing it on', async () => {
@@ -395,7 +435,7 @@ describe('ChangeProposalQueue', () => {
 
       // The note is shown to the submitter; leading whitespace would be
       // theirs to puzzle over.
-      expect(onReview).toHaveBeenCalledWith(expect.anything(), 'reject', 'Dublette');
+      expect(onReview).toHaveBeenCalledWith(expect.anything(), 'reject', 'Dublette', expect.anything());
     });
 
     it('closes once the decision is through', async () => {
@@ -423,6 +463,7 @@ describe('ChangeProposalQueue', () => {
           loading={false}
           busyAction={null}
           formatDate={() => '23.03.2026'}
+          loadReview={emptyReviewLoader}
           onReview={onReview}
         />,
       );
@@ -435,7 +476,7 @@ describe('ChangeProposalQueue', () => {
       );
       await user.click(within(panel).getByRole('button', { name: 'Ablehnen' }));
 
-      expect(onReview).toHaveBeenCalledWith(expect.anything(), 'reject', 'Dublette');
+      expect(onReview).toHaveBeenCalledWith(expect.anything(), 'reject', 'Dublette', expect.anything());
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
 
@@ -449,6 +490,7 @@ describe('ChangeProposalQueue', () => {
           loading={false}
           busyAction={null}
           formatDate={() => '23.03.2026'}
+          loadReview={emptyReviewLoader}
           onReview={onReview}
         />,
       );
@@ -506,6 +548,7 @@ describe('ChangeProposalQueue', () => {
           loading={false}
           busyAction="approve-1"
           formatDate={() => '23.03.2026'}
+          loadReview={emptyReviewLoader}
           onReview={vi.fn()}
         />,
       );
@@ -527,6 +570,7 @@ describe('ChangeProposalQueue', () => {
           loading={false}
           busyAction="approve-1"
           formatDate={() => '23.03.2026'}
+          loadReview={emptyReviewLoader}
           onReview={vi.fn()}
         />,
       );
@@ -536,5 +580,203 @@ describe('ChangeProposalQueue', () => {
       // for.
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
+  });
+});
+
+const group = (
+  overrides: Partial<PublicCropProposalGroupReview> & Pick<PublicCropProposalGroupReview, 'key'>,
+): PublicCropProposalGroupReview => ({
+  fields: [overrides.key],
+  status: 'apply',
+  base: null,
+  current: {},
+  proposed: {},
+  changes: {},
+  decidable: true,
+  rejectable: true,
+  ...overrides,
+});
+
+const state = (value: unknown, inheritedFrom: number | null = null, effective: unknown = value) => ({
+  value, effective, inherited_from: inheritedFrom,
+});
+
+/** A tomato edit: two spacings and a new botanical name (#2415). */
+const tomatoReview = (item: PublicCropChangeProposal): PublicCropProposalReview => groupReview(item, {
+  status: 'conflict',
+  groups: [
+    group({
+      key: 'botanical_name',
+      current: { botanical_name: state('') },
+      proposed: { botanical_name: 'Solanum lycopersicum' },
+      changes: { botanical_name: 'added' },
+    }),
+    group({
+      key: 'distance_within_row_m',
+      current: { distance_within_row_m: state(0.5) },
+      proposed: { distance_within_row_m: 0.4 },
+      changes: { distance_within_row_m: 'changed' },
+    }),
+    group({
+      key: 'row_spacing_m',
+      status: 'conflict',
+      base: { row_spacing_m: state(0.8) },
+      current: { row_spacing_m: state(0.9) },
+      proposed: { row_spacing_m: 0.7 },
+      changes: { row_spacing_m: 'changed' },
+    }),
+    group({
+      key: 'notes',
+      status: 'already_applied',
+      decidable: false,
+      current: { notes: state('Ausgeizen') },
+      proposed: { notes: 'Ausgeizen' },
+      changes: { notes: 'unchanged' },
+    }),
+  ],
+});
+
+const groupSection = (name: RegExp | string) => within(dialog()).getByRole('region', { name });
+
+describe('ChangeProposalQueue field-group review', () => {
+  it('shows current, submitted and proposed values per group and hides no-op groups', async () => {
+    const user = userEvent.setup();
+    renderQueue({ loadReview: (item) => Promise.resolve(tomatoReview(item)) });
+
+    await openReview(user);
+
+    const spacing = groupSection('Reihenabstand (cm)');
+    expect(spacing).toHaveTextContent('Aktuell90 cm');
+    expect(spacing).toHaveTextContent('Bei Einreichung80 cm');
+    expect(spacing).toHaveTextContent('Vorschlag70 cm');
+    expect(spacing).toHaveTextContent('Seit dem Vorschlag geändert – kann nur abgelehnt werden.');
+    expect(within(spacing).getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+    expect(within(spacing).getByRole('button', { name: 'Nicht übernehmen' })).toHaveAttribute('aria-pressed', 'true');
+    expect(groupSection('Lateinischer Name')).toHaveTextContent('Neu');
+    expect(within(dialog()).getByTestId('proposal-group-summary'))
+      .toHaveTextContent('Übernehmen: 2Nicht übernehmen: 1Konflikte: 1');
+    expect(within(dialog()).queryByRole('region', { name: 'Notizen' })).not.toBeInTheDocument();
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent('Einige Werte wurden seit dem Vorschlag geändert.');
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Unveränderte Gruppen anzeigen (1)' }));
+
+    expect(within(dialog()).getByTestId('proposal-no-op-groups')).toHaveTextContent('Notizen: bereits übernommen');
+  });
+
+  it('accepts only the botanical name by keyboard and sends each decision with its reason', async () => {
+    const user = userEvent.setup();
+    const { onReview } = renderQueue({ loadReview: (item) => Promise.resolve(tomatoReview(item)) });
+    await openReview(user);
+
+    within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }).focus();
+    await user.keyboard(' ');
+    await user.type(
+      within(groupSection('Abstand in der Reihe (cm)')).getByRole('textbox', { name: 'Begründung (optional)' }),
+      'Bewährter Abstand',
+    );
+    await user.click(within(dialog()).getByRole('button', { name: 'Teilweise annehmen' }));
+
+    expect(onReview).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'approve', '', {
+      review: expect.objectContaining({ proposal: 1 }),
+      groupDecisions: [
+        { group: 'botanical_name', decision: 'accept', note: '' },
+        { group: 'distance_within_row_m', decision: 'reject', note: 'Bewährter Abstand' },
+        { group: 'row_spacing_m', decision: 'reject', note: '' },
+      ],
+    });
+  });
+
+  it('asks for a whole rejection when no group is accepted', async () => {
+    const user = userEvent.setup();
+    renderQueue({ loadReview: (item) => Promise.resolve(tomatoReview(item)) });
+    await openReview(user);
+
+    await user.click(within(groupSection('Lateinischer Name')).getByRole('button', { name: 'Nicht übernehmen' }));
+    await user.click(within(groupSection('Abstand in der Reihe (cm)')).getByRole('button', { name: 'Nicht übernehmen' }));
+
+    const approve = within(dialog()).getByRole('button', { name: 'Teilweise annehmen' });
+    expect(approve).toBeDisabled();
+    await user.hover(approve.parentElement as HTMLElement);
+    expect(await screen.findByRole('tooltip'))
+      .toHaveTextContent('Keine Gruppe angenommen – lehne den ganzen Beitrag ab.');
+  });
+
+  it('shows a new variety with its inherited values and keeps its identity', async () => {
+    const user = userEvent.setup();
+    const item = proposal({ kind: 'new_publish', proposed_data: { _source_crop_id: 7 } as unknown as Partial<PublicCrop> });
+    const { onReview } = renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(groupReview(item, {
+        kind: 'new_publish',
+        base_status: 'not_applicable',
+        inherits_from: { id: 9, label: 'Tomate' },
+        inherited: { water_requirement: state(null, 9, 'high') },
+        groups: [
+          group({
+            key: 'variety', status: 'new', rejectable: false,
+            current: { variety: state('') }, proposed: { variety: 'Matina' }, changes: { variety: 'added' },
+          }),
+          group({
+            key: 'row_spacing_m', status: 'new',
+            current: { row_spacing_m: state(null, 9, 0.6) },
+            proposed: { row_spacing_m: 0.5 },
+            changes: { row_spacing_m: 'overrides_inherited' },
+          }),
+        ],
+      })),
+    });
+    await openReview(user);
+
+    expect(within(dialog()).getByText('Nicht gesetzte Werte erbt der Eintrag von „Tomate“.')).toBeVisible();
+    const variety = groupSection('Sorte');
+    expect(within(variety).getByRole('button', { name: 'Nicht übernehmen' })).toBeDisabled();
+    expect(variety).toHaveTextContent('Identität des neuen Eintrags – wird immer übernommen.');
+    const spacing = groupSection('Reihenabstand (cm)');
+    expect(spacing).toHaveTextContent('Überschreibt geerbten Wert');
+    expect(spacing).toHaveTextContent('Ohne diesen Wert60 cm (geerbt)');
+    expect(spacing).not.toHaveTextContent('Aktuell');
+
+    await user.click(within(dialog()).getByRole('button', { name: 'Geerbte Werte anzeigen (1)' }));
+    expect(within(dialog()).getByTestId('proposal-inherited-values')).toHaveTextContent('Wasserbedarf');
+
+    await user.click(within(spacing).getByRole('button', { name: 'Nicht übernehmen' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Teilweise annehmen' }));
+    expect(onReview).toHaveBeenCalledWith(item, 'approve', '', expect.objectContaining({
+      groupDecisions: [
+        { group: 'variety', decision: 'accept', note: '' },
+        { group: 'row_spacing_m', decision: 'reject', note: '' },
+      ],
+    }));
+  });
+
+  it('only lets a taken identity be rejected', async () => {
+    const user = userEvent.setup();
+    const item = proposal({ kind: 'new_publish' });
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(groupReview(item, {
+        kind: 'new_publish', status: 'identity_conflict',
+        identity_conflict: { id: 3, label: 'Tomate (Matina)' },
+      })),
+    });
+    await openReview(user);
+
+    expect(within(dialog()).getByText(/„Tomate \(Matina\)“ ist bereits in der Bibliothek/)).toBeVisible();
+    expect(within(dialog()).getByRole('button', { name: 'Annehmen' })).toBeDisabled();
+    expect(within(dialog()).getByRole('button', { name: 'Ablehnen' })).toBeEnabled();
+  });
+
+  it('falls back to the proposed values and allows only a rejection when the review cannot load', async () => {
+    const user = userEvent.setup();
+    renderQueue({
+      proposals: [proposal({ proposed_data: { notes: 'Vlies auflegen' } as Partial<PublicCrop> })],
+      loadReview: () => Promise.reject(new Error('offline')),
+    });
+    await openReview(user);
+
+    expect(within(dialog()).getByText(/Die Prüfung konnte nicht geladen werden/)).toBeVisible();
+    expect(within(dialog()).getByText('Vlies auflegen')).toBeVisible();
+    expect(within(dialog()).getByRole('button', { name: 'Annehmen' })).toBeDisabled();
+    expect(within(dialog()).getByRole('button', { name: 'Ablehnen' })).toBeEnabled();
   });
 });

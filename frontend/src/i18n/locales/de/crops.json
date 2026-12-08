@@ -1429,7 +1429,7 @@
         },
         "dialogTitle": "Beitrag prüfen",
         "restoreStale": "Der Bibliothekseintrag wurde geändert. Lehne diese Wiederherstellung ab und lass sie erneut anfragen.",
-        "baseConflict": "Der Bibliothekseintrag wurde seit dem Vorschlag geändert, und die Freigabe würde neuere Werte überschreiben. Lehne den Beitrag ab und lass ihn neu einreichen.",
+        "baseConflict": "Der Bibliothekseintrag wurde während der Prüfung geändert. Prüfe den Beitrag erneut: Geänderte Gruppen können nur abgelehnt werden.",
         "reviewStale": "Der Beitrag oder der Bibliothekseintrag hat sich während der Prüfung geändert. Prüfe ihn erneut.",
         "unknownBase": "Dieser Vorschlag ist älter als die Konfliktprüfung. Vergleiche ihn mit dem aktuellen Eintrag: Die Freigabe übernimmt die vorgeschlagenen Werte.",
         "dialogIntroRestore": "Version {{version}} von „{{name}}“ soll wiederhergestellt werden.",
@@ -1446,7 +1446,58 @@
         "reviewNote": "Rückmeldung an die einreichende Person (optional)",
         "reviewNoteHint": "Wird mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund.",
         "approveSuccess": "Der Beitrag wurde angenommen und ist jetzt in der Bibliothek.",
-        "rejectSuccess": "Der Beitrag wurde abgelehnt."
+        "rejectSuccess": "Der Beitrag wurde abgelehnt.",
+        "groups": {
+          "inheritedValue": "{{value}} (geerbt)",
+          "current": "Aktuell",
+          "base": "Bei Einreichung",
+          "proposed": "Vorschlag",
+          "withoutValue": "Ohne diesen Wert",
+          "changes": {
+            "added": "Neu",
+            "changed": "Geändert",
+            "removed": "Entfernt",
+            "inherits": "Wieder geerbt",
+            "overrides_inherited": "Überschreibt geerbten Wert",
+            "same_as_inherited": "Wie geerbt"
+          },
+          "status": {
+            "conflict": "Konflikt",
+            "unknown_base": "Ohne Ausgangsstand",
+            "unchanged": "unverändert",
+            "already_applied": "bereits übernommen"
+          },
+          "conflictHint": "Seit dem Vorschlag geändert – kann nur abgelehnt werden.",
+          "identityHint": "Identität des neuen Eintrags – wird immer übernommen.",
+          "wholeHint": "Wird nur mit dem ganzen Beitrag entschieden.",
+          "accept": "Übernehmen",
+          "reject": "Nicht übernehmen",
+          "decisionLabel": "Entscheidung für {{group}}",
+          "note": "Begründung (optional)",
+          "noOpGroup": "{{group}}: {{status}}",
+          "inheritsFrom": "Nicht gesetzte Werte erbt der Eintrag von „{{name}}“.",
+          "summary": {
+            "accepted": "Übernehmen: {{number}}",
+            "rejected": "Nicht übernehmen: {{number}}",
+            "conflicts": "Konflikte: {{number}}"
+          },
+          "showNoOps": "Unveränderte Gruppen anzeigen ({{number}})",
+          "hideNoOps": "Unveränderte Gruppen ausblenden",
+          "showInherited": "Geerbte Werte anzeigen ({{number}})",
+          "hideInherited": "Geerbte Werte ausblenden",
+          "conflictIntro": "Einige Werte wurden seit dem Vorschlag geändert. Diese Gruppen sind zum Ablehnen vorgemerkt.",
+          "invalid": "Der Vorschlag ergibt mit dem aktuellen Eintrag ungültige Werte und kann nur abgelehnt werden.",
+          "dependencyPending": "Prüfe zuerst die Veröffentlichung des allgemeinen Eintrags.",
+          "notPending": "Dieser Beitrag wurde bereits entschieden.",
+          "identityConflict": "„{{name}}“ ist bereits in der Bibliothek. Der neue Eintrag kann nur abgelehnt werden.",
+          "loadError": "Die Prüfung konnte nicht geladen werden. Du kannst den Beitrag ablehnen oder den Dialog erneut öffnen.",
+          "loading": "Prüfung wird geladen…",
+          "noGroupAccepted": "Keine Gruppe angenommen – lehne den ganzen Beitrag ab.",
+          "rejectOnly": "Dieser Beitrag kann nur abgelehnt werden.",
+          "approvePartial": "Teilweise annehmen",
+          "partialSuccess": "Der Beitrag wurde teilweise angenommen.",
+          "resultInvalid": "Die angenommenen Werte ergeben allein keinen gültigen Eintrag. Nimm die zugehörigen Gruppen mit an oder lehne sie gemeinsam ab."
+        }
       },
       "speciesAliases": {
         "title": "Kulturart-Synonyme",

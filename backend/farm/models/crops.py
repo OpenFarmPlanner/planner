@@ -2110,10 +2110,13 @@ class PublicCropChangeProposal(models.Model):
 
     STATUS_PENDING = 'pending'
     STATUS_APPROVED = 'approved'
+    # Some field groups accepted, the others rejected (#2415).
+    STATUS_PARTIALLY_APPROVED = 'partially_approved'
     STATUS_REJECTED = 'rejected'
     STATUS_CHOICES = [
         (STATUS_PENDING, 'Pending'),
         (STATUS_APPROVED, 'Approved'),
+        (STATUS_PARTIALLY_APPROVED, 'Partially approved'),
         (STATUS_REJECTED, 'Rejected'),
     ]
 
@@ -2167,6 +2170,14 @@ class PublicCropChangeProposal(models.Model):
     )
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_note = models.TextField(blank=True)
+    group_decisions = models.JSONField(
+        default=list,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text='The moderator\'s decision on each field group of a field-group review: '
+        'group key, proposed fields, accept or reject and an optional note. Empty when the '
+        'proposal was decided as a whole. See farm/services/public_crop_proposals.py.',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

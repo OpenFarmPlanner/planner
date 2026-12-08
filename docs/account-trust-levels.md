@@ -279,8 +279,50 @@ uses it, and a bulk approval (#2394) must too.
 `GET .../change-proposals/<id>/review/` (moderators only) returns the review
 as data: the status (`approvable`, `conflict`, `unknown_base`, `invalid`,
 `identity_conflict`, `dependency_pending`, `not_pending`), `bulk_eligible`,
-and base, current and proposed values per group, for the group-level review
-UI (#2415).
+and base, current and proposed values per group. The review dialog shows it
+(see "Field-group review").
+
+### Field-group review (#2415)
+
+A moderator decides each open field group on its own, so a useful addition is
+not lost because another value in the same proposal is wrong. The review data
+says, per group, whether it is `decidable` (no-op groups are not), whether it
+is `rejectable`, and per proposed field how the value changes what the entry
+shows (`changes`): `added`, `changed`, `removed`, `inherits` (a variety clears
+its own value and falls back to its species entry), `overrides_inherited` or
+`same_as_inherited`. It also names the species entry a variety inherits from
+(`inherits_from`) and, for a new entry, the published entry that already has
+its identity (`identity_conflict`, from the existing identity check).
+
+- **New entries.** A new publication's review lists every value of the draft
+  as a group with status `new`, compared with what the entry would show
+  without it, and the values it would inherit (`inherited`).
+- **Decisions.** The approval may carry `group_decisions`: one
+  `{group, decision: accept|reject, note}` per open group, exactly once
+  (`409 group_decisions_mismatch` otherwise, also when the review changed in
+  the meantime; `400 invalid_group_decisions` for a malformed list). A note
+  follows the rules of the review note. Without `group_decisions` the
+  proposal is approved as a whole, as before.
+- **Rules.** A `conflict` group can only be rejected (`409
+  proposal_base_conflict` when accepted); an `unknown_base` group needs
+  `review_against_current`; an edit needs at least one accepted group
+  (`400 no_group_accepted`; reject the whole proposal instead). A new entry's
+  identity (`variety`) and a version restore are never decided in parts
+  (`400 group_not_rejectable`).
+- **Validation.** The accepted groups of an edit are validated together as a
+  change of the current entry. A new entry's rejected values are cleared
+  (the variety then inherits them, or leaves them empty), and the rest is
+  validated before the draft is published. An invalid result is
+  `400 group_result_invalid` with the serializer `errors`, and nothing is
+  written.
+- **Outcome.** Only the accepted groups are written, as one new version and
+  revision by the moderator. The proposal becomes `partially_approved` when
+  any group was rejected, otherwise `approved`, and stores every decision in
+  `group_decisions`. The contributor's notification lists the applied and the
+  not-applied groups with their notes (see "Feedback to the contributor").
+- **Undoing a rejection (#2380)** must only reopen rejected groups or a
+  rejected whole proposal; accepted groups are already part of the entry's
+  history and stay applied.
 
 Both actions widen `get_queryset()` to all statuses, because a pending
 `KIND_NEW_PUBLISH` proposal points at a draft the class-level published-only
@@ -313,9 +355,10 @@ listed only for their recipient, and the per-entry
 moderator but only a signed-in user's own proposals to anyone else. No public
 library history or discussion endpoint exposes proposals.
 
-Field-group decisions (#2415), undoing a rejection (#2380) and bulk decisions
-(#2394) must reuse this service and its notification instead of adding
-another path. Undoing a rejection has to send its own decision notification,
+Field-group decisions (#2415) use it: their notification adds the applied
+and not-applied groups with their notes. Undoing a rejection (#2380) and bulk
+decisions (#2394) must reuse this service and its notification instead of
+adding another path. Undoing a rejection has to send its own decision notification,
 so the earlier rejection feedback is not left as the last word.
 
 ### Where a moderator actually reviews them
@@ -324,9 +367,16 @@ so the earlier rejection feedback is not left as the last word.
 (`crop-library/components/ChangeProposalQueue.tsx`), above the crop-species
 and moderator-request queues, because that is where the submission
 notification links. Each row names the entry, its kind and provenance, and
-opens a review dialog; approve/reject post to the per-entry actions above,
-with optional feedback that reaches the proposer through the reviewed
-notification (see "Feedback to the contributor"). The library page's moderation badge counts this queue too.
+opens a review dialog. The dialog loads the field-group review and shows each
+open group with its current, submitted and proposed values, a conflict
+marker, an *Übernehmen / Nicht übernehmen* choice and an optional reason;
+no-op groups and a new entry's inherited values are folded away. A conflict
+starts as *Nicht übernehmen*. When any group is not taken over, *Annehmen*
+becomes *Teilweise annehmen* and sends `group_decisions`; the approval
+confirms the version and revision of the review the dialog showed.
+Approve/reject post to the per-entry actions above, with optional feedback
+that reaches the proposer through the reviewed notification (see "Feedback
+to the contributor"). The library page's moderation badge counts this queue too.
 
 The list behind it is `GET /public-crops/pending-change-proposals/`, a
 moderator-only action added for this screen: the per-entry

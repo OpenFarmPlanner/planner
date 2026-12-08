@@ -1,0 +1,105 @@
+/**
+ * Field-group decisions of a crop-library proposal review (#2415).
+ *
+ * The backend decides which groups are open and whether each may be
+ * rejected; this module only keeps the moderator's choices and turns them
+ * into the approval request.
+ */
+import type { TFunction } from 'i18next';
+import type {
+  PublicCropProposalGroupDecision,
+  PublicCropProposalGroupDecisionValue,
+  PublicCropProposalGroupReview,
+  PublicCropProposalReview,
+} from '../api/types';
+import { getCropFieldLabel } from '../pages/cropsHistoryUtils';
+
+export interface GroupDecisionDraft {
+  decision: PublicCropProposalGroupDecisionValue;
+  note: string;
+}
+
+export type GroupDecisionDrafts = Record<string, GroupDecisionDraft>;
+
+/** Review statuses whose proposal can only be rejected as a whole. */
+const NOT_APPROVABLE_STATUSES = new Set(['invalid', 'identity_conflict', 'dependency_pending', 'not_pending']);
+
+export function openGroups(review: PublicCropProposalReview): PublicCropProposalGroupReview[] {
+  return review.groups.filter((group) => group.decidable);
+}
+
+/** Every open group starts accepted, except a conflict, which can only be rejected. */
+export function initialGroupDecisions(review: PublicCropProposalReview): GroupDecisionDrafts {
+  return Object.fromEntries(openGroups(review).map((group) => [
+    group.key,
+    { decision: group.status === 'conflict' ? 'reject' : 'accept', note: '' },
+  ]));
+}
+
+export function canAcceptGroup(group: PublicCropProposalGroupReview): boolean {
+  return group.status !== 'conflict';
+}
+
+export function canRejectGroup(group: PublicCropProposalGroupReview): boolean {
+  return group.rejectable;
+}
+
+export interface GroupDecisionCounts {
+  accepted: number;
+  rejected: number;
+  conflicts: number;
+  noOps: number;
+}
+
+export function countGroupDecisions(
+  review: PublicCropProposalReview,
+  decisions: GroupDecisionDrafts,
+): GroupDecisionCounts {
+  const open = openGroups(review);
+  return {
+    accepted: open.filter((group) => decisions[group.key]?.decision === 'accept').length,
+    rejected: open.filter((group) => decisions[group.key]?.decision === 'reject').length,
+    conflicts: open.filter((group) => group.status === 'conflict').length,
+    noOps: review.groups.length - open.length,
+  };
+}
+
+/**
+ * The group decisions to send, or `undefined` when every open group is
+ * accepted: the proposal is then approved as a whole, as before.
+ */
+export function groupDecisionsPayload(
+  review: PublicCropProposalReview,
+  decisions: GroupDecisionDrafts,
+): PublicCropProposalGroupDecision[] | undefined {
+  const open = openGroups(review);
+  if (!open.some((group) => decisions[group.key]?.decision === 'reject')) return undefined;
+  return open.map((group) => ({
+    group: group.key,
+    decision: decisions[group.key]?.decision ?? 'accept',
+    note: (decisions[group.key]?.note ?? '').trim(),
+  }));
+}
+
+/** Why the review cannot be approved with these decisions, or `null` when it can. */
+export function approvalBlocker(
+  review: PublicCropProposalReview,
+  decisions: GroupDecisionDrafts,
+): 'notApprovable' | 'noGroupAccepted' | null {
+  if (NOT_APPROVABLE_STATUSES.has(review.status)) return 'notApprovable';
+  const counts = countGroupDecisions(review, decisions);
+  if (review.kind === 'edit' && counts.accepted === 0 && counts.rejected > 0) return 'noGroupAccepted';
+  return null;
+}
+
+/** A group's name: the labels of the fields it was proposed for, or of all its fields. */
+export function groupLabel(
+  fields: readonly string[],
+  t: TFunction<'crops'>,
+): string {
+  return fields.map((field) => getCropFieldLabel(field, t)).join(' / ');
+}
+
+export function proposedGroupFields(group: PublicCropProposalGroupReview): string[] {
+  return group.fields.filter((field) => field in group.proposed);
+}

@@ -38,6 +38,7 @@ import type {
   PublicCrop,
   PublicCropChangeProposal,
   PublicCropChangeProposalReviewedState,
+  PublicCropProposalReview,
   PublicLibraryModeratorRequest,
 } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
@@ -49,7 +50,7 @@ import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { AppTooltip } from '../../components/AppTooltip';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
-import ChangeProposalQueue from '../components/ChangeProposalQueue';
+import ChangeProposalQueue, { type ChangeProposalReviewDetails } from '../components/ChangeProposalQueue';
 import { PlantHealthCataloguePanel } from '../plant-health/PlantHealthCataloguePanel';
 import { SpeciesApprovalFields } from '../components/SpeciesApprovalFields';
 import { SpeciesTranslationCell } from '../components/SpeciesTranslationPreview';
@@ -74,18 +75,28 @@ const ALIAS_SPECIES_PAGE_SIZE = 20;
 const PROPOSAL_REVIEW_ERROR_MESSAGES: Record<string, string> = {
   proposal_base_conflict: 'library.moderation.contributions.baseConflict',
   proposal_review_stale: 'library.moderation.contributions.reviewStale',
+  group_decisions_mismatch: 'library.moderation.contributions.reviewStale',
+  group_result_invalid: 'library.moderation.contributions.groups.resultInvalid',
 };
+
+/** Codes after which the queue reloads, so the next review shows the current state. */
+const PROPOSAL_REVIEW_RELOAD_CODES = new Set([
+  'proposal_base_conflict', 'proposal_review_stale', 'group_decisions_mismatch',
+]);
 
 /**
  * The entry version and proposal revision the moderator saw, which the
- * approval must still match. Opening the review dialog of a proposal without
- * a recorded base shows that it is reviewed against the current entry.
+ * approval must still match: those of the field-group review shown in the
+ * dialog, otherwise those of the queue row. Opening the review dialog of a
+ * proposal without a recorded base shows that it is reviewed against the
+ * current entry.
  */
 const reviewedProposalState = (
   proposal: PublicCropChangeProposal,
+  review: PublicCropProposalReview | null,
 ): PublicCropChangeProposalReviewedState => ({
-  expected_version: proposal.public_crop_version ?? 0,
-  expected_proposal_updated_at: proposal.updated_at ?? '',
+  expected_version: review?.current_version ?? proposal.public_crop_version ?? 0,
+  expected_proposal_updated_at: review?.proposal_updated_at ?? proposal.updated_at ?? '',
   ...(proposal.base_status === 'unknown' ? { review_against_current: true } : {}),
 });
 
@@ -379,22 +390,36 @@ export default function PublicLibraryModerationPage() {
     }
   };
 
+  const loadProposalReview = useCallback(
+    async (proposal: PublicCropChangeProposal): Promise<PublicCropProposalReview> => (
+      (await publicCropAPI.changeProposalReview(proposal.public_crop, proposal.id)).data
+    ),
+    [],
+  );
+
   const reviewChangeProposal = async (
     proposal: PublicCropChangeProposal,
     action: 'approve' | 'reject',
     reviewNote: string,
+    details: ChangeProposalReviewDetails,
   ): Promise<void> => {
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
       if (action === 'approve') {
         await publicCropAPI.approveChangeProposal(
-          proposal.public_crop, proposal.id, reviewNote, reviewedProposalState(proposal),
+          proposal.public_crop,
+          proposal.id,
+          reviewNote,
+          reviewedProposalState(proposal, details.review),
+          details.groupDecisions,
         );
       } else {
         await publicCropAPI.rejectChangeProposal(proposal.public_crop, proposal.id, reviewNote);
       }
       showGlobalSnackbar({
-        message: t(`library.moderation.contributions.${action}Success`),
+        message: t(action === 'approve' && details.groupDecisions
+          ? 'library.moderation.contributions.groups.partialSuccess'
+          : `library.moderation.contributions.${action}Success`),
         severity: 'success',
       });
       await loadQueues();
@@ -406,7 +431,7 @@ export default function PublicLibraryModerationPage() {
         : PROPOSAL_REVIEW_ERROR_MESSAGES[code ?? ''] ?? 'library.moderation.actionError';
       showGlobalSnackbar({ message: t(message), severity: 'error' });
       // The queue shows the state the next review has to confirm.
-      if (code === 'proposal_review_stale') await loadQueues();
+      if (PROPOSAL_REVIEW_RELOAD_CODES.has(code ?? '')) await loadQueues();
     } finally {
       setBusyAction(null);
     }
@@ -525,6 +550,7 @@ export default function PublicLibraryModerationPage() {
               loading={false}
               busyAction={busyAction}
               formatDate={formatDate}
+              loadReview={loadProposalReview}
               onReview={reviewChangeProposal}
             />
 

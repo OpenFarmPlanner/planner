@@ -32,6 +32,7 @@
     "crop_species_reassigned": "Die Kulturart von „{{crop_name}}“ wurde von „{{old_name}}“ auf „{{new_name}}“ korrigiert. Dadurch geerbte Werte: {{changes}}.",
     "public_crop_change_proposal_submitted": "Ein Beitrag zu „{{name}}“ wartet auf Prüfung.",
     "public_crop_change_proposal_reviewed_approved": "Dein Beitrag zu „{{name}}“ wurde angenommen.",
+    "public_crop_change_proposal_reviewed_partially_approved": "Dein Beitrag zu „{{name}}“ wurde teilweise angenommen.",
     "public_crop_change_proposal_reviewed_rejected": "Dein Beitrag zu „{{name}}“ wurde abgelehnt.",
     "public_crop_change_proposal_reviewed": "Dein Beitrag zu „{{name}}“ wurde geprüft.",
     "public_crop_trade_name_reported": "Der Handelsname „{{name}}“ der Sorte „{{variety}}“ wurde gemeldet."
@@ -40,6 +41,10 @@
     "label": "Rückmeldung der Moderation",
     "proposal": "Beitrag #{{proposal}}",
     "proposal_edit": "Änderungsvorschlag #{{proposal}}",
-    "proposal_new_publish": "Neuer Eintrag #{{proposal}}"
+    "proposal_new_publish": "Neuer Eintrag #{{proposal}}",
+    "accepted": "Übernommen: {{fields}}",
+    "acceptedWithNote": "Übernommen: {{fields}} – {{note}}",
+    "rejected": "Nicht übernommen: {{fields}}",
+    "rejectedWithNote": "Nicht übernommen: {{fields}} – {{note}}"
   }
 }

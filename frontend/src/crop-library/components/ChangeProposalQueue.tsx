@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -23,12 +23,23 @@ import {
 import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
-import type { PublicCropChangeProposal } from '../../api/types';
+import type {
+  PublicCropChangeProposal,
+  PublicCropProposalGroupDecision,
+  PublicCropProposalReview,
+} from '../../api/types';
 import { AppTooltip } from '../../components/AppTooltip';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
 import type { TFunction } from 'i18next';
 import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHistoryUtils';
+import {
+  approvalBlocker,
+  groupDecisionsPayload,
+  initialGroupDecisions,
+  type GroupDecisionDrafts,
+} from '../changeProposalReview';
+import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 
 /**
  * Approval metadata for new publications and version restores. These keys
@@ -39,17 +50,35 @@ const INTERNAL_PROPOSED_DATA_PREFIX = '_';
 /** The backend's bound for the moderator's note to the contributor (#2422). */
 const REVIEW_NOTE_MAX_LENGTH = 2000;
 
+/** What the moderator decided on beyond approve or reject (#2415). */
+export interface ChangeProposalReviewDetails {
+  /** The field-group review the moderator saw, or `null` when it could not be loaded. */
+  review: PublicCropProposalReview | null;
+  /** Set when some groups were rejected; otherwise the whole proposal is decided. */
+  groupDecisions?: PublicCropProposalGroupDecision[];
+}
+
 export interface ChangeProposalQueueProps {
   proposals: PublicCropChangeProposal[];
   loading: boolean;
   busyAction: string | null;
   formatDate: (value?: string | null) => string;
+  loadReview: (proposal: PublicCropChangeProposal) => Promise<PublicCropProposalReview>;
   onReview: (
     proposal: PublicCropChangeProposal,
     action: 'approve' | 'reject',
     reviewNote: string,
+    details: ChangeProposalReviewDetails,
   ) => Promise<void>;
 }
+
+/** Why a review cannot be approved, as the dialog states it. */
+const REVIEW_STATUS_MESSAGES: Partial<Record<PublicCropProposalReview['status'], string>> = {
+  conflict: 'library.moderation.contributions.groups.conflictIntro',
+  invalid: 'library.moderation.contributions.groups.invalid',
+  dependency_pending: 'library.moderation.contributions.groups.dependencyPending',
+  not_pending: 'library.moderation.contributions.groups.notPending',
+};
 
 function OriginChips({ proposal, t }: { proposal: PublicCropChangeProposal; t: TFunction<'crops'> }) {
   if (!proposal.origin_api && !proposal.origin_declared_agent) return null;
@@ -72,12 +101,31 @@ export default function ChangeProposalQueue({
   loading,
   busyAction,
   formatDate,
+  loadReview,
   onReview,
 }: ChangeProposalQueueProps) {
   const { t } = useTranslation('crops');
   const titleId = useId();
   const [reviewing, setReviewing] = useState<PublicCropChangeProposal | null>(null);
   const [reviewNote, setReviewNote] = useState('');
+  const [groupReview, setGroupReview] = useState<PublicCropProposalReview | null>(null);
+  const [groupReviewError, setGroupReviewError] = useState(false);
+  const [decisions, setDecisions] = useState<GroupDecisionDrafts>({});
+
+  useEffect(() => {
+    if (!reviewing) return undefined;
+    let cancelled = false;
+    loadReview(reviewing)
+      .then((review) => {
+        if (cancelled) return;
+        setGroupReview(review);
+        setDecisions(initialGroupDecisions(review));
+      })
+      .catch(() => {
+        if (!cancelled) setGroupReviewError(true);
+      });
+    return () => { cancelled = true; };
+  }, [reviewing, loadReview]);
 
   const proposedFields = useMemo(() => {
     if (!reviewing) return [];
@@ -88,6 +136,9 @@ export default function ChangeProposalQueue({
   const openReview = (proposal: PublicCropChangeProposal): void => {
     setReviewing(proposal);
     setReviewNote('');
+    setGroupReview(null);
+    setGroupReviewError(false);
+    setDecisions({});
   };
 
   const closeReview = (): void => {
@@ -97,7 +148,12 @@ export default function ChangeProposalQueue({
 
   const review = async (action: 'approve' | 'reject'): Promise<void> => {
     if (!reviewing) return;
-    await onReview(reviewing, action, reviewNote.trim());
+    await onReview(reviewing, action, reviewNote.trim(), {
+      review: groupReview,
+      groupDecisions: action === 'approve' && groupReview
+        ? groupDecisionsPayload(groupReview, decisions)
+        : undefined,
+    });
     setReviewing(null);
   };
 
@@ -107,6 +163,19 @@ export default function ChangeProposalQueue({
 
   const isNewPublish = reviewing?.kind === 'new_publish';
   const restoreVersion = reviewing?.restore_version;
+  const reviewLoading = reviewing !== null && groupReview === null && !groupReviewError;
+  const blocker = groupReview ? approvalBlocker(groupReview, decisions) : 'notApprovable';
+  const partial = groupReview ? groupDecisionsPayload(groupReview, decisions) !== undefined : false;
+  const approveDisabledReason = busyAction !== null
+    ? t('common:disabledReasons.busy')
+    : reviewLoading
+      ? t('library.moderation.contributions.groups.loading')
+      : blocker === 'noGroupAccepted'
+        ? t('library.moderation.contributions.groups.noGroupAccepted')
+        : blocker === 'notApprovable'
+          ? t('library.moderation.contributions.groups.rejectOnly')
+          : '';
+  const reviewStatusMessage = groupReview ? REVIEW_STATUS_MESSAGES[groupReview.status] : undefined;
 
   return (
     <Paper component="section" aria-labelledby={titleId} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
@@ -229,7 +298,36 @@ export default function ChangeProposalQueue({
                   {t('library.moderation.contributions.unknownBase')}
                 </Alert>
               ) : null}
-              {proposedFields.length === 0 ? (
+              {groupReview?.identity_conflict ? (
+                <Alert severity="error">
+                  {t('library.moderation.contributions.groups.identityConflict', {
+                    name: groupReview.identity_conflict.label,
+                  })}
+                </Alert>
+              ) : null}
+              {reviewStatusMessage ? (
+                <Alert severity={groupReview?.status === 'conflict' ? 'warning' : 'error'}>
+                  {t(reviewStatusMessage)}
+                </Alert>
+              ) : null}
+              {groupReviewError ? (
+                <Alert severity="error">{t('library.moderation.contributions.groups.loadError')}</Alert>
+              ) : null}
+              {reviewLoading ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+                  <CircularProgress size={24} aria-label={t('library.moderation.contributions.groups.loading')} />
+                </Box>
+              ) : null}
+              {groupReview && groupReview.groups.length > 0 ? (
+                <ChangeProposalGroupReview
+                  review={groupReview}
+                  decisions={decisions}
+                  disabled={busyAction !== null}
+                  onDecisionChange={(group, decision) => setDecisions((current) => ({
+                    ...current, [group]: decision,
+                  }))}
+                />
+              ) : reviewLoading ? null : proposedFields.length === 0 ? (
                 isNewPublish ? null : (
                   <Typography color="text.secondary">
                     {t('library.moderation.contributions.noFieldChanges')}
@@ -284,16 +382,20 @@ export default function ChangeProposalQueue({
           >
             {t('library.moderation.reject')}
           </Button>
-          <Button
-            variant="contained"
-            startIcon={<CheckOutlinedIcon />}
-            disabled={busyAction !== null}
-            onClick={() => void review('approve')}
-          >
-            {busyAction !== null
-              ? t('library.moderation.saving')
-              : t('library.moderation.approve')}
-          </Button>
+          <DisabledActionTooltip title={approveDisabledReason}>
+            <Button
+              variant="contained"
+              startIcon={<CheckOutlinedIcon />}
+              disabled={approveDisabledReason !== ''}
+              onClick={() => void review('approve')}
+            >
+              {busyAction !== null
+                ? t('library.moderation.saving')
+                : partial
+                  ? t('library.moderation.contributions.groups.approvePartial')
+                  : t('library.moderation.approve')}
+            </Button>
+          </DisabledActionTooltip>
         </DialogActions>
       </Dialog>
     </Paper>

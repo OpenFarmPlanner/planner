@@ -23,9 +23,38 @@ const apiMocks = vi.hoisted(() => ({
   publicCropList: vi.fn(),
   publicCropRestore: vi.fn(),
   pendingChangeProposals: vi.fn(),
+  changeProposalReview: vi.fn(),
   approveChangeProposal: vi.fn(),
   rejectChangeProposal: vi.fn(),
 }));
+
+/** The field-group review of the queued proposal: one changed growth duration. */
+const growthReview = (overrides: Record<string, unknown> = {}) => ({
+  proposal: 11,
+  proposal_updated_at: '2026-07-27T08:00:00.123456Z',
+  kind: 'edit',
+  status: 'approvable',
+  base_status: 'recorded',
+  base_version: 3,
+  current_version: 4,
+  bulk_eligible: true,
+  groups: [{
+    key: 'growth_duration_days',
+    fields: ['growth_duration_days'],
+    status: 'apply',
+    base: { growth_duration_days: { value: 50, effective: 50, inherited_from: null } },
+    current: { growth_duration_days: { value: 50, effective: 50, inherited_from: null } },
+    proposed: { growth_duration_days: 55 },
+    changes: { growth_duration_days: 'changed' },
+    decidable: true,
+    rejectable: true,
+  }],
+  inherited: {},
+  inherits_from: null,
+  identity_conflict: null,
+  decisions: [],
+  ...overrides,
+});
 
 vi.mock('../auth/useAuth', () => ({
   useAuth: () => ({ user: authUser }),
@@ -48,6 +77,7 @@ vi.mock('../api/api', () => ({
     listAll: async (params?: unknown) => (await apiMocks.publicCropList(params)).data,
     restore: apiMocks.publicCropRestore,
     pendingChangeProposals: apiMocks.pendingChangeProposals,
+    changeProposalReview: apiMocks.changeProposalReview,
     approveChangeProposal: apiMocks.approveChangeProposal,
     rejectChangeProposal: apiMocks.rejectChangeProposal,
   },
@@ -124,6 +154,7 @@ describe('PublicLibraryModerationPage', () => {
         ],
       },
     });
+    apiMocks.changeProposalReview.mockResolvedValue({ data: growthReview() });
     apiMocks.approveChangeProposal.mockResolvedValue({ data: { id: 11, status: 'approved' } });
     apiMocks.rejectChangeProposal.mockResolvedValue({ data: { id: 11, status: 'rejected' } });
   });
@@ -140,8 +171,11 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(screen.getByRole('button', { name: 'Prüfen' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
-    // The moderator must see what they are approving, not just a summary.
-    expect(within(dialog).getByText('55')).toBeInTheDocument();
+    // The moderator must see what they are approving, next to what it replaces.
+    const group = await within(dialog).findByRole('region', { name: /Kulturdauer|Wachstum/ });
+    expect(group).toHaveTextContent('55');
+    expect(group).toHaveTextContent('50');
+    expect(apiMocks.changeProposalReview).toHaveBeenCalledWith(42, 11);
     await user.type(within(dialog).getByLabelText(/Rückmeldung an die einreichende Person/), 'Plausibel.');
     await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
 
@@ -149,7 +183,7 @@ describe('PublicLibraryModerationPage', () => {
     await waitFor(() => expect(apiMocks.approveChangeProposal).toHaveBeenCalledWith(42, 11, 'Plausibel.', {
       expected_version: 4,
       expected_proposal_updated_at: '2026-07-27T08:00:00.123456Z',
-    }));
+    }, undefined));
     expect(within(dialog).queryByText(/älter als die Konfliktprüfung/)).not.toBeInTheDocument();
   });
 
@@ -164,18 +198,20 @@ describe('PublicLibraryModerationPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
     expect(within(dialog).getByText(/Dieser Vorschlag ist älter als die Konfliktprüfung/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Annehmen' }));
 
     await waitFor(() => expect(apiMocks.approveChangeProposal).toHaveBeenCalledWith(42, 11, '', {
       expected_version: 4,
       expected_proposal_updated_at: '2026-07-27T08:00:00.123456Z',
       review_against_current: true,
-    }));
+    }, undefined));
   });
 
   it.each([
-    ['proposal_base_conflict', 'Der Bibliothekseintrag wurde seit dem Vorschlag geändert', 1],
+    ['proposal_base_conflict', 'Der Bibliothekseintrag wurde während der Prüfung geändert', 2],
     ['proposal_review_stale', 'hat sich während der Prüfung geändert', 2],
+    ['group_decisions_mismatch', 'hat sich während der Prüfung geändert', 2],
+    ['group_result_invalid', 'ergeben allein keinen gültigen Eintrag', 1],
   ])('explains a refused approval (%s)', async (code, message, loads) => {
     const snackbars: GlobalSnackbarDetail[] = [];
     const recordSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
@@ -187,6 +223,7 @@ describe('PublicLibraryModerationPage', () => {
       render(<PublicLibraryModerationPage />);
       await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
       const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await within(dialog).findByRole('region');
       await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
 
       await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
@@ -195,6 +232,53 @@ describe('PublicLibraryModerationPage', () => {
       })));
       // A stale review reloads the queue so the next review confirms the new state.
       expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(loads);
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
+  it('approves the field groups the moderator accepted, against the reviewed version', async () => {
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    const review = growthReview({ current_version: 5, proposal_updated_at: '2026-07-28T09:00:00Z' });
+    apiMocks.changeProposalReview.mockResolvedValue({
+      data: {
+        ...review,
+        groups: [
+          ...review.groups,
+          {
+            ...review.groups[0],
+            key: 'notes', fields: ['notes'],
+            base: null, current: { notes: { value: '', effective: '', inherited_from: null } },
+            proposed: { notes: 'Früh ernten' }, changes: { notes: 'added' },
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+
+    try {
+      render(<PublicLibraryModerationPage />);
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      const notes = await within(dialog).findByRole('region', { name: 'Notizen' });
+      await user.click(within(notes).getByRole('button', { name: 'Nicht übernehmen' }));
+      await user.type(within(notes).getByRole('textbox', { name: 'Begründung (optional)' }), 'Zu ungenau');
+      await user.click(within(dialog).getByRole('button', { name: 'Teilweise annehmen' }));
+
+      // The review in the dialog is what the moderator confirmed, even when
+      // the queue row was older (#2415).
+      await waitFor(() => expect(apiMocks.approveChangeProposal).toHaveBeenCalledWith(42, 11, '', {
+        expected_version: 5,
+        expected_proposal_updated_at: '2026-07-28T09:00:00Z',
+      }, [
+        { group: 'growth_duration_days', decision: 'accept', note: '' },
+        { group: 'notes', decision: 'reject', note: 'Zu ungenau' },
+      ]));
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'success', message: 'Der Beitrag wurde teilweise angenommen.',
+      })));
     } finally {
       window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
     }

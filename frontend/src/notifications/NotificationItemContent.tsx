@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from '../i18n';
 import { formatRelativeTime } from '../utils/relativeTime';
 import {
+  getNotificationGroupOutcomes,
   getNotificationMessage,
   getNotificationProposalLabel,
   getNotificationReviewNote,
@@ -20,9 +21,9 @@ interface NotificationItemContentProps {
    */
   showUnreadDot?: boolean;
   /**
-   * Whether a moderator's note is shown in full. Only the history page does;
-   * the dropdowns clamp it to a few lines and link to the history page, so a
-   * long note cannot stretch a menu.
+   * Whether a moderator's note and the group outcomes of a decision are shown
+   * in full. Only the history page does; the dropdowns clamp them to a few
+   * lines and link to the history page, so long feedback cannot stretch a menu.
    */
   showFullReviewNote?: boolean;
 }
@@ -43,8 +44,19 @@ export function NotificationItemContent({
   // diff formatter, which resolves its keys in the `crops` namespace.
   const tCrops = i18n.getFixedT(null, 'crops');
   const reviewNote = getNotificationReviewNote(notification);
+  const groupOutcomes = getNotificationGroupOutcomes(notification, t, tCrops);
   const proposalLabel = getNotificationProposalLabel(notification, t);
   const time = formatRelativeTime(notification.created_at, language);
+  // The dropdowns clamp feedback to a few lines and link to the history page.
+  const feedbackSx = {
+    ...NOTIFICATION_REVIEW_NOTE_SX,
+    ...(showFullReviewNote ? {} : {
+      display: '-webkit-box',
+      WebkitBoxOrient: 'vertical',
+      WebkitLineClamp: 3,
+      overflow: 'hidden',
+    }),
+  } as const;
 
   const text = (
     <Box sx={{ minWidth: 0 }}>
@@ -54,6 +66,15 @@ export function NotificationItemContent({
       >
         {getNotificationMessage(notification, t, tCrops)}
       </Typography>
+      {groupOutcomes.length > 0 ? (
+        <Typography
+          variant="body2"
+          data-testid="notification-group-outcomes"
+          sx={{ ...feedbackSx, mt: 0.5 }}
+        >
+          {groupOutcomes.join('\n')}
+        </Typography>
+      ) : null}
       {reviewNote ? (
         <Box sx={{ mt: 0.5 }}>
           <Typography variant="caption" color="text.secondary" component="p">
@@ -62,15 +83,7 @@ export function NotificationItemContent({
           <Typography
             variant="body2"
             data-testid="notification-review-note"
-            sx={{
-              ...NOTIFICATION_REVIEW_NOTE_SX,
-              ...(showFullReviewNote ? {} : {
-                display: '-webkit-box',
-                WebkitBoxOrient: 'vertical',
-                WebkitLineClamp: 3,
-                overflow: 'hidden',
-              }),
-            }}
+            sx={feedbackSx}
           >
             {reviewNote}
           </Typography>

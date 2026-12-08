@@ -1,4 +1,8 @@
-"""Review of crop-library change proposals: conflict-safe approval (#2414) and feedback (#2422)."""
+"""Review of crop-library change proposals.
+
+Conflict-safe approval (#2414), feedback to the contributor (#2422) and
+field-group decisions (#2415).
+"""
 
 from typing import Any
 
@@ -24,6 +28,7 @@ from farm.services.public_crop_proposals import (
     REVIEW_IDENTITY_CONFLICT,
     REVIEW_NOTE_MAX_LENGTH,
     REVIEW_UNKNOWN_BASE,
+    edit_proposal_base,
     review_change_proposal,
 )
 from farm.services.public_crops import update_public_crop_directly
@@ -33,7 +38,9 @@ from notifications.models import Notification
 API = '/openfarmplanner/api/public-crops/'
 
 
-class PublicCropProposalReviewTest(DRFAPITestCase):
+class ProposalReviewCase(DRFAPITestCase):
+    """A moderator, a contributor and the requests of the review tests."""
+
     def setUp(self) -> None:
         self.moderator = User.objects.create_user(
             username='proposal-moderator', password='pw', is_active=True,
@@ -91,6 +98,8 @@ class PublicCropProposalReviewTest(DRFAPITestCase):
     def _statuses(review: dict[str, Any]) -> dict[str, str]:
         return {group['key']: group['status'] for group in review['groups']}
 
+
+class PublicCropProposalReviewTest(ProposalReviewCase):
     def test_newer_researched_values_block_the_approval_of_an_older_proposal(self):
         entry = self._entry()
         proposal = self._submit(entry, {
@@ -553,3 +562,291 @@ class PublicCropProposalFeedbackTest(DRFAPITestCase):
             [item['review_note'] for item in listed['contributor'].data], ['Private feedback.'],
         )
         self.assertEqual(listed['bystander'].data, [])
+
+
+class PublicCropFieldGroupReviewTest(ProposalReviewCase):
+    """A moderator decides each field group of a proposal on its own (#2415)."""
+
+    def _decide(
+        self, proposal: PublicCropChangeProposal, decisions: dict[str, str | tuple[str, str]],
+        **body: Any,
+    ):
+        group_decisions = []
+        for group, decision in decisions.items():
+            verdict, note = decision if isinstance(decision, tuple) else (decision, '')
+            group_decisions.append({'group': group, 'decision': verdict, 'note': note})
+        return self._approve(proposal, group_decisions=group_decisions, **body)
+
+    def _new_variety(self, **values: Any) -> tuple[PublicCrop, PublicCropChangeProposal]:
+        draft = PublicCrop.objects.create(
+            name='Spinat', variety='Matador', status=PublicCrop.STATUS_DRAFT,
+            crop_species=self.species, created_by=self.contributor, **values,
+        )
+        proposal = PublicCropChangeProposal.objects.create(
+            public_crop=draft, proposed_by=self.contributor, summary='New publish',
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            proposed_data={'_source_crop_id': None, '_publish_as_general': False},
+        )
+        return draft, proposal
+
+    def test_a_moderator_accepts_only_the_botanical_name_of_a_tomato_proposal(self):
+        tomato = CropSpecies.objects.create(name='Tomato')
+        entry = PublicCrop.objects.create(
+            name='Tomate', status=PublicCrop.STATUS_PUBLISHED, crop_species=tomato,
+            created_by=self.moderator, distance_within_row_m=0.5, row_spacing_m=0.8,
+        )
+        proposal = self._submit(entry, {
+            'distance_within_row_m': 0.4, 'row_spacing_m': 0.7,
+            'botanical_name': 'Solanum lycopersicum',
+        })
+        version = entry.version
+
+        review = self._review(proposal)
+        response = self._decide(proposal, {
+            'botanical_name': 'accept',
+            'distance_within_row_m': ('reject', 'Keep the tested spacing.'),
+            'row_spacing_m': ('reject', 'Keep the tested spacing.'),
+        }, review_note='Thanks for the name.')
+
+        groups = {group['key']: group for group in review['groups']}
+        self.assertEqual(groups['botanical_name']['changes'], {'botanical_name': 'added'})
+        self.assertEqual(groups['row_spacing_m']['changes'], {'row_spacing_m': 'changed'})
+        self.assertTrue(all(
+            group['decidable'] and group['rejectable'] for group in groups.values()
+        ))
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['status'], 'partially_approved')
+        entry.refresh_from_db()
+        self.assertEqual(
+            (entry.botanical_name, entry.distance_within_row_m, entry.row_spacing_m),
+            ('Solanum lycopersicum', 0.5, 0.8),
+        )
+        self.assertEqual(entry.version, version + 1)
+        revision = entry.revisions.get(version=entry.version)
+        self.assertEqual(
+            ([change['field'] for change in revision.changed_fields], revision.created_by),
+            (['botanical_name'], self.moderator),
+        )
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.reviewed_by, self.moderator)
+        self.assertEqual(proposal.group_decisions, [
+            {'group': 'botanical_name', 'fields': ['botanical_name'], 'decision': 'accept',
+             'note': ''},
+            {'group': 'distance_within_row_m', 'fields': ['distance_within_row_m'],
+             'decision': 'reject', 'note': 'Keep the tested spacing.'},
+            {'group': 'row_spacing_m', 'fields': ['row_spacing_m'], 'decision': 'reject',
+             'note': 'Keep the tested spacing.'},
+        ])
+        decided = self._review(proposal)
+        self.assertEqual(decided['status'], 'not_pending')
+        self.assertEqual(decided['decisions'], proposal.group_decisions)
+
+        notification = Notification.objects.get(recipient=self.contributor)
+        self.assertEqual(notification.context['status'], 'partially_approved')
+        self.assertEqual(notification.context['review_note'], 'Thanks for the name.')
+        self.assertEqual(notification.context['groups'], [
+            {'fields': ['botanical_name'], 'decision': 'accept'},
+            {'fields': ['distance_within_row_m'], 'decision': 'reject',
+             'note': 'Keep the tested spacing.'},
+            {'fields': ['row_spacing_m'], 'decision': 'reject',
+             'note': 'Keep the tested spacing.'},
+        ])
+        self.assertEqual(
+            (notification.target_type, notification.target_id), ('public_crop', entry.pk),
+        )
+        self.assertIn('partially approved', notification.message)
+
+    def test_every_open_group_is_decided_exactly_once(self):
+        entry = self._entry()
+        proposal = self._submit(entry, {'notes': 'Sow thinly.', 'row_spacing_m': 0.2})
+        version = entry.version
+        cases = {
+            'missing': ({'notes': 'accept'}, status.HTTP_409_CONFLICT, 'group_decisions_mismatch'),
+            'unknown': (
+                {'notes': 'accept', 'row_spacing_m': 'accept', 'variety': 'accept'},
+                status.HTTP_409_CONFLICT, 'group_decisions_mismatch',
+            ),
+            'none accepted': (
+                {'notes': 'reject', 'row_spacing_m': 'reject'},
+                status.HTTP_400_BAD_REQUEST, 'no_group_accepted',
+            ),
+        }
+        for label, (decisions, expected_status, code) in cases.items():
+            with self.subTest(label):
+                response = self._decide(proposal, decisions)
+                self.assertEqual(response.status_code, expected_status, response.data)
+                self.assertEqual(response.data['code'], code)
+        malformed = [
+            {'notes': 'accept'},
+            [{'group': 'notes', 'decision': 'maybe'}],
+            [{'group': 'notes', 'decision': 'accept'}, {'group': 'notes', 'decision': 'reject'}],
+            [{'group': 'notes', 'decision': 'reject', 'note': 'x' * (REVIEW_NOTE_MAX_LENGTH + 1)}],
+        ]
+        for group_decisions in malformed:
+            with self.subTest(group_decisions=str(group_decisions)[:60]):
+                response = self._approve(proposal, group_decisions=group_decisions)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        stale = self._decide(
+            proposal, {'notes': 'accept', 'row_spacing_m': 'reject'},
+            expected_proposal_updated_at='2020-01-01T00:00:00+00:00',
+        )
+        self.assertEqual(stale.data['code'], 'proposal_review_stale')
+        entry.refresh_from_db()
+        proposal.refresh_from_db()
+        self.assertEqual((entry.version, entry.notes), (version, ''))
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertFalse(Notification.objects.filter(recipient=self.contributor).exists())
+
+    def test_a_conflicting_group_can_only_be_rejected(self):
+        entry = self._entry()
+        proposal = self._submit(entry, {
+            'germination_days_min': 5, 'germination_days_max': 10, 'notes': 'Sow thinly.',
+        })
+        self._edit(entry, {'germination_days_min': 7, 'germination_days_max': 14})
+
+        accepted = self._decide(proposal, {'germination_days': 'accept', 'notes': 'accept'})
+        rejected = self._decide(proposal, {
+            'germination_days': ('reject', 'Newer research applies.'), 'notes': 'accept',
+        })
+
+        self.assertEqual(accepted.status_code, status.HTTP_409_CONFLICT, accepted.data)
+        self.assertEqual(accepted.data['code'], 'proposal_base_conflict')
+        self.assertEqual(rejected.status_code, status.HTTP_200_OK, rejected.data)
+        entry.refresh_from_db()
+        self.assertEqual(
+            (entry.germination_days_min, entry.germination_days_max, entry.notes),
+            (7, 14, 'Sow thinly.'),
+        )
+
+    def test_no_op_groups_need_no_decision(self):
+        entry = self._entry(notes='Sow thinly.')
+        proposal = self._submit(entry, {'notes': 'Sow thinly, thin later.', 'row_spacing_m': 0.2})
+        self._edit(entry, {'notes': 'Sow thinly, thin later.'})
+
+        review = self._review(proposal)
+        response = self._decide(proposal, {'row_spacing_m': 'accept'})
+
+        self.assertEqual(
+            {group['key']: group['decidable'] for group in review['groups']},
+            {'notes': False, 'row_spacing_m': True},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['status'], PublicCropChangeProposal.STATUS_APPROVED)
+
+    def test_the_accepted_groups_are_validated_as_the_resulting_entry(self):
+        entry = self._entry()
+        proposal = PublicCropChangeProposal.objects.create(
+            public_crop=entry, proposed_by=self.contributor, summary='Make it a variety',
+            proposed_data={'variety': 'Matador', 'seed_type': 'f1_hybrid'},
+            **edit_proposal_base(entry, ['variety', 'seed_type']),
+        )
+
+        response = self._decide(proposal, {'variety': 'reject', 'seed_type': 'accept'})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['code'], 'group_result_invalid')
+        self.assertIn('seed_type', response.data['errors'])
+        entry.refresh_from_db()
+        proposal.refresh_from_db()
+        self.assertEqual((entry.variety, entry.seed_type), ('', ''))
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+    def test_the_review_names_how_each_value_of_a_variety_changes(self):
+        self._entry(germination_days_min=5, germination_days_max=10, row_spacing_m=0.3)
+        variety = self._entry(variety='Matador', row_spacing_m=0.25)
+        proposal = self._submit(variety, {
+            'germination_days_min': 6, 'germination_days_max': 12, 'row_spacing_m': None,
+            'distance_within_row_m': 0.05,
+        })
+
+        review = self._review(proposal)
+
+        changes = {
+            field: change
+            for group in review['groups'] for field, change in group['changes'].items()
+        }
+        self.assertEqual(changes, {
+            'germination_days_min': 'overrides_inherited',
+            'germination_days_max': 'overrides_inherited',
+            'row_spacing_m': 'inherits',
+            'distance_within_row_m': 'added',
+        })
+        self.assertEqual(review['inherits_from']['label'], 'Spinat')
+
+    def test_a_new_variety_shows_every_value_with_its_origin(self):
+        species_entry = self._entry(
+            germination_days_min=5, germination_days_max=10, row_spacing_m=0.3,
+            water_requirement='high',
+        )
+        draft, proposal = self._new_variety(
+            germination_days_min=5, germination_days_max=10, row_spacing_m=0.25,
+            distance_within_row_m=0.05,
+        )
+
+        review = self._review(proposal)
+
+        groups = {group['key']: group for group in review['groups']}
+        self.assertEqual(set(groups), {
+            'variety', 'germination_days', 'row_spacing_m', 'distance_within_row_m',
+        })
+        self.assertTrue(all(group['status'] == 'new' for group in groups.values()))
+        self.assertFalse(groups['variety']['rejectable'])
+        self.assertEqual(groups['germination_days']['changes'], {
+            'germination_days_min': 'same_as_inherited',
+            'germination_days_max': 'same_as_inherited',
+        })
+        self.assertEqual(
+            groups['row_spacing_m']['changes'], {'row_spacing_m': 'overrides_inherited'},
+        )
+        self.assertEqual(
+            groups['row_spacing_m']['current']['row_spacing_m'],
+            {'value': None, 'effective': 0.3, 'inherited_from': species_entry.pk,
+             'inherited_version': species_entry.version},
+        )
+        self.assertEqual(
+            groups['distance_within_row_m']['changes'], {'distance_within_row_m': 'added'},
+        )
+        self.assertEqual(review['inherited']['water_requirement']['effective'], 'high')
+        self.assertNotIn('row_spacing_m', review['inherited'])
+        self.assertEqual(review['inherits_from'], {'id': species_entry.pk, 'label': 'Spinat'})
+        self.assertIsNone(review['identity_conflict'])
+
+    def test_a_new_variety_is_published_without_its_rejected_overrides(self):
+        self._entry(row_spacing_m=0.3)
+        draft, proposal = self._new_variety(row_spacing_m=0.25, distance_within_row_m=0.05)
+
+        response = self._decide(proposal, {
+            'variety': 'accept',
+            'row_spacing_m': ('reject', 'The species spacing applies.'),
+            'distance_within_row_m': 'accept',
+        })
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['status'], 'partially_approved')
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual((draft.row_spacing_m, draft.distance_within_row_m), (None, 0.05))
+        self.assertIsNone(draft.revisions.get().snapshot['row_spacing_m'])
+        notification = Notification.objects.get(recipient=self.contributor)
+        self.assertIn({
+            'fields': ['row_spacing_m'], 'decision': 'reject',
+            'note': 'The species spacing applies.',
+        }, notification.context['groups'])
+
+    def test_a_new_entry_is_never_published_without_its_identity(self):
+        draft, proposal = self._new_variety(row_spacing_m=0.25)
+        self._entry(variety='Matador')
+
+        rejected_identity = self._decide(proposal, {'variety': 'reject', 'row_spacing_m': 'accept'})
+        review = self._review(proposal)
+        taken = self._decide(proposal, {'variety': 'accept', 'row_spacing_m': 'accept'})
+
+        self.assertEqual(rejected_identity.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(rejected_identity.data['code'], 'group_not_rejectable')
+        self.assertEqual(review['status'], REVIEW_IDENTITY_CONFLICT)
+        self.assertEqual(review['identity_conflict']['label'], 'Spinat (Matador)')
+        self.assertEqual(taken.status_code, status.HTTP_409_CONFLICT, taken.data)
+        draft.refresh_from_db()
+        proposal.refresh_from_db()
+        self.assertEqual((draft.status, draft.row_spacing_m), (PublicCrop.STATUS_DRAFT, 0.25))
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)

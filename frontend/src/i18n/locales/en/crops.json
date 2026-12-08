@@ -1429,7 +1429,7 @@
         },
         "dialogTitle": "Review contribution",
         "restoreStale": "The library entry changed. Reject this restore and ask for a new request.",
-        "baseConflict": "The library entry changed since this proposal, and approving it would overwrite newer values. Reject the contribution and ask for a new one.",
+        "baseConflict": "The library entry changed during the review. Review the contribution again: changed groups can only be rejected.",
         "reviewStale": "The contribution or the library entry changed during your review. Review it again.",
         "unknownBase": "This proposal predates the conflict check. Compare it with the current entry: approving it applies the proposed values.",
         "dialogIntroRestore": "Review the request to restore version {{version}} of “{{name}}”.",
@@ -1446,7 +1446,58 @@
         "reviewNote": "Feedback for the contributor (optional)",
         "reviewNoteHint": "Shown with the decision. When rejecting, briefly give the reason.",
         "approveSuccess": "The contribution was approved and is now in the library.",
-        "rejectSuccess": "The contribution was rejected."
+        "rejectSuccess": "The contribution was rejected.",
+        "groups": {
+          "inheritedValue": "{{value}} (inherited)",
+          "current": "Current",
+          "base": "When submitted",
+          "proposed": "Proposed",
+          "withoutValue": "Without this value",
+          "changes": {
+            "added": "New",
+            "changed": "Changed",
+            "removed": "Removed",
+            "inherits": "Inherited again",
+            "overrides_inherited": "Overrides inherited value",
+            "same_as_inherited": "Same as inherited"
+          },
+          "status": {
+            "conflict": "Conflict",
+            "unknown_base": "No recorded base",
+            "unchanged": "unchanged",
+            "already_applied": "already applied"
+          },
+          "conflictHint": "Changed since the proposal – can only be rejected.",
+          "identityHint": "Identity of the new entry – always kept.",
+          "wholeHint": "Decided only with the whole contribution.",
+          "accept": "Apply",
+          "reject": "Don't apply",
+          "decisionLabel": "Decision for {{group}}",
+          "note": "Reason (optional)",
+          "noOpGroup": "{{group}}: {{status}}",
+          "inheritsFrom": "Values not set on this entry are inherited from “{{name}}”.",
+          "summary": {
+            "accepted": "Apply: {{number}}",
+            "rejected": "Don't apply: {{number}}",
+            "conflicts": "Conflicts: {{number}}"
+          },
+          "showNoOps": "Show unchanged groups ({{number}})",
+          "hideNoOps": "Hide unchanged groups",
+          "showInherited": "Show inherited values ({{number}})",
+          "hideInherited": "Hide inherited values",
+          "conflictIntro": "Some values changed since the proposal. Those groups are set to be rejected.",
+          "invalid": "With the current entry, this proposal gives invalid values and can only be rejected.",
+          "dependencyPending": "Review the publication of the general entry first.",
+          "notPending": "This contribution has already been decided.",
+          "identityConflict": "“{{name}}” is already in the library. The new entry can only be rejected.",
+          "loadError": "The review could not be loaded. You can reject the contribution or open the dialog again.",
+          "loading": "Loading review…",
+          "noGroupAccepted": "No group approved – reject the whole contribution instead.",
+          "rejectOnly": "This contribution can only be rejected.",
+          "approvePartial": "Approve partially",
+          "partialSuccess": "The contribution was partially approved.",
+          "resultInvalid": "The approved values do not make a valid entry on their own. Approve or reject the related groups together."
+        }
       },
       "speciesAliases": {
         "title": "Crop species aliases",

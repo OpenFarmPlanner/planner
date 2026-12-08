@@ -32,6 +32,7 @@
     "crop_species_reassigned": "The crop species of \"{{crop_name}}\" was corrected from \"{{old_name}}\" to \"{{new_name}}\". Inherited values that changed: {{changes}}.",
     "public_crop_change_proposal_submitted": "A contribution to \"{{name}}\" is waiting for review.",
     "public_crop_change_proposal_reviewed_approved": "Your contribution to \"{{name}}\" was approved.",
+    "public_crop_change_proposal_reviewed_partially_approved": "Your contribution to \"{{name}}\" was partially approved.",
     "public_crop_change_proposal_reviewed_rejected": "Your contribution to \"{{name}}\" was rejected.",
     "public_crop_change_proposal_reviewed": "Your contribution to \"{{name}}\" was reviewed.",
     "public_crop_trade_name_reported": "The trade name \"{{name}}\" of the variety \"{{variety}}\" was reported."
@@ -40,6 +41,10 @@
     "label": "Moderator feedback",
     "proposal": "Contribution #{{proposal}}",
     "proposal_edit": "Change proposal #{{proposal}}",
-    "proposal_new_publish": "New entry #{{proposal}}"
+    "proposal_new_publish": "New entry #{{proposal}}",
+    "accepted": "Applied: {{fields}}",
+    "acceptedWithNote": "Applied: {{fields}} – {{note}}",
+    "rejected": "Not applied: {{fields}}",
+    "rejectedWithNote": "Not applied: {{fields}} – {{note}}"
   }
 }
