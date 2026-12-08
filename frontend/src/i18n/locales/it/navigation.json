@@ -331,7 +331,8 @@
     "moreActions": "Altro",
     "whatsNew": "Novità",
     "whatsNewUnread": "Nuovo",
-    "moreActionsWithUpdates": "Altro, nuovi aggiornamenti disponibili"
+    "moreActionsWithUpdates": "Altro, nuovi aggiornamenti disponibili",
+    "manual": "Manuale"
   },
   "pageHelp": {
     "graphicPlanning": "Guida alla pianificazione grafica delle colture",

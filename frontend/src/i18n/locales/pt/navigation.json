@@ -331,7 +331,8 @@
     "moreActions": "Mais",
     "whatsNew": "O que há de novo?",
     "whatsNewUnread": "Novo",
-    "moreActionsWithUpdates": "Mais, novas atualizações disponíveis"
+    "moreActionsWithUpdates": "Mais, novas atualizações disponíveis",
+    "manual": "Manual"
   },
   "pageHelp": {
     "graphicPlanning": "Ajuda do planeamento gráfico de culturas",

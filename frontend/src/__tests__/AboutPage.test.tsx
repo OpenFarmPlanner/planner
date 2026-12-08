@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import AboutPage from '../pages/public/AboutPage';
@@ -16,25 +17,31 @@ function renderAboutPage() {
 }
 
 describe('AboutPage', () => {
-  it('renders the page heading, shares the topbar and footer, and marks the about nav item active', () => {
+  // jsdom's viewport is 1024px wide, below the `lg` breakpoint, so the topbar
+  // links are reached through its menu.
+  async function openTopbarMenu() {
+    await userEvent.setup().click(within(screen.getByRole('banner')).getByLabelText('Menü öffnen'));
+    return within(screen.getByRole('menu', { name: 'Hauptnavigation' }));
+  }
+
+  it('renders the page heading, shares the topbar and footer, and marks the about nav item active', async () => {
     renderAboutPage();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Wie OpenFarmPlanner entstanden ist' })).toBeInTheDocument();
-
-    const header = screen.getByRole('banner');
-    const aboutLink = within(header).getByRole('link', { name: 'Über das Projekt' });
-    expect(aboutLink).toHaveAttribute('aria-current', 'page');
-
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+
+    const menu = await openTopbarMenu();
+    expect(menu.getByRole('menuitem', { name: 'Über das Projekt' })).toHaveAttribute('aria-current', 'page');
+    expect(menu.getByRole('menuitem', { name: 'Handbuch' })).not.toHaveAttribute('aria-current');
   });
 
-  it('links the home-section anchors back to the landing page', () => {
+  it('links the home-section anchors back to the landing page', async () => {
     renderAboutPage();
 
-    const header = screen.getByRole('banner');
-    expect(within(header).getByRole('link', { name: 'Funktionen' })).toHaveAttribute('href', '/#funktionen');
-    expect(within(header).getByRole('link', { name: 'Kulturbibliothek' })).toHaveAttribute('href', '/#kulturbibliothek');
-    expect(within(header).getByRole('link', { name: 'Open Source' })).toHaveAttribute('href', '/#open-source');
+    const menu = await openTopbarMenu();
+    expect(menu.getByRole('menuitem', { name: 'Funktionen' })).toHaveAttribute('href', '/#funktionen');
+    expect(menu.getByRole('menuitem', { name: 'Kulturbibliothek' })).toHaveAttribute('href', '/#kulturbibliothek');
+    expect(menu.getByRole('menuitem', { name: 'Open Source' })).toHaveAttribute('href', '/#open-source');
   });
 
   it('ends the text with a signature, then the photo as a figure/figcaption', () => {

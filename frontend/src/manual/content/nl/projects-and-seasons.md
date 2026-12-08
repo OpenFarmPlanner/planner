@@ -1,0 +1,45 @@
+## Projecten
+
+Een project bevat alle gegevens van een bedrijf: teeltoppervlakken, gewassen, teelten, oogsten en leveranciers. Je kunt in meerdere projecten werken.
+
+- Met de projectkiezer in de bovenbalk open je een ander project of maak je er een met **Nieuw project**.
+- Een verwijderd project blijft 30 dagen in de **Prullenbak** van de projectkiezer en kan tot dan worden hersteld.
+
+## Samenwerken in een team
+
+1. Open het menu rechtsboven en kies **Projectinstellingen**.
+2. Voer onder **Iemand uitnodigen** het e-mailadres in en kies **Uitnodigen**.
+3. De uitgenodigde persoon krijgt een e-mail en sluit zich aan bij het project.
+
+Iedereen in het project heeft de rol **Lid** of **Beheerder**; er is altijd minstens één beheerder. Wijzigingen van anderen verschijnen zonder dat je de pagina opnieuw hoeft te laden.
+
+## Versiegeschiedenis
+
+Elke wijziging wordt opgeslagen en is na te gaan. **Versiegeschiedenis openen** in het menu rechtsboven (`Alt` + `V`) toont wie wat wanneer heeft gewijzigd en zet eerdere toestanden terug.
+
+## Seizoenen
+
+Teelten horen altijd bij een seizoen. Gewone seizoenen duren twaalf maanden en beginnen op de eerste dag van de maand die je in het **seizoenspatroon** instelt, bijvoorbeeld op 1 januari of 1 oktober.
+
+- De **seizoenskiezer** in de bovenbalk toont het actieve seizoen. Daar wissel je van seizoen of maak je het volgende aan.
+- Het seizoenspatroon wijzig je in de **Projectinstellingen**. De wijziging geldt alleen voor seizoenen die je daarna aanmaakt.
+- De plantdatums van een teelt vallen binnen het seizoen ervan.
+
+### Een nieuw seizoen maken
+
+1. Open de seizoenskiezer en kies de suggestie **Seizoen … maken**.
+2. Zet **Teeltplannen kopiëren** aan als je wilt beginnen met de teelten van het vorige seizoen.
+3. Bevestig met **Maken**.
+
+Sluit het patroon niet naadloos aan op het laatste seizoen, kies dan of je de tussenruimte of overlap houdt, een overgangsseizoen maakt of het begin zelf kiest.
+
+### Gegevens uit een eerder seizoen kopiëren
+
+**Gegevens kopiëren** in het menu van een seizoen kopieert teelten uit een eerder seizoen:
+
+1. Kies het **Bronseizoen**.
+2. Optioneel: **Werkelijke datums gebruiken voor de planning**. Ontbreekt een werkelijke datum, dan wordt de eerdere geplande datum gebruikt.
+3. Controleer het **Voorbeeld**. Het toont hoeveel teelten worden toegevoegd en welke niet in het doelseizoen passen.
+4. Bij conflicten in de vruchtwisseling kies je **Zonder bed kopiëren**, **Toch naar dezelfde bedden kopiëren** of **Niet kopiëren**.
+
+Meerjarige teelten lopen door en blijven in hun oorspronkelijke seizoen. In latere seizoenen zijn ze alleen-lezen; bewerk ze in het oorspronkelijke seizoen.

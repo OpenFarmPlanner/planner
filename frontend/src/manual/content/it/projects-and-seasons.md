@@ -1,0 +1,45 @@
+## Progetti
+
+Un progetto contiene tutti i dati di un’azienda: superfici, colture, serie, raccolte e fornitori. Puoi lavorare in più progetti.
+
+- Con il selettore dei progetti nella barra superiore apri un altro progetto o ne crei uno con **Nuovo progetto**.
+- Un progetto eliminato resta 30 giorni nel **Cestino** del selettore dei progetti e fino ad allora si può ripristinare.
+
+## Lavorare in team
+
+1. Apri il menu in alto a destra e scegli **Impostazioni progetto**.
+2. In **Invita qualcuno** inserisci l’indirizzo e-mail e scegli **Invita**.
+3. La persona invitata riceve un’e-mail e si unisce al progetto.
+
+Ogni persona del progetto ha il ruolo **Membro** o **Amministratore**; resta sempre almeno un amministratore. Le modifiche degli altri compaiono senza ricaricare la pagina.
+
+## Cronologia delle versioni
+
+Ogni modifica viene salvata e resta tracciabile. **Apri cronologia delle versioni** nel menu in alto a destra (`Alt` + `V`) mostra chi ha cambiato cosa e quando, e ripristina stati precedenti.
+
+## Stagioni
+
+Le serie appartengono sempre a una stagione. Le stagioni regolari durano dodici mesi e iniziano il primo giorno del mese che imposti nel **modello di stagione**, ad esempio il 1° gennaio o il 1° ottobre.
+
+- Il **selettore della stagione** nella barra superiore mostra la stagione attiva. Lì cambi stagione o crei quella successiva.
+- Modifica il modello di stagione nelle **Impostazioni progetto**. La modifica vale solo per le stagioni create in seguito.
+- Le date di trapianto di una serie rientrano nella sua stagione.
+
+### Creare una nuova stagione
+
+1. Apri il selettore della stagione e scegli la proposta **Crea stagione …**.
+2. Attiva **Copia i piani colturali** se vuoi partire dalle serie della stagione precedente.
+3. Conferma con **Crea**.
+
+Se il modello non segue senza interruzioni l’ultima stagione, scegli se mantenere il vuoto o la sovrapposizione, creare una stagione di transizione o fissare tu l’inizio.
+
+### Copiare dati da una stagione precedente
+
+**Copia dati** nel menu di una stagione copia le serie da una stagione precedente:
+
+1. Scegli la **Stagione di origine**.
+2. Facoltativo: **Usa le date effettive per pianificare**. Se manca una data effettiva, si usa la data pianificata precedente.
+3. Controlla l’**Anteprima**. Mostra quante serie vengono aggiunte e quali non rientrano nella stagione di destinazione.
+4. In caso di conflitti di rotazione colturale scegli **Copia senza aiuola**, **Copia comunque nelle stesse aiuole** o **Non copiare**.
+
+Le serie pluriennali proseguono e restano nella loro stagione originale. Nelle stagioni successive sono di sola lettura; modificale nella loro stagione di origine.

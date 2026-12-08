@@ -68,7 +68,8 @@
       "features": "Funcionalidades",
       "cropLibrary": "Biblioteca",
       "openSource": "Código aberto",
-      "about": "Sobre o projeto"
+      "about": "Sobre o projeto",
+      "manual": "Manual"
     }
   },
   "features": {
@@ -549,6 +550,84 @@
       "imprint": "Aviso legal do OpenFarmPlanner: identificação do prestador, contactos e responsável nos termos do § 5 ECG (lei austríaca do comércio eletrónico).",
       "privacy": "Política de privacidade do OpenFarmPlanner: informações sobre alojamento, registo, dados dos projetos, cookies e direitos do Utilizador nos termos do RGPD.",
       "terms": "Termos de utilização do OpenFarmPlanner: regras relativas a contas, conteúdos, biblioteca pública de culturas e responsabilidade."
+    }
+  },
+  "manual": {
+    "navLabel": "Capítulos do manual",
+    "contents": "Índice",
+    "searchPlaceholder": "Pesquisar no manual",
+    "searchLabel": "Pesquisar no manual",
+    "searchClear": "Limpar pesquisa",
+    "searchResultsTitle": "Resultados da pesquisa",
+    "searchResultCount": "Resultados: {{count}}",
+    "searchEmpty": "Sem resultados para «{{query}}». Experimente outra palavra ou parte de uma palavra.",
+    "searchLoading": "A pesquisar no manual…",
+    "previous": "Capítulo anterior",
+    "next": "Capítulo seguinte",
+    "pagerLabel": "Mais capítulos",
+    "loadError": "Não foi possível carregar este capítulo. Recarregue a página.",
+    "chaptersTitle": "Capítulos",
+    "chapters": {
+      "overview": {
+        "title": "Manual",
+        "metaTitle": "Manual do utilizador – OpenFarmPlanner",
+        "description": "O manual do OpenFarmPlanner: passo a passo, das áreas de cultivo e culturas ao plano de cultivo, ao gráfico, às colheitas e às necessidades de sementes."
+      },
+      "gettingStarted": {
+        "title": "Primeiros passos",
+        "metaTitle": "Primeiros passos – Manual – OpenFarmPlanner",
+        "description": "Criar uma conta ou iniciar a demonstração, configurar o primeiro projeto e chegar em poucos passos ao primeiro plano de cultivo."
+      },
+      "projectsAndSeasons": {
+        "title": "Projetos e épocas",
+        "metaTitle": "Projetos e épocas – Manual – OpenFarmPlanner",
+        "description": "Criar e trocar de projeto, convidar membros, gerir épocas e recuperar alterações a partir do histórico de versões."
+      },
+      "growingAreas": {
+        "title": "Áreas de cultivo",
+        "metaTitle": "Áreas de cultivo – Manual – OpenFarmPlanner",
+        "description": "Criar explorações, parcelas e canteiros, editá-los diretamente na tabela, duplicá-los e removê-los."
+      },
+      "crops": {
+        "title": "Culturas e biblioteca de culturas",
+        "metaTitle": "Culturas e biblioteca de culturas – Manual – OpenFarmPlanner",
+        "description": "Gerir culturas e variedades, introduzir distâncias e períodos e trocar culturas com a biblioteca aberta."
+      },
+      "plantingPlans": {
+        "title": "Plano de cultivo e calendário",
+        "metaTitle": "Plano de cultivo e calendário – Manual – OpenFarmPlanner",
+        "description": "Planear que cultura ocupa que canteiro e quando: datas, áreas, rotação, datas previstas e reais e o calendário de cultivo."
+      },
+      "graphic": {
+        "title": "Planeamento gráfico de culturas",
+        "metaTitle": "Planeamento gráfico de culturas – Manual – OpenFarmPlanner",
+        "description": "Dispor as áreas à escala e colocar plantas em linhas, zonas ou individualmente: seleção, edição e vista."
+      },
+      "harvestAndYield": {
+        "title": "Colheita e rendimento",
+        "metaTitle": "Colheita e rendimento – Manual – OpenFarmPlanner",
+        "description": "Planear as quantidades de colheita esperadas, registar colheitas e comparar épocas na visão geral dos rendimentos."
+      },
+      "purchasing": {
+        "title": "Sementes, plantas de viveiro e fornecedores",
+        "metaTitle": "Sementes, plantas de viveiro e fornecedores – Manual – OpenFarmPlanner",
+        "description": "Consultar as necessidades de sementes e de plantas de viveiro a partir do plano de cultivo e registar fornecedores com as embalagens."
+      },
+      "importAndExport": {
+        "title": "Importação e exportação",
+        "metaTitle": "Importação e exportação – Manual – OpenFarmPlanner",
+        "description": "Importar culturas a partir de folhas de cálculo, exportá-las como tabela ou JSON e criar uma exportação dos dados da conta."
+      },
+      "shortcutsAndGestures": {
+        "title": "Atalhos de teclado e gestos",
+        "metaTitle": "Atalhos de teclado e gestos – Manual – OpenFarmPlanner",
+        "description": "Todos os atalhos de teclado e gestos com rato e táteis do OpenFarmPlanner num relance, organizados por área de trabalho."
+      },
+      "faq": {
+        "title": "Perguntas frequentes",
+        "metaTitle": "Perguntas frequentes – Manual – OpenFarmPlanner",
+        "description": "Respostas a perguntas frequentes e ajuda quando algo não funciona como esperado."
+      }
     }
   }
 }

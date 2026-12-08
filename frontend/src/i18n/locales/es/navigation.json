@@ -331,7 +331,8 @@
     "moreActions": "Más",
     "whatsNew": "¿Qué hay de nuevo?",
     "whatsNewUnread": "Nuevo",
-    "moreActionsWithUpdates": "Más, hay novedades disponibles"
+    "moreActionsWithUpdates": "Más, hay novedades disponibles",
+    "manual": "Manual"
   },
   "pageHelp": {
     "graphicPlanning": "Ayuda de la planificación gráfica de cultivos",

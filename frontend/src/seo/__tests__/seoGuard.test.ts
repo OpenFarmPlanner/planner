@@ -10,6 +10,7 @@ import {
 } from '../seoGuard';
 
 import appSource from '../../App.tsx?raw';
+import { MANUAL_CHAPTER_IDS } from '../../manual/manualChapters';
 
 const SITE = 'https://openfarmplanner.org';
 const PUBLIC_PAGE_MODULES = import.meta.glob('../../pages/public/*Page.tsx');
@@ -19,6 +20,8 @@ const PUBLIC_PAGE_MODULES = import.meta.glob('../../pages/public/*Page.tsx');
  * registry: the demo-start page is shareable but noindex.
  */
 const UNREGISTERED_PUBLIC_PAGE_COMPONENTS = new Set(['DemoPage']);
+// Components that render several registered pages, one per entry.
+const PAGES_PER_COMPONENT: Readonly<Record<string, number>> = { ManualPage: MANUAL_CHAPTER_IDS.length };
 
 describe('validatePublicPageRegistry', () => {
   it('accepts the real registry', () => {
@@ -112,11 +115,12 @@ describe('public routes outside the registry', () => {
 
     expect(pageComponents.length).toBeGreaterThan(0);
     for (const component of pageComponents) {
-      expect(elementsBlock, `${component} must be registered in PUBLIC_PAGES and PUBLIC_PAGE_ELEMENTS`).toContain(
-        `<${component} />`,
+      expect(elementsBlock, `${component} must be registered in PUBLIC_PAGES and PUBLIC_PAGE_ELEMENTS`).toMatch(
+        new RegExp(`<${component}[ /]`),
       );
     }
-    expect(PUBLIC_PAGES.length).toBe(pageComponents.length);
+    const registeredPages = pageComponents.reduce((total, component) => total + (PAGES_PER_COMPONENT[component] ?? 1), 0);
+    expect(PUBLIC_PAGES.length).toBe(registeredPages);
   });
 
   it('never hardcodes a public page path as a router entry', () => {

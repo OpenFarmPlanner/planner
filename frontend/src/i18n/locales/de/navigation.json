@@ -311,7 +311,8 @@
     "moreActions": "Mehr",
     "whatsNew": "Was ist neu?",
     "whatsNewUnread": "Neu",
-    "moreActionsWithUpdates": "Mehr, neue Updates verfügbar"
+    "moreActionsWithUpdates": "Mehr, neue Updates verfügbar",
+    "manual": "Handbuch"
   },
   "pageHelp": {
     "graphicPlanning": "Hilfe zur grafischen Anbauplanung",

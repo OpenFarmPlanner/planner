@@ -1,0 +1,34 @@
+Les surfaces de votre ferme sont organisées en trois niveaux :
+
+- **Site** : un lieu de votre ferme, par exemple la ferme elle-même ou un terrain loué. Un projet a au moins un site.
+- **Parcelle** : une partie d’un site, par exemple un champ ou un tunnel.
+- **Planche** : la plus petite surface sur laquelle poussent les cultures. Les séries sont affectées aux planches.
+
+Vous trouvez tout sous **Surfaces de culture**. La vue liste montre la structure sous forme d’arbre, la vue [graphique](manual:graphic) sous forme de plan à l’échelle. Les deux utilisent les mêmes données.
+
+## Créer des parcelles et des planches
+
+1. Ouvrez **Surfaces de culture**.
+2. Survolez un site ou une parcelle avec la souris et choisissez l’icône plus pour créer une parcelle ou une planche en dessous.
+3. Saisissez le nom, la longueur et la largeur directement dans le tableau.
+
+### Plusieurs planches à la fois
+
+Dans le menu contextuel d’une parcelle, **Ajouter plusieurs planches** crée en une fois des planches de même taille. **Dupliquer la parcelle** copie une parcelle avec ses planches.
+
+### Autres sites
+
+Si vous cultivez sur plusieurs lieux, ajoutez-les sous **Sites** avec adresse, coordonnées, type de sol ou description. Rattachez ensuite les parcelles au bon site.
+
+## Modifier et retirer
+
+- Modifiez les entrées directement dans le tableau.
+- L’icône **Créer une série pour cette planche** planifie directement sur une planche.
+- Renommer, retirer et d’autres actions se trouvent dans le menu contextuel du clic droit.
+- Lors du retrait, choisissez de conserver ou non les entrées. Les conserver garde la surface du travail enregistré et libère les affectations uniquement prévues.
+
+## Environnement de culture et rotation
+
+Définissez l’environnement de culture d’une parcelle : **plein champ**, **tunnel** ou **serre**. Les cultures peuvent avoir leurs propres périodes pour cet environnement, voir [Cultures](manual:crops#periodes-saisonnieres).
+
+La rotation des cultures est vérifiée par planche dès que vous affectez une planche à une série. Voir [Plan de culture](manual:planting-plans#rotation-des-cultures-et-planches-adaptees).

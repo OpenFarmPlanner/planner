@@ -4,7 +4,7 @@ OpenFarmPlanner is a free, open-source crop planner for market gardens and
 community-supported agriculture (CSA) farms. Plan what to grow, where it goes,
 and when to sow, plant, and harvest.
 
-[Website](https://openfarmplanner.org/) · [Live Demo](https://openfarmplanner.org/demo) · [Documentation](docs/index.md)
+[Website](https://openfarmplanner.org/) · [Live Demo](https://openfarmplanner.org/demo) · [User Manual](https://openfarmplanner.org/en/manual) · [Documentation](docs/index.md)
 
 [![CI](https://github.com/OpenFarmPlanner/planner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OpenFarmPlanner/planner/actions/workflows/ci.yml)
 
@@ -117,6 +117,7 @@ against `main`. [Playwright setup](frontend/e2e/README.md) · [Testing and CI](d
 
 ## Documentation
 
+- [User manual](https://openfarmplanner.org/en/manual) for growers, in all seven languages; its source and maintenance rules are in [docs/user-manual.md](docs/user-manual.md)
 - [Technical documentation index](docs/index.md)
 - [Backend guide](backend/README.md) and [frontend guide](frontend/README.md)
 - [Contribution guide](CONTRIBUTING.md), [changelog](CHANGELOG.md), and [GitHub releases](https://github.com/OpenFarmPlanner/planner/releases)

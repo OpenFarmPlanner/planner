@@ -1,0 +1,45 @@
+## Projets
+
+Un projet contient toutes les données d’une ferme : surfaces, cultures, séries, récoltes et fournisseurs. Vous pouvez travailler dans plusieurs projets.
+
+- Le sélecteur de projet de la barre supérieure ouvre un autre projet ou en crée un avec **Nouveau projet**.
+- Un projet supprimé reste 30 jours dans la **Corbeille** du sélecteur de projet et peut être restauré jusque-là.
+
+## Travailler en équipe
+
+1. Ouvrez le menu en haut à droite et choisissez **Paramètres du projet**.
+2. Sous **Inviter une personne**, saisissez l’adresse e-mail et choisissez **Inviter**.
+3. La personne invitée reçoit un e-mail et rejoint le projet.
+
+Chaque personne du projet a le rôle **Membre** ou **Administrateur** ; il reste toujours au moins un administrateur. Les modifications des autres apparaissent sans recharger la page.
+
+## Historique des versions
+
+Chaque modification est enregistrée et reste traçable. **Ouvrir l’historique des versions** dans le menu en haut à droite (`Alt` + `V`) montre qui a modifié quoi et quand, et restaure des états antérieurs.
+
+## Saisons
+
+Les séries appartiennent toujours à une saison. Les saisons régulières durent douze mois et commencent le premier jour du mois défini dans le **modèle de saison**, par exemple le 1er janvier ou le 1er octobre.
+
+- Le **sélecteur de saison** de la barre supérieure affiche la saison active. Vous y changez de saison ou créez la suivante.
+- Modifiez le modèle de saison dans les **Paramètres du projet**. Le changement ne s’applique qu’aux saisons créées ensuite.
+- Les dates de plantation d’une série se situent dans sa saison.
+
+### Créer une nouvelle saison
+
+1. Ouvrez le sélecteur de saison et choisissez la proposition **Créer la saison …**.
+2. Activez **Copier les plans de culture** pour partir des séries de la saison précédente.
+3. Confirmez avec **Créer**.
+
+Si le modèle ne suit pas directement la dernière saison, choisissez de garder l’écart ou le chevauchement, de créer une saison de transition ou de fixer vous-même le début.
+
+### Reprendre les données d’une saison antérieure
+
+**Copier les données** dans le menu d’une saison copie les séries d’une saison antérieure :
+
+1. Choisissez la **Saison source**.
+2. Facultatif : **Utiliser les dates réelles pour la planification**. En l’absence de date réelle, la date prévue est reprise.
+3. Vérifiez l’**Aperçu**. Il indique combien de séries sont ajoutées et lesquelles ne tiennent pas dans la saison cible.
+4. En cas de conflits de rotation des cultures, choisissez **Copier sans planche**, **Copier malgré tout sur les mêmes planches** ou **Ne pas copier**.
+
+Les séries pluriannuelles se poursuivent et restent dans leur saison d’origine. Dans les saisons suivantes, elles sont en lecture seule ; modifiez-les dans leur saison d’origine.

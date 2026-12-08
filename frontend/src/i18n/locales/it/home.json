@@ -68,7 +68,8 @@
       "features": "Funzioni",
       "cropLibrary": "Biblioteca delle colture",
       "openSource": "Open source",
-      "about": "Il progetto"
+      "about": "Il progetto",
+      "manual": "Manuale"
     }
   },
   "features": {
@@ -549,6 +550,84 @@
       "imprint": "Note legali di OpenFarmPlanner: identificazione del fornitore, contatti e responsabile ai sensi del § 5 ECG (legge austriaca sul commercio elettronico).",
       "privacy": "Informativa sulla privacy di OpenFarmPlanner: informazioni su hosting, registrazione, dati dei progetti, cookie e diritti previsti dal GDPR.",
       "terms": "Condizioni d'uso di OpenFarmPlanner: regole su account, contenuti, biblioteca pubblica delle colture e responsabilità."
+    }
+  },
+  "manual": {
+    "navLabel": "Capitoli del manuale",
+    "contents": "Indice",
+    "searchPlaceholder": "Cerca nel manuale",
+    "searchLabel": "Cerca nel manuale",
+    "searchClear": "Cancella ricerca",
+    "searchResultsTitle": "Risultati della ricerca",
+    "searchResultCount": "Risultati: {{count}}",
+    "searchEmpty": "Nessun risultato per «{{query}}». Prova un’altra parola o una parte di parola.",
+    "searchLoading": "Ricerca nel manuale…",
+    "previous": "Capitolo precedente",
+    "next": "Capitolo successivo",
+    "pagerLabel": "Altri capitoli",
+    "loadError": "Impossibile caricare questo capitolo. Ricarica la pagina.",
+    "chaptersTitle": "Capitoli",
+    "chapters": {
+      "overview": {
+        "title": "Manuale",
+        "metaTitle": "Manuale d’uso – OpenFarmPlanner",
+        "description": "Il manuale di OpenFarmPlanner: passo dopo passo dalle superfici coltivate e dalle colture al piano colturale, alla grafica, alle raccolte e al fabbisogno di sementi."
+      },
+      "gettingStarted": {
+        "title": "Primi passi",
+        "metaTitle": "Primi passi – Manuale – OpenFarmPlanner",
+        "description": "Crea un account o avvia la demo, configura il tuo primo progetto e arriva in pochi passi al tuo primo piano colturale."
+      },
+      "projectsAndSeasons": {
+        "title": "Progetti e stagioni",
+        "metaTitle": "Progetti e stagioni – Manuale – OpenFarmPlanner",
+        "description": "Creare e cambiare progetto, invitare membri, gestire le stagioni e ripristinare modifiche dalla cronologia delle versioni."
+      },
+      "growingAreas": {
+        "title": "Superfici coltivate",
+        "metaTitle": "Superfici coltivate – Manuale – OpenFarmPlanner",
+        "description": "Creare siti, appezzamenti e aiuole, modificarli direttamente nella tabella, duplicarli e rimuoverli."
+      },
+      "crops": {
+        "title": "Colture e biblioteca delle colture",
+        "metaTitle": "Colture e biblioteca delle colture – Manuale – OpenFarmPlanner",
+        "description": "Gestire colture e varietà, inserire distanze e periodi e scambiare colture con la biblioteca aperta."
+      },
+      "plantingPlans": {
+        "title": "Piano colturale e calendario",
+        "metaTitle": "Piano colturale e calendario – Manuale – OpenFarmPlanner",
+        "description": "Pianificare quale coltura occupa quale aiuola e quando: date, superfici, rotazione, date previste ed effettive e calendario colturale."
+      },
+      "graphic": {
+        "title": "Pianificazione grafica delle colture",
+        "metaTitle": "Pianificazione grafica delle colture – Manuale – OpenFarmPlanner",
+        "description": "Disporre le superfici in scala e collocare le piante in file, aree o singolarmente: selezione, modifica e vista."
+      },
+      "harvestAndYield": {
+        "title": "Raccolta e resa",
+        "metaTitle": "Raccolta e resa – Manuale – OpenFarmPlanner",
+        "description": "Pianificare le quantità di raccolta attese, registrare le raccolte e confrontare le stagioni nella panoramica delle rese."
+      },
+      "purchasing": {
+        "title": "Sementi, piantine e fornitori",
+        "metaTitle": "Sementi, piantine e fornitori – Manuale – OpenFarmPlanner",
+        "description": "Leggere il fabbisogno di sementi e di piantine dal piano colturale e registrare i fornitori con le confezioni."
+      },
+      "importAndExport": {
+        "title": "Importazione ed esportazione",
+        "metaTitle": "Importazione ed esportazione – Manuale – OpenFarmPlanner",
+        "description": "Importare colture da fogli di calcolo, esportarle come tabella o JSON e creare un’esportazione dei dati del tuo account."
+      },
+      "shortcutsAndGestures": {
+        "title": "Scorciatoie da tastiera e gesti",
+        "metaTitle": "Scorciatoie da tastiera e gesti – Manuale – OpenFarmPlanner",
+        "description": "Tutte le scorciatoie da tastiera e i gesti con mouse e touch di OpenFarmPlanner a colpo d’occhio, ordinati per area di lavoro."
+      },
+      "faq": {
+        "title": "Domande frequenti",
+        "metaTitle": "Domande frequenti – Manuale – OpenFarmPlanner",
+        "description": "Risposte alle domande frequenti e aiuto quando qualcosa non funziona come previsto."
+      }
     }
   }
 }

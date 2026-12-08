@@ -19,6 +19,7 @@ const labels: Record<string, string> = {
   'globalMenu.pageHelp': 'Hilfe zu dieser Seite',
   'globalMenu.pageHelpUnavailable': 'Für diese Seite ist keine spezifische Hilfe verfügbar.',
   'globalMenu.appHelp': 'App-Hilfe',
+  'globalMenu.manual': 'Handbuch',
   'globalMenu.feedback': 'Feedback geben',
   'globalMenu.whatsNew': 'Was ist neu?',
   'globalMenu.whatsNewUnread': 'Neu',
@@ -62,7 +63,7 @@ describe('GlobalMenu (desktop)', () => {
       <GlobalMenu {...baseProps} onClose={onClose} anchorEl={anchor} onOpenWhatsNew={onOpenWhatsNew} whatsNewUnread />,
     );
     const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
-    expect(items.slice(3, 5)).toEqual(['App-Hilfe', 'Was ist neu?Neu']);
+    expect(items.slice(3, 6)).toEqual(['App-Hilfe', 'Handbuch', 'Was ist neu?Neu']);
     rerender(<GlobalMenu {...baseProps} onClose={onClose} anchorEl={anchor} onOpenWhatsNew={onOpenWhatsNew} />);
     const entry = screen.getByRole('menuitem', { name: 'Was ist neu?' });
     await userEvent.click(entry);
@@ -82,6 +83,7 @@ describe('GlobalMenu (desktop)', () => {
       'Versionsverlauf öffnen',
       'Tastenkürzel?',
       'App-Hilfe',
+      'Handbuch',
       'Feedback geben',
       'Kontoeinstellungen',
       'SpracheDeutsch',
@@ -185,7 +187,7 @@ describe('GlobalMenu (mobile) "Hilfe zu dieser Seite" entry', () => {
 });
 
 describe('GlobalMenu "Feedback geben" entry', () => {
-  it('sits directly below "App-Hilfe" and opens the feedback dialog', async () => {
+  it('closes the help entries and opens the feedback dialog', async () => {
     const anchor = document.createElement('button');
     document.body.appendChild(anchor);
     const onOpenFeedback = vi.fn();
@@ -194,7 +196,7 @@ describe('GlobalMenu "Feedback geben" entry', () => {
     render(<GlobalMenu {...baseProps} anchorEl={anchor} onOpenFeedback={onOpenFeedback} onClose={onClose} />);
 
     const labelsInOrder = screen.getAllByRole('menuitem').map((item) => item.textContent);
-    expect(labelsInOrder[labelsInOrder.indexOf('App-Hilfe') + 1]).toBe('Feedback geben');
+    expect(labelsInOrder[labelsInOrder.indexOf('Handbuch') + 1]).toBe('Feedback geben');
 
     await userEvent.click(screen.getByRole('menuitem', { name: 'Feedback geben' }));
     expect(onOpenFeedback).toHaveBeenCalledTimes(1);
@@ -208,7 +210,30 @@ describe('GlobalMenu "Feedback geben" entry', () => {
     render(<GlobalMenu {...baseProps} isMobile anchorEl={anchor} />);
 
     const labelsInOrder = screen.getAllByRole('menuitem').map((item) => item.textContent);
-    expect(labelsInOrder[labelsInOrder.indexOf('App-Hilfe') + 1]).toBe('Feedback geben');
+    expect(labelsInOrder[labelsInOrder.indexOf('Handbuch') + 1]).toBe('Feedback geben');
+  });
+});
+
+describe('GlobalMenu "Handbuch" entry', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('de');
+  });
+
+  it.each([false, true])('opens the manual in the app language in a new tab (mobile: %s)', async (isMobile) => {
+    const anchor = document.createElement('button');
+    document.body.appendChild(anchor);
+    const onClose = vi.fn();
+    await i18n.changeLanguage('fr');
+
+    render(<GlobalMenu {...baseProps} isMobile={isMobile} anchorEl={anchor} onClose={onClose} />);
+
+    const labelsInOrder = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(labelsInOrder[labelsInOrder.indexOf('App-Hilfe') + 1]).toBe('Handbuch');
+    const entry = screen.getByRole('menuitem', { name: 'Handbuch' });
+    expect(entry).toHaveAttribute('href', '/fr/manuel');
+    expect(entry).toHaveAttribute('target', '_blank');
+    await userEvent.click(entry);
+    expect(onClose).toHaveBeenCalled();
   });
 });
 

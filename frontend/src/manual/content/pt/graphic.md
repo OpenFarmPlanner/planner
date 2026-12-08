@@ -1,0 +1,45 @@
+A vista gráfica mostra as áreas de cultivo como planta à escala, tal como estão no terreno. Encontra-a em **Planeamento de culturas → Gráfico**.
+
+> A vista gráfica está marcada como **Beta** e ainda em desenvolvimento. É opcional: pode planear todo o cultivo nas tabelas. Ambas usam os mesmos dados; as posições nunca são acrescentadas automaticamente.
+
+## Escolher exploração e modo
+
+1. Escolha a exploração na barra de ferramentas acima do gráfico.
+2. Escolha o modo:
+   - **Planeamento**: colocar plantas nos canteiros e posicionar séries.
+   - **Editar áreas**: adicionar, mover e rodar parcelas e canteiros e alterar as suas dimensões.
+
+## Selecionar
+
+- Clique num canteiro, parcela ou plantação para ver os detalhes e as tarefas no painel lateral. No telemóvel, aparecem num painel na parte inferior.
+- `Shift`, `Ctrl` ou `⌘` + clique acrescenta objetos à seleção ou retira-os.
+- Trace um retângulo de seleção a partir de um espaço vazio.
+- Nos ecrãs táteis, prima um objeto sem soltar, escolha **Selecionar vários** e toque nos outros objetos. **Selecionar com uma caixa** está nas ferramentas do esquema.
+
+## Deslocar a vista e ampliar
+
+- **Deslocar**: arraste com o botão do meio do rato, com `Espaço` premido ou com a ferramenta mão (`H`). Também funciona sobre objetos e durante uma edição. Nos ecrãs táteis, arraste com um dedo.
+- **Teclas de seta**: com o foco no gráfico, movem uma seleção deslocável; caso contrário, a vista. `Ctrl` + seta (`⌘` + seta no Mac) move sempre a vista.
+- **Ampliar**: com a roda do rato, um gesto de pinça ou os botões de zoom. **Enquadrar toda a vista** mostra a exploração inteira.
+- Aproxime a vista para ver as linhas e os pontos de plantação planeados.
+
+## Adicionar plantas
+
+**Adicionar plantas** trabalha na área selecionada:
+
+- **Uma a uma** coloca uma planta por clique, por exemplo uma árvore de fruto.
+- **Linha** e **Zona** precisam de dois pontos: arraste, ou clique ou toque duas vezes.
+- **Preencher toda a área** planta a área inteira.
+
+As hortícolas desenhadas como zona num canteiro passam a ser uma disposição da plantação. Nas plantas individuais, o ponto indica a posição do caule e o círculo translúcido o diâmetro da planta.
+
+## Mover plantas guardadas
+
+Arraste uma planta guardada para corrigir a sua posição; nos ecrãs táteis, toque-lhe primeiro. Se ficar noutra área de cultivo, a série é dividida ou a planta junta-se a uma série correspondente. A colheita atribuída é repartida pelo número de plantas.
+
+## Editar áreas
+
+No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as suas dimensões. `Delete` verifica se a seleção pode ser removida.
+
+- O azul-claro indica a área livre fora das parcelas e o verde-claro a área livre dentro das parcelas, fora dos canteiros.
+- Um aviso de disposição assinala caminhos demasiado estreitos; um problema de disposição, sobreposições ou áreas fora do limite.

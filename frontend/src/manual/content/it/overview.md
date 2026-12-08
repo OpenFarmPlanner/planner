@@ -1,0 +1,20 @@
+OpenFarmPlanner è un pianificatore colturale gratuito e open source per orti commerciali, agricoltura supportata dalla comunità e altre aziende con molte colture diverse. Questo manuale spiega passo per passo come pianificare e seguire la tua stagione.
+
+## Com’è organizzato OpenFarmPlanner
+
+Tutto ciò che inserisci appartiene a un **progetto**, di solito la tua azienda. All’interno di un progetto lavori in quest’ordine:
+
+1. **Superfici coltivate**: creare siti, appezzamenti e aiuole.
+2. **Colture**: gestire colture e varietà con distanze, durate colturali e rese.
+3. **Piano colturale**: decidere quale coltura cresce in quale aiuola e quando.
+4. Il **calendario colturale**, il **fabbisogno di sementi** e **di piantine** e la **panoramica delle rese** ne derivano automaticamente.
+
+Le serie appartengono sempre a una **stagione**. Ciò che modifichi in una tabella è subito aggiornato ovunque.
+
+## Aiuto nell’app
+
+- Un suggerimento spiega i pulsanti che mostrano solo un’icona.
+- Il **?** accanto al titolo della pagina spiega i concetti chiave della pagina e rimanda al capitolo corrispondente di questo manuale.
+- Con `Ctrl` + `K` o `Alt` + `K` cerchi le azioni; `?` mostra tutte le scorciatoie da tastiera. Vedi [Scorciatoie da tastiera e gesti](manual:shortcuts-and-gestures).
+
+> Sei nuovo? Inizia dai [Primi passi](manual:getting-started) e prova tutto nella demo, senza registrarti.

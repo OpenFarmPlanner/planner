@@ -1,0 +1,36 @@
+Under **Harvest & yield** you plan expected harvest quantities and record what you actually harvested.
+
+## Yield overview
+
+The **yield overview** calculates the expected quantity for each planting plan of the active season:
+
+- expected yield per m² × planned area, or
+- expected yield per plant × calculated plant count.
+
+The quantity is spread across the days of the harvest period. A warning lists planting plans with missing or invalid inputs.
+
+- Filter to one crop or switch between weeks and months under **Display**.
+- Hover over a bar, or press `Space` when it has focus, to see the period, crop and expected quantity.
+
+The expected yields come from the crop data, see [Crops](manual:crops).
+
+## Record harvests
+
+1. Open **Harvests** and choose **Add harvest**.
+2. Choose the crop, date and quantity with a unit: kilograms, grams, pieces or bunches.
+3. Use **Assign to a planting plan** to assign the harvest to one or more planting plans.
+
+You can also record a planting plan's actual harvest dates in the [planting plan table](manual:planting-plans#planned-and-actual).
+
+## Compare seasons
+
+**Compare seasons** in the yield overview sets recorded harvests of several seasons side by side.
+
+- Recorded quantities follow the harvest date. Weighed quantities, pieces and bunches stay separate.
+- With a location, field or bed filter, only assigned quantities count.
+- Yield per m² by crop uses the assigned harvests and the areas of the same planting plans.
+- Hatched bars mark partial values, a dash a missing value.
+
+## Record losses
+
+If plants are lost to pests or diseases, record the loss on the planting plan. That way it stays clear why a harvest turned out smaller.

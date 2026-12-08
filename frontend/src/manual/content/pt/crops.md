@@ -1,0 +1,45 @@
+Em **Culturas** mantém as culturas que cultiva, com as suas propriedades principais: espaçamentos, tempos de cultivo, viveiro, densidade de sementeira e rendimentos. As séries, o calendário de cultivo e as necessidades de sementes e de plantas de viveiro calculam com estes dados.
+
+## Culturas e variedades
+
+1. Adicione uma cultura com o ícone de mais ou obtenha-a na [biblioteca de culturas](manual:crops#biblioteca-de-culturas).
+2. Selecione uma cultura na lista para ver e editar os detalhes.
+3. Adicione **variedades** a uma cultura. O que não for indicado numa variedade é obtido da cultura.
+
+O menu da cultura oferece mais ações, como versões, exportação ou eliminação.
+
+## Períodos sazonais
+
+Os períodos de **viveiro**, **sementeira direta** e **transplantação** indicam os decêndios ou as semanas de calendário habituais do ano. Servem de orientação no planeamento das séries.
+
+- Um período pode ser limitado a um ambiente de cultivo: ar livre, túnel ou estufa. As séries em parcelas com esse ambiente usam então esses períodos; as restantes, os gerais.
+- A **duração da colheita** conta os dias entre o início e o fim da colheita de uma série.
+
+## Rotação de culturas e consociação
+
+Em **Propriedades da rotação de culturas** define a **família botânica** e o **intervalo de rotação**. O intervalo de rotação é o número de anos sem essa família botânica no mesmo canteiro. Sem valor próprio, aplica-se o valor predefinido da família botânica.
+
+O planeamento usa os bons e maus vizinhos de uma cultura para verificar a consociação no mesmo canteiro.
+
+## Culturas perenes
+
+- Se um período de colheita terminar antes de começar, continua no ano seguinte.
+- Os **anos até à primeira colheita** contam a partir da transplantação. Zero ou um campo vazio permite colher a partir da data de transplantação.
+- Planeie árvores e arbustos como plantas individuais na [vista gráfica](manual:graphic).
+
+## Biblioteca de culturas
+
+A biblioteca de culturas contém culturas mantidas pela comunidade, que qualquer projeto pode usar.
+
+- **Importar**: copia uma cultura para o projeto como cópia própria.
+- **Atualizar**: quando uma cultura importada muda na biblioteca, a alteração aparece na sua cultura e pode decidir que valores adotar.
+- **Fixar**: os valores próprios podem ser fixados localmente. As atualizações não os substituem.
+- **Partilhar**: **Partilhar na biblioteca** publica uma cultura própria ou as suas melhorias.
+
+Cada alteração na biblioteca fica guardada como versão. Em **Discussões** pode falar sobre uma entrada com outras pessoas.
+
+> O ícone junto a uma cultura mostra o estado: ainda não partilhada, atualizada, versão mais recente na biblioteca, diferente da biblioteca ou a aguardar aprovação.
+
+## Importar e exportar culturas
+
+**Importar/Exportar** troca culturas como folha de cálculo. Os pormenores estão em [Importação e exportação](manual:import-and-export).

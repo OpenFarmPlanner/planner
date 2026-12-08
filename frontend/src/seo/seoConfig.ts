@@ -16,6 +16,14 @@
  * `VITE_PUBLIC_SITE_URL`; everything else derives from `resolveSiteUrl()`.
  */
 
+import {
+  MANUAL_CHAPTER_IDS,
+  manualChapterKey,
+  manualChapterPaths,
+  manualPageId,
+  type ManualPageId,
+} from '../manual/manualChapters.ts';
+
 /** Fallback canonical site URL when `VITE_PUBLIC_SITE_URL` is not provided. */
 export const DEFAULT_SITE_URL = 'https://openfarmplanner.org';
 
@@ -97,7 +105,7 @@ export const OG_LOCALES: Readonly<Record<SeoLanguage, string>> = {
   nl: 'nl_NL',
 };
 
-export type PublicPageId = 'home' | 'about' | 'imprint' | 'privacy' | 'terms';
+export type PublicPageId = 'home' | 'about' | 'imprint' | 'privacy' | 'terms' | ManualPageId;
 
 export interface PublicPage {
   id: PublicPageId;
@@ -175,6 +183,15 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     titleKey: 'seo.titles.terms',
     descriptionKey: 'seo.descriptions.terms',
   },
+  // The user manual (#2346): its start page and one page per chapter.
+  ...MANUAL_CHAPTER_IDS.map((chapter): PublicPage => ({
+    id: manualPageId(chapter),
+    paths: manualChapterPaths(chapter),
+    changefreq: 'monthly',
+    priority: chapter === 'overview' ? 0.6 : 0.5,
+    titleKey: `manual.chapters.${manualChapterKey(chapter)}.metaTitle`,
+    descriptionKey: `manual.chapters.${manualChapterKey(chapter)}.description`,
+  })),
 ];
 
 /** One language version of a public page — the unit that is served, prerendered and listed in the sitemap. */

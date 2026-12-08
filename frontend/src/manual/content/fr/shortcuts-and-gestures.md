@@ -1,0 +1,36 @@
+La plupart des fonctions sont aussi accessibles au clavier. Sur écran tactile, les gestes remplacent la souris.
+
+## Rechercher une action
+
+`Ctrl` + `K` ou `Alt` + `K` ouvre la recherche d’actions. Tapez quelques lettres, par exemple « planche » ou « saison », et choisissez l’action avec `Entrée`. Vous trouvez ainsi chaque fonction sans connaître son menu.
+
+## Tous les raccourcis clavier
+
+`?` ouvre dans l’application la liste de tous les raccourcis clavier, regroupés par espace de travail. La liste suivante est générée à partir des mêmes définitions :
+
+```ofp-shortcuts
+```
+
+Sur Mac, utilisez `⌘` au lieu de `Ctrl`.
+
+## Tableaux
+
+- Double-cliquez sur une cellule, appuyez sur `Entrée` ou commencez à taper pour la modifier. `Échap` annule la saisie.
+- Un clic droit ouvre le menu contextuel d’une ligne.
+- Sur écran tactile, un appui suffit pour modifier une cellule.
+
+## Vue graphique à la souris et au toucher
+
+| Action | Souris et clavier | Tactile |
+| --- | --- | --- |
+| Déplacer la vue | bouton central, `Espace` + glisser ou outil main (`H`) | glisser avec un doigt |
+| Zoomer | molette | pincer |
+| Sélectionner plusieurs objets | `Maj`, `Ctrl` ou `⌘` + clic | appui long, **Sélection multiple** |
+| Rectangle de sélection | glisser depuis un espace vide | **Sélectionner avec un cadre** |
+| Déplacer la sélection | glisser ou touches fléchées | toucher, puis glisser |
+
+Plus de détails dans le chapitre [Planification graphique des cultures](manual:graphic#deplacer-la-vue-et-zoomer).
+
+## Vue d’ensemble
+
+Faites glisser les cartes de tâches d’une colonne à l’autre avec la souris ; sur écran tactile après un appui prolongé. Le menu de la carte permet aussi de changer le statut au clavier.

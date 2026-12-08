@@ -1,0 +1,34 @@
+Die Flächen deines Betriebs sind in drei Ebenen gegliedert:
+
+- **Standort**: ein Ort deines Betriebs, zum Beispiel der Hof oder ein Pachtacker. Ein Projekt hat mindestens einen Standort.
+- **Parzelle**: ein Teil eines Standorts, zum Beispiel ein Feld oder ein Folientunnel.
+- **Beet**: die kleinste Fläche, auf der Kulturen wachsen. Anbaupläne werden Beeten zugeordnet.
+
+Du findest alles unter **Anbauflächen**. Die Listenansicht zeigt die Struktur als Baum, die [Grafik](manual:graphic) als maßstäblichen Plan. Beide nutzen dieselben Daten.
+
+## Parzellen und Beete anlegen
+
+1. Öffne **Anbauflächen**.
+2. Fahre mit der Maus über einen Standort oder eine Parzelle und wähle das Plus-Symbol. So legst du darunter eine Parzelle oder ein Beet an.
+3. Trage Name, Länge und Breite direkt in der Tabelle ein.
+
+### Mehrere Beete auf einmal
+
+Im Kontextmenü einer Parzelle legst du mit **Mehrere Beete anlegen** gleich große Beete auf einmal an. Mit **Parzelle duplizieren** kopierst du eine Parzelle samt ihren Beeten.
+
+### Weitere Standorte
+
+Bewirtschaftest du mehrere Orte, lege unter **Standorte** weitere an und ergänze Adresse, Koordinaten, Bodenart oder Beschreibung. Parzellen ordnest du dann dem passenden Standort zu.
+
+## Bearbeiten und entfernen
+
+- Einträge bearbeitest du direkt in der Tabelle.
+- Mit dem Symbol **Anbauplan für dieses Beet erstellen** planst du direkt auf einem Beet.
+- Umbenennen, Entfernen und weitere Aktionen findest du per Rechtsklick im Kontextmenü.
+- Beim Entfernen entscheidest du, ob untergeordnete Einträge erhalten bleiben. Behältst du sie, bleiben erfasste Arbeiten ihrer Fläche zugeordnet; reine Planungen werden frei.
+
+## Anbauumgebung und Fruchtfolge
+
+Für eine Parzelle legst du die Anbauumgebung fest: **Freiland**, **Folientunnel** oder **Gewächshaus**. Kulturen können dafür eigene Zeiträume haben, siehe [Kulturen](manual:crops#saisonale-zeitraume).
+
+Die Fruchtfolge wird je Beet geprüft, sobald du einem Anbauplan ein Beet zuordnest. Mehr dazu unter [Anbaupläne](manual:planting-plans#fruchtfolge-und-passende-beete).

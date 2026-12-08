@@ -1,0 +1,45 @@
+## Projetos
+
+Um projeto reúne todos os dados de uma exploração: áreas de cultivo, culturas, séries, colheitas e fornecedores. Pode trabalhar em vários projetos.
+
+- Com o seletor de projetos da barra superior, abre outro projeto ou cria um com **Novo projeto**.
+- Um projeto eliminado fica 30 dias na **Reciclagem** do seletor de projetos e pode ser restaurado até lá.
+
+## Trabalhar em equipa
+
+1. Abra o menu no canto superior direito e escolha **Definições do projeto**.
+2. Em **Convidar alguém**, introduza o endereço de e-mail e escolha **Convidar**.
+3. A pessoa convidada recebe um e-mail e junta-se ao projeto.
+
+Cada pessoa no projeto tem a função **Membro** ou **Administrador**; há sempre pelo menos um administrador. As alterações de outras pessoas aparecem sem recarregar a página.
+
+## Histórico de versões
+
+Cada alteração é guardada e pode ser consultada. **Abrir histórico de versões** no menu do canto superior direito (`Alt` + `V`) mostra quem alterou o quê e quando, e restaura estados anteriores.
+
+## Épocas
+
+As séries pertencem sempre a uma época. As épocas regulares duram doze meses e começam no primeiro dia do mês definido no **padrão de épocas**, por exemplo a 1 de janeiro ou a 1 de outubro.
+
+- O **seletor de épocas** na barra superior mostra a época ativa. Aí muda de época ou cria a seguinte.
+- O padrão de épocas altera-se nas **Definições do projeto**. A alteração aplica-se apenas às épocas criadas depois.
+- As datas de transplantação de uma série ficam dentro da sua época.
+
+### Criar uma nova época
+
+1. Abra o seletor de épocas e escolha a sugestão **Criar época …**.
+2. Ative **Copiar os planos de cultivo** se quiser partir das séries da época anterior.
+3. Confirme com **Criar**.
+
+Se o padrão não continuar sem interrupção a partir da última época, escolha se mantém o intervalo ou a sobreposição, se cria uma época de transição ou se define o início.
+
+### Copiar dados de uma época anterior
+
+**Copiar dados** no menu de uma época copia séries de uma época anterior:
+
+1. Escolha a **Época de origem**.
+2. Opcional: **Usar datas efetivas no planeamento**. Onde falta uma data efetiva, é usada a data planeada anterior.
+3. Verifique a **Pré-visualização**. Mostra quantas séries são acrescentadas e quais não cabem na época de destino.
+4. Se houver conflitos de rotação de culturas, escolha **Copiar sem canteiro**, **Copiar para os mesmos canteiros mesmo assim** ou **Não copiar**.
+
+As séries perenes continuam e ficam na época de origem. Nas épocas seguintes são só de leitura; edite-as na época de origem.

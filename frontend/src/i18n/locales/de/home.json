@@ -64,7 +64,8 @@
       "features": "Funktionen",
       "cropLibrary": "Kulturbibliothek",
       "openSource": "Open Source",
-      "about": "Über das Projekt"
+      "about": "Über das Projekt",
+      "manual": "Handbuch"
     }
   },
   "features": {
@@ -545,6 +546,84 @@
       "imprint": "Impressum von OpenFarmPlanner: Anbieterkennzeichnung, Kontaktangaben und verantwortliche Person gemäß § 5 ECG.",
       "privacy": "Datenschutzerklärung von OpenFarmPlanner: Informationen zu Hosting, Registrierung, Projektdaten, Cookies und deinen Rechten nach der DSGVO.",
       "terms": "Nutzungsbedingungen von OpenFarmPlanner: Regeln zu Accounts, Inhalten, der öffentlichen Kulturbibliothek und Haftung."
+    }
+  },
+  "manual": {
+    "navLabel": "Kapitel des Handbuchs",
+    "contents": "Inhalt",
+    "searchPlaceholder": "Im Handbuch suchen",
+    "searchLabel": "Handbuch durchsuchen",
+    "searchClear": "Suche leeren",
+    "searchResultsTitle": "Suchergebnisse",
+    "searchResultCount": "Treffer: {{count}}",
+    "searchEmpty": "Keine Treffer für „{{query}}“. Versuche ein anderes Wort oder einen Wortteil.",
+    "searchLoading": "Handbuch wird durchsucht …",
+    "previous": "Vorheriges Kapitel",
+    "next": "Nächstes Kapitel",
+    "pagerLabel": "Weitere Kapitel",
+    "loadError": "Dieses Kapitel konnte nicht geladen werden. Lade die Seite neu.",
+    "chaptersTitle": "Kapitel",
+    "chapters": {
+      "overview": {
+        "title": "Handbuch",
+        "metaTitle": "Handbuch – OpenFarmPlanner",
+        "description": "Das Handbuch zu OpenFarmPlanner: Schritt für Schritt von Anbauflächen und Kulturen über Anbaupläne und Grafik bis zu Ernte und Saatgutbedarf."
+      },
+      "gettingStarted": {
+        "title": "Erste Schritte",
+        "metaTitle": "Erste Schritte – Handbuch – OpenFarmPlanner",
+        "description": "Konto anlegen oder die Demo starten, das erste Projekt einrichten und in wenigen Schritten zum ersten Anbauplan."
+      },
+      "projectsAndSeasons": {
+        "title": "Projekte und Saisonen",
+        "metaTitle": "Projekte und Saisonen – Handbuch – OpenFarmPlanner",
+        "description": "Projekte anlegen und wechseln, Mitglieder einladen, Saisonen verwalten und Änderungen über den Versionsverlauf zurückholen."
+      },
+      "growingAreas": {
+        "title": "Anbauflächen",
+        "metaTitle": "Anbauflächen – Handbuch – OpenFarmPlanner",
+        "description": "Standorte, Parzellen und Beete anlegen, direkt in der Tabelle bearbeiten, duplizieren und entfernen."
+      },
+      "crops": {
+        "title": "Kulturen und Kulturbibliothek",
+        "metaTitle": "Kulturen und Kulturbibliothek – Handbuch – OpenFarmPlanner",
+        "description": "Kulturen und Sorten pflegen, Abstände und Zeiträume eintragen und Kulturen mit der offenen Kulturbibliothek austauschen."
+      },
+      "plantingPlans": {
+        "title": "Anbaupläne und Anbaukalender",
+        "metaTitle": "Anbaupläne und Anbaukalender – Handbuch – OpenFarmPlanner",
+        "description": "Planen, welche Kultur wann auf welchem Beet steht: Termine, Flächen, Fruchtfolge, Plan- und Ist-Termine und der Anbaukalender."
+      },
+      "graphic": {
+        "title": "Grafische Anbauplanung",
+        "metaTitle": "Grafische Anbauplanung – Handbuch – OpenFarmPlanner",
+        "description": "Flächen maßstäblich anordnen und Pflanzen in Reihen, Bereichen oder einzeln platzieren: Auswahl, Bearbeiten und Ansicht."
+      },
+      "harvestAndYield": {
+        "title": "Ernte und Ertrag",
+        "metaTitle": "Ernte und Ertrag – Handbuch – OpenFarmPlanner",
+        "description": "Erwartete Erntemengen planen, Ernten erfassen und Saisonen in der Ertragsübersicht vergleichen."
+      },
+      "purchasing": {
+        "title": "Saatgut, Jungpflanzen und Lieferanten",
+        "metaTitle": "Saatgut, Jungpflanzen und Lieferanten – Handbuch – OpenFarmPlanner",
+        "description": "Saatgut- und Jungpflanzenbedarf aus den Anbauplänen ablesen und Lieferanten mit Packungsgrößen hinterlegen."
+      },
+      "importAndExport": {
+        "title": "Import und Export",
+        "metaTitle": "Import und Export – Handbuch – OpenFarmPlanner",
+        "description": "Kulturen aus Tabellen importieren, als Tabelle oder JSON exportieren und einen Export deiner Kontodaten erstellen."
+      },
+      "shortcutsAndGestures": {
+        "title": "Tastenkürzel und Gesten",
+        "metaTitle": "Tastenkürzel und Gesten – Handbuch – OpenFarmPlanner",
+        "description": "Alle Tastenkürzel sowie Maus- und Touch-Gesten von OpenFarmPlanner auf einen Blick, nach Arbeitsbereich geordnet."
+      },
+      "faq": {
+        "title": "Häufige Fragen",
+        "metaTitle": "Häufige Fragen – Handbuch – OpenFarmPlanner",
+        "description": "Antworten auf häufige Fragen und Hilfe, wenn etwas nicht wie erwartet funktioniert."
+      }
     }
   }
 }

@@ -1,6 +1,9 @@
 # AGENTS.md
 
 Use the repository root [`CLAUDE.md`](CLAUDE.md) as the primary source of project instructions.
+That includes keeping the [user manual](docs/user-manual.md) current: a
+user-visible change updates the affected chapters in the same PR or states
+why the manual stays unchanged.
 
 Step-by-step procedures for recurring tasks (migrations, release and deploy,
 user-facing release notes, public pages, UI text, QA sweeps, security reviews,

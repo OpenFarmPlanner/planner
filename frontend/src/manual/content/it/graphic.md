@@ -1,0 +1,45 @@
+La vista grafica mostra le tue superfici coltivate come pianta in scala, così come si trovano sul terreno. La trovi in **Pianificazione colturale → Grafica**.
+
+> La vista grafica è contrassegnata come **Beta** ed è ancora in sviluppo. È facoltativa: puoi pianificare tutte le colture nelle tabelle. Entrambe usano gli stessi dati; le posizioni non vengono mai aggiunte automaticamente.
+
+## Scegliere sito e modalità
+
+1. Scegli il sito nella barra degli strumenti sopra il grafico.
+2. Scegli la modalità:
+   - **Pianificazione**: collocare piante nelle aiuole e posizionare le serie.
+   - **Modifica superfici**: aggiungere, spostare e ruotare appezzamenti e aiuole e cambiarne le dimensioni.
+
+## Selezionare
+
+- Fai clic su un’aiuola, un appezzamento o una piantagione per vederne dettagli e attività nel pannello laterale. Sullo smartphone compaiono in un pannello in basso.
+- `Maiusc`, `Ctrl` o `⌘` + clic aggiunge oggetti alla selezione o li toglie.
+- Traccia un rettangolo di selezione da uno spazio vuoto.
+- Sul touchscreen tieni premuto un oggetto, scegli **Seleziona più elementi** e tocca altri oggetti. **Seleziona con un riquadro** si trova negli strumenti della mappa.
+
+## Spostare la vista e zoomare
+
+- **Spostare**: trascina con il tasto centrale del mouse, tenendo premuto `Spazio` o con lo strumento mano (`H`). Funziona anche sopra gli oggetti e mentre modifichi qualcosa. Sul touchscreen trascina con un dito.
+- **Frecce**: con il focus nella grafica spostano una selezione spostabile, altrimenti la vista. `Ctrl` + freccia (`⌘` + freccia su Mac) sposta sempre la vista.
+- **Zoom**: con la rotellina del mouse, il gesto di pizzicamento o i pulsanti di zoom. **Adatta l’intera vista** mostra tutto il sito.
+- Ingrandisci per vedere le file e i punti di impianto previsti.
+
+## Aggiungere piante
+
+**Aggiungi piante** lavora nella superficie selezionata:
+
+- **Singola** posiziona una pianta per clic, ad esempio un albero da frutto.
+- **Fila** e **Area** richiedono due punti: trascina, oppure fai clic o tocca due volte.
+- **Riempi tutta la superficie** pianta l’intera superficie.
+
+Gli ortaggi disegnati come area in un’aiuola diventano una disposizione della coltura. Per le piante singole il punto indica la posizione del fusto e il cerchio trasparente il diametro della pianta.
+
+## Spostare piante salvate
+
+Trascina una pianta salvata per correggerne la posizione; sul touchscreen toccala prima. Se finisce in un’altra superficie coltivata, la serie viene divisa o la pianta si unisce a una serie corrispondente. La raccolta assegnata viene ripartita in base al numero di piante.
+
+## Modificare le superfici
+
+In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o ne cambi le dimensioni. `Canc` verifica se puoi rimuovere la selezione.
+
+- L’azzurro mostra lo spazio libero fuori dagli appezzamenti, il verde chiaro lo spazio libero negli appezzamenti fuori dalle aiuole.
+- Un avviso di disposizione segnala passaggi troppo stretti, un problema di disposizione sovrapposizioni o superfici fuori dal confine.

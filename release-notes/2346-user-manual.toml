@@ -1,0 +1,31 @@
+id = "2346-user-manual"
+category = "new"
+highlight = true
+
+[text.de]
+summary = "Neues Handbuch: Schritt-für-Schritt-Anleitungen zu allen Bereichen, durchsuchbar und ohne Anmeldung lesbar."
+details = "Du öffnest es über „Handbuch“ im Menü oben rechts oder über den Link am Ende jeder Seitenhilfe; dort springst du direkt zum passenden Kapitel."
+
+[text.en]
+summary = "New user manual: step-by-step guides to every area, searchable and readable without signing in."
+details = "Open it from \"Manual\" in the menu at the top right or from the link at the end of every page help, which leads straight to the matching chapter."
+
+[text.fr]
+summary = "Nouveau manuel : des guides pas à pas pour chaque domaine, avec une recherche, consultables sans connexion."
+details = "Ouvrez-le depuis « Manuel » dans le menu en haut à droite ou par le lien à la fin de chaque aide de page, qui mène directement au chapitre correspondant."
+
+[text.es]
+summary = "Nuevo manual: guías paso a paso de todas las áreas, con búsqueda y sin necesidad de iniciar sesión."
+details = "Ábrelo desde «Manual» en el menú de arriba a la derecha o desde el enlace al final de cada ayuda de página, que lleva directamente al capítulo correspondiente."
+
+[text.it]
+summary = "Nuovo manuale: guide passo passo per ogni area, con ricerca e consultabili senza accedere."
+details = "Aprilo da «Manuale» nel menu in alto a destra o dal link alla fine di ogni guida della pagina, che porta direttamente al capitolo corrispondente."
+
+[text.pt]
+summary = "Novo manual: guias passo a passo para todas as áreas, com pesquisa e acessíveis sem iniciar sessão."
+details = "Abre-se em «Manual» no menu do canto superior direito ou pela ligação no fim de cada ajuda de página, que leva diretamente ao capítulo correspondente."
+
+[text.nl]
+summary = "Nieuwe handleiding: stapsgewijze uitleg voor elk onderdeel, doorzoekbaar en zonder aanmelden te lezen."
+details = "Open hem via ‘Handleiding’ in het menu rechtsboven of via de link onderaan elke paginahulp, die direct naar het passende hoofdstuk leidt."

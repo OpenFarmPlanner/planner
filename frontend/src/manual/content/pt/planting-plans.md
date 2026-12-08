@@ -1,0 +1,52 @@
+Uma série define que cultura cresce em que canteiro e quando. Planeia em três vistas em **Planeamento de culturas**: **Tabela**, **Calendário** e [Gráfico](manual:graphic). Mostram as séries da época ativa.
+
+## Criar uma série
+
+1. Abra **Planeamento de culturas → Tabela** e adicione uma linha com o ícone de mais.
+2. Escolha a cultura e a variedade.
+3. Escolha o **tipo de cultivo**: **Sementeira direta**, **Transplantação (viveiro próprio)** ou **Transplantação com plantas compradas**.
+4. Introduza a data de transplantação e escolha o canteiro.
+5. Introduza a área ocupada ou o número de plantas. O outro valor é calculado a partir dos espaçamentos.
+
+Com o botão direito, duplica uma série, por exemplo para uma sementeira escalonada. O campo de pesquisa e **Filtrar** voltam a encontrar registos individuais.
+
+## Datas
+
+- A data de sementeira e a data de transplantação estão ligadas: ao alterar uma, a outra acompanha.
+- No viveiro próprio, um início de viveiro planeado explicitamente tem prioridade. Caso contrário, a data de sementeira resulta da data de transplantação e da duração do viveiro.
+- Na sementeira direta, a data de transplantação é também a data de sementeira.
+- As datas de transplantação ficam dentro da época ativa.
+
+## Área e número de plantas
+
+Deixar a área em branco ou introduzir **max** usa a área restante do canteiro.
+
+Sem linhas, o número de plantas é estimado a partir da área e dos espaçamentos (≈). Se definir linhas nos detalhes, é o número de linhas × plantas por linha.
+
+> Exemplo: 3 linhas de 5 m com 25 cm entre plantas na linha dão 3 × 20 = 60 plantas.
+
+## Planeado e real
+
+A tabela tem três vistas de datas:
+
+- **Planeadas**: ver e editar as datas planeadas. É a vista predefinida.
+- **Reais**: as datas registadas; os valores em falta ficam em branco.
+- **Reais ou planeadas**: a data real ou, se faltar, a data planeada.
+
+As datas reais editam-se em **Reais** e **Reais ou planeadas**. A tabela guarda a última vista neste navegador. No telemóvel, registe as datas reais na série aberta.
+
+## Rotação de culturas e canteiros adequados
+
+Ao atribuir um canteiro, a rotação de culturas é verificada. Se a mesma família botânica regressar demasiado cedo ao canteiro, aparece um aviso. **Mostrar canteiros adequados** lista canteiros livres no período e compatíveis com a rotação de culturas.
+
+## Calendário de cultivo
+
+**Planeamento de culturas → Calendário** mostra as séries numa linha temporal. Ajuda a identificar a ocupação, as fases de viveiro, os períodos de colheita e as sobreposições.
+
+- Alterne entre as vistas de ocupação e de viveiro.
+- Passe o rato sobre um registo para ver os detalhes.
+- **Mover período** arrasta uma série para a esquerda ou para a direita. Todas as fases movem-se em conjunto.
+
+## Notas e fotografias
+
+O ícone de notas de uma linha guarda observações, fotografias e anexos diretamente na série.

@@ -1,0 +1,45 @@
+De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoals ze in het veld liggen. Je vindt hem onder **Teeltplanning → Grafisch**.
+
+> De grafische weergave is gemarkeerd als **Bèta** en is nog in ontwikkeling. Hij is optioneel: je kunt al je teelten in de tabellen plannen. Beide gebruiken dezelfde gegevens; posities worden nooit automatisch toegevoegd.
+
+## Locatie en modus kiezen
+
+1. Kies de locatie in de werkbalk boven de grafische weergave.
+2. Kies de modus:
+   - **Teeltplanning**: planten in bedden zetten en teelten positioneren.
+   - **Oppervlakten bewerken**: percelen en bedden toevoegen, verplaatsen en draaien en hun afmetingen wijzigen.
+
+## Selecteren
+
+- Klik op een bed, perceel of beplanting om details en taken in de zijbalk te zien. Op een telefoon verschijnen ze in een paneel onderaan.
+- `Shift`, `Ctrl` of `⌘` + klik voegt objecten aan de selectie toe of haalt ze eruit.
+- Sleep vanuit een lege ruimte een selectierechthoek.
+- Houd op een aanraakscherm een object ingedrukt, kies **Meerdere selecteren** en tik op andere objecten. **Selecteren met een kader** staat in het tekengereedschap.
+
+## Verschuiven en zoomen
+
+- **Verschuiven**: sleep met de middelste muisknop, met ingedrukte `Spatie` of met het handgereedschap (`H`). Dat werkt ook boven objecten en terwijl je iets bewerkt. Sleep op een aanraakscherm met één vinger.
+- **Pijltjestoetsen**: met de focus in de grafische weergave verplaatsen ze een verplaatsbare selectie, anders de weergave. `Ctrl` + pijltjestoets (`⌘` + pijltjestoets op een Mac) verschuift altijd de weergave.
+- **Zoomen**: met het muiswiel, een knijpbeweging of de zoomknoppen. **Hele weergave inpassen** toont de hele locatie.
+- Zoom in om geplande rijen en plantpunten te zien.
+
+## Planten toevoegen
+
+**Planten toevoegen** werkt in het geselecteerde oppervlak:
+
+- **Los** zet één plant per klik, bijvoorbeeld een fruitboom.
+- **Rij** en **Vlak** hebben twee punten nodig: slepen, of twee keer klikken of tikken.
+- **Hele oppervlak vullen** beplant het hele oppervlak.
+
+Groenten die je als vlak in een bed tekent, worden een plantpatroon. Bij losse planten toont de stip de stamplaats en de doorschijnende cirkel de plantdiameter.
+
+## Opgeslagen planten verplaatsen
+
+Versleep een opgeslagen plant om de positie te corrigeren; tik op een aanraakscherm eerst op de plant. Ligt hij daarna in een ander teeltoppervlak, dan wordt de teelt opgesplitst of komt de plant bij een passende teelt. Toegewezen oogst wordt naar aantal planten verdeeld.
+
+## Oppervlakten bewerken
+
+In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats je ze of wijzig je hun afmetingen. `Delete` controleert of de selectie kan worden verwijderd.
+
+- Lichtblauw toont vrije oppervlakte buiten percelen, lichtgroen vrije oppervlakte binnen percelen buiten de bedden.
+- Een indelingswaarschuwing wijst op te smalle paden, een indelingsprobleem op overlappingen of oppervlakken buiten de grens.

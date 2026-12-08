@@ -1,0 +1,34 @@
+As áreas da exploração organizam-se em três níveis:
+
+- **Exploração**: um local da sua exploração, como o terreno junto à casa ou um campo arrendado. Um projeto tem pelo menos uma exploração.
+- **Parcela**: uma parte de uma exploração, como um campo ou um túnel.
+- **Canteiro**: a área mais pequena onde as culturas crescem. As séries são atribuídas a canteiros.
+
+Encontra tudo em **Áreas de cultivo**. A vista de lista mostra a estrutura em árvore e a [vista gráfica](manual:graphic) como planta à escala. Ambas usam os mesmos dados.
+
+## Criar parcelas e canteiros
+
+1. Abra **Áreas de cultivo**.
+2. Passe o rato sobre uma exploração ou parcela e escolha o ícone de mais para criar por baixo uma parcela ou um canteiro.
+3. Introduza o nome, o comprimento e a largura diretamente na tabela.
+
+### Vários canteiros de uma só vez
+
+No menu de contexto de uma parcela, **Adicionar vários canteiros** cria canteiros do mesmo tamanho de uma só vez. **Duplicar parcela** copia a parcela com os respetivos canteiros.
+
+### Outras explorações
+
+Se cultivar em vários locais, crie mais em **Explorações**, com morada, coordenadas, tipo de solo ou descrição. Depois atribua as parcelas à exploração certa.
+
+## Editar e remover
+
+- Edite os registos diretamente na tabela.
+- O ícone **Criar série para este canteiro** planeia diretamente num canteiro.
+- Mudar o nome, remover e outras ações estão no menu de contexto do botão direito.
+- Ao remover uma área, escolha se os registos se mantêm. Ao mantê-los, a área é preservada nos trabalhos registados e as atribuições apenas planeadas são limpas.
+
+## Ambiente de cultivo e rotação de culturas
+
+Defina o ambiente de cultivo de uma parcela: **Ar livre**, **Túnel** ou **Estufa**. As culturas podem ter períodos próprios para cada ambiente, ver [Culturas](manual:crops#periodos-sazonais).
+
+A rotação de culturas é verificada por canteiro assim que atribui um canteiro a uma série. Ver [Plano de cultivo](manual:planting-plans#rotacao-de-culturas-e-canteiros-adequados).
