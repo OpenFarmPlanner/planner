@@ -809,6 +809,234 @@ test('draws several rows into one plan, edits them separately and saves them tog
   for (const part of [0, 1, 2, 3]) await screenRect(page, `crop-layout-region-${restored.id}-part-${part}`);
 });
 
+/**
+ * A location → parcel → bed hierarchy with nonzero offsets on every level and nothing selected (#2351).
+ * Earlier tests always selected the target first or drew in free location space, so they never asked
+ * which area a row on a parcel or bed joins when Add plants starts from the location.
+ */
+async function nestedHierarchy(page: Page, request: APIRequestContext, scenario: string) {
+  const setup = await setUp(page, request, scenario);
+  const { location, meadow, garden, bed } = setup;
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 36, y: 18 },
+    field_layouts: [{ field: meadow.id, x: 54, y: 54 }, { field: garden.id, x: 306, y: 72 }],
+    bed_layouts: [{ bed: bed.id, x: 27, y: 18 }],
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Zeilenkultur', life_cycle: 'annual', growth_duration_days: 60, cultivation_types: ['pre_cultivation'],
+  });
+  const { name } = await apiRequest<{ name: string }>(page, 'GET', `/locations/${location.id}/`);
+  await page.reload();
+  await expect(page.locator(`[data-graphical-object-target="bed:${bed.id}"]`)).toBeAttached();
+  expect(await graphicSelectionKeys(page)).toEqual([]);
+  return { ...setup, crop, locationName: name };
+}
+
+async function openCustomRowTool(page: Page, input: 'mouse' | 'touch' = 'mouse') {
+  await openAddIndividualPlants(page, 'Zeilenkultur', input);
+  const panel = individualPlantsPanel(page);
+  await placementTool(panel, 'Reihe')[input === 'touch' ? 'tap' : 'click']();
+  const spacing = panel.getByRole('textbox', { name: 'Pflanzabstand (m)' });
+  await spacing.fill('0,30');
+  await spacing.blur();
+  return panel;
+}
+
+const targetName = (page: Page) => individualPlantsPanel(page).getByTestId('planting-target');
+const toolLabel = (page: Page) => page.evaluate(() => (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+  .find(stage => stage.container().isConnected)?.findOne<Konva.Text>((node: Konva.Node) => node.getAttr('data-testid') === 'planting-tool-label')?.text() ?? '');
+const outlineCount = (page: Page) => page.evaluate(() => (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
+  .find(stage => stage.container().isConnected)!.find((node: Konva.Node) => node.getAttr('data-testid') === 'planting-target-outline').length);
+
+async function expectOutlined(page: Page, rect: ScreenRect) {
+  const outline = await screenRect(page, 'planting-target-outline');
+  for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(outline[key] - rect[key])).toBeLessThan(2);
+}
+
+const contains = (outer: ScreenRect, inner: ScreenRect) => inner.x >= outer.x - 1 && inner.y >= outer.y - 1
+  && inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1;
+
+const inside = (rect: ScreenRect, point: { x: number; y: number }) => point.x >= rect.x && point.y >= rect.y
+  && point.x <= rect.x + rect.width && point.y <= rect.y + rect.height;
+/** A row across most of the longer side of a target, from `start` to `end` as fractions of it. */
+const alongLongerSide = (rect: ScreenRect, start: number, end: number) => rect.width > rect.height
+  ? [{ x: start, y: 0.5 }, { x: end, y: 0.5 }] : [{ x: 0.5, y: start }, { x: 0.5, y: end }];
+
+/** Expects a drawn draft where it was drawn: inside its target, centred between the drawn fractions. */
+async function expectDraftAt(page: Page, testId: string, fractions: { x: number; y: number }[]) {
+  // Creating a layout in a bed fits the bed, as for a selected bed, so the target is measured again.
+  const { rect } = await settledTarget(page, testId);
+  const draft = await screenRect(page, 'crop-layout-region--1');
+  expect(contains(rect, draft)).toBe(true);
+  const middle = { x: (draft.x + draft.width / 2 - rect.x) / rect.width, y: (draft.y + draft.height / 2 - rect.y) / rect.height };
+  expect(Math.abs(middle.x - (fractions[0].x + fractions[1].x) / 2)).toBeLessThan(0.05);
+  expect(Math.abs(middle.y - (fractions[0].y + fractions[1].y) / 2)).toBeLessThan(0.05);
+}
+
+for (const target of ['location', 'parcel', 'bed'] as const) {
+  test(`draws a row into the ${target} it starts on when nothing is selected (#2351)`, async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { location, meadow, garden, bed, crop, locationName } = await nestedHierarchy(page, request, `row-target-${target}`);
+    await openCustomRowTool(page);
+    const testId = { location: `location-boundary-${location.id}`, parcel: `field-rect-${meadow.id}`, bed: `bed-rect-${bed.id}` }[target];
+    const { rect } = await settledTarget(page, testId);
+    // The parcels lie in one half of the location, so free location space is in the other.
+    const fractions = target === 'location' ? [{ x: 0.1, y: 0.5 }, { x: 0.4, y: 0.5 }] : alongLongerSide(rect, 0.85, 0.15);
+    const [from, to] = fractions.map(point => at(rect, point.x, point.y));
+    if (target === 'location') {
+      for (const parcel of [meadow, garden]) {
+        const area = await screenRect(page, `field-rect-${parcel.id}`);
+        expect(inside(area, from) || inside(area, to)).toBe(false);
+      }
+    }
+    const name = { location: locationName, parcel: 'Obstwiese', bed: 'Salatbeet' }[target];
+
+    await page.mouse.move(from.x, from.y);
+    await expectOutlined(page, rect);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await expect(targetName(page)).toHaveText(`Ziel: ${name}`);
+    await expectOutlined(page, rect);
+    await expect.poll(() => toolLabel(page)).toMatch(/[1-9]\d* Pflanzen/);
+    const count = Number((await toolLabel(page)).match(/(\d+) Pflanzen/)![1]);
+    await page.mouse.up();
+    await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText(`${count} Pflanzen`);
+    await expectDraftAt(page, testId, fractions);
+
+    const saved = await saveNewLayout(page);
+    const assignment = { location: { site: location.id, parcel: null, bed: null }, parcel: { parcel: meadow.id, bed: null },
+      bed: { bed: bed.id } }[target];
+    expect(saved).toMatchObject({ crop: crop.id, ...assignment, row_count: 1, plants_count: count, individual_positions: [] });
+
+    const history = page.getByTestId('graphical-history-tools');
+    await history.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect.poll(async () => (await plansOf(page, crop.id)).length).toBe(0);
+    await history.getByRole('button', { name: 'Wiederholen' }).click();
+    await expect.poll(async () => (await plansOf(page, crop.id))[0]?.plants_count).toBe(count);
+    await page.reload();
+    const [restored] = await plansOf(page, crop.id);
+    expect(restored).toMatchObject(assignment);
+    const region = await screenRect(page, `crop-layout-region-${restored.id}`);
+    expect(contains(await screenRect(page, testId), region)).toBe(true);
+  });
+}
+
+test('joins further rows to the bed of the first and refuses a start outside it (#2299, #2351)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { bed, crop } = await nestedHierarchy(page, request, 'row-target-continue');
+  await openCustomRowTool(page);
+  const testId = `bed-rect-${bed.id}`;
+  const first = await settledTarget(page, testId);
+  const [from, to] = alongLongerSide(first.rect, 0.1, 0.9).map(point => at(first.rect, point.x, point.y));
+  await drag(page, from, to);
+  const toolbar = layoutToolbar(page);
+  await expect(toolbar.getByRole('button', { name: 'Weitere Reihe zeichnen', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const { rect } = await settledTarget(page, testId);
+  const across = rect.width > rect.height ? { x: 0, y: 0.3 } : { x: 0.3, y: 0 };
+  const [next, nextEnd] = alongLongerSide(rect, 0.1, 0.6)
+    .map(point => at(rect, Math.min(point.x + across.x, 0.9), Math.min(point.y + across.y, 0.9)));
+  await drag(page, next, nextEnd);
+  const summary = toolbar.getByTestId('crop-layout-rows');
+  await expect(summary).toContainText('2 Reihen');
+  // While further rows join the bed, the bed stays outlined, also over its parcel around it.
+  const parcelPoint = rect.width > rect.height ? { x: rect.x + rect.width / 2, y: rect.y - 30 }
+    : { x: rect.x - 30, y: rect.y + rect.height / 2 };
+  await page.mouse.move(parcelPoint.x, parcelPoint.y);
+  await expectOutlined(page, rect);
+  await drag(page, parcelPoint, { x: parcelPoint.x + (rect.width > rect.height ? 80 : 0), y: parcelPoint.y + (rect.width > rect.height ? 0 : 80) });
+  await expect(toolbar).toContainText('Das Pflanzmuster muss innerhalb seiner Anbaufläche liegen.');
+  await expect(summary).toContainText('2 Reihen');
+  const saved = await saveNewLayout(page);
+  expect(saved).toMatchObject({ crop: crop.id, bed: bed.id, row_count: 2 });
+});
+
+test('keeps an explicitly selected parcel and its bed exclusion (#2117, #2351)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { garden, bed, crop } = await nestedHierarchy(page, request, 'row-target-explicit');
+  await page.locator(`[data-graphical-object-target="field:${garden.id}"]`).press('Enter');
+  const panel = await openCustomRowTool(page);
+  await expect(targetName(page)).toHaveText('Ziel: Gemüsegarten');
+  const { rect: parcel, canvas } = await settledTarget(page, `field-rect-${garden.id}`);
+  const bedRect = await screenRect(page, `bed-rect-${bed.id}`);
+  // The selected parcel stays the target over its bed.
+  await page.mouse.move(at(bedRect, 0.5, 0.5).x, at(bedRect, 0.5, 0.5).y);
+  await expectOutlined(page, parcel);
+  // A start beside the selected parcel is not clamped into it.
+  const beside = parcel.x - canvas.x > 40 ? { x: parcel.x - 20, y: parcel.y + parcel.height / 2 }
+    : { x: parcel.x + parcel.width + 20, y: parcel.y + parcel.height / 2 };
+  expect(inside(canvas, beside)).toBe(true);
+  await drag(page, beside, { x: beside.x, y: beside.y + 40 });
+  await expect(panel).toContainText('Das Pflanzmuster muss innerhalb seiner Anbaufläche liegen.');
+  await expect(layoutToolbar(page)).toHaveCount(0);
+  // A row from the parcel across its bed stays out of the bed's space.
+  const [from, to] = bedRect.width > bedRect.height
+    ? [{ x: bedRect.x + bedRect.width / 2, y: parcel.y + 10 }, { x: bedRect.x + bedRect.width / 2, y: parcel.y + parcel.height - 10 }]
+    : [{ x: parcel.x + 10, y: bedRect.y + bedRect.height / 2 }, { x: parcel.x + parcel.width - 10, y: bedRect.y + bedRect.height / 2 }];
+  await drag(page, from, to);
+  await expect(panel).toContainText('Zeichne das Pflanzmuster außerhalb der untergeordneten Anbauflächen.');
+  await expect(layoutToolbar(page)).toHaveCount(0);
+  // Beside the bed, the row joins the selected parcel.
+  const free = bedRect.width > bedRect.height
+    ? [at(parcel, 0.15, 0.95), at(parcel, 0.85, 0.95)] : [at(parcel, 0.95, 0.15), at(parcel, 0.95, 0.85)];
+  expect(free.some(point => inside(bedRect, point))).toBe(false);
+  await drag(page, free[0], free[1]);
+  expect(await saveNewLayout(page)).toMatchObject({ crop: crop.id, parcel: garden.id, bed: null });
+});
+
+test('names overlapping parcels at the start instead of drawing into the location (#2351)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { location, meadow, garden, crop } = await nestedHierarchy(page, request, 'row-target-ambiguous');
+  // The left half of the garden lies on the meadow.
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 36, y: 18 },
+    field_layouts: [{ field: meadow.id, x: 54, y: 54 }, { field: garden.id, x: 216, y: 72 }], bed_layouts: [],
+  });
+  await page.reload();
+  const panel = await openCustomRowTool(page);
+  const { rect } = await settledTarget(page, `field-rect-${garden.id}`);
+  const meadowRect = await screenRect(page, `field-rect-${meadow.id}`);
+  const points = [0.1, 0.25, 0.75, 0.9].flatMap(x => [0.1, 0.25, 0.75, 0.9].map(y => at(rect, x, y)));
+  const shared = points.filter(point => inside(meadowRect, point));
+  const own = points.filter(point => !inside(meadowRect, point));
+  expect(shared.length).toBeGreaterThan(1);
+  expect(own.length).toBeGreaterThan(1);
+  await page.mouse.move(shared[0].x, shared[0].y);
+  expect(await outlineCount(page)).toBe(0);
+  await drag(page, shared[0], shared[1]);
+  await expect(panel).toContainText('Der Punkt liegt in überlappenden Anbauflächen. Wähle eine eindeutige Position.');
+  await expect(layoutToolbar(page)).toHaveCount(0);
+  // A start on the garden alone still draws into it.
+  const [start, end] = [own[0], own[own.length - 1]];
+  await page.mouse.move(start.x, start.y);
+  await expectOutlined(page, rect);
+  await drag(page, start, end);
+  expect(await saveNewLayout(page)).toMatchObject({ crop: crop.id, parcel: garden.id });
+});
+
+test('fills an area in the parcel it starts on, on a rotated canvas and without a selection (#2351)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { meadow, crop } = await nestedHierarchy(page, request, 'area-target-rotated');
+  await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
+  await openAddIndividualPlants(page, 'Zeilenkultur');
+  const panel = individualPlantsPanel(page);
+  await placementTool(panel, 'Bereich').click();
+  for (const name of ['Pflanzabstand (m)', 'Reihenabstand (m)']) {
+    await panel.getByRole('textbox', { name }).fill('0,30');
+    await panel.getByRole('textbox', { name }).blur();
+  }
+  const { rect } = await settledTarget(page, `field-rect-${meadow.id}`);
+  const from = at(rect, 0.2, 0.2), to = at(rect, 0.6, 0.7);
+  await page.mouse.move(from.x, from.y);
+  await expectOutlined(page, rect);
+  await drag(page, from, to);
+  const area = await screenRect(page, 'crop-layout-region--1');
+  expect(Math.abs(area.x - Math.min(from.x, to.x))).toBeLessThan(4);
+  expect(Math.abs(area.y - Math.min(from.y, to.y))).toBeLessThan(4);
+  expect(Math.abs(area.width - Math.abs(to.x - from.x))).toBeLessThan(6);
+  expect(Math.abs(area.height - Math.abs(to.y - from.y))).toBeLessThan(6);
+  expect(await saveNewLayout(page)).toMatchObject({ crop: crop.id, parcel: meadow.id, bed: null });
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true });
 
@@ -854,6 +1082,20 @@ test.describe('on a phone', () => {
     expect(Number(row.row_spacing_m)).toBe(0.25);
     expect([0, 90]).toContain(Number(row.layout!.angle_deg));
     await page.screenshot({ path: info.outputPath('phone-row.png'), animations: 'disabled' });
+  });
+
+  test('sets a row in the bed it starts on with two taps and nothing selected (#2351)', async ({ page, request }) => {
+    test.skip(test.info().project.name !== 'chromium', 'Touch input uses Chromium.');
+    const { bed, crop } = await nestedHierarchy(page, request, 'row-target-phone');
+    const panel = await openCustomRowTool(page, 'touch');
+    const { rect } = await fittedTarget(page, `bed-rect-${bed.id}`);
+    const [start, end] = alongLongerSide(rect, 0.2, 0.8).map(point => at(rect, point.x, point.y));
+    await page.touchscreen.tap(start.x, start.y);
+    await expect(targetName(page)).toHaveText('Ziel: Salatbeet');
+    await expect(panel.getByText('0 Pflanzen', { exact: true })).toBeVisible();
+    await page.touchscreen.tap(end.x, end.y);
+    await expect(layoutToolbar(page).getByTestId('crop-layout-rows')).toContainText('Pflanzen');
+    expect(await saveNewLayout(page)).toMatchObject({ crop: crop.id, bed: bed.id, row_count: 1 });
   });
 
   // The sheet shortens the canvas; the camera fits the target into what remains above it (#2145).

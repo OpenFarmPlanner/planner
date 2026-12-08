@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { resolveDrawingTarget } from '../pages/graphicalPlantingTools';
+import type { GraphicPlacementContext } from '../pages/graphicalPlantPlacement';
+import type { PlacementParent } from '../pages/individualPlantGeometry';
+import type { DraftStem } from '../pages/useIndividualPlants';
 import { areaFromCorners, areaPlants, clampToBounds, createTargetFrame, insetRect, rowPoints, worldRectOf } from '../pages/individualPlantTools';
 import { schematicDirectionOfAngle, snapSchematicRow, turnSchematicRow } from '../pages/schematicRowDirection';
 
@@ -111,5 +115,36 @@ describe('insetRect (#2140)', () => {
     expect(insetRect({ x: 1, y: 2, width: 6, height: 8 }, 0.25, 0.75)).toEqual({ x: 1.25, y: 2.75, width: 5.5, height: 6.5 });
     expect(insetRect({ x: 0, y: 0, width: 1, height: 1 }, 0.5, 0.5)).toEqual({ x: 0.5, y: 0.5, width: 0, height: 0 });
     expect(insetRect({ x: 0, y: 0, width: 1, height: 1 }, 0.6, 0)).toBeNull();
+  });
+});
+
+describe('drawing target of a new row or area (#2351)', () => {
+  const location = { kind: 'location', id: 1 } as const;
+  const parcel = { kind: 'field', id: 2 } as const;
+  const bed = { kind: 'bed', id: 3 } as const;
+  const resolving = (result: ReturnType<GraphicPlacementContext['resolveWorld']>) => ({ resolveWorld: vi.fn(() => result) });
+  const frameOf = (parent: PlacementParent) => ({ frame: { parent } }) as unknown as ReturnType<GraphicPlacementContext['resolveWorld']>;
+  const start = { x: 4, y: 5 };
+
+  it('joins the deepest measured area at the start of a new plan opened on the location', () => {
+    expect(resolveDrawingTarget({ parent: location, stems: [] }, resolving(frameOf(bed)), start)).toEqual({ parent: bed });
+    expect(resolveDrawingTarget({ parent: location, stems: [] }, resolving(frameOf(parcel)), start)).toEqual({ parent: parcel });
+    expect(resolveDrawingTarget({ parent: location, stems: [] }, resolving(frameOf(location)), start)).toEqual({ parent: location });
+  });
+
+  it('names an unmeasured or ambiguous start instead of falling back to the location', () => {
+    for (const error of ['geometryUnknown', 'parentAmbiguous'] as const) {
+      expect(resolveDrawingTarget({ parent: location, stems: [] }, resolving({ error }), start)).toEqual({ error });
+    }
+    expect(resolveDrawingTarget({ parent: location, stems: [] }, resolving({ error: 'outsideLocation' }), start))
+      .toEqual({ parent: location });
+  });
+
+  it('keeps an explicit area, a saved plan and a draft that already holds plants', () => {
+    const context = resolving(frameOf(bed));
+    expect(resolveDrawingTarget({ parent: parcel, stems: [] }, context, start)).toEqual({ parent: parcel });
+    expect(resolveDrawingTarget({ parent: location, planId: 9, stems: [] }, context, start)).toEqual({ parent: location });
+    expect(resolveDrawingTarget({ parent: location, stems: [{ key: 'a' } as DraftStem] }, context, start)).toEqual({ parent: location });
+    expect(context.resolveWorld).not.toHaveBeenCalled();
   });
 });

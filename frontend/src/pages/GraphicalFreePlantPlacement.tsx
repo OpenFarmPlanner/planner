@@ -23,12 +23,15 @@ const signedArea = (points: readonly Position[]) => points.reduce((sum, point, i
  * drag sets the first point and the next one finishes. One-finger touch drags keep panning.
  */
 export function GraphicalFreePlantPlacement({
-  viewport, size, surface, preview, point, tool = 'add', canStart = true, anchor = null, holes, onPreview, onPlace, onAnchor, onSegment,
+  viewport, size, surface, preview, targetOutline, point, tool = 'add', canStart = true, anchor = null, holes, onPreview, onPlace,
+  onAnchor, onSegment,
 }: {
   viewport: ViewportState;
   size: RectSize;
   surface?: CanvasRect;
   preview: GraphicPlacementResolution | null;
+  /** The area a row or area joins (#2351), outlined instead of the area under the pointer. */
+  targetOutline?: CanvasRect | null;
   point: Position | null;
   tool?: PlantingTool;
   canStart?: boolean;
@@ -96,11 +99,12 @@ export function GraphicalFreePlantPlacement({
     else if (anchor) onSegment?.(anchor, world);
     else onAnchor?.(world);
   };
+  const outline = targetOutline !== undefined ? targetOutline : preview && 'frame' in preview ? preview.frame.world : null;
   const target = surface ?? { x: -viewport.x / viewport.scale, y: -viewport.y / viewport.scale,
     width: size.width / viewport.scale, height: size.height / viewport.scale };
 
   return <Group>
-    {preview && 'frame' in preview && <Rect {...preview.frame.world} listening={false}
+    {outline && <Rect {...outline} listening={false} data-testid="planting-target-outline"
       fill={alpha(theme.palette.primary.main, 0.12)} stroke={theme.palette.primary.main}
       strokeWidth={2} strokeScaleEnabled={false} />}
     {point && <Circle {...point} radius={6 / viewport.scale} listening={false}

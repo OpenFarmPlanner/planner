@@ -1,0 +1,25 @@
+id = "2351-rows-on-parcels-and-beds"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Mit „Pflanzen hinzufügen“ zeichnest du Reihen und Bereiche in der Grafik wieder direkt auf Parzellen und Beete, auch ohne sie vorher auszuwählen."
+
+[text.en]
+summary = "Add plants in the graphic draws rows and areas directly on plots and beds again, also without selecting them first."
+
+[text.fr]
+summary = "« Ajouter des plants » dessine de nouveau rangs et zones directement sur les parcelles et planches du plan, même sans les sélectionner."
+
+[text.es]
+summary = "«Añadir plantas» vuelve a dibujar filas y zonas directamente en parcelas y bancales del plano, también sin seleccionarlos antes."
+
+[text.it]
+summary = "«Aggiungi piante» disegna di nuovo file e aree direttamente su appezzamenti e aiuole della mappa, anche senza selezionarli prima."
+
+[text.pt]
+summary = "«Adicionar plantas» volta a desenhar linhas e zonas diretamente em parcelas e canteiros do esquema, também sem os selecionar antes."
+
+[text.nl]
+summary = "‘Planten toevoegen’ tekent rijen en vlakken weer direct op percelen en bedden in de tekening, ook zonder ze eerst te selecteren."

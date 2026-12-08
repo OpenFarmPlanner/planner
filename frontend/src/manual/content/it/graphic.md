@@ -28,7 +28,7 @@ La vista grafica mostra le tue superfici coltivate come pianta in scala, così c
 **Aggiungi piante** lavora nella superficie selezionata:
 
 - **Singola** posiziona una pianta per clic, ad esempio un albero da frutto.
-- **Fila** e **Area** richiedono due punti: trascina, oppure fai clic o tocca due volte.
+- **Fila** e **Area** richiedono due punti: trascina, oppure fai clic o tocca due volte. Senza selezione, disegnano nella superficie coltivata in cui inizi, evidenziata dalla vista grafica.
 - **Riempi tutta la superficie** pianta l’intera superficie.
 
 Gli ortaggi disegnati come area in un’aiuola diventano una disposizione della coltura. Per le piante singole il punto indica la posizione del fusto e il cerchio trasparente il diametro della pianta.

@@ -28,7 +28,7 @@ La vista gráfica muestra tus superficies de cultivo como plano a escala, tal co
 **Añadir plantas** trabaja en la superficie seleccionada:
 
 - **Una a una** coloca una planta por clic, por ejemplo un frutal.
-- **Fila** y **Zona** necesitan dos puntos: arrastra, o haz clic o toca dos veces.
+- **Fila** y **Zona** necesitan dos puntos: arrastra, o haz clic o toca dos veces. Sin selección, dibujan en la superficie de cultivo donde empiezas, que la vista gráfica resalta.
 - **Llenar toda la superficie** planta toda la superficie.
 
 Las hortalizas dibujadas como zona en un bancal se convierten en una disposición de la plantación. En las plantas individuales, el punto marca la posición del tronco y el círculo translúcido el diámetro de la planta.

@@ -568,7 +568,9 @@ erDiagram
   footprint in Graphic checks the current nested growing areas.
   Graphic's workspace toolbar and growing-area menus use one *Add plants*
   editor (#1582, #2117) with *Single*, *Row* and *Area* tools. A new drawing with
-  Row or Area opens a graphical layout draft with a count preview. An Area
+  Row or Area opens a graphical layout draft with a count preview; without a
+  selected parcel or bed, it belongs to the deepest measured area at its start
+  (#2351). An Area
   uses a row pattern with both spacings, or retains the area estimate when the
   spacings are unavailable. Single creates individual positions. A grower can
   explicitly convert a generated layout after seeing the count and removed

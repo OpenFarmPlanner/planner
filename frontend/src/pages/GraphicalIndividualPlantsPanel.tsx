@@ -132,6 +132,8 @@ export function GraphicalIndividualPlantsPanel({
     marginWidth: number | null;
     marginLength: number | null;
     onFill?: () => void;
+    /** The area the row or area being drawn joins (#2351), named as the target until it is drawn. */
+    drawingTarget?: PlacementParent | null;
     area: { rect: Rect; count: number } | null;
     onAreaRect: (rect: Rect) => void;
   };
@@ -378,7 +380,9 @@ export function GraphicalIndividualPlantsPanel({
   return (
     <GraphicalPlantingEditor label={title} title={creating ? title : name || title} individual stableActions initiallyExpanded={creating}
       summaryTestId={!creating && plan ? 'individual-plants-plan' : undefined}
-      target={parent ? t('fields:individualPlants.tools.target', { name: container?.name ?? location.name }) : undefined}
+      target={parent ? t('fields:individualPlants.tools.target', {
+        name: (tools?.drawingTarget ? containerFor(tools.drawingTarget) : container)?.name ?? location.name,
+      }) : undefined}
       ref={attachPanel} collapsedFeedback={!validCount ? tr('exactCountRequired') : !validCanopy ? tr('canopyInvalid')
         : append.groups?.some(group => group.candidates.length > 1 && append.selected(group) === undefined)
         ? t('fields:graphical.cropLayout.choosePlan') : null}
