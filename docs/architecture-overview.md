@@ -676,6 +676,16 @@ or object drag starts, and it prevents middle-click autoscroll. Space arms only
 under the workspace focus guard and never inside text fields, menus, dialogs or
 controls that use Space themselves. Pointer or Space release, Escape, window
 blur and a hidden tab end it. Camera changes write nothing.
+With a fine pointer the canvas tools also offer Select and the hand tool
+(`H`, #2345) as one exclusive pointer choice. Wide strips show it as their
+first row; compact strips place it in More canvas tools and show the hand on
+the collapsed trigger while the tool is active. While it is active, a primary
+drag pans through the same capture path, also over a selection, a draft or an
+active editor. Escape ends a running pan but keeps the tool; Select or `H`
+returns to selecting. Touch layouts never show it. Plain arrow keys move a
+selected object that may move and pan the view when nothing selected can
+move. Ctrl/⌘ + arrow always pans, also during selection and editing. An arrow
+press that the selected object refuses neither pans nor scrolls the page.
 
 Graphic shades reliable unoccupied location and parcel geometry by default.
 The footprint sweep clips children to the parent and counts their union once.

@@ -424,6 +424,14 @@
       "tool": "Seleccionar con un recuadro",
       "mixedParents": "Los bancales de parcelas distintas no se pueden mover juntos."
     },
+    "handTool": {
+      "select": "Seleccionar",
+      "pan": "Mover la vista",
+      "shortcut": "H o mantener Espacio + arrastrar",
+      "group": "Herramienta de puntero",
+      "on": "Herramienta mano: mover la vista",
+      "off": "Volver a seleccionar"
+    },
     "duplicateSelection": {
       "parcelsOneByOne": "Las parcelas solo se pueden duplicar de una en una.",
       "mixedParents": "Los bancales de parcelas distintas no se pueden duplicar juntos.",

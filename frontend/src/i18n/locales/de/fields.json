@@ -405,6 +405,14 @@
       "tool": "Mit Rahmen auswählen",
       "mixedParents": "Beete verschiedener Parzellen lassen sich nicht gemeinsam verschieben."
     },
+    "handTool": {
+      "select": "Auswählen",
+      "pan": "Ansicht verschieben",
+      "shortcut": "H oder Leertaste halten + ziehen",
+      "group": "Zeigerwerkzeug",
+      "on": "Hand-Werkzeug: Ansicht verschieben",
+      "off": "Zurück zum Auswählen"
+    },
     "duplicateSelection": {
       "parcelsOneByOne": "Parzellen lassen sich nur einzeln duplizieren.",
       "mixedParents": "Beete verschiedener Parzellen lassen sich nicht gemeinsam duplizieren.",

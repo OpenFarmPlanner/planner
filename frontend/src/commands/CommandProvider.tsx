@@ -91,6 +91,8 @@ const PAGE_SHORTCUT_HELP_GROUPS: PageShortcutHelpGroup[] = [
       { labelKey: 'commandPalette.allPageShortcuts.areas.moveSelection', shortcutHint: '←/→/↑/↓' },
       { labelKey: 'commandPalette.allPageShortcuts.areas.selectionBox', shortcutHintKey: 'commandPalette.allPageShortcuts.areas.selectionBoxGesture' },
       { labelKey: 'commandPalette.allPageShortcuts.areas.pan', shortcutHintKey: 'commandPalette.allPageShortcuts.areas.panGesture' },
+      { labelKey: 'commandPalette.allPageShortcuts.areas.panKeyboard', shortcutHint: 'Ctrl/⌘+←/→/↑/↓' },
+      { labelKey: 'commandPalette.allPageShortcuts.areas.handTool', shortcutHint: 'H' },
       { labelKey: 'commandPalette.allPageShortcuts.areas.duplicateSelection', shortcutHint: 'Ctrl+D' },
     ],
   },

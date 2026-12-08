@@ -2463,6 +2463,146 @@ test('keeps the selected layout through zoom and fit until it is deselected on p
   expect(writes).toEqual([]);
 });
 
+test('pans the view while a layout is edited, without touching the draft or its history (#2345)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { plans, region } = await openPlacedLayoutGroup(page, request, 'graphic-camera-hand-tool');
+  const writes: string[] = [];
+  page.on('request', item => {
+    if (item.method() !== 'GET' && item.url().includes('/api/')) writes.push(`${item.method()} ${item.url()}`);
+  });
+  const canvas = page.getByRole('region', { name: 'Standort: Musterhof', exact: true });
+  const camera = () => page.evaluate(() => {
+    const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+      .find(item => item.container().isConnected)!;
+    return { x: stage.x(), y: stage.y() };
+  });
+  const expectPanned = async (action: () => Promise<void>) => {
+    const start = await camera();
+    await action();
+    await expect.poll(async () => {
+      const current = await camera();
+      return Math.hypot(current.x - start.x, current.y - start.y);
+    }).toBeGreaterThan(10);
+  };
+  const expectStill = async (action: () => Promise<void>) => {
+    const start = await camera();
+    await action();
+    // Let a frame pass so a pan would have been applied.
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(await camera()).toEqual(start);
+  };
+  // Zoomed in, the location fills the drawing; a hand-tool drag may start anywhere on it.
+  const canvasSpot = async () => {
+    const box = (await page.locator('.konvajs-content').first().boundingBox())!;
+    return { x: box.x + box.width * 0.6, y: box.y + box.height * 0.75 };
+  };
+  const drag = async (button: 'left' | 'middle', from: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down({ button });
+    await page.mouse.move(from.x - 40, from.y - 24, { steps: 5 });
+    await page.mouse.up({ button });
+  };
+
+  // The fitted overview cannot pan further; zoom in first. Without a selection the plain arrows move the view.
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await expectPanned(() => canvas.press('ArrowLeft'));
+
+  // Open the row layout's editor and change a value without saving it.
+  const layout = plans[1].id;
+  const layoutPoint = await canvasInteractionPoint(page, region(layout));
+  await page.mouse.click(layoutPoint.x, layoutPoint.y);
+  await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
+  const inspector = page.getByRole('region', { name: 'Mustermöhre', exact: true });
+  await inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' }).click();
+  const toolbar = page.getByRole('region', { name: 'Anordnung von „Mustermöhre“' });
+  const betweenRows = toolbar.getByRole('textbox', { name: 'Reihenabstand (m)' });
+  const rows = toolbar.getByTestId('crop-layout-rows');
+  await expect(betweenRows).toHaveValue('0,25');
+  const savedRows = await rows.textContent();
+  await betweenRows.fill('0,4');
+  await betweenRows.press('Tab');
+  await expect(rows).not.toHaveText(savedRows ?? '');
+  const editedRows = await rows.textContent();
+  const keepsDraft = async () => {
+    await expect(toolbar).toBeVisible();
+    await expect(betweenRows).toHaveValue('0,4');
+    await expect(rows).toHaveText(editedRows ?? '');
+    await expect.poll(() => selectedLayouts(page)).toEqual([layout]);
+  };
+
+  // In a number field Ctrl + arrow stays the field's own key.
+  await expectStill(() => betweenRows.press('Control+ArrowLeft'));
+  // With canvas focus a plain arrow belongs to the layout; Ctrl/⌘ + arrow moves the view.
+  await expectStill(async () => {
+    await canvas.focus();
+    await page.keyboard.down('ArrowLeft');
+    await page.keyboard.up('ArrowLeft');
+  });
+  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await keepsDraft();
+  await expectPanned(() => canvas.press('Control+ArrowLeft'));
+  await expectPanned(() => canvas.press('Meta+ArrowUp'));
+  await keepsDraft();
+
+  // Space + drag and the middle button pan over the edited layout itself.
+  const overLayout = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
+  await canvas.focus();
+  await page.keyboard.down('Space');
+  await expectPanned(() => drag('left', overLayout));
+  await page.keyboard.up('Space');
+  await expectPanned(async () => drag('middle', await canvasInteractionPoint(page, 'crop-layout-drag-proxy')));
+  await keepsDraft();
+
+  // The hand tool pans with a plain drag over objects and empty space; H switches back. Beside the
+  // sidebar the canvas tools are compact, so the choice sits in the disclosed tools.
+  const tools = page.getByTestId('graphical-canvas-tools');
+  const select = tools.getByRole('button', { name: 'Auswählen', exact: true });
+  const hand = tools.getByRole('button', { name: 'Ansicht verschieben', exact: true });
+  const trigger = tools.getByRole('button', { name: 'Weitere Grafikwerkzeuge', exact: true });
+  await expandCompactCanvasTools(page);
+  await expect(select).toHaveAttribute('aria-pressed', 'true');
+  await hand.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Ansicht verschieben (H oder Leertaste halten + ziehen)');
+  await hand.click();
+  await expect(hand).toHaveAttribute('aria-pressed', 'true');
+  await expect(select).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.konvajs-content').first()).toHaveCSS('cursor', 'grab');
+  await expectPanned(async () => drag('left', await canvasInteractionPoint(page, 'crop-layout-drag-proxy')));
+  // The press closed the disclosure; its trigger shows the active hand.
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trigger).toHaveAttribute('aria-description', 'Ansicht verschieben · Aktiv');
+  await expectPanned(async () => drag('left', await canvasInteractionPoint(page, region(plans[0].id))));
+  await expectPanned(async () => drag('left', await canvasSpot()));
+  await keepsDraft();
+
+  // Escape ends a hand-tool pan in progress; the draft and the tool stay.
+  const from = await canvasSpot();
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 20, from.y - 10, { steps: 2 });
+  await page.keyboard.press('Escape');
+  const ended = await camera();
+  await page.mouse.move(from.x - 60, from.y - 40, { steps: 3 });
+  await page.mouse.up();
+  expect(await camera()).toEqual(ended);
+  await expect(trigger).toHaveAttribute('aria-description', 'Ansicht verschieben · Aktiv');
+  await keepsDraft();
+
+  await canvas.press('h');
+  await expect(trigger).not.toHaveAttribute('aria-description');
+  await expect(page.locator('.konvajs-content').first()).not.toHaveCSS('cursor', 'grab');
+  await expandCompactCanvasTools(page);
+  await expect(select).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+
+  // None of it was a step of the draft: one Undo returns the row spacing, and nothing was saved.
+  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(betweenRows).toHaveValue('0,25');
+  await expect(rows).toHaveText(savedRows ?? '');
+  expect(writes).toEqual([]);
+});
+
 test('keeps the selected bed in Edit areas through zoom and fit (#2300)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { field } = await openPlacedLayoutGroup(page, request, 'graphic-selection-camera-edit');
