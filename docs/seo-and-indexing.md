@@ -19,6 +19,12 @@ language lives under its own prefix with slugs in that language:
 | Imprint (legal)  | `/impressum`           | `/en/legal-notice` | `/fr/mentions-legales`      | `/es/aviso-legal` | `/it/note-legali` | `/pt/aviso-legal` | `/nl/juridische-informatie` |
 | Privacy (legal)  | `/datenschutz`         | `/en/privacy`      | `/fr/confidentialite`       | `/es/privacidad`  | `/it/privacy` | `/pt/privacidade` | `/nl/privacy` |
 | Terms (legal)    | `/nutzungsbedingungen` | `/en/terms`        | `/fr/conditions-utilisation` | `/es/terminos`   | `/it/termini` | `/pt/termos` | `/nl/voorwaarden` |
+| User manual      | `/handbuch`            | `/en/manual`       | `/fr/manuel`                | `/es/manual`      | `/it/manuale` | `/pt/manual` | `/nl/handleiding` |
+
+Each manual chapter is a public page of its own below the manual's start page
+(`/handbuch/anbauflaechen`, `/en/manual/growing-areas`, …); the chapters and
+their slugs are defined in `frontend/src/manual/manualChapters.ts` and
+registered from there. See [User manual](user-manual.md).
 
 Slugs are plain ASCII (no accents), lowercase, hyphen-separated.
 
@@ -307,7 +313,7 @@ above:
    ```
 
    plus `DirectorySlash Off`: `/en` is both `en.html` and the directory
-   `en/`, and without it mod_dir 301s `/en` to `/en/` before the rewrite runs
+   `en/` (as is the manual's start page `/handbuch`, holding its chapters), and without it mod_dir 301s `/en` to `/en/` before the rewrite runs
    (a redirect loop, or a 403 where the rewrite rules are missing). Gating
    both rules on the prerendered file keeps them away from backend prefixes,
    assets and app routes. Implemented in OpenFarmPlanner/ops#29. `vite preview` behaves the same for the

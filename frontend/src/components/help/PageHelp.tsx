@@ -48,6 +48,8 @@ import { HierarchyAddIcon } from '../hierarchy/HierarchyAddIcon';
 import { freeAreaColor } from '../hierarchy/utils/freeAreaColors';
 import { AppTooltip } from '../AppTooltip';
 import { CropLibraryStatusCircle } from '../../crops/CropLibraryStatusIcon';
+import { PAGE_HELP_MANUAL_CHAPTERS } from '../../manual/manualChapters';
+import { ManualChapterLink } from '../../manual/ManualChapterLink';
 
 export type HelpPageKey =
   | 'dashboard'
@@ -490,6 +492,9 @@ export default function PageHelp({ pageKey, ariaLabel, tooltip }: PageHelpProps)
               </>
             ) : null
           )}
+          <Box sx={{ mt: 2 }}>
+            <ManualChapterLink chapter={PAGE_HELP_MANUAL_CHAPTERS[pageKey]} />
+          </Box>
         </Box>
       </Popover>
 
@@ -532,6 +537,9 @@ export default function PageHelp({ pageKey, ariaLabel, tooltip }: PageHelpProps)
               </>
             ) : null
           )}
+          <Box sx={{ mt: 2 }}>
+            <ManualChapterLink chapter={PAGE_HELP_MANUAL_CHAPTERS[pageKey]} />
+          </Box>
         </DialogContent>
       </Dialog>
     </>

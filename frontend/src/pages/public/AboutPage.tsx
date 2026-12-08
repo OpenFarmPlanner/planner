@@ -1,8 +1,7 @@
 import { Box, Container, Divider, Link, Stack, Typography } from '@mui/material';
 import { Trans } from 'react-i18next';
 import { useTranslation } from '../../i18n';
-import { usePublicPagePath } from '../../seo/usePublicPagePath';
-import PublicTopbar from '../../components/layout/PublicTopbar';
+import MarketingTopbar from '../../components/layout/MarketingTopbar';
 import PublicFooter from '../../components/layout/PublicFooter';
 import { GITHUB_DISCUSSIONS_URL } from '../../utils/discussionsUrl';
 import { publicAssetUrl } from '../../utils/publicAssetUrl';
@@ -42,25 +41,10 @@ function ZwiebelzopfLink({ children }: { children?: React.ReactNode }) {
  */
 export default function AboutPage() {
   const { t } = useTranslation('home');
-  const aboutPath = usePublicPagePath('about');
-
-  const topbarAnchors = [
-    { id: 'funktionen', label: t('topbar.nav.features') },
-    { id: 'kulturbibliothek', label: t('topbar.nav.cropLibrary') },
-    { id: 'open-source', label: t('topbar.nav.openSource') },
-  ];
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-      <PublicTopbar
-        brandLabel={t('landing.title')}
-        brandAriaLabel={t('topbar.brandAriaLabel')}
-        anchors={topbarAnchors}
-        pageLink={{ path: aboutPath, label: t('topbar.nav.about') }}
-        menuAriaLabel={t('topbar.menuAriaLabel')}
-        navAriaLabel={t('topbar.navAriaLabel')}
-        signInLabel={t('topbar.signIn')}
-      />
+      <MarketingTopbar />
 
       <Box component="main" sx={{ flex: 1 }}>
         <Container maxWidth="md" sx={{ width: '100%', py: { xs: 5, md: 8 } }}>

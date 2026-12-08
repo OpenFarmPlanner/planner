@@ -311,7 +311,8 @@
     "moreActions": "More",
     "whatsNew": "What's new?",
     "whatsNewUnread": "New",
-    "moreActionsWithUpdates": "More, new updates available"
+    "moreActionsWithUpdates": "More, new updates available",
+    "manual": "Manual"
   },
   "pageHelp": {
     "graphicPlanning": "Help for graphical planting planning",

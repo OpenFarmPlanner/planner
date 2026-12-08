@@ -1,0 +1,52 @@
+Una serie define qué cultivo crece en qué bancal y cuándo. Planificas en tres vistas de **Planificación de cultivos**: **Tabla**, **Calendario** y [Gráfico](manual:graphic). Muestran las series de la temporada activa.
+
+## Crear una serie
+
+1. Abre **Planificación de cultivos → Tabla** y añade una fila con el icono más.
+2. Elige el cultivo y la variedad.
+3. Elige el **tipo de cultivo**: **Siembra directa**, **Trasplante (plantel propio)** o **Trasplante de plantel comprado**.
+4. Introduce la fecha de trasplante y elige el bancal.
+5. Introduce la superficie ocupada o el número de plantas. El otro valor se calcula a partir de las distancias.
+
+Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada. El campo de búsqueda y **Filtrar** encuentran de nuevo cada entrada.
+
+## Fechas
+
+- La fecha de siembra y la de trasplante están vinculadas: si cambias una, la otra la sigue.
+- Con plantel propio, tiene prioridad un inicio de semillero indicado expresamente. Si no, la fecha de siembra resulta de la fecha de trasplante y la duración en semillero.
+- En siembra directa, la fecha de trasplante es también la fecha de siembra.
+- Las fechas de trasplante quedan dentro de la temporada activa.
+
+## Superficie y número de plantas
+
+Una superficie vacía o **max** usa la superficie que aún queda libre en el bancal.
+
+Sin filas, el número de plantas se estima a partir de la superficie y las distancias (≈). Si defines filas en los detalles, es el número de filas × plantas por fila.
+
+> Ejemplo: 3 filas de 5 m con 25 cm de distancia entre plantas dan 3 × 20 = 60 plantas.
+
+## Fechas previstas y reales
+
+La tabla tiene tres vistas de fechas:
+
+- **Previstas**: ver y editar las fechas previstas. Es la vista predeterminada.
+- **Reales**: fechas reales; los valores que faltan quedan en blanco.
+- **Reales o previstas**: la fecha real o, si falta, la prevista.
+
+En **Reales** y **Reales o previstas** editas las fechas reales. La tabla recuerda la última vista en este navegador. En el móvil, registras las fechas reales en la serie abierta.
+
+## Rotación de cultivos y bancales adecuados
+
+Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia botánica vuelve demasiado pronto al bancal, aparece un aviso. **Mostrar bancales adecuados** lista los bancales libres en el periodo que encajan con la rotación.
+
+## Calendario de cultivos
+
+**Planificación de cultivos → Calendario** muestra tus series en una línea de tiempo. Te ayuda a ver la ocupación, las fases de semillero, los periodos de cosecha y los solapamientos.
+
+- Cambia entre la vista de ocupación y la de semillero.
+- Pasa el ratón sobre una entrada para ver sus detalles.
+- **Mover periodo** arrastra una serie a la izquierda o a la derecha. Todas las fases se mueven juntas.
+
+## Notas y fotos
+
+El icono de notas de una fila guarda observaciones, fotos y adjuntos directamente en la serie.

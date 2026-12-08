@@ -39,9 +39,11 @@ test.describe('public page prerendering', () => {
       expect(existsSync(distPathFor(route.path)), `missing prerendered file for ${route.path}`).toBe(true);
       // A directory of the same name would make static servers 301 the
       // slashless canonical URL to a trailing-slash variant. Only the
-      // language roots (`/en`, `/fr`, `/es`) are also directories, holding
-      // that language's pages; DirectorySlash Off covers them in production.
-      if (route.page.id !== 'home') {
+      // language roots (`/en`, `/fr`, `/es`) and the manual's start pages
+      // (`/handbuch`, `/en/manual`) are also directories, holding that
+      // language's pages or the manual's chapters; DirectorySlash Off covers
+      // them in production.
+      if (route.page.id !== 'home' && route.page.id !== 'manual') {
         expect(existsSync(path.join(distDir, route.path.replace(/^\//, ''))), `${route.path} must not be a directory`).toBe(false);
       }
     }

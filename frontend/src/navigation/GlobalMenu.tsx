@@ -6,14 +6,16 @@ import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlin
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import KeyboardOutlinedIcon from '@mui/icons-material/KeyboardOutlined';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutlineOutlined';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlineOutlined';
 import NewReleasesOutlinedIcon from '@mui/icons-material/NewReleasesOutlined';
 import ExitToAppIcon from '@mui/icons-material/ExitToApp';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { ACTION_MENU_ICON_PROPS, ACTION_MENU_ITEM_ICON_SX, MENU_SECTION_LABEL_SX } from './topbarMenuStyles';
 import { DevLanguageMenuItem } from '../i18n/LanguageSwitcher';
-import { SHORTCUTS_HELP_HINT } from '../commands/commands';
+import { SHORTCUTS_HELP_HINT } from '../commands/shortcutReference';
 import { DisabledMenuItemTooltip } from '../components/DisabledActionTooltip';
+import { useManualChapterHref } from '../manual/useManualChapterHref';
 import type { ReactNode } from 'react';
 
 // Touch-friendly minimum height for every actionable entry (not the section labels).
@@ -89,6 +91,7 @@ export function GlobalMenu(props: GlobalMenuProps) {
     t,
   } = props;
 
+  const manualHref = useManualChapterHref('overview');
   const wrap = (fn: () => void): () => void => () => { onClose(); fn(); };
   const wrapAsync = (fn: () => Promise<void>): () => void => () => { onClose(); void fn(); };
 
@@ -172,6 +175,14 @@ export function GlobalMenu(props: GlobalMenuProps) {
     </MenuItem>
   );
 
+  // Opens in a new tab, so reading the manual never ends the current work.
+  const manualItem = (key: string) => (
+    <MenuItem key={key} component="a" href={manualHref} target="_blank" rel="noopener" onClick={onClose} sx={ITEM_SX}>
+      {icon(<MenuBookOutlinedIcon {...ACTION_MENU_ICON_PROPS} />)}
+      {t('globalMenu.manual')}
+    </MenuItem>
+  );
+
   const accountSettingsItem = (key: string) => (
     <MenuItem key={key} onClick={wrap(onOpenAccountSettings)} sx={ITEM_SX}>
       {icon(<ManageAccountsOutlinedIcon {...ACTION_MENU_ICON_PROPS} />)}
@@ -222,6 +233,7 @@ export function GlobalMenu(props: GlobalMenuProps) {
     shortcutsItem('mobile-app-shortcuts'),
     pageHelpMenuItem('mobile-app-page-help'),
     appHelpItem('mobile-app-help'),
+    manualItem('mobile-app-manual'),
     whatsNewItem('mobile-app-whats-new'),
     feedbackItem('mobile-app-feedback'),
     <Divider key="mobile-divider-app-account" />,
@@ -236,6 +248,7 @@ export function GlobalMenu(props: GlobalMenuProps) {
     <Divider key="desktop-divider-project" />,
     shortcutsItem('desktop-shortcuts'),
     appHelpItem('desktop-help'),
+    manualItem('desktop-manual'),
     whatsNewItem('desktop-whats-new'),
     feedbackItem('desktop-feedback'),
     <Divider key="desktop-divider-help" />,

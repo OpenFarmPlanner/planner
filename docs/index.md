@@ -44,6 +44,10 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Hint Test Project](./hint-test-project.md)** — reproducible developer
   fixture for hints, warnings, empty states, incomplete calculations, and
   related manual QA paths.
+- **[User Manual](./user-manual.md)** — the public, searchable manual in all
+  seven languages: Markdown chapters, the four help levels, the generated
+  shortcut reference, release-aware publication and the rule that keeps it
+  current with every user-visible change.
 - **[Search and Filter Rules](./search.md)** — the binding normalization,
   AND/OR, searched-field, synonym and filter rules of the planting-plan page
   search, which a later app-wide (backend) search must follow too, and why

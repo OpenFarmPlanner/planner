@@ -1,0 +1,45 @@
+The Graphic shows your growing areas as a plan to scale, the way they lie on the ground. You find it under **Planting planning → Graphic**.
+
+> The Graphic is marked **Beta** and still in development. It is optional: you can plan your entire cultivation in the tables. Both use the same data; positions are never added automatically.
+
+## Choose location and mode
+
+1. Choose the location in the toolbar above the Graphic.
+2. Choose the mode:
+   - **Planning**: place plants in beds and position planting plans.
+   - **Edit areas**: add, move and rotate fields and beds and change their dimensions.
+
+## Select
+
+- Click a bed, field or planting to see its details and tasks in the sidebar. On a phone, they appear in a panel at the bottom.
+- `Shift`, `Ctrl` or `⌘` + click adds objects to the selection or removes them.
+- Drag a selection rectangle from empty space.
+- On touchscreens, long-press an object, choose **Select multiple** and tap other objects. **Select with a box** is in the canvas tools.
+
+## Pan and zoom
+
+- **Pan**: drag with the middle mouse button, while holding `Space` or with the hand tool (`H`). This also works over objects and while you edit something. On touchscreens, drag with one finger.
+- **Arrow keys**: with focus in the Graphic, they move a movable selection, otherwise the view. `Ctrl` + arrow key (`⌘` + arrow key on a Mac) always moves the view.
+- **Zoom**: with the mouse wheel, a pinch gesture or the zoom buttons. **Fit whole view** shows the entire location.
+- Zoom in to see planned rows and plant centers.
+
+## Add plants
+
+**Add plants** works in the selected area:
+
+- **Single** places one plant per click, for example a fruit tree.
+- **Row** and **Area** take two points: drag, or click or tap twice.
+- **Fill the whole area** plants the whole area.
+
+Vegetables drawn as an area in a bed become a planting layout. For individual plants, the dot shows the stem position and the translucent circle the plant diameter.
+
+## Move saved plants
+
+Drag a saved plant to correct its position; on touchscreens, tap it first. If it then lies in another growing area, its planting plan is split or the plant joins a matching planting plan. Assigned harvest is divided by plant count.
+
+## Edit areas
+
+In **Edit areas** mode you add fields and beds, move them or change their dimensions. `Delete` checks removal of the selection.
+
+- Light blue shows free space outside fields, light green free space inside fields outside the beds.
+- A layout warning points to paths that are too narrow, a layout problem to overlaps or areas outside the boundary.

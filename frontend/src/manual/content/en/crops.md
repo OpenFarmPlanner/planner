@@ -1,0 +1,45 @@
+Under **Crops** you maintain the crops you grow with their key properties: spacing, growing times, propagation, sowing rate and yields. Planting plans, the planting calendar, seed demand and young plant demand calculate with these data.
+
+## Crops and varieties
+
+1. Add a crop with the plus icon or take one from the [crop library](manual:crops#crop-library).
+2. Select a crop in the list to view and edit its details.
+3. Add **varieties** to a crop. Whatever you don't enter for a variety is taken from the crop.
+
+The crop's menu offers further actions such as versions, export or deleting.
+
+## Seasonal time windows
+
+The time windows for **propagation**, **direct sowing** and **transplanting** give the usual thirds of a month or calendar weeks of the year. They serve as planning hints in the planting plans.
+
+- You can limit a time window to one cultivation environment: open field, polytunnel or greenhouse. Planting plans on fields with that environment then use these windows, otherwise the general ones.
+- The **harvest duration** counts the days from harvest start to harvest end of one planting plan.
+
+## Crop rotation and companion planting
+
+Under **Crop rotation properties** you set the **crop family** and the **rotation break**. The rotation break is the number of years without that crop family on the same bed. Without a value of its own, the crop family's default applies.
+
+Planning uses a crop's good and bad neighbours to check companion planting on the same bed.
+
+## Perennial crops
+
+- If a harvest window ends before it starts, it continues into the following year.
+- The **first-harvest delay** counts from planting. Zero or a blank field allows harvest from the planting date.
+- Plan trees and shrubs as individual plants in the [Graphic](manual:graphic).
+
+## Crop library
+
+The crop library contains community-maintained crops that every project can use.
+
+- **Import**: take a crop into your project as your own copy.
+- **Update**: when an imported crop changes in the library, you see it on your crop and decide which values to take over.
+- **Pin**: you can pin your own values locally. Updates do not overwrite them.
+- **Share**: **Share to library** publishes your own crop or your improvements.
+
+Every change in the library is saved as a version. Under **Discussions** you can talk with others about an entry.
+
+> The icon next to a crop shows its state: not shared yet, up to date, newer version in the library, different from the library or awaiting approval.
+
+## Import and export crops
+
+**Import/Export** exchanges crops as a spreadsheet. See [Import and export](manual:import-and-export) for details.

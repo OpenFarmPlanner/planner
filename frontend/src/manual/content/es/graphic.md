@@ -1,0 +1,45 @@
+La vista gráfica muestra tus superficies de cultivo como plano a escala, tal como están en el terreno. La encuentras en **Planificación de cultivos → Gráfico**.
+
+> La vista gráfica está marcada como **Beta** y sigue en desarrollo. Es opcional: puedes planificar todo tu cultivo en las tablas. Ambas usan los mismos datos; nunca se añaden posiciones automáticamente.
+
+## Elegir ubicación y modo
+
+1. Elige la ubicación en la barra de herramientas sobre el gráfico.
+2. Elige el modo:
+   - **Planificación**: colocar plantas en los bancales y situar las series.
+   - **Editar superficies**: añadir, mover y girar parcelas y bancales y cambiar sus medidas.
+
+## Seleccionar
+
+- Haz clic en un bancal, una parcela o una plantación para ver sus detalles y tareas en el panel lateral. En el móvil aparecen en un panel en la parte inferior.
+- `Mayús`, `Ctrl` o `⌘` + clic añade objetos a la selección o los quita.
+- Dibuja un rectángulo de selección desde un espacio vacío.
+- En pantallas táctiles, mantén pulsado un objeto, elige **Seleccionar varios** y toca otros objetos. **Seleccionar con un recuadro** está en las herramientas del plano.
+
+## Mover la vista y hacer zoom
+
+- **Mover**: arrastra con el botón central del ratón, manteniendo pulsado `Espacio` o con la herramienta mano (`H`). También funciona sobre objetos y mientras editas algo. En pantallas táctiles, arrastra con un dedo.
+- **Flechas**: con el foco en el gráfico, mueven una selección desplazable; si no, la vista. `Ctrl` + flecha (`⌘` + flecha en Mac) mueve siempre la vista.
+- **Zoom**: con la rueda del ratón, pellizcando o con los botones de zoom. **Ajustar a la vista completa** muestra toda la ubicación.
+- Acerca el zoom para ver las filas y los puntos de plantación previstos.
+
+## Añadir plantas
+
+**Añadir plantas** trabaja en la superficie seleccionada:
+
+- **Una a una** coloca una planta por clic, por ejemplo un frutal.
+- **Fila** y **Zona** necesitan dos puntos: arrastra, o haz clic o toca dos veces.
+- **Llenar toda la superficie** planta toda la superficie.
+
+Las hortalizas dibujadas como zona en un bancal se convierten en una disposición de la plantación. En las plantas individuales, el punto marca la posición del tronco y el círculo translúcido el diámetro de la planta.
+
+## Mover plantas guardadas
+
+Arrastra una planta guardada para corregir su posición; en pantallas táctiles, tócala primero. Si después queda en otra superficie de cultivo, la serie se divide o la planta se une a una serie adecuada. La cosecha asignada se reparte según el número de plantas.
+
+## Editar superficies
+
+En el modo **Editar superficies** añades parcelas y bancales, los mueves o cambias sus medidas. `Supr` comprueba si se puede eliminar la selección.
+
+- El azul claro muestra el espacio libre fuera de las parcelas; el verde claro, el espacio libre dentro de las parcelas fuera de los bancales.
+- Un aviso de distribución señala pasillos demasiado estrechos; un problema de distribución, solapamientos o superficies fuera del límite.

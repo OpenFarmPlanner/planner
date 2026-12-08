@@ -17,20 +17,17 @@ function renderHomePage() {
 }
 
 describe('HomePage topbar', () => {
-  it('renders a sticky header with the brand link, anchor nav, language switcher and sign-in button', () => {
+  it('renders a sticky header with the brand link, language switcher and sign-in button', () => {
     renderHomePage();
 
     const header = screen.getByRole('banner');
     const brandLink = within(header).getByRole('link', { name: 'Zum Seitenanfang' });
     expect(brandLink).toHaveTextContent('OpenFarmPlanner');
 
-    expect(within(header).getByRole('link', { name: 'Funktionen' })).toBeInTheDocument();
-    expect(within(header).getByRole('link', { name: 'Kulturbibliothek' })).toBeInTheDocument();
-    expect(within(header).getByRole('link', { name: 'Open Source' })).toBeInTheDocument();
-
-    const aboutLink = within(header).getByRole('link', { name: 'Über das Projekt' });
-    expect(aboutLink).toBeInTheDocument();
-    expect(aboutLink).not.toHaveAttribute('aria-current');
+    // Below the `lg` breakpoint (jsdom's viewport is 1024px wide) the links
+    // sit in the menu instead of overlapping in the bar.
+    expect(within(header).queryByRole('link', { name: 'Funktionen' })).not.toBeInTheDocument();
+    expect(within(header).queryByRole('link', { name: 'Über das Projekt' })).not.toBeInTheDocument();
 
     expect(within(header).getByRole('button', { name: /Sprache/ })).toBeInTheDocument();
     expect(within(header).getByRole('link', { name: 'Anmelden' })).toBeInTheDocument();
@@ -40,8 +37,8 @@ describe('HomePage topbar', () => {
     const user = userEvent.setup();
     renderHomePage();
 
-    // jsdom applies media queries against its fixed 1024px viewport, where the
-    // phone-only menu button is hidden by the `md` breakpoint.
+    // jsdom applies media queries against its fixed 1024px viewport, below
+    // the `lg` breakpoint from which the links stand in the bar.
     const header = screen.getByRole('banner');
     const menuButton = within(header).getByLabelText('Menü öffnen');
 
@@ -51,7 +48,9 @@ describe('HomePage topbar', () => {
     expect(within(menu).getByRole('menuitem', { name: 'Funktionen' })).toBeInTheDocument();
     expect(within(menu).getByRole('menuitem', { name: 'Kulturbibliothek' })).toBeInTheDocument();
     expect(within(menu).getByRole('menuitem', { name: 'Open Source' })).toBeInTheDocument();
-    expect(within(menu).getByRole('menuitem', { name: 'Über das Projekt' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Handbuch' })).toHaveAttribute('href', '/handbuch');
+    const aboutItem = within(menu).getByRole('menuitem', { name: 'Über das Projekt' });
+    expect(aboutItem).not.toHaveAttribute('aria-current');
   });
 });
 

@@ -1,0 +1,52 @@
+Een teelt legt vast welk gewas wanneer op welk bed staat. Je plant in drie weergaven onder **Teeltplanning**: **Tabel**, **Kalender** en [Grafisch](manual:graphic). Ze tonen de teelten van het actieve seizoen.
+
+## Een teelt maken
+
+1. Open **Teeltplanning → Tabel** en voeg een rij toe met het pluspictogram.
+2. Kies het gewas en het ras.
+3. Kies de **teeltwijze**: **Directe zaai**, **Uitplanten (eigen opkweek)** of **Uitplanten met ingekochte planten**.
+4. Voer de plantdatum in en kies het bed.
+5. Voer de gebruikte oppervlakte of het aantal planten in. De andere waarde wordt berekend uit de plantafstanden.
+
+Met de rechtermuisknop dupliceer je een teelt, bijvoorbeeld voor een opeenvolgende zaai. Het zoekveld en **Filteren** vinden afzonderlijke items terug.
+
+## Datums
+
+- Zaaidatum en plantdatum zijn gekoppeld: wijzig je de ene, dan schuift de andere mee.
+- Bij eigen opkweek gaat een expliciet gepland begin van de opkweek voor. Anders volgt de zaaidatum uit de plantdatum en de opkweekduur.
+- Bij directe zaai is de plantdatum ook de zaaidatum.
+- Plantdatums vallen binnen het actieve seizoen.
+
+## Oppervlakte en aantal planten
+
+Laat je de oppervlakte leeg of voer je **max** in, dan wordt de resterende oppervlakte van het bed gebruikt.
+
+Zonder rijen wordt het aantal planten geschat uit oppervlakte en plantafstanden (≈). Stel je in de details rijen in, dan is het aantal rijen × planten per rij.
+
+> Voorbeeld: 3 rijen van 5 m met 25 cm plantafstand in de rij geven 3 × 20 = 60 planten.
+
+## Gepland en werkelijk
+
+De tabel heeft drie datumweergaven:
+
+- **Gepland**: geplande datums bekijken en bewerken. Dit is de standaardweergave.
+- **Werkelijk**: vastgelegde datums; ontbrekende waarden blijven leeg.
+- **Werkelijk of gepland**: de werkelijke datum, of de geplande datum als die ontbreekt.
+
+Werkelijke datums bewerk je in **Werkelijk** en **Werkelijk of gepland**. De tabel onthoudt de laatste weergave in deze browser. Op een telefoon leg je werkelijke datums vast in de geopende teelt.
+
+## Vruchtwisseling en geschikte bedden
+
+Bij het toewijzen van een bed wordt de vruchtwisseling gecontroleerd. Komt dezelfde plantenfamilie te vroeg op het bed terug, dan verschijnt een melding. **Geschikte bedden tonen** geeft bedden weer die in de periode vrij zijn en bij de vruchtwisseling passen.
+
+## Teeltkalender
+
+**Teeltplanning → Kalender** toont je teelten op een tijdlijn. Zo zie je bezetting, opkweekfasen, oogstperioden en overlappingen.
+
+- Wissel tussen de weergaven bezetting en opkweek.
+- Ga met de muis over een item om details te zien.
+- Met **Periode verschuiven** sleep je een teelt naar links of rechts. Alle fasen verschuiven samen.
+
+## Notities en foto's
+
+Met het notitiepictogram van een rij bewaar je waarnemingen, foto's en bijlagen direct bij de teelt.

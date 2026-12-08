@@ -1,0 +1,34 @@
+The areas of your farm have three levels:
+
+- **Location**: one site of your farm, such as the farmyard or a leased field. A project has at least one location.
+- **Field**: part of a location, such as a field or a polytunnel.
+- **Bed**: the smallest area where crops grow. Planting plans are assigned to beds.
+
+You find everything under **Fields** in the navigation. The list view shows the structure as a tree, the [Graphic](manual:graphic) as a plan to scale. Both use the same data.
+
+## Add fields and beds
+
+1. Open **Fields**.
+2. Hover over a location or field and choose the plus icon to add a field or bed below it.
+3. Enter the name, length and width directly in the table.
+
+### Several beds at once
+
+In a field's context menu, **Add multiple beds** creates beds of the same size in one go. **Duplicate field** copies a field together with its beds.
+
+### More locations
+
+If you farm several sites, add more under **Locations** with address, coordinates, soil type or description. Then assign fields to the right location.
+
+## Edit and remove
+
+- Edit entries directly in the table.
+- The icon **Create a planting plan for this bed** plans straight on a bed.
+- Rename, remove and other actions are in the right-click context menu.
+- When removing an area, choose whether to keep its entries. Keeping them preserves the area on recorded work and clears purely planned assignments.
+
+## Cultivation environment and crop rotation
+
+Set the cultivation environment of a field: **open field**, **polytunnel** or **greenhouse**. Crops can have their own time windows for it, see [Crops](manual:crops#seasonal-time-windows).
+
+Crop rotation is checked per bed as soon as you assign a bed to a planting plan. See [Planting plans](manual:planting-plans#crop-rotation-and-suitable-beds).

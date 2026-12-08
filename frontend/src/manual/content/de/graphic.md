@@ -1,0 +1,45 @@
+Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gelände liegen. Du findest sie unter **Anbauplanung → Grafik**.
+
+> Die Grafik ist als **Beta** gekennzeichnet und noch in Entwicklung. Sie ist optional: Du kannst deinen gesamten Anbau auch in den Tabellen planen. Beide nutzen dieselben Daten; ungeplante Positionen werden nie automatisch ergänzt.
+
+## Standort und Modus wählen
+
+1. Wähle den Standort in der Werkzeugleiste über der Grafik.
+2. Wähle den Modus:
+   - **Anbauplanung**: Pflanzen in Beete setzen und Anbaupläne platzieren.
+   - **Flächen bearbeiten**: Parzellen und Beete hinzufügen, verschieben, drehen und ihre Maße ändern.
+
+## Auswählen
+
+- Klicke auf ein Beet, eine Parzelle oder eine Pflanzung, um Details und Aufgaben in der Seitenleiste zu sehen. Auf dem Handy erscheinen sie in einem Bereich am unteren Rand.
+- Mit `Umschalt`, `Strg` oder `⌘` + Klick fügst du Objekte zur Auswahl hinzu oder wählst sie ab.
+- Ziehe auf freier Fläche ein Auswahlrechteck.
+- Auf Touchscreens drückst du ein Objekt lange, wählst **Mehrere auswählen** und tippst weitere Objekte an. **Mit Rahmen auswählen** findest du in den Grafikwerkzeugen.
+
+## Ansicht bewegen und zoomen
+
+- **Verschieben**: Ziehe mit der mittleren Maustaste, mit gedrückter `Leertaste` oder mit dem Hand-Werkzeug (`H`). Das geht auch über Objekten und während du etwas bearbeitest. Auf Touchscreens ziehst du mit einem Finger.
+- **Pfeiltasten**: Mit Fokus in der Grafik verschieben sie eine verschiebbare Auswahl, sonst die Ansicht. `Strg` + Pfeiltaste (am Mac `⌘` + Pfeiltaste) verschiebt immer die Ansicht.
+- **Zoomen**: mit dem Mausrad, der Pinch-Geste oder den Zoom-Schaltflächen. **Gesamte Ansicht einpassen** zeigt den ganzen Standort.
+- Zoome hinein, um geplante Reihen und Pflanzpunkte zu sehen.
+
+## Pflanzen hinzufügen
+
+**Pflanzen hinzufügen** arbeitet in der ausgewählten Fläche:
+
+- **Einzeln** setzt eine Pflanze pro Klick, zum Beispiel einen Obstbaum.
+- **Reihe** und **Bereich** brauchen zwei Punkte: Ziehe oder klicke bzw. tippe zweimal.
+- **Ganze Fläche füllen** bepflanzt die ganze Fläche.
+
+Gemüse in einem Bereich eines Beets wird ein Pflanzmuster. Bei Einzelpflanzen zeigt der Punkt die Stammposition und der durchscheinende Kreis den Pflanzendurchmesser.
+
+## Gespeicherte Pflanzen verschieben
+
+Ziehe eine gespeicherte Pflanze, um ihre Position zu korrigieren; auf Touchscreens tippst du sie zuerst an. Liegt sie danach in einer anderen Anbaufläche, wird der Anbauplan aufgeteilt oder die Pflanze einem passenden Anbauplan hinzugefügt. Ernteanteile werden nach Pflanzenzahl verteilt.
+
+## Flächen bearbeiten
+
+Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebst sie oder änderst ihre Maße. `Entf` prüft das Entfernen der Auswahl.
+
+- Hellblau zeigt freie Fläche außerhalb von Parzellen, Hellgrün freie Fläche innerhalb von Parzellen außerhalb der Beete.
+- Eine Layoutwarnung weist auf zu geringe Wegabstände hin, ein Layoutproblem auf Überlappungen oder Flächen außerhalb der Grenze.

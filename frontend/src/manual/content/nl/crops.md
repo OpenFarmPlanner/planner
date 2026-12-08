@@ -1,0 +1,45 @@
+Onder **Gewassen** houd je de gewassen bij die je teelt, met hun belangrijkste eigenschappen: plantafstanden, teeltduur, opkweek, zaaihoeveelheid en opbrengsten. Teelten, teeltkalender, zaadbehoefte en plantgoedbehoefte rekenen met deze gegevens.
+
+## Gewassen en rassen
+
+1. Voeg een gewas toe met het pluspictogram of neem er een over uit de [gewassenbibliotheek](manual:crops#gewassenbibliotheek).
+2. Selecteer een gewas in de lijst om de details te bekijken en te bewerken.
+3. Voeg **rassen** toe aan een gewas. Wat je bij een ras niet invult, wordt van het gewas overgenomen.
+
+Het menu van het gewas biedt meer acties, zoals versies, exporteren of verwijderen.
+
+## Seizoensperioden
+
+De perioden voor **opkweek**, **directe zaai** en **uitplanten** geven de gebruikelijke decaden of kalenderweken van het jaar aan. Ze dienen als planningshulp bij de teelten.
+
+- Je kunt een periode beperken tot één teeltomgeving: vollegrond, foliekas of kas. Teelten op percelen met die omgeving gebruiken dan deze perioden, andere teelten de algemene.
+- De **oogstduur** telt de dagen van begin tot einde van de oogst van één teelt.
+
+## Vruchtwisseling en combinatieteelt
+
+Onder **Vruchtwisselingseigenschappen** stel je de **plantenfamilie** en de **rotatiepauze** in. De rotatiepauze is het aantal jaren zonder deze plantenfamilie op hetzelfde bed. Zonder eigen waarde geldt de standaardwaarde van de plantenfamilie.
+
+De planning gebruikt de goede en slechte buren van een gewas om de combinatieteelt op hetzelfde bed te controleren.
+
+## Meerjarige gewassen
+
+- Eindigt een oogstperiode voordat hij begint, dan loopt hij door in het volgende jaar.
+- De **jaren tot de eerste oogst** tellen vanaf het uitplanten. Nul of een leeg veld staat oogst vanaf de plantdatum toe.
+- Plan bomen en struiken als losse planten in de [grafische weergave](manual:graphic).
+
+## Gewassenbibliotheek
+
+De gewassenbibliotheek bevat gewassen die de gemeenschap bijhoudt en die elk project kan gebruiken.
+
+- **Importeren**: neem een gewas als eigen kopie in je project over.
+- **Bijwerken**: verandert een geïmporteerd gewas in de bibliotheek, dan zie je dat bij je gewas en kies je welke waarden je overneemt.
+- **Lokaal vastzetten**: eigen waarden kun je lokaal vastzetten. Updates overschrijven ze niet.
+- **Delen**: **Delen met de bibliotheek** publiceert je eigen gewas of je verbeteringen.
+
+Elke wijziging in de bibliotheek wordt als versie opgeslagen. Onder **Discussies** praat je met anderen over een item.
+
+> Het pictogram naast een gewas toont de status: nog niet gedeeld, actueel, nieuwere versie in de bibliotheek, afwijkend van de bibliotheek of wacht op goedkeuring.
+
+## Gewassen importeren en exporteren
+
+**Importeren/exporteren** wisselt gewassen uit als spreadsheet. Details staan in [Import en export](manual:import-and-export).

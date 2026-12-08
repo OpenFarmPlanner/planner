@@ -1,0 +1,41 @@
+## Heb ik de grafische weergave nodig?
+
+Nee. De [grafische weergave](manual:graphic) is optioneel en nog in bèta. Je kunt al je teelten in de tabellen plannen. Beide weergaven gebruiken dezelfde gegevens.
+
+## Waarom ontbreekt een teelt in de zaadbehoefte?
+
+Uitplanten met ingekochte planten heeft geen zaad nodig. Zulke teelten staan in de [plantgoedbehoefte](manual:purchasing#plantgoedbehoefte). Controleer ook of de teelt bij het actieve seizoen hoort en een gewas en een oppervlakte heeft.
+
+## Waarom kan ik een plantdatum niet opslaan?
+
+Plantdatums moeten binnen het seizoen van de teelt vallen. Kies het juiste seizoen of maak het volgende aan, zie [Projecten en seizoenen](manual:projects-and-seasons#seizoenen).
+
+## Waarom kan ik een teelt niet bewerken?
+
+Een meerjarige teelt die uit een eerder seizoen doorloopt, is in latere seizoenen alleen-lezen. Gebruik **Open het oorspronkelijke seizoen** in de details om hem te bewerken. Berekende waarden, zoals de oogstprognose, zijn alleen-lezen.
+
+## Ik heb per ongeluk iets verwijderd
+
+- Na het verwijderen biedt de melding onderaan meestal **Ongedaan maken**.
+- De **versiegeschiedenis** (`Alt` + `V`) zet eerdere toestanden terug.
+- Een verwijderd project blijft 30 dagen in de **Prullenbak** van de projectkiezer.
+
+## Werkt OpenFarmPlanner offline?
+
+Nee. Zonder internetverbinding worden wijzigingen niet opgeslagen. De bovenbalk laat zien wanneer de verbinding ontbreekt.
+
+## Hoe wijzig ik de taal?
+
+Kies de taal van de app in de **Accountinstellingen**. Zonder keuze volgt de app je browser. De taal van de handleiding kies je met de taalkiezer bovenaan de pagina.
+
+## Worden mijn demogegevens opgeslagen?
+
+De demo zonder registratie wordt automatisch weer verwijderd. Registreer je voor echte gegevens en maak een eigen project. Een voorbeeldproject dat je met **Demoproject laden** maakt, blijft in je account tot je het verwijdert.
+
+## Hoe krijg ik mijn gegevens eruit?
+
+**Tabel exporteren** downloadt bijna elke tabel. Een volledige kopie van je gegevens vind je in de accountinstellingen, zie [Import en export](manual:import-and-export#al-je-gegevens-downloaden).
+
+## Waar meld ik een fout of een wens?
+
+Kies **Feedback versturen** in het menu rechtsboven. De broncode en de discussies staan op GitHub.

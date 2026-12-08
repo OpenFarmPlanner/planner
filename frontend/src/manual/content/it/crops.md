@@ -1,0 +1,45 @@
+In **Colture** gestisci le colture che produci con le loro proprietà principali: distanze, durate colturali, vivaio, dose di semina e rese. Il piano colturale, il calendario colturale e i fabbisogni di sementi e di piantine calcolano con questi dati.
+
+## Colture e varietà
+
+1. Aggiungi una coltura con l’icona più o prendine una dalla [biblioteca delle colture](manual:crops#biblioteca-delle-colture).
+2. Seleziona una coltura nell’elenco per vederne e modificarne i dettagli.
+3. Aggiungi **varietà** a una coltura. Ciò che non inserisci per una varietà viene preso dalla coltura.
+
+Il menu della coltura offre altre azioni, come versioni, esportazione o eliminazione.
+
+## Periodi stagionali
+
+I periodi di **vivaio**, **semina diretta** e **trapianto** indicano le decadi del mese o le settimane abituali dell’anno. Servono da indicazione per la pianificazione delle serie.
+
+- Puoi limitare un periodo a un ambiente di coltivazione: pieno campo, tunnel o serra. Le serie sugli appezzamenti con quell’ambiente usano allora questi periodi, altrimenti quelli generali.
+- La **durata della raccolta** conta i giorni dall’inizio alla fine della raccolta di una serie.
+
+## Rotazione colturale e consociazione
+
+In **Proprietà della rotazione colturale** imposti la **famiglia botanica** e l’**intervallo di rotazione**. L’intervallo di rotazione è il numero di anni senza quella famiglia botanica sulla stessa aiuola. Senza un valore proprio vale quello predefinito della famiglia botanica.
+
+La pianificazione usa i buoni e cattivi vicini di una coltura per verificare la consociazione sulla stessa aiuola.
+
+## Colture pluriennali
+
+- Se un periodo di raccolta finisce prima di iniziare, prosegue nell’anno successivo.
+- Il **ritardo fino alla prima raccolta** si conta dal trapianto. Con 0 o un campo vuoto la raccolta è possibile dal trapianto.
+- Pianifica alberi e arbusti come piante singole nella vista [grafica](manual:graphic).
+
+## Biblioteca delle colture
+
+La biblioteca delle colture contiene colture curate dalla comunità che tutti i progetti possono usare.
+
+- **Importare**: portare una coltura nel tuo progetto come copia propria.
+- **Aggiornare**: quando una coltura importata cambia nella biblioteca, lo vedi sulla tua coltura e decidi quali valori adottare.
+- **Fissare**: puoi fissare localmente i tuoi valori. Gli aggiornamenti non li sovrascrivono.
+- **Condividere**: **Condividi nella biblioteca** pubblica la tua coltura o i tuoi miglioramenti.
+
+Ogni modifica nella biblioteca viene salvata come versione. In **Discussioni** parli con altri di una voce.
+
+> L’icona accanto a una coltura ne mostra lo stato: non ancora condivisa, aggiornata, versione più recente nella biblioteca, diversa dalla biblioteca o in attesa di approvazione.
+
+## Importare ed esportare colture
+
+**Importa/Esporta** scambia colture come foglio di calcolo. I dettagli sono in [Importazione ed esportazione](manual:import-and-export).

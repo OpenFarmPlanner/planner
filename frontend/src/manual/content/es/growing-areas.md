@@ -1,0 +1,34 @@
+Las superficies de tu finca se organizan en tres niveles:
+
+- **Ubicación**: un lugar de tu finca, por ejemplo la propia finca o un terreno arrendado. Un proyecto tiene al menos una ubicación.
+- **Parcela**: una parte de una ubicación, por ejemplo un campo o un túnel.
+- **Bancal**: la superficie más pequeña en la que crecen los cultivos. Las series se asignan a bancales.
+
+Todo está en **Superficies de cultivo**. La vista de lista muestra la estructura como árbol; la vista [gráfica](manual:graphic), como plano a escala. Ambas usan los mismos datos.
+
+## Crear parcelas y bancales
+
+1. Abre **Superficies de cultivo**.
+2. Pasa el ratón sobre una ubicación o una parcela y elige el icono más para crear debajo una parcela o un bancal.
+3. Introduce el nombre, el largo y el ancho directamente en la tabla.
+
+### Varios bancales a la vez
+
+En el menú contextual de una parcela, **Añadir varios bancales** crea de una vez bancales del mismo tamaño. **Duplicar parcela** copia una parcela junto con sus bancales.
+
+### Más ubicaciones
+
+Si cultivas en varios lugares, añádelos en **Ubicaciones** con dirección, coordenadas, tipo de suelo o descripción. Después asigna las parcelas a la ubicación correcta.
+
+## Editar y quitar
+
+- Edita las entradas directamente en la tabla.
+- El icono **Crear una serie para este bancal** planifica directamente sobre un bancal.
+- Renombrar, quitar y otras acciones están en el menú contextual del clic derecho.
+- Al quitar una superficie, eliges si conservas sus entradas. Si las conservas, el trabajo registrado mantiene su superficie y las asignaciones solo previstas quedan libres.
+
+## Entorno de cultivo y rotación
+
+Define el entorno de cultivo de una parcela: **campo abierto**, **túnel** o **invernadero**. Los cultivos pueden tener periodos propios para ese entorno, consulta [Cultivos](manual:crops#periodos-estacionales).
+
+La rotación de cultivos se comprueba por bancal en cuanto asignas un bancal a una serie. Consulta [Plan de cultivos](manual:planting-plans#rotacion-de-cultivos-y-bancales-adecuados).

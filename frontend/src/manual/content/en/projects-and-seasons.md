@@ -1,0 +1,45 @@
+## Projects
+
+A project holds all data of one farm: growing areas, crops, planting plans, harvests and suppliers. You can work in several projects.
+
+- Use the project switcher in the top bar to open another project or create one with **New project**.
+- A deleted project stays in the project switcher's **Trash** for 30 days and can be restored until then.
+
+## Working as a team
+
+1. Open the menu at the top right and choose **Project settings**.
+2. Under **Invite someone**, enter the email address and choose **Invite**.
+3. The invited person receives an email and joins the project.
+
+Everyone in the project has the role **Member** or **Admin**; there is always at least one admin. Changes made by others appear without reloading.
+
+## Version history
+
+Every change is saved and can be traced. **Open version history** in the menu at the top right (`Alt` + `V`) shows who changed what and when, and restores earlier states.
+
+## Seasons
+
+Planting plans always belong to a season. Regular seasons last twelve months and start on the first day of the month you set in the **season pattern**, for example on 1 January or 1 October.
+
+- The **season selector** in the top bar shows the active season. Switch seasons or create the next one there.
+- Change the season pattern in the **Project settings**. The change only applies to seasons created afterwards.
+- The planting dates of a planting plan fall within its season.
+
+### Create a new season
+
+1. Open the season selector and choose the suggestion **Create season …**.
+2. Turn on **Copy planting plans** if you want to start from the previous season's plans.
+3. Confirm with **Create**.
+
+If the pattern does not follow on seamlessly from the last season, choose whether to keep the gap or overlap, create a transition season or pick the start yourself.
+
+### Copy data from an earlier season
+
+**Copy season data** in a season's menu copies planting plans from an earlier season:
+
+1. Choose the **Source season**.
+2. Optional: **Use actual dates as planned dates**. Where an actual date is missing, the previous planned date is used.
+3. Check the **Preview**. It shows how many planting plans are added and which ones do not fit the target season.
+4. If there are crop rotation conflicts, choose **Copy without a bed**, **Copy onto the same beds anyway** or **Do not copy**.
+
+Perennial planting plans continue and stay in their original season. In later seasons they are read-only; edit them in their originating season.

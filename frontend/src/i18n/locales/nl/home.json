@@ -64,7 +64,8 @@
       "features": "Functies",
       "cropLibrary": "Gewassenbibliotheek",
       "openSource": "Open source",
-      "about": "Over het project"
+      "about": "Over het project",
+      "manual": "Handleiding"
     }
   },
   "features": {
@@ -545,6 +546,84 @@
       "imprint": "Juridische informatie van OpenFarmPlanner: identificatie van de aanbieder, contactgegevens en de verantwoordelijke volgens § 5 ECG (Oostenrijkse wet inzake elektronische handel).",
       "privacy": "Privacyverklaring van OpenFarmPlanner: informatie over hosting, registratie, projectgegevens, cookies en uw rechten onder de AVG.",
       "terms": "Gebruiksvoorwaarden van OpenFarmPlanner: regels over accounts, inhoud, de openbare gewassenbibliotheek en aansprakelijkheid."
+    }
+  },
+  "manual": {
+    "navLabel": "Hoofdstukken van de handleiding",
+    "contents": "Inhoud",
+    "searchPlaceholder": "Zoeken in de handleiding",
+    "searchLabel": "Handleiding doorzoeken",
+    "searchClear": "Zoekopdracht wissen",
+    "searchResultsTitle": "Zoekresultaten",
+    "searchResultCount": "Resultaten: {{count}}",
+    "searchEmpty": "Geen resultaten voor ‘{{query}}’. Probeer een ander woord of een deel van een woord.",
+    "searchLoading": "Handleiding wordt doorzocht…",
+    "previous": "Vorig hoofdstuk",
+    "next": "Volgend hoofdstuk",
+    "pagerLabel": "Meer hoofdstukken",
+    "loadError": "Dit hoofdstuk kon niet worden geladen. Laad de pagina opnieuw.",
+    "chaptersTitle": "Hoofdstukken",
+    "chapters": {
+      "overview": {
+        "title": "Handleiding",
+        "metaTitle": "Handleiding – OpenFarmPlanner",
+        "description": "De handleiding van OpenFarmPlanner: stap voor stap van teeltoppervlakken en gewassen tot het teeltplan, de grafische planning, oogsten en zaadbehoefte."
+      },
+      "gettingStarted": {
+        "title": "Aan de slag",
+        "metaTitle": "Aan de slag – Handleiding – OpenFarmPlanner",
+        "description": "Maak een account aan of start de demo, richt je eerste project in en kom in een paar stappen tot je eerste teeltplan."
+      },
+      "projectsAndSeasons": {
+        "title": "Projecten en seizoenen",
+        "metaTitle": "Projecten en seizoenen – Handleiding – OpenFarmPlanner",
+        "description": "Projecten aanmaken en wisselen, leden uitnodigen, seizoenen beheren en wijzigingen terughalen uit de versiegeschiedenis."
+      },
+      "growingAreas": {
+        "title": "Teeltoppervlakken",
+        "metaTitle": "Teeltoppervlakken – Handleiding – OpenFarmPlanner",
+        "description": "Locaties, percelen en bedden aanmaken, direct in de tabel bewerken, dupliceren en verwijderen."
+      },
+      "crops": {
+        "title": "Gewassen en gewassenbibliotheek",
+        "metaTitle": "Gewassen en gewassenbibliotheek – Handleiding – OpenFarmPlanner",
+        "description": "Gewassen en rassen beheren, afstanden en periodes invullen en gewassen uitwisselen met de open gewassenbibliotheek."
+      },
+      "plantingPlans": {
+        "title": "Teeltplan en teeltkalender",
+        "metaTitle": "Teeltplan en teeltkalender – Handleiding – OpenFarmPlanner",
+        "description": "Plannen welk gewas wanneer op welk bed staat: data, oppervlakten, vruchtwisseling, geplande en werkelijke data en de teeltkalender."
+      },
+      "graphic": {
+        "title": "Grafische teeltplanning",
+        "metaTitle": "Grafische teeltplanning – Handleiding – OpenFarmPlanner",
+        "description": "Oppervlakken op schaal schikken en planten in rijen, vlakken of los plaatsen: selectie, bewerken en weergave."
+      },
+      "harvestAndYield": {
+        "title": "Oogst en opbrengst",
+        "metaTitle": "Oogst en opbrengst – Handleiding – OpenFarmPlanner",
+        "description": "Verwachte oogsthoeveelheden plannen, oogsten vastleggen en seizoenen vergelijken in het opbrengstoverzicht."
+      },
+      "purchasing": {
+        "title": "Zaad, plantgoed en leveranciers",
+        "metaTitle": "Zaad, plantgoed en leveranciers – Handleiding – OpenFarmPlanner",
+        "description": "Zaad- en plantgoedbehoefte aflezen uit het teeltplan en leveranciers met verpakkingsgrootten vastleggen."
+      },
+      "importAndExport": {
+        "title": "Import en export",
+        "metaTitle": "Import en export – Handleiding – OpenFarmPlanner",
+        "description": "Gewassen uit spreadsheets importeren, als tabel of JSON exporteren en een export van je accountgegevens maken."
+      },
+      "shortcutsAndGestures": {
+        "title": "Sneltoetsen en gebaren",
+        "metaTitle": "Sneltoetsen en gebaren – Handleiding – OpenFarmPlanner",
+        "description": "Alle sneltoetsen en muis- en aanraakgebaren van OpenFarmPlanner in één oogopslag, per werkgebied geordend."
+      },
+      "faq": {
+        "title": "Veelgestelde vragen",
+        "metaTitle": "Veelgestelde vragen – Handleiding – OpenFarmPlanner",
+        "description": "Antwoorden op veelgestelde vragen en hulp als iets niet werkt zoals verwacht."
+      }
     }
   }
 }

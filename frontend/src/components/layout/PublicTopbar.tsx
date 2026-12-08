@@ -86,8 +86,11 @@ interface PublicTopbarProps {
   brandLabel: string;
   brandAriaLabel: string;
   anchors: PublicTopbarAnchor[];
-  /** A real route link shown after the anchors (e.g. an "About" page), marked aria-current="page" while active. */
-  pageLink: PublicTopbarPageLink;
+  /**
+   * Real route links shown after the anchors (the manual, the "About" page),
+   * marked aria-current="page" while their page or one below it is open.
+   */
+  pageLinks: readonly PublicTopbarPageLink[];
   menuAriaLabel: string;
   navAriaLabel: string;
   signInLabel: string;
@@ -106,13 +109,13 @@ function scrollToSection(id: string | null): void {
  * Anchor links navigate within the current page when already on the landing
  * page of the current language (`/` or `/en`; smooth scroll + hash update)
  * and fall back to a normal `<home>#id` navigation otherwise, so they also work as deep links from another page such as
- * `pageLink`.
+ * one of the `pageLinks`.
  */
 export default function PublicTopbar({
   brandLabel,
   brandAriaLabel,
   anchors,
-  pageLink,
+  pageLinks,
   menuAriaLabel,
   navAriaLabel,
   signInLabel,
@@ -121,7 +124,8 @@ export default function PublicTopbar({
   const navigate = useNavigate();
   const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement | null>(null);
   const homePath = usePublicPagePath('home');
-  const isPageLinkActive = location.pathname === pageLink.path;
+  const isPageLinkActive = (pageLink: PublicTopbarPageLink): boolean =>
+    location.pathname === pageLink.path || location.pathname.startsWith(`${pageLink.path}/`);
 
   const handleAnchorClick = (event: MouseEvent, id: string | null): void => {
     setMenuAnchorEl(null);
@@ -197,7 +201,9 @@ export default function PublicTopbar({
           component="nav"
           aria-label={navAriaLabel}
           sx={{
-            display: { xs: 'none', md: 'flex' },
+            // Seven languages and five links need the full desktop width; below
+            // it the links move into the menu instead of overlapping.
+            display: { xs: 'none', lg: 'flex' },
             alignItems: 'center',
             gap: 0.5,
             flexGrow: 1,
@@ -216,19 +222,22 @@ export default function PublicTopbar({
               {anchor.label}
             </Button>
           ))}
-          <Button
-            component={RouterLink}
-            to={pageLink.path}
-            onClick={() => setMenuAnchorEl(null)}
-            color="inherit"
-            aria-current={isPageLinkActive ? 'page' : undefined}
-            sx={isPageLinkActive ? { ...navLinkSx, ...navLinkActiveSx } : navLinkSx}
-          >
-            {pageLink.label}
-          </Button>
+          {pageLinks.map((pageLink) => (
+            <Button
+              key={pageLink.path}
+              component={RouterLink}
+              to={pageLink.path}
+              onClick={() => setMenuAnchorEl(null)}
+              color="inherit"
+              aria-current={isPageLinkActive(pageLink) ? 'page' : undefined}
+              sx={isPageLinkActive(pageLink) ? { ...navLinkSx, ...navLinkActiveSx } : navLinkSx}
+            >
+              {pageLink.label}
+            </Button>
+          ))}
         </Box>
 
-        <Box sx={{ flexGrow: { xs: 1, md: 0 } }} />
+        <Box sx={{ flexGrow: { xs: 1, lg: 0 } }} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.25, sm: 1.5 }, flexShrink: 0 }}>
           <PublicLanguageSwitcher dense />
@@ -247,7 +256,7 @@ export default function PublicTopbar({
             aria-expanded={Boolean(menuAnchorEl)}
             onClick={(event) => setMenuAnchorEl(event.currentTarget)}
             size="small"
-            sx={{ display: { xs: 'inline-flex', md: 'none' } }}
+            sx={{ display: { xs: 'inline-flex', lg: 'none' } }}
           >
             <MenuIcon />
           </IconButton>
@@ -270,15 +279,18 @@ export default function PublicTopbar({
               {anchor.label}
             </MenuItem>
           ))}
-          <MenuItem
-            component={RouterLink}
-            to={pageLink.path}
-            onClick={() => setMenuAnchorEl(null)}
-            aria-current={isPageLinkActive ? 'page' : undefined}
-            sx={isPageLinkActive ? { ...navMenuItemSx, ...navMenuItemActiveSx } : navMenuItemSx}
-          >
-            {pageLink.label}
-          </MenuItem>
+          {pageLinks.map((pageLink) => (
+            <MenuItem
+              key={pageLink.path}
+              component={RouterLink}
+              to={pageLink.path}
+              onClick={() => setMenuAnchorEl(null)}
+              aria-current={isPageLinkActive(pageLink) ? 'page' : undefined}
+              sx={isPageLinkActive(pageLink) ? { ...navMenuItemSx, ...navMenuItemActiveSx } : navMenuItemSx}
+            >
+              {pageLink.label}
+            </MenuItem>
+          ))}
         </Menu>
       </Toolbar>
     </AppBar>

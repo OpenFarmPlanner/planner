@@ -1,0 +1,52 @@
+Una serie stabilisce quale coltura cresce in quale aiuola e quando. Pianifichi in tre viste di **Pianificazione colturale**: **Tabella**, **Calendario** e [Grafica](manual:graphic). Mostrano le serie della stagione attiva.
+
+## Creare una serie
+
+1. Apri **Pianificazione colturale → Tabella** e aggiungi una riga con l’icona più.
+2. Scegli coltura e varietà.
+3. Scegli il **tipo di coltivazione**: **Semina diretta**, **Trapianto di piantine autoprodotte** o **Trapianto di piantine acquistate**.
+4. Inserisci la data di trapianto e scegli l’aiuola.
+5. Inserisci la superficie usata o il numero di piante. L’altro valore viene calcolato dalle distanze.
+
+Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il campo di ricerca e **Filtra** ritrovano ogni voce.
+
+## Date
+
+- La data di semina e quella di trapianto sono collegate: se ne cambi una, l’altra segue.
+- Con piantine autoprodotte ha la precedenza un inizio del vivaio indicato espressamente. Altrimenti la data di semina deriva dalla data di trapianto e dalla durata in vivaio.
+- Con la semina diretta, la data di trapianto è anche la data di semina.
+- Le date di trapianto rientrano nella stagione attiva.
+
+## Superficie e numero di piante
+
+Una superficie vuota o **max** usa la superficie ancora libera dell’aiuola.
+
+Senza file, il numero di piante viene stimato dalla superficie e dalle distanze (≈). Se imposti le file nei dettagli, è il numero di file × piante per fila.
+
+> Esempio: 3 file da 5 m con 25 cm di distanza sulla fila danno 3 × 20 = 60 piante.
+
+## Date pianificate ed effettive
+
+La tabella ha tre viste delle date:
+
+- **Pianificate**: vedere e modificare le date pianificate. È la vista predefinita.
+- **Effettive**: date effettive; i valori mancanti restano vuoti.
+- **Effettive o pianificate**: la data effettiva o, se manca, quella pianificata.
+
+In **Effettive** e **Effettive o pianificate** modifichi le date effettive. La tabella ricorda l’ultima vista in questo browser. Sullo smartphone registri le date effettive nella serie aperta.
+
+## Rotazione colturale e aiuole adatte
+
+Quando assegni un’aiuola viene verificata la rotazione colturale. Se la stessa famiglia botanica torna troppo presto nell’aiuola, compare un avviso. **Mostra aiuole adatte** elenca le aiuole libere nel periodo e compatibili con la rotazione.
+
+## Calendario colturale
+
+**Pianificazione colturale → Calendario** mostra le tue serie su una linea del tempo. Ti aiuta a vedere occupazione, fasi di vivaio, periodi di raccolta e sovrapposizioni.
+
+- Passa dalla vista di occupazione a quella del vivaio.
+- Passa il puntatore su una voce per vederne i dettagli.
+- **Sposta periodo** trascina una serie a sinistra o a destra. Tutte le fasi si spostano insieme.
+
+## Note e foto
+
+L’icona delle note di una riga conserva osservazioni, foto e allegati direttamente sulla serie.

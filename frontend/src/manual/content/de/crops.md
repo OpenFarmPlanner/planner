@@ -1,0 +1,45 @@
+Unter **Kulturen** pflegst du die Kulturen, die du anbaust, mit ihren wichtigsten Eigenschaften: Abstände, Kulturdauer, Anzucht, Aussaatmenge und Erträge. Anbaupläne, Anbaukalender, Saatgut- und Jungpflanzenbedarf rechnen mit diesen Daten.
+
+## Kulturen und Sorten
+
+1. Füge mit dem Plus-Symbol eine Kultur hinzu oder übernimm eine aus der [Kulturbibliothek](manual:crops#kulturbibliothek).
+2. Wähle eine Kultur in der Liste, um ihre Details zu sehen und zu bearbeiten.
+3. Lege zu einer Kultur **Sorten** an. Was du bei einer Sorte nicht selbst einträgst, gilt wie bei der Kultur.
+
+Über das Menü einer Kultur erreichst du weitere Aktionen wie Versionen, Export oder Löschen.
+
+## Saisonale Zeiträume
+
+Die Zeiträume für **Anzucht**, **Direktsaat** und **Pflanzung** geben die üblichen Monatsdrittel oder Kalenderwochen im Jahr an. Sie dienen als Planungshinweis in den Anbauplänen.
+
+- Einen Zeitraum kannst du auf eine Anbauumgebung beschränken: Freiland, Folientunnel oder Gewächshaus. Anbaupläne auf Parzellen mit dieser Anbauumgebung nutzen dann diese Zeiträume, sonst die allgemeinen.
+- Die **Erntedauer** zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans.
+
+## Fruchtfolge und Mischkultur
+
+Unter **Fruchtfolge-Eigenschaften** legst du die **Pflanzenfamilie** und die **Anbaupause** fest. Die Anbaupause ist die Zahl der Jahre ohne diese Pflanzenfamilie auf demselben Beet. Ohne eigenen Wert gilt der Standardwert der Pflanzenfamilie.
+
+Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf demselben Beet zu prüfen.
+
+## Mehrjährige Kulturen
+
+- Liegt das Ende eines Erntefensters vor dem Beginn, reicht es ins nächste Jahr.
+- Die **Jahre bis zur ersten Ernte** zählen ab dem Pflanzdatum. Bei 0 oder leerem Feld ist die Ernte ab der Pflanzung möglich.
+- Bäume und Sträucher planst du als Einzelpflanzen in der [Grafik](manual:graphic).
+
+## Kulturbibliothek
+
+Die Kulturbibliothek enthält gemeinschaftlich gepflegte Kulturen, die alle Projekte nutzen können.
+
+- **Importieren**: Übernimm eine Kultur als eigene Kopie in dein Projekt.
+- **Aktualisieren**: Ändert sich eine importierte Kultur in der Bibliothek, siehst du das bei deiner Kultur und entscheidest, welche Werte du übernimmst.
+- **Fixieren**: Eigene Werte kannst du lokal fixieren. Sie werden bei Updates nicht überschrieben.
+- **Teilen**: Mit **In Bibliothek teilen** veröffentlichst du eine eigene Kultur oder deine Verbesserungen.
+
+Jede Änderung in der Bibliothek wird als Version gespeichert. Unter **Diskussionen** tauschst du dich mit anderen über einen Eintrag aus.
+
+> Das Symbol neben einer Kultur zeigt ihren Stand: noch nicht geteilt, aktuell, neuere Version in der Bibliothek, abweichend oder wartet auf Freigabe.
+
+## Kulturen importieren und exportieren
+
+Mit **Import/Export** tauschst du Kulturen als Tabelle aus. Details findest du unter [Import und Export](manual:import-and-export).

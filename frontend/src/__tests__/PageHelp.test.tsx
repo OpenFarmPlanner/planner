@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import PageHelp from '../components/help/PageHelp';
+import { manualChapterPath } from '../manual/manualChapters';
 
 describe('PageHelp', () => {
   it('renders compact planting plans help without structured sections', async () => {
@@ -143,5 +144,15 @@ describe('PageHelp', () => {
     expect(screen.queryByText('Lieferantendaten ändern')).not.toBeInTheDocument();
     expect(screen.queryByText('Lieferanten entfernen')).not.toBeInTheDocument();
     expect(screen.queryByText(/•/)).not.toBeInTheDocument();
+  });
+
+  it('links to the matching user manual chapter in a new tab', async () => {
+    render(<PageHelp pageKey="seedDemand" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hilfe anzeigen' }));
+
+    const link = await screen.findByRole('link', { name: 'Mehr dazu im Handbuch' });
+    expect(link).toHaveAttribute('href', manualChapterPath('purchasing', 'de'));
+    expect(link).toHaveAttribute('target', '_blank');
   });
 });

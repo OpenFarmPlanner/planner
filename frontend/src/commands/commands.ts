@@ -1,4 +1,13 @@
 import type { CommandSpec } from './types';
+import {
+  NEXT_PAGE_SHORTCUT_HINT,
+  PAGE_HELP_SHORTCUT_HINT,
+  PALETTE_SHORTCUT_HINT,
+  PREVIOUS_PAGE_SHORTCUT_HINT,
+  SHORTCUTS_HELP_HINT,
+  TOGGLE_SIDEBAR_SHORTCUT_HINT,
+  VERSION_HISTORY_SHORTCUT_HINT,
+} from './shortcutReference';
 
 export interface RootCommandFactoryOptions {
   currentPath: string;
@@ -35,7 +44,6 @@ export interface RootCommandFactoryOptions {
   };
 }
 
-export const SHORTCUTS_HELP_HINT = '?';
 
 export function getVisibleCommands(commands: CommandSpec[]): CommandSpec[] {
   return commands.filter((command) => command.isVisible?.() ?? true);
@@ -94,7 +102,7 @@ export function createRootCommands(options: RootCommandFactoryOptions): CommandS
       label: options.labels.openVersionHistory,
       keywords: ['versionen', 'verlauf', 'historie', 'projekt'],
       group: 'account',
-      shortcutHint: 'Alt+V',
+      shortcutHint: VERSION_HISTORY_SHORTCUT_HINT,
       keys: { alt: true, key: 'v' },
       contextTags: ['global'],
       isVisible: () => options.activeProjectId !== null,
@@ -124,7 +132,7 @@ export function createRootCommands(options: RootCommandFactoryOptions): CommandS
       label: options.labels.nextPage,
       keywords: ['seite', 'nächste', 'navigation', 'weiter'],
       group: 'navigation',
-      shortcutHint: 'Ctrl+Shift+↓',
+      shortcutHint: NEXT_PAGE_SHORTCUT_HINT,
       keys: { ctrl: true, shift: true, key: 'ArrowDown' },
       contextTags: ['global'],
       action: options.onNextPage,
@@ -134,7 +142,7 @@ export function createRootCommands(options: RootCommandFactoryOptions): CommandS
       label: options.labels.previousPage,
       keywords: ['seite', 'vorherige', 'navigation', 'zurück'],
       group: 'navigation',
-      shortcutHint: 'Ctrl+Shift+↑',
+      shortcutHint: PREVIOUS_PAGE_SHORTCUT_HINT,
       keys: { ctrl: true, shift: true, key: 'ArrowUp' },
       contextTags: ['global'],
       action: options.onPreviousPage,
@@ -144,7 +152,7 @@ export function createRootCommands(options: RootCommandFactoryOptions): CommandS
       label: options.labels.toggleSidebar,
       keywords: ['sidebar', 'seitenleiste', 'ein-', 'ausklappen'],
       group: 'navigation',
-      shortcutHint: 'Ctrl+B',
+      shortcutHint: TOGGLE_SIDEBAR_SHORTCUT_HINT,
       keys: { ctrl: true, key: 'b' },
       contextTags: ['global'],
       isVisible: options.isSidebarToggleVisible,
@@ -161,7 +169,7 @@ export function createRootCommands(options: RootCommandFactoryOptions): CommandS
       // Ctrl+K is the convention most professional apps (VS Code, Slack,
       // Linear, GitHub) use for "search/command everywhere" — kept as the
       // primary hint, with the app's original Alt+K still working.
-      shortcutHint: 'Ctrl+K / Alt+K',
+      shortcutHint: PALETTE_SHORTCUT_HINT,
       keys: [{ ctrl: true, key: 'k' }, { alt: true, key: 'k' }],
       contextTags: ['global'],
       action: options.onOpenPalette,
@@ -171,7 +179,7 @@ export function createRootCommands(options: RootCommandFactoryOptions): CommandS
       label: options.labels.openPageHelp,
       keywords: ['seitenhilfe', 'hilfe'],
       group: 'help',
-      shortcutHint: 'Alt+H',
+      shortcutHint: PAGE_HELP_SHORTCUT_HINT,
       keys: { alt: true, key: 'h' },
       contextTags: ['global'],
       action: options.onOpenPageHelp,

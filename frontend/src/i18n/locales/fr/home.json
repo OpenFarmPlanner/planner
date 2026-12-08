@@ -68,7 +68,8 @@
       "features": "Fonctions",
       "cropLibrary": "Bibliothèque de cultures",
       "openSource": "Open source",
-      "about": "À propos du projet"
+      "about": "À propos du projet",
+      "manual": "Manuel"
     }
   },
   "features": {
@@ -549,6 +550,84 @@
       "imprint": "Mentions légales d'OpenFarmPlanner : identification du fournisseur, coordonnées et personne responsable conformément au § 5 ECG (loi autrichienne sur le commerce électronique).",
       "privacy": "Politique de confidentialité d'OpenFarmPlanner : informations sur l'hébergement, l'inscription, les données de projet, les cookies et vos droits au titre du RGPD.",
       "terms": "Conditions d'utilisation d'OpenFarmPlanner : règles relatives aux comptes, aux contenus, à la bibliothèque de cultures publique et à la responsabilité."
+    }
+  },
+  "manual": {
+    "navLabel": "Chapitres du manuel",
+    "contents": "Sommaire",
+    "searchPlaceholder": "Rechercher dans le manuel",
+    "searchLabel": "Rechercher dans le manuel",
+    "searchClear": "Effacer la recherche",
+    "searchResultsTitle": "Résultats de recherche",
+    "searchResultCount": "Résultats : {{count}}",
+    "searchEmpty": "Aucun résultat pour « {{query}} ». Essayez un autre mot ou une partie de mot.",
+    "searchLoading": "Recherche dans le manuel…",
+    "previous": "Chapitre précédent",
+    "next": "Chapitre suivant",
+    "pagerLabel": "Autres chapitres",
+    "loadError": "Ce chapitre n’a pas pu être chargé. Rechargez la page.",
+    "chaptersTitle": "Chapitres",
+    "chapters": {
+      "overview": {
+        "title": "Manuel",
+        "metaTitle": "Manuel d’utilisation – OpenFarmPlanner",
+        "description": "Le manuel d’OpenFarmPlanner : pas à pas, des surfaces de culture et des cultures au plan de culture, au graphique, aux récoltes et au besoin en semences."
+      },
+      "gettingStarted": {
+        "title": "Premiers pas",
+        "metaTitle": "Premiers pas – Manuel – OpenFarmPlanner",
+        "description": "Créez un compte ou lancez la démo, configurez votre premier projet et arrivez en quelques étapes à votre premier plan de culture."
+      },
+      "projectsAndSeasons": {
+        "title": "Projets et saisons",
+        "metaTitle": "Projets et saisons – Manuel – OpenFarmPlanner",
+        "description": "Créer et changer de projet, inviter des membres, gérer les saisons et restaurer des modifications depuis l’historique des versions."
+      },
+      "growingAreas": {
+        "title": "Surfaces de culture",
+        "metaTitle": "Surfaces de culture – Manuel – OpenFarmPlanner",
+        "description": "Créer des sites, des parcelles et des planches, les modifier directement dans le tableau, les dupliquer et les supprimer."
+      },
+      "crops": {
+        "title": "Cultures et bibliothèque de cultures",
+        "metaTitle": "Cultures et bibliothèque de cultures – Manuel – OpenFarmPlanner",
+        "description": "Gérer les cultures et les variétés, saisir les espacements et les périodes et échanger des cultures avec la bibliothèque ouverte."
+      },
+      "plantingPlans": {
+        "title": "Plan de culture et calendrier",
+        "metaTitle": "Plan de culture et calendrier – Manuel – OpenFarmPlanner",
+        "description": "Planifier quelle culture occupe quelle planche et quand : dates, surfaces, rotation, dates prévues et réelles et calendrier de culture."
+      },
+      "graphic": {
+        "title": "Planification graphique des cultures",
+        "metaTitle": "Planification graphique des cultures – Manuel – OpenFarmPlanner",
+        "description": "Disposer les surfaces à l’échelle et placer les plantes en rangs, en zones ou une par une : sélection, modification et vue."
+      },
+      "harvestAndYield": {
+        "title": "Récolte et rendement",
+        "metaTitle": "Récolte et rendement – Manuel – OpenFarmPlanner",
+        "description": "Planifier les quantités de récolte attendues, saisir les récoltes et comparer les saisons dans l’aperçu des rendements."
+      },
+      "purchasing": {
+        "title": "Semences, plants et fournisseurs",
+        "metaTitle": "Semences, plants et fournisseurs – Manuel – OpenFarmPlanner",
+        "description": "Lire le besoin en semences et en plants à partir du plan de culture et enregistrer les fournisseurs avec leurs conditionnements."
+      },
+      "importAndExport": {
+        "title": "Import et export",
+        "metaTitle": "Import et export – Manuel – OpenFarmPlanner",
+        "description": "Importer des cultures depuis un tableur, les exporter en tableau ou en JSON et créer un export des données de votre compte."
+      },
+      "shortcutsAndGestures": {
+        "title": "Raccourcis clavier et gestes",
+        "metaTitle": "Raccourcis clavier et gestes – Manuel – OpenFarmPlanner",
+        "description": "Tous les raccourcis clavier et les gestes à la souris et tactiles d’OpenFarmPlanner en un coup d’œil, classés par espace de travail."
+      },
+      "faq": {
+        "title": "Questions fréquentes",
+        "metaTitle": "Questions fréquentes – Manuel – OpenFarmPlanner",
+        "description": "Réponses aux questions fréquentes et aide lorsque quelque chose ne fonctionne pas comme prévu."
+      }
     }
   }
 }

@@ -1,0 +1,36 @@
+Sous **Récolte et rendement**, vous planifiez les quantités de récolte attendues et saisissez ce que vous avez réellement récolté.
+
+## Aperçu des rendements
+
+L’**aperçu des rendements** calcule la quantité attendue pour chaque série de la saison active :
+
+- rendement prévu par m² × surface planifiée, ou
+- rendement prévu par plant × nombre de plants calculé.
+
+La quantité est répartie sur les jours de la période de récolte. Un avertissement signale les séries dont les données sont manquantes ou non valides.
+
+- Limitez l’affichage à une culture ou passez des semaines aux mois dans **Affichage**.
+- Survolez une barre, ou appuyez sur `Espace` lorsqu’elle a le focus, pour voir la période, la culture et la quantité prévue.
+
+Les rendements prévus proviennent des données de culture, voir [Cultures](manual:crops).
+
+## Saisir les récoltes
+
+1. Ouvrez **Récoltes** et choisissez **Ajouter une récolte**.
+2. Choisissez la culture, la date et la quantité avec une unité : kilogrammes, grammes, pièces ou bottes.
+3. Avec **Affecter à une série**, affectez la récolte à une ou plusieurs séries.
+
+Vous pouvez aussi saisir les dates réelles de récolte d’une série dans le [tableau du plan de culture](manual:planting-plans#dates-prevues-et-reelles).
+
+## Comparer les saisons
+
+**Comparer les saisons** dans l’aperçu des rendements met côte à côte les récoltes saisies de plusieurs saisons.
+
+- Les quantités saisies suivent la date de récolte. Les quantités pesées, les pièces et les bottes restent séparées.
+- Avec un filtre de site, de parcelle ou de planche, seules les quantités affectées comptent.
+- Le rendement par m² par culture utilise les récoltes affectées et les surfaces des mêmes séries.
+- Les barres hachurées signalent des valeurs partielles, un tiret une valeur manquante.
+
+## Noter les pertes
+
+Si des plants sont perdus à cause de ravageurs ou de maladies, notez la perte sur la série. Ainsi, on comprend pourquoi une récolte a été plus faible.

@@ -35,7 +35,7 @@ import { usePublicPagePath } from '../../seo/usePublicPagePath';
 import { API_DOCS_URL } from '../../api/apiDocsUrl';
 import { GITHUB_DISCUSSIONS_URL } from '../../utils/discussionsUrl';
 import HeroImage from '../../components/HeroImage';
-import PublicTopbar from '../../components/layout/PublicTopbar';
+import MarketingTopbar from '../../components/layout/MarketingTopbar';
 import PublicFooter from '../../components/layout/PublicFooter';
 import { useGuestDemoStart } from './useGuestDemoStart';
 import {
@@ -285,12 +285,6 @@ export default function HomePage() {
     },
   ];
 
-  const topbarAnchors = [
-    { id: 'funktionen', label: t('topbar.nav.features') },
-    { id: 'kulturbibliothek', label: t('topbar.nav.cropLibrary') },
-    { id: 'open-source', label: t('topbar.nav.openSource') },
-  ];
-
   const featurePoints: FeaturePoint[] = [
     { text: t('features.points.typing') },
     { text: t('features.points.oneSource') },
@@ -345,15 +339,7 @@ export default function HomePage() {
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-      <PublicTopbar
-        brandLabel={t('landing.title')}
-        brandAriaLabel={t('topbar.brandAriaLabel')}
-        anchors={topbarAnchors}
-        pageLink={{ path: aboutPath, label: t('topbar.nav.about') }}
-        menuAriaLabel={t('topbar.menuAriaLabel')}
-        navAriaLabel={t('topbar.navAriaLabel')}
-        signInLabel={t('topbar.signIn')}
-      />
+      <MarketingTopbar />
 
       <Box component="main" sx={{ flex: 1 }}>
         <Box

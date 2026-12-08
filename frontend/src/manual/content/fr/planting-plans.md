@@ -1,0 +1,52 @@
+Une série définit quelle culture pousse sur quelle planche, et quand. Vous planifiez dans trois vues sous **Planification des cultures** : **Tableau**, **Calendrier** et [Graphique](manual:graphic). Elles affichent les séries de la saison active.
+
+## Créer une série
+
+1. Ouvrez **Planification des cultures → Tableau** et ajoutez une ligne avec l’icône plus.
+2. Choisissez la culture et la variété.
+3. Choisissez le **mode de culture** : **Semis direct**, **Plantation (plants autoproduits)** ou **Plantation de plants achetés**.
+4. Saisissez la date de plantation et choisissez la planche.
+5. Saisissez la surface occupée ou le nombre de plants. L’autre valeur est calculée à partir de l’espacement.
+
+Un clic droit duplique une série, par exemple pour un semis échelonné. Le champ de recherche et **Filtrer** retrouvent une entrée.
+
+## Dates
+
+- La date de semis et la date de plantation sont liées : si vous modifiez l’une, l’autre suit.
+- Pour les plants autoproduits, un début de pépinière saisi a priorité. Sinon, la date de semis découle de la date de plantation et de la durée en pépinière.
+- En semis direct, la date de plantation est aussi la date de semis.
+- Les dates de plantation se situent dans la saison active.
+
+## Surface et nombre de plants
+
+Une surface vide ou **max** utilise la surface encore disponible sur la planche.
+
+Sans rangs, le nombre de plants est estimé à partir de la surface et de l’espacement (≈). Si vous définissez des rangs dans les détails, il correspond au nombre de rangs × plants par rang.
+
+> Exemple : 3 rangs de 5 m avec 25 cm d’espacement sur le rang donnent 3 × 20 = 60 plants.
+
+## Dates prévues et réelles
+
+Le tableau propose trois affichages des dates :
+
+- **Prévues** : consulter et modifier les dates prévues. C’est l’affichage par défaut.
+- **Réelles** : dates réelles ; les valeurs manquantes restent vides.
+- **Réelles ou prévues** : la date réelle ou, à défaut, la date prévue.
+
+Dans **Réelles** et **Réelles ou prévues**, vous modifiez les dates réelles. Le tableau mémorise le dernier affichage dans ce navigateur. Sur téléphone, saisissez les dates réelles dans la série ouverte.
+
+## Rotation des cultures et planches adaptées
+
+L’affectation d’une planche vérifie la rotation des cultures. Si la même famille botanique revient trop tôt sur la planche, un avertissement s’affiche. **Afficher les planches adaptées** liste les planches libres sur la période et compatibles avec la rotation.
+
+## Calendrier de culture
+
+**Planification des cultures → Calendrier** affiche vos séries sur une frise chronologique. Il vous aide à repérer l’occupation, les phases de pépinière, les périodes de récolte et les chevauchements.
+
+- Basculez entre la vue occupation et la vue pépinière.
+- Survolez une entrée pour voir ses détails.
+- **Déplacer la période** fait glisser une série vers la gauche ou la droite. Toutes les phases se déplacent ensemble.
+
+## Notes et photos
+
+L’icône de notes d’une ligne conserve observations, photos et pièces jointes directement sur la série.

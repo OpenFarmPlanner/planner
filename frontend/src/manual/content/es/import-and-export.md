@@ -1,0 +1,35 @@
+Tus datos te pertenecen. Puedes descargarlos como hoja de cálculo en cualquier momento e importar cultivos desde hojas de cálculo.
+
+## Exportar tablas
+
+La mayoría de las páginas tienen el botón **Exportar tabla** junto a la tabla:
+
+1. Elige **Exportar tabla**.
+2. Elige el alcance: **Vista actual (filtrada)** o **Todos los registros de esta tabla**.
+3. Elige el formato: OpenDocument (.ods), Excel (.xlsx) o CSV.
+
+Puedes exportar, entre otros, el plan de cultivos, las superficies de cultivo, las ubicaciones, los cultivos, las cosechas, las tareas, los proveedores y las necesidades de semillas y de plantel. Los encabezados de columna y las fechas siguen el idioma de la aplicación. El nombre del archivo empieza con el nombre del proyecto y termina con la fecha de exportación.
+
+## Exportar cultivos
+
+En **Cultivos → Importación/Exportación** exportas el cultivo actual o todos los cultivos:
+
+- **Excel**, **OpenDocument** o **CSV (.zip)** para editarlos en una hoja de cálculo.
+- **JSON** para intercambiar datos de cultivo entre proyectos sin pérdidas.
+
+## Importar cultivos
+
+1. Abre **Cultivos → Importación/Exportación** y elige **Importar desde archivo**.
+2. Si lo necesitas, descarga la plantilla, sustituye las filas de ejemplo y rellénala en LibreOffice, Excel u otra hoja de cálculo.
+3. Elige el archivo. Se admiten OpenDocument (.ods), Excel (.xlsx), CSV (.csv o .zip) y JSON.
+4. La vista previa muestra cómo se ha reconocido cada valor. Después inicia la importación con **Iniciar importación**.
+
+Las filas duplicadas con el mismo nombre y la misma variedad se omiten; solo cuenta la primera.
+
+## Descargar todos tus datos
+
+En **Ajustes de la cuenta → Privacidad y exportación de datos**, **Descargar mis datos** descarga una copia de los datos de tu cuenta, tus proyectos y la biblioteca de cultivos como archivo JSON.
+
+## Interfaz de programación
+
+OpenFarmPlanner tiene una API documentada. Crea tu propia clave de acceso para scripts, automatización y agentes de IA en **Ajustes de la cuenta → Acceso a la API**.

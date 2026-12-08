@@ -1,0 +1,36 @@
+Unter **Ernte & Ertrag** planst du erwartete Erntemengen und erfasst, was du tatsächlich geerntet hast.
+
+## Ertragsübersicht
+
+Die **Ertragsübersicht** berechnet die erwartete Menge je Anbauplan der aktiven Saison:
+
+- erwarteter Ertrag pro m² × geplante Fläche, oder
+- erwarteter Ertrag pro Pflanze × berechnete Pflanzenanzahl.
+
+Die Menge wird über die Tage des Erntezeitraums verteilt. Ein Warnhinweis zeigt Anbaupläne mit fehlenden oder ungültigen Angaben.
+
+- Grenze die Ansicht auf eine Kultur ein oder wechsle unter **Darstellung** zwischen Wochen und Monaten.
+- Fahre über einen Balken oder drücke `Leertaste`, wenn er fokussiert ist, um Zeitraum, Kultur und erwartete Menge zu sehen.
+
+Die erwarteten Erträge stammen aus den Kulturdaten, siehe [Kulturen](manual:crops).
+
+## Ernten erfassen
+
+1. Öffne **Ernten** und wähle **Ernte hinzufügen**.
+2. Wähle Kultur, Datum und Menge mit Einheit: Kilogramm, Gramm, Stück oder Bund.
+3. Ordne die Ernte über **Anbauplan zuordnen** einem oder mehreren Anbauplänen zu.
+
+Ist-Erntetermine eines Anbauplans erfasst du auch in der Tabelle der [Anbaupläne](manual:planting-plans#geplant-und-tatsachlich).
+
+## Saisonen vergleichen
+
+Unter **Saisonen vergleichen** in der Ertragsübersicht stellst du erfasste Ernten mehrerer Saisonen gegenüber.
+
+- Die erfasste Menge folgt dem Erntedatum. Gewogene Mengen, Stück und Bund bleiben getrennt.
+- Mit einem Standort-, Parzellen- oder Beetfilter zählen nur zugeordnete Mengen.
+- Der Ertrag pro m² je Kultur nutzt die zugeordneten Ernten und die Flächen derselben Anbaupläne.
+- Schraffierte Balken kennzeichnen Teilwerte, ein Strich einen fehlenden Wert.
+
+## Ausfälle festhalten
+
+Gehen Pflanzen durch Schädlinge oder Krankheiten verloren, hältst du den Ausfall am Anbauplan fest. So bleibt nachvollziehbar, warum eine Ernte kleiner ausfiel.

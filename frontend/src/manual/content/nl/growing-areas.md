@@ -1,0 +1,34 @@
+De oppervlakken van je bedrijf hebben drie niveaus:
+
+- **Locatie**: een plek van je bedrijf, zoals het erf of een gepacht stuk grond. Een project heeft minstens één locatie.
+- **Perceel**: een deel van een locatie, zoals een akker of een foliekas.
+- **Bed**: het kleinste oppervlak waarop gewassen groeien. Teelten worden aan bedden toegewezen.
+
+Je vindt alles onder **Teeltoppervlakken**. De lijstweergave toont de opbouw als boomstructuur, de [grafische weergave](manual:graphic) als plattegrond op schaal. Beide gebruiken dezelfde gegevens.
+
+## Percelen en bedden maken
+
+1. Open **Teeltoppervlakken**.
+2. Ga met de muis over een locatie of perceel en kies het pluspictogram om daaronder een perceel of bed te maken.
+3. Voer naam, lengte en breedte direct in de tabel in.
+
+### Meerdere bedden tegelijk
+
+In het contextmenu van een perceel maakt **Meerdere bedden toevoegen** in één keer bedden van dezelfde grootte. **Perceel dupliceren** kopieert een perceel samen met de bedden.
+
+### Meer locaties
+
+Teel je op meerdere plekken, voeg dan meer toe onder **Locaties**, met adres, coördinaten, grondsoort of beschrijving. Wijs daarna de percelen aan de juiste locatie toe.
+
+## Bewerken en verwijderen
+
+- Bewerk items direct in de tabel.
+- Met het pictogram **Teelt voor dit bed maken** plan je direct op een bed.
+- Naam wijzigen, verwijderen en andere acties staan in het contextmenu onder de rechtermuisknop.
+- Kies bij het verwijderen van een oppervlak of de bijbehorende gegevens blijven. Blijven ze, dan houdt vastgelegd werk zijn oorspronkelijke oppervlak en vervallen uitsluitend geplande toewijzingen.
+
+## Teeltomgeving en vruchtwisseling
+
+Stel de teeltomgeving van een perceel in: **Vollegrond**, **Foliekas** of **Kas**. Gewassen kunnen daarvoor eigen perioden hebben, zie [Gewassen](manual:crops#seizoensperioden).
+
+De vruchtwisseling wordt per bed gecontroleerd zodra je een bed aan een teelt toewijst. Zie [Teeltplan](manual:planting-plans#vruchtwisseling-en-geschikte-bedden).

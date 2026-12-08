@@ -1,0 +1,35 @@
+Os seus dados pertencem-lhe. Pode transferi-los a qualquer momento como folha de cálculo e importar culturas a partir de folhas de cálculo.
+
+## Exportar tabelas
+
+A maioria das páginas tem um botão **Exportar tabela** junto à tabela:
+
+1. Escolha **Exportar tabela**.
+2. Escolha o âmbito: **Vista atual (filtrada)** ou **Todos os registos desta tabela**.
+3. Escolha o formato: OpenDocument (.ods), Excel (.xlsx) ou CSV.
+
+Pode exportar, entre outros, séries, áreas de cultivo, explorações, culturas, colheitas, tarefas, fornecedores e as necessidades de sementes e de plantas de viveiro. Os cabeçalhos das colunas e as datas seguem o idioma da aplicação. O nome do ficheiro começa pelo nome do projeto e termina com a data da exportação.
+
+## Exportar culturas
+
+Em **Culturas → Importar/Exportar** exporta a cultura atual ou todas as culturas:
+
+- **Excel**, **OpenDocument** ou **CSV (.zip)** para editar numa folha de cálculo.
+- **JSON** para trocar dados de culturas entre projetos sem perdas.
+
+## Importar culturas
+
+1. Abra **Culturas → Importar/Exportar** e escolha **Importar de ficheiro**.
+2. Se necessário, transfira o modelo, substitua as linhas de exemplo e preencha-o no LibreOffice, no Excel ou noutra folha de cálculo.
+3. Escolha o ficheiro. São suportados OpenDocument (.ods), Excel (.xlsx), CSV (.csv ou .zip) e JSON.
+4. A pré-visualização mostra como cada valor foi interpretado. Depois, inicie a importação com **Iniciar importação**.
+
+As linhas repetidas com o mesmo nome e variedade são ignoradas; conta apenas a primeira linha.
+
+## Transferir todos os dados
+
+Em **Definições da conta → Privacidade e exportação de dados**, **Transferir os meus dados** transfere uma cópia dos dados da conta, dos projetos e da biblioteca de culturas como ficheiro JSON.
+
+## Interface de programação
+
+O OpenFarmPlanner tem uma API documentada. Crie uma chave de acesso própria para scripts, automatizações e agentes de IA em **Definições da conta → Acesso à API**.

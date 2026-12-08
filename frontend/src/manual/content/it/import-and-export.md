@@ -1,0 +1,35 @@
+I tuoi dati ti appartengono. Puoi scaricarli in qualsiasi momento come foglio di calcolo e importare colture da fogli di calcolo.
+
+## Esportare tabelle
+
+La maggior parte delle pagine ha il pulsante **Esporta tabella** accanto alla tabella:
+
+1. Scegli **Esporta tabella**.
+2. Scegli l’ambito: **Vista corrente (filtrata)** o **Tutti i record della tabella**.
+3. Scegli il formato: OpenDocument (.ods), Excel (.xlsx) o CSV.
+
+Puoi esportare, tra l’altro, il piano colturale, le superfici coltivate, i siti, le colture, le raccolte, le attività, i fornitori e i fabbisogni di sementi e di piantine. Intestazioni di colonna e date seguono la lingua dell’app. Il nome del file inizia con il nome del progetto e finisce con la data di esportazione.
+
+## Esportare colture
+
+In **Colture → Importa/Esporta** esporti la coltura corrente o tutte le colture:
+
+- **Excel**, **OpenDocument** o **CSV (.zip)** per modificarle in un foglio di calcolo.
+- **JSON** per scambiare dati delle colture tra progetti senza perdite.
+
+## Importare colture
+
+1. Apri **Colture → Importa/Esporta** e scegli **Importa da file**.
+2. Se serve, scarica il modello, sostituisci le righe di esempio e compilalo con LibreOffice, Excel o un altro foglio di calcolo.
+3. Scegli il file. Sono supportati OpenDocument (.ods), Excel (.xlsx), CSV (.csv o .zip) e JSON.
+4. L’anteprima mostra come è stato riconosciuto ogni valore. Poi avvia l’importazione con **Avvia importazione**.
+
+Le righe doppie con lo stesso nome e la stessa varietà vengono saltate; conta solo la prima.
+
+## Scaricare tutti i tuoi dati
+
+In **Impostazioni account → Privacy ed esportazione dati**, **Scarica i miei dati** scarica una copia dei dati del tuo account, dei progetti e della biblioteca delle colture come file JSON.
+
+## Interfaccia di programmazione
+
+OpenFarmPlanner ha un’API documentata. Crea la tua chiave di accesso per script, automazioni e agenti di IA in **Impostazioni account → Accesso API**.

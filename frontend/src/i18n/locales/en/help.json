@@ -319,5 +319,6 @@
         "Yield per m² by crop uses assigned harvests and the growing areas of the same plans. Change compares the first and last seasons with comparable measured weights. Partial values and estimates are excluded from that comparison."
       ]
     }
-  }
+  },
+  "manualLink": "More in the user manual"
 }

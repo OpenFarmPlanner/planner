@@ -9,9 +9,11 @@ import {
   NON_INDEXABLE_PATH_PREFIXES,
   PUBLIC_PAGE_VARIANTS,
   PUBLIC_PAGES,
+  SEO_LANGUAGES,
   buildCanonicalUrl,
   buildHreflangAlternates,
 } from '../seoConfig';
+import { MANUAL_CHAPTER_IDS, manualChapterPath } from '../../manual/manualChapters';
 
 const SITE = 'https://openfarmplanner.org';
 
@@ -96,7 +98,12 @@ describe('buildSitemapXml', () => {
       `${SITE}/it/termini`,
       `${SITE}/pt/termos`,
       `${SITE}/nl/voorwaarden`,
+      ...MANUAL_CHAPTER_IDS.flatMap((chapter) => SEO_LANGUAGES.map((language) => (
+        `${SITE}${manualChapterPath(chapter, language)}`
+      ))),
     ]);
+    expect(locs).toContain(`${SITE}/handbuch`);
+    expect(locs).toContain(`${SITE}/en/manual/getting-started`);
     expect(locs).toHaveLength(PUBLIC_PAGE_VARIANTS.length);
   });
 

@@ -64,7 +64,8 @@
       "features": "Features",
       "cropLibrary": "Crop library",
       "openSource": "Open source",
-      "about": "About the project"
+      "about": "About the project",
+      "manual": "Manual"
     }
   },
   "features": {
@@ -545,6 +546,84 @@
       "imprint": "Imprint of OpenFarmPlanner: provider identification, contact details and the person responsible pursuant to § 5 ECG (Austrian E-Commerce Act).",
       "privacy": "Privacy policy of OpenFarmPlanner: information on hosting, registration, project data, cookies and your rights under the GDPR.",
       "terms": "Terms of service of OpenFarmPlanner: rules on accounts, content, the public crop library and liability."
+    }
+  },
+  "manual": {
+    "navLabel": "Manual chapters",
+    "contents": "Contents",
+    "searchPlaceholder": "Search the manual",
+    "searchLabel": "Search the manual",
+    "searchClear": "Clear search",
+    "searchResultsTitle": "Search results",
+    "searchResultCount": "Results: {{count}}",
+    "searchEmpty": "No results for “{{query}}”. Try another word or part of a word.",
+    "searchLoading": "Searching the manual …",
+    "previous": "Previous chapter",
+    "next": "Next chapter",
+    "pagerLabel": "More chapters",
+    "loadError": "This chapter could not be loaded. Reload the page.",
+    "chaptersTitle": "Chapters",
+    "chapters": {
+      "overview": {
+        "title": "User manual",
+        "metaTitle": "User manual – OpenFarmPlanner",
+        "description": "The OpenFarmPlanner user manual: step by step from growing areas and crops to planting plans, the Graphic, harvests and seed demand."
+      },
+      "gettingStarted": {
+        "title": "Getting started",
+        "metaTitle": "Getting started – User manual – OpenFarmPlanner",
+        "description": "Create an account or start the demo, set up your first project and reach your first planting plan in a few steps."
+      },
+      "projectsAndSeasons": {
+        "title": "Projects and seasons",
+        "metaTitle": "Projects and seasons – User manual – OpenFarmPlanner",
+        "description": "Create and switch projects, invite members, manage seasons and restore changes from the version history."
+      },
+      "growingAreas": {
+        "title": "Growing areas",
+        "metaTitle": "Growing areas – User manual – OpenFarmPlanner",
+        "description": "Create locations, fields and beds, edit them directly in the table, duplicate and remove them."
+      },
+      "crops": {
+        "title": "Crops and crop library",
+        "metaTitle": "Crops and crop library – User manual – OpenFarmPlanner",
+        "description": "Maintain crops and varieties, enter spacing and time windows and exchange crops with the open crop library."
+      },
+      "plantingPlans": {
+        "title": "Planting plans and calendar",
+        "metaTitle": "Planting plans and calendar – User manual – OpenFarmPlanner",
+        "description": "Plan which crop grows on which bed and when: dates, areas, crop rotation, planned and actual dates and the planting calendar."
+      },
+      "graphic": {
+        "title": "Graphical planting planner",
+        "metaTitle": "Graphical planting planner – User manual – OpenFarmPlanner",
+        "description": "Arrange growing areas to scale and place plants in rows, areas or individually: selection, editing and the view."
+      },
+      "harvestAndYield": {
+        "title": "Harvest and yield",
+        "metaTitle": "Harvest and yield – User manual – OpenFarmPlanner",
+        "description": "Plan expected harvest quantities, record harvests and compare seasons in the yield overview."
+      },
+      "purchasing": {
+        "title": "Seeds, young plants and suppliers",
+        "metaTitle": "Seeds, young plants and suppliers – User manual – OpenFarmPlanner",
+        "description": "Read seed and young plant demand from your planting plans and record suppliers with package sizes."
+      },
+      "importAndExport": {
+        "title": "Import and export",
+        "metaTitle": "Import and export – User manual – OpenFarmPlanner",
+        "description": "Import crops from spreadsheets, export them as a spreadsheet or JSON and create an export of your account data."
+      },
+      "shortcutsAndGestures": {
+        "title": "Keyboard shortcuts and gestures",
+        "metaTitle": "Keyboard shortcuts and gestures – User manual – OpenFarmPlanner",
+        "description": "Every OpenFarmPlanner keyboard shortcut and mouse and touch gesture at a glance, grouped by workspace."
+      },
+      "faq": {
+        "title": "Frequently asked questions",
+        "metaTitle": "Frequently asked questions – User manual – OpenFarmPlanner",
+        "description": "Answers to common questions and help when something does not work as expected."
+      }
     }
   }
 }

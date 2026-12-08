@@ -7,6 +7,10 @@ and filters records. It is implemented today by the page search on
 rules, so that the same query finds the same records wherever it is typed.
 Change this page first, then every implementation, in the same change.
 
+The [user manual](user-manual.md) search follows the normalization and AND
+rules below; its searched fields are the chapter title, section heading and
+section text, and it has no filters or synonyms.
+
 ## Where the code lives
 
 | Piece | File |

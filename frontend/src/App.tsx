@@ -30,6 +30,7 @@ import GlobalRuntimeErrorHandler from './components/runtime/GlobalRuntimeErrorHa
 import RouteSeo from './seo/RouteSeo';
 import RouteLanguageSync from './i18n/RouteLanguageSync';
 import { PUBLIC_PAGE_VARIANTS, type PublicPageId } from './seo/seoConfig';
+import { MANUAL_CHAPTER_IDS, manualPageId, type ManualPageId } from './manual/manualChapters';
 import RouteErrorBoundary from './components/runtime/RouteErrorBoundary';
 import { clearRouteLoadRetry } from './runtime/chunkLoadErrors';
 
@@ -39,6 +40,7 @@ const ImprintPage = React.lazy(() => import('./pages/public/ImprintPage'));
 const AboutPage = React.lazy(() => import('./pages/public/AboutPage'));
 const PrivacyPolicyPage = React.lazy(() => import('./pages/public/PrivacyPolicyPage'));
 const TermsOfServicePage = React.lazy(() => import('./pages/public/TermsOfServicePage'));
+const ManualPage = React.lazy(() => import('./pages/public/ManualPage'));
 const LoginPage = React.lazy(() => import('./pages/auth/LoginPage'));
 const RegisterPage = React.lazy(() => import('./pages/auth/RegisterPage'));
 const ActivatePage = React.lazy(() => import('./pages/auth/ActivatePage'));
@@ -73,6 +75,10 @@ const PUBLIC_PAGE_ELEMENTS: Record<PublicPageId, React.ReactElement> = {
   imprint: withLazyFallback(<ImprintPage />),
   privacy: withLazyFallback(<PrivacyPolicyPage />),
   terms: withLazyFallback(<TermsOfServicePage />),
+  ...Object.fromEntries(MANUAL_CHAPTER_IDS.map((chapter) => [
+    manualPageId(chapter),
+    withLazyFallback(<ManualPage chapter={chapter} />),
+  ])) as Record<ManualPageId, React.ReactElement>,
 };
 
 function buildPublicPageRoutes(): RouteObject[] {

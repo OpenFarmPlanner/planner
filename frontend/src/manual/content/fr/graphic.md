@@ -1,0 +1,45 @@
+La vue graphique montre vos surfaces de culture sous forme de plan à l’échelle, telles qu’elles se présentent sur le terrain. Vous la trouvez sous **Planification des cultures → Graphique**.
+
+> La vue graphique porte la mention **Bêta** et est encore en développement. Elle est facultative : vous pouvez planifier toutes vos cultures dans les tableaux. Les deux utilisent les mêmes données ; aucune position n’est ajoutée automatiquement.
+
+## Choisir le site et le mode
+
+1. Choisissez le site dans la barre d’outils au-dessus du graphique.
+2. Choisissez le mode :
+   - **Planification** : placer des plantes dans les planches et positionner les séries.
+   - **Modifier les surfaces** : ajouter, déplacer et faire pivoter parcelles et planches et modifier leurs dimensions.
+
+## Sélectionner
+
+- Cliquez sur une planche, une parcelle ou une plantation pour voir ses détails et ses tâches dans le panneau latéral. Sur téléphone, ils s’affichent dans un panneau en bas de l’écran.
+- `Maj`, `Ctrl` ou `⌘` + clic ajoute un objet à la sélection ou l’en retire.
+- Tracez un rectangle de sélection depuis un espace vide.
+- Sur écran tactile, appuyez longuement sur un objet, choisissez **Sélection multiple** et touchez d’autres objets. **Sélectionner avec un cadre** se trouve dans les outils du plan.
+
+## Déplacer la vue et zoomer
+
+- **Déplacer** : faites glisser avec le bouton central de la souris, en maintenant `Espace` ou avec l’outil main (`H`). Cela fonctionne aussi au-dessus des objets et pendant une modification. Sur écran tactile, glissez avec un doigt.
+- **Touches fléchées** : lorsque le focus est dans le graphique, elles déplacent une sélection déplaçable, sinon la vue. `Ctrl` + flèche (`⌘` + flèche sur Mac) déplace toujours la vue.
+- **Zoomer** : avec la molette, en pinçant ou avec les boutons de zoom. **Ajuster à la vue complète** affiche tout le site.
+- Zoomez pour voir les rangs et les points de plantation prévus.
+
+## Ajouter des plants
+
+**Ajouter des plants** travaille dans la surface sélectionnée :
+
+- **Une à une** place une plante par clic, par exemple un arbre fruitier.
+- **Rang** et **Zone** demandent deux points : faites glisser, ou cliquez ou touchez deux fois.
+- **Remplir toute la surface** plante toute la surface.
+
+Des légumes tracés en zone dans une planche deviennent une disposition de plantation. Pour les plantes individuelles, le point indique la position du tronc et le cercle translucide le diamètre de la plante.
+
+## Déplacer des plants enregistrés
+
+Faites glisser une plante enregistrée pour corriger sa position ; sur écran tactile, touchez-la d’abord. Si elle se trouve ensuite dans une autre surface de culture, la série est divisée ou la plante rejoint une série correspondante. La récolte affectée est répartie selon le nombre de plants.
+
+## Modifier les surfaces
+
+En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, les déplacez ou modifiez leurs dimensions. `Suppr` vérifie si la sélection peut être supprimée.
+
+- Le bleu clair montre l’espace libre hors des parcelles, le vert clair l’espace libre dans les parcelles hors des planches.
+- Un avertissement de disposition signale des passages trop étroits, un problème de disposition des chevauchements ou des surfaces hors limites.

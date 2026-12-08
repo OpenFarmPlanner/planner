@@ -1,0 +1,45 @@
+Sous **Cultures**, vous gérez les cultures que vous produisez avec leurs propriétés principales : espacements, durées de culture, pépinière, densité de semis et rendements. Le plan de culture, le calendrier de culture, le besoin en semences et le besoin en plants calculent avec ces données.
+
+## Cultures et variétés
+
+1. Ajoutez une culture avec l’icône plus ou reprenez-en une de la [bibliothèque de cultures](manual:crops#bibliotheque-de-cultures).
+2. Sélectionnez une culture dans la liste pour consulter et modifier ses détails.
+3. Ajoutez des **variétés** à une culture. Ce que vous ne saisissez pas pour une variété est repris de la culture.
+
+Le menu de la culture propose d’autres actions, comme les versions, l’export ou la suppression.
+
+## Périodes saisonnières
+
+Les périodes de **pépinière**, de **semis direct** et de **plantation** indiquent les décades ou les semaines habituelles de l’année. Elles servent d’indications pour la planification des séries.
+
+- Vous pouvez limiter une période à un environnement de culture : plein champ, tunnel ou serre. Les séries sur les parcelles de cet environnement utilisent alors ces périodes, sinon les périodes générales.
+- La **durée de récolte** compte les jours entre le début et la fin de récolte d’une série.
+
+## Rotation et association de cultures
+
+Sous **Propriétés de rotation des cultures**, vous définissez la **famille botanique** et le **délai de retour**. Le délai de retour est le nombre d’années sans cette famille botanique sur la même planche. Sans valeur propre, la valeur par défaut de la famille botanique s’applique.
+
+La planification utilise les bons et mauvais voisins d’une culture pour vérifier l’association de cultures sur une même planche.
+
+## Cultures pluriannuelles
+
+- Si une période de récolte se termine avant de commencer, elle se poursuit l’année suivante.
+- Le **délai avant la première récolte** commence à la plantation. Avec 0 ou un champ vide, la récolte est possible dès la plantation.
+- Planifiez les arbres et arbustes comme plantes individuelles dans la vue [graphique](manual:graphic).
+
+## Bibliothèque de cultures
+
+La bibliothèque de cultures contient des cultures entretenues par la communauté, utilisables par tous les projets.
+
+- **Importer** : reprendre une culture dans votre projet comme copie propre.
+- **Mettre à jour** : lorsqu’une culture importée change dans la bibliothèque, vous le voyez sur votre culture et décidez quelles valeurs reprendre.
+- **Figer** : vous pouvez figer localement vos propres valeurs. Les mises à jour ne les écrasent pas.
+- **Partager** : **Partager dans la bibliothèque** publie votre propre culture ou vos améliorations.
+
+Chaque modification dans la bibliothèque est enregistrée comme version. Sous **Discussions**, vous échangez avec d’autres à propos d’une fiche.
+
+> L’icône à côté d’une culture indique son état : pas encore partagée, à jour, version plus récente dans la bibliothèque, différente de la bibliothèque ou en attente de validation.
+
+## Importer et exporter des cultures
+
+**Import/Export** échange des cultures sous forme de tableau. Les détails se trouvent sous [Import et export](manual:import-and-export).

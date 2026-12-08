@@ -1,0 +1,45 @@
+En **Cultivos** mantienes los cultivos que produces con sus propiedades principales: distancias, duraciones de cultivo, semillero, dosis de siembra y rendimientos. El plan de cultivos, el calendario de cultivos y las necesidades de semillas y de plantel calculan con estos datos.
+
+## Cultivos y variedades
+
+1. Añade un cultivo con el icono más o toma uno de la [biblioteca de cultivos](manual:crops#biblioteca-de-cultivos).
+2. Selecciona un cultivo en la lista para ver y editar sus detalles.
+3. Añade **variedades** a un cultivo. Lo que no introduces en una variedad se toma del cultivo.
+
+El menú del cultivo ofrece más acciones, como versiones, exportación o eliminación.
+
+## Periodos estacionales
+
+Los periodos de **semillero**, **siembra directa** y **trasplante** indican las decenas del mes o las semanas habituales del año. Sirven como indicación al planificar las series.
+
+- Puedes limitar un periodo a un entorno de cultivo: campo abierto, túnel o invernadero. Las series en parcelas con ese entorno usan entonces esos periodos; si no, los generales.
+- La **duración de la cosecha** cuenta los días entre el inicio y el fin de la cosecha de una serie.
+
+## Rotación y asociación de cultivos
+
+En **Propiedades de rotación de cultivos** defines la **familia botánica** y la **pausa de rotación**. La pausa de rotación es el número de años sin esa familia botánica en el mismo bancal. Sin valor propio, se aplica el valor predeterminado de la familia botánica.
+
+La planificación usa los buenos y malos vecinos de un cultivo para comprobar la asociación de cultivos en el mismo bancal.
+
+## Cultivos plurianuales
+
+- Si un periodo de cosecha termina antes de empezar, continúa al año siguiente.
+- El **plazo hasta la primera cosecha** cuenta desde el trasplante. Con 0 o un campo vacío, la cosecha es posible desde el trasplante.
+- Planifica árboles y arbustos como plantas individuales en la vista [gráfica](manual:graphic).
+
+## Biblioteca de cultivos
+
+La biblioteca de cultivos contiene cultivos mantenidos por la comunidad que cualquier proyecto puede usar.
+
+- **Importar**: llevar un cultivo a tu proyecto como copia propia.
+- **Actualizar**: cuando un cultivo importado cambia en la biblioteca, lo ves en tu cultivo y decides qué valores adoptas.
+- **Fijar**: puedes fijar localmente tus propios valores. Las actualizaciones no los sobrescriben.
+- **Compartir**: **Compartir en la biblioteca** publica tu propio cultivo o tus mejoras.
+
+Cada cambio en la biblioteca se guarda como versión. En **Debates** hablas con otras personas sobre una ficha.
+
+> El icono junto a un cultivo muestra su estado: aún sin compartir, actualizado, versión más reciente en la biblioteca, distinto de la biblioteca o pendiente de aprobación.
+
+## Importar y exportar cultivos
+
+**Importación/Exportación** intercambia cultivos como hoja de cálculo. Los detalles están en [Importación y exportación](manual:import-and-export).

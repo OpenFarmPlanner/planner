@@ -1,0 +1,41 @@
+## Ai-je besoin de la vue graphique ?
+
+Non. La [vue graphique](manual:graphic) est facultative et encore en bêta. Vous pouvez planifier toutes vos cultures dans les tableaux. Les deux vues utilisent les mêmes données.
+
+## Pourquoi une série manque-t-elle dans le besoin en semences ?
+
+Les plantations de plants achetés ne nécessitent pas de semences. Elles apparaissent dans le [besoin en plants](manual:purchasing#besoin-en-plants). Vérifiez aussi que la série appartient à la saison active et qu’elle a une culture et une surface.
+
+## Pourquoi ne puis-je pas enregistrer une date de plantation ?
+
+Les dates de plantation doivent se situer dans la saison de la série. Choisissez la bonne saison ou créez la suivante, voir [Projets et saisons](manual:projects-and-seasons#saisons).
+
+## Pourquoi ne puis-je pas modifier une série ?
+
+Une série pluriannuelle qui se poursuit depuis une saison antérieure est en lecture seule dans les saisons suivantes. Utilisez **Ouvrir la saison d’origine** dans ses détails pour la modifier. Les valeurs calculées comme la prévision de récolte sont en lecture seule.
+
+## J’ai supprimé quelque chose par erreur
+
+- Après une suppression, le message en bas de l’écran propose généralement **Annuler**.
+- L’**historique des versions** (`Alt` + `V`) restaure des états antérieurs.
+- Un projet supprimé reste 30 jours dans la **Corbeille** du sélecteur de projet.
+
+## OpenFarmPlanner fonctionne-t-il hors ligne ?
+
+Non. Sans connexion Internet, les modifications ne sont pas enregistrées. La barre supérieure indique quand la connexion manque.
+
+## Comment changer la langue ?
+
+Choisissez la langue de l’application dans les **Paramètres du compte**. Sans choix, elle suit votre navigateur. La langue du manuel se choisit avec le sélecteur de langue en haut de la page.
+
+## Mes données de démo sont-elles conservées ?
+
+La démo sans inscription est supprimée automatiquement. Pour de vraies données, inscrivez-vous et créez votre propre projet. Un projet d’exemple créé avec **Charger le projet de démonstration** reste dans votre compte jusqu’à ce que vous le supprimiez.
+
+## Comment récupérer mes données ?
+
+**Exporter le tableau** télécharge presque chaque tableau. Une copie complète de vos données se trouve dans les paramètres du compte, voir [Import et export](manual:import-and-export#telecharger-toutes-vos-donnees).
+
+## Où signaler un bug ou une idée ?
+
+Choisissez **Envoyer un retour** dans le menu en haut à droite. Le code source et les discussions se trouvent sur GitHub.

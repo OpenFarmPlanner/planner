@@ -1,0 +1,35 @@
+Deine Daten gehören dir. Du kannst sie jederzeit als Tabelle herunterladen und Kulturen aus Tabellen importieren.
+
+## Tabellen exportieren
+
+Die meisten Seiten haben neben der Tabelle die Schaltfläche **Tabelle exportieren**:
+
+1. Wähle **Tabelle exportieren**.
+2. Wähle den Umfang: **Aktuelle Ansicht (gefiltert)** oder **Alle Datensätze dieser Tabelle**.
+3. Wähle das Format: OpenDocument (.ods), Excel (.xlsx) oder CSV.
+
+Exportieren kannst du unter anderem Anbaupläne, Anbauflächen, Standorte, Kulturen, Ernten, Aufgaben, Lieferanten sowie Saatgut- und Jungpflanzenbedarf. Spaltenköpfe und Datumsangaben folgen der Sprache der App. Die Datei beginnt mit dem Projektnamen und endet mit dem Exportdatum.
+
+## Kulturen exportieren
+
+Unter **Kulturen → Import/Export** exportierst du die aktuelle Kultur oder alle Kulturen:
+
+- **Excel**, **OpenDocument** oder **CSV (.zip)** für die Bearbeitung in einer Tabellenkalkulation.
+- **JSON** für den verlustfreien Austausch von Kulturdaten zwischen Projekten.
+
+## Kulturen importieren
+
+1. Öffne **Kulturen → Import/Export** und wähle **Aus Datei importieren**.
+2. Lade bei Bedarf die Vorlage herunter, ersetze die Beispielzeilen und fülle sie in LibreOffice, Excel oder einer anderen Tabellenkalkulation aus.
+3. Wähle die Datei. Unterstützt werden OpenDocument (.ods), Excel (.xlsx), CSV (.csv oder .zip) und JSON.
+4. In der Vorschau siehst du, wie jeder Wert erkannt wurde. Starte dann den Import mit **Import starten**.
+
+Doppelte Zeilen mit gleichem Namen und gleicher Sorte werden übersprungen; nur die erste Zeile zählt.
+
+## Alle deine Daten herunterladen
+
+Unter **Kontoeinstellungen → Datenschutz & Datenexport** lädst du mit **Meine Daten herunterladen** eine Kopie deiner Konto-, Projekt- und Kulturbibliotheksdaten als JSON-Datei herunter.
+
+## Programmierschnittstelle
+
+OpenFarmPlanner hat eine dokumentierte API. Einen eigenen Zugangsschlüssel für Skripte, Automatisierung und KI-Agenten erstellst du unter **Kontoeinstellungen → API-Zugriff**.

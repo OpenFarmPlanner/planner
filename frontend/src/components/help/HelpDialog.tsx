@@ -15,6 +15,7 @@ import {
 import { useTheme } from '@mui/material/styles';
 import type { ReactElement } from 'react';
 import { useTranslation } from '../../i18n';
+import { ManualChapterLink } from '../../manual/ManualChapterLink';
 
 interface HelpSection {
   title: string;
@@ -136,6 +137,7 @@ export function HelpDialog({ open, onClose }: HelpDialogProps): ReactElement {
               </Typography>
             </Box>
           </Box>
+          <ManualChapterLink chapter="overview" />
         </Stack>
       </DialogContent>
     </Dialog>
