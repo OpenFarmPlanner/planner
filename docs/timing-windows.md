@@ -2,8 +2,10 @@
 
 A crop can carry general **windows** from seed packets and growing guides.
 They describe propagation, direct sowing, transplanting and, for non-perennial
-crops, harvest. The crop list filters by sowing month and the planting plan
-points out sowing and transplanting dates outside their corresponding windows.
+crops, harvest. A window is general or limited to one growing environment
+(open field, polytunnel, greenhouse; #2361). The crop list filters by sowing
+month and environment, and the planting plan points out sowing and
+transplanting dates outside the windows that apply to its parcel.
 Frost-relative windows are tracked in #872 and #1707.
 
 ## Kinds and terms
@@ -97,6 +99,40 @@ cases (text in all seven languages, ranges, containment, months) that both
 `backend/farm/tests/test_timing_windows.py` and
 `frontend/src/__tests__/timingWindows.test.ts` run, so the two cannot drift.
 
+## Growing environments
+
+A window optionally applies to one **growing environment** (`environment`):
+`open_field`, `polytunnel` or `greenhouse`, the values of a parcel's
+cultivation environment (#1075, `CULTIVATION_ENVIRONMENT_CHOICES`), labelled
+like the parcel field (`hierarchy:siteConditions.values.cultivation_environment`).
+`null` means **general** (Allgemein); every window from before #2361 is
+general, with its dates, unit and meaning unchanged. Each kind can hold any
+number of general windows and any number per environment, in either unit.
+For Anzucht the environment is the plan's final growing environment, not the
+nursery where the young plants are raised.
+
+Which windows apply in an environment (`applicable_windows` in
+`farm/services/timing_windows.py`, twin `applicableTimingWindows` in
+`timingWindows.ts`, both pinned by the `applicable` cases of
+`tests/fixtures/timing_windows.json`):
+
+- per kind, the windows of that environment when the crop has any;
+- otherwise that kind's general windows;
+- an unknown environment (no parcel environment, a site plan) uses only the
+  general windows.
+
+So a crop with only tunnel windows of a kind has none of that kind in the
+open field, and gives no hint there. The planting-plan check, the germination
+cold-period check and the crop list's sowing-month filter all use this one
+resolver.
+
+A plan's environment is its parcel's `cultivation_environment`: the bed's
+parcel for a bed plan, the parcel itself for a direct parcel plan
+(`plan_environment` in `farm/services/timing_window_check.py`). A plan has
+exactly one bed, parcel or site, so there is no plan spanning areas in
+different environments. Changing the bed or the parcel's environment changes
+the hints on the next read; the plan's dates are never changed.
+
 ## Canonical text
 
 Used for display, the planting hints and the spreadsheet export, in the UI
@@ -112,6 +148,13 @@ backend: the same forms in `timing_windows.py`):
 | one week | KW 10 | week 10 | semaine 10 | semana 10 | settimana 10 | semana 10 | week 10 |
 | weeks | KW 10 bis 14 | week 10 to 14 | semaines 10 à 14 | semanas 10 a 14 | settimana 10 a 14 | semana 10 a 14 | week 10 tot 14 |
 
+A window limited to an environment starts with its label and a colon
+(`crops:timingWindows.text.withEnvironment`; French puts a space before the
+colon): "Folientunnel: März bis April", "Tunnel : mars à avril",
+"Kas: week 10 tot 14". General windows have no prefix. Where the windows of one
+environment are shown together (the detail view, the planting hints) the
+label stands once: "Folientunnel: Februar bis März; KW 36 bis 38".
+
 Several windows of a kind are joined with "; ". Dutch mid-month text follows the glossary
 ("midden maart"); the importer also accepts "half maart". Dutch "of" splits
 complete alternatives ("maart of oktober"), while English filler phrases
@@ -119,15 +162,17 @@ such as "end of August" remain a single window.
 
 ## Kultur and Sorte
 
-A Sorte without own windows **of a kind** uses its general Kultur's windows of
-that kind, live and per kind (`INHERITABLE_TIMING_WINDOW_KINDS` and
+A Sorte without own windows **of a kind and environment** (or general) uses its
+general Kultur's windows of that kind and environment, live and per group (`INHERITABLE_TIMING_WINDOW_KINDS` and
 `resolve_effective_timing_windows()` in `farm/services/crop_inheritance.py`;
 frontend `VARIETY_INHERITABLE_TIMING_WINDOW_KINDS` in `varietyValueSource.ts`).
 They are rows, not a scalar field, so they are kept outside
 `CROP_INHERITABLE_FIELDS` but follow the same principle: the edit form shows
 the inherited windows, highlights a kind the Sorte overrides, and strips a
-kind that still equals the inherited windows on save, so the Sorte keeps
-inheriting it.
+group that still equals the inherited windows on save, so the Sorte keeps
+inheriting it. A Sorte's own tunnel windows therefore leave the inherited
+general and greenhouse windows of the same kind in place. Applicability is
+resolved after inheritance, on the effective windows.
 
 ## API
 
@@ -135,11 +180,18 @@ inheriting it.
 
 - `timing_windows`: the crop's own windows. A write replaces the whole list.
   Each item: `kind`, `unit`, `start_month`, `start_decade`, `end_month`,
-  `end_decade`, `start_week`, `end_week` (the other unit's fields `null`).
+  `end_decade`, `start_week`, `end_week` (the other unit's fields `null`) and
+  `environment` (`open_field`, `polytunnel`, `greenhouse` or `null` for
+  general; omitted on write means general). The list is returned by kind,
+  then general before each environment, keeping the order within.
 - `effective_timing_windows` (read-only): the windows the crop plans with,
   each with `inherited`.
 - `sowing_months` (read-only): months of the current year an effective
-  Anzucht or Direktsaat window overlaps; the crop list's filter reads it.
+  Anzucht or Direktsaat window overlaps, in any environment; the crop list's
+  filter reads it.
+- `sowing_months_by_environment` (read-only): per environment, the months its
+  applicable Anzucht and Direktsaat windows cover (see
+  [Growing environments](#growing-environments)).
 
 The crop list loads every window of the project in one query
 (`load_timing_window_index`), pinned in the list query-count tests.
@@ -150,7 +202,10 @@ The crop's own windows are part of its revision snapshot (`timing_windows`,
 written by `Crop.save()`), so they show up in the change history and are
 restored by "Wiederherstellen", project restores and batch undo like any
 other crop field. A snapshot from before windows existed has no such key and
-leaves the current windows alone.
+leaves the current windows alone. A general window's snapshot has no
+`environment` key (`TimingWindow.snapshot_dict`), so revisions written before
+#2361 do not read as changed; an environment window carries it. The project
+export's `timing_window` table has an `environment` column.
 
 ## Crop library
 
@@ -176,8 +231,15 @@ country, so months copied from someone else's farm would mislead. See
 - **Done** collapses a complete row. Missing endpoints keep the editor open
   and block saving. All changes, including deletions, follow the crop or
   variety form's existing Save and Cancel actions.
+- Each open row has a **Cultivation environment** selector under its unit
+  switch, defaulting to **General**; switching the unit keeps it. The
+  collapsed summary names the environment ("Folientunnel: März bis April").
 - The detail view hides the section when the crop has no effective window
   ([crop-detail.md](crop-detail.md)).
+- Under each kind the detail view lists one line per environment, general
+  first ("April bis Mai", then "Folientunnel: Februar bis März"). For a Sorte
+  the variety highlight marks only the lines with own windows. The year bar
+  keeps one lane per kind with every window of that kind.
 - The detail view lists the effective windows per kind under the short
   activity names and draws a year bar (January to December) with one lane per
   kind, labelled with the same short names; week windows are
@@ -278,7 +340,16 @@ space-insensitively:
 Nothing is guessed. A cell that does not fit is rejected as a whole and
 reported once per cell (row, column, value) in the import preview; only that
 cell is dropped, the rest of the row is imported. A cell replaces the windows
-of its kind; kinds without a cell keep their windows. Codes and German texts:
+of its kind, in every environment; kinds without a cell keep their windows.
+
+A window limited to an environment starts with its label and a colon, in any
+of the seven languages and with common aliases ("Folientunnel: März bis
+April; Mai", "Tunnel: 02a-03c", "Gewächshaus: KW 10-14"). The prefix belongs
+to that window only; "Allgemein:", "General:" etc. mark a general window
+explicitly. An unknown label before the colon rejects the cell. The export
+writes the prefix for every environment window.
+
+Codes and German texts:
 
 | Code | Example | Message |
 | --- | --- | --- |
@@ -288,6 +359,7 @@ of its kind; kinds without a cell keep their windows. Codes and German texts:
 | `timing_window_day_dates` | "15.03. bis 30.04." | Tagesdaten werden nicht unterstützt. … |
 | `timing_window_mixed_units` | "Anfang März bis KW 16" | Monate und Kalenderwochen bitte nicht … mischen. |
 | `timing_window_invalid_week` | "KW 53" | Kalenderwochen von 1 bis 52 angeben. |
+| `timing_window_unknown_environment` | "Balkon: März" | Vor dem Doppelpunkt steht keine Anbauumgebung. … |
 
 "Erntezeitraum" remains an alias of the harvest duration in days
 (`harvest_duration_days`), like the prior header "Erntezeit (Tage)". Numeric
@@ -301,8 +373,10 @@ The JSON export carries the structured `timing_windows` list instead.
 
 ## Planning hints
 
-Never blocking (`farm/services/timing_window_check.py`). A date is checked only
-when the crop has effective windows of the matching kind:
+Never blocking (`farm/services/timing_window_check.py`). The windows are the
+crop's effective windows that apply in the plan's growing environment (see
+[Growing environments](#growing-environments)). A date is checked only when
+such windows of the matching kind exist:
 
 - direct sowing: the planting date (= sowing date) against Direktsaat;
 - transplanting from own propagation: the planting date against Pflanzung.
@@ -317,11 +391,25 @@ Planning hints use the sowing and transplanting windows. Anzucht windows
 also count for the filter, the crop details and import.
 
 Each date is resolved in its own year. The findings are
-`PlantingPlanSerializer.timing_window_findings`; the dialog asks
-`GET planting-plans/timing-window-check/` live. The table marks the affected
+`PlantingPlanSerializer.timing_window_findings`, each with the `environment`
+of the windows used (`null` for general); the hint names it ("… außerhalb der
+Direktsaatfenster (Folientunnel: Februar bis März)"). The dialog asks
+`GET planting-plans/timing-window-check/` live, with the chosen `bed_id` or
+`parcel_id` so the hints follow the target; an id outside the project falls
+back to the general windows. The table marks the affected
 date cell like a harvest overlap (dotted info underline, tooltip), the mobile
 card shows an icon, the dialog an info alert. The planting-plan filter
 "Zeiträume" → "Außerhalb der Zeiträume" shows only plans with such a hint.
+
+## Crop list filter
+
+**Aussaat möglich im Monat** keeps every crop whose effective Anzucht or
+Direktsaat windows overlap the month, in any environment (`sowing_months`).
+Once a month is chosen, a **Cultivation environment** selector narrows it:
+**All environments** (the default) or one environment, which uses
+`sowing_months_by_environment`, the windows that apply there with the same
+fallback as the planting hints. The choice is kept with the other filters in
+the session (`sowingEnvironment`; older sessions without it read as all).
 
 ## Planned harvest dates
 

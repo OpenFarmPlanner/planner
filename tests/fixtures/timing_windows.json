@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared cases for the timing-window rules. Read by backend/farm/tests/test_timing_windows.py and frontend/src/__tests__/timingWindows.test.ts so both implementations stay equivalent. Windows have no kind here; ranges are inclusive ISO dates.",
+  "_comment": "Shared cases for the timing-window rules. Read by backend/farm/tests/test_timing_windows.py and frontend/src/__tests__/timingWindows.test.ts so both implementations stay equivalent. Windows have no kind here except in 'applicable', which lists the indexes of the windows that apply in a growing environment (null: unknown); a window without 'environment' is general; ranges are inclusive ISO dates.",
   "format": [
     {
       "window": {
@@ -200,6 +200,69 @@
         "pt": "semana 44 a 8",
         "nl": "week 44 tot 8"
       }
+    },
+    {
+      "window": {
+        "unit": "decade",
+        "start_month": 3,
+        "start_decade": "early",
+        "end_month": 4,
+        "end_decade": "late",
+        "start_week": null,
+        "end_week": null,
+        "environment": "polytunnel"
+      },
+      "text": {
+        "de": "Folientunnel: März bis April",
+        "en": "Polytunnel: March to April",
+        "fr": "Tunnel : mars à avril",
+        "es": "Túnel: marzo a abril",
+        "it": "Tunnel: marzo a aprile",
+        "pt": "Túnel: de março a abril",
+        "nl": "Foliekas: maart tot april"
+      }
+    },
+    {
+      "window": {
+        "unit": "iso_week",
+        "start_month": null,
+        "start_decade": null,
+        "end_month": null,
+        "end_decade": null,
+        "start_week": 10,
+        "end_week": 14,
+        "environment": "greenhouse"
+      },
+      "text": {
+        "de": "Gewächshaus: KW 10 bis 14",
+        "en": "Greenhouse: week 10 to 14",
+        "fr": "Serre : semaines 10 à 14",
+        "es": "Invernadero: semanas 10 a 14",
+        "it": "Serra: settimana 10 a 14",
+        "pt": "Estufa: semana 10 a 14",
+        "nl": "Kas: week 10 tot 14"
+      }
+    },
+    {
+      "window": {
+        "unit": "decade",
+        "start_month": 11,
+        "start_decade": "mid",
+        "end_month": 2,
+        "end_decade": "early",
+        "start_week": null,
+        "end_week": null,
+        "environment": "open_field"
+      },
+      "text": {
+        "de": "Freiland: Mitte November bis Anfang Februar",
+        "en": "Open field: mid November to early February",
+        "fr": "Plein champ : mi-novembre à début février",
+        "es": "Campo abierto: mediados de noviembre a principios de febrero",
+        "it": "Pieno campo: metà novembre a inizio febbraio",
+        "pt": "Ar livre: de meados de novembro a início de fevereiro",
+        "nl": "Vollegrond: midden november tot begin februari"
+      }
     }
   ],
   "formatList": [
@@ -232,6 +295,48 @@
         "it": "marzo a aprile; metà agosto a fine agosto",
         "pt": "de março a abril; de meados de agosto a fim de agosto",
         "nl": "maart tot april; midden augustus tot eind augustus"
+      }
+    },
+    {
+      "windows": [
+        {
+          "unit": "decade",
+          "start_month": 3,
+          "start_decade": "early",
+          "end_month": 4,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null
+        },
+        {
+          "unit": "decade",
+          "start_month": 2,
+          "start_decade": "early",
+          "end_month": 2,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "polytunnel"
+        },
+        {
+          "unit": "iso_week",
+          "start_month": null,
+          "start_decade": null,
+          "end_month": null,
+          "end_decade": null,
+          "start_week": 40,
+          "end_week": 42,
+          "environment": "polytunnel"
+        }
+      ],
+      "text": {
+        "de": "März bis April; Folientunnel: Februar; Folientunnel: KW 40 bis 42",
+        "en": "March to April; Polytunnel: February; Polytunnel: week 40 to 42",
+        "fr": "mars à avril; Tunnel : février; Tunnel : semaines 40 à 42",
+        "es": "marzo a abril; Túnel: febrero; Túnel: semanas 40 a 42",
+        "it": "marzo a aprile; Tunnel: febbraio; Tunnel: settimana 40 a 42",
+        "pt": "de março a abril; Túnel: fevereiro; Túnel: semana 40 a 42",
+        "nl": "maart tot april; Foliekas: februari; Foliekas: week 40 tot 42"
       }
     }
   ],
@@ -773,6 +878,266 @@
         3,
         8
       ]
+    }
+  ],
+  "applicable": [
+    {
+      "windows": [
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 4,
+          "start_decade": "early",
+          "end_month": 5,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null
+        },
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 2,
+          "start_decade": "early",
+          "end_month": 3,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "polytunnel"
+        },
+        {
+          "kind": "planting",
+          "unit": "decade",
+          "start_month": 5,
+          "start_decade": "mid",
+          "end_month": 6,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null
+        }
+      ],
+      "environment": "polytunnel",
+      "applicable": [
+        1,
+        2
+      ]
+    },
+    {
+      "windows": [
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 4,
+          "start_decade": "early",
+          "end_month": 5,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null
+        },
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 2,
+          "start_decade": "early",
+          "end_month": 3,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "polytunnel"
+        },
+        {
+          "kind": "planting",
+          "unit": "decade",
+          "start_month": 5,
+          "start_decade": "mid",
+          "end_month": 6,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null
+        }
+      ],
+      "environment": "open_field",
+      "applicable": [
+        0,
+        2
+      ]
+    },
+    {
+      "windows": [
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 4,
+          "start_decade": "early",
+          "end_month": 5,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null
+        },
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 2,
+          "start_decade": "early",
+          "end_month": 3,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "polytunnel"
+        },
+        {
+          "kind": "planting",
+          "unit": "decade",
+          "start_month": 5,
+          "start_decade": "mid",
+          "end_month": 6,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null
+        }
+      ],
+      "environment": null,
+      "applicable": [
+        0,
+        2
+      ]
+    },
+    {
+      "windows": [
+        {
+          "kind": "pre_cultivation",
+          "unit": "decade",
+          "start_month": 1,
+          "start_decade": "mid",
+          "end_month": 2,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "greenhouse"
+        },
+        {
+          "kind": "pre_cultivation",
+          "unit": "iso_week",
+          "start_month": null,
+          "start_decade": null,
+          "end_month": null,
+          "end_decade": null,
+          "start_week": 40,
+          "end_week": 44,
+          "environment": "greenhouse"
+        },
+        {
+          "kind": "pre_cultivation",
+          "unit": "decade",
+          "start_month": 3,
+          "start_decade": "early",
+          "end_month": 3,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null
+        },
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 3,
+          "start_decade": "early",
+          "end_month": 4,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "open_field"
+        }
+      ],
+      "environment": "greenhouse",
+      "applicable": [
+        0,
+        1
+      ]
+    },
+    {
+      "windows": [
+        {
+          "kind": "pre_cultivation",
+          "unit": "decade",
+          "start_month": 1,
+          "start_decade": "mid",
+          "end_month": 2,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "greenhouse"
+        },
+        {
+          "kind": "pre_cultivation",
+          "unit": "iso_week",
+          "start_month": null,
+          "start_decade": null,
+          "end_month": null,
+          "end_decade": null,
+          "start_week": 40,
+          "end_week": 44,
+          "environment": "greenhouse"
+        },
+        {
+          "kind": "pre_cultivation",
+          "unit": "decade",
+          "start_month": 3,
+          "start_decade": "early",
+          "end_month": 3,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null
+        },
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 3,
+          "start_decade": "early",
+          "end_month": 4,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "open_field"
+        }
+      ],
+      "environment": "open_field",
+      "applicable": [
+        2,
+        3
+      ]
+    },
+    {
+      "windows": [
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 2,
+          "start_decade": "early",
+          "end_month": 3,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "polytunnel"
+        }
+      ],
+      "environment": "open_field",
+      "applicable": []
+    },
+    {
+      "windows": [
+        {
+          "kind": "direct_sowing",
+          "unit": "decade",
+          "start_month": 2,
+          "start_decade": "early",
+          "end_month": 3,
+          "end_decade": "late",
+          "start_week": null,
+          "end_week": null,
+          "environment": "polytunnel"
+        }
+      ],
+      "environment": null,
+      "applicable": []
     }
   ]
 }

@@ -12,6 +12,7 @@ import { NUTRIENT_DEMAND_OPTIONS } from './nutrientDemand';
 import { normalizeCropTags } from './cropTags';
 import type { PlantHealthSelection } from '../api/types';
 import { PlantHealthField } from './sections/PlantHealthField';
+import { TIMING_WINDOW_ENVIRONMENTS, timingWindowEnvironmentLabel } from './timingWindows';
 
 const FULL_WIDTH_ROW = { gridColumn: '1 / -1' } as const;
 const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
@@ -37,7 +38,7 @@ interface CropFiltersPopoverProps {
 /**
  * Presentational advanced-filters popover for the crop selector
  * (family, tag, cultivation type, nutrient demand, seed type, supplier, growth days,
- * yield, sowing month). All filter state lives in CropDetail.tsx.
+ * yield, sowing month and its growing environment). All filter state lives in CropDetail.tsx.
  */
 export function CropFiltersPopover({
   anchorEl,
@@ -50,7 +51,7 @@ export function CropFiltersPopover({
   supplierOptions,
   onReset,
 }: CropFiltersPopoverProps): ReactElement {
-  const { t, i18n } = useTranslation('crops');
+  const { t, i18n } = useTranslation(['crops', 'hierarchy']);
   const plantFamilies = usePlantFamilies();
   const selectedTags = normalizeCropTags(filters.selectedTagFilter, tagOptions);
 
@@ -143,6 +144,24 @@ export function CropFiltersPopover({
           <MenuItem key={key} value={String(index + 1)}>{t(`common:months.${key}`)}</MenuItem>
         ))}
       </FilterSelectField>
+      {filters.sowingMonth ? (
+        <FilterSelectField
+          id="crop-sowing-environment-filter"
+          label={t('hierarchy:siteConditions.labels.cultivation_environment')}
+          value={filters.sowingEnvironment}
+          onChange={(event) => onFilterChange(
+            'sowingEnvironment',
+            event.target.value as PersistedCropFilters['sowingEnvironment'],
+          )}
+        >
+          <MenuItem value="">{t('filters.anyEnvironment')}</MenuItem>
+          {TIMING_WINDOW_ENVIRONMENTS.map((environment) => (
+            <MenuItem key={environment} value={environment}>
+              {timingWindowEnvironmentLabel(environment, t)}
+            </MenuItem>
+          ))}
+        </FilterSelectField>
+      ) : null}
       <FilterSelectField
         id="crop-nutrient-filter"
         SelectDisplayProps={{ style: { whiteSpace: 'normal', overflowWrap: 'anywhere' } }}

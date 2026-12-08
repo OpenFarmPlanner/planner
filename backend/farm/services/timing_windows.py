@@ -16,6 +16,12 @@ the start week to the Sunday of the end week. A window whose start lies after
 its end wraps the year end; for a date in year ``Y`` both candidates count,
 start in ``Y-1`` to end in ``Y`` and start in ``Y`` to end in ``Y+1``.
 
+A window may be limited to one final growing environment (the parcel values
+of #1075: open field, polytunnel, greenhouse); without one it is general.
+:func:`applicable_windows` is the one rule for which windows apply in an
+environment: per kind the environment's own windows, otherwise the general
+ones; an unknown environment uses only the general windows.
+
 Every rule lives here, so the import, the planning hints and the sowing-month
 filter resolve windows identically. The frontend keeps a small equivalent
 (``frontend/src/crops/timingWindows.ts``); the shared cases in
@@ -64,13 +70,25 @@ _DECADE_FIRST_DAY: dict[str, int] = {DECADE_EARLY: 1, DECADE_MID: 11, DECADE_LAT
 
 MAX_ISO_WEEK = 52
 
+# The final growing environments a window can be limited to; the same values
+# as a parcel's cultivation environment (#1075). ``None`` is general.
+ENVIRONMENT_OPEN_FIELD = 'open_field'
+ENVIRONMENT_POLYTUNNEL = 'polytunnel'
+ENVIRONMENT_GREENHOUSE = 'greenhouse'
+TIMING_WINDOW_ENVIRONMENTS: tuple[str, ...] = (
+    ENVIRONMENT_OPEN_FIELD,
+    ENVIRONMENT_POLYTUNNEL,
+    ENVIRONMENT_GREENHOUSE,
+)
+
 
 @dataclass(frozen=True)
 class TimingWindow:
     """One window of one kind, in exactly one unit.
 
     Decade windows set the four month/decade fields, week windows the two week
-    fields; the other unit's fields stay ``None``.
+    fields; the other unit's fields stay ``None``. ``environment`` is one of
+    :data:`TIMING_WINDOW_ENVIRONMENTS`, or ``None`` for a general window.
     """
 
     kind: str
@@ -81,20 +99,28 @@ class TimingWindow:
     end_decade: str | None = None
     start_week: int | None = None
     end_week: int | None = None
+    environment: str | None = None
 
     @classmethod
     def decade(
         cls, kind: str, start_month: int, start_decade: str, end_month: int, end_decade: str,
+        environment: str | None = None,
     ) -> TimingWindow:
         return cls(
             kind=kind, unit=UNIT_DECADE,
             start_month=start_month, start_decade=start_decade,
             end_month=end_month, end_decade=end_decade,
+            environment=environment,
         )
 
     @classmethod
-    def weeks(cls, kind: str, start_week: int, end_week: int) -> TimingWindow:
-        return cls(kind=kind, unit=UNIT_ISO_WEEK, start_week=start_week, end_week=end_week)
+    def weeks(
+        cls, kind: str, start_week: int, end_week: int, environment: str | None = None,
+    ) -> TimingWindow:
+        return cls(
+            kind=kind, unit=UNIT_ISO_WEEK, start_week=start_week, end_week=end_week,
+            environment=environment,
+        )
 
     @classmethod
     def from_model(cls, row: CropTimingWindow) -> TimingWindow:
@@ -107,11 +133,16 @@ class TimingWindow:
             end_decade=DECADE_BY_NUMBER.get(row.end_decade) if row.end_decade else None,
             start_week=row.start_week,
             end_week=row.end_week,
+            environment=row.environment or None,
         )
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> TimingWindow:
-        """From the API/snapshot shape (see :meth:`as_dict`); no validation."""
+        """From the API/snapshot shape (see :meth:`as_dict`); no validation.
+
+        A dict without ``environment`` (snapshots, exports and API writes from
+        before #2361) is a general window.
+        """
         return cls(
             kind=data['kind'],
             unit=data['unit'],
@@ -121,10 +152,11 @@ class TimingWindow:
             end_decade=data.get('end_decade'),
             start_week=data.get('start_week'),
             end_week=data.get('end_week'),
+            environment=data.get('environment') or None,
         )
 
     def as_dict(self) -> dict[str, Any]:
-        """The API and history-snapshot shape: every field, unused ones ``None``."""
+        """The API shape: every field, unused ones ``None``."""
         return {
             'kind': self.kind,
             'unit': self.unit,
@@ -134,7 +166,19 @@ class TimingWindow:
             'end_decade': self.end_decade,
             'start_week': self.start_week,
             'end_week': self.end_week,
+            'environment': self.environment,
         }
+
+    def snapshot_dict(self) -> dict[str, Any]:
+        """The history-snapshot shape: :meth:`as_dict`, with ``environment`` only when set.
+
+        A general window keeps the shape it had before environments existed, so
+        older revisions and project snapshots compare equal to unchanged windows.
+        """
+        data = self.as_dict()
+        if self.environment is None:
+            del data['environment']
+        return data
 
     def model_kwargs(self) -> dict[str, Any]:
         """Keyword arguments for a ``CropTimingWindow`` row (decades as 1-3)."""
@@ -147,6 +191,7 @@ class TimingWindow:
             'end_decade': DECADE_NUMBERS.get(self.end_decade or ''),
             'start_week': self.start_week,
             'end_week': self.end_week,
+            'environment': self.environment,
         }
 
     @property
@@ -167,6 +212,8 @@ def validate_timing_window(window: TimingWindow) -> str | None:
     """
     if window.kind not in TIMING_WINDOW_KINDS:
         return 'invalid_kind'
+    if window.environment is not None and window.environment not in TIMING_WINDOW_ENVIRONMENTS:
+        return 'invalid_environment'
     if window.unit == UNIT_DECADE:
         return _validate_decade_window(window)
     if window.unit == UNIT_ISO_WEEK:
@@ -395,6 +442,52 @@ _TEXT_FORMS: dict[str, _TextForms] = {
 
 WINDOW_LIST_SEPARATOR = '; '
 DEFAULT_TEXT_LANGUAGE = 'de'
+# "<environment>: <window>" in the canonical text of a window limited to one
+# growing environment; a general window has no prefix.
+# French sets a space before the colon, as the frontend's `text.withEnvironment` does.
+ENVIRONMENT_PREFIX_SEPARATORS: dict[str, str] = {'fr': ' : '}
+DEFAULT_ENVIRONMENT_PREFIX_SEPARATOR = ': '
+
+# Kept identical to the frontend's parcel labels
+# (`hierarchy:siteConditions.values.cultivation_environment`);
+# tests/fixtures/timing_windows.json pins both.
+ENVIRONMENT_LABELS: dict[str, dict[str, str]] = {
+    'de': {
+        ENVIRONMENT_OPEN_FIELD: 'Freiland',
+        ENVIRONMENT_POLYTUNNEL: 'Folientunnel',
+        ENVIRONMENT_GREENHOUSE: 'Gewächshaus',
+    },
+    'en': {
+        ENVIRONMENT_OPEN_FIELD: 'Open field',
+        ENVIRONMENT_POLYTUNNEL: 'Polytunnel',
+        ENVIRONMENT_GREENHOUSE: 'Greenhouse',
+    },
+    'fr': {
+        ENVIRONMENT_OPEN_FIELD: 'Plein champ',
+        ENVIRONMENT_POLYTUNNEL: 'Tunnel',
+        ENVIRONMENT_GREENHOUSE: 'Serre',
+    },
+    'es': {
+        ENVIRONMENT_OPEN_FIELD: 'Campo abierto',
+        ENVIRONMENT_POLYTUNNEL: 'Túnel',
+        ENVIRONMENT_GREENHOUSE: 'Invernadero',
+    },
+    'it': {
+        ENVIRONMENT_OPEN_FIELD: 'Pieno campo',
+        ENVIRONMENT_POLYTUNNEL: 'Tunnel',
+        ENVIRONMENT_GREENHOUSE: 'Serra',
+    },
+    'pt': {
+        ENVIRONMENT_OPEN_FIELD: 'Ar livre',
+        ENVIRONMENT_POLYTUNNEL: 'Túnel',
+        ENVIRONMENT_GREENHOUSE: 'Estufa',
+    },
+    'nl': {
+        ENVIRONMENT_OPEN_FIELD: 'Vollegrond',
+        ENVIRONMENT_POLYTUNNEL: 'Foliekas',
+        ENVIRONMENT_GREENHOUSE: 'Kas',
+    },
+}
 
 
 def _language(language_code: str | None) -> str:
@@ -403,7 +496,23 @@ def _language(language_code: str | None) -> str:
 
 
 def format_window(window: TimingWindow, language_code: str | None = None) -> str:
-    """The canonical text of one window, e.g. "Anfang März bis Mitte Mai" or "KW 10 bis 14"."""
+    """The canonical text of one window, e.g. "Anfang März bis Mitte Mai" or "KW 10 bis 14".
+
+    A window limited to one growing environment starts with its label:
+    "Folientunnel: Anfang März bis Mitte April".
+    """
+    text = _format_range(window, language_code)
+    if window.environment is None:
+        return text
+    language = _language(language_code)
+    label = ENVIRONMENT_LABELS[language].get(window.environment)
+    if not label:
+        return text
+    separator = ENVIRONMENT_PREFIX_SEPARATORS.get(language, DEFAULT_ENVIRONMENT_PREFIX_SEPARATOR)
+    return f'{label}{separator}{text}'
+
+
+def _format_range(window: TimingWindow, language_code: str | None) -> str:
     language = _language(language_code)
     forms = _TEXT_FORMS[language]
     if window.unit == UNIT_ISO_WEEK:
@@ -435,9 +544,20 @@ def format_windows(windows: Iterable[TimingWindow], language_code: str | None = 
 # --------------------------------------------------------------------------
 
 def sort_windows(windows: Iterable[TimingWindow]) -> list[TimingWindow]:
-    """Group by kind in display order, keeping the given order within a kind."""
+    """Group by kind in display order, then general before each environment.
+
+    Keeps the given order within each group.
+    """
     order = {kind: index for index, kind in enumerate(TIMING_WINDOW_KINDS)}
-    return sorted(windows, key=lambda window: order.get(window.kind, len(order)))
+    environment_order = {
+        None: 0,
+        **{environment: index + 1 for index, environment in enumerate(TIMING_WINDOW_ENVIRONMENTS)},
+    }
+    unknown = len(environment_order)
+    return sorted(windows, key=lambda window: (
+        order.get(window.kind, len(order)),
+        environment_order.get(window.environment, unknown),
+    ))
 
 
 def windows_by_kind(windows: Iterable[TimingWindow]) -> dict[str, list[TimingWindow]]:
@@ -445,6 +565,47 @@ def windows_by_kind(windows: Iterable[TimingWindow]) -> dict[str, list[TimingWin
     for window in windows:
         grouped[window.kind].append(window)
     return dict(grouped)
+
+
+TimingWindowGroup = tuple[str, str | None]
+
+
+def windows_by_group(
+    windows: Iterable[TimingWindow],
+) -> dict[TimingWindowGroup, list[TimingWindow]]:
+    """Windows keyed by (kind, environment): the unit a Sorte inherits or overrides."""
+    grouped: dict[TimingWindowGroup, list[TimingWindow]] = defaultdict(list)
+    for window in windows:
+        grouped[(window.kind, window.environment)].append(window)
+    return dict(grouped)
+
+
+def normalize_environment(environment: str | None) -> str | None:
+    """A known growing environment, or ``None`` for an unknown or unset one."""
+    return environment if environment in TIMING_WINDOW_ENVIRONMENTS else None
+
+
+def applicable_windows(
+    windows: Iterable[TimingWindow], environment: str | None,
+) -> list[TimingWindow]:
+    """The windows that apply in ``environment``, in the given order.
+
+    Per kind: the windows limited to that environment when there are any,
+    otherwise the general windows of the kind. An unknown environment
+    (``None``) uses only the general windows, so a window limited to one
+    environment never stands in for another. The planning hints and the
+    sowing-month filter both go through here.
+    """
+    environment = normalize_environment(environment)
+    window_list = list(windows)
+    specific_kinds = {
+        window.kind for window in window_list
+        if environment is not None and window.environment == environment
+    }
+    return [
+        window for window in window_list
+        if window.environment == (environment if window.kind in specific_kinds else None)
+    ]
 
 
 TimingWindowIndex = dict[int, list[TimingWindow]]
@@ -470,7 +631,7 @@ def load_timing_window_index(
 
 
 def replace_crop_timing_windows(crop: Crop, windows: Sequence[TimingWindow]) -> None:
-    """Make ``windows`` the crop's own windows, numbering them per kind in the given order.
+    """Make ``windows`` the crop's own windows, numbered per kind and environment as given.
 
     Use ``crop._pending_timing_windows`` and ``crop.save()`` instead when the
     change should show up in the crop's history.
@@ -478,11 +639,11 @@ def replace_crop_timing_windows(crop: Crop, windows: Sequence[TimingWindow]) -> 
     from farm.models import CropTimingWindow
 
     CropTimingWindow.objects.filter(crop=crop).delete()
-    positions: dict[str, int] = defaultdict(int)
+    positions: dict[TimingWindowGroup, int] = defaultdict(int)
     rows = []
     for window in windows:
-        position = positions[window.kind]
-        rows.append(CropTimingWindow(crop=crop, position=position, **window.model_kwargs()))
-        positions[window.kind] += 1
+        group = (window.kind, window.environment)
+        rows.append(CropTimingWindow(crop=crop, position=positions[group], **window.model_kwargs()))
+        positions[group] += 1
     if rows:
         CropTimingWindow.objects.bulk_create(rows)

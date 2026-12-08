@@ -30,7 +30,8 @@
     "tagsSelected_one": "{{count}} étiquette sélectionnée",
     "tagsSelected_many": "{{count}} étiquettes sélectionnées",
     "tagsSelected_other": "{{count}} étiquettes sélectionnées",
-    "sowingMonth": "Semis possible en"
+    "sowingMonth": "Semis possible en",
+    "anyEnvironment": "Tous les environnements"
   },
   "emptySearch": {
     "title": "Aucune culture trouvée",
@@ -958,6 +959,7 @@
         "weeks": "Semaines : « {{weekExample}} »",
         "short": "Forme courte avec décades : « 03a-04c » (a = première, b = deuxième, c = dernière décade du mois)",
         "several": "Séparez plusieurs périodes par « ; ».",
+        "environment": "Une période valable dans un seul environnement de culture commence par celui-ci : « {{example}} ». Sans indication, elle s’applique en général.",
         "durations": "« {{harvest}} » compte les jours entre le début et la fin de récolte d’une série. Les mois ou semaines de récolte habituels vont dans « {{window}} ».",
         "noDates": "Les dates précises ne sont pas possibles.",
         "preview": "L’aperçu montre comment chaque valeur a été interprétée."
@@ -2276,6 +2278,7 @@
     "wrapsYearEnd": "À cheval sur deux années",
     "incomplete": "Veuillez indiquer un début et une fin.",
     "inheritedFromCrop": "Repris de la culture",
+    "environmentGeneral": "Général",
     "yearBarLabel": "Périodes en {{year}}",
     "text": {
       "decadeMonth": {
@@ -2285,7 +2288,8 @@
       },
       "range": "{{start}} à {{end}}",
       "week": "semaine {{week}}",
-      "weekRange": "semaines {{start}} à {{end}}"
+      "weekRange": "semaines {{start}} à {{end}}",
+      "withEnvironment": "{{environment}} : {{window}}"
     },
     "importErrors": {
       "timing_window_not_recognized": "« {{value}} » n’est pas une période. Exemples possibles : « début mars à fin avril », « semaines 10 à 14 » ou « 03a-04c ». Séparez plusieurs périodes par « ; », par exemple « mars; octobre ».",
@@ -2293,7 +2297,8 @@
       "timing_window_ambiguous_slash": "« {{value}} » est ambigu. Écrivez « mars à avril » pour une période, « mars; avril » pour deux.",
       "timing_window_day_dates": "Les dates précises ne sont pas prises en charge. Utilisez des décades (par exemple « mi-mars ») ou des semaines (par exemple « semaine 11 »).",
       "timing_window_mixed_units": "Ne mélangez pas les mois et les semaines dans une même période.",
-      "timing_window_invalid_week": "Les semaines vont de 1 à 52."
+      "timing_window_invalid_week": "Les semaines vont de 1 à 52.",
+      "timing_window_unknown_environment": "Aucun environnement de culture avant les deux-points. Indiquez Plein champ, Tunnel ou Serre, par exemple « Tunnel : mars à avril » ; sans indication, la période s’applique en général."
     },
     "computedHarvest": "Récolte (calculée)"
   },

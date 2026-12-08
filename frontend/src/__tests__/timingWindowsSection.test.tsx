@@ -63,7 +63,34 @@ describe('TimingWindowsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /Bearbeiten · Direktsaatfenster 1 · April bis Mai/ }));
     const selects = within(group('Direktsaatfenster')).getAllByRole('combobox');
     expect(selects.map((select) => select.getAttribute('aria-label')))
-      .toEqual(['Von: Monatsdrittel', 'Von: Monat', 'Bis: Monatsdrittel', 'Bis: Monat']);
+      .toEqual(['Anbauumgebung', 'Von: Monatsdrittel', 'Von: Monat', 'Bis: Monatsdrittel', 'Bis: Monat']);
+  });
+
+  it('limits a window to a growing environment and keeps it when the unit changes', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={[decade('direct_sowing', { start_month: 4, start_decade: 'early', end_month: 5, end_decade: 'late' })]} />);
+    await user.click(screen.getByRole('button', { name: /Bearbeiten · Direktsaatfenster 1 · April bis Mai/ }));
+    const row = within(group('Direktsaatfenster'));
+    expect(row.getByLabelText<HTMLSelectElement>('Anbauumgebung').value).toBe('');
+    expect(row.getByRole('option', { name: 'Allgemein' })).toBeInTheDocument();
+
+    await user.selectOptions(row.getByLabelText('Anbauumgebung'), 'Folientunnel');
+    expect(currentWindows()).toEqual([decade('direct_sowing', {
+      start_month: 4, start_decade: 'early', end_month: 5, end_decade: 'late', environment: 'polytunnel',
+    })]);
+    await user.click(row.getByRole('button', { name: 'KW' }));
+    expect(currentWindows()).toEqual([emptyTimingWindow('direct_sowing', 'iso_week', 'polytunnel')]);
+    await user.selectOptions(row.getByLabelText('Anbauumgebung'), 'Allgemein');
+    expect(currentWindows()).toEqual([emptyTimingWindow('direct_sowing', 'iso_week')]);
+  });
+
+  it('names the growing environment in the collapsed summary', () => {
+    render(<Harness initial={[
+      decade('direct_sowing', { start_month: 4, start_decade: 'early', end_month: 5, end_decade: 'late' }),
+      decade('direct_sowing', { start_month: 2, start_decade: 'early', end_month: 3, end_decade: 'late', environment: 'greenhouse' }),
+    ]} />);
+    expect(screen.getByRole('button', { name: /Bearbeiten · Direktsaatfenster 2 · Gewächshaus: Februar bis März/ }))
+      .toBeInTheDocument();
   });
 
   it('adds a month row and fills it with native selects', async () => {

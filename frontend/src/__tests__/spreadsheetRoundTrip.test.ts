@@ -155,6 +155,7 @@ describe('crop spreadsheet export → import round trip', () => {
       { ...emptyTimingWindow('pre_cultivation', 'decade'), start_month: 2, start_decade: 'mid', end_month: 3, end_decade: 'late' },
       { ...emptyTimingWindow('direct_sowing', 'decade'), start_month: 3, start_decade: 'early', end_month: 5, end_decade: 'late' },
       { ...emptyTimingWindow('direct_sowing', 'iso_week'), start_week: 30, end_week: 30 },
+      { ...emptyTimingWindow('direct_sowing', 'decade', 'polytunnel'), start_month: 2, start_decade: 'early', end_month: 2, end_decade: 'late' },
       { ...emptyTimingWindow('planting', 'iso_week'), start_week: 44, end_week: 8 },
     ] as CropTimingWindow[];
     const csv = buildSpreadsheetFile(buildSheetData([{ name: 'Kohl', timing_windows: windows } as Crop], exportT), 'csv') as string;
@@ -165,8 +166,8 @@ describe('crop spreadsheet export → import round trip', () => {
     expect(result.warnings).toEqual([]);
     expect(result.entries[0]).toMatchObject({
       pre_cultivation_windows: formatTimingWindows(windows.slice(0, 1), exportT),
-      direct_sowing_windows: formatTimingWindows(windows.slice(1, 3), exportT),
-      planting_windows: formatTimingWindows(windows.slice(3), exportT),
+      direct_sowing_windows: formatTimingWindows(windows.slice(1, 4), exportT),
+      planting_windows: formatTimingWindows(windows.slice(4), exportT),
     });
   });
 
@@ -179,6 +180,7 @@ describe('crop spreadsheet export → import round trip', () => {
       timing_windows: [
         { ...emptyTimingWindow('direct_sowing', 'decade'), start_month: 3, start_decade: 'mid', end_month: 4, end_decade: 'mid' },
         { ...emptyTimingWindow('direct_sowing', 'iso_week'), start_week: 20, end_week: 24 },
+        { ...emptyTimingWindow('direct_sowing', 'decade', 'greenhouse'), start_month: 2, start_decade: 'early', end_month: 2, end_decade: 'late' },
       ],
     } as unknown as Crop;
     const companions = {
@@ -199,7 +201,7 @@ describe('crop spreadsheet export → import round trip', () => {
 
       expect(row[column('cultivation_types')]).toBe('Direktsaat; Pflanzung');
       expect(row[column('tags')]).toBe('Kräuter; Blumen');
-      expect(row[column('direct_sowing_windows')]).toBe('Mitte März bis Mitte April; KW 20 bis 24');
+      expect(row[column('direct_sowing_windows')]).toBe('Mitte März bis Mitte April; KW 20 bis 24; Gewächshaus: Februar');
       expect(row[column('good_companions')]).toBe('Tomate | Schutz vor Schädlingen; Gurke | Quelle 2025, S. 3; Basilikum');
       expect(row[column('bad_companions')]).toBe('Kartoffel; Fenchel');
     });
@@ -215,7 +217,7 @@ describe('crop spreadsheet export → import round trip', () => {
       expect(result.entries[0]).toMatchObject({
         cultivation_types: ['direct_sowing', 'pre_cultivation'],
         tags: ['Kräuter', 'Blumen'],
-        direct_sowing_windows: 'Mitte März bis Mitte April; KW 20 bis 24',
+        direct_sowing_windows: 'Mitte März bis Mitte April; KW 20 bis 24; Gewächshaus: Februar',
         good_companions: companions.good,
         bad_companions: companions.bad,
       });

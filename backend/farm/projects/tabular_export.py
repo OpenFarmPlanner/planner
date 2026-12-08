@@ -159,7 +159,7 @@ DOMAINS = (
     ).split()),
     ("timing_window", CropTimingWindow, (
         "id crop_id kind unit start_month start_decade end_month end_decade start_week end_week "
-        "position"
+        "environment position"
     ).split()),
     ("geometry_version", GrowingAreaGeometryVersion, (
         "id project_id location_id field_id bed_id parent_location_id parent_field_id "

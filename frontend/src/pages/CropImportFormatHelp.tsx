@@ -139,6 +139,12 @@ export function CropImportFormatHelp({ t }: { t: Translator }) {
       }),
       t('import.help.timing.short'),
       t('import.help.timing.several'),
+      t('import.help.timing.environment', {
+        example: formatTimingWindow({
+          ...emptyTimingWindow('direct_sowing', 'decade', 'polytunnel'),
+          start_month: 2, start_decade: 'mid', end_month: 3, end_decade: 'late',
+        }, t),
+      }),
       t('import.help.timing.durations', { harvest: header('harvest_duration_days'), window: header('harvest_windows') }),
       t('import.help.timing.noDates'),
       t('annualHarvest.importFormat', {

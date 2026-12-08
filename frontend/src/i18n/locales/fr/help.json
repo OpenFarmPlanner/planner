@@ -155,7 +155,8 @@
             "L'icône {{moreIcon}} ouvre d'autres actions, comme les versions, l'export ou la suppression de la culture sélectionnée.",
             "Avec « Import/Export », vous échangez des cultures sous forme de tableau. Un modèle est téléchargeable dans la boîte de dialogue d'import.",
             "Partagez vos propres cultures avec « Partager dans la bibliothèque » dans la culture, ou avec l'icône à côté de la culture dans la liste des cultures. Dans la bibliothèque de cultures, vous trouvez les cultures des autres et les importez dans votre projet.",
-            "La durée de récolte compte les jours entre le début et la fin de récolte d’une série. Les périodes saisonnières indiquent les mois ou semaines habituels de l’année."
+            "La durée de récolte compte les jours entre le début et la fin de récolte d’une série. Les périodes saisonnières indiquent les mois ou semaines habituels de l’année.",
+            "Vous pouvez limiter une période à un environnement de culture : plein champ, tunnel ou serre. Les séries sur les parcelles de cet environnement utilisent alors ces périodes, sinon les périodes générales."
           ]
         },
         {

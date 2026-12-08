@@ -29,7 +29,8 @@
     "clearSelection": "Auswahl löschen",
     "tagsSelected_one": "{{count}} Tag ausgewählt",
     "tagsSelected_other": "{{count}} Tags ausgewählt",
-    "sowingMonth": "Aussaat möglich im Monat"
+    "sowingMonth": "Aussaat möglich im Monat",
+    "anyEnvironment": "Alle Umgebungen"
   },
   "emptySearch": {
     "title": "Keine Kulturen gefunden",
@@ -929,6 +930,7 @@
         "weeks": "Kalenderwochen: „{{weekExample}}“",
         "short": "Kurzform mit Monatsdritteln: „03a-04c“ (a = erstes, b = zweites, c = letztes Drittel des Monats)",
         "several": "Mehrere Zeiträume trennst du mit „;“.",
+        "environment": "Gilt ein Zeitraum nur in einer Anbauumgebung, steht sie davor: „{{example}}“. Ohne Angabe gilt er allgemein.",
         "durations": "„{{harvest}}“ zählt die Tage vom Erntebeginn bis zum Ernteende eines Anbauplans. Die üblichen Erntemonate oder Kalenderwochen gehören in „{{window}}“.",
         "noDates": "Tagesdaten sind nicht möglich.",
         "preview": "In der Vorschau siehst du, wie jeder Wert erkannt wurde."
@@ -2205,6 +2207,7 @@
     "wrapsYearEnd": "Über den Jahreswechsel",
     "incomplete": "Bitte Anfang und Ende angeben.",
     "inheritedFromCrop": "Von der Kultur übernommen",
+    "environmentGeneral": "Allgemein",
     "yearBarLabel": "Zeiträume im Jahr {{year}}",
     "text": {
       "decadeMonth": {
@@ -2214,7 +2217,8 @@
       },
       "range": "{{start}} bis {{end}}",
       "week": "KW {{week}}",
-      "weekRange": "KW {{start}} bis {{end}}"
+      "weekRange": "KW {{start}} bis {{end}}",
+      "withEnvironment": "{{environment}}: {{window}}"
     },
     "importErrors": {
       "timing_window_not_recognized": "„{{value}}“ ist keine Zeitangabe. Möglich sind zum Beispiel „Anfang März bis Ende April“, „KW 10 bis 14“ oder „03a-04c“. Mehrere Zeiträume mit „;“ trennen, zum Beispiel „März; Oktober“.",
@@ -2222,7 +2226,8 @@
       "timing_window_ambiguous_slash": "„{{value}}“ ist mehrdeutig. Für einen Zeitraum „März bis April“ schreiben, für zwei Zeiträume „März; April“.",
       "timing_window_day_dates": "Tagesdaten werden nicht unterstützt. Bitte Monatsdrittel (zum Beispiel „Mitte März“) oder Kalenderwochen (zum Beispiel „KW 11“) verwenden.",
       "timing_window_mixed_units": "Monate und Kalenderwochen bitte nicht in einem Zeitraum mischen.",
-      "timing_window_invalid_week": "Kalenderwochen von 1 bis 52 angeben."
+      "timing_window_invalid_week": "Kalenderwochen von 1 bis 52 angeben.",
+      "timing_window_unknown_environment": "Vor dem Doppelpunkt steht keine Anbauumgebung. Möglich sind Freiland, Folientunnel oder Gewächshaus, zum Beispiel „Folientunnel: März bis April“; ohne Angabe gilt der Zeitraum allgemein."
     },
     "computedHarvest": "Ernte (berechnet)"
   },

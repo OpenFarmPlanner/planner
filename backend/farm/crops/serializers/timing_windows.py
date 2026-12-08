@@ -7,6 +7,7 @@ from rest_framework import serializers
 from farm.services.timing_windows import (
     DECADES,
     MAX_ISO_WEEK,
+    TIMING_WINDOW_ENVIRONMENTS,
     TIMING_WINDOW_KINDS,
     TIMING_WINDOW_UNITS,
     UNIT_DECADE,
@@ -31,6 +32,7 @@ _WINDOW_ERRORS: dict[str, str] = {
     'mixed_units': 'A window uses either thirds of a month or calendar weeks, never both.',
     'invalid_kind': 'Unknown window kind.',
     'invalid_unit': 'Unknown window unit.',
+    'invalid_environment': 'Unknown growing environment.',
 }
 
 
@@ -64,12 +66,22 @@ class TimingWindowSerializer(serializers.Serializer):
     end_week = serializers.IntegerField(
         min_value=1, max_value=MAX_ISO_WEEK, required=False, allow_null=True,
     )
+    environment = serializers.ChoiceField(
+        choices=TIMING_WINDOW_ENVIRONMENTS, required=False, allow_null=True,
+        help_text=(
+            'Final growing environment the window applies to, as on parcels: open_field, '
+            'polytunnel or greenhouse. Null or omitted = general, no restriction. On a parcel '
+            "with that environment the kind's environment windows replace the general ones; "
+            'elsewhere only general windows apply.'
+        ),
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         unit_fields = _UNIT_FIELDS[attrs['unit']]
         window = TimingWindow.from_dict({
             'kind': attrs['kind'],
             'unit': attrs['unit'],
+            'environment': attrs.get('environment'),
             **{field: attrs.get(field) for field in unit_fields},
         })
         foreign_values = [
@@ -86,7 +98,10 @@ class EffectiveTimingWindowSerializer(TimingWindowSerializer):
     """A window a crop plans with, flagged when it comes from the general Kultur."""
 
     inherited = serializers.BooleanField(
-        help_text="True when the window is the general Kultur's (the Sorte has none of this kind).",
+        help_text=(
+            "True when the window is the general Kultur's (the Sorte has none of this kind "
+            'and environment).'
+        ),
     )
 
 

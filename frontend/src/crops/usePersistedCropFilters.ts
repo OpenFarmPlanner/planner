@@ -11,6 +11,7 @@ import {
 import { isBotanicalFamilyKey } from './plantFamilies';
 import { normalizeCropTags } from './cropTags';
 import { readPlantHealthFilter } from './plantHealth';
+import { TIMING_WINDOW_ENVIRONMENTS } from './timingWindows';
 
 /** Every filter cleared — the state a fresh session and the reset buttons use. */
 export const EMPTY_CROP_FILTERS: PersistedCropFilters = {
@@ -28,6 +29,7 @@ export const EMPTY_CROP_FILTERS: PersistedCropFilters = {
   yieldMin: '',
   yieldMax: '',
   sowingMonth: '',
+  sowingEnvironment: '',
 };
 
 function readStoredFilters(supplierIdFromQuery: string, projectId: number | null): PersistedCropFilters {
@@ -67,6 +69,7 @@ function readStoredFilters(supplierIdFromQuery: string, projectId: number | null
       yieldMin: parsed.yieldMin ?? '',
       yieldMax: parsed.yieldMax ?? '',
       sowingMonth: typeof parsed.sowingMonth === 'string' ? parsed.sowingMonth : '',
+      sowingEnvironment: TIMING_WINDOW_ENVIRONMENTS.find((environment) => environment === parsed.sowingEnvironment) ?? '',
     };
   } catch {
     removeWithLegacyKey(

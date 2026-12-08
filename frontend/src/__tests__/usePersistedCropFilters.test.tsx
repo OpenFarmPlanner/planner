@@ -39,6 +39,7 @@ const FULL_FILTERS: PersistedCropFilters = {
   yieldMin: '1',
   yieldMax: '5',
   sowingMonth: '4',
+  sowingEnvironment: 'polytunnel',
 };
 
 beforeEach(() => {
@@ -60,6 +61,14 @@ describe('usePersistedCropFilters — reading what was stored', () => {
     // back out again.
     window.sessionStorage.setItem(CROP_FILTERS_STORAGE_KEY, JSON.stringify(FULL_FILTERS));
     expect(setup().result.current.filters).toEqual(FULL_FILTERS);
+  });
+
+  it.each([undefined, 'windowsill', 42])('leaves the sowing environment open for a stored %s', (value) => {
+    // Sessions from before the environment filter, or a value it no longer offers.
+    window.sessionStorage.setItem(CROP_FILTERS_STORAGE_KEY, JSON.stringify({
+      ...FULL_FILTERS, sowingEnvironment: value,
+    }));
+    expect(setup().result.current.filters.sowingEnvironment).toBe('');
   });
 
   it('leaves the origin filter open for older sessions and unknown values', () => {

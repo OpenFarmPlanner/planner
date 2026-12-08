@@ -30,7 +30,8 @@
     "tagsSelected_one": "{{count}} etiqueta seleccionada",
     "tagsSelected_many": "{{count}} etiquetas seleccionadas",
     "tagsSelected_other": "{{count}} etiquetas seleccionadas",
-    "sowingMonth": "Se puede sembrar en"
+    "sowingMonth": "Se puede sembrar en",
+    "anyEnvironment": "Cualquier entorno"
   },
   "emptySearch": {
     "title": "No se han encontrado cultivos",
@@ -958,6 +959,7 @@
         "weeks": "Semanas: «{{weekExample}}»",
         "short": "Forma corta con decenas: «03a-04c» (a = primera, b = segunda, c = última decena del mes)",
         "several": "Separa varios periodos con «;».",
+        "environment": "Un periodo que solo vale para un entorno de cultivo empieza por él: «{{example}}». Sin indicación, es general.",
         "durations": "«{{harvest}}» cuenta los días entre el inicio y el fin de cosecha de una serie. Los meses o semanas habituales de cosecha van en «{{window}}».",
         "noDates": "No se admiten fechas concretas.",
         "preview": "En la vista previa ves cómo se interpretó cada valor."
@@ -2276,6 +2278,7 @@
     "wrapsYearEnd": "Abarca el cambio de año",
     "incomplete": "Indica un inicio y un final.",
     "inheritedFromCrop": "Tomado del cultivo",
+    "environmentGeneral": "General",
     "yearBarLabel": "Periodos en {{year}}",
     "text": {
       "decadeMonth": {
@@ -2285,7 +2288,8 @@
       },
       "range": "{{start}} a {{end}}",
       "week": "semana {{week}}",
-      "weekRange": "semanas {{start}} a {{end}}"
+      "weekRange": "semanas {{start}} a {{end}}",
+      "withEnvironment": "{{environment}}: {{window}}"
     },
     "importErrors": {
       "timing_window_not_recognized": "«{{value}}» no es un periodo. Algunos ejemplos válidos son «principios de marzo a finales de abril», «semanas 10 a 14» o «03a-04c». Separa varios periodos con «;», por ejemplo «marzo; octubre».",
@@ -2293,7 +2297,8 @@
       "timing_window_ambiguous_slash": "«{{value}}» es ambiguo. Escribe «marzo a abril» para un periodo y «marzo; abril» para dos.",
       "timing_window_day_dates": "No se admiten fechas concretas. Usa decenas del mes (por ejemplo «mediados de marzo») o semanas (por ejemplo «semana 11»).",
       "timing_window_mixed_units": "No mezcles meses y semanas en un mismo periodo.",
-      "timing_window_invalid_week": "Las semanas van de 1 a 52."
+      "timing_window_invalid_week": "Las semanas van de 1 a 52.",
+      "timing_window_unknown_environment": "Antes de los dos puntos no hay un entorno de cultivo. Indica Campo abierto, Túnel o Invernadero, por ejemplo «Túnel: marzo a abril»; sin indicación, el periodo es general."
     },
     "computedHarvest": "Cosecha (calculada)"
   },

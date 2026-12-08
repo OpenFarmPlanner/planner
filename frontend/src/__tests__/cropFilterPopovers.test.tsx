@@ -28,6 +28,7 @@ const emptyPrivateFilters: PersistedCropFilters = {
   selectedTagFilter: [],
   selectedPlantHealthFilter: [],
   sowingMonth: '',
+  sowingEnvironment: '',
 };
 
 const emptyPublicFilters: PublicCropFilterState = {
@@ -153,6 +154,18 @@ describe('CropFiltersPopover', () => {
       const { onFilterChange } = renderPrivate();
       await pick(user, 'Aussaat möglich im Monat', 'April');
       expect(onFilterChange).toHaveBeenCalledWith('sowingMonth', '4');
+    });
+
+    it('offers a growing environment once a month is chosen', async () => {
+      const user = userEvent.setup();
+      const { onFilterChange } = renderPrivate();
+      expect(screen.queryByRole('combobox', { name: 'Anbauumgebung' })).toBeNull();
+      await pick(user, 'Aussaat möglich im Monat', 'April');
+      await user.click(select('Anbauumgebung'));
+      expect(screen.getAllByRole('option').map((option) => option.textContent))
+        .toEqual(['Alle Umgebungen', 'Freiland', 'Folientunnel', 'Gewächshaus']);
+      await user.click(screen.getByRole('option', { name: 'Folientunnel' }));
+      expect(onFilterChange).toHaveBeenCalledWith('sowingEnvironment', 'polytunnel');
     });
   });
 

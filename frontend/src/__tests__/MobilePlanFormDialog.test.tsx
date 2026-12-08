@@ -12,11 +12,15 @@ import {
   getPlantingDateFromSowingDate as resolvePlantingDateFromSowingDate,
 } from "../pages/planSowingDate";
 import { parseGermanDateText, toIsoDateString, formatDateAsGerman } from "../components/data-grid/dateEditCellUtils";
-import { useHarvestOverlapCheck } from "../components/planting-plans/rotation/useRotationQueries";
+import { useHarvestOverlapCheck, useTimingWindowCheck } from "../components/planting-plans/rotation/useRotationQueries";
 
 vi.mock("../components/planting-plans/rotation/useRotationQueries", async (importOriginal) => {
   const original = await importOriginal<typeof import("../components/planting-plans/rotation/useRotationQueries")>();
-  return { ...original, useHarvestOverlapCheck: vi.fn(original.useHarvestOverlapCheck) };
+  return {
+    ...original,
+    useHarvestOverlapCheck: vi.fn(original.useHarvestOverlapCheck),
+    useTimingWindowCheck: vi.fn(original.useTimingWindowCheck),
+  };
 });
 
 const anzuchtCrop: Crop = { id: 1, name: "Tomate", cultivation_types: ["pre_cultivation"], propagation_duration_days: 20 };
@@ -117,6 +121,16 @@ describe("MobilePlanFormDialog", () => {
 
     expect(screen.queryByRole("textbox", { name: "Fläche (m²)" })).not.toBeInTheDocument();
     expect(vi.mocked(useHarvestOverlapCheck)).toHaveBeenLastCalledWith(expect.objectContaining({ areaSqm: 3.6 }));
+  });
+
+  it.each([
+    ["101", { bedId: 101 }],
+    ["individual:bed:7", { bedId: 7 }],
+    ["individual:field:5", { parcelId: 5 }],
+    ["individual:location:3", { bedId: null }],
+  ])("checks the timing windows of the growing environment of target %s", (bed, target) => {
+    renderDialog({ ...initialForm, bed });
+    expect(vi.mocked(useTimingWindowCheck).mock.lastCall?.[4]).toEqual(target);
   });
 
   it("shows a removed bed as the current value without offering it as a destination", async () => {

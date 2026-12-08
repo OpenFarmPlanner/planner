@@ -155,7 +155,8 @@
             "O ícone {{moreIcon}} abre mais ações, como versões, exportação ou eliminação da cultura selecionada.",
             "Utilize «Importar/Exportar» para trocar culturas através de folhas de cálculo. É possível transferir um modelo no diálogo de importação.",
             "Partilhe culturas através de «Partilhar na biblioteca» na cultura ou do ícone ao lado da cultura na lista. Na biblioteca encontram-se culturas de outras pessoas que podem ser importadas para o projeto.",
-            "A duração da colheita conta os dias entre o início e o fim da colheita de uma série. Os períodos sazonais indicam os meses ou semanas habituais do ano."
+            "A duração da colheita conta os dias entre o início e o fim da colheita de uma série. Os períodos sazonais indicam os meses ou semanas habituais do ano.",
+            "Podes limitar um período a um ambiente de cultivo: ar livre, túnel ou estufa. As séries em parcelas com esse ambiente usam então esses períodos; caso contrário, os gerais."
           ]
         },
         {

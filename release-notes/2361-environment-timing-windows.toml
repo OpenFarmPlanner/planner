@@ -1,0 +1,32 @@
+id = "2361-environment-timing-windows"
+category = "new"
+highlight = true
+link = "/app/crops"
+
+[text.de]
+summary = "Saisonale Zeiträume einer Kultur lassen sich auf Freiland, Folientunnel oder Gewächshaus beschränken."
+details = "Anbaupläne auf Parzellen mit dieser Anbauumgebung prüfen ihre Termine dann gegen diese Zeiträume, sonst gegen die allgemeinen. Der Filter „Aussaat möglich im Monat“ lässt sich auf eine Anbauumgebung eingrenzen."
+
+[text.en]
+summary = "A crop's seasonal time windows can be limited to the open field, a polytunnel or a greenhouse."
+details = "Planting plans on parcels with that cultivation environment check their dates against these windows, otherwise against the general ones. The “Can be sown in month” filter can be narrowed to one cultivation environment."
+
+[text.fr]
+summary = "Les périodes saisonnières d’une culture peuvent être limitées au plein champ, au tunnel ou à la serre."
+details = "Les séries sur les parcelles de cet environnement de culture vérifient alors leurs dates par rapport à ces périodes, sinon par rapport aux périodes générales. Le filtre « Semis possible en » peut être limité à un environnement de culture."
+
+[text.es]
+summary = "Los periodos estacionales de un cultivo se pueden limitar a campo abierto, túnel o invernadero."
+details = "Las series en parcelas con ese entorno de cultivo comprueban sus fechas con esos periodos; si no, con los generales. El filtro «Se puede sembrar en» se puede limitar a un entorno de cultivo."
+
+[text.it]
+summary = "I periodi stagionali di una coltura si possono limitare a pieno campo, tunnel o serra."
+details = "Le serie sugli appezzamenti con quell’ambiente di coltivazione controllano allora le date rispetto a questi periodi, altrimenti rispetto a quelli generali. Il filtro «Seminabile nel mese» si può limitare a un ambiente di coltivazione."
+
+[text.pt]
+summary = "Os períodos sazonais de uma cultura podem ser limitados ao ar livre, ao túnel ou à estufa."
+details = "As séries em parcelas com esse ambiente de cultivo verificam então as datas face a esses períodos; caso contrário, face aos gerais. O filtro «Pode ser semeada no mês» pode ser limitado a um ambiente de cultivo."
+
+[text.nl]
+summary = "Seizoensperioden van een gewas kun je beperken tot vollegrond, foliekas of kas."
+details = "Teelten op percelen met die teeltomgeving toetsen hun data dan aan deze perioden, anders aan de algemene. Het filter ‘Kan in deze maand worden gezaaid’ kun je beperken tot één teeltomgeving."

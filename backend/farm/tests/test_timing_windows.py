@@ -9,7 +9,17 @@ from django.test import SimpleTestCase, TestCase
 from rest_framework import status
 
 from crops.models import CropSpecies
-from farm.models import Crop, CropTimingWindow, EntityRevision, PlantingPlan, Season, Task
+from farm.models import (
+    Bed,
+    Crop,
+    CropTimingWindow,
+    EntityRevision,
+    Field,
+    Location,
+    PlantingPlan,
+    Season,
+    Task,
+)
 from farm.services.crop_import.timing_windows import (
     ERROR_AMBIGUOUS_SLASH,
     ERROR_DAY_DATES,
@@ -17,11 +27,13 @@ from farm.services.crop_import.timing_windows import (
     ERROR_MIXED_UNITS,
     ERROR_NOT_RECOGNIZED,
     ERROR_OPEN_END,
+    ERROR_UNKNOWN_ENVIRONMENT,
     TimingWindowParseError,
     parse_timing_window_cell,
 )
 from farm.services.timing_windows import (
     TimingWindow,
+    applicable_windows,
     format_window,
     format_windows,
     months_covered,
@@ -41,12 +53,12 @@ def _window(data: dict, kind: str = 'direct_sowing') -> TimingWindow:
     return TimingWindow.from_dict({'kind': kind, **data})
 
 
-def decade(start_month, start_decade, end_month, end_decade, kind='direct_sowing') -> TimingWindow:
-    return TimingWindow.decade(kind, start_month, start_decade, end_month, end_decade)
+def decade(start_month, start_decade, end_month, end_decade, kind='direct_sowing', environment=None) -> TimingWindow:
+    return TimingWindow.decade(kind, start_month, start_decade, end_month, end_decade, environment=environment)
 
 
-def weeks(start, end, kind='direct_sowing') -> TimingWindow:
-    return TimingWindow.weeks(kind, start, end)
+def weeks(start, end, kind='direct_sowing', environment=None) -> TimingWindow:
+    return TimingWindow.weeks(kind, start, end, environment=environment)
 
 
 class SharedFixtureTest(SimpleTestCase):
@@ -83,6 +95,15 @@ class SharedFixtureTest(SimpleTestCase):
             with self.subTest(windows=case['windows']):
                 windows = [_window(window) for window in case['windows']]
                 self.assertEqual(months_covered(windows, case['year']), case['months'])
+
+    def test_applicable_windows_per_growing_environment(self):
+        for case in FIXTURE['applicable']:
+            windows = [TimingWindow.from_dict(window) for window in case['windows']]
+            with self.subTest(windows=case['windows'], environment=case['environment']):
+                self.assertEqual(
+                    applicable_windows(windows, case['environment']),
+                    [windows[index] for index in case['applicable']],
+                )
 
 
 class ResolutionTest(SimpleTestCase):
@@ -316,6 +337,27 @@ class ParserTest(SimpleTestCase):
             parse_timing_window_cell('direct_sowing', 'März bis Mai; Frühjahr')
         self.assertEqual(context.exception.value, 'Frühjahr')
 
+    def test_a_growing_environment_prefix_belongs_to_its_own_window(self):
+        self.assertEqual(
+            parse_timing_window_cell('direct_sowing', 'Folientunnel: Februar bis März; April; Kas: KW 40-42'),
+            [
+                decade(2, 'early', 3, 'late', environment='polytunnel'),
+                decade(4, 'early', 4, 'late'),
+                weeks(40, 42, environment='greenhouse'),
+            ],
+        )
+        for text, environment in (
+            ('tunnel : 02a-03c', 'polytunnel'), ('GEWÄCHSHAUS: 02a-03c', 'greenhouse'),
+            ('Gewaechshaus:02a-03c', 'greenhouse'), ('Plein champ : 02a-03c', 'open_field'),
+            ('open  field: 02a-03c', 'open_field'), ('Allgemein: 02a-03c', None), ('general: 02a-03c', None),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.parse_one(text), decade(2, 'early', 3, 'late', environment=environment))
+
+    def test_an_unknown_growing_environment_rejects_the_cell(self):
+        self.assert_rejected('Balkon: März bis April', ERROR_UNKNOWN_ENVIRONMENT)
+        self.assert_rejected('März; Fensterbank: April', ERROR_UNKNOWN_ENVIRONMENT)
+
 
 class TimingWindowConstraintTest(TestCase):
     def setUp(self):
@@ -354,12 +396,21 @@ class TimingWindowConstraintTest(TestCase):
         self.assert_rejected(kind='sowing', unit='iso_week', start_week=1, end_week=2)
         self.assert_rejected(unit='day', start_week=1, end_week=2)
 
+    def test_only_parcel_growing_environments_or_general_are_stored(self):
+        for environment in (None, 'open_field', 'polytunnel', 'greenhouse'):
+            CropTimingWindow.objects.create(
+                crop=self.crop, kind='planting', unit='iso_week', start_week=10, end_week=12,
+                environment=environment,
+            )
+        self.assertEqual(self.crop.timing_windows.count(), 4)
+        self.assert_rejected(unit='iso_week', start_week=10, end_week=12, environment='windowsill')
+
 
 def api_window(kind='direct_sowing', unit='decade', **fields):
     window = {
         'kind': kind, 'unit': unit,
         'start_month': None, 'start_decade': None, 'end_month': None, 'end_decade': None,
-        'start_week': None, 'end_week': None,
+        'start_week': None, 'end_week': None, 'environment': None,
     }
     window.update(fields)
     return window
@@ -487,7 +538,12 @@ class TimingWindowApiTest(ProjectApiTestCase):
             entity_type='crop', object_id=self.general.id,
         ).order_by('-id').first()
         self.assertIn('timing_windows', revision.changed_fields)
-        self.assertEqual(revision.snapshot['timing_windows'], [sowing, harvest])
+        # General windows keep the snapshot shape they had before growing
+        # environments existed, so older revisions do not read as changed.
+        self.assertEqual(
+            revision.snapshot['timing_windows'],
+            [{key: value for key, value in window.items() if key != 'environment'} for window in (sowing, harvest)],
+        )
 
         self.put_windows(self.general, [])
         self.assertEqual(self.general.timing_windows.count(), 0)
@@ -496,6 +552,80 @@ class TimingWindowApiTest(ProjectApiTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(response.data['timing_windows'], [sowing, harvest])
+
+    def test_windows_per_growing_environment_save_and_read_back(self):
+        general = api_window(start_month=4, start_decade='early', end_month=5, end_decade='late')
+        tunnel = [
+            api_window(start_month=2, start_decade='early', end_month=3, end_decade='late', environment='polytunnel'),
+            api_window(start_month=9, start_decade='early', end_month=9, end_decade='late', environment='polytunnel'),
+        ]
+        greenhouse = api_window(
+            kind='planting', unit='iso_week', start_week=10, end_week=14, environment='greenhouse',
+        )
+        response = self.put_windows(self.general, [tunnel[0], greenhouse, general, tunnel[1]])
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        # By kind, then general before each environment, keeping the order within.
+        self.assertEqual(response.data['timing_windows'], [general, *tunnel, greenhouse])
+        self.assertEqual(response.data['sowing_months'], [2, 3, 4, 5, 9])
+        self.assertEqual(response.data['sowing_months_by_environment'], {
+            'open_field': [4, 5], 'polytunnel': [2, 3, 9], 'greenhouse': [4, 5],
+        })
+        data = self.client.get(f'{CROPS_URL}{self.general.id}/').data
+        self.assertEqual(data['timing_windows'], [general, *tunnel, greenhouse])
+
+        response = self.put_windows(self.general, [{**general, 'environment': 'windowsill'}])
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.general.timing_windows.count(), 4)
+
+    def test_a_sorte_inherits_each_growing_environment_separately(self):
+        kultur_general = api_window(start_month=4, start_decade='early', end_month=5, end_decade='late')
+        kultur_tunnel = api_window(
+            start_month=2, start_decade='early', end_month=3, end_decade='late', environment='polytunnel',
+        )
+        kultur_planting = api_window(kind='planting', start_month=5, start_decade='mid', end_month=6, end_decade='late')
+        self.put_windows(self.general, [kultur_general, kultur_tunnel, kultur_planting])
+
+        def effective(windows):
+            response = self.put_windows(self.variety, windows)
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            return [
+                (window['kind'], window['environment'], window['start_month'], window['inherited'])
+                for window in response.data['effective_timing_windows']
+            ]
+
+        own_tunnel = api_window(start_month=1, start_decade='early', end_month=1, end_decade='late', environment='polytunnel')
+        self.assertEqual(effective([own_tunnel]), [
+            ('direct_sowing', None, 4, True), ('direct_sowing', 'polytunnel', 1, False), ('planting', None, 5, True),
+        ])
+        own_greenhouse = {**own_tunnel, 'environment': 'greenhouse'}
+        self.assertEqual(effective([own_greenhouse]), [
+            ('direct_sowing', None, 4, True), ('direct_sowing', 'polytunnel', 2, True),
+            ('direct_sowing', 'greenhouse', 1, False), ('planting', None, 5, True),
+        ])
+        own_general = api_window(start_month=6, start_decade='early', end_month=6, end_decade='late')
+        self.assertEqual(effective([own_general]), [
+            ('direct_sowing', None, 6, False), ('direct_sowing', 'polytunnel', 2, True), ('planting', None, 5, True),
+        ])
+        data = self.client.get(f'{CROPS_URL}{self.variety.id}/').data
+        self.assertEqual(data['sowing_months_by_environment']['polytunnel'], [2, 3])
+        self.assertEqual(data['sowing_months_by_environment']['open_field'], [6])
+
+    def test_growing_environments_survive_history_and_restore(self):
+        tunnel = api_window(unit='iso_week', start_week=8, end_week=12, environment='polytunnel')
+        general = api_window(start_month=4, start_decade='early', end_month=5, end_decade='late')
+        self.put_windows(self.general, [general, tunnel])
+        revision = EntityRevision.objects.filter(
+            entity_type='crop', object_id=self.general.id,
+        ).order_by('-id').first()
+        self.assertEqual(revision.snapshot['timing_windows'], [
+            {key: value for key, value in general.items() if key != 'environment'}, tunnel,
+        ])
+        self.put_windows(self.general, [general])
+        response = self.client.post(
+            f'{CROPS_URL}{self.general.id}/restore/', {'history_id': revision.id}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['timing_windows'], [general, tunnel])
 
     def test_windows_never_count_as_a_library_divergence(self):
         self.general.is_modified_from_source = False
@@ -661,6 +791,10 @@ class TimingWindowImportTest(ProjectApiTestCase):
             weeks(44, 8, kind='planting'),
             decade(7, 'early', 9, 'late', kind='harvest'),
             weeks(50, 4, kind='harvest'),
+            decade(2, 'early', 3, 'late', kind='direct_sowing', environment='polytunnel'),
+            weeks(8, 12, kind='direct_sowing', environment='polytunnel'),
+            weeks(10, 14, kind='planting', environment='greenhouse'),
+            decade(11, 'mid', 2, 'early', kind='harvest', environment='open_field'),
         ]
         for language in LANGUAGES:
             with self.subTest(language=language):
@@ -680,7 +814,7 @@ class TimingWindowImportTest(ProjectApiTestCase):
                 )
 
 
-class TimingWindowPlanningHintTest(ProjectApiTestCase):
+class PlanningWindowsTestCase(ProjectApiTestCase):
     def setUp(self):
         super().setUp()
         self.season = Season.objects.create(
@@ -694,6 +828,9 @@ class TimingWindowPlanningHintTest(ProjectApiTestCase):
     def add_windows(self, *windows):
         self.crop.pending_timing_windows = list(windows)
         self.crop.save()
+
+
+class TimingWindowPlanningHintTest(PlanningWindowsTestCase):
 
     def findings_for(self, cultivation_type, planting_date):
         plan = PlantingPlan.objects.create(
@@ -882,3 +1019,127 @@ class TimingWindowPlanningHintTest(ProjectApiTestCase):
             self.client.get(url, {'crop_id': 999999, 'planting_date': '2026-08-01'}).status_code,
             status.HTTP_404_NOT_FOUND,
         )
+
+
+class TimingWindowEnvironmentPlanningTest(PlanningWindowsTestCase):
+    """The parcel's growing environment selects the windows a plan is checked against."""
+
+    def set_environment(self, environment):
+        self.field.cultivation_environment = environment
+        self.field.save()
+
+    def hints(self, cultivation_type, planting_date, crop=None):
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=crop or self.crop, bed=self.bed,
+            planting_date=planting_date, cultivation_type=cultivation_type, area_usage_sqm=2,
+        )
+        data = self.client.get(f'/openfarmplanner/api/planting-plans/{plan.id}/').data
+        plan.refresh_from_db()
+        self.assertEqual(plan.planting_date, planting_date)
+        return [(finding['kind'], finding['date'], finding['environment']) for finding in data['timing_window_findings']]
+
+    def test_environment_windows_replace_the_general_ones_per_kind(self):
+        self.add_windows(
+            decade(4, 'early', 5, 'late'),
+            decade(2, 'early', 3, 'late', environment='polytunnel'),
+            decade(11, 'early', 1, 'late', environment='polytunnel'),
+        )
+        march, april, january = date(2026, 3, 10), date(2026, 4, 15), date(2026, 1, 20)
+        self.assertEqual(self.hints('direct_sowing', march), [('direct_sowing', '2026-03-10', None)])
+        self.assertEqual(self.hints('direct_sowing', april), [])
+
+        self.set_environment('polytunnel')
+        self.assertEqual(self.hints('direct_sowing', march), [])
+        self.assertEqual(self.hints('direct_sowing', january), [])
+        self.assertEqual(self.hints('direct_sowing', april), [('direct_sowing', '2026-04-15', 'polytunnel')])
+
+        # No open-field window: the general ones apply.
+        self.set_environment('open_field')
+        self.assertEqual(self.hints('direct_sowing', march), [('direct_sowing', '2026-03-10', None)])
+        self.assertEqual(self.hints('direct_sowing', april), [])
+
+    def test_the_derived_propagation_date_is_checked_against_the_tunnel_window(self):
+        self.add_windows(
+            decade(3, 'early', 3, 'late', kind='pre_cultivation'),
+            decade(2, 'early', 2, 'late', kind='pre_cultivation', environment='polytunnel'),
+        )
+        # Planted 2026-03-15 after 28 days of propagation: sown 2026-02-15.
+        planting = date(2026, 3, 15)
+        self.set_environment('polytunnel')
+        self.assertEqual(self.hints('pre_cultivation', planting), [])
+        self.set_environment('open_field')
+        self.assertEqual(self.hints('pre_cultivation', planting), [('pre_cultivation', '2026-02-15', None)])
+
+    def test_a_tunnel_planting_window_without_a_tunnel_propagation_window(self):
+        self.add_windows(
+            decade(3, 'early', 3, 'late', kind='pre_cultivation'),
+            weeks(10, 12, kind='planting', environment='polytunnel'),
+        )
+        # In the tunnel the planting date is checked against the tunnel window.
+        self.set_environment('polytunnel')
+        self.assertEqual(self.hints('pre_cultivation', date(2026, 3, 16)), [])
+        self.assertEqual(
+            self.hints('pre_cultivation', date(2026, 4, 20)), [('planting', '2026-04-20', 'polytunnel')],
+        )
+        # In the open field there is no planting window: the sowing date, the
+        # planting date minus the propagation duration, meets the general one.
+        self.set_environment('open_field')
+        self.assertEqual(self.hints('pre_cultivation', date(2026, 4, 20)), [])
+        self.assertEqual(
+            self.hints('pre_cultivation', date(2026, 5, 10)), [('pre_cultivation', '2026-04-12', None)],
+        )
+
+    def test_only_environment_windows_give_no_hint_elsewhere(self):
+        self.add_windows(decade(2, 'early', 3, 'late', environment='polytunnel'))
+        for environment in (None, 'open_field', 'greenhouse'):
+            with self.subTest(environment=environment):
+                self.set_environment(environment)
+                self.assertEqual(self.hints('direct_sowing', date(2026, 8, 1)), [])
+        self.set_environment('polytunnel')
+        self.assertEqual(self.hints('direct_sowing', date(2026, 8, 1)), [('direct_sowing', '2026-08-01', 'polytunnel')])
+
+    def test_a_sorte_uses_the_inherited_tunnel_window(self):
+        species = CropSpecies.objects.create(name='Lactuca sativa')
+        self.crop.crop_species = species
+        self.crop.save()
+        variety = Crop.objects.create(
+            name=self.crop.name, variety='Grün', project=self.project, crop_species=species,
+        )
+        self.add_windows(decade(4, 'early', 5, 'late'), decade(2, 'early', 3, 'late', environment='polytunnel'))
+        self.set_environment('polytunnel')
+        self.assertEqual(self.hints('direct_sowing', date(2026, 3, 1), crop=variety), [])
+        self.assertEqual(
+            self.hints('direct_sowing', date(2026, 4, 15), crop=variety),
+            [('direct_sowing', '2026-04-15', 'polytunnel')],
+        )
+
+    def test_the_live_check_uses_the_chosen_bed_or_parcel(self):
+        self.add_windows(decade(4, 'early', 5, 'late'), decade(2, 'early', 3, 'late', environment='polytunnel'))
+        self.set_environment('polytunnel')
+        other_project_bed = Bed.objects.create(
+            name='Fremd', field=Field.objects.create(
+                name='Fremd', location=Location.objects.create(name='Fremd', project=self.other_project()),
+                project=self.other_project(), cultivation_environment='polytunnel',
+            ),
+            area_sqm=10, project=self.other_project(),
+        )
+        url = '/openfarmplanner/api/planting-plans/timing-window-check/'
+        base = {'crop_id': self.crop.id, 'planting_date': '2026-03-10', 'cultivation_type': 'direct_sowing'}
+
+        def kinds(**params):
+            response = self.client.get(url, {**base, **params})
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            return [(finding['kind'], finding['environment']) for finding in response.data['timing_window_findings']]
+
+        self.assertEqual(kinds(), [('direct_sowing', None)])
+        self.assertEqual(kinds(bed_id=self.bed.id), [])
+        self.assertEqual(kinds(parcel_id=self.field.id), [])
+        # A bed of another project is not looked up: the general windows apply.
+        self.assertEqual(kinds(bed_id=other_project_bed.id), [('direct_sowing', None)])
+        self.assertEqual(self.client.get(url, {**base, 'bed_id': 'x'}).status_code, status.HTTP_400_BAD_REQUEST)
+
+    def other_project(self):
+        from farm.models import Project
+
+        project, _created = Project.objects.get_or_create(name='Other', slug='other-environment-project')
+        return project

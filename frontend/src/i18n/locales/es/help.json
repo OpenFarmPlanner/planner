@@ -155,7 +155,8 @@
             "El icono {{moreIcon}} abre más acciones, como las versiones, la exportación o la eliminación del cultivo seleccionado.",
             "Con «Importación/Exportación» intercambias cultivos como hoja de cálculo. Puedes descargar una plantilla en el diálogo de importación.",
             "Comparte tus propios cultivos con «Compartir en la biblioteca» en el cultivo, o con el icono junto al cultivo en la lista de cultivos. En la biblioteca de cultivos encuentras los cultivos de otras personas y los importas a tu proyecto.",
-            "La duración de la cosecha cuenta los días entre el inicio y el fin de cosecha de una serie. Los periodos estacionales indican los meses o semanas habituales del año."
+            "La duración de la cosecha cuenta los días entre el inicio y el fin de cosecha de una serie. Los periodos estacionales indican los meses o semanas habituales del año.",
+            "Puedes limitar un periodo a un entorno de cultivo: campo abierto, túnel o invernadero. Las series en parcelas con ese entorno usan entonces esos periodos; si no, los generales."
           ]
         },
         {
