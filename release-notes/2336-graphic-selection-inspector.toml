@@ -1,0 +1,25 @@
+id = "2336-graphic-selection-inspector"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Ist in der Grafik genau ein Pflanzmuster, eine Einzelpflanze oder ein Beet ausgewählt, siehst du dieselben Details wie nach einem Klick darauf."
+
+[text.en]
+summary = "When exactly one planting layout, individual plant or bed is selected in Graphic, you see the same details as after a click, however you selected it."
+
+[text.fr]
+summary = "Une seule disposition de plantation, plante individuelle ou planche sélectionnée dans la vue Graphique affiche les mêmes détails qu'après un clic."
+
+[text.es]
+summary = "Si en Gráfico seleccionas de cualquier forma una sola disposición de plantación, planta individual o bancal, ves los mismos detalles que tras un clic."
+
+[text.it]
+summary = "Se in Grafica è selezionata una sola disposizione delle colture, pianta singola o aiuola, vedi gli stessi dettagli di un clic, comunque la selezioni."
+
+[text.pt]
+summary = "Quando no Gráfico está selecionada uma única disposição de plantação, planta individual ou canteiro, veem-se os mesmos detalhes que após um clique."
+
+[text.nl]
+summary = "Als in Grafisch precies één plantpatroon, individuele plant of bed is geselecteerd, zie je dezelfde details als na een klik, hoe je het ook selecteerde."

@@ -338,11 +338,14 @@ test('selects plants across plans with Shift and removes them in one validated b
   await expect(cropDate).toHaveText(dateBeforeUndo!);
 
   // Delete inside the selection removes the selected plant itself; Escape clears a selection.
+  // One Shift-selected plant shows its details, as a click does (#2336).
+  const inspector = page.getByTestId('graphical-object-preview');
   await page.keyboard.down('Shift');
   await clickStem(page, second.id);
   await page.keyboard.up('Shift');
-  await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
-  await bar.getByRole('button', { name: 'Auswahl aufheben' }).focus();
+  await expect(inspector.getByRole('heading', { level: 2 })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await inspector.getByRole('button', { name: 'Schließen', exact: true }).focus();
   await page.keyboard.press('Delete');
   const single = page.getByRole('dialog', { name: 'Pflanze entfernen' });
   await expect(single).toContainText('Die geplante Anzahl sinkt von 2 auf 1.');
@@ -358,8 +361,11 @@ test('selects plants across plans with Shift and removes them in one validated b
   await page.keyboard.down('Shift');
   await clickStem(page, other.id);
   await page.keyboard.up('Shift');
-  await expect(bar).toBeVisible();
+  await expect(inspector).toBeVisible();
+  await expect(stemTarget(page, other.id)).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
+  await expect(inspector).toHaveCount(0);
+  await expect(stemTarget(page, other.id)).toHaveAttribute('aria-pressed', 'false');
   await expect(bar).toHaveCount(0);
 });
 
@@ -374,14 +380,18 @@ test('nudges and drags compatible saved stems together in browsing mode', async 
   const requests: string[][] = [];
   page.on('request', request => { if (path.test(request.url())) requests.push(request.postDataJSON().stems); });
   const bar = page.getByTestId('individual-plant-selection');
+  const inspector = page.getByTestId('graphical-object-preview');
   await page.keyboard.down('Shift');
   await clickStem(page, a.id);
   await page.keyboard.up('Shift');
-  await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
+  // One selected plant shows its details; a second one switches to the group (#2336).
+  await expect(inspector).toBeVisible();
+  await expect(bar).toHaveCount(0);
   await page.keyboard.down('Control');
   await clickStem(page, b.id);
   await page.keyboard.up('Control');
   await expect(bar.getByRole('status')).toHaveText('2 Pflanzen ausgewählt');
+  await expect(inspector).toHaveCount(0);
   expect(requests).toEqual([]);
   await bar.getByRole('button', { name: 'Auswahl aufheben' }).focus();
   const before = (await stem(page, a.id))!.world;
@@ -394,7 +404,7 @@ test('nudges and drags compatible saved stems together in browsing mode', async 
   expect(requests).toEqual([]);
   await page.keyboard.down('Shift');
   await clickStem(page, a.id);
-  await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
+  await expect(inspector).toBeVisible();
   await clickStem(page, b.id);
   await page.keyboard.up('Shift');
   await expect(bar.getByRole('status')).toHaveText('2 Pflanzen ausgewählt');
@@ -451,14 +461,22 @@ test.describe('plant multi-selection by touch', () => {
     await expect(menu).toBeVisible();
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await menu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
-    await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
+    // One plant of a touch selection shows its details; taps keep adding and removing (#2336).
+    await expect(inspector.getByRole('heading', { level: 2 })).toBeVisible();
+    await expect(bar).toHaveCount(0);
     const target = await point(page, second.id);
     await page.touchscreen.tap(target.x, target.y);
     await expect(bar.getByRole('status')).toHaveText('2 Pflanzen ausgewählt');
-    await page.touchscreen.tap(target.x, target.y);
-    await expect(bar.getByRole('status')).toHaveText('1 Pflanze ausgewählt');
     await expect(inspector).toHaveCount(0);
-    await bar.getByRole('button', { name: 'Auswahl aufheben' }).tap();
+    // The bar is lower than the details sheet it replaces, so the drawing grows and the plant moves.
+    const moved = await point(page, second.id);
+    await page.touchscreen.tap(moved.x, moved.y);
+    await expect(inspector.getByRole('heading', { level: 2 })).toBeVisible();
+    await expect(stemTarget(page, first.id)).toHaveAttribute('aria-pressed', 'true');
+    await expect(bar).toHaveCount(0);
+    await inspector.getByRole('button', { name: 'Schließen', exact: true }).tap();
+    await expect(inspector).toHaveCount(0);
+    await expect(stemTarget(page, first.id)).toHaveAttribute('aria-pressed', 'false');
     await expect(bar).toHaveCount(0);
   });
 });

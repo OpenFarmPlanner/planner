@@ -1749,6 +1749,15 @@ test('keeps a dragged plot inside the location boundary at any zoom and viewport
       && response.request().postDataJSON().kind === 'field');
     await page.mouse.up();
     await saved;
+    // The dragged parcel stays selected and shows its measurements (#2336). On a phone that sheet
+    // re-centres the drawing, so the next reads wait until two in a row agree.
+    let previous = '';
+    await expect.poll(async () => {
+      const current = JSON.stringify([(await fieldRect()).bounds, (await boundaryRect()).bounds]);
+      const settled = current === previous;
+      previous = current;
+      return settled;
+    }).toBe(true);
   };
 
   for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }]) {

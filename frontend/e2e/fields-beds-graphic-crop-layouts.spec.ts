@@ -1,7 +1,7 @@
 import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionKeys, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
+  activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, expandCompactCanvasTools, expectGraphicDisplayMode, graphicSelectionKeys, graphicSelectionMarker, graphicZoom, individualPlantsPanel, loginWithDeterministicProject, placementTool, selectGraphicDisplay, toggleGraphicEdit,
 } from './utils';
 
 // A placed crop layout (#1582) appears in its bed: crop views draw the
@@ -485,7 +485,9 @@ test('moves two layouts with one checked keyboard or mouse write and exact Undo 
   await page.keyboard.down('Shift');
   await page.mouse.click(first.x, first.y);
   await page.keyboard.up('Shift');
-  await expect(toolbar).toContainText('1 Pflanzmuster ausgewählt');
+  // One selected layout shows its own details, however it was selected (#2336).
+  await expect(toolbar).toHaveCount(0);
+  await expect(page.getByTestId('graphical-object-preview')).toContainText('Mustermöhre');
   const second = await canvasInteractionPoint(page, region(plans[1].id));
   await page.keyboard.down('Control');
   await page.mouse.click(second.x, second.y);
@@ -695,7 +697,8 @@ test.describe('grouped planting layouts on a phone', () => {
       await expect(menu).toBeVisible();
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await menu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
-      await expect(toolbar).toContainText('1 Pflanzmuster ausgewählt');
+      await expect(page.getByTestId('graphical-object-preview')).toContainText('Mustermöhre');
+      await expect(toolbar).toHaveCount(0);
       const second = await canvasInteractionPoint(page, region(plans[1].id));
       await page.touchscreen.tap(second.x, second.y);
       await expect(toolbar).toContainText('2 Pflanzmuster ausgewählt');
@@ -2334,25 +2337,6 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
   await page.mouse.click(wholePlanMarker.x, wholePlanMarker.y);
   await expect(page).toHaveURL(new RegExp(`/app/planting-plans/${separated.id}$`));
 });
-
-/** A point of the drawing on no shape and under no overlay control: a press there is on the empty canvas. */
-const emptyCanvasPoint = async (page: Page) => {
-  const point = await page.evaluate(() => {
-    const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
-      .find(item => item.container().isConnected)!;
-    const box = stage.container().getBoundingClientRect();
-    for (let y = 0.2; y < 0.85; y += 0.05) {
-      for (let x = 0.1; x < 0.9; x += 0.05) {
-        const local = { x: box.width * x, y: box.height * y };
-        const element = document.elementFromPoint(box.x + local.x, box.y + local.y);
-        if (!stage.getIntersection(local) && element?.tagName === 'CANVAS') return { x: box.x + local.x, y: box.y + local.y };
-      }
-    }
-    return null;
-  });
-  expect(point, 'an empty spot of the drawing').not.toBeNull();
-  return point!;
-};
 
 /** A point where a press reaches the shape itself, beside anything drawn over its centre. */
 const exposedPoint = async (page: Page, testId: string) => {

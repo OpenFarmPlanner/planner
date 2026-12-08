@@ -1,7 +1,10 @@
 import { openPlanningDestination } from './planning-navigation';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import type { PaginatedResponse, PlantingPlan, Task } from '../src/api/types';
-import { apiRequest, canvasInteractionPoint, loginWithDeterministicProject, selectGraphicDisplay } from './utils';
+import {
+  activateCanvasTool, apiRequest, canvasInteractionPoint, emptyCanvasPoint, graphicSelectionKeys, graphicZoom,
+  loginWithDeterministicProject, selectGraphicDisplay,
+} from './utils';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -129,3 +132,206 @@ for (const phone of [false, true]) {
     });
   });
 }
+
+/** The drawn screen rectangle of a canvas shape. */
+const screenRect = (page: Page, testId: string) => page.evaluate(id => {
+  const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+    .find(item => item.container().isConnected)!;
+  const node = stage.findOne((item: import('konva').default.Node) => item.getAttr('data-testid') === id)!;
+  const box = stage.container().getBoundingClientRect();
+  const rect = node.getClientRect();
+  return { x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height };
+}, testId);
+
+/** Whether a press at a screen point starts a selection box: free canvas, not an object that drags itself. */
+const startsBox = (page: Page, point: { x: number; y: number }) => page.evaluate(({ x, y }) => {
+  const stage = (window as unknown as { Konva: { stages: import('konva').default.Stage[] } }).Konva.stages
+    .find(item => item.container().isConnected)!;
+  const box = stage.container().getBoundingClientRect();
+  if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') return false;
+  for (let node = stage.getIntersection({ x: x - box.x, y: y - box.y }) as import('konva').default.Node | null;
+    node && node !== stage; node = node.getParent()) {
+    if (node.draggable()) return false;
+  }
+  return true;
+}, point);
+
+/** A plain mouse drag from free canvas that encloses only the given shape. */
+async function boxAround(page: Page, testId: string) {
+  const rect = await screenRect(page, testId);
+  for (const margin of [6, 10, 14, 18]) {
+    const from = { x: rect.x - margin, y: rect.y - margin };
+    const to = { x: rect.x + rect.width + margin, y: rect.y + rect.height + margin };
+    if (!await startsBox(page, from)) continue;
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+    return;
+  }
+  throw new Error(`No free canvas around ${testId}`);
+}
+
+/** Everything the inspector shows and offers, to compare selection gestures (#2336). */
+async function inspected(page: Page, tasks: number) {
+  const preview = page.getByTestId('graphical-object-preview');
+  await expect(preview.getByRole('listitem').filter({ has: page.getByRole('checkbox') })).toHaveCount(tasks);
+  return preview.evaluate(node => ({
+    text: (node as HTMLElement).innerText.replace(/\s+/g, ' ').trim(),
+    actions: [...node.querySelectorAll('button, a, input')].map(item => item.getAttribute('aria-label')
+      || item.textContent?.trim() || item.getAttribute('type')),
+  }));
+}
+
+test.describe('the same Graphic details for one object however it was selected (#2336)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('shows one layout or plant alike after a click, a box, a modifier or the keyboard', async ({ page, request }, info) => {
+    const fixture = await seed(page, request, 'graphic-selection-inspector');
+    const layout = `crop-layout-region-${fixture.layout}`;
+    const plant = `individual-stem-${fixture.stem}`;
+    const preview = page.getByTestId('graphical-object-preview');
+    const group = page.getByRole('region', { name: 'Ausgewählte Pflanzmuster' });
+    const plantBar = page.getByTestId('individual-plant-selection');
+    const writes: string[] = [];
+    page.on('request', item => {
+      if (item.method() !== 'GET' && item.url().includes('/api/')) writes.push(`${item.method()} ${item.url()}`);
+    });
+    const click = async (testId: string, modifier?: 'ControlOrMeta' | 'Shift') => {
+      const { x, y } = await canvasInteractionPoint(page, testId);
+      if (modifier) await page.keyboard.down(modifier);
+      await page.mouse.click(x, y);
+      if (modifier) await page.keyboard.up(modifier);
+    };
+    const nothingSelected = async () => {
+      await expect(preview).toHaveCount(0);
+      await expect(group).toHaveCount(0);
+      await expect(plantBar).toHaveCount(0);
+      await expect.poll(() => graphicSelectionKeys(page)).toEqual([]);
+    };
+
+    // A click shows the layout's facts, tasks and actions.
+    await click(layout);
+    const clickedLayout = await inspected(page, 3);
+    expect(clickedLayout.actions).toContain('Pflanzmuster bearbeiten');
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${fixture.layout}`]);
+    await preview.getByRole('button', { name: 'Schließen', exact: true }).click();
+    await nothingSelected();
+
+    // A box around only that layout shows exactly the same, not a summary of one.
+    await boxAround(page, layout);
+    expect(await inspected(page, 3)).toEqual(clickedLayout);
+    await expect(group).toHaveCount(0);
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${fixture.layout}`]);
+    await page.screenshot({ path: info.outputPath('layout-by-box-1440.png'), animations: 'disabled' });
+    // Camera moves keep it.
+    const zoom = await graphicZoom(page);
+    await activateCanvasTool(page, 'Hineinzoomen');
+    await expect.poll(() => graphicZoom(page)).toBeGreaterThan(zoom);
+    await activateCanvasTool(page, 'Alles einpassen');
+    expect(await inspected(page, 3)).toEqual(clickedLayout);
+
+    // Adding the plant switches to the group summary; removing it again restores the layout's details.
+    await click(plant, 'ControlOrMeta');
+    await expect(group).toBeVisible();
+    await expect(group).toContainText('1 Pflanzmuster');
+    await expect(group).toContainText('1 Einzelpflanze');
+    await expect(preview).toHaveCount(0);
+    await click(plant, 'ControlOrMeta');
+    await expect(group).toHaveCount(0);
+    expect(await inspected(page, 3)).toEqual(clickedLayout);
+    // Closing it ends the whole selection, like closing a clicked layout.
+    await page.keyboard.press('Escape');
+    await nothingSelected();
+
+    // Ctrl/Cmd+click on the layout alone shows the same details as a plain click.
+    await click(layout, 'ControlOrMeta');
+    expect(await inspected(page, 3)).toEqual(clickedLayout);
+    // A plain click elsewhere replaces it.
+    await click(plant);
+    const clickedPlant = await inspected(page, 1);
+    await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Blattgemüse');
+    await expect(preview).toContainText('Pflanze 1 von 1 · Mischbeet');
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual([`stem:${fixture.stem}`]);
+    await preview.getByRole('button', { name: 'Schließen', exact: true }).click();
+    await nothingSelected();
+
+    // The plant alike: a box around it, Shift+click, and Shift+Enter from the keyboard.
+    await boxAround(page, plant);
+    expect(await inspected(page, 1)).toEqual(clickedPlant);
+    await expect(plantBar).toHaveCount(0);
+    // A click on empty canvas closes it like a clicked plant.
+    const empty = await emptyCanvasPoint(page);
+    await page.mouse.click(empty.x, empty.y);
+    await nothingSelected();
+    await click(plant, 'Shift');
+    expect(await inspected(page, 1)).toEqual(clickedPlant);
+    await page.keyboard.press('Escape');
+    await nothingSelected();
+    await page.locator(`[data-graphical-object-target="plant:${fixture.stem}"]`).press('Shift+Enter');
+    expect(await inspected(page, 1)).toEqual(clickedPlant);
+    await page.keyboard.press('Escape');
+    await nothingSelected();
+    expect(writes).toEqual([]);
+
+    // Another language shows the same rule.
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'en' });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await canvasInteractionPoint(page, layout);
+    await boxAround(page, layout);
+    await expect(preview.getByRole('heading', { level: 2 })).toHaveText('Blattgemüse');
+    await expect(preview.getByRole('button', { name: 'Edit planting layout' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Selected planting layouts' })).toHaveCount(0);
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'de' });
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true });
+
+    test('shows the tapped layout alike when a touch selection holds only it', async ({ browserName, page, request }, info) => {
+      test.skip(browserName !== 'chromium', 'The long press uses Chromium CDP.');
+      const fixture = await seed(page, request, 'graphic-selection-inspector-phone');
+      const layout = `crop-layout-region-${fixture.layout}`;
+      const preview = page.getByTestId('graphical-object-preview');
+      const group = page.getByRole('region', { name: 'Ausgewählte Pflanzmuster' });
+      const layoutPoint = await canvasInteractionPoint(page, layout);
+      await page.touchscreen.tap(layoutPoint.x, layoutPoint.y);
+      const tapped = await inspected(page, 3);
+      await preview.getByRole('button', { name: 'Schließen', exact: true }).tap();
+      await expect(preview).toHaveCount(0);
+
+      // Start a touch selection from the long-press menu: one layout shows its details in the same sheet.
+      const touch = await page.context().newCDPSession(page);
+      const start = await canvasInteractionPoint(page, layout);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+      const menu = page.getByRole('menu', { name: 'Blattgemüse' });
+      await expect(menu).toBeVisible();
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await menu.getByRole('menuitem', { name: 'Mehrere auswählen' }).tap();
+      expect(await inspected(page, 3)).toEqual(tapped);
+      await expect(group).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath('layout-by-touch-selection-375.png'), animations: 'disabled' });
+
+      // A tap adds the plant to the group; another tap removes it and the layout's details return.
+      const plant = await canvasInteractionPoint(page, `individual-stem-${fixture.stem}`);
+      await page.touchscreen.tap(plant.x, plant.y);
+      await expect(group).toBeVisible();
+      await expect(preview).toHaveCount(0);
+      const again = await canvasInteractionPoint(page, `individual-stem-${fixture.stem}`);
+      await page.touchscreen.tap(again.x, again.y);
+      await expect(group).toHaveCount(0);
+      expect(await inspected(page, 3)).toEqual(tapped);
+      await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${fixture.layout}`]);
+
+      // Closing the details ends the touch selection: the next tap selects only the plant.
+      await preview.getByRole('button', { name: 'Schließen', exact: true }).tap();
+      await expect(preview).toHaveCount(0);
+      await expect.poll(() => graphicSelectionKeys(page)).toEqual([]);
+      const last = await canvasInteractionPoint(page, `individual-stem-${fixture.stem}`);
+      await page.touchscreen.tap(last.x, last.y);
+      await expect(preview).toContainText('Pflanze 1 von 1 · Mischbeet');
+      await expect(group).toHaveCount(0);
+    });
+  });
+});

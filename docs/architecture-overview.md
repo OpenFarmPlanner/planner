@@ -257,6 +257,24 @@ editor or the dimension editor with duplicate and position actions. Narrow
 layouts show the same content as a non-modal bottom sheet below the canvas,
 compact until expanded; editors that already have a compact placement (#1979)
 keep it and hide the sheet meanwhile.
+What the inspector shows follows only the selected identities and their number
+(#2336, `resolveGraphicalSelectionInspector` in `graphicalSelectionInspector.ts`),
+never the gesture that made the selection: no selection shows the ordinary
+sidebar; exactly one object, whether clicked, boxed, added with Shift or
+Ctrl/⌘, by Shift+Enter, by touch ("Select multiple") or left over after
+removing others, shows what a click on it shows (the object preview with facts,
+tasks and actions in Planning; the dimension editor with its duplicate,
+position and remove actions in Edit areas); two or more show the group toolbar
+or multi-selection bar with its checked group actions. It is derived on every
+render from the clicked object and the held move, plant and area selections;
+held members win over a stale clicked object, and nothing is stored or written
+when a selection changes. Closing that single inspector (its close button,
+Escape, or a click on empty canvas) ends the whole selection behind it. In Edit
+areas the dimension editor of one held bed or parcel opens only while no
+unsaved measurements, draft, position entry, removal or move is pending, and
+Escape closes both in one step. A touch selection stays on while it holds one
+object, so further taps still add to it; only its hint bar remains while it is
+empty.
 The inspector has the same hierarchy for areas, crop layouts and individual
 plants (#2124): the actual name as its heading, then compact secondary lines
 for kind and parent ("Bed · North"), size and area ("3 × 6 m · 18 m²") and,
@@ -496,8 +514,9 @@ or growing area from a multi-selection; "Select
 several" in the context menu (long press, the keyboard menu key or
 Shift+F10, and an area inspector's ⋮ menu) starts the same selection for
 touch and keyboard, where taps and Enter then toggle plants. The inspector
-itself no longer repeats it (#2124). Selected markers stay highlighted,
-a compact on-canvas bar shows the count with remove and clear actions, and
+itself no longer repeats it (#2124). Selected markers stay highlighted; with
+two or more selected objects a compact on-canvas bar shows the count with remove
+and clear actions, while one selected object shows its own inspector (#2336).
 Escape clears it. The selection never broadens through the hierarchy and
 drops plants that are no longer shown. Every outlined bed or parcel (single
 selection or context menu, multi-selection, Edit areas move selection,
@@ -570,8 +589,9 @@ gesture. A press shorter than the drag distance stays a click. Only fully
 contained footprints count; whole parcels win over their beds, and beds of
 several parcels are refused with a notice instead of being split. A plain box
 replaces an unmoved selection and an empty one clears it like a click on empty
-space; Shift or Ctrl/⌘ adds to it. A box leaves a move gesture in progress
-alone and writes nothing (`pickBoxedAreas`).
+space; Shift or Ctrl/⌘ adds to it, keeping a clicked layout, plant or area
+whose measurements are open, and unsaved measurements block it like a click.
+A box leaves a move gesture in progress alone and writes nothing (`pickBoxedAreas`).
 Outside Edit areas the same box serves the existing multi-selections. It picks fully contained placed layouts in one bed, then plants whose stem point lies inside it, else the
 fully contained parcels, else beds, and adds to a selection of the same kind.
 Touch keeps one-finger pan and pinch. Its one-shot "Select with a box" tool
@@ -587,7 +607,8 @@ site conditions and selects the copies. Several parcels, beds of several
 parcels and beds without both dimensions are refused with a notice; a moved
 draft and a held key duplicate nothing.
 On touch, long-press an object and choose “Select multiple”. The initiating object
-is selected immediately. Tap other compatible objects to toggle them, drag
+is selected immediately and shows its own details until a second one joins
+(#2336). Tap other compatible objects to toggle them, drag
 a selected member to translate the group, or clear the selection in its controls.
 The same action is available from the keyboard context menu.
 In Edit positions, Shift or Ctrl/⌘+click adds stems to the selection. Dragging or

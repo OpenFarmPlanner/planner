@@ -389,6 +389,13 @@ vi.mock("react-konva", async () => {
       void scaleY;
       return <div {...props}>{text}</div>;
     },
+    // The resize handles of an area whose measurements are open, e.g. the one area left selected after a drag (#2336).
+    Transformer: React.forwardRef<object, MockNodeProps>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({
+        nodes: () => undefined, getLayer: () => null, stopTransform: () => undefined, getActiveAnchor: () => null,
+      }));
+      return null;
+    }),
   };
 });
 
