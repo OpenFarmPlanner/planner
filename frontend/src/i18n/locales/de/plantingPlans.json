@@ -95,7 +95,16 @@
     "alreadyAllocated": "Belegt",
     "requestedArea": "Angefragt",
     "availableArea": "Verfügbare Restfläche",
-    "noAvailableArea": "Für dieses Beet ist im gewählten Zeitraum keine freie Fläche mehr verfügbar."
+    "noAvailableArea": "Für dieses Beet ist im gewählten Zeitraum keine freie Fläche mehr verfügbar.",
+    "perennialPlantingDateRequired": "Eine mehrjährige Kultur braucht einen Pflanztermin.",
+    "clearingDateRequired": "Eine mehrjährige Kultur braucht ein Räumungsdatum.",
+    "clearingDateOutOfRange": "Gib ein früheres Räumungsdatum ein.",
+    "productiveLifespanMissing": "Trage zuerst die Standzeit dieser mehrjährigen Kultur ein.",
+    "harvestNeedsCropAndPlanting": "Wähle zuerst eine Kultur und einen Pflanztermin.",
+    "perennialHarvestSeasonal": "Erntetermine mehrjähriger Kulturen werden je Saison festgelegt.",
+    "activeSeasonRequired": "Lege zuerst eine Saison an.",
+    "rowsNeedRowCount": "Gib die Reihenanzahl ein, um Reihen zu planen.",
+    "rowsNotForIndividualPlants": "Einzelpflanzen werden einzeln gezählt; Reihen gelten nur für Flächenplanungen."
   },
   "confirmDelete": "Möchtest du diesen Anbauplan löschen?",
   "addButton": "Anbauplan hinzufügen",

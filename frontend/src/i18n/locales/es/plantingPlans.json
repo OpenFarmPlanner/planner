@@ -96,7 +96,16 @@
     "alreadyAllocated": "Ocupada",
     "requestedArea": "Solicitada",
     "availableArea": "Superficie restante disponible",
-    "noAvailableArea": "Ya no hay superficie libre disponible en este bancal durante el periodo seleccionado."
+    "noAvailableArea": "Ya no hay superficie libre disponible en este bancal durante el periodo seleccionado.",
+    "perennialPlantingDateRequired": "Un cultivo perenne necesita una fecha de plantación.",
+    "clearingDateRequired": "Un cultivo perenne necesita una fecha de fin del cultivo.",
+    "clearingDateOutOfRange": "Introduce una fecha de fin del cultivo anterior.",
+    "productiveLifespanMissing": "Introduce primero la vida útil de este cultivo perenne.",
+    "harvestNeedsCropAndPlanting": "Elige primero un cultivo y una fecha de plantación.",
+    "perennialHarvestSeasonal": "Las fechas de cosecha de los cultivos perennes se fijan por temporada.",
+    "activeSeasonRequired": "Crea primero una temporada.",
+    "rowsNeedRowCount": "Introduce el número de filas para planificar filas.",
+    "rowsNotForIndividualPlants": "Las plantas individuales se cuentan una a una; las filas solo se aplican a planes por superficie."
   },
   "confirmDelete": "¿Seguro que quieres eliminar esta serie?",
   "addButton": "Añadir serie",

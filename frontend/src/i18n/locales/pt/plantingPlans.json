@@ -96,7 +96,16 @@
     "alreadyAllocated": "Ocupada",
     "requestedArea": "Pedida",
     "availableArea": "Área restante disponível",
-    "noAvailableArea": "Já não existe área livre neste canteiro durante o período selecionado."
+    "noAvailableArea": "Já não existe área livre neste canteiro durante o período selecionado.",
+    "perennialPlantingDateRequired": "Uma cultura perene precisa de uma data de transplantação.",
+    "clearingDateRequired": "Uma cultura perene precisa de uma data de fim da cultura.",
+    "clearingDateOutOfRange": "Introduza uma data de fim da cultura anterior.",
+    "productiveLifespanMissing": "Introduza primeiro a vida útil desta cultura perene.",
+    "harvestNeedsCropAndPlanting": "Escolha primeiro uma cultura e uma data de transplantação.",
+    "perennialHarvestSeasonal": "As datas de colheita das culturas perenes são definidas por época.",
+    "activeSeasonRequired": "Crie primeiro uma época.",
+    "rowsNeedRowCount": "Introduza o número de linhas para planear linhas.",
+    "rowsNotForIndividualPlants": "As plantas individuais são contadas uma a uma; as linhas aplicam-se apenas a planos por área."
   },
   "confirmDelete": "Pretende eliminar esta série?",
   "addButton": "Adicionar série",

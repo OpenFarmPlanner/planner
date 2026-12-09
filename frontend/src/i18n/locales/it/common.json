@@ -176,7 +176,13 @@
     "areaInputPlantsCropRequired": "Seleziona una coltura per calcolare la superficie dal numero di piante.",
     "areaInputPlantsSpacingMissing": "Manca la distanza sulla fila o tra le file per questa coltura, quindi non possiamo calcolare la superficie dal numero di piante.",
     "bedAreaExceeded": "La superficie inserita supera quella massima disponibile in questa aiuola.",
-    "availableArea": "Superficie rimanente disponibile"
+    "availableArea": "Superficie rimanente disponibile",
+    "minValue": "Inserisci un valore di almeno {{limit}}.",
+    "maxValue": "Inserisci un valore di al massimo {{limit}}.",
+    "numberTooLarge": "Questo numero è troppo grande.",
+    "maxDecimalPlaces": "Inserisci al massimo {{limit}} decimali.",
+    "relatedMissing": "La selezione non esiste più. Ricarica la pagina e scegli di nuovo.",
+    "notInProject": "La selezione non appartiene al progetto attivo. Ricarica la pagina e scegli di nuovo."
   },
   "projectRequired": {
     "noProjectsTitle": "Non hai ancora un progetto.",
@@ -239,7 +245,17 @@
     "bed": "Aiuola",
     "field": "Appezzamento",
     "location": "Sito",
-    "non_field_errors": "Errore"
+    "non_field_errors": "Errore",
+    "clearing_date": "Data di fine coltivazione",
+    "season": "Stagione",
+    "parcel": "Appezzamento",
+    "site": "Sito",
+    "row_count": "Numero di file",
+    "row_length_m": "Lunghezza della fila",
+    "row_spacing_m": "Distanza tra le file",
+    "in_row_spacing_m": "Distanza sulla fila",
+    "planned_harvest_start_date": "Inizio della raccolta",
+    "notes": "Note"
   },
   "dateFormatPlaceholder": "GG.MM.AAAA",
   "disabledReasons": {

@@ -1,0 +1,25 @@
+id = "2471-planting-plan-save-reasons"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Lehnt die Anbauplanung eine Änderung ab, nennt sie jetzt den Grund statt einer allgemeinen Fehlermeldung."
+
+[text.en]
+summary = "When planting planning rejects a change, it now names the reason instead of a generic error."
+
+[text.fr]
+summary = "Quand la planification des cultures refuse une modification, elle en indique la raison au lieu d’une erreur générale."
+
+[text.es]
+summary = "Cuando la planificación de cultivos rechaza un cambio, ahora indica el motivo en lugar de un error genérico."
+
+[text.it]
+summary = "Quando la pianificazione colturale rifiuta una modifica, ora ne indica il motivo invece di un errore generico."
+
+[text.pt]
+summary = "Quando o planeamento de culturas recusa uma alteração, indica agora o motivo em vez de um erro genérico."
+
+[text.nl]
+summary = "Als de teeltplanning een wijziging weigert, noemt die nu de reden in plaats van een algemene foutmelding."

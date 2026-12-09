@@ -92,6 +92,14 @@ Errors use JSON in one of these shapes:
   DRF 3.18's `LIST_SERIALIZER_ERRORS_AS_DICT=False` compatibility setting
   preserves this format; plan a client contract migration before DRF 3.20
   removes it.
+
+  Planting-plan writes (create, update, partial update) add two keys next to
+  the field messages: `"code": "validation_error"` and `field_errors`, the
+  same tree with each message as its stable code and parameters, e.g.
+  `{"planting_date": ["The planting date must fall within the season (2026-03-01 – 2026-10-31)."], "code": "validation_error", "field_errors": {"planting_date": [{"code": "planting_date_outside_season", "start": "2026-03-01", "end": "2026-10-31"}]}}`.
+  Number limits carry `limit` (`{"code": "min_value", "limit": 1}`). A message
+  without a stable code stays its text in `field_errors`. The web app
+  localizes from these codes (`farm/common/validation_codes.py`, #2471).
 - **Authentication, permission and not-found errors** use
   `{"detail": "…"}`. A `404` is also returned for objects in other projects,
   so their existence is not revealed.

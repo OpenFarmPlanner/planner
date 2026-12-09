@@ -95,7 +95,16 @@
     "alreadyAllocated": "Bezet",
     "requestedArea": "Gevraagd",
     "availableArea": "Beschikbare resterende oppervlakte",
-    "noAvailableArea": "Voor dit bed is in de gekozen periode geen vrije oppervlakte meer beschikbaar."
+    "noAvailableArea": "Voor dit bed is in de gekozen periode geen vrije oppervlakte meer beschikbaar.",
+    "perennialPlantingDateRequired": "Een meerjarig gewas heeft een plantdatum nodig.",
+    "clearingDateRequired": "Een meerjarig gewas heeft een einddatum teelt nodig.",
+    "clearingDateOutOfRange": "Voer een eerdere einddatum teelt in.",
+    "productiveLifespanMissing": "Voer eerst de productieve levensduur van dit meerjarige gewas in.",
+    "harvestNeedsCropAndPlanting": "Kies eerst een gewas en een plantdatum.",
+    "perennialHarvestSeasonal": "Oogstdata van meerjarige gewassen worden per seizoen vastgelegd.",
+    "activeSeasonRequired": "Maak eerst een seizoen aan.",
+    "rowsNeedRowCount": "Voer het aantal rijen in om rijen te plannen.",
+    "rowsNotForIndividualPlants": "Losse planten worden één voor één geteld; rijen gelden alleen voor oppervlakteplannen."
   },
   "confirmDelete": "Wil je deze teelt echt verwijderen?",
   "addButton": "Teelt toevoegen",

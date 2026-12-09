@@ -12,6 +12,7 @@ from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
+from rest_framework.fields import get_error_detail
 
 from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
 from crops.models import CropSpecies
@@ -19,6 +20,7 @@ from farm.common.serializer_fields import (
     AuditUserSerializer,
     _resolve_active_project_from_serializer,
 )
+from farm.common.validation_codes import coded
 from farm.models import (
     Bed,
     Crop,
@@ -110,6 +112,8 @@ from farm.services.site_suitability import check_site_suitability
 from farm.services.timing_window_check import TimingWindowChecker
 
 ROW_DETAIL_FIELDS = ('row_length_m', 'row_spacing_m', 'in_row_spacing_m')
+PROJECT_MISMATCH = 'project_mismatch'
+PLANTING_DATE_OUTSIDE_SEASON = 'planting_date_outside_season'
 ROWS_NEED_A_ROW_COUNT = 'Enter the number of rows to plan explicit rows.'
 ROWS_NOT_FOR_INDIVIDUAL_PLANTS = (
     'Individual plants are counted exactly; rows apply to an area plan.'
@@ -1038,7 +1042,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         generated = (layout or {}).get('kind') == LAYOUT_ROWS
         if current('row_count') is None and not generated:
             detail = {
-                name: [ROWS_NEED_A_ROW_COUNT]
+                name: [coded(ROWS_NEED_A_ROW_COUNT, 'rows_need_row_count')]
                 for name in ROW_DETAIL_FIELDS if attrs.get(name) is not None
             }
             if detail:
@@ -1051,7 +1055,11 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             or current('parcel') is not None or current('site') is not None
         )
         if individual:
-            raise serializers.ValidationError({'row_count': [ROWS_NOT_FOR_INDIVIDUAL_PLANTS]})
+            raise serializers.ValidationError({
+                'row_count': [
+                    coded(ROWS_NOT_FOR_INDIVIDUAL_PLANTS, 'rows_not_for_individual_plants'),
+                ],
+            })
 
     def _apply_layout(self, attrs: dict[str, Any]) -> None:
         """Validate a crop layout and derive its footprint area and generated rows (#1582)."""
@@ -1269,7 +1277,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             planted = self._recorded_field_start(attrs, crop)
         if planted is None:
             raise serializers.ValidationError({
-                'planting_date': 'A perennial planting requires a planting date.',
+                'planting_date': coded(
+                    'A perennial planting requires a planting date.',
+                    'perennial_planting_date_required',
+                ),
             })
         clearing = attrs.get('clearing_date', previous)
         if previous is None:
@@ -1278,11 +1289,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             )
         elif clearing is None:
             raise serializers.ValidationError({
-                'clearing_date': 'A perennial planting requires a crop removal date.',
+                'clearing_date': coded(
+                    'A perennial planting requires a crop removal date.', 'clearing_date_required',
+                ),
             })
         if clearing < planted:
             raise serializers.ValidationError({
-                'clearing_date': 'Crop removal cannot be before planting.',
+                'clearing_date': coded(
+                    'Crop removal cannot be before planting.', 'clearing_before_planting',
+                ),
             })
         attrs['clearing_date'] = clearing
 
@@ -1294,13 +1309,19 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             crop, 'standing_time_years',
         ):
             raise serializers.ValidationError({
-                'crop': 'Set a productive lifespan on this perennial crop first.',
+                'crop': coded(
+                    'Set a productive lifespan on this perennial crop first.',
+                    'productive_lifespan_missing',
+                ),
             })
         draft = PlantingPlan(crop=crop, planting_date=planted)
         clearing = requested or draft.suggested_clearing_date()
         if clearing is None:
             raise serializers.ValidationError({
-                'clearing_date': 'Enter a crop removal date within the supported range.',
+                'clearing_date': coded(
+                    'Enter a crop removal date within the supported range.',
+                    'clearing_date_out_of_range',
+                ),
             })
         return clearing
 
@@ -1338,12 +1359,16 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 setattr(proposed, field, attrs[field])
         if proposed.crop is None or proposed.planting_date is None:
             raise serializers.ValidationError(
-                {'planned_harvest_start_date': 'A crop and planting date are required.'},
+                {'planned_harvest_start_date': coded(
+                    'A crop and planting date are required.', 'harvest_needs_crop_and_planting',
+                )},
             )
         if resolve_crop_field(proposed.crop, 'life_cycle') == 'perennial':
             if requested:
                 raise serializers.ValidationError(
-                    {'planned_harvest_start_date': 'Use seasonal dates for perennial harvests.'},
+                    {'planned_harvest_start_date': coded(
+                        'Use seasonal dates for perennial harvests.', 'perennial_harvest_seasonal',
+                    )},
                 )
             return
         self._refresh_layout_harvest_dates(current, proposed, {})
@@ -1447,7 +1472,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if self._resolve_target_season(attrs) is not None:
             return
         raise serializers.ValidationError({
-            'season': 'An active season is required before creating planting plans.',
+            'season': coded(
+                'An active season is required before creating planting plans.',
+                'active_season_required',
+            ),
         })
 
     def _validate_planting_date_within_season(self, attrs) -> None:
@@ -1462,12 +1490,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return
         if season.start_date <= planting_date <= season.end_date:
             return
-        period = (
-            f"{season.start_date.strftime('%d.%m.%Y')} – "
-            f"{season.end_date.strftime('%d.%m.%Y')}"
-        )
+        start, end = season.start_date.isoformat(), season.end_date.isoformat()
+        self.error_params = {PLANTING_DATE_OUTSIDE_SEASON: {'start': start, 'end': end}}
         raise serializers.ValidationError({
-            'planting_date': f'Pflanztermin muss innerhalb der Saison liegen ({period}).',
+            'planting_date': coded(
+                f'The planting date must fall within the season ({start} – {end}).',
+                PLANTING_DATE_OUTSIDE_SEASON,
+            ),
         })
 
     def _validate_recorded_start_season(self, attrs) -> None:
@@ -1528,7 +1557,10 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if not index.available(kind, value.pk, day):
             field = {'bed': 'bed', 'field': 'parcel', 'location': 'site'}[kind]
             raise serializers.ValidationError({
-                field: 'This growing area is not available on the planting date.',
+                field: coded(
+                    'This growing area is not available on the planting date.',
+                    'growing_area_unavailable',
+                ),
             })
 
     def _validate_minimal_identity(self, attrs):
@@ -1539,8 +1571,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         bed = attrs['bed'] if 'bed' in attrs else (self.instance.bed if self.instance else None)
         if crop is None and bed is None:
             raise serializers.ValidationError({
-                'crop': 'Either crop or bed must be set.',
-                'bed': 'Either crop or bed must be set.',
+                name: coded('Either crop or bed must be set.', 'crop_or_bed_required')
+                for name in ('crop', 'bed')
             })
 
     def _validate_project_scope(self, attrs):
@@ -1551,15 +1583,21 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         parcel = attrs.get('parcel') or (self.instance.parcel if self.instance else None)
         season = attrs.get('season') or (self.instance.season if self.instance else None)
         if project is not None and crop is not None and crop.project_id != project.id:
-            raise serializers.ValidationError({'crop': 'Crop does not belong to the active project.'})
+            raise serializers.ValidationError({
+                'crop': coded('Crop does not belong to the active project.', PROJECT_MISMATCH),
+            })
         if project is not None and bed is not None and bed.project_id != project.id:
-            raise serializers.ValidationError({'bed': 'Bed does not belong to the active project.'})
+            raise serializers.ValidationError({
+                'bed': coded('Bed does not belong to the active project.', PROJECT_MISMATCH),
+            })
         if project is not None and parcel is not None and parcel.project_id != project.id:
             raise serializers.ValidationError({
-                'parcel': 'Parcel does not belong to the active project.',
+                'parcel': coded('Parcel does not belong to the active project.', PROJECT_MISMATCH),
             })
         if project is not None and season is not None and season.project_id != project.id:
-            raise serializers.ValidationError({'season': 'Season does not belong to the active project.'})
+            raise serializers.ValidationError({
+                'season': coded('Season does not belong to the active project.', PROJECT_MISMATCH),
+            })
 
     def _apply_area_input_conversion(self, attrs):
         """Convert the M2/PLANTS area input into area_usage_sqm on attrs."""
@@ -1575,16 +1613,17 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         # Value must be positive
         if area_input_value <= 0:
             raise serializers.ValidationError({
-                'area_input_value': 'Area input value must be greater than 0.'
+                'area_input_value': coded(
+                    'Area input value must be greater than 0.', 'area_input_positive',
+                ),
             })
 
         # Unit is required when value is provided
         if not area_input_unit:
             raise serializers.ValidationError({
-                'area_input_unit': (
-                    'Area input unit is required when '
-                    'area_input_value is provided.'
-                )
+                'area_input_unit': coded(
+                    'Area input unit is required when area_input_value is provided.', 'required',
+                ),
             })
 
         # Get crop (could be from attrs for create, or from instance for update)
@@ -1612,17 +1651,21 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         # Validate crop is present
         if not crop:
             raise serializers.ValidationError({
-                'area_input_unit': 'Crop must be selected to input area as plant count.'
+                'area_input_unit': coded(
+                    'Crop must be selected to input area as plant count.',
+                    'area_input_crop_required',
+                ),
             })
 
         # Validate crop has valid spacing
         plants_per_m2 = resolve_plants_per_m2(crop)
         if plants_per_m2 is None or plants_per_m2 <= 0:
             raise serializers.ValidationError({
-                'area_input_unit': (
+                'area_input_unit': coded(
                     'Crop spacing data is missing or invalid. '
-                    'Cannot calculate area from plant count.'
-                )
+                    'Cannot calculate area from plant count.',
+                    'area_input_spacing_missing',
+                ),
             })
 
         # Calculate area in m²: plants / (plants_per_m2)
@@ -1648,7 +1691,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         try:
             instance.clean()
         except ValidationError as e:
-            raise serializers.ValidationError(e.message_dict) from e
+            raise serializers.ValidationError(get_error_detail(e)) from e
 
 
 class IndividualPlantHierarchySerializer(PlantingPlanSerializer):

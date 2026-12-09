@@ -9,6 +9,8 @@ import {
 } from '../api/errors';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
 import i18n, { loadLanguages } from '../i18n/config';
+import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 
 const fallbackMessage = 'Ein Fehler ist aufgetreten';
 
@@ -413,6 +415,58 @@ describe('extractApiErrorMessage', () => {
     expect(extractApiErrorMessage(nested, t, fallbackMessage)).toBe(genericMessage);
     expect(JSON.parse(String(send.mock.calls[1][1]?.body))).toMatchObject({ category: 'unknown_field', field: 'unknown' });
     expect(JSON.stringify(send.mock.calls)).not.toContain('private');
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes the reasons a planting-plan save is rejected in %s', async (language) => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, 'plantingPlans');
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const rejected = (field: string, entry: Record<string, unknown>) => createAxiosError(400, {
+        [field]: ['English text for API clients.'], code: 'validation_error', field_errors: { [field]: [entry] },
+      });
+      const locale = resolveLocaleFromLanguage(language);
+      const fields: Record<string, string>[] = [];
+      const onFields = (messages: Record<string, string>) => { fields.push(messages); };
+      const cases: [Record<string, unknown>, string, string][] = [
+        [{ code: 'planting_date_outside_season', start: '2025-09-01', end: '2026-08-31' }, 'planting_date',
+          t('validation.plantingDateOutsideSeason', {
+            start: formatSeasonDate('2025-09-01', locale), end: formatSeasonDate('2026-08-31', locale),
+          })],
+        [{ code: 'productive_lifespan_missing' }, 'crop',
+          `${t('columns.crop')}: ${t('validation.productiveLifespanMissing')}`],
+        [{ code: 'clearing_before_planting' }, 'clearing_date',
+          `${t('common:errorFieldLabels.clearing_date')}: ${t('perennial.invalidDate')}`],
+        [{ code: 'does_not_exist' }, 'crop', `${t('columns.crop')}: ${t('common:validation.relatedMissing')}`],
+        [{ code: 'does_not_exist' }, 'bed', `${t('columns.bed')}: ${t('common:validation.relatedMissing')}`],
+        [{ code: 'project_mismatch' }, 'season',
+          `${t('common:errorFieldLabels.season')}: ${t('common:validation.notInProject')}`],
+        [{ code: 'min_value', limit: 1 }, 'row_count',
+          `${t('common:errorFieldLabels.row_count')}: ${t('common:validation.minValue', { limit: 1 })}`],
+      ];
+      for (const [entry, field, expected] of cases) {
+        expect(expected).not.toMatch(/validation\.|perennial\.|errorFieldLabels|\{\{/);
+        expect(extractApiErrorMessage(rejected(field, entry), t, fallbackMessage, 'grid_save', onFields)).toBe(expected);
+        expect(fields.at(-1)).toEqual({ [field]: expected.split(': ').at(-1) });
+      }
+      expect(send).not.toHaveBeenCalled();
+      const unknown = rejected('notes', { code: 'not_yet_known' });
+      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'grid_save')).toBe(t('common:errors.generic'));
+      expect(send).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('keeps uncoded planting-plan prose on the generic message with one incident', async () => {
+    await loadLanguages(['en']);
+    const t = i18n.getFixedT('en', 'plantingPlans');
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const error = createAxiosError(400, {
+      planting_date: ['A brand-new rule.'], code: 'validation_error',
+      field_errors: { planting_date: ['A brand-new rule.'] },
+    });
+    expect(extractApiErrorMessage(error, t, fallbackMessage, 'plan_save')).toBe(t('common:errors.generic'));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({ category: 'unknown_message', operation: 'plan_save' });
   });
 
   it('reports a missing active-language translation and unknown code even in English', async () => {
