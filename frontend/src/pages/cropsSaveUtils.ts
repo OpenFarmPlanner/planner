@@ -166,6 +166,10 @@ export function buildCropSavePayload(crop: Crop): CropSavePayload {
     // value could reintroduce a cleared selection or copy it to a new variety.
     supplier: undefined,
     selected_seed_demand_supplier: undefined,
+    // Read-only response values: offers are written as supplier_data_input
+    // and the image through image_file_id, so the payload never echoes them (#2377).
+    supplier_data: undefined,
+    image_file: undefined,
   };
 
   delete (payload as unknown as Record<string, unknown>).distance_within_row_m;

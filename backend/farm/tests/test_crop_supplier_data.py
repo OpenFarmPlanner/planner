@@ -1,9 +1,16 @@
+import pytest
 from django.contrib.auth import get_user_model
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
-from farm.models import Crop, CropSupplierData, Project, ProjectMembership, Supplier
-
+from farm.models import (
+    Crop,
+    CropSupplierData,
+    Project,
+    ProjectApiToken,
+    ProjectMembership,
+    Supplier,
+)
 
 User = get_user_model()
 
@@ -224,3 +231,157 @@ class CropSupplierDataApiTest(APITestCase):
         offer.refresh_from_db()
         self.assertEqual(offer.seed_status, 'conventional')
         self.assertEqual(offer.seed_exemption_status, 'approved')
+
+
+class CropSupplierDataReadNameWriteTest(APITestCase):
+    """Writes that copy the read shape never drop supplier offers silently (#2377)."""
+
+    PACKAGES = [{'size_value': 100, 'size_unit': 'seeds', 'price': '3.20'}]
+
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(
+            username='readname', email='readname@example.com', password='pw', is_active=True,
+        )
+        self.project = Project.objects.create(name='Read Name Project', slug='read-name-project')
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        self.supplier = Supplier.objects.create(name='Example Seeds', project=self.project)
+        self.offer = {
+            'supplier_id': self.supplier.id,
+            'packaging_sizes': self.PACKAGES,
+            'package_currency': 'EUR',
+        }
+
+    def _session_client(self) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user=self.user)
+        client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        return client
+
+    def _token_client(self) -> APIClient:
+        _token, raw_token = ProjectApiToken.create_token(
+            user=self.user, project=self.project, name='Import agent',
+            scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw_token}')
+        return client
+
+    def _clients(self) -> list[tuple[str, APIClient]]:
+        return [('session', self._session_client()), ('token', self._token_client())]
+
+    def _offer_names(self, crop_id: int) -> list[str]:
+        return list(
+            CropSupplierData.objects.filter(crop_id=crop_id)
+            .values_list('supplier__name', flat=True),
+        )
+
+    def test_create_stores_offers_sent_as_supplier_data(self) -> None:
+        for label, client in self._clients():
+            with self.subTest(client=label):
+                response = client.post('/api/crops/', {
+                    'name': 'Tomato', 'variety': f'Test {label}', 'supplier_data': [self.offer],
+                }, format='json')
+                self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+                self.assertEqual(len(response.data['supplier_data']), 1)
+                offer = response.data['supplier_data'][0]
+                self.assertEqual(offer['packaging_sizes'][0]['price'], '3.2000')
+                self.assertEqual(self._offer_names(response.data['id']), ['Example Seeds'])
+
+    @pytest.mark.history_gap(
+        issue=2469, reason='offer-level supplier_name_input creates an unrecorded supplier',
+    )
+    def test_issue_reproduction_with_a_new_supplier_name(self) -> None:
+        offer = {
+            'supplier_name_input': 'New Seeds',
+            'packaging_sizes': self.PACKAGES,
+            'package_currency': 'EUR',
+        }
+        response = self._session_client().post('/api/crops/', {
+            'name': 'Tomato', 'variety': 'Test', 'supplier_data': [offer],
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(self._offer_names(response.data['id']), ['New Seeds'])
+
+    def test_put_and_patch_store_offers_sent_as_supplier_data(self) -> None:
+        for label, client in self._clients():
+            for method in ('put', 'patch'):
+                with self.subTest(client=label, method=method):
+                    crop = Crop.objects.create(
+                        name='Tomato', variety=f'{label} {method}', project=self.project,
+                    )
+                    payload = {'supplier_data': [self.offer]}
+                    if method == 'put':
+                        payload.update({'name': crop.name, 'variety': crop.variety})
+                    url = f'/api/crops/{crop.id}/'
+                    response = getattr(client, method)(url, payload, format='json')
+                    self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+                    self.assertEqual(self._offer_names(crop.id), ['Example Seeds'])
+
+    def test_round_trip_of_the_read_shape_keeps_the_offers(self) -> None:
+        client = self._token_client()
+        created = client.post(
+            '/api/crops/', {'name': 'Tomato', 'supplier_data_input': [self.offer]}, format='json',
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        read = client.get(f"/api/crops/{created.data['id']}/").data
+        read['supplier_data'][0]['notes'] = 'Sow early'
+
+        response = client.put(f"/api/crops/{read['id']}/", read, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        rows = CropSupplierData.objects.filter(crop_id=read['id'])
+        self.assertEqual(
+            [(row.id, row.notes) for row in rows], [(read['supplier_data'][0]['id'], 'Sow early')],
+        )
+
+    def test_supplier_data_input_wins_when_both_names_are_sent(self) -> None:
+        crop = Crop.objects.create(name='Tomato', project=self.project)
+        ignored = Supplier.objects.create(name='Ignored', project=self.project)
+        other = {**self.offer, 'supplier_id': ignored.id}
+
+        response = self._session_client().patch(f'/api/crops/{crop.id}/', {
+            'supplier_data_input': [self.offer], 'supplier_data': [other],
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._offer_names(crop.id), ['Example Seeds'])
+
+    def test_supplier_data_input_keeps_working(self) -> None:
+        response = self._token_client().post('/api/crops/', {
+            'name': 'Tomato', 'supplier_data_input': [self.offer],
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(self._offer_names(response.data['id']), ['Example Seeds'])
+
+    def test_invalid_offer_sent_as_supplier_data_is_reported_under_that_name(self) -> None:
+        response = self._token_client().post('/api/crops/', {
+            'name': 'Tomato', 'supplier_data': [{'supplier_product_name': 'No supplier'}],
+        }, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('supplier_data', response.data)
+        self.assertNotIn('supplier_data_input', response.data)
+        self.assertFalse(Crop.objects.filter(project=self.project, name='Tomato').exists())
+
+    def test_read_only_references_reject_a_change_and_ignore_an_echo(self) -> None:
+        supplier = Supplier.objects.create(name='Legacy', project=self.project)
+        crop = Crop.objects.create(name='Tomato', project=self.project, supplier=supplier)
+        client = self._token_client()
+
+        echo = client.patch(f'/api/crops/{crop.id}/', {
+            'supplier': {'id': supplier.id, 'name': 'Legacy'},
+            'image_file': None,
+            'notes': 'Echoed',
+        }, format='json')
+        self.assertEqual(echo.status_code, status.HTTP_200_OK, echo.data)
+
+        for field, value, write_name in (
+            ('image_file', {'id': 999, 'storage_path': 'x.png'}, 'image_file_id'),
+            ('supplier', None, 'supplier_id'),
+        ):
+            with self.subTest(field=field):
+                response = client.patch(f'/api/crops/{crop.id}/', {field: value}, format='json')
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn(write_name, str(response.data[field]))
+        crop.refresh_from_db()
+        self.assertEqual(crop.supplier_id, supplier.id)
+        self.assertIsNone(crop.image_file_id)

@@ -37,7 +37,8 @@ The additive schema migration populates existing rows with `unknown` without
 changing their product, price, packaging or other seed metadata. It is reversible;
 rolling it back drops the two new columns and loses their values.
 
-The nested crop API (`supplier_data` on reads, `supplier_data_input` on writes)
+The nested crop API (`supplier_data` on reads, `supplier_data_input` or its alias
+`supplier_data` on writes, see [API](api.md#read-and-write-names-on-crops))
 and `/crop-supplier-data/` expose both values. API clients exporting supplier
 rows must retain them per row and use the existing write contract to restore
 them in the intended project. Recheck exemption applicability after transfer.

@@ -1,0 +1,24 @@
+id = "2377-api-supplier-offers"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Lieferantendaten einer Kultur, die per API-Token in der Form gesendet werden, in der die API sie liefert, werden jetzt gespeichert statt verworfen."
+
+[text.en]
+summary = "Supplier data of a crop sent with an API token in the shape the API returns it is now saved instead of being silently dropped."
+
+[text.fr]
+summary = "Les données fournisseurs d'une culture envoyées par jeton d'API sous la forme renvoyée par l'API sont désormais enregistrées."
+
+[text.es]
+summary = "Los datos de proveedores de un cultivo enviados con un token de API en la forma en que la API los devuelve ya se guardan."
+
+[text.it]
+summary = "I dati del fornitore di una coltura inviati con un token API nella forma restituita dall'API ora vengono salvati."
+
+[text.pt]
+summary = "Os dados do fornecedor de uma cultura enviados com um token de API na forma devolvida pela API passam a ser guardados."
+
+[text.nl]
+summary = "Leveranciersgegevens van een gewas die met een API-token worden verstuurd in de vorm die de API teruggeeft, worden nu opgeslagen."

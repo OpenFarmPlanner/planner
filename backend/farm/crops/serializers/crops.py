@@ -1,7 +1,7 @@
 """Serializer for crops (unit conversion, seed rates, supplier rows)."""
 
 import copy
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
@@ -11,6 +11,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.exceptions import APIException
+from rest_framework.fields import empty
 
 from config.languages import DEFAULT_LANGUAGE_CODE, resolve_request_language
 from crops.models import CropSpecies
@@ -117,6 +118,7 @@ from farm.services.timing_windows import (
 )
 from farm.sowing_depth import complete_single_depth_write
 
+from .crop_read_names import apply_crop_read_names, rename_supplier_data_errors
 from .seed_packages import SeedPackageSerializer
 from .seed_rates import (
     EMPTY_SEED_RATE_UNIT_VALUES,
@@ -1354,6 +1356,18 @@ class CropSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Safety margin must be between 0 and 100.')
         return value
     
+    def run_validation(self, data: Any = empty) -> Any:
+        """Accept the read names a client copied from a crop response (#2377)."""
+        if not isinstance(data, Mapping):
+            return super().run_validation(data)
+        payload, supplier_data_aliased = apply_crop_read_names(data, self.instance)
+        try:
+            return super().run_validation(payload)
+        except serializers.ValidationError as exc:
+            if not supplier_data_aliased:
+                raise
+            raise rename_supplier_data_errors(exc) from exc
+
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         """Validate cross-field rules and resolve the supplier candidate.
 

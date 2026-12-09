@@ -303,6 +303,19 @@ describe('Crops save payload', () => {
     expect(payload.supplier_data_input?.[0]?.id).toBe(77);
   });
 
+  it('never echoes the read-only offers and image of the loaded crop (#2377)', () => {
+    const payload = buildCropSavePayload({
+      id: 1,
+      name: 'Karotte',
+      supplier_data: [{ id: 77, supplier_id: 10, packaging_sizes: [] }],
+      image_file: { id: 5, storage_path: 'crops/karotte.png' },
+    } as unknown as Crop);
+    const sent = JSON.parse(JSON.stringify(payload)) as Record<string, unknown>;
+    expect(sent).not.toHaveProperty('supplier_data');
+    expect(sent).not.toHaveProperty('image_file');
+    expect(payload.supplier_data_input?.[0]?.id).toBe(77);
+  });
+
   it('prefers edited supplier_id over stale nested supplier data in supplier rows', () => {
     const payload = buildCropSavePayload({
       id: 1,
