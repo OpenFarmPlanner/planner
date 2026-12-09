@@ -269,8 +269,9 @@ test('guides an empty location to a parcel draft in Edit areas and to its row in
   await page.setViewportSize({ width: 1440, height: 900 });
 
   await growingAreas.click();
-  await expect(page).toHaveURL(new RegExp(`/app/fields-beds\\?highlight=location:${location.id}$`));
-  await expect(page.locator(`[role="row"][data-id="location-${location.id}"]`)).toBeVisible();
+  // The list focuses the location's row, then drops the one-off highlight request from the URL.
+  await expect(page.locator(`[role="row"][data-id="location-${location.id}"] [data-field="name"]`)).toBeFocused();
+  await expect(page).toHaveURL(url => url.pathname === '/app/fields-beds' && !url.searchParams.has('highlight'));
   await page.goBack();
   await expect(card).toBeVisible();
 
