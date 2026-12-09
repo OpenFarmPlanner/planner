@@ -244,8 +244,9 @@ def prepare() -> None:
     title = f'chore(release): v{printed}'
     body = (f'Prepare **v{printed}** from main `{source}`.\n\n'
             'This PR changes release metadata only. All required CI and review gates apply. '
-            'After squash merge, the release workflow tags this exact merge commit and publishes '
-            'the release notes. No deployment is performed.\n\n'
+            'It follows main and stays open until a Release run with merge=true enables checked '
+            'auto-merge. After squash merge, the release workflow tags this exact merge commit and '
+            'publishes the release notes. No deployment is performed.\n\n'
             f'<!-- ofp-release-plan:v1 {json.dumps(plan, sort_keys=True)} -->\n')
     if old_plan == plan:
         head = existing['head']['sha']
@@ -270,6 +271,10 @@ def prepare() -> None:
     else:
         run('gh', 'api', '--method', 'PATCH', f'repos/{REPO}/pulls/{existing["number"]}',
             '--input', '-', input_text=json.dumps({'title': title, 'body': body}))
+    if os.environ.get('OFP_RELEASE_MERGE') != 'true':
+        print(f'Release PR #{existing["number"]} is current and stays open until a Release run '
+              'with merge=true; no main push or tag was made.')
+        return
     run('gh', 'pr', 'merge', str(existing['number']), '--repo', REPO, '--auto', '--squash',
         '--match-head-commit', head)
     print(f'Release PR #{existing["number"]} awaits required checks; no main push or tag was made.')

@@ -204,6 +204,25 @@ match = "^main$"
         self.assertEqual(release.git('tag'), 'v1.0.0')
         self.assertEqual(release.git('rev-parse', 'main'), self.source)
 
+    def merge_requests(self):
+        return [call[1] for call in self.calls if call[0] == 'run' and call[1][1:3] == ('pr', 'merge')]
+
+    def test_pushes_keep_the_version_pr_open_until_a_release_is_requested(self):
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'false'}):
+            release.prepare()
+        self.assertEqual(self.pr['state'], 'open')
+        self.assertIn('merge=true', self.pr['body'])
+        self.assertEqual(self.merge_requests(), [])
+        release.git('switch', 'main')
+        with patch.dict(os.environ, {'OFP_RELEASE_MERGE': 'true'}):
+            release.prepare()
+        pushes = [call[1] for call in self.calls if call[0] == 'run' and 'push' in call[1]]
+        self.assertEqual(len(pushes), 1)
+        self.assertEqual(self.merge_requests(), [(
+            'gh', 'pr', 'merge', '17', '--repo', release.REPO, '--auto', '--squash',
+            '--match-head-commit', self.pr['head']['sha'],
+        )])
+
     def test_advanced_main_regenerates_the_release_branch_and_invalidates_old_head(self):
         release.prepare()
         old_head = self.pr['head']['sha']

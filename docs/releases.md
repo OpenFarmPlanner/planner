@@ -69,8 +69,9 @@ not persist checkout credentials.
    --skip-build`. Only the backend version declarations and, if generated,
    `CHANGELOG.md` are allowed to change. Commit to `automation/release`, push
    that reserved branch with an explicit lease, open/update one
-   `chore(release): vX.Y.Z` PR and enable squash auto-merge with the expected
-   head. This step uses the owner's `RELEASE_PAT` so the PR starts normal CI
+   `chore(release): vX.Y.Z` PR. Only a manual run with `merge=true` also
+   enables squash auto-merge with the expected head (see "Releasing on
+   demand"). This step uses the owner's `RELEASE_PAT` so the PR starts normal CI
    without a manual workflow-approval prompt. It never uses `--admin`.
 
 The version PR goes through the existing required CI and review policy. A
@@ -85,12 +86,35 @@ its previous head/checks rather than releasing stale metadata. A closed,
 unmerged version PR stops new preparation until deliberately reopened. Keep
 the reserved branch and generated plan under workflow ownership.
 
+## Releasing on demand
+
+Pushes to main keep the one version PR current but leave it open, so several
+application merges share one version PR. A version merge moves main like any
+other merge: with strict up-to-date checks every open application PR then needs
+an update and a new full release E2E, so merging it after each application PR
+doubled that cost (owner decision, 2026-12-09).
+
+To release the batch, for example before a staging deploy, start **Release**
+on main with `merge=true`:
+
+```bash
+gh workflow run release.yml --repo OpenFarmPlanner/planner --ref main -f merge=true
+```
+
+It prepares the version PR from the latest main and enables checked squash
+auto-merge for that exact head; after the merge, the push run tags and
+publishes as before. If main advances before the version PR merges, the push
+run regenerates the PR from the new main. Check that auto-merge is still
+enabled on the new head; if it is not, run the dispatch again. An application
+merge stays untagged until its batch is released.
+
 ## Repository protection and rollout
 
 Main requires a PR, strict up-to-date checks and the existing app-bound check
 contexts. Enable **Do not allow bypassing the above settings** / classic
 `enforce_admins` after the new workflow is installed and has prepared its first
-version PR. Keep auto-merge enabled and the required contexts unchanged. Check
+version PR. Keep repository auto-merge enabled (the on-demand release uses it)
+and the required contexts unchanged. Check
 that no old direct-push release run is still running during the cutover.
 
 The existing PAT can remain the PR-creation credential: enforcing main rules
@@ -109,8 +133,9 @@ protection, forcing tags or manually stamping main.
 Watch the **Release** run, its version PR and the published tag/release. After
 the version PR merges, fetch main and tags. `git describe --tags --exact-match
 HEAD` should identify the version commit when main has not advanced further;
-otherwise check the release PR's exact merge SHA. An application PR merge can
-remain untagged while its version PR is still passing CI; this is expected.
+otherwise check the release PR's exact merge SHA. An application PR merge
+remains untagged until its batch is released with `merge=true` (see
+"Releasing on demand"); this is expected.
 
 Rerun the Release workflow on main after an API outage or interrupted run.
 Tag creation followed by failed notes publication is recoverable: a matching
