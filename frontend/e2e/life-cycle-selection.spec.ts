@@ -76,7 +76,7 @@ for (const language of [
 
 test('public library edits preserve a legacy life cycle', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await loginWithDeterministicProject(page, request, 'life-cycle-library', { loginAsAdmin: true });
+  await loginWithDeterministicProject(page, request, 'life-cycle-library', { loginAsAdmin: true, libraryModerator: true });
   const available = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/crop-species/?page_size=1000');
   const library = await apiRequest<{ results: { crop_species: number; variety: string }[] }>(page, 'GET', '/public-crops/?page_size=1000');
   const publishedSpecies = new Set(library.results.filter(entry => !entry.variety).map(entry => entry.crop_species));
@@ -96,7 +96,7 @@ test('public library edits preserve a legacy life cycle', async ({ page, request
   await lifeCycle.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('library-legacy-life-cycle.png'), animations: 'disabled' });
   await dialog.getByRole('textbox', { name: de.plantHealth.notes, exact: true }).fill('Updated library health notes');
-  await dialog.getByRole('button', { name: /Speichern/ }).click();
+  await dialog.getByRole('button', { name: 'Bibliothek aktualisieren', exact: true }).click();
   await expect(dialog).toBeHidden();
   const saved = await apiRequest<{ life_cycle: string; pests_diseases: string }>(page, 'GET', `/public-crops/${published.public_crop.id}/`);
   expect(saved.life_cycle).toBe('biennial');

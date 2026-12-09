@@ -86,9 +86,9 @@ describe('CropDetail library badge row', () => {
     expect(button).toHaveAttribute('data-action-kind', 'publish');
   });
 
-  it('shows a blue "Kultur aktualisieren" button when the library is ahead', () => {
+  it('shows a blue "Aus Bibliothek übernehmen" button when the library is ahead', () => {
     renderDetail(importedDiverged);
-    const button = screen.getByRole('button', { name: 'Kultur aktualisieren' });
+    const button = screen.getByRole('button', { name: 'Aus Bibliothek übernehmen' });
     expect(button).toBeEnabled();
     expect(button).toHaveAttribute('data-action-kind', 'pullUpdate');
     expect(button.className).toMatch(/MuiButton-(outlined)?[Cc]olorInfo/);

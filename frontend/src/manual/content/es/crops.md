@@ -1,4 +1,4 @@
-En **Cultivos** mantienes los cultivos que produces con sus propiedades principales: distancias, duraciones de cultivo, semillero, dosis de siembra y rendimientos. El plan de cultivos, el calendario de cultivos y las necesidades de semillas y de plantel calculan con estos datos.
+En **Mis cultivos** mantienes los cultivos que produces con sus propiedades principales: distancias, duraciones de cultivo, semillero, dosis de siembra y rendimientos. El plan de cultivos, el calendario de cultivos y las necesidades de semillas y de plantel calculan con estos datos.
 
 ## Cultivos y variedades
 
@@ -32,9 +32,12 @@ La planificación usa los buenos y malos vecinos de un cultivo para comprobar la
 La biblioteca de cultivos contiene cultivos mantenidos por la comunidad que cualquier proyecto puede usar.
 
 - **Importar**: llevar un cultivo a tu proyecto como copia propia.
-- **Actualizar**: cuando un cultivo importado cambia en la biblioteca, lo ves en tu cultivo y decides qué valores adoptas.
+- **Tomar de la biblioteca**: cuando un cultivo importado cambia en la biblioteca, lo ves en tu cultivo y decides qué valores adoptas.
 - **Fijar**: puedes fijar localmente tus propios valores. Las actualizaciones no los sobrescriben.
 - **Compartir**: **Compartir en la biblioteca** publica tu propio cultivo o tus mejoras. Lo que compartes aparece en la biblioteca en cuanto un moderador lo aprueba. Recibes la decisión como notificación, con los comentarios de la moderación si los hay. La moderación también puede aplicar solo una parte de tus valores; la notificación indica entonces qué se aplicó y qué no.
+- **Contribuir**: cuando un cultivo vinculado difiere de su ficha, **Contribuir a la biblioteca** te permite elegir los valores que quieres compartir. Todos los demás valores se quedan solo en tu proyecto.
+
+Solo los moderadores pueden editar directamente las fichas de la biblioteca. Los demás contribuyen desde sus propios cultivos; el botón **Editar** queda desactivado para ellos.
 
 Cada cambio en la biblioteca se guarda como versión. En **Debates** hablas con otras personas sobre una ficha.
 

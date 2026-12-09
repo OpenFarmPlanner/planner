@@ -18,7 +18,7 @@
       ]
     },
     {
-      "title": "Crops",
+      "title": "My crops",
       "points": [
         "Enter your crop data here, or draw on the crop library."
       ]
@@ -144,7 +144,7 @@
       }
     },
     "crops": {
-      "title": "Help: Crops",
+      "title": "Help: My crops",
       "intro": "Manage crops and their key properties here. These data are used in planting plans, calendar, and seed demand.",
       "sections": [
         {

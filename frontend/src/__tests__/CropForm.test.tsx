@@ -1612,6 +1612,11 @@ describe('CropForm', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  // The public library editor's primary action reads "Update library" (#2417).
+  const saveLabel = (variant: 'project' | 'publicLibrary') => (
+    variant === 'project' ? 'form.save' : 'library.page.edit.updateLibrary'
+  );
+
   it.each(['project', 'publicLibrary'] as const)('offers only annual and perennial life cycles in a new %s form', (variant) => {
     render(<CropForm variant={variant} onSave={vi.fn()} onCancel={() => {}} />);
     const selector = screen.getByRole('combobox', { name: 'siteHealth.fields.life_cycle' });
@@ -1689,7 +1694,7 @@ describe('CropForm', () => {
     fireEvent.change(start, { target: { value: '12/15' } });
     expect(start).toHaveAttribute('aria-invalid', 'false');
     expect(end).toHaveAccessibleDescription('annualHarvest.missingEnd');
-    expect(screen.getByRole('button', { name: 'form.save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: saveLabel(variant) })).toBeDisabled();
     fireEvent.change(end, { target: { value: '02/' } });
     expect(end).toHaveValue('02/');
     fireEvent.change(end, { target: { value: '02/30' } });
@@ -1708,8 +1713,8 @@ describe('CropForm', () => {
     fireEvent.change(delay, { target: { value: '0.5' } });
     expect(delay).toHaveAccessibleDescription('annualHarvest.invalidDelay');
     fireEvent.change(delay, { target: { value: '0' } });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'form.save' })).toBeEnabled());
-    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: saveLabel(variant) })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: saveLabel(variant) }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toMatchObject({
       annual_harvest_window: '12-15/02-29', first_harvest_delay_years: 0,
@@ -1749,7 +1754,7 @@ describe('CropForm', () => {
     expect(screen.getByRole('textbox', { name: 'annualHarvest.end' })).toHaveValue('10/15');
     expect(screen.getByRole('spinbutton', { name: 'annualHarvest.delay' })).toHaveValue(2);
     expect(screen.queryByLabelText('form.growthDurationDays')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'form.save' }));
+    fireEvent.click(screen.getByRole('button', { name: saveLabel(variant) }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0]).toMatchObject({
       life_cycle: 'perennial', standing_time_years: 16,

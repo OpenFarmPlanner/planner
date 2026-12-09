@@ -1,0 +1,24 @@
+id = "2417-moderator-only-library-editor"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Bibliothekseinträge bearbeiten nur Moderatoren direkt. Du trägst über „Meine Kulturen“ mit „Zur Bibliothek beitragen“ bei."
+
+[text.en]
+summary = "Only moderators edit library entries directly. You contribute from \"My crops\" with \"Contribute to library\"."
+
+[text.fr]
+summary = "Seuls les modérateurs modifient directement la bibliothèque. Vous contribuez depuis « Mes cultures » avec « Contribuer à la bibliothèque »."
+
+[text.es]
+summary = "Solo los moderadores editan directamente la biblioteca. Tú contribuyes desde «Mis cultivos» con «Contribuir a la biblioteca»."
+
+[text.it]
+summary = "Solo i moderatori modificano direttamente la biblioteca. Tu contribuisci da «Le mie colture» con «Contribuisci alla biblioteca»."
+
+[text.pt]
+summary = "Só os moderadores editam diretamente a biblioteca. Contribui a partir de «As minhas culturas» com «Contribuir para a biblioteca»."
+
+[text.nl]
+summary = "Alleen moderators bewerken bibliotheekitems rechtstreeks. Jij draagt bij via ‘Mijn gewassen’ met ‘Bijdragen aan bibliotheek’."

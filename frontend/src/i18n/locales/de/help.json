@@ -18,7 +18,7 @@
       ]
     },
     {
-      "title": "Kulturen",
+      "title": "Meine Kulturen",
       "points": [
         "Hier trägst du deine Kulturdaten ein oder greifst auf die Kulturbibliothek zurück."
       ]
@@ -144,7 +144,7 @@
       }
     },
     "crops": {
-      "title": "Hilfe: Kulturen",
+      "title": "Hilfe: Meine Kulturen",
       "intro": "Hier verwaltest du Kulturen und ihre wichtigsten Eigenschaften. Diese Daten werden in Anbauplänen, Kalender und Saatgutbedarf verwendet.",
       "sections": [
         {

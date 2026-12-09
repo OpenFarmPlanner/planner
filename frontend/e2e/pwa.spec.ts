@@ -58,7 +58,7 @@ test.describe('progressive web app', () => {
     // Exercise an API endpoint through the active worker, so a caching
     // regression would have something to store.
     await page.goto('/app/crops');
-    await expect(page.locator('h1')).toHaveText('Kulturen');
+    await expect(page.locator('h1')).toHaveText('Meine Kulturen');
 
     const cachedUrls = await page.evaluate(async () => {
       const names = await caches.keys();

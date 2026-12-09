@@ -440,8 +440,29 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
         notify_moderators_of_change_proposal(proposal)
         return Response(PublicCropChangeProposalSerializer(proposal).data, status=status.HTTP_202_ACCEPTED)
 
+    @staticmethod
+    def _library_editor_forbidden(request: Request) -> Response | None:
+        """Only library moderators edit an entry's agronomic data directly (#2417).
+
+        Everyone else contributes through their own project crop
+        (`publish-public`, the push part of `public-sync`), which keeps the
+        moderation and trust rules of those paths.
+        """
+        if is_public_library_moderator(request.user):
+            return None
+        return api_error_response(
+            code='library_editor_moderator_required',
+            detail=(
+                'Only library moderators can edit library entries directly. '
+                'Contribute values from your own crop with publish-public or public-sync instead.'
+            ),
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
     def update(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+            return forbidden
+        if (forbidden := self._library_editor_forbidden(request)) is not None:
             return forbidden
         partial = kwargs.pop('partial', False)
         public_crop = self.get_object()
@@ -1101,7 +1122,9 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
             'base_version': serializer.validated_data.get('base_version'),
         }
         try:
-            if requires_moderation_queue(request):
+            # Only moderators restore a version live; anyone else's restore
+            # waits for review, whatever their trust level (#2417).
+            if requires_moderation_queue(request) or not self._is_moderator(request.user):
                 if (forbidden := self._crop_species_pending_forbidden(public_crop)) is not None:
                     return forbidden
                 if pending_queue_limit_exceeded(request):
@@ -1166,6 +1189,8 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
             return Response(serializer.data)
 
         if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+            return forbidden
+        if (forbidden := self._library_editor_forbidden(request)) is not None:
             return forbidden
         serializer = self._validated_change_proposal(public_crop, request.data)
         with transaction.atomic():

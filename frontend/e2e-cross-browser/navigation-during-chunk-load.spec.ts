@@ -37,7 +37,7 @@ test.describe('leaving a page while a route chunk loads', () => {
     await navigation;
 
     await expect(page).toHaveURL(/\/app\/crops/);
-    await expect(page.getByRole('banner').getByRole('heading', { name: 'Kulturen', level: 1 })).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('heading', { name: 'Meine Kulturen', level: 1 })).toBeVisible();
     const automaticReloads = await page.evaluate(() => window.sessionStorage.getItem('openFarmPlanner.lastChunkReloadAt'));
     expect(automaticReloads, 'the chunk-error recovery reloaded the page that was being left').toBeNull();
   });

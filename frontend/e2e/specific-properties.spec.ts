@@ -118,7 +118,7 @@ for (const [language, title] of [['fr', 'Propriétés propres à la culture'], [
 test('first-variety values publish, edit and import independently of the project copy', async ({ page, request, browser }, testInfo) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await loginWithDeterministicProject(page, request, 'specific-library', { loginAsAdmin: true });
+  await loginWithDeterministicProject(page, request, 'specific-library', { loginAsAdmin: true, libraryModerator: true });
   const { potato } = await speciesOptions(page);
   const variety = `Property browser ${Date.now()}`;
   await openCreate(page);
@@ -144,7 +144,7 @@ test('first-variety values publish, edit and import independently of the project
   const edit = page.getByRole('dialog');
   await edit.getByRole('combobox', { name: 'Kochtyp', exact: true }).click();
   await page.getByRole('option', { name: 'Mehligkochend', exact: true }).click();
-  await edit.getByRole('button', { name: /Speichern/ }).click();
+  await edit.getByRole('button', { name: 'Bibliothek aktualisieren', exact: true }).click();
   await expect(edit).toBeHidden();
   await expect(page.getByText('Mehligkochend', { exact: true })).toBeVisible();
   await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('properties-library-1440.png') });

@@ -1187,8 +1187,10 @@
       },
       "edit": {
         "open": "Modifica",
+        "moderatorsOnly": "Solo i moderatori possono modificare direttamente le voci della biblioteca.",
         "title": "Modifica coltura pubblica",
         "save": "Salva",
+        "updateLibrary": "Aggiorna biblioteca",
         "saving": "Salvataggio…",
         "success": "Coltura pubblica aggiornata.",
         "error": "Impossibile aggiornare la coltura pubblica.",
@@ -1333,9 +1335,9 @@
     "libraryAction": {
       "publish": "Condividi nella biblioteca",
       "publishTooltip": "Collega alla biblioteca o pubblica una tua coltura.",
-      "pullUpdate": "Aggiorna coltura",
+      "pullUpdate": "Prendi dalla biblioteca",
       "pullUpdateTooltip": "La biblioteca ha una versione più recente. Esamina le modifiche e applicale alla coltura del tuo progetto.",
-      "pushUpdate": "Aggiorna biblioteca",
+      "pushUpdate": "Contribuisci alla biblioteca",
       "pushUpdateTooltip": "La tua coltura differisce dalla biblioteca. Condividi i valori o conservali solo localmente.",
       "proposalPending": "Proposta in esame",
       "proposalPendingTooltip": "Le tue modifiche alla biblioteca sono in attesa di approvazione.",

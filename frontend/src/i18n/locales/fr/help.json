@@ -18,7 +18,7 @@
       ]
     },
     {
-      "title": "Cultures",
+      "title": "Mes cultures",
       "points": [
         "Saisissez ici les données de vos cultures ou appuyez-vous sur la bibliothèque de cultures."
       ]
@@ -144,7 +144,7 @@
       }
     },
     "crops": {
-      "title": "Aide : Cultures",
+      "title": "Aide : Mes cultures",
       "intro": "Gérez ici les cultures et leurs principales propriétés. Ces données sont utilisées dans les séries, le calendrier et le besoin en semences.",
       "sections": [
         {

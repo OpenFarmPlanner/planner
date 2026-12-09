@@ -167,7 +167,7 @@ for (const [language, label] of [['fr', 'Langue des notes de voisinage'], ['es',
 test('library note editing preserves other languages and missing versions stay hidden', async ({ page, request }, testInfo) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await loginWithDeterministicProject(page, request, 'companion-notes-library', { loginAsAdmin: true });
+  await loginWithDeterministicProject(page, request, 'companion-notes-library', { loginAsAdmin: true, libraryModerator: true });
   const available = await apiRequest<{ results: { id: number; name: string }[] }>(page, 'GET', '/crop-species/?page_size=1000');
   const library = await apiRequest<{ results: { crop_species: number; variety: string }[] }>(page, 'GET', '/public-crops/?page_size=1000');
   const publishedSpecies = new Set(library.results.filter((entry) => !entry.variety).map((entry) => entry.crop_species));
@@ -184,7 +184,7 @@ test('library note editing preserves other languages and missing versions stay h
   await chooseLanguage(page, 'Sprache der Nachbarnotizen', 'English');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Notiz', exact: true }).fill('Updated English source\nStudy 2025');
-  await dialog.getByRole('button', { name: /Speichern/ }).click();
+  await dialog.getByRole('button', { name: 'Bibliothek aktualisieren', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('library-companions-section')).toContainText('Quelle DE');
   for (const [language, expected] of [['en', 'Updated English source'], ['fr', 'Source FR'], ['es', '']] as const) {
@@ -218,7 +218,7 @@ for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }
       localStorage.setItem('ui.language.pendingChoice', 'fr');
     });
     await page.goto('/app/crops');
-    await expect(page.getByRole('heading', { name: fr.title, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: frNavigation.crops, exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Tomate', exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: frNavigation.cropActions.openImportExport, exact: true }).click();

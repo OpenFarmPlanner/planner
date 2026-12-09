@@ -1187,8 +1187,10 @@
       },
       "edit": {
         "open": "Editar",
+        "moderatorsOnly": "Solo los moderadores pueden editar directamente las fichas de la biblioteca.",
         "title": "Editar cultivo público",
         "save": "Guardar",
+        "updateLibrary": "Actualizar la biblioteca",
         "saving": "Guardando…",
         "success": "Se ha actualizado el cultivo público.",
         "error": "No se ha podido actualizar el cultivo público.",
@@ -1333,9 +1335,9 @@
     "libraryAction": {
       "publish": "Compartir en la biblioteca",
       "publishTooltip": "Vincular con la biblioteca de cultivos o publicar tu propio cultivo.",
-      "pullUpdate": "Actualizar cultivo",
+      "pullUpdate": "Tomar de la biblioteca",
       "pullUpdateTooltip": "La biblioteca tiene una versión más reciente. Revisa los cambios y aplícalos al cultivo de tu proyecto.",
-      "pushUpdate": "Actualizar la biblioteca",
+      "pushUpdate": "Contribuir a la biblioteca",
       "pushUpdateTooltip": "Tu cultivo difiere de la biblioteca de cultivos. Comparte los valores o mantenlos solo en local.",
       "proposalPending": "Propuesta en revisión",
       "proposalPendingTooltip": "Tus cambios en la biblioteca de cultivos están pendientes de aprobación.",

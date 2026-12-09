@@ -29,7 +29,7 @@ same for every account ([Rate limits](#rate-limits)).
 | Level | Constant | Meaning |
 |---|---|---|
 | `new` | `AccountTrustProfile.TRUST_NEW` | The default for every account. Crop-library contributions are queued for review. |
-| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | Granted explicitly only: direct edit/publish to the crop library. |
+| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | Granted explicitly only: own-crop publications and contributions to the crop library apply live. |
 
 There is deliberately no third level. `accounts.trust.
 grant_established_trust()` is the only way to make an account established;
@@ -142,6 +142,28 @@ already routed into the queue needs it.
 
 ## Moderated crop-library contributions
 
+### The direct library editor is moderator-only
+
+Editing a library entry's data directly (`PUT`/`PATCH
+/api/public-crops/{id}/`) and creating an explicit change proposal (`POST
+.../change-proposals/`) require library moderator rights
+(`crops.permissions.is_public_library_moderator`: the moderator group,
+staff or superuser) since #2417. Everyone else, established accounts
+included, gets `403 library_editor_moderator_required` and contributes from
+their own project crop instead: `publish-public` and the push part of
+`public-sync`, which keep the moderation and trust rules below. The rule is a
+permission, not a trust level: trust decides whether a contribution applies
+live or waits for review, never who may use the editor. Removing the
+moderator role takes effect on the next request. A moderator's own token or
+new-trust session still queues its editor writes, as before.
+
+Restoring an older version (`revert/`) stays open to everyone, but only a
+moderator restores live; anyone else's restore is queued for review whatever
+their trust level. Trade names, translations, reports and discussions are
+not part of the editor and keep their own rules.
+
+### Live or queued
+
 `farm.crops.moderation.requires_moderation_queue(request)` is the single
 decision point. It returns true for:
 
@@ -151,8 +173,8 @@ decision point. It returns true for:
 - any session-authenticated user still at the `new` trust level, however
   old or active the account is.
 
-Explicitly established users on a normal session keep the direct
-edit/publish behavior.
+Explicitly established users on a normal session keep the live
+publish/contribution behavior.
 
 | Caller | Crop-library write |
 |---|---|
@@ -169,8 +191,9 @@ fields in the proposal. The library edit form sends only changed values. When
 the API returns a proposal, the form confirms that it awaits approval and
 continues to show the published crop. The live entry changes only after approval.
 
-Restoring an earlier version of a published crop follows the same session
-trust rule. The `revert/` action returns the updated crop for an immediate
+Restoring an earlier version of a published crop is live only for a
+moderator on a session that does not need the queue; every other restore is
+queued. The `revert/` action returns the updated crop for an immediate
 restore, or `202` with an edit proposal for a restore awaiting moderation.
 The proposal is bound to the reviewed current version. Approval checks its
 version and identity again and records a new restore revision with the source

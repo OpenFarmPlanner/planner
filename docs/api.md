@@ -126,6 +126,7 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `public_crop_sync_field_empty` | 400 | `POST /api/crops/{id}/public-sync/` | `push_fields` names a field without a local value (it would clear the library's value); `fields` lists them. |
 | `library_pin_field_not_local_change` | 400 | `POST /api/public-crops/{id}/import/` | `pin_fields` names a field that is not a local change of the pending update (`can_keep_local` in `public-update`); `fields` lists them. |
 | `pending_proposal_limit_exceeded` | 429 | library writes | Too many of your contributions are awaiting moderation. |
+| `library_editor_moderator_required` | 403 | `PUT`/`PATCH /api/public-crops/{id}/`, `POST /api/public-crops/{id}/change-proposals/` | Only library moderators edit entries directly. Contribute from your own crop with `publish-public` or the push part of `public-sync`. |
 | `invalid_payload` | 400 | public crop update | The body must be a JSON object. |
 | `api_token_required` | 403 | `/api/agent/context/` | Called without a token. |
 
@@ -267,14 +268,26 @@ the token's scope or the owner's trust level:
 
 - `publish-public` answers `202` with `operation: "pending_moderation"` and a
   `change_proposal`; nothing goes live.
-- `PUT`/`PATCH /api/public-crops/{id}/` answers `202` with the created change
-  proposal instead of editing the entry.
+- `PUT`/`PATCH /api/public-crops/{id}/` is for library moderators only (see
+  below); a moderator's token gets `202` with the created change proposal
+  instead of editing the entry.
 - A moderator approves or rejects the proposal in the app. The number of
   pending proposals per account is capped (`429
   pending_proposal_limit_exceeded`).
 - Send `X-Client-Declared-Type: agent` if your client is automated. It labels
   the proposal for moderators. It is a self-declaration and changes neither
   permissions nor rate limits.
+
+**Direct library edits are moderator-only.** Since #2417, `PUT`/`PATCH
+/api/public-crops/{id}/` and `POST /api/public-crops/{id}/change-proposals/`
+answer `403 library_editor_moderator_required` unless the account is a
+library moderator, whatever its trust level and whether it uses a session or
+a token. To change library values, change your own project crop and
+contribute the chosen fields: `POST /api/crops/{id}/public-sync/` with
+`push_fields` for a linked crop, or `POST /api/crops/{id}/publish-public/`
+for a new entry. Both keep the moderation rules above, and only the fields you
+name are sent. `revert/` stays available, but a non-moderator's restore is
+always queued for review.
 
 Publishing requires accepting the library contribution terms once
 (`accepted_public_library_terms: true`). Published data is licensed

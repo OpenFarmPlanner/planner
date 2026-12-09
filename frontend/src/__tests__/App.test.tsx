@@ -604,7 +604,7 @@ describe('App', () => {
 
     render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
 
-    await screen.findByRole('heading', { level: 1, name: 'Kulturen' });
+    await screen.findByRole('heading', { level: 1, name: 'Meine Kulturen' });
     expect(window.location.pathname).toBe('/app/crops');
   });
 
@@ -615,7 +615,7 @@ describe('App', () => {
 
     render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
 
-    await screen.findByRole('heading', { level: 1, name: 'Kulturen' });
+    await screen.findByRole('heading', { level: 1, name: 'Meine Kulturen' });
     expect(window.location.pathname).toBe('/app/crops');
     expect(window.location.search).toContain('cultureId=1');
     expect(window.location.search).toContain('tab=details');

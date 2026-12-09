@@ -4516,7 +4516,8 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         public_crop.refresh_from_db()
         self.assertEqual(public_crop.notes, '')
 
-    def test_authenticated_user_can_edit_foreign_public_crop_and_version_is_recorded(self):
+    def test_moderator_can_edit_foreign_public_crop_and_version_is_recorded(self):
+        grant_public_library_moderator_access(self.user)
         other_user = User.objects.create_user(username='foreign-author', email='foreign@example.com', password='testpass', is_active=True)
         public_crop = PublicCrop.objects.create(
             name='Tomato',
@@ -4553,6 +4554,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
     def test_public_crop_direct_edit_rejects_name_changes(self):
         """`name` (the crop) stays fixed after publication; only `variety` may be corrected."""
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(
             name='Tomato',
             variety='Roma',
@@ -4608,6 +4610,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         )
 
     def test_public_crop_direct_edit_rejects_non_admin_variety_rename(self):
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(
             name='Tomato', variety='Roma', status='published', created_by=self.user, version=1,
         )
@@ -4650,6 +4653,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(public_crop.version, 1)
 
     def test_public_crop_versions_endpoint_returns_author_time_and_diff(self):
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(
             name='Tomato',
             variety='Roma',
@@ -4674,6 +4678,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(response.data[0]['changed_fields'][0]['new_value'], 'Updated notes')
 
     def test_revert_creates_new_version_without_deleting_history(self):
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(
             name='Tomato',
             variety='Roma',
@@ -4705,6 +4710,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(revisions.last().restored_from_version, 1)
 
     def test_revert_maps_the_free_text_family_of_an_old_version(self):
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(
             name='Tomato', variety='Roma', status='published', created_by=self.user,
             notes='v1', version=1,
@@ -4838,6 +4844,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(crop.version, 2)
 
     def test_direct_edit_writes_crop_family_as_botanical_name(self):
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(
             name='Tomato', variety='', status='published', created_by=self.user, version=1,
         )
@@ -4919,7 +4926,8 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(imported.growth_duration_days, 55)
         self.assertEqual(imported.source_public_crop, public_crop)
 
-    def test_authenticated_user_can_create_change_proposal_for_allowed_fields(self):
+    def test_moderator_can_create_change_proposal_for_allowed_fields(self):
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(name='Tomato', variety='Roma', status='published', created_by=self.user)
 
         response = self.client.post(
@@ -4937,6 +4945,100 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(proposal.proposed_by, self.user)
         self.assertEqual(proposal.proposed_data['notes'], 'Prefers warm protected conditions.')
 
+    def _assert_library_editor_forbidden(self, response):
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.data)
+        self.assertEqual(response.data['code'], 'library_editor_moderator_required')
+
+    def test_ordinary_users_cannot_edit_or_propose_directly_whatever_their_trust(self):
+        """Only moderators use the library editor; trust level does not matter (#2417)."""
+        public_crop = PublicCrop.objects.create(
+            name='Tomato', variety='Roma', status='published', created_by=self.user,
+            notes='Original', version=1,
+        )
+        new_user = User.objects.create_user(
+            username='new-contributor', password='pw', is_active=True,
+        )
+        established_user = User.objects.create_user(
+            username='trusted-contributor', password='pw', is_active=True,
+        )
+        grant_established_trust(established_user)
+
+        for user in (new_user, established_user):
+            with self.subTest(user=user.username):
+                self.client.force_authenticate(user=user)
+                self._assert_library_editor_forbidden(self.client.patch(
+                    f'/openfarmplanner/api/public-crops/{public_crop.id}/',
+                    {'base_version': 1, 'notes': 'Direct edit'},
+                    format='json',
+                ))
+                self._assert_library_editor_forbidden(self.client.post(
+                    f'/openfarmplanner/api/public-crops/{public_crop.id}/change-proposals/',
+                    {'summary': 'Proposal', 'proposed_data': {'notes': 'Proposal'}},
+                    format='json',
+                ))
+
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.notes, 'Original')
+        self.assertEqual(public_crop.version, 1)
+        self.assertFalse(PublicCropChangeProposal.objects.filter(public_crop=public_crop).exists())
+
+    def test_an_ordinary_users_restore_waits_for_review_even_when_established(self):
+        grant_public_library_moderator_access(self.user)
+        public_crop = PublicCrop.objects.create(
+            name='Tomato', variety='Roma', status='published', created_by=self.user,
+            notes='v1', version=1,
+        )
+        self.client.patch(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/',
+            {'base_version': 1, 'notes': 'v2'},
+            format='json',
+        )
+        established_user = User.objects.create_user(
+            username='trusted-restorer', password='pw', is_active=True,
+        )
+        grant_established_trust(established_user)
+        self.client.force_authenticate(user=established_user)
+
+        response = self.client.post(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/revert/',
+            {'version': 1, 'base_version': 2},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.notes, 'v2')
+        self.assertEqual(public_crop.version, 2)
+        self.assertTrue(PublicCropChangeProposal.objects.filter(
+            public_crop=public_crop, proposed_by=established_user,
+            status=PublicCropChangeProposal.STATUS_PENDING,
+        ).exists())
+
+    def test_removing_the_moderator_role_closes_the_library_editor(self):
+        public_crop = PublicCrop.objects.create(
+            name='Tomato', variety='Roma', status='published', created_by=self.user,
+            notes='v1', version=1,
+        )
+        grant_public_library_moderator_access(self.user)
+        edited = self.client.patch(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/',
+            {'base_version': 1, 'notes': 'v2'},
+            format='json',
+        )
+        self.assertEqual(edited.status_code, status.HTTP_200_OK, edited.data)
+
+        self.user.groups.clear()
+        self.user = User.objects.get(pk=self.user.pk)
+        self.client.force_authenticate(user=self.user)
+
+        self._assert_library_editor_forbidden(self.client.patch(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/',
+            {'base_version': 2, 'notes': 'v3'},
+            format='json',
+        ))
+        public_crop.refresh_from_db()
+        self.assertEqual(public_crop.notes, 'v2')
+
     def test_guest_demo_user_cannot_create_change_proposal(self):
         public_crop = PublicCrop.objects.create(name='Lettuce', variety='Bijella', status='published', created_by=self.user)
         demo_session = create_guest_demo_session()
@@ -4953,6 +5055,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertFalse(PublicCropChangeProposal.objects.filter(public_crop=public_crop).exists())
 
     def test_change_proposal_rejects_unsupported_fields(self):
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(name='Tomato', variety='Roma', status='published', created_by=self.user)
 
         response = self.client.post(
@@ -4968,6 +5071,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(PublicCropChangeProposal.objects.count(), 0)
 
     def test_change_proposal_rejects_invalid_field_values(self):
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(
             name='Tomato', variety='Roma', status='published', created_by=self.user,
         )
@@ -4988,6 +5092,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertFalse(PublicCropChangeProposal.objects.exists())
 
     def test_change_proposal_accepts_valid_seed_package_values(self):
+        grant_public_library_moderator_access(self.user)
         public_crop = PublicCrop.objects.create(
             name='Tomato', variety='Roma', status='published', created_by=self.user,
         )
@@ -5207,10 +5312,11 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(proposal.review_note, 'Needs sources.')
 
     def test_new_trust_level_user_edit_creates_proposal_instead_of_live_update(self):
-        """A fresh account's direct PATCH is queued for moderation, not applied."""
+        """A fresh moderator account's direct PATCH is queued for moderation, not applied."""
         new_user = User.objects.create_user(
             username='fresh-account', email='fresh-account@example.com', password='pw', is_active=True,
         )
+        grant_public_library_moderator_access(new_user)
         self.client.force_authenticate(user=new_user)
         public_crop = PublicCrop.objects.create(
             name='Tomato', variety='Roma', status='published', created_by=self.user, notes='Original',
@@ -5235,6 +5341,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
     def test_api_token_edit_always_creates_proposal_regardless_of_trust_level(self):
         """A ProjectApiToken write always queues, even for the token owner's own established account."""
+        grant_public_library_moderator_access(self.user)
         from farm.models import ProjectApiToken
 
         grant_established_trust(self.user)
@@ -5405,6 +5512,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         new_user = User.objects.create_user(
             username='flooder', email='flooder@example.com', password='pw', is_active=True,
         )
+        grant_public_library_moderator_access(new_user)
         self.client.force_authenticate(user=new_user)
         first_crop = PublicCrop.objects.create(
             name='Tomato', variety='Roma', status='published', created_by=self.user,
@@ -6164,6 +6272,7 @@ class UnsupportedPublicCropFieldsErrorTest(DRFAPITestCase):
             username='editor-leak', email='editor-leak@example.com', password='pw', is_active=True
         )
         grant_established_trust(user)
+        grant_public_library_moderator_access(user)
         self.client.force_authenticate(user=user)
 
         secret = 'invalid literal for int() with base 10: /srv/internal/secret/path'
@@ -7749,6 +7858,8 @@ class PublicCropSeedTypeTest(DRFAPITestCase):
         self.project = Project.objects.create(name='Seed Type Project', slug='seed-type-project')
         ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
         grant_established_trust(self.user)
+        # These tests cover the library editor's mechanics, which only moderators use (#2417).
+        grant_public_library_moderator_access(self.user)
         record_acceptance(self.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY)
         self.client.force_authenticate(user=self.user)
         self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
@@ -7781,11 +7892,16 @@ class PublicCropSeedTypeTest(DRFAPITestCase):
             }, format='json', **headers)
         return client.patch(url, data, format='json', **headers)
 
-    def _new_account_client(self):
+    def _new_account_client(
+        self, *, moderator: bool = True, username: str = 'new-seed-contributor',
+    ) -> tuple[User, APIClient]:
+        """A new-trust session; a moderator one still has its editor writes queued."""
         user = User.objects.create_user(
-            username='new-seed-contributor', email='new-seed@example.com',
+            username=username, email=f'{username}@example.com',
             password='testpass', is_active=True,
         )
+        if moderator:
+            grant_public_library_moderator_access(user)
         client = APIClient()
         client.force_login(user)
         return user, client
@@ -7802,6 +7918,7 @@ class PublicCropSeedTypeTest(DRFAPITestCase):
 
     def test_seed_type_proposals_from_a_new_session_require_moderator_approval(self):
         new_user, session = self._new_account_client()
+        _outsider, outsider = self._new_account_client(moderator=False, username='seed-outsider')
         grant_public_library_moderator_access(self.user)
         for explicit, expected_status in ((False, 202), (True, 201)):
             with self.subTest(explicit=explicit):
@@ -7824,7 +7941,7 @@ class PublicCropSeedTypeTest(DRFAPITestCase):
                     f'/openfarmplanner/api/public-crops/{entry.pk}/'
                     f'change-proposals/{proposal.pk}/approve/'
                 )
-                denied = session.post(approve, {}, format='json')
+                denied = outsider.post(approve, {}, format='json')
                 self.assertEqual(denied.status_code, 403, denied.data)
                 approved = self.client.post(approve, reviewed_approval(proposal.pk), format='json')
                 self.assertEqual(approved.status_code, 200, approved.data)
@@ -9416,18 +9533,16 @@ class AutomaticTrustContainmentApiTest(DRFAPITestCase):
 
         for notes in ('Wider lettuce spacing', 'Even wider lettuce spacing', 'Implausible yield'):
             response = self._edit(self.client, notes)
-            self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.data)
+            self.assertEqual(response.data['code'], 'library_editor_moderator_required')
 
         self._assert_entry_unchanged(self.entry, self.ENTRY_NOTES, 2)
-        pending = PublicCropChangeProposal.objects.filter(
-            proposed_by=self.user, status=PublicCropChangeProposal.STATUS_PENDING,
-        )
-        self.assertEqual(pending.count(), 3)
+        self.assertFalse(PublicCropChangeProposal.objects.filter(proposed_by=self.user).exists())
         self.assertEqual(resolve_trust_level(self.user), AccountTrustProfile.TRUST_NEW)
         promoted = AccountTrustProfile.objects.filter(user=self.user, established_at__isnull=False)
         self.assertFalse(promoted.exists())
 
-    def test_revoked_promotion_queues_wiki_edits_restores_and_token_edits(self):
+    def test_revoked_promotion_refuses_wiki_and_token_edits_and_queues_restores(self):
         self._revoke_automatic_promotion()
 
         edit = self._edit(self.client, 'Overwriting a researched recommendation')
@@ -9445,14 +9560,16 @@ class AutomaticTrustContainmentApiTest(DRFAPITestCase):
         )
         token_edit = self._edit(token_client, 'Agent overwrite')
 
-        for response in (edit, restore, token_edit):
-            self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+        # Direct editor writes are moderator-only (#2417); the restore still queues.
+        for response in (edit, token_edit):
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.data)
+            self.assertEqual(response.data['code'], 'library_editor_moderator_required')
+        self.assertEqual(restore.status_code, status.HTTP_202_ACCEPTED, restore.data)
         self._assert_entry_unchanged(self.entry, self.ENTRY_NOTES, 2)
         proposals = PublicCropChangeProposal.objects.filter(
             public_crop=self.entry, proposed_by=self.user,
         )
-        origins = sorted(proposals.values_list('origin_api', flat=True))
-        self.assertEqual(origins, [False, False, True])
+        self.assertEqual(list(proposals.values_list('origin_api', flat=True)), [False])
 
     def test_revoked_promotion_queues_a_republish_over_an_owned_live_entry(self):
         crop, entry = self._own_published_crop('Synthetic chard')
