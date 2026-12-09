@@ -1,0 +1,26 @@
+{% load i18n %}
+{% translate "Nicht verfügbar" as unavailable %}
+<div class="module" id="project-data-usage">
+  <table>
+    <caption>{% translate "Projekte mit den meisten Datensätzen" %}</caption>
+    <thead><tr>
+      <th scope="col">{% translate "Projekt-ID" %}</th>
+      <th scope="col">{% translate "Datensätze" %}</th>
+      <th scope="col">{% translate "Kulturen" %}</th>
+      <th scope="col">{% translate "Verlaufseinträge" %}</th>
+      <th scope="col">{% translate "Gespeicherte Größe" %}</th>
+    </tr></thead>
+    <tbody>
+      {% for row in data_usage.projects %}
+        <tr>
+          <th scope="row"><a href="{% url 'admin:farm_project_change' row.project_id %}">{{ row.project_id }}</a></th>
+          <td>{{ row.rows }}</td><td>{{ row.crops }}</td><td>{{ row.history_entries }}</td>
+          <td>{% if row.history_bytes is None %}{{ unavailable }}{% else %}{{ row.history_bytes|filesizeformat }}{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">{% translate "Keine Projektdaten vorhanden." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="help">{% blocktranslate with limit=data_usage.crop_limit %}Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: {{ limit }} Kulturen pro Projekt.{% endblocktranslate %}</p>
+</div>

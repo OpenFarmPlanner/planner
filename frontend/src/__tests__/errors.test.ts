@@ -1,6 +1,7 @@
 import { createInstance } from 'i18next';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+  dataCeilingMessage,
   extractApiErrorMessage,
   isAreaInputSpacingMissingError,
   isAuthenticationExpiredError,
@@ -155,6 +156,25 @@ describe('extractApiErrorMessage', () => {
 
     expect(result).toBe('Diese Kultur existiert bereits in diesem Projekt. Füge stattdessen eine neue Sorte hinzu oder wähle einen anderen Namen.');
   });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes the crop and project ceilings in %s (#2379)',
+    async language => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, 'crops');
+      for (const [code, key] of [
+        ['project_crop_limit_reached', 'errors.cropLimitReached'],
+        ['user_project_limit_reached', 'errors.projectLimitReached'],
+      ]) {
+        const error = createAxiosError(409, { code, detail: 'English detail', limit: 5 });
+        const expected = i18n.getFixedT(language, 'common')(key);
+        expect(expected).not.toBe(key);
+        expect(dataCeilingMessage(error, t)).toBe(expected);
+        expect(extractApiErrorMessage(error, t, fallbackMessage)).toBe(expected);
+      }
+      expect(dataCeilingMessage(createAxiosError(409, { code: 'crop_name_conflict' }), t)).toBeUndefined();
+    },
+  );
 
   it('localizes variety conflicts through the crops namespace and preserves fallback', () => {
     const error = createAxiosError(409, {

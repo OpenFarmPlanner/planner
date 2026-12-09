@@ -18,7 +18,7 @@ import {
 import { getPublicCropTitle } from '../publicCropDisplay';
 
 type EntryResult = PublicCropSelectionImportResult['entries'][number]['operation'] | 'skipped' | 'excluded';
-type ImportError = 'project' | 'preview' | 'limit' | 'request' | 'receipt';
+type ImportError = 'project' | 'preview' | 'limit' | 'request' | 'receipt' | 'cropLimit';
 
 export function PublicCropBatchImportDialog({ open, projectId, initialParents, onClose, onComplete, onRequestStarted }: {
   open: boolean;
@@ -128,7 +128,8 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
       if (!mounted.current) return;
       const code = extractApiErrorCode(failure);
       setError(code === 'public_crop_import_project_changed' ? 'project'
-        : code === 'crop_import_operation_unavailable' ? 'receipt' : 'request');
+        : code === 'project_crop_limit_reached' ? 'cropLimit'
+          : code === 'crop_import_operation_unavailable' ? 'receipt' : 'request');
     } finally {
       applyInFlight.current = false;
       if (mounted.current) setApplying(false);
@@ -240,7 +241,8 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
               })}
             </Box>
           </>}
-          {error && <Alert severity="error">{t(error === 'project' ? 'library.importProjectChanged' : `library.batchImport.errors.${error}`)}</Alert>}
+          {error && <Alert severity="error">{t(error === 'project' ? 'library.importProjectChanged'
+            : error === 'cropLimit' ? 'common:errors.cropLimitReached' : `library.batchImport.errors.${error}`)}</Alert>}
         </>}
       </Stack>
     </DialogContent>

@@ -112,6 +112,23 @@ class UserWriteBudgetTests(WriteBudgetTestCase):
                 self.clock.now += 0.6
         self.assertEqual(Crop.objects.filter(project=self.project).count(), 300)
 
+    def test_every_refusal_logs_one_line_with_scope_and_user_id(self) -> None:
+        """#2379: no IP address, path or payload, only the scope and the account."""
+        client = self._token_client(REMOTE_ADDR='203.0.113.7')
+        with self.throttled(user_write_burst='1/minute'):
+            accepted = client.post('/api/crops/', {'name': 'Kale'}, format='json')
+            self.assertEqual(accepted.status_code, 201)
+            with self.assertLogs('config.throttle_log', 'INFO') as logs:
+                refused = client.post('/api/crops/', {'name': 'Private name'}, format='json')
+        self.assertEqual(refused.status_code, 429)
+        self.assertEqual(
+            logs.output,
+            [
+                'INFO:config.throttle_log:Request throttled '
+                f'scope=user_write_burst user_id={self.user.pk}',
+            ],
+        )
+
     def test_request_121_within_a_minute_is_refused_for_at_most_a_minute(self) -> None:
         """Invalid requests count too; the wait after a burst stays under a minute."""
         client = self._token_client()

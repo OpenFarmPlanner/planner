@@ -114,4 +114,17 @@ removes its active-day keys. There are no page visit, click, navigation or
 record-content analytics. The activity charts show aggregate totals. The
 superuser project table shows the project-level details described above.
 
+## Rows per project
+
+Below the history storage figures, **Projekte mit den meisten Datensätzen**
+lists the ten projects with the most rows (#2379): every record a project
+holds outside its version history, summed over all project-scoped farm
+tables with one grouped count per table, so the page does not slow down as
+projects grow. Each row shows the project ID, its rows, its active crops
+(next to the crop ceiling named in the note) and its history entries and
+stored history size (PostgreSQL only). Like the history overview it shows
+project IDs and counts, never names or content. The ceilings and the daily
+growth check are described in
+[data-growth guard rails](./account-trust-levels.md#data-growth-guard-rails).
+
 See also the [public privacy policy](https://openfarmplanner.org/en/privacy).

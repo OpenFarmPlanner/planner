@@ -58,6 +58,7 @@ import { useNotifications } from '../notifications/useNotifications';
 import { NOTIFICATION_HISTORY_ROUTE } from '../notifications/notificationDisplay';
 import { useNotificationMenuItems } from '../notifications/useNotificationMenuItems';
 import { projectAPI } from '../api/api';
+import { dataCeilingMessage } from '../api/errors';
 import { MobileProjectSwitcherDialog } from './MobileProjectSwitcherDialog';
 import { RestoreVersionDialog } from './RestoreVersionDialog';
 import { ImportUndoDialog } from './ImportUndoDialog';
@@ -622,7 +623,7 @@ function RootLayout() {
       await applyProjectContextChange(response.data.id);
     } catch (error) {
       console.error('Error creating project:', error);
-      showSnackbar(t('projectSwitcher.createError'), 'error');
+      showSnackbar(dataCeilingMessage(error, t) ?? t('projectSwitcher.createError'), 'error');
     } finally {
       setIsCreatingProject(false);
     }
@@ -651,7 +652,7 @@ function RootLayout() {
       navigate('/app/fields-beds', { replace: true });
     } catch (error) {
       console.error('Error creating demo project:', error);
-      showSnackbar(tCommon('projectOnboarding.demoCreateError'), 'error');
+      showSnackbar(dataCeilingMessage(error, tCommon) ?? tCommon('projectOnboarding.demoCreateError'), 'error');
     } finally {
       setIsCreatingDemoProject(false);
     }

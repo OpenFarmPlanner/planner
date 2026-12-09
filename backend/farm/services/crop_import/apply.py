@@ -20,6 +20,7 @@ from farm.history.records import revision_actor
 from farm.models import CropImportDraft
 from farm.services.crop_companions import link_free_text_companions
 from farm.services.crop_inheritance import lock_crop_project
+from farm.services.data_ceilings import ensure_crop_capacity
 
 from .analysis import ACTION_CREATE, ACTION_SKIP, ACTION_UPDATE
 from .catalogue_fields import CATALOGUE_KEYS, CatalogueWrite
@@ -189,6 +190,10 @@ def apply_import_draft(
         acknowledge_warnings=acknowledge_warnings,
     )
 
+    ensure_crop_capacity(
+        project.pk,
+        sum(1 for item in draft.preview['items'] if item['action'] == ACTION_CREATE),
+    )
     context = {'request': request, 'defer_companion_linking': True}
     rows: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []

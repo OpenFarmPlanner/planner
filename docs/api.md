@@ -136,6 +136,8 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `public_crop_sync_field_empty` | 400 | `POST /api/crops/{id}/public-sync/` | `push_fields` names a field without a local value (it would clear the library's value); `fields` lists them. |
 | `library_pin_field_not_local_change` | 400 | `POST /api/public-crops/{id}/import/` | `pin_fields` names a field that is not a local change of the pending update (`can_keep_local` in `public-update`); `fields` lists them. |
 | `pending_proposal_limit_exceeded` | 429 | library writes | Too many of your contributions are awaiting moderation. |
+| `project_crop_limit_reached` | 409 | every crop creation, crop imports | The project is at its crop ceiling; `limit` gives it. An import is refused as a whole. See [data-growth guard rails](./account-trust-levels.md#data-growth-guard-rails). |
+| `user_project_limit_reached` | 409 | `POST /api/projects/`, `create-demo`, `restore` | The account administers the maximum number of projects; `limit` gives it. |
 | `library_editor_moderator_required` | 403 | `PUT`/`PATCH /api/public-crops/{id}/`, `POST /api/public-crops/{id}/change-proposals/` | Only library moderators edit entries directly. Contribute from your own crop with `publish-public` or the push part of `public-sync`. |
 | `invalid_payload` | 400 | public crop update | The body must be a JSON object. |
 | `api_token_required` | 403 | `/api/agent/context/` | Called without a token. |

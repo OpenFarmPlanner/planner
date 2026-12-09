@@ -15,6 +15,7 @@ same for every account ([Rate limits](#rate-limits)).
 - [The two levels](#the-two-levels)
 - [No automatic promotion](#no-automatic-promotion)
 - [Rate limits](#rate-limits)
+- [Data-growth guard rails](#data-growth-guard-rails)
 - [What the "new" level restricts](#what-the-new-level-restricts)
 - [Moderated crop-library contributions](#moderated-crop-library-contributions)
 - [Provenance flags](#provenance-flags)
@@ -121,6 +122,70 @@ one item per scope that counted the request. A `429` keeps DRF's
 `Retry-After` header and the `retry_after` body field from
 `config.exceptions`. The client-facing description is the
 [Rate limits section of the API guide](./api.md#rate-limits).
+
+## Data-growth guard rails
+
+Rate limits bound requests, not storage: within its write budget one account
+could still create tens of thousands of rows a day, and each crop costs
+2.5–6 KB including its history. Three guard rails close that gap (#2379).
+They are not plan limits; no normal user should ever meet them, and
+containment stays manual (deactivate the account, revoke its tokens).
+
+**Ceilings.** `farm/services/data_ceilings.py` holds them, read from
+settings so operators can raise them without a deploy:
+
+| Ceiling | Setting | Default | Counts |
+|---|---|---|---|
+| Crops per project | `MAX_CROPS_PER_PROJECT` | 20,000 | active crops (Kulturen and Sorten; crops in the trash do not count) |
+| Projects per account | `MAX_PROJECTS_PER_USER` | 50 | active projects the account administers, which includes every project it created; shared projects where it is a member do not count |
+
+The defaults are the examples from #2379. The crop ceiling is far above the
+largest production project measured for #1607 (a few hundred imported
+crops); projects per account were not measured from here, so check
+production before lowering either value. A write that would cross a
+ceiling is refused with `409` and a stable code, `project_crop_limit_reached`
+or `user_project_limit_reached`, plus the numeric `limit`; the frontend
+shows its own localized message. The crop ceiling is checked in
+`Crop.save()` for every new crop, whatever path creates it (crop form, API
+token, spreadsheet import, token import, library import, implicit Kultur),
+and DRF rolls the request transaction back, so a request never leaves half
+an import behind. The imports also check up front: the spreadsheet preview
+returns `crop_capacity` (`limit`, `available`) and the browser refuses a file
+whose new crops do not fit before it writes its first batch; a token import
+draft is refused at apply time when its `create` rows do not fit. The
+project ceiling is checked with the account row locked when a project is
+created, a demo project is loaded into the account, or a project is restored
+from the trash. Accepting an invitation is never refused.
+
+**One log line per 429.** `config/throttle_log.py`'s
+`ThrottledRequestLogMiddleware` writes `Request throttled scope=<scope>
+user_id=<id>` (logger `config.throttle_log`, `-` for anonymous requests)
+for every `429`, whichever throttle or view produced it. Throttles record
+the refusing scope through `RateLimitHeadersMixin`; a hand-written `429`
+names its error code instead. The line carries no IP address, path or
+payload.
+
+**Daily growth check.** `python manage.py check_data_growth` (optionally
+`--day YYYY-MM-DD`, default yesterday in UTC) sends one email to
+`OPERATOR_ALERT_EMAILS` listing account and project ids, never names or
+content, when on that day:
+
+- an account created at least `GROWTH_ALERT_ROWS_PER_DAY` rows (default
+  5,000), counted as `created` entries it recorded in project history;
+- an account was refused with `429` at least `GROWTH_ALERT_THROTTLED_PER_DAY`
+  times (default 200), counted per UTC day in the cache by the log
+  middleware, so a client hammering a limit causes no database writes; with
+  Redis unreachable this count lapses like the limits themselves;
+- or, at the time of the check, a project holds more than
+  `GROWTH_ALERT_CEILING_SHARE` (default 0.5) of the crop ceiling, or an
+  account more than that share of the project ceiling.
+
+Below every threshold it sends nothing. Without recipients it prints the
+report. The schedule lives in the Ops repo (`cron.d/`), next to the other
+operational checks (#2012, #2021); run it shortly after midnight UTC.
+
+The superuser [usage overview](./usage-analytics.md#rows-per-project) lists
+the projects with the most rows, with their crops and history size.
 
 ## What the "new" level restricts
 
@@ -775,6 +840,11 @@ All are read from the environment in `backend/config/settings.py`.
 | `DEPLOYMENT_ENVIRONMENT` | `staging` if the `PUBLIC_FRONTEND_URL` host starts with `staging.`, else `DJANGO_ENV` | Environment label in alerts |
 | `THROTTLE_CLIENT_ERROR_REPORT` | `10/hour` | Turnstile client error reports per IP |
 | `THROTTLE_CLIENT_ERROR_REPORT_GLOBAL` | `60/hour` | Turnstile client error reports across all clients |
+| `MAX_CROPS_PER_PROJECT` | `20000` | [Crop ceiling](#data-growth-guard-rails) per project |
+| `MAX_PROJECTS_PER_USER` | `50` | [Project ceiling](#data-growth-guard-rails) per account (administered, active projects) |
+| `GROWTH_ALERT_ROWS_PER_DAY` | `5000` | Rows one account may create in a UTC day before the daily growth check reports it |
+| `GROWTH_ALERT_THROTTLED_PER_DAY` | `200` | `429` answers one account may get in a UTC day before the check reports it |
+| `GROWTH_ALERT_CEILING_SHARE` | `0.5` | Share of a ceiling above which the check reports a project or account |
 
 The E2E backend raises the write and registration rates in
 `frontend/playwright.webservers.ts` alongside the auth rates already raised

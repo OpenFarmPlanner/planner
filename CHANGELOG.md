@@ -14,6 +14,17 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
   request (`400 crop_import_too_many_rows`) and one import request per project
   at a time (`409 crop_import_in_progress`, `Retry-After`), held in the shared
   cache (`crop_import/limits.py`) (#2378).
+- Data-growth guard rails (#2379): `MAX_CROPS_PER_PROJECT` (20,000) and
+  `MAX_PROJECTS_PER_USER` (50 administered, active projects) refuse further
+  crops or projects with `409 project_crop_limit_reached` /
+  `user_project_limit_reached` and a numeric `limit`; the crop check runs in
+  `Crop.save()` for every creation path, imports are refused as a whole and
+  the spreadsheet preview returns `crop_capacity`. Every `429` writes one
+  `config.throttle_log` line with scope and user id. New
+  `check_data_growth` command emails `OPERATOR_ALERT_EMAILS` about unusual
+  daily row creation or 429 counts and projects or accounts above half a
+  ceiling (schedule in Ops). The usage overview lists rows and history size
+  for the ten projects with the most rows.
 - Planting-plan write rejections (`POST`/`PUT`/`PATCH /api/planting-plans/`)
   keep their field messages and add `code: "validation_error"` with
   `field_errors` carrying stable codes (`farm/common/validation_codes.py`).

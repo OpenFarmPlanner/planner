@@ -163,7 +163,9 @@
     "supplierSpecificTkgUnsupported": "Een leveranciersspecifiek duizendkorrelgewicht wordt niet meer ondersteund.",
     "supplierProjectMismatch": "De leverancier hoort niet bij het actieve project.",
     "selectedSupplierProjectMismatch": "De gekozen zaadleverancier hoort niet bij het actieve project.",
-    "cropProjectMismatch": "Het gewas hoort niet bij het actieve project."
+    "cropProjectMismatch": "Het gewas hoort niet bij het actieve project.",
+    "cropLimitReached": "Dit project heeft het maximale aantal gewassen bereikt. Verwijder gewassen die je niet meer nodig hebt of maak een nieuw project aan.",
+    "projectLimitReached": "Je hebt het maximale aantal projecten bereikt. Verwijder een project dat je niet meer nodig hebt om een nieuw project aan te maken."
   },
   "validation": {
     "integer": "Voer een geheel getal in.",

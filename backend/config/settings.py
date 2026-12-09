@@ -281,6 +281,8 @@ MIDDLEWARE = [
     # RateLimit / RateLimit-Policy headers for every throttle scope that
     # counted the request — see config/rate_limit_headers.py.
     'config.rate_limit_headers.RateLimitHeadersMiddleware',
+    # One log line with scope and user id for every 429 (config/throttle_log.py).
+    'config.throttle_log.ThrottledRequestLogMiddleware',
 ]
 
 if DEBUG_TOOLBAR_ENABLED:
@@ -565,6 +567,16 @@ OPERATOR_ALERT_EMAILS = (
     else (REGISTRATION_ALERT_EMAILS or [address for _, address in ADMINS])
     if DEPLOYMENT_ENVIRONMENT == 'production' else []
 )
+
+# Data-growth guard rails (docs/account-trust-levels.md#data-growth-guard-rails).
+# Far above any real use; they bound abuse, they are not plan limits.
+MAX_CROPS_PER_PROJECT = int(_env_str('MAX_CROPS_PER_PROJECT', '20000') or '20000')
+MAX_PROJECTS_PER_USER = int(_env_str('MAX_PROJECTS_PER_USER', '50') or '50')
+# The daily growth check (`check_data_growth`) reports an account above either
+# threshold in one UTC day, and a project or account above this share of its ceiling.
+GROWTH_ALERT_ROWS_PER_DAY = int(_env_str('GROWTH_ALERT_ROWS_PER_DAY', '5000') or '5000')
+GROWTH_ALERT_THROTTLED_PER_DAY = int(_env_str('GROWTH_ALERT_THROTTLED_PER_DAY', '200') or '200')
+GROWTH_ALERT_CEILING_SHARE = float(_env_str('GROWTH_ALERT_CEILING_SHARE', '0.5') or '0.5')
 
 # CORS and CSRF origins are intentionally configured independently via environment variables.
 _cors_origins_str = os.getenv('CORS_ALLOWED_ORIGINS', '')
@@ -945,6 +957,11 @@ LOGGING = {
             'level': 'INFO',
         },
         'accounts': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'config.throttle_log': {
             'handlers': ['console'],
             'level': 'INFO',
             'propagate': False,

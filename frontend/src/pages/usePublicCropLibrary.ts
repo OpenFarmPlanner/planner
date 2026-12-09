@@ -9,7 +9,7 @@ import type { Crop } from '../api/api';
 import type { PublicCrop, PublishPublicCropDuplicateError } from '../api/types';
 import { useTranslation } from '../i18n';
 import { useAuth } from '../auth/useAuth';
-import { extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
+import { dataCeilingMessage, extractApiErrorCode, extractApiErrorMessage } from '../api/errors';
 import { dedupePublicCrops } from './publicCropUtils';
 import { formatCropDisplayName } from '../crops/cropDisplay';
 import { getPublicCropTitle } from '../crop-library/publicCropDisplay';
@@ -158,8 +158,9 @@ export function usePublicCropLibrary({
       }
     } catch (error) {
       const code = extractApiErrorCode(error);
-      if (code === 'public_crop_import_project_changed') {
-        setPublicLibraryError(t('library.importProjectChanged'));
+      const ceiling = dataCeilingMessage(error, t);
+      if (ceiling || code === 'public_crop_import_project_changed') {
+        setPublicLibraryError(ceiling ?? t('library.importProjectChanged'));
         return;
       }
       if (initialImport) {

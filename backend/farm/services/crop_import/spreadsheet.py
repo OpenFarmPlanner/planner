@@ -28,6 +28,7 @@ from farm.services.crop_companions import (
     preview_row_companions,
 )
 from farm.services.crop_inheritance import CROP_SPECIES_INVARIANT_FIELDS, lock_crop_project
+from farm.services.data_ceilings import DataCeilingReached
 from farm.services.timing_windows import (
     KIND_HARVEST,
     TIMING_WINDOW_KINDS,
@@ -820,6 +821,12 @@ def _import_summary(
     return summary
 
 
+def _refuse_batch_at_ceiling(error: Exception) -> None:
+    """Refuse the whole batch instead of reporting the remaining rows as errors."""
+    if isinstance(error, DataCeilingReached):
+        raise error
+
+
 def apply_crop_import(
     project: Project, rows: list, *, confirm_updates: bool,
     companion_note_language: str = 'de', replace_companion_notes: bool = False,
@@ -915,6 +922,7 @@ def apply_crop_import(
             if companions:
                 companion_rows.append((saved, companions))
         except Exception as error:
+            _refuse_batch_at_ceiling(error)
             errors.append({
                 'index': idx, **_import_error_details(error),
             })

@@ -163,7 +163,9 @@
     "supplierSpecificTkgUnsupported": "Lieferantenspezifische Tausendkorngewichte werden nicht mehr unterstützt.",
     "supplierProjectMismatch": "Der Lieferant gehört nicht zum aktiven Projekt.",
     "selectedSupplierProjectMismatch": "Der ausgewählte Saatgutlieferant gehört nicht zum aktiven Projekt.",
-    "cropProjectMismatch": "Die Kultur gehört nicht zum aktiven Projekt."
+    "cropProjectMismatch": "Die Kultur gehört nicht zum aktiven Projekt.",
+    "cropLimitReached": "Dieses Projekt hat die Höchstzahl an Kulturen erreicht. Lösche nicht mehr benötigte Kulturen oder lege ein neues Projekt an.",
+    "projectLimitReached": "Du hast die Höchstzahl an Projekten erreicht. Lösche ein nicht mehr benötigtes Projekt, um ein neues anzulegen."
   },
   "validation": {
     "integer": "Bitte gib eine ganze Zahl ein.",

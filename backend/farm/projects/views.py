@@ -3,7 +3,8 @@
 import logging
 
 from django.conf import settings
-from django.contrib.auth import login
+from django.contrib.auth import get_user_model, login
+from django.contrib.auth.models import AbstractBaseUser
 from django.http import HttpResponseBadRequest, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
@@ -21,6 +22,7 @@ from config.frontend_urls import build_public_frontend_url
 from config.responses import api_error_response
 from farm.models import AgentLoginToken, Location, Project, ProjectInvitation, ProjectMembership
 from farm.project_context import require_project_admin, resolve_project_for_user
+from farm.services.data_ceilings import DataCeilingReached, ensure_project_capacity
 from farm.services.default_location import initial_location_name
 from farm.services.demo_project import create_personal_demo_project, resolve_demo_request_language
 from farm.services.project_invitations import (
@@ -220,6 +222,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
+        _ensure_project_capacity_locked(self.request.user)
         project = serializer.save(slug=_build_unique_project_slug(serializer.validated_data['name']))
         if not Location.objects.filter(project=project).exists():
             Location.objects.create(
@@ -243,6 +246,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return guest_demo_forbidden_response()
         try:
             result = create_personal_demo_project(user=request.user, language_code=resolve_demo_request_language(request))
+        except DataCeilingReached:
+            raise
         except Exception:  # noqa: BLE001
             logger.exception('Personal demo project creation failed', extra={'user_id': request.user.id})
             return api_error_response(
@@ -277,6 +282,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             pk=pk,
         )
         require_project_admin(request.user, project.id, request)
+        _ensure_project_capacity_locked(request.user)
         project.deleted_at = None
         project.save(update_fields=['deleted_at', 'updated_at'])
         return Response(ProjectSerializer(project).data, status=status.HTTP_200_OK)
@@ -293,6 +299,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
         require_project_admin(request.user, project.id, request)
         project.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _ensure_project_capacity_locked(user: AbstractBaseUser) -> None:
+    """Check the project ceiling with the account row locked, so concurrent requests queue."""
+    get_user_model().objects.select_for_update().filter(pk=user.pk).first()
+    ensure_project_capacity(user)
 
 
 class ProjectMembersView(APIView):

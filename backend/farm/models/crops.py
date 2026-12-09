@@ -955,6 +955,7 @@ class Crop(TimestampedModel):
         """
         from farm.utils import normalize_text
 
+        self._ensure_project_capacity()
         previous = None
         if self.pk:
             previous = Crop.all_objects.filter(pk=self.pk).values().first()
@@ -1008,6 +1009,13 @@ class Crop(TimestampedModel):
         self._synchronize_harvest_tasks(previous, current, changed_fields)
         if record_history:
             self._record_save_revision(current, previous, changed_fields)
+
+    def _ensure_project_capacity(self) -> None:
+        """Refuse a new active crop once the project is at its ceiling (#2379)."""
+        from farm.services.data_ceilings import ensure_crop_capacity
+
+        if self._state.adding and self.deleted_at is None:
+            ensure_crop_capacity(self.project_id)
 
     def _save_crop_row(
         self, previous: dict[str, Any] | None, *args: Any, **kwargs: Any,

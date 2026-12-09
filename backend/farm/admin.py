@@ -53,6 +53,7 @@ from .services.engagement_dashboard import (
     sort_project_rows,
 )
 from .services.history_storage import build_history_storage
+from .services.project_data_usage import build_data_usage
 
 
 @admin.register(Project)
@@ -127,6 +128,7 @@ class ProjectAdmin(admin.ModelAdmin):
             ],
             'demo_usage': demo_usage,
             'history_storage': build_history_storage(now),
+            'data_usage': build_data_usage(),
             'crop_library_operations': build_crop_library_operations(
                 now, excluded_project_ids=dashboard.excluded_project_ids,
             ),

@@ -9,6 +9,7 @@ from rest_framework.views import exception_handler
 from crops.agent_api.authentication import header_carries_crop_library_token
 from farm.agent_api.authentication import header_carries_api_token
 from farm.history.graphic_conflicts import GraphicMutationConflict
+from farm.services.data_ceilings import DataCeilingReached
 
 
 def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response | None:
@@ -20,6 +21,8 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response |
     response = exception_handler(exc, context)
     if response is not None and conflict is not None:
         response.data['conflict'] = conflict
+    if response is not None and isinstance(exc, DataCeilingReached):
+        response.data['limit'] = exc.limit
     wait = getattr(exc, 'wait', None)
     if response is not None and response.status_code == 429 and wait is not None:
         retry_after = int(wait) if wait == int(wait) else int(wait) + 1
