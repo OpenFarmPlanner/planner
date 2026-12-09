@@ -35,7 +35,7 @@ La bibliothèque de cultures contient des cultures entretenues par la communaut�
 - **Reprendre de la bibliothèque** : lorsqu’une culture importée change dans la bibliothèque, vous le voyez sur votre culture et décidez quelles valeurs reprendre.
 - **Figer** : vous pouvez figer localement vos propres valeurs. Les mises à jour ne les écrasent pas.
 - **Partager** : **Partager dans la bibliothèque** publie votre propre culture ou vos améliorations. Les contributions partagées apparaissent dans la bibliothèque dès qu'un modérateur les a approuvées. Vous recevez la décision par notification, accompagnée du retour de la modération le cas échéant. La modération peut aussi n'appliquer qu'une partie de vos valeurs ; la notification indique alors ce qui a été appliqué et ce qui ne l'a pas été.
-- **Contribuer** : lorsqu’une culture liée diffère de sa fiche, **Contribuer à la bibliothèque** vous permet de choisir les valeurs à partager. Toutes les autres valeurs restent uniquement dans votre projet.
+- **Contribuer** : lorsqu’une culture liée diffère de sa fiche, **Contribuer à la bibliothèque** vous permet de choisir les valeurs à partager. Toutes les autres valeurs restent uniquement dans votre projet. Les valeurs qu’une variété reprend seulement de sa culture ne sont pas partagées comme valeurs de la variété ; la bibliothèque les complète à partir de la fiche générale.
 
 Seuls les modérateurs peuvent modifier directement les fiches de la bibliothèque. Les autres contribuent à partir de leurs propres cultures ; le bouton **Modifier** reste désactivé pour eux.
 

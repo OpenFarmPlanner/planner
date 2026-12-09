@@ -1846,6 +1846,7 @@
       "allShare": "Alles delen",
       "allLocal": "Alles uitsluitend lokaal",
       "previouslyPinned": "tot nu toe lokaal vastgezet",
+      "inheritedFromCrop": "overgenomen van het gewas",
       "notPinnableIdentity": "Naam en ras horen bij het openbare item en kunnen niet lokaal worden vastgezet.",
       "emptyLocalValue": "Je gewas heeft hier geen waarde. Lege waarden worden niet gedeeld of lokaal bewaard. Bewerk het item rechtstreeks om een waarde uit de gewassenbibliotheek te verwijderen.",
       "notPinnableSpeciesInvariant": "Deze waarde geldt voor de hele gewassoort en kan alleen bij het algemene gewas lokaal worden vastgezet.",

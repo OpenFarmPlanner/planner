@@ -35,7 +35,7 @@ A biblioteca de culturas contém culturas mantidas pela comunidade, que qualquer
 - **Obter da biblioteca**: quando uma cultura importada muda na biblioteca, a alteração aparece na sua cultura e pode decidir que valores adotar.
 - **Fixar**: os valores próprios podem ser fixados localmente. As atualizações não os substituem.
 - **Partilhar**: **Partilhar na biblioteca** publica uma cultura própria ou as suas melhorias. O que partilha aparece na biblioteca assim que um moderador o aprovar. A decisão chega como notificação, com os comentários da moderação, se os houver. A moderação também pode aplicar só uma parte dos seus valores; a notificação indica então o que foi aplicado e o que não foi.
-- **Contribuir**: quando uma cultura ligada difere da sua entrada, **Contribuir para a biblioteca** permite escolher os valores a partilhar. Todos os outros valores ficam apenas no projeto.
+- **Contribuir**: quando uma cultura ligada difere da sua entrada, **Contribuir para a biblioteca** permite escolher os valores a partilhar. Todos os outros valores ficam apenas no projeto. Os valores que uma variedade apenas obtém da sua cultura não são partilhados como valores da variedade; a biblioteca completa-os a partir da entrada geral.
 
 Só os moderadores podem editar diretamente as entradas da biblioteca. Os restantes contribuem a partir das suas próprias culturas; para eles, o botão **Editar** fica desativado.
 

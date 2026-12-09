@@ -249,6 +249,21 @@ describe('PublicCropSyncPanel', () => {
     expect(within(row).getByTestId('public-crop-sync-toggle-notes')).toHaveTextContent('Ganzen Text anzeigen');
   });
 
+  it('marks a value inherited from the private crop and leaves it with the library by default', () => {
+    render(<Harness changes={[
+      { field: 'growth_duration_days', local_value: 60, public_value: null, pushable: true, local_inherited: true },
+      { field: 'harvest_duration_days', local_value: 20, public_value: null, pushable: true },
+    ]} />);
+
+    const inheritedRow = screen.getByTestId('public-crop-sync-row-growth_duration_days');
+    expect(within(inheritedRow).getByTestId('public-crop-sync-inherited-hint-growth_duration_days'))
+      .toHaveTextContent('von der Kultur übernommen');
+    expect(within(inheritedRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).toBeChecked();
+    const ownRow = screen.getByTestId('public-crop-sync-row-harvest_duration_days');
+    expect(within(ownRow).queryByTestId('public-crop-sync-inherited-hint-harvest_duration_days')).not.toBeInTheDocument();
+    expect(within(ownRow).getByRole('radio', { name: 'Aus Bibliothek übernehmen' })).not.toBeChecked();
+  });
+
   describe('with "Nur lokal"', () => {
     const PINNABLE_CHANGES: PublicCropSyncFieldChange[] = [
       { field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true, pinnable: true },

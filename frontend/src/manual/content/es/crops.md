@@ -35,7 +35,7 @@ La biblioteca de cultivos contiene cultivos mantenidos por la comunidad que cual
 - **Tomar de la biblioteca**: cuando un cultivo importado cambia en la biblioteca, lo ves en tu cultivo y decides qué valores adoptas.
 - **Fijar**: puedes fijar localmente tus propios valores. Las actualizaciones no los sobrescriben.
 - **Compartir**: **Compartir en la biblioteca** publica tu propio cultivo o tus mejoras. Lo que compartes aparece en la biblioteca en cuanto un moderador lo aprueba. Recibes la decisión como notificación, con los comentarios de la moderación si los hay. La moderación también puede aplicar solo una parte de tus valores; la notificación indica entonces qué se aplicó y qué no.
-- **Contribuir**: cuando un cultivo vinculado difiere de su ficha, **Contribuir a la biblioteca** te permite elegir los valores que quieres compartir. Todos los demás valores se quedan solo en tu proyecto.
+- **Contribuir**: cuando un cultivo vinculado difiere de su ficha, **Contribuir a la biblioteca** te permite elegir los valores que quieres compartir. Todos los demás valores se quedan solo en tu proyecto. Los valores que una variedad solo toma de su cultivo no se comparten como valores de la variedad; la biblioteca los completa a partir de la ficha general.
 
 Solo los moderadores pueden editar directamente las fichas de la biblioteca. Los demás contribuyen desde sus propios cultivos; el botón **Editar** queda desactivado para ellos.
 

@@ -35,7 +35,7 @@ The crop library contains community-maintained crops that every project can use.
 - **Take from library**: when an imported crop changes in the library, you see it on your crop and decide which values to take over.
 - **Pin**: you can pin your own values locally. Updates do not overwrite them.
 - **Share**: **Share to library** publishes your own crop or your improvements. Shared entries appear in the library once a moderator has approved them. You get the decision as a notification, with the moderator's feedback if there is any. A moderator may also apply only some of your values; the notification then lists what was applied and what was not.
-- **Contribute**: when a linked crop differs from its entry, **Contribute to library** lets you choose the values you want to share. All other values stay in your project only.
+- **Contribute**: when a linked crop differs from its entry, **Contribute to library** lets you choose the values you want to share. All other values stay in your project only. Values a variety only takes from its crop are not shared as variety values; the library fills them in from the general entry.
 
 Only moderators can edit library entries directly. Everyone else contributes through their own crops; the **Edit** button stays disabled for them.
 
