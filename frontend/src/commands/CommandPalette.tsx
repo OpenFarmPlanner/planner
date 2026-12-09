@@ -67,6 +67,8 @@ export function CommandPalette({ open, commands, onClose, onDismissShortcutHint 
     () => [...filterCommands(commands, query), ...manualCommands],
     [commands, manualCommands, query],
   );
+  // Manual sections arrive after the index has loaded; until then "no results" would be wrong.
+  const awaitingManual = query.trim().length > 0 && manualSearch.status === 'loading';
   const groupedCommands = useMemo(() => groupCommands(filteredCommands), [filteredCommands]);
   const groupedWithOffsets = useMemo(() => addGroupOffsets(groupedCommands), [groupedCommands]);
   // Grouping reorders commands (all "navigation"-group items together, etc.),
@@ -170,7 +172,11 @@ export function CommandPalette({ open, commands, onClose, onDismissShortcutHint 
           }}>
           {t('commandPalette.shortcutHint')}
         </Alert>}
-        {filteredCommands.length === 0 ? (
+        {filteredCommands.length === 0 && awaitingManual ? (
+          <Box role="status" sx={{ py: 2 }}>
+            <Typography color="text.secondary">{t('common:messages.loading')}</Typography>
+          </Box>
+        ) : filteredCommands.length === 0 ? (
           <Box sx={{ py: 2 }}>
             <Typography color="text.secondary">{t('commandPalette.emptyTitle')}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>

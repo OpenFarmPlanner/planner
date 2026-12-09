@@ -137,7 +137,10 @@ test('the compact topbar keeps the magnifier and the search respects the member 
   const input = page.getByRole('textbox', { name: 'Global search' });
   await expect(input).toBeFocused();
   await input.fill('delete project');
-  await expect(page.locator('[data-command-palette]').getByText('No matching results found.')).toBeVisible();
+  // The manual explains deleting projects; the project-admin setting itself stays hidden from a member.
+  await expect(searchResult(page, 'Projects')).toContainText('Manual › Projects and seasons');
+  await expect(searchResult(page, 'Delete project')).toHaveCount(0);
+  await expect(page.locator('[data-command-palette]').getByText('Settings', { exact: true })).toHaveCount(0);
 
   await input.fill('password');
   await expect(searchResult(page, 'Change password')).toContainText('Account settings › Sign-in & security');

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import i18n from '../i18n/config';
 import { CommandPalette } from '../commands/CommandPalette';
@@ -197,5 +197,19 @@ describe('CommandPalette as global search', () => {
     expect(within(tokenResult).getByText('Kontoeinstellungen › API-Zugriff')).toBeInTheDocument();
     const docsResult = screen.getByRole('button', { name: /API-Dokumentation öffnen/ });
     expect(docsResult).toHaveTextContent('öffnet in einem neuen Tab');
+  });
+
+  it('reports no results only once the manual index has been searched too', async () => {
+    render(<CommandPalette open commands={[]} onClose={vi.fn()} />);
+    const input = screen.getByRole('textbox', { name: 'Globale Suche' });
+
+    fireEvent.change(input, { target: { value: 'zzqxv' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Lädt...');
+    expect(screen.queryByText('Keine passenden Ergebnisse gefunden.')).not.toBeInTheDocument();
+    expect(await screen.findByText('Keine passenden Ergebnisse gefunden.')).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: 'Projekt' } });
+    await waitFor(() => expect(screen.getByText('Dokumentation')).toBeInTheDocument());
+    expect(screen.queryByText('Keine passenden Ergebnisse gefunden.')).not.toBeInTheDocument();
   });
 });
