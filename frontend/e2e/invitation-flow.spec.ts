@@ -170,4 +170,204 @@ test.describe('project invitation flow', () => {
     await page.goto('/invite/accept?token=this-token-does-not-exist');
     await expect(page.getByText('Ungültiger Einladungslink.')).toBeVisible();
   });
+
+  test('explains member and admin permissions for admins and members and matches enforced backend rights', async ({
+    browser,
+    page,
+    request,
+  }, testInfo) => {
+    const scenarioId = `role-permissions-${testInfo.workerIndex}`;
+    const fixture = await setupInviteFixture(request, scenarioId, 'accepted');
+
+    // --- 1. Admin flow on desktop ---
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/login');
+    await loginViaUi(page, fixture.admin.email, fixture.admin.password);
+    await expect(page).toHaveURL(/\/app\//);
+    await page.goto('/app/project-settings#members');
+
+    const membersSection = page.locator('#members');
+    await expect(membersSection).toBeVisible();
+    await expect(membersSection.getByText(fixture.invitee.email)).toBeVisible();
+
+    const roleSelect = membersSection.getByRole('combobox', { name: 'Rolle' });
+    await expect(roleSelect).toHaveText('Mitglied');
+    await expect(
+      membersSection.getByText('Mitglieder können Projektdaten wie Anbauflächen, Kulturen und Anbaupläne ansehen, anlegen, bearbeiten und löschen.'),
+    ).toBeVisible();
+
+    // Dropdown shows concise descriptions and updates the live sentence below.
+    await roleSelect.click();
+    const memberOption = page.getByRole('option', { name: 'Mitglied' });
+    const adminOption = page.getByRole('option', { name: 'Admin' });
+    await expect(memberOption.getByText('Projektdaten ansehen, bearbeiten und löschen')).toBeVisible();
+    await expect(adminOption.getByText('Zusätzlich Einstellungen, Mitglieder, Verlauf und Projektlöschung')).toBeVisible();
+    await adminOption.click();
+
+    await expect(roleSelect).toHaveText('Admin');
+    await expect(
+      membersSection.getByText('Admins haben dieselben Rechte und verwalten zusätzlich Projekteinstellungen, Mitglieder, Versionswiederherstellung und Projektlöschung.'),
+    ).toBeVisible();
+
+    // Keyboard-accessible Roles and permissions comparison popover.
+    const overviewTrigger = membersSection.getByRole('button', { name: 'Rollen und Rechte' });
+    await overviewTrigger.focus();
+    await page.keyboard.press('Enter');
+    const overviewDialog = page.getByRole('dialog', { name: 'Rollen und Rechte im Projekt' });
+    await expect(overviewDialog).toBeVisible();
+    await expect(overviewDialog.getByText(/Projektdaten ansehen, anlegen, bearbeiten und löschen/)).toBeVisible();
+    await expect(overviewDialog.getByText(/Projekteinstellungen bearbeiten/)).toBeVisible();
+    await expect(overviewDialog.getByText(/Frühere Projektstände im Versionsverlauf wiederherstellen/)).toBeVisible();
+    await expect(overviewDialog.getByText(/Projekt löschen, innerhalb von 30 Tagen wiederherstellen/)).toBeVisible();
+    await expect(overviewDialog.getByText(/nicht für Plattform-Administration/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(overviewDialog).toBeHidden();
+    await expect(overviewTrigger).toBeFocused();
+
+    // Existing member role-change menu exposes descriptions and the shared overview, and preserves role changes.
+    const inviteeRow = membersSection.locator('li').filter({ hasText: fixture.invitee.email });
+    const memberActionsButton = inviteeRow.getByRole('button');
+    await memberActionsButton.click();
+    const makeAdminItem = page.getByRole('menuitem', { name: 'Zum Admin machen' });
+    await expect(makeAdminItem.getByText('Zusätzlich Einstellungen, Mitglieder, Verlauf und Projektlöschung')).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Rollen und Rechte' }).click();
+    await expect(overviewDialog).toBeVisible();
+    await overviewDialog.getByRole('button', { name: 'Schließen' }).click();
+    await expect(overviewDialog).toBeHidden();
+
+    // Promote and demote back to member so existing workflow stays verified.
+    await memberActionsButton.click();
+    await page.getByRole('menuitem', { name: 'Zum Admin machen' }).click();
+    await expect(inviteeRow.getByText('Admin', { exact: true })).toBeVisible();
+    await memberActionsButton.click();
+    const makeMemberItem = page.getByRole('menuitem', { name: 'Zum Mitglied machen' });
+    await expect(makeMemberItem.getByText('Projektdaten ansehen, bearbeiten und löschen')).toBeVisible();
+    await makeMemberItem.click();
+    await expect(inviteeRow.getByText('Mitglied', { exact: true })).toBeVisible();
+
+    // --- 2. Non-admin member flow + real backend permission verification + mobile/landscape ---
+    const memberContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    try {
+      const memberPage = await memberContext.newPage();
+      await memberPage.goto('/login');
+      await loginViaUi(memberPage, fixture.invitee.email, fixture.invitee.password);
+      await expect(memberPage).toHaveURL(/\/app\//);
+      await memberPage.goto('/app/project-settings#members');
+
+      const memberSection = memberPage.locator('#members');
+      await expect(memberSection).toBeVisible();
+      await expect(memberSection.getByText(/Für die Mitgliederverwaltung benötigst du Admin-Rechte/)).toBeVisible();
+      await expect(memberSection.getByRole('heading', { name: 'Person einladen' })).toHaveCount(0);
+      await expect(memberSection.getByRole('heading', { name: 'Offene Einladungen' })).toHaveCount(0);
+      await expect(memberPage.getByRole('heading', { name: 'Projekt löschen' })).toHaveCount(0);
+
+      // Member can open the same permission overview.
+      const memberOverviewTrigger = memberSection.getByRole('button', { name: 'Rollen und Rechte' });
+      await memberOverviewTrigger.click();
+      const memberDialog = memberPage.getByRole('dialog', { name: 'Rollen und Rechte im Projekt' });
+      await expect(memberDialog).toBeVisible();
+      await expect(memberDialog.getByText(/Projektdaten ansehen, anlegen, bearbeiten und löschen/)).toBeVisible();
+      await memberPage.keyboard.press('Escape');
+      await expect(memberDialog).toBeHidden();
+
+      // Verify actual enforced backend rights match the displayed claims:
+      // ordinary member CAN create, edit and delete ordinary project data (crops),
+      // and CANNOT edit project settings, invite members or delete the project.
+      const permissionCheck = await memberPage.evaluate(async () => {
+        const csrfMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        const csrfToken = csrfMatch ? decodeURIComponent(csrfMatch[1]) : '';
+        const meRes = await fetch('/api/auth/me/', { credentials: 'include' });
+        const me = (await meRes.json()) as { memberships?: Array<{ project_id: number; role: string }> };
+        const projectId = me.memberships?.[0]?.project_id;
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+          'X-Project-Id': String(projectId),
+        };
+
+        const createCrop = await fetch('/api/crops/', {
+          method: 'POST',
+          credentials: 'include',
+          headers,
+          body: JSON.stringify({ name: 'Member Permission Check Crop', cultivation_types: ['direct_sowing'] }),
+        });
+        const created = createCrop.ok ? ((await createCrop.json()) as { id: number }) : null;
+        const editCrop = created
+          ? await fetch(`/api/crops/${created.id}/`, {
+              method: 'PATCH',
+              credentials: 'include',
+              headers,
+              body: JSON.stringify({ notes: 'edited by member' }),
+            })
+          : null;
+        const deleteCrop = created
+          ? await fetch(`/api/crops/${created.id}/`, {
+              method: 'DELETE',
+              credentials: 'include',
+              headers,
+            })
+          : null;
+
+        const patchProject = await fetch(`/api/projects/${projectId}/`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers,
+          body: JSON.stringify({ name: 'Unauthorized Rename' }),
+        });
+        const postInvite = await fetch(`/api/projects/${projectId}/invitations/`, {
+          method: 'POST',
+          credentials: 'include',
+          headers,
+          body: JSON.stringify({ email: 'blocked@example.com', role: 'member' }),
+        });
+        const deleteProject = await fetch(`/api/projects/${projectId}/`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers,
+        });
+
+        return {
+          createCropStatus: createCrop.status,
+          editCropStatus: editCrop?.status ?? 0,
+          deleteCropStatus: deleteCrop?.status ?? 0,
+          patchProjectStatus: patchProject.status,
+          postInviteStatus: postInvite.status,
+          deleteProjectStatus: deleteProject.status,
+        };
+      });
+
+      expect(permissionCheck.createCropStatus).toBe(201);
+      expect(permissionCheck.editCropStatus).toBe(200);
+      expect(permissionCheck.deleteCropStatus).toBe(204);
+      expect(permissionCheck.patchProjectStatus).toBe(403);
+      expect(permissionCheck.postInviteStatus).toBe(403);
+      expect(permissionCheck.deleteProjectStatus).toBe(403);
+
+      // Narrow phone portrait (375x800) and short phone landscape (667x375):
+      // full-screen dialog, no horizontal overflow, accessible close.
+      for (const viewport of [
+        { width: 375, height: 800 },
+        { width: 667, height: 375 },
+      ]) {
+        await memberPage.setViewportSize(viewport);
+        const overflowBefore = await memberPage.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(overflowBefore).toBeLessThanOrEqual(1);
+
+        await memberOverviewTrigger.click();
+        const mobileDialog = memberPage.getByRole('dialog', { name: 'Rollen und Rechte im Projekt' });
+        await expect(mobileDialog).toBeVisible();
+        await expect(mobileDialog).toHaveClass(/MuiDialog-paperFullScreen/);
+        const dialogOverflow = await memberPage.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(dialogOverflow).toBeLessThanOrEqual(1);
+        await mobileDialog.getByRole('button', { name: 'Schließen' }).click();
+        await expect(mobileDialog).toBeHidden();
+      }
+    } finally {
+      await memberContext.close();
+    }
+  });
 });

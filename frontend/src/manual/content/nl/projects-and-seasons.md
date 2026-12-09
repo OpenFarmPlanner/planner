@@ -8,10 +8,15 @@ Een project bevat alle gegevens van een bedrijf: teeltoppervlakken, gewassen, te
 ## Samenwerken in een team
 
 1. Open het menu rechtsboven en kies **Projectinstellingen**.
-2. Voer onder **Iemand uitnodigen** het e-mailadres in en kies **Uitnodigen**.
+2. Voer onder **Iemand uitnodigen** het e-mailadres in, kies de rol **Lid** of **Beheerder** en bevestig met **Uitnodigen**.
 3. De uitgenodigde persoon krijgt een e-mail en sluit zich aan bij het project.
 
-Iedereen in het project heeft de rol **Lid** of **Beheerder**; er is altijd minstens één beheerder. Wijzigingen van anderen verschijnen zonder dat je de pagina opnieuw hoeft te laden.
+Iedereen in het project heeft de rol **Lid** of **Beheerder**; er is altijd minstens één beheerder. Wijzigingen van anderen verschijnen zonder dat je de pagina opnieuw hoeft te laden. Via **Rollen en rechten** onder **Leden** open je het overzicht op elk moment:
+
+- **Lid:** bekijkt, maakt aan, bewerkt en verwijdert gewone projectgegevens (teeltoppervlakken, gewassen, teelten, oogsten, taken en leveranciers), beheert seizoenen en het seizoenspatroon, exporteert projectgegevens, bekijkt de ledenlijst en versiegeschiedenis en maakt eigen verplaatsingen in de grafische weergave ongedaan.
+- **Beheerder:** heeft alle rechten van een lid en kan daarnaast projectinstellingen bewerken (naam, regionale termen, standaardvaluta, standaardmaten voor bedden, teeltplanning), personen uitnodigen, uitnodigingen intrekken, rollen van andere leden wijzigen of hen verwijderen, eerdere projectversies uit de versiegeschiedenis herstellen en het project verwijderen of binnen 30 dagen herstellen.
+
+De rol **Beheerder** geldt alleen voor dat project — niet voor platformbeheer, moderatie van de openbare gewassenbibliotheek of API-tokens.
 
 ## Versiegeschiedenis
 

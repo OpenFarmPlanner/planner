@@ -752,4 +752,158 @@ describe('ProjectSettingsPage', () => {
     expect(within(section).getByText('Gib eine ganze Zahl von 0 bis 365 ein.')).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: 'Anbauplanung speichern' })).toBeDisabled();
   });
+
+  it('defaults invitations to Member, describes dropdown options and updates the summary sentence immediately', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
+    await waitFor(() => expect(listMock).toHaveBeenCalledWith(1));
+
+    const roleCombobox = screen.getByRole('combobox', { name: 'Rolle' });
+    expect(roleCombobox).toHaveTextContent('Mitglied');
+    expect(
+      screen.getByText('Mitglieder können Projektdaten wie Anbauflächen, Kulturen und Anbaupläne ansehen, anlegen, bearbeiten und löschen.'),
+    ).toBeInTheDocument();
+
+    await user.click(roleCombobox);
+    const memberOption = await screen.findByRole('option', { name: 'Mitglied' });
+    const adminOption = screen.getByRole('option', { name: 'Admin' });
+    expect(within(memberOption).getByText('Projektdaten ansehen, bearbeiten und löschen')).toBeInTheDocument();
+    expect(within(adminOption).getByText('Zusätzlich Einstellungen, Mitglieder, Verlauf und Projektlöschung')).toBeInTheDocument();
+
+    await user.click(adminOption);
+    expect(roleCombobox).toHaveTextContent('Admin');
+    expect(
+      screen.getByText('Admins haben dieselben Rechte und verwalten zusätzlich Projekteinstellungen, Mitglieder, Versionswiederherstellung und Projektlöschung.'),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('E-Mail'), 'admin-invitee@example.com');
+    await user.click(screen.getByRole('button', { name: 'Einladen' }));
+    await waitFor(() => expect(inviteMock).toHaveBeenCalledWith(1, { email: 'admin-invitee@example.com', role: 'admin' }));
+    // Resets back to Member default after successful submission.
+    await waitFor(() => expect(roleCombobox).toHaveTextContent('Mitglied'));
+    expect(
+      screen.getByText('Mitglieder können Projektdaten wie Anbauflächen, Kulturen und Anbaupläne ansehen, anlegen, bearbeiten und löschen.'),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the on-demand roles comparison popover on desktop and restores focus on close', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
+    await screen.findByText('Member Name');
+
+    const trigger = screen.getByRole('button', { name: 'Rollen und Rechte' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'Rollen und Rechte im Projekt' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(within(dialog).getByRole('heading', { level: 3, name: 'Mitglied' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { level: 3, name: 'Admin' })).toBeInTheDocument();
+    expect(within(dialog).getByText(/Projektdaten ansehen, anlegen, bearbeiten und löschen/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Projekteinstellungen bearbeiten/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Frühere Projektstände im Versionsverlauf wiederherstellen/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Projekt löschen, innerhalb von 30 Tagen wiederherstellen/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/nicht für Plattform-Administration, Moderation der öffentlichen Kulturbibliothek oder API-Tokens/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rollen und Rechte im Projekt' })).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('renders the roles comparison as a full-screen dialog on narrow mobile and short phone landscape viewports', async () => {
+    const originalMatchMedia = window.matchMedia;
+    const mockMatchMedia = (query: string) => ({
+      matches: query.includes('max-height: 500px') || query.includes('max-width:599.95px') || query.includes('max-width: 599.95px'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    });
+    window.matchMedia = vi.fn().mockImplementation(mockMatchMedia);
+    try {
+      const user = userEvent.setup();
+      render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
+      await screen.findByText('Member Name');
+
+      await user.click(screen.getByRole('button', { name: 'Rollen und Rechte' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Rollen und Rechte im Projekt' });
+      expect(dialog.className).toContain('MuiDialog-paperFullScreen');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('exposes role descriptions and the permission overview in the existing member role-change menu', async () => {
+    listMembersMock.mockResolvedValueOnce({
+      data: [
+        {
+          id: 11,
+          user: 2,
+          user_email: 'member@example.com',
+          user_display_name: 'Member Name',
+          project: 1,
+          role: 'member',
+          created_at: '2026-03-18T08:00:00Z',
+        },
+        {
+          id: 12,
+          user: 3,
+          user_email: 'co-admin@example.com',
+          user_display_name: 'Co Admin',
+          project: 1,
+          role: 'admin',
+          created_at: '2026-03-18T08:00:00Z',
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
+    await screen.findByText('Co Admin');
+
+    const memberMenuTrigger = screen.getByRole('button', { name: 'Aktionen für Member Name' });
+    await user.click(memberMenuTrigger);
+    const makeAdminItem = await screen.findByRole('menuitem', { name: 'Zum Admin machen' });
+    expect(within(makeAdminItem).getByText('Zusätzlich Einstellungen, Mitglieder, Verlauf und Projektlöschung')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('menuitem', { name: 'Rollen und Rechte' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rollen und Rechte im Projekt' });
+    expect(within(dialog).getByText(/Alle Rechte eines Mitglieds, zusätzlich:/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rollen und Rechte im Projekt' })).not.toBeInTheDocument());
+    await waitFor(() => expect(memberMenuTrigger).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'Aktionen für Co Admin' }));
+    const makeMemberItem = await screen.findByRole('menuitem', { name: 'Zum Mitglied machen' });
+    expect(within(makeMemberItem).getByText('Projektdaten ansehen, bearbeiten und löschen')).toBeInTheDocument();
+    await user.click(makeMemberItem);
+    await waitFor(() => expect(updateMemberMock).toHaveBeenCalledWith(1, 12, 'member'));
+  });
+
+  it('lets non-admin members open the permission overview without exposing management controls', async () => {
+    authState.user = {
+      id: 1,
+      memberships: [{ project_id: 1, project_name: 'Alpha', role: 'member' }],
+    };
+    const user = userEvent.setup();
+    render(<MemoryRouter><ProjectSettingsPage /></MemoryRouter>);
+
+    await screen.findByText('Member Name');
+    expect(screen.queryByRole('heading', { name: 'Person einladen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Aktionen für/ })).not.toBeInTheDocument();
+
+    const trigger = screen.getByRole('button', { name: 'Rollen und Rechte' });
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog', { name: 'Rollen und Rechte im Projekt' });
+    expect(within(dialog).getByText(/Projektdaten ansehen, anlegen, bearbeiten und löschen/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Projekteinstellungen bearbeiten/)).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rollen und Rechte im Projekt' })).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
 });

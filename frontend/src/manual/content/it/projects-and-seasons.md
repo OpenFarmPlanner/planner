@@ -8,10 +8,15 @@ Un progetto contiene tutti i dati di un’azienda: superfici, colture, serie, ra
 ## Lavorare in team
 
 1. Apri il menu in alto a destra e scegli **Impostazioni progetto**.
-2. In **Invita qualcuno** inserisci l’indirizzo e-mail e scegli **Invita**.
+2. In **Invita qualcuno** inserisci l’indirizzo e-mail, scegli il ruolo **Membro** o **Amministratore** e conferma con **Invita**.
 3. La persona invitata riceve un’e-mail e si unisce al progetto.
 
-Ogni persona del progetto ha il ruolo **Membro** o **Amministratore**; resta sempre almeno un amministratore. Le modifiche degli altri compaiono senza ricaricare la pagina.
+Ogni persona del progetto ha il ruolo **Membro** o **Amministratore**; resta sempre almeno un amministratore. Le modifiche degli altri compaiono senza ricaricare la pagina. Con **Ruoli e permessi** nella sezione **Membri** puoi aprire il confronto in qualsiasi momento:
+
+- **Membro:** visualizza, crea, modifica ed elimina i dati ordinari del progetto (superfici coltivate, colture, serie, raccolte, attività e fornitori), gestisce stagioni e modello di stagione, esporta i dati del progetto, consulta l’elenco dei membri e la cronologia delle versioni e annulla i propri spostamenti nella vista grafica.
+- **Amministratore:** ha tutti i permessi di un membro e può inoltre modificare le impostazioni del progetto (nome, termini regionali, valuta predefinita, dimensioni predefinite delle aiuole, pianificazione colturale), invitare persone, revocare inviti, cambiare il ruolo di altri membri o rimuoverli, ripristinare versioni precedenti dalla cronologia ed eliminare o ripristinare il progetto entro 30 giorni.
+
+Il ruolo **Amministratore** vale solo per quel progetto — non per l’amministrazione della piattaforma, la moderazione della biblioteca pubblica delle colture o i token API.
 
 ## Cronologia delle versioni
 

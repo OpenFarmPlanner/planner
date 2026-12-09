@@ -25,6 +25,13 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
   days once their `Parent epic: #N` declaration is durable, backfills open
   declared children and reports capacity. Reopened issues relink, edits of
   closed issues no longer relink, and a full epic fails with its capacity.
+- Project Settings → Members now explains the existing `member` and `admin`
+  project roles (`ProjectSettingsMembersSection`,
+  `ProjectRolePermissionsOverview`, #2455): compact option descriptions in the
+  invitation role selector and member role-change menu, a live role summary
+  beneath the invitation selector, and an on-demand responsive
+  Popover/Dialog comparison (`Roles and permissions`) reachable by both admins
+  and non-admin members across all seven locales and the user manual.
 - The token import (`/api/crop-imports/`) accepts `supplier_offers`,
   `selected_supplier_name`, `supplier_names`, the `*_windows` cells,
   `timing_windows` and `seed_requirements` through the spreadsheet import's

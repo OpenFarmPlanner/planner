@@ -8,10 +8,15 @@ A project holds all data of one farm: growing areas, crops, planting plans, harv
 ## Working as a team
 
 1. Open the menu at the top right and choose **Project settings**.
-2. Under **Invite someone**, enter the email address and choose **Invite**.
+2. Under **Invite someone**, enter the email address, choose the role **Member** or **Admin** and confirm with **Invite**.
 3. The invited person receives an email and joins the project.
 
-Everyone in the project has the role **Member** or **Admin**; there is always at least one admin. Changes made by others appear without reloading.
+Everyone in the project has the role **Member** or **Admin**; there is always at least one admin. Changes made by others appear without reloading. Choose **Roles and permissions** under **Members** to open the comparison at any time:
+
+- **Member:** Views, creates, edits and deletes ordinary project data (growing areas, crops, planting plans, harvests, tasks and suppliers), manages seasons and the season pattern, exports project data, views the member list and version history, and undoes their own Graphic moves.
+- **Admin:** Has all Member permissions and can also edit project settings (name, regional terms, default currency, default bed dimensions, crop planning), invite people, revoke invitations, change other members' roles or remove them, restore earlier project versions from version history, and delete or restore the project within 30 days.
+
+The **Admin** role applies only to that project — not to platform administration, public crop-library moderation or API tokens.
 
 ## Version history
 

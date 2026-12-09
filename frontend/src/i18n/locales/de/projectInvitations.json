@@ -56,6 +56,26 @@
   "roleLabel": "Rolle",
   "roleMember": "Mitglied",
   "roleAdmin": "Admin",
+  "roles": {
+    "overviewButton": "Rollen und Rechte",
+    "overviewTitle": "Rollen und Rechte im Projekt",
+    "memberShort": "Projektdaten ansehen, bearbeiten und löschen",
+    "adminShort": "Zusätzlich Einstellungen, Mitglieder, Verlauf und Projektlöschung",
+    "memberSummary": "Mitglieder können Projektdaten wie Anbauflächen, Kulturen und Anbaupläne ansehen, anlegen, bearbeiten und löschen.",
+    "adminSummary": "Admins haben dieselben Rechte und verwalten zusätzlich Projekteinstellungen, Mitglieder, Versionswiederherstellung und Projektlöschung.",
+    "adminIncludesMember": "Alle Rechte eines Mitglieds, zusätzlich:",
+    "memberPermissions": {
+      "data": "Projektdaten ansehen, anlegen, bearbeiten und löschen (z. B. Anbauflächen, Kulturen, Anbaupläne, Ernten, Aufgaben und Lieferanten)",
+      "workspace": "Saisonen und Saison-Muster verwalten, Projektdaten exportieren, Mitgliederliste und Versionsverlauf ansehen sowie eigene Verschiebungen in der Grafik rückgängig machen"
+    },
+    "adminPermissions": {
+      "settings": "Projekteinstellungen bearbeiten (Projektname, regionale Begriffe, Standardwährung, Standardmaße für Beete und Anbauplanung)",
+      "members": "Personen einladen, offene Einladungen widerrufen, Rollen anderer Mitglieder ändern und andere Mitglieder entfernen (mindestens ein Admin bleibt erhalten)",
+      "history": "Frühere Projektstände im Versionsverlauf wiederherstellen und Sammelaktionen rückgängig machen",
+      "projectLifecycle": "Projekt löschen, innerhalb von 30 Tagen wiederherstellen oder endgültig löschen"
+    },
+    "scopeNote": "Gilt nur für dieses Projekt – nicht für Plattform-Administration, Moderation der öffentlichen Kulturbibliothek oder API-Tokens (Tokens haben nie Admin-Rechte)."
+  },
   "sendInvite": "Einladen",
   "inviteSent": "Einladung gesendet.",
   "inviteResent": "Einladung erneut gesendet.",

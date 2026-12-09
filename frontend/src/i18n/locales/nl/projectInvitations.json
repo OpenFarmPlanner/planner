@@ -56,6 +56,26 @@
   "roleLabel": "Rol",
   "roleMember": "Lid",
   "roleAdmin": "Beheerder",
+  "roles": {
+    "overviewButton": "Rollen en rechten",
+    "overviewTitle": "Rollen en rechten in het project",
+    "memberShort": "Projectgegevens bekijken, bewerken en verwijderen",
+    "adminShort": "Ook instellingen, leden, geschiedenis en projectverwijdering",
+    "memberSummary": "Leden kunnen projectgegevens zoals teeltoppervlakken, gewassen en teelten bekijken, aanmaken, bewerken en verwijderen.",
+    "adminSummary": "Beheerders hebben dezelfde rechten en beheren daarnaast projectinstellingen, leden, versieherstel en het verwijderen van het project.",
+    "adminIncludesMember": "Alle rechten van een lid, plus:",
+    "memberPermissions": {
+      "data": "Projectgegevens bekijken, aanmaken, bewerken en verwijderen (bijv. teeltoppervlakken, gewassen, teelten, oogsten, taken en leveranciers)",
+      "workspace": "Seizoenen en het seizoenspatroon beheren, projectgegevens exporteren, de ledenlijst en versiegeschiedenis bekijken en eigen verplaatsingen in de grafische weergave ongedaan maken"
+    },
+    "adminPermissions": {
+      "settings": "Projectinstellingen bewerken (projectnaam, regionale termen, standaardvaluta, standaardmaten voor bedden en teeltplanning)",
+      "members": "Personen uitnodigen, openstaande uitnodigingen intrekken, rollen van andere leden wijzigen en andere leden verwijderen (er blijft altijd minstens één beheerder)",
+      "history": "Eerdere projectversies uit de versiegeschiedenis herstellen en gegroepeerde acties ongedaan maken",
+      "projectLifecycle": "Het project verwijderen, binnen 30 dagen herstellen of definitief verwijderen"
+    },
+    "scopeNote": "Geldt alleen voor dit project — niet voor platformbeheer, moderatie van de openbare gewassenbibliotheek of API-tokens (tokens hebben nooit beheerdersrechten)."
+  },
   "sendInvite": "Uitnodigen",
   "inviteSent": "Uitnodiging verstuurd.",
   "inviteResent": "Uitnodiging opnieuw verstuurd.",

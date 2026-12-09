@@ -56,6 +56,26 @@
   "roleLabel": "Rôle",
   "roleMember": "Membre",
   "roleAdmin": "Administrateur",
+  "roles": {
+    "overviewButton": "Rôles et droits",
+    "overviewTitle": "Rôles et droits dans le projet",
+    "memberShort": "Consulter, modifier et supprimer les données du projet",
+    "adminShort": "En plus : paramètres, membres, historique et suppression du projet",
+    "memberSummary": "Les membres peuvent consulter, créer, modifier et supprimer les données du projet, comme les surfaces de culture, cultures et séries.",
+    "adminSummary": "Les administrateurs ont les mêmes droits et gèrent en plus les paramètres du projet, les membres, la restauration de l'historique et la suppression du projet.",
+    "adminIncludesMember": "Tous les droits d'un membre, plus :",
+    "memberPermissions": {
+      "data": "Consulter, créer, modifier et supprimer les données du projet (p. ex. surfaces de culture, cultures, séries, récoltes, tâches et fournisseurs)",
+      "workspace": "Gérer les saisons et le modèle de saison, exporter les données du projet, consulter la liste des membres et l'historique des versions, et annuler ses propres déplacements dans la vue graphique"
+    },
+    "adminPermissions": {
+      "settings": "Modifier les paramètres du projet (nom du projet, termes régionaux, devise par défaut, dimensions par défaut des planches et planification des cultures)",
+      "members": "Inviter des personnes, révoquer les invitations en attente, modifier le rôle d'autres membres et retirer d'autres membres (au moins un administrateur reste toujours)",
+      "history": "Restaurer des versions antérieures du projet dans l'historique et annuler des opérations groupées",
+      "projectLifecycle": "Supprimer le projet, le restaurer sous 30 jours ou le supprimer définitivement"
+    },
+    "scopeNote": "S'applique uniquement à ce projet — pas à l'administration de la plateforme, à la modération de la bibliothèque publique de cultures ni aux jetons API (les jetons n'ont jamais de droits d'administrateur)."
+  },
   "sendInvite": "Inviter",
   "inviteSent": "Invitation envoyée.",
   "inviteResent": "Invitation renvoyée.",

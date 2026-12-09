@@ -56,6 +56,26 @@
   "roleLabel": "Função",
   "roleMember": "Membro",
   "roleAdmin": "Administrador",
+  "roles": {
+    "overviewButton": "Funções e permissões",
+    "overviewTitle": "Funções e permissões no projeto",
+    "memberShort": "Ver, editar e eliminar dados do projeto",
+    "adminShort": "Também definições, membros, histórico e eliminação do projeto",
+    "memberSummary": "Os membros podem ver, criar, editar e eliminar dados do projeto, como áreas de cultivo, culturas e séries.",
+    "adminSummary": "Os administradores têm as mesmas permissões e gerem também definições do projeto, membros, restauro do histórico e eliminação do projeto.",
+    "adminIncludesMember": "Todas as permissões de um membro, mais:",
+    "memberPermissions": {
+      "data": "Ver, criar, editar e eliminar dados do projeto (p. ex. áreas de cultivo, culturas, séries, colheitas, tarefas e fornecedores)",
+      "workspace": "Gerir épocas e o padrão de épocas, exportar os dados do projeto, consultar a lista de membros e o histórico de versões, e anular os próprios deslocamentos na vista gráfica"
+    },
+    "adminPermissions": {
+      "settings": "Editar definições do projeto (nome do projeto, termos regionais, moeda predefinida, dimensões predefinidas dos canteiros e planeamento de culturas)",
+      "members": "Convidar pessoas, revogar convites pendentes, alterar a função de outros membros e remover outros membros (permanece sempre pelo menos um administrador)",
+      "history": "Restaurar versões anteriores do projeto a partir do histórico e reverter operações agrupadas",
+      "projectLifecycle": "Eliminar o projeto, restaurá-lo no prazo de 30 dias ou eliminá-lo definitivamente"
+    },
+    "scopeNote": "Aplica-se apenas a este projeto — não à administração da plataforma, à moderação da biblioteca pública de culturas nem a tokens de API (os tokens nunca têm permissões de administrador)."
+  },
   "sendInvite": "Convidar",
   "inviteSent": "Convite enviado.",
   "inviteResent": "Convite reenviado.",

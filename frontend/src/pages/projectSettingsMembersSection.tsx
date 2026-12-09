@@ -9,13 +9,15 @@ import {
   FormControl,
   IconButton,
   InputLabel,
+  Link,
+  ListItemText,
   Menu,
   MenuItem,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
-import { useState, type FormEvent, type MouseEvent } from 'react';
+import { useId, useState, type FormEvent, type MouseEvent } from 'react';
 import type { ProjectInvitationPayload, ProjectMemberPayload } from '../api/api';
 import { GuestDemoNotice } from '../components/GuestDemoNotice';
 import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
@@ -23,6 +25,7 @@ import { SettingsSection, SettingsSubsection } from '../components/settings/Sett
 import { settingsActionButtonSx, settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { useTranslation } from '../i18n';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { ProjectRolePermissionsOverview } from './ProjectRolePermissionsOverview';
 import { EMAIL_PATTERN, memberInitials, type MembersFeedback, type ProjectRole } from './projectSettingsMembers';
 
 interface ProjectSettingsMembersSectionProps {
@@ -62,6 +65,16 @@ export function ProjectSettingsMembersSection({
   const [emailError, setEmailError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [menu, setMenu] = useState<{ anchor: HTMLElement; member: ProjectMemberPayload } | null>(null);
+  const [overviewAnchor, setOverviewAnchor] = useState<HTMLElement | null>(null);
+
+  const overviewId = useId();
+  const inviteRoleDescriptionId = useId();
+  const memberOptionLabelId = useId();
+  const memberOptionDescId = useId();
+  const adminOptionLabelId = useId();
+  const adminOptionDescId = useId();
+  const menuRoleLabelId = useId();
+  const menuRoleDescId = useId();
 
   const pendingInvitations = invitations
     .filter((invitation) => invitation.resolved_status === 'pending')
@@ -104,6 +117,55 @@ export function ProjectSettingsMembersSection({
     setMenu(null);
   };
 
+  const openOverview = (anchor: HTMLElement): void => {
+    setOverviewAnchor(anchor);
+  };
+
+  const closeOverview = (): void => {
+    const returnTarget = overviewAnchor;
+    setOverviewAnchor(null);
+    window.requestAnimationFrame(() => {
+      if (returnTarget && returnTarget.isConnected) {
+        returnTarget.focus();
+      }
+    });
+  };
+
+  const openOverviewFromMemberMenu = (): void => {
+    const rowTrigger = menu?.anchor ?? null;
+    setMenu(null);
+    if (rowTrigger) {
+      setOverviewAnchor(rowTrigger);
+    }
+  };
+
+  const renderOverviewTrigger = () => (
+    <Link
+      component="button"
+      type="button"
+      variant="body2"
+      underline="hover"
+      aria-haspopup="dialog"
+      aria-expanded={Boolean(overviewAnchor)}
+      aria-controls={overviewAnchor ? overviewId : undefined}
+      onClick={(event) => openOverview(event.currentTarget)}
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        minHeight: { xs: 44, sm: 'auto' },
+        px: { xs: 0.5, sm: 0 },
+        mx: { xs: -0.5, sm: 0 },
+        py: 0,
+        borderRadius: 1,
+        textAlign: 'start',
+        fontWeight: 500,
+        flexShrink: 0,
+      }}
+    >
+      {t('roles.overviewButton')}
+    </Link>
+  );
+
   return (
     <SettingsSection id="members" title={t('membersSectionTitle')}>
       <Stack spacing={3} divider={<Divider />}>
@@ -116,13 +178,17 @@ export function ProjectSettingsMembersSection({
         {canManageMembers ? (
           <SettingsSubsection title={t('inviteSectionTitle')}>
             <GuestDemoNotice messageKey="inviteMembers" />
-            <Stack
+            <Box
               component="form"
               noValidate
               onSubmit={(event) => void handleInviteSubmit(event)}
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={1.5}
-              sx={{ alignItems: { xs: 'stretch', sm: 'flex-start' } }}
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) 180px auto' },
+                columnGap: 1.5,
+                rowGap: { xs: 1.5, sm: 0 },
+                alignItems: { xs: 'stretch', sm: 'start' },
+              }}
             >
               <TextField
                 label={t('emailLabel')}
@@ -135,36 +201,99 @@ export function ProjectSettingsMembersSection({
                 }}
                 error={emailError !== null}
                 helperText={emailError ?? ' '}
-                sx={{ flex: { sm: '1 1 auto' }, minWidth: 0 }}
+                slotProps={{
+                  formHelperText: {
+                    sx: emailError === null ? { display: { xs: 'none', sm: 'block' } } : undefined,
+                  },
+                }}
+                sx={{ minWidth: 0, gridColumn: { sm: 1 }, gridRow: { sm: 1 } }}
               />
-              <FormControl sx={{ width: { xs: '100%', sm: 180 }, flexShrink: 0 }}>
+              <FormControl sx={{ width: '100%', minWidth: 0, gridColumn: { sm: 2 }, gridRow: { sm: 1 } }}>
                 <InputLabel id="project-invite-role-label">{t('roleLabel')}</InputLabel>
                 <Select
                   fullWidth
                   labelId="project-invite-role-label"
                   label={t('roleLabel')}
                   value={role}
+                  aria-describedby={inviteRoleDescriptionId}
+                  renderValue={(selected) => (selected === 'admin' ? t('roleAdmin') : t('roleMember'))}
+                  MenuProps={{ slotProps: { paper: { sx: { maxWidth: 320 } } } }}
                   onChange={(event) => setRole(event.target.value as ProjectRole)}
                 >
-                  <MenuItem value="member">{t('roleMember')}</MenuItem>
-                  <MenuItem value="admin">{t('roleAdmin')}</MenuItem>
+                  <MenuItem
+                    value="member"
+                    aria-labelledby={memberOptionLabelId}
+                    aria-describedby={memberOptionDescId}
+                    sx={{ whiteSpace: 'normal', alignItems: 'flex-start', py: 1 }}
+                  >
+                    <ListItemText
+                      primary={t('roleMember')}
+                      secondary={t('roles.memberShort')}
+                      slotProps={{
+                        primary: { id: memberOptionLabelId, variant: 'body2', sx: { fontWeight: 600 } },
+                        secondary: { id: memberOptionDescId, variant: 'caption' },
+                      }}
+                      sx={{ my: 0 }}
+                    />
+                  </MenuItem>
+                  <MenuItem
+                    value="admin"
+                    aria-labelledby={adminOptionLabelId}
+                    aria-describedby={adminOptionDescId}
+                    sx={{ whiteSpace: 'normal', alignItems: 'flex-start', py: 1 }}
+                  >
+                    <ListItemText
+                      primary={t('roleAdmin')}
+                      secondary={t('roles.adminShort')}
+                      slotProps={{
+                        primary: { id: adminOptionLabelId, variant: 'body2', sx: { fontWeight: 600 } },
+                        secondary: { id: adminOptionDescId, variant: 'caption' },
+                      }}
+                      sx={{ my: 0 }}
+                    />
+                  </MenuItem>
                 </Select>
               </FormControl>
+              <Box
+                sx={{
+                  gridColumn: { xs: 1, sm: '1 / -1' },
+                  gridRow: { sm: 2 },
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'baseline',
+                  columnGap: 1,
+                  rowGap: 0.25,
+                }}
+              >
+                <Typography id={inviteRoleDescriptionId} variant="body2" color="text.secondary">
+                  {role === 'admin' ? t('roles.adminSummary') : t('roles.memberSummary')}
+                </Typography>
+                {renderOverviewTrigger()}
+              </Box>
               <Button
                 type="submit"
                 variant="contained"
                 disabled={sending}
-                sx={{ ...settingsActionButtonSx, minHeight: { xs: settingsActionButtonSx.minHeight, sm: 40 }, flexShrink: 0 }}
+                sx={{
+                  ...settingsActionButtonSx,
+                  minHeight: { xs: settingsActionButtonSx.minHeight, sm: 40 },
+                  flexShrink: 0,
+                  gridColumn: { sm: 3 },
+                  gridRow: { sm: 1 },
+                }}
               >
                 {t('sendInvite')}
               </Button>
-            </Stack>
+            </Box>
           </SettingsSubsection>
         ) : (
           <Alert severity="info" sx={settingsFlatAlertSx}>{t('memberManagementNoAccess')}</Alert>
         )}
 
-        <SettingsSubsection title={t('membersCount', { count: members.length })}>
+        <SettingsSubsection
+          title={t('membersCount', { count: members.length })}
+          action={!canManageMembers ? renderOverviewTrigger() : undefined}
+        >
           {memberLoadError ? <Alert severity="error" sx={settingsFlatAlertSx}>{memberLoadError}</Alert> : null}
           {!memberLoadError && members.length === 0 ? (
             <Typography variant="body2" color="text.secondary">{t('membersEmpty')}</Typography>
@@ -219,16 +348,51 @@ export function ProjectSettingsMembersSection({
               })}
             </Stack>
           ) : null}
-          <Menu anchorEl={menu?.anchor ?? null} open={menu !== null} onClose={() => setMenu(null)}>
+          <Menu
+            anchorEl={menu?.anchor ?? null}
+            open={menu !== null}
+            onClose={() => setMenu(null)}
+            slotProps={{ paper: { sx: { maxWidth: 320 } } }}
+          >
             {menu?.member.role === 'admin' ? (
-              <MenuItem sx={{ minHeight: 44 }} onClick={() => runMenuAction((member) => onChangeRole(member, 'member'))}>
-                {t('makeMember')}
+              <MenuItem
+                aria-labelledby={menuRoleLabelId}
+                aria-describedby={menuRoleDescId}
+                sx={{ minHeight: 44, whiteSpace: 'normal', alignItems: 'flex-start', py: 1 }}
+                onClick={() => runMenuAction((member) => onChangeRole(member, 'member'))}
+              >
+                <ListItemText
+                  primary={t('makeMember')}
+                  secondary={t('roles.memberShort')}
+                  slotProps={{
+                    primary: { id: menuRoleLabelId, variant: 'body2' },
+                    secondary: { id: menuRoleDescId, variant: 'caption' },
+                  }}
+                  sx={{ my: 0 }}
+                />
               </MenuItem>
             ) : (
-              <MenuItem sx={{ minHeight: 44 }} onClick={() => runMenuAction((member) => onChangeRole(member, 'admin'))}>
-                {t('makeAdmin')}
+              <MenuItem
+                aria-labelledby={menuRoleLabelId}
+                aria-describedby={menuRoleDescId}
+                sx={{ minHeight: 44, whiteSpace: 'normal', alignItems: 'flex-start', py: 1 }}
+                onClick={() => runMenuAction((member) => onChangeRole(member, 'admin'))}
+              >
+                <ListItemText
+                  primary={t('makeAdmin')}
+                  secondary={t('roles.adminShort')}
+                  slotProps={{
+                    primary: { id: menuRoleLabelId, variant: 'body2' },
+                    secondary: { id: menuRoleDescId, variant: 'caption' },
+                  }}
+                  sx={{ my: 0 }}
+                />
               </MenuItem>
             )}
+            <MenuItem sx={{ minHeight: 44 }} onClick={openOverviewFromMemberMenu}>
+              {t('roles.overviewButton')}
+            </MenuItem>
+            <Divider />
             <MenuItem sx={{ minHeight: 44, color: 'error.main' }} onClick={() => runMenuAction(onRequestRemove)}>
               {t('removeMember')}
             </MenuItem>
@@ -274,6 +438,13 @@ export function ProjectSettingsMembersSection({
           </SettingsSubsection>
         ) : null}
       </Stack>
+
+      <ProjectRolePermissionsOverview
+        open={Boolean(overviewAnchor)}
+        anchorEl={overviewAnchor}
+        id={overviewId}
+        onClose={closeOverview}
+      />
     </SettingsSection>
   );
 }
