@@ -1157,8 +1157,10 @@
       },
       "edit": {
         "open": "Edit",
+        "moderatorsOnly": "Only moderators can edit library entries directly.",
         "title": "Edit public crop",
         "save": "Save",
+        "updateLibrary": "Update library",
         "saving": "Saving…",
         "success": "The public crop was updated.",
         "error": "The public crop could not be updated.",
@@ -1300,9 +1302,9 @@
     "libraryAction": {
       "publish": "Share to library",
       "publishTooltip": "Link to the crop library or publish your own crop.",
-      "pullUpdate": "Update crop",
+      "pullUpdate": "Take from library",
       "pullUpdateTooltip": "The library has a newer version. Review the changes and apply them to your project crop.",
-      "pushUpdate": "Update library",
+      "pushUpdate": "Contribute to library",
       "pushUpdateTooltip": "Your crop differs from the crop library. Share the values or keep them locally only.",
       "proposalPending": "Proposal under review",
       "proposalPendingTooltip": "Your changes to the crop library are awaiting approval.",

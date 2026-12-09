@@ -6,6 +6,13 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Restrict direct crop-library editing (`PUT`/`PATCH /api/public-crops/{id}/`,
+  `POST .../change-proposals/`) to library moderators; everyone else gets
+  `403 library_editor_moderator_required` and contributes through
+  `publish-public` / `public-sync`. A non-moderator's version restore is always
+  queued. The project crop page is labeled "My crops", and the crop's library
+  actions read "Take from library" / "Contribute to library" (#2417).
+
 - Replace the new-account write cap and the per-token write ceilings with one
   write budget per user, shared by the browser and all of the user's API tokens
   (`THROTTLE_USER_WRITE_BURST`, default 120/minute; `THROTTLE_USER_WRITE`,

@@ -1391,7 +1391,7 @@ export function CropForm({
       <Box component="span" sx={isPhoneOfferEditor ? { maxWidth: '100%' } : undefined}>
         <Button type="submit" variant="contained" disabled={isSaveDisabled}
           sx={isPhoneOfferEditor ? phoneOfferActionSx : undefined}>
-          {isSaving ? t('messages.saving') : isEdit ? t('form.save') : t('form.create')}
+          {isSaving ? t('messages.saving') : isEdit ? t(isProjectForm ? 'form.save' : 'library.page.edit.updateLibrary') : t('form.create')}
         </Button>
       </Box>
     </AppTooltip>

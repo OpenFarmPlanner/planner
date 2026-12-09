@@ -13,6 +13,8 @@ export type CreatePublicCropLibraryCommandSpecsOptions = {
   goToRelativeCrop: (direction: 'next' | 'previous') => void;
   handleImport: () => void;
   openEditDialog: () => void;
+  /** Direct library editing is moderator-only; the command stays listed but disabled otherwise. */
+  canEdit: boolean;
   selectedCrop?: PublicCrop | null;
   importAction: PublicCropImportAction | null;
   importing: boolean;
@@ -25,6 +27,7 @@ export function createPublicCropLibraryCommandSpecs({
   goToRelativeCrop,
   handleImport,
   openEditDialog,
+  canEdit,
   selectedCrop,
   importAction,
   importing,
@@ -49,7 +52,7 @@ export function createPublicCropLibraryCommandSpecs({
       shortcutHint: 'Alt+E',
       keys: { alt: true, key: 'e' },
       contextTags: ['publicCropLibrary'],
-      isEnabled: () => Boolean(selectedCrop),
+      isEnabled: () => Boolean(selectedCrop) && canEdit,
       action: openEditDialog,
     },
     {

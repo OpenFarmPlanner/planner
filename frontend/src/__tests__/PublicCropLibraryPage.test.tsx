@@ -933,6 +933,28 @@ describe('PublicCropLibraryPage', () => {
 
     await screen.findByRole('heading', { level: 2, name: 'Tomate' });
     expect(screen.queryByTestId('guest-demo-notice')).not.toBeInTheDocument();
+  });
+
+  it('keeps Edit visible but disabled for a non-moderator and explains why (#2417)', async () => {
+    const user = userEvent.setup();
+    renderPage(['/app/crop-library?cropId=1']);
+
+    await screen.findByRole('heading', { level: 2, name: 'Tomate' });
+    const edit = within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Bearbeiten' });
+    expect(edit).toBeDisabled();
+    await user.hover(edit.parentElement ?? edit);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Nur Moderatoren können Bibliothekseinträge direkt bearbeiten.',
+    );
+    fireEvent.keyDown(document.body, { key: 'e', altKey: true });
+    expect(screen.queryByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' })).not.toBeInTheDocument();
+  });
+
+  it('lets a moderator open the library editor', async () => {
+    authMocks.user.is_public_library_moderator = true;
+    renderPage(['/app/crop-library?cropId=1']);
+
+    await screen.findByRole('heading', { level: 2, name: 'Tomate' });
     expect(within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Bearbeiten' })).toBeEnabled();
   });
 
@@ -2131,6 +2153,7 @@ describe('PublicCropLibraryPage', () => {
   }, 30000);
 
   it('submits only the edited harvest duration and keeps the published crop while awaiting approval', async () => {
+    authMocks.user.is_public_library_moderator = true;
     const user = userEvent.setup();
     publicCropApiMocks.update.mockResolvedValueOnce({
       status: 202, data: { id: 97, public_crop: 1, proposed_data: { harvest_duration_days: 4 } },
@@ -2142,7 +2165,7 @@ describe('PublicCropLibraryPage', () => {
     const snackbar = new Promise<GlobalSnackbarDetail>(resolve => {
       window.addEventListener(GLOBAL_SNACKBAR_EVENT, event => resolve((event as CustomEvent).detail), { once: true });
     });
-    await user.click(dialog.getByRole('button', { name: 'Speichern' }));
+    await user.click(dialog.getByRole('button', { name: 'Bibliothek aktualisieren' }));
     expect(publicCropApiMocks.update).toHaveBeenCalledWith(1, { base_version: 1, harvest_duration_days: 4 });
     expect(await snackbar).toMatchObject({ message: 'Deine Änderungen an der Kulturbibliothek warten auf Freigabe.' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -2151,6 +2174,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('saves a translation-only edit without submitting an empty crop proposal', async () => {
+    authMocks.user.is_public_library_moderator = true;
     await i18n.changeLanguage('en');
     const user = userEvent.setup();
     renderPage(['/app/crop-library?cropId=1']);
@@ -2158,14 +2182,15 @@ describe('PublicCropLibraryPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit public crop' }));
     fireEvent.change(dialog.getByLabelText('English translation'), { target: { value: 'A robust variety.' } });
-    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await user.click(dialog.getByRole('button', { name: 'Update library' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(publicCropApiMocks.updateTranslations).toHaveBeenCalledWith(1, { en: 'A robust variety.' });
     expect(publicCropApiMocks.update).not.toHaveBeenCalled();
   });
 
-  it('keeps the public crop variety read-only for non-admin contributors', async () => {
+  it('keeps the public crop variety read-only for non-admin moderators', async () => {
+    authMocks.user.is_public_library_moderator = true;
     const user = userEvent.setup();
     renderPage();
 
@@ -2204,6 +2229,7 @@ describe('PublicCropLibraryPage', () => {
   }, 30000);
 
   it('keeps the saved public crop details while the search field filters locally', async () => {
+    authMocks.user.is_public_library_moderator = true;
     const user = userEvent.setup();
     const pendingUpdate = createDeferred<{ data: PublicCrop }>();
     publicCropApiMocks.update.mockReturnValueOnce(pendingUpdate.promise);
@@ -2216,7 +2242,7 @@ describe('PublicCropLibraryPage', () => {
     const editDialog = await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' });
 
     fireEvent.change(within(editDialog).getByLabelText('Wachstumsdauer (Tage)'), { target: { value: '48' } });
-    await user.click(within(editDialog).getByRole('button', { name: 'Speichern' }));
+    await user.click(within(editDialog).getByRole('button', { name: 'Bibliothek aktualisieren' }));
     await waitFor(() => expect(publicCropApiMocks.update).toHaveBeenCalledTimes(1));
 
     fireEvent.change(searchInput, { target: { value: 'Roma' } });
@@ -2524,6 +2550,7 @@ describe('PublicCropLibraryPage', () => {
   });
 
   it('supports the same keyboard shortcuts as the project crop list (Alt+E, Alt+I, Alt+Shift+arrows)', async () => {
+    authMocks.user.is_public_library_moderator = true;
     publicCropApiMocks.importToProject.mockResolvedValue({ data: { crop: {}, operation: 'created' } });
     const user = userEvent.setup();
     renderPage();
@@ -2701,7 +2728,7 @@ describe('PublicCropLibraryPage', () => {
       await user.click(within(cropDetailHeader).getByRole('button', { name: 'Bearbeiten' }));
       const editDialog = await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' });
       fireEvent.change(within(editDialog).getByLabelText('Notizen'), { target: { value: 'Aktualisierte Notizen.' } });
-      await user.click(within(editDialog).getByRole('button', { name: 'Speichern' }));
+      await user.click(within(editDialog).getByRole('button', { name: 'Bibliothek aktualisieren' }));
 
       await waitFor(() => expect(
         within(screen.getByTestId('public-crop-detail-header')).getByRole('button', { name: 'Im Projekt aktualisieren' }),

@@ -18,6 +18,7 @@ function buildOptions(
     goToRelativeCrop: vi.fn(),
     handleImport: vi.fn(),
     openEditDialog: vi.fn(),
+    canEdit: true,
     selectedCrop: CROP as PublicCrop | null,
     importAction: 'variety' as const,
     importing: false,
@@ -103,6 +104,8 @@ describe('createPublicCropLibraryCommandSpecs', () => {
     it('needs a selected crop', () => {
       expect(commandById({}, 'publicCropLibrary.edit')?.isEnabled?.()).toBe(true);
       expect(commandById({ selectedCrop: null }, 'publicCropLibrary.edit')?.isEnabled?.()).toBe(false);
+      // Only moderators edit library entries directly (#2417).
+      expect(commandById({ canEdit: false }, 'publicCropLibrary.edit')?.isEnabled?.()).toBe(false);
     });
 
     it('stays available while an import is running', () => {

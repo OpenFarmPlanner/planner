@@ -1,4 +1,4 @@
-Under **Crops** you maintain the crops you grow with their key properties: spacing, growing times, propagation, sowing rate and yields. Planting plans, the planting calendar, seed demand and young plant demand calculate with these data.
+Under **My crops** you maintain the crops you grow with their key properties: spacing, growing times, propagation, sowing rate and yields. Planting plans, the planting calendar, seed demand and young plant demand calculate with these data.
 
 ## Crops and varieties
 
@@ -32,9 +32,12 @@ Planning uses a crop's good and bad neighbours to check companion planting on th
 The crop library contains community-maintained crops that every project can use.
 
 - **Import**: take a crop into your project as your own copy.
-- **Update**: when an imported crop changes in the library, you see it on your crop and decide which values to take over.
+- **Take from library**: when an imported crop changes in the library, you see it on your crop and decide which values to take over.
 - **Pin**: you can pin your own values locally. Updates do not overwrite them.
 - **Share**: **Share to library** publishes your own crop or your improvements. Shared entries appear in the library once a moderator has approved them. You get the decision as a notification, with the moderator's feedback if there is any. A moderator may also apply only some of your values; the notification then lists what was applied and what was not.
+- **Contribute**: when a linked crop differs from its entry, **Contribute to library** lets you choose the values you want to share. All other values stay in your project only.
+
+Only moderators can edit library entries directly. Everyone else contributes through their own crops; the **Edit** button stays disabled for them.
 
 Every change in the library is saved as a version. Under **Discussions** you can talk with others about an entry.
 

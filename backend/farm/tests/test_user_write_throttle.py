@@ -28,6 +28,7 @@ from accounts.throttling import (
 )
 from accounts.trust import grant_established_trust, resolve_trust_level
 from crops.models import CropLibraryApiToken
+from crops.permissions import grant_public_library_moderator_access
 from farm.agent_api.permissions import DECLARED_AGENT_CLIENT_TYPE, DECLARED_CLIENT_TYPE_HEADER
 from farm.agent_api.throttling import ApiTokenReadRateThrottle
 from farm.models import Crop, Project, ProjectApiToken, ProjectMembership, PublicCrop
@@ -242,6 +243,8 @@ class LibraryWriteScopeTests(WriteBudgetTestCase):
             name='Tomato', variety='Roma', status=PublicCrop.STATUS_PUBLISHED,
             created_by=self.author,
         )
+        # The library editor is moderator-only (#2417); its writes share one budget.
+        grant_public_library_moderator_access(self.user)
 
     def _edit(self, index: int):
         url = f'{self.PUBLIC_CROPS}{self.public_crop.id}/'
@@ -258,11 +261,11 @@ class LibraryWriteScopeTests(WriteBudgetTestCase):
             self.assertEqual(self.create_crop('Private work'), 201)
 
     @override_settings(PUBLIC_CROP_MAX_PENDING_PROPOSALS_PER_USER=100)
-    def test_a_new_account_gets_60_moderated_library_writes_an_hour(self) -> None:
+    def test_a_new_moderator_account_gets_60_queued_library_writes_an_hour(self) -> None:
         self._assert_61st_library_write_is_refused(202)
         self.assertEqual(resolve_trust_level(self.user), AccountTrustProfile.TRUST_NEW)
 
-    def test_an_established_account_gets_the_same_60_library_writes(self) -> None:
+    def test_an_established_moderator_gets_the_same_60_library_writes(self) -> None:
         grant_established_trust(self.user)
         self._assert_61st_library_write_is_refused(200)
 

@@ -57,7 +57,7 @@ describe('CropLibraryActionButton', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Kultur aktualisieren' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aus Bibliothek übernehmen' }));
     expect(apiMocks.publicUpdate).toHaveBeenCalledTimes(1);
   });
 
@@ -75,7 +75,7 @@ describe('CropLibraryActionButton', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Bibliothek aktualisieren' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zur Bibliothek beitragen' }));
     expect(onPublish).toHaveBeenCalledTimes(1);
   });
 
@@ -92,7 +92,7 @@ describe('CropLibraryActionButton', () => {
       />,
     );
 
-    fireEvent.mouseOver(screen.getByRole('button', { name: 'Bibliothek aktualisieren' }));
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Zur Bibliothek beitragen' }));
     expect(await screen.findByRole('tooltip', {}, { timeout: 4000 })).toHaveTextContent(
       'Deine Kultur weicht von der Kulturbibliothek ab. Teile die Werte oder behalte sie nur lokal.',
     );
@@ -155,7 +155,7 @@ describe('CropLibraryActionButton', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Kultur aktualisieren' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aus Bibliothek übernehmen' })).not.toBeInTheDocument();
     const chip = screen.getByTestId('crop-detail-library-status');
     expect(chip).toHaveTextContent('Update abgelehnt');
 
@@ -236,7 +236,7 @@ describe('CropLibraryActionButton', () => {
       />,
     );
 
-    const button = screen.getByRole('button', { name: 'Kultur aktualisieren' });
+    const button = screen.getByRole('button', { name: 'Aus Bibliothek übernehmen' });
     expect(button).toBeDisabled();
     expect(button.parentElement).toHaveAttribute(
       'aria-label',
@@ -258,7 +258,7 @@ describe('CropLibraryActionButton', () => {
       />,
     );
 
-    const button = screen.getByRole('button', { name: 'Bibliothek aktualisieren' });
+    const button = screen.getByRole('button', { name: 'Zur Bibliothek beitragen' });
     expect(button).toBeDisabled();
     expect(button.querySelector('.MuiCircularProgress-root')).toBeInTheDocument();
   });

@@ -6,7 +6,8 @@ import { apiRequest, loginWithDeterministicProject, setViewportPreset, VIEWPORTS
 // plus the "Importiert" badge must wrap onto more rows rather than overflow the
 // card horizontally.
 test('the crop detail badge row wraps instead of overflowing at every viewport', async ({ page, request }, testInfo) => {
-  await loginWithDeterministicProject(page, request, `crop-badge-row-${testInfo.workerIndex}`);
+  // Simulating a newer library version needs the moderator-only direct editor (#2417).
+  await loginWithDeterministicProject(page, request, `crop-badge-row-${testInfo.workerIndex}`, { loginAsAdmin: true, libraryModerator: true });
   await page.goto('/app/crops');
   await waitForPageStable(page, /Kulturbibliothek/i);
 
@@ -60,7 +61,7 @@ test('the crop detail badge row wraps instead of overflowing at every viewport',
 
   const cases: Array<{ id: number; control: RegExp; testId?: string }> = [
     { id: unlinked.id, control: /In Bibliothek teilen/ },
-    { id: published.id, control: /Bibliothek aktualisieren/ },
+    { id: published.id, control: /Zur Bibliothek beitragen/ },
     { id: declined.id, control: /Update abgelehnt/, testId: 'crop-detail-library-status' },
   ];
 
@@ -98,10 +99,10 @@ test('the crop detail badge row wraps instead of overflowing at every viewport',
 });
 
 // Declining a library update is a stored decision, not just a closed dialog:
-// the "Kultur aktualisieren" button has to stay gone across reloads until the
+// the "Aus Bibliothek übernehmen" button has to stay gone across reloads until the
 // public entry moves to a version the user never decided on.
 test('declining a library update retires the button until the public entry changes again', async ({ page, request }, testInfo) => {
-  await loginWithDeterministicProject(page, request, `crop-badge-decline-${testInfo.workerIndex}`);
+  await loginWithDeterministicProject(page, request, `crop-badge-decline-${testInfo.workerIndex}`, { loginAsAdmin: true, libraryModerator: true });
   await page.goto('/app/crops');
   await waitForPageStable(page, /Kulturbibliothek/i);
 
@@ -128,7 +129,7 @@ test('declining a library update retires the button until the public entry chang
   });
 
   const badgeRow = page.getByTestId('crop-detail-badge-row');
-  const pullButton = badgeRow.getByRole('button', { name: 'Kultur aktualisieren' });
+  const pullButton = badgeRow.getByRole('button', { name: 'Aus Bibliothek übernehmen' });
   const statusChip = badgeRow.getByTestId('crop-detail-library-status');
 
   await page.goto(`/app/crops?cropId=${crop.id}`);

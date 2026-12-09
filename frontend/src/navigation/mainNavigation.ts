@@ -27,7 +27,7 @@ export interface MainNavigationItem {
 
 export const MAIN_NAV_ITEMS: MainNavigationItem[] = [
   { to: '/app/fields-beds', group: 'masterData', labelKey: 'fieldsAndBeds', activePathPrefixes: ['/app/fields-beds/'], keywords: ['anbauflächen', 'felder', 'beete'], requiresProject: true },
-  { to: '/app/crops', group: 'masterData', labelKey: 'crops', keywords: ['kulturen', 'kultur'], requiresProject: true },
+  { to: '/app/crops', group: 'masterData', labelKey: 'crops', keywords: ['kulturen', 'kultur', 'meine kulturen', 'my crops'], requiresProject: true },
   { to: '/app/crop-library', group: 'masterData', labelKey: 'cropLibrary', keywords: ['kulturbibliothek', 'öffentliche kulturen', 'crop library'], requiresProject: true },
   { to: '/app/planting-plans', group: 'planning', labelKey: 'plantingPlans', activeAliases: ['/app/anbauplaene'], activePathPrefixes: ['/app/planting-plans/', '/app/anbauplaene/'], keywords: ['anbaupläne', 'pläne', 'planung'], requiresProject: true },
   { to: '/app/gantt-chart', group: 'planning', labelKey: 'ganttChart', keywords: ['anbaukalender', 'kalender', 'gantt'], requiresProject: true },

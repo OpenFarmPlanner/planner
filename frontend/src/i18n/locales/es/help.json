@@ -18,7 +18,7 @@
       ]
     },
     {
-      "title": "Cultivos",
+      "title": "Mis cultivos",
       "points": [
         "Introduce aquí los datos de tus cultivos o recurre a la biblioteca de cultivos."
       ]
@@ -144,7 +144,7 @@
       }
     },
     "crops": {
-      "title": "Ayuda: Cultivos",
+      "title": "Ayuda: Mis cultivos",
       "intro": "Gestiona aquí los cultivos y sus propiedades principales. Estos datos se usan en las series, el calendario y la necesidad de semillas.",
       "sections": [
         {

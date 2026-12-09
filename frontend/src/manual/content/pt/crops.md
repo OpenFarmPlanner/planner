@@ -1,4 +1,4 @@
-Em **Culturas** mantém as culturas que cultiva, com as suas propriedades principais: espaçamentos, tempos de cultivo, viveiro, densidade de sementeira e rendimentos. As séries, o calendário de cultivo e as necessidades de sementes e de plantas de viveiro calculam com estes dados.
+Em **As minhas culturas** mantém as culturas que cultiva, com as suas propriedades principais: espaçamentos, tempos de cultivo, viveiro, densidade de sementeira e rendimentos. As séries, o calendário de cultivo e as necessidades de sementes e de plantas de viveiro calculam com estes dados.
 
 ## Culturas e variedades
 
@@ -32,9 +32,12 @@ O planeamento usa os bons e maus vizinhos de uma cultura para verificar a consoc
 A biblioteca de culturas contém culturas mantidas pela comunidade, que qualquer projeto pode usar.
 
 - **Importar**: copia uma cultura para o projeto como cópia própria.
-- **Atualizar**: quando uma cultura importada muda na biblioteca, a alteração aparece na sua cultura e pode decidir que valores adotar.
+- **Obter da biblioteca**: quando uma cultura importada muda na biblioteca, a alteração aparece na sua cultura e pode decidir que valores adotar.
 - **Fixar**: os valores próprios podem ser fixados localmente. As atualizações não os substituem.
 - **Partilhar**: **Partilhar na biblioteca** publica uma cultura própria ou as suas melhorias. O que partilha aparece na biblioteca assim que um moderador o aprovar. A decisão chega como notificação, com os comentários da moderação, se os houver. A moderação também pode aplicar só uma parte dos seus valores; a notificação indica então o que foi aplicado e o que não foi.
+- **Contribuir**: quando uma cultura ligada difere da sua entrada, **Contribuir para a biblioteca** permite escolher os valores a partilhar. Todos os outros valores ficam apenas no projeto.
+
+Só os moderadores podem editar diretamente as entradas da biblioteca. Os restantes contribuem a partir das suas próprias culturas; para eles, o botão **Editar** fica desativado.
 
 Cada alteração na biblioteca fica guardada como versão. Em **Discussões** pode falar sobre uma entrada com outras pessoas.
 

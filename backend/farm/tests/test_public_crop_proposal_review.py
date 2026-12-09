@@ -15,7 +15,14 @@ from accounts.models import UserProjectSettings
 from accounts.trust import grant_established_trust
 from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
-from farm.models import PublicCrop, PublicCropChangeProposal
+from farm.crops.serializers.public import PublicCropChangeProposalSerializer
+from farm.models import (
+    Project,
+    ProjectApiToken,
+    ProjectMembership,
+    PublicCrop,
+    PublicCropChangeProposal,
+)
 from farm.services.public_crop_proposals import (
     BASE_RECORDED,
     BASE_UNKNOWN,
@@ -62,14 +69,37 @@ class ProposalReviewCase(DRFAPITestCase):
             growth_duration_days=50, harvest_duration_days=20, **values,
         )
 
-    def _submit(
-        self, entry: PublicCrop, data: dict[str, Any], **extra: Any,
-    ) -> PublicCropChangeProposal:
-        response = self.contributor_client.patch(
-            f'{API}{entry.pk}/', {**data, **extra}, format='json',
+    def _submit(self, entry: PublicCrop, data: dict[str, Any]) -> PublicCropChangeProposal:
+        """Queue the contributor's edit as their project-crop contribution would (#2417).
+
+        Ordinary accounts no longer reach the direct editor; their edits arrive
+        through `publish-public` / `public-sync`, which validate the values and
+        record the entry's current version as the proposal's base.
+        """
+        serializer = PublicCropChangeProposalSerializer(
+            data={'summary': 'Contribution', 'proposed_data': data},
+            context={'public_crop': entry},
         )
-        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
-        return PublicCropChangeProposal.objects.get(pk=response.data['id'])
+        serializer.is_valid(raise_exception=True)
+        entry.refresh_from_db()
+        return serializer.save(
+            public_crop=entry, proposed_by=self.contributor,
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            **edit_proposal_base(entry, serializer.validated_data['proposed_data']),
+        )
+
+    def _moderator_token_client(self) -> APIClient:
+        """A moderator's project token: its edits are still queued for review."""
+        project = Project.objects.create(name='Moderator farm', slug='moderator-farm')
+        ProjectMembership.objects.create(
+            user=self.moderator, project=project, role=ProjectMembership.ROLE_ADMIN,
+        )
+        _token, raw = ProjectApiToken.create_token(
+            user=self.moderator, project=project, name='Review', scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        return client
 
     def _edit(self, entry: PublicCrop, data: dict[str, Any]) -> PublicCrop:
         entry.refresh_from_db()
@@ -308,8 +338,14 @@ class PublicCropProposalReviewTest(ProposalReviewCase):
         loaded_version = entry.version
         self._edit(entry, {'notes': 'Newer note'})
 
-        proposal = self._submit(entry, {'notes': 'Contributor note'}, base_version=loaded_version)
-        unknown = self.contributor_client.patch(
+        token_client = self._moderator_token_client()
+        response = token_client.patch(
+            f'{API}{entry.pk}/', {'notes': 'Contributor note', 'base_version': loaded_version},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+        proposal = PublicCropChangeProposal.objects.get(pk=response.data['id'])
+        unknown = token_client.patch(
             f'{API}{entry.pk}/', {'notes': 'Other', 'base_version': loaded_version + 50},
             format='json',
         )
@@ -322,12 +358,14 @@ class PublicCropProposalReviewTest(ProposalReviewCase):
 
     def test_an_explicit_proposal_records_its_base(self):
         entry = self._entry()
-        response = self.contributor_client.post(
-            f'{API}{entry.pk}/change-proposals/',
-            {'summary': 'Better notes', 'proposed_data': {'notes': 'Sow thinly.'}},
-            format='json',
+        body = {'summary': 'Better notes', 'proposed_data': {'notes': 'Sow thinly.'}}
+        refused = self.contributor_client.post(
+            f'{API}{entry.pk}/change-proposals/', body, format='json',
         )
+        response = self.client.post(f'{API}{entry.pk}/change-proposals/', body, format='json')
 
+        self.assertEqual(refused.status_code, status.HTTP_403_FORBIDDEN, refused.data)
+        self.assertEqual(refused.data['code'], 'library_editor_moderator_required')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertEqual(
             (response.data['base_version'], response.data['base_status']),

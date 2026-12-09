@@ -1,4 +1,4 @@
-Unter **Kulturen** pflegst du die Kulturen, die du anbaust, mit ihren wichtigsten Eigenschaften: Abstände, Kulturdauer, Anzucht, Aussaatmenge und Erträge. Anbaupläne, Anbaukalender, Saatgut- und Jungpflanzenbedarf rechnen mit diesen Daten.
+Unter **Meine Kulturen** pflegst du die Kulturen, die du anbaust, mit ihren wichtigsten Eigenschaften: Abstände, Kulturdauer, Anzucht, Aussaatmenge und Erträge. Anbaupläne, Anbaukalender, Saatgut- und Jungpflanzenbedarf rechnen mit diesen Daten.
 
 ## Kulturen und Sorten
 
@@ -32,9 +32,12 @@ Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf d
 Die Kulturbibliothek enthält gemeinschaftlich gepflegte Kulturen, die alle Projekte nutzen können.
 
 - **Importieren**: Übernimm eine Kultur als eigene Kopie in dein Projekt.
-- **Aktualisieren**: Ändert sich eine importierte Kultur in der Bibliothek, siehst du das bei deiner Kultur und entscheidest, welche Werte du übernimmst.
+- **Aus Bibliothek übernehmen**: Ändert sich eine importierte Kultur in der Bibliothek, siehst du das bei deiner Kultur und entscheidest, welche Werte du übernimmst.
 - **Fixieren**: Eigene Werte kannst du lokal fixieren. Sie werden bei Updates nicht überschrieben.
 - **Teilen**: Mit **In Bibliothek teilen** veröffentlichst du eine eigene Kultur oder deine Verbesserungen. Geteilte Inhalte erscheinen in der Bibliothek, sobald die Moderation sie freigegeben hat. Die Entscheidung erhältst du als Benachrichtigung, mit der Rückmeldung der Moderation, falls es eine gibt. Die Moderation kann auch nur einen Teil deiner Werte übernehmen; die Benachrichtigung nennt dann, was übernommen wurde und was nicht.
+- **Beitragen**: Weicht eine verknüpfte Kultur von ihrem Eintrag ab, wählst du mit **Zur Bibliothek beitragen** gezielt die Werte aus, die du teilen willst. Alle anderen Werte bleiben nur in deinem Projekt.
+
+Einträge direkt in der Bibliothek bearbeiten können nur Moderatoren. Alle anderen tragen über ihre eigenen Kulturen bei; der Knopf **Bearbeiten** bleibt für sie deaktiviert.
 
 Jede Änderung in der Bibliothek wird als Version gespeichert. Unter **Diskussionen** tauschst du dich mit anderen über einen Eintrag aus.
 

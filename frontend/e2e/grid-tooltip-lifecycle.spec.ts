@@ -56,7 +56,7 @@ test('releases the demo bed preview on picker cancel, pointer movement, scroll a
   await potatoes.getByText('Potatoes 1', { exact: true }).hover();
   await expectBedPreview('Potatoes 1');
   await page.goto('/app/crops');
-  await expect(page.getByRole('heading', { name: 'Crops', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My crops', exact: true })).toBeVisible();
   await expect(tooltips).toHaveCount(0);
 });
 

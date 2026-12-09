@@ -1,4 +1,4 @@
-In **Colture** gestisci le colture che produci con le loro proprietà principali: distanze, durate colturali, vivaio, dose di semina e rese. Il piano colturale, il calendario colturale e i fabbisogni di sementi e di piantine calcolano con questi dati.
+In **Le mie colture** gestisci le colture che produci con le loro proprietà principali: distanze, durate colturali, vivaio, dose di semina e rese. Il piano colturale, il calendario colturale e i fabbisogni di sementi e di piantine calcolano con questi dati.
 
 ## Colture e varietà
 
@@ -32,9 +32,12 @@ La pianificazione usa i buoni e cattivi vicini di una coltura per verificare la 
 La biblioteca delle colture contiene colture curate dalla comunità che tutti i progetti possono usare.
 
 - **Importare**: portare una coltura nel tuo progetto come copia propria.
-- **Aggiornare**: quando una coltura importata cambia nella biblioteca, lo vedi sulla tua coltura e decidi quali valori adottare.
+- **Prendere dalla biblioteca**: quando una coltura importata cambia nella biblioteca, lo vedi sulla tua coltura e decidi quali valori adottare.
 - **Fissare**: puoi fissare localmente i tuoi valori. Gli aggiornamenti non li sovrascrivono.
 - **Condividere**: **Condividi nella biblioteca** pubblica la tua coltura o i tuoi miglioramenti. Ciò che condividi compare nella biblioteca non appena un moderatore lo ha approvato. Ricevi la decisione come notifica, con il feedback della moderazione se presente. La moderazione può anche applicare solo una parte dei tuoi valori; la notifica indica allora cosa è stato applicato e cosa no.
+- **Contribuire**: quando una coltura collegata differisce dalla sua voce, **Contribuisci alla biblioteca** ti permette di scegliere i valori da condividere. Tutti gli altri valori restano solo nel tuo progetto.
+
+Solo i moderatori possono modificare direttamente le voci della biblioteca. Gli altri contribuiscono dalle proprie colture; per loro il pulsante **Modifica** resta disattivato.
 
 Ogni modifica nella biblioteca viene salvata come versione. In **Discussioni** parli con altri di una voce.
 
