@@ -614,7 +614,7 @@ roster, skipped case, duplicate or unexpected result fails the shard.
 
 | Shard | Journeys | Evidence |
 |---|---|---|
-| 1 | Registration and public crop library writes | A newly registered account reaches the unconfirmed-login flow. The library journey imports into a project, edits the published entry and inspects its versions. |
+| 1 | Registration and public crop library writes | A newly registered account reaches the unconfirmed-login flow. The library journey imports into a project, edits the published entry as a library moderator and inspects its versions. |
 | 2 | First project and harvest recording | The newly created demo project supplies real records on multiple routes. A harvest save recovers after an interrupted request, splits allocations and survives reload. |
 | 3 | Planting plan, import/restore and export | Creating a mobile plan persists the selected bed. Restoring a project snapshot reverses spreadsheet and library imports. The downloaded JSON and database agree on localized companion notes. |
 
