@@ -811,9 +811,11 @@ class PlantingPlanAttachmentCountApiTest(DRFAPITestCase):
         # + 1 allocated harvest lookup for the whole page
         # + 1 removed growing areas for the whole page
         # (farm/services/growing_area_geometry.py)
+        # + 1 bed widths for the bed metres column (BedWidthIndex in the same
+        # service)
         # + 1 RELEASE SAVEPOINT (ATOMIC_REQUESTS wraps each request in its own
         # transaction, nested as a savepoint under the test's outer transaction).
-        with self.assertNumQueries(13):
+        with self.assertNumQueries(14):
             response = self.client.get('/openfarmplanner/api/planting-plans/')
             self.assertEqual(response.status_code, status.HTTP_200_OK)
 
