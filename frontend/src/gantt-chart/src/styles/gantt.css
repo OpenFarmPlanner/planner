@@ -654,6 +654,17 @@
   pointer-events: none;
 }
 
+/* A dated tick on a task lane (`Task.marker`); drawn outside the bar's clipping. */
+.rmg-task-marker {
+  position: absolute;
+  z-index: 15;
+  width: 0;
+  height: var(--rmg-task-height, 28px);
+  border-left: 2px dashed var(--rmg-text-color);
+  transform: translateX(-1px);
+  opacity: 0.75;
+}
+
 .rmg-task-item:hover {
   transform: translateY(-1px);
   box-shadow: 0 3px 6px var(--rmg-shadow-hover);

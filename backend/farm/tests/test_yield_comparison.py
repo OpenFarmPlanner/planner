@@ -97,7 +97,8 @@ class YieldComparisonTest(TestCase):
         rows = self.rows()
         self.assertEqual(list(rows), [self.later.pk, self.current.pk, self.previous.pk])
         old, new, empty = (rows[key] for key in [self.previous.pk, self.current.pk, self.later.pk])
-        self.assertEqual([old['forecast_kg'], new['forecast_kg']], ['20', '15'])
+        # Sown two days late, the harvest window moves to 30 Aug - 6 Sep (#2371).
+        self.assertEqual([old['forecast_kg'], new['forecast_kg']], ['10', '25'])
         self.assertEqual(
             [old['recorded']['measured_kg'], new['recorded']['measured_kg']], ['6', '2.5'],
         )

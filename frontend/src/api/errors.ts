@@ -388,6 +388,12 @@ export function isAreaInputSpacingMissingError(error: unknown): boolean {
  * `crop_species_unchanged`), or `undefined` for a non-Axios error or a
  * response with no such code.
  */
+/** Localize an application-owned code that a successful save reports as a warning. */
+export function translateApiWarningCode(code: string, t: TFunction, fallbackMessage: string): string {
+  const key = Object.hasOwn(backendMessageMap, code) ? backendMessageMap[code] : undefined;
+  return (key && translateLabel(t, key)) ?? fallbackMessage;
+}
+
 export function extractApiErrorCode(error: unknown): string | undefined {
   if (!axios.isAxiosError(error)) {
     return undefined;

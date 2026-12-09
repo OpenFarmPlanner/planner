@@ -1,0 +1,25 @@
+id = "2371-actual-only-planting-plans"
+category = "improved"
+highlight = true
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Kulturen, die schon auf der Fläche stehen, trägst du mit Ist-Termin ohne Plantermin ein. Ist-Termine steuern Kalender, Belegung und Ertragsprognose."
+
+[text.en]
+summary = "Enter crops already in the ground with their actual date and no planned date. Actual dates now drive the calendar, occupancy and yield forecast."
+
+[text.fr]
+summary = "Saisissez les cultures déjà en place avec leur date réelle, sans date prévue. Les dates réelles pilotent le calendrier, l’occupation et la prévision."
+
+[text.es]
+summary = "Registra cultivos ya plantados con su fecha real y sin fecha prevista. Las fechas reales guían el calendario, la ocupación y la previsión de rendimiento."
+
+[text.it]
+summary = "Inserisci colture già a dimora con la data effettiva, senza data pianificata. Le date effettive guidano calendario, occupazione e previsione di resa."
+
+[text.pt]
+summary = "Registe culturas já no terreno com a data real, sem data planeada. As datas reais orientam o calendário, a ocupação e a previsão de produção."
+
+[text.nl]
+summary = "Voer gewassen die al op het bed staan in met hun werkelijke datum, zonder geplande datum. Werkelijke datums sturen kalender, bezetting en prognose."

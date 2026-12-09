@@ -64,7 +64,7 @@ import {
   type PlantingPlan,
 } from "../api/api";
 import type { Crop, PlanActualHarvest, PlanCultivationType, SuccessionLimit, TimingWindowFinding } from "../api/types";
-import { extractApiErrorMessage, isAreaInputSpacingMissingError } from "../api/errors";
+import { extractApiErrorMessage, isAreaInputSpacingMissingError, translateApiWarningCode } from "../api/errors";
 import { formatHarvestQuantity, formatHarvestTotals } from "../harvests/harvestDisplay";
 import {
   formatLocalizedNumber,
@@ -96,7 +96,9 @@ import { getCoupledFieldHeaderClassName } from "../components/data-grid/coupledF
 import { DateEditCell } from "../components/data-grid/DateEditCell";
 import { GridTooltipScope } from "../components/data-grid/GridTooltipScope";
 import { formatCalendarDate, formatSeasonDate, resolveSeasonDateLocale } from "../seasons/formatSeasonDate";
-import { usePlantingPlanGridAPI } from "../planting-plans/usePlantingPlanGridAPI";
+import { usePlantingPlanGridAPI, type PlantingPlanWriteHandlers } from "../planting-plans/usePlantingPlanGridAPI";
+import { useRecordedStartSeasonChoice } from "../planting-plans/RecordedStartSeasonDialog";
+import { isRecordedStartSeasonCanceled } from "../planting-plans/recordedStartSeason";
 import type { RootLayoutOutletContext } from "../navigation/topbarTypes";
 import { MobileCardList } from "../components/mobile/MobileCardList";
 import { NotesDrawer } from "../components/data-grid/NotesDrawer";
@@ -177,7 +179,7 @@ import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlan
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
-  getPlanDateReadOnlyReason, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
+  actualFieldStartPayload, getPlanDateReadOnlyReason, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
 import { ActualPlanDateCell, DateComparisonTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts } from "../planting-plans/PlantingPlanDateCells";
@@ -288,7 +290,9 @@ function createPlanColumnDateReader(cropById: ReadonlyMap<Crop["id"], Crop>) {
   return (row: PlantingPlanRow, field: PlantingPlanDateColumn): PlantingPlanDateComparison => {
     const cached = byRow.get(row);
     if (cached?.[field]) return cached[field];
-    const dates = getPlanColumnDates(row, field, cropById.get(row.crop ?? undefined));
+    const planDates = getPlanColumnDates(row, field, cropById.get(row.crop ?? undefined));
+    const dates = row.isNew && field === 'planting_date'
+      ? { ...planDates, actual: row.actual_field_start_draft ?? null } : planDates;
     byRow.set(row, { ...cached, [field]: dates });
     return dates;
   };
@@ -386,8 +390,24 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   } | null>(null);
   const urlParamProcessedRef = useRef<boolean>(false);
   const gridCommandApiRef = useRef<EditableDataGridCommandApi | null>(null);
+  const { chooseSeason, dialog: recordedStartSeasonDialog } = useRecordedStartSeasonChoice(activeSeason?.label);
+  const plantingPlanWriteHandlers = useMemo<PlantingPlanWriteHandlers>(() => ({
+    chooseSeason,
+    onCapacityWarning: (warning) => setAreaNotice({
+      severity: 'warning',
+      message: t('plantingPlans:recordedStart.capacityWarning', {
+        reason: translateApiWarningCode(warning.code, t, t('plantingPlans:recordedStart.capacityFallback')),
+      }),
+    }),
+    onSavedInSeason: (season) => {
+      setAreaNotice({ severity: 'info', message: t('plantingPlans:seasonChoice.saved', { season: season.label }) });
+      // The saved row belongs to the other season: drop it from this season's table once the grid settles.
+      window.setTimeout(() => void gridCommandApiRef.current?.reload(), 0);
+    },
+  }), [chooseSeason, t]);
   const { api: plantingPlanGridAPI, getRowHarvestOverlaps } = usePlantingPlanGridAPI(
     `${userId}:${activeProjectId}:${activeSeasonId}`,
+    plantingPlanWriteHandlers,
   );
   const { confirmGeneration, input: individualGenerationInput, completeGeneration } = useIndividualPlanGeneration(
     `${userId}:${activeProjectId}:${activeSeasonId}:${detailOpen}`,
@@ -967,7 +987,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return t(`plantingPlans:actualDates.readOnlyReasons.${reason}`);
   }, [activeSeasonId, cropById, displayDateMode, t]);
   const isActualDateEditor = useCallback((row: PlantingPlanRow, field: string) =>
-    displayDateMode !== 'planned' && !row.isNew && getDateReadOnlyReason(row, field) === null,
+    displayDateMode !== 'planned' && getDateReadOnlyReason(row, field) === null,
   [displayDateMode, getDateReadOnlyReason]);
 
   const renderDateCell = useCallback((params: GridRenderCellParams<PlantingPlanRow>, renderPlanned: (comparison: ReactNode, row: PlantingPlanRow) => ReactNode) => {
@@ -987,7 +1007,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return editable ? <ActualPlanDateCell key={actualDateDraftState.key}
       params={params} drafts={actualDateDraftState.drafts}
       getEditDates={() => getColumnDates(getCurrentRow(), field)}
-      onSaveActual={(editedDates, value) => saveActualDate(params.row.id, editedDates, value)}>{cell}</ActualPlanDateCell> : cell;
+      onSaveActual={(editedDates, value) => (row.isNew
+        ? gridCommandApiRef.current?.setDraftValues(params.id, { actual_field_start_draft: value }) ?? Promise.resolve()
+        : saveActualDate(params.row.id, editedDates, value))}>{cell}</ActualPlanDateCell> : cell;
   }, [actualDateDraftState, displayDateMode, getColumnDates, getDateReadOnlyReason, isActualDateEditor, saveActualDate]);
 
   const plannedDateLabel = useCallback((row: PlantingPlanRow, field: PlantingPlanDateColumn) => {
@@ -1007,7 +1029,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ? <FullCellTooltip describeChild touchPreview={Boolean(comparison)} title={comparison ?? labels.join(' · ')} cellHasFocus={params.hasFocus}>{content}</FullCellTooltip>
         : content;
     }
-    const value = params.field === "harvest_end_date" ? row.harvest_end_date : row.harvest_date;
+    // Combined mode shows the harvest expected from a recorded start (#2371).
+    const plannedValue = params.field === "harvest_end_date" ? row.harvest_end_date : row.harvest_date;
+    const value = (displayDateMode === 'combined' ? dates.estimate : null) ?? plannedValue;
     const crop = crops.find((item) => item.id === row.crop);
     // Effective values: a Sorte that inherits its timing from the general
     // Kultur has complete timing, so it must not be reported as missing.
@@ -1036,7 +1060,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         <SearchHighlightedText text={formatDateForDisplay(value)} />
       </HarvestOverlapDateCell>
     );
-  }), [crops, formatDateForDisplay, getColumnDates, getRowHarvestOverlaps, renderDateCell, t]);
+  }), [crops, displayDateMode, formatDateForDisplay, getColumnDates, getRowHarvestOverlaps, renderDateCell, t]);
 
   // Read as primitive booleans, not the `columnVisibilityModel` object
   // itself, in the columns useMemo's dependency array below: the model's
@@ -2816,6 +2840,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         severity={areaNotice?.severity ?? "info"}
         variant="filled"
       />
+      {recordedStartSeasonDialog}
 
       <Box sx={{ width: "100%" }}>
         {isInitialLoading ? (
@@ -3131,6 +3156,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               isNew: true,
             })}
           getSaveErrorAction={getGridSaveErrorAction}
+          isSaveErrorHandled={isRecordedStartSeasonCanceled}
           isNewRowEmpty={isEmptyNewPlantingPlanRow}
           isReadOnlyRow={isCarriedOverPlan}
           initialRow={
@@ -3198,6 +3224,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               bed: bedId,
               planting_date: plantingDate,
               ...(row.isNew ? getSupplementalPlannedDates(row) : {}),
+              ...(row.isNew ? actualFieldStartPayload(row, crop) : {}),
               ...(propagationStart && propagationStart !== explicitPropagationStart
                 ? { planned_propagation_start_date: propagationStart } : {}),
               quantity: isIndividualPlacement(row) ? undefined : row.quantity,
@@ -3263,8 +3290,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           getRowValidationErrors={(row) => {
             const errors: Record<string, string> = {};
             const plantingDateIso = toIsoDateString(row.planting_date);
+            // A recorded field start makes a new row complete without a planned date (#2371).
+            const hasRecordedStart = Boolean(row.isNew && row.actual_field_start_draft);
             if (!row.planting_date) {
-              errors.planting_date = t("plantingPlans:validation.plantingDateRequired");
+              if (!hasRecordedStart) errors.planting_date = t("plantingPlans:validation.plantingDateRequired");
             } else if (seasonBounds && !isPlantingDateWithinSeason(plantingDateIso)) {
               errors.planting_date = t("plantingPlans:validation.plantingDateOutsideSeason", {
                 start: seasonBounds.startLabel,

@@ -118,9 +118,11 @@ description), one level down:
   selected season, it also includes a plan planted before the first day if
   it occupies an assigned bed on or after that day. The recorded perennial
   removal date takes precedence over the stored harvest end, harvest date,
-  and planting date. For a configured perennial, an earlier recorded sowing
-  or transplant can make the plan visible in a season preceding its planned
-  start. That view uses the same plan ID, read-only status and origin action.
+  and planting date. A recorded field establishment can make any plan
+  visible in a season preceding its planned start, and an actual-only plan
+  is visible wherever its operational occupancy reaches
+  ([operational dates](./bed-occupancy.md#operational-dates-2371)).
+  That view uses the same plan ID, read-only status and origin action.
   A read returns `carried_over` and the originating season label. The plan's
   ID and season assignment stay the same. For a perennial with a configured
   annual window, `seasonal_harvest` gives the ordered, inclusive `periods`
@@ -146,6 +148,11 @@ description), one level down:
   starting in that season, and details show each occurrence separately. The same
   actual dates appear on both sides of a season boundary when the occurrence
   spans it. An actual one-off harvest can stay visible after the forecast ends.
+  Planned starts keep the hard season check. A new plan with only a recorded
+  field start that lies in another existing season is answered with 409
+  `recorded_start_in_other_season` and that season's `id` and `label`; the
+  client offers it and retries with `season`, or keeps the current season with
+  `confirm_season: true`. Existing plans never move season automatically.
   `PATCH /planting-plans/{id}/harvest-actual-dates/?record_season={season_id}`
   accepts `start_date` or `end_date`, including null to clear a value, and the
   occurrence `year` for a recurring harvest. The original plan retains its season

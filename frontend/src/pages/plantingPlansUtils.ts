@@ -130,6 +130,8 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
   bed_width_bed_id?: number | null;
   note_attachment_count?: number;
   generatedPositions?: import('../api/types').StemCoordinates[];
+  /** A new row's actual field start, entered in Actual or Combined mode and saved as its own activity date (#2371). */
+  actual_field_start_draft?: string | null;
 }
 
 type SupplementalPlannedDates = Pick<
@@ -377,6 +379,7 @@ export const isEmptyNewPlantingPlanRow = (row: PlantingPlanRow): boolean =>
   !hasPositiveId(row.field_id) &&
   !hasEnteredValue(row.cultivation_type) &&
   !hasEnteredValue(row.planting_date) &&
+  !hasEnteredValue(row.actual_field_start_draft) &&
   !hasEnteredValue(row.quantity) &&
   !hasEnteredValue(row.area_m2) &&
   !hasEnteredValue(row.plants_count) &&
@@ -455,11 +458,13 @@ export const getPlanOccupancyEndIso = (
 
 export type SeasonOccupancyStatus = 'only' | 'starts' | 'continues' | 'ends';
 
+/** A plan of a later season shown here because its recorded field start lies earlier (#2371). */
 export function hasEarlyRecordedOccupancy(plan: Pick<
-  PlantingPlan, 'carried_over' | 'planting_date' | 'seasonal_harvest'
->): boolean {
-  const actualStart = plan.seasonal_harvest?.occupancy_start_date;
-  return Boolean(plan.carried_over && plan.planting_date && actualStart && actualStart < plan.planting_date);
+  PlantingPlan, 'carried_over' | 'planting_date' | 'seasonal_harvest' | 'operational_start_date'
+> & { planned_planting_date?: string | null }): boolean {
+  const planned = plan.planned_planting_date !== undefined ? plan.planned_planting_date : plan.planting_date;
+  const actualStart = plan.operational_start_date ?? plan.seasonal_harvest?.occupancy_start_date;
+  return Boolean(plan.carried_over && planned && actualStart && actualStart < planned);
 }
 
 export function getSeasonOccupancyStatus(

@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { plantingPlanAPI } from '../api/api';
 import type { HarvestOverlap, PlantingPlan } from '../api/types';
+import { RecordedStartSeasonCanceled, recordedStartSeason, type RecordedStartSeason } from './recordedStartSeason';
 import type { DataGridAPI } from '../components/data-grid';
 import type { PlantingPlanRow } from '../pages/plantingPlansUtils';
 
@@ -14,7 +15,8 @@ interface OverlapScope {
 const emptyOverlaps: HarvestOverlap[] = [];
 const occupancyFields = [
   'bed', 'crop', 'planting_date', 'harvest_date', 'harvest_end_date', 'clearing_date',
-  'area_usage_sqm', 'cultivation_type', 'season',
+  'area_usage_sqm', 'cultivation_type', 'season', 'operational_start_date',
+  'operational_harvest_start_date', 'operational_harvest_end_date',
 ] as const;
 
 function occupancyChanged(previous: PlantingPlan | undefined, saved: PlantingPlan): boolean {
@@ -30,8 +32,22 @@ function sameOverlaps(previous: HarvestOverlap[], next: HarvestOverlap[]): boole
   });
 }
 
-export function usePlantingPlanGridAPI(scopeKey: string) {
+export type RecordedStartSeasonChoice = 'offered' | 'current';
+
+export interface PlantingPlanWriteHandlers {
+  /** A new recorded-only plan starts in another season (#2371); null cancels the save. */
+  chooseSeason?: (season: RecordedStartSeason) => Promise<RecordedStartSeasonChoice | null>;
+  /** The write was saved, reporting a conflict its recorded dates reveal (#2371). */
+  onCapacityWarning?: (warning: NonNullable<PlantingPlan['capacity_warning']>) => void;
+  onSavedInSeason?: (season: RecordedStartSeason) => void;
+}
+
+export function usePlantingPlanGridAPI(scopeKey: string, handlers: PlantingPlanWriteHandlers = {}) {
   const active = useRef<OverlapScope | null>(null);
+  const handlersRef = useRef(handlers);
+  useLayoutEffect(() => {
+    handlersRef.current = handlers;
+  });
   const [overrides, setOverrides] = useState<{ key: string; values: Map<number, HarvestOverlap[]> } | null>(null);
   const visibleOverrides = overrides?.key === scopeKey ? overrides.values : undefined;
 
@@ -50,6 +66,9 @@ export function usePlantingPlanGridAPI(scopeKey: string) {
 
   const api = useMemo(() => {
     const getActiveScope = () => active.current?.key === scopeKey ? active.current : null;
+    const reportCapacityWarning = (plan: PlantingPlan) => {
+      if (plan.capacity_warning) handlersRef.current.onCapacityWarning?.(plan.capacity_warning);
+    };
     const applyOverlaps = (scope: OverlapScope, plans: PlantingPlan[]) => {
       const changed = new Map<number, HarvestOverlap[]>();
       for (const plan of plans) {
@@ -120,21 +139,37 @@ export function usePlantingPlanGridAPI(scopeKey: string) {
       },
       create: async ({ generatedPositions, ...data }: PlantingPlanRow) => {
         const scope = getActiveScope();
-        const response = await (generatedPositions
-          ? plantingPlanAPI.createIndividual({ ...data, individual_positions: generatedPositions })
-          : plantingPlanAPI.create(data));
+        const send = (payload: typeof data) => (generatedPositions
+          ? plantingPlanAPI.createIndividual({ ...payload, individual_positions: generatedPositions })
+          : plantingPlanAPI.create(payload));
+        let response: Awaited<ReturnType<typeof send>>;
+        try {
+          response = await send(data);
+        } catch (error) {
+          const season = recordedStartSeason(error);
+          const chooseSeason = handlersRef.current.chooseSeason;
+          if (!season || !chooseSeason) throw error;
+          const choice = await chooseSeason(season);
+          if (!choice) throw new RecordedStartSeasonCanceled();
+          response = await send(choice === 'offered'
+            ? { ...data, season: Number(season.id) } : { ...data, confirm_season: true });
+          if (choice === 'offered') handlersRef.current.onSavedInSeason?.(season);
+        }
+        reportCapacityWarning(response.data);
         if (response.data.id != null) refreshAfterWrite(scope, response.data.id, response.data);
         return response;
       },
       update: async (id: number, data: PlantingPlan) => {
         const scope = getActiveScope();
         const response = await plantingPlanAPI.update(id, data);
+        reportCapacityWarning(response.data);
         refreshAfterWrite(scope, id, response.data);
         return response;
       },
       patch: async (id: number, data: Partial<PlantingPlan>) => {
         const scope = getActiveScope();
         const response = await plantingPlanAPI.patch(id, data);
+        reportCapacityWarning(response.data);
         refreshAfterWrite(scope, id, response.data);
         return response;
       },

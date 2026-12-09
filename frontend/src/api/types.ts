@@ -1992,6 +1992,17 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   harvest_end_date?: string | null;
   harvest_date_is_explicit?: boolean;
   harvest_end_date_is_explicit?: boolean;
+  /**
+   * Read-only operational schedule (#2371): the recorded field start, otherwise the
+   * planned start, and the harvest phase following it. Planned dates stay the baseline.
+   */
+  operational_start_date?: string | null;
+  operational_harvest_start_date?: string | null;
+  operational_harvest_end_date?: string | null;
+  /** Write responses only: a conflict revealed by recorded dates, saved anyway (#2371). */
+  capacity_warning?: { code: string; detail: string } | null;
+  /** Write-only: keep a new recorded-only plan in its target season (#2371). */
+  confirm_season?: boolean;
   /** Write-only. Null restores the duration-based calculation. */
   planned_harvest_start_date?: string | null;
   planned_harvest_end_date?: string | null;

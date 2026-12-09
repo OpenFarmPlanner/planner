@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Coltura",
     "plantingDate": "Data di trapianto",
+    "plannedStart": "Inizio previsto",
     "harvestDate": "Data di raccolta",
     "firstHarvest": "Prima raccolta",
     "lastHarvest": "Ultima raccolta",
@@ -240,5 +241,6 @@
   "taskNames": {
     "harvest": "{{crop}} (raccolta)",
     "unknownCrop": "Coltura {{id}}"
-  }
+  },
+  "plannedStartMarker": "Inizio previsto: {{date}}"
 }

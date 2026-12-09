@@ -98,11 +98,13 @@ export function individualCanopyDefault(cropId: number, crops: readonly Crop[]):
 }
 
 function savedPeriod(plan: PlantingPlan): PlantingPeriod | null {
-  const start = [plan.planting_date, plan.seasonal_harvest?.occupancy_start_date,
+  // The server's operational start (#2371); the fallback covers rows it has not answered for.
+  const start = plan.operational_start_date ?? [plan.planting_date, plan.seasonal_harvest?.occupancy_start_date,
     plan.cultivation_type === 'direct_sowing' ? plan.actual_sowing_date : plan.actual_transplanting_date,
   ].filter((value): value is string => Boolean(value)).sort()[0];
   if (!start) return null;
-  const end = plan.occupancy_end_date ?? plan.clearing_date ?? plan.harvest_end_date ?? plan.harvest_date ?? start;
+  const end = plan.occupancy_end_date ?? plan.clearing_date ?? plan.operational_harvest_end_date
+    ?? plan.harvest_end_date ?? plan.harvest_date ?? start;
   return { start, end: end > start ? end : start };
 }
 

@@ -1,6 +1,6 @@
 """Tests for the seasons domain: label computation, pattern math, CRUD, copy-data, and setup."""
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -2105,7 +2105,10 @@ class SeasonApiTest(ProjectApiTestCase):
             cultivation_type='direct_sowing', planting_date=date(2025, 10, 2),
             notes='Ends before the first day', actual_sowing_date=date(2025, 10, 3),
         )
-        PlantingPlan.objects.filter(pk=ending.pk).update(harvest_end_date=source.end_date)
+        # The recorded sowing one day late shifts the harvest end onto the last day.
+        PlantingPlan.objects.filter(pk=ending.pk).update(
+            harvest_end_date=source.end_date - timedelta(days=1),
+        )
         draft = PlantingPlan.objects.create(
             project=self.project, season=source, crop=self.crop, bed=None,
             cultivation_type='direct_sowing', planting_date=date(2025, 10, 5),

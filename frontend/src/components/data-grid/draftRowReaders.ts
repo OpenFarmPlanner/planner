@@ -71,7 +71,8 @@ export function mergeVisibleDateEditInputValues<T extends EditableRow>(
     const inputElement = cellElement?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
       'input:not([type="hidden"]):not([aria-hidden="true"]), textarea',
     );
-    const inputValue = inputElement?.value;
+    // A dedicated editor inside the cell edits another value than the column's own.
+    const inputValue = inputElement?.closest('[data-grid-dedicated-editor]') ? undefined : inputElement?.value;
     if (inputValue === undefined) {
       continue;
     }

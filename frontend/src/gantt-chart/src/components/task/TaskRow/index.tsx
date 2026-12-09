@@ -1087,10 +1087,25 @@ const TaskRow: React.FC<TaskRowProps> = ({
               const isHovered = hoveredTask?.id === task.id;
               const isDragging = draggingTaskIds.has(task.id);
               const topPx = rowIndex * laneHeight + 6;
+              const markerLeftPx = task.marker
+                ? calculatePosition({
+                  ...task, startDate: task.marker.date, endDate: task.marker.date, endDateIsExclusive: false,
+                }, 0).leftPx
+                : null;
 
               return (
+                <React.Fragment key={`task-${task.id}`}>
+                {task.marker && markerLeftPx !== null && (
+                  <span
+                    role="img"
+                    aria-label={task.marker.label}
+                    title={task.marker.label}
+                    className="rmg-task-marker"
+                    data-rmg-component="task-marker"
+                    style={{ left: `${markerLeftPx}px`, top: `${topPx}px` }}
+                  />
+                )}
                 <TaskItem
-                  key={`task-${task.id}`}
                   task={task}
                   leftPx={leftPx}
                   widthPx={widthPx}
@@ -1118,6 +1133,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                   getTaskColor={getTaskColor}
                   onProgressUpdate={handleProgressUpdate}
                 />
+                </React.Fragment>
               );
             } catch (error) {
               console.error("Error rendering task:", error);

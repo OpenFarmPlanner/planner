@@ -8,7 +8,7 @@ start day/month, never about calendar-year boundaries.
 
 import calendar
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import uuid4
 
 from django.db import transaction
@@ -273,6 +273,16 @@ def planting_date_fits_period(planting_date: date | None, start_date: date, end_
     return planting_date is None or start_date <= planting_date <= end_date
 
 
+class SourcePeriod(NamedTuple):
+    """A source plan's facts for a season copy preview."""
+
+    area_assigned: bool
+    planting_date: date | None
+    operational_start: date | None
+    occupancy_end: date | None
+    ready: bool
+
+
 def plan_continues_into_period(
     area_assigned: bool, planting_date: date | None, occupancy_end: date | None, period_start: date,
 ) -> bool:
@@ -399,7 +409,7 @@ def build_planting_plan_copies(
     )
     for plan in source_plans:
         if plan_continues_into_period(
-            plan.growing_area_assigned, plan.planting_date, plan.occupancy_end_date,
+            plan.growing_area_assigned, plan.operational_start_date, plan.occupancy_end_date,
             target_season.start_date,
         ):
             continuing_count += 1
@@ -605,7 +615,7 @@ def _season_copy_count_summary(
 
 def preview_copy_counts(
     *,
-    source_periods: list[tuple[bool, date | None, date | None, bool]],
+    source_periods: list[SourcePeriod],
     target_start: date,
     target_end: date,
 ) -> dict:
@@ -613,8 +623,8 @@ def preview_copy_counts(
     copied = 0
     continuing = 0
     unconfigured = 0
-    for area_assigned, planting_date, occupancy_end, ready in source_periods:
-        if plan_continues_into_period(area_assigned, planting_date, occupancy_end, target_start):
+    for area_assigned, planting_date, started, occupancy_end, ready in source_periods:
+        if plan_continues_into_period(area_assigned, started, occupancy_end, target_start):
             continuing += 1
             continue
         if not ready:
@@ -651,7 +661,7 @@ def _transition_copy_placement(
 
 def preview_bridged_copy_counts(
     *,
-    source_periods: list[tuple[bool, date | None, date | None, bool]],
+    source_periods: list[SourcePeriod],
     source_start_year: int,
     transition_start: date, transition_end: date,
     followup_start: date, followup_end: date,
@@ -665,14 +675,14 @@ def preview_bridged_copy_counts(
         'transition': (transition_start, transition_end),
         'followup': (followup_start, followup_end),
     }
-    for area_assigned, planting_date, occupancy_end, ready in source_periods:
+    for area_assigned, planting_date, started, occupancy_end, ready in source_periods:
         placement = _transition_copy_placement(planting_date, source_start_year, periods)
         if placement is None:
             counts['skipped'] += 1
             continue
         key, _ = placement
         start, _ = periods[key]
-        if plan_continues_into_period(area_assigned, planting_date, occupancy_end, start):
+        if plan_continues_into_period(area_assigned, started, occupancy_end, start):
             counts['continuing_count'] += 1
         elif not ready:
             counts['unconfigured_perennial_count'] += 1
@@ -714,7 +724,7 @@ def _build_distributed_plan_copies(
         route, month_offset = placement
         season = target_season[route]
         if plan_continues_into_period(
-            plan.growing_area_assigned, plan.planting_date, plan.occupancy_end_date,
+            plan.growing_area_assigned, plan.operational_start_date, plan.occupancy_end_date,
             season.start_date,
         ):
             continuing_count += 1
@@ -795,10 +805,7 @@ def synchronize_season_harvest_tasks(
     if previous_period is not None:
         start = min(start, previous_period[0])
         end = max(end, previous_period[1])
-    candidates = Q(occupied_until__gte=start) & (
-        Q(planting_date__lte=end) | Q(actual_sowing_date__lte=end)
-        | Q(actual_transplanting_date__lte=end)
-    )
+    candidates = Q(occupied_until__gte=start, operational_start_date__lte=end)
     if restoring:
         # Plans may have been cleared and other seasons added while this one was absent.
         prior_tasks = Task.objects.filter(
@@ -935,7 +942,7 @@ def serialize_period_transition(raw_transition: dict) -> dict:
 def _preview_creation_copy(
     source: Season,
     target: Season,
-    source_periods: list[tuple[bool, date | None, date | None, bool]],
+    source_periods: list[SourcePeriod],
     use_actual_dates: bool,
 ) -> dict[str, int]:
     if not use_actual_dates:
@@ -956,7 +963,7 @@ def _preview_creation_transition(
     source: Season,
     transition: Season,
     followup: Season,
-    source_periods: list[tuple[bool, date | None, date | None, bool]],
+    source_periods: list[SourcePeriod],
     use_actual_dates: bool,
 ) -> dict[str, dict[str, int]]:
     if use_actual_dates:
@@ -985,13 +992,15 @@ def _preview_creation_transition(
 
 def _planned_copy_periods(
     source: Season | None, use_actual_dates: bool,
-) -> list[tuple[bool, date | None, date | None, bool]]:
+) -> list[SourcePeriod]:
     if source is None or use_actual_dates:
         return []
     crop_index = build_general_crop_index(source.project_id)
     return [
-        (plan.growing_area_assigned, plan.planting_date, plan.occupancy_end_date,
-         _has_perennial_copy_defaults(plan, crop_index))
+        SourcePeriod(
+            plan.growing_area_assigned, plan.planting_date, plan.operational_start_date,
+            plan.occupancy_end_date, _has_perennial_copy_defaults(plan, crop_index),
+        )
         for plan in PlantingPlan.objects.filter(season=source).select_related('crop')
     ]
 

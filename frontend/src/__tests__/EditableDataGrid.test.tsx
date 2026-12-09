@@ -132,8 +132,8 @@ vi.mock('@mui/x-data-grid', async () => {
       };
     }
 
-    const commit = async (row: TestGridRow, reason: string) => {
-      const event = { defaultMuiPrevented: false };
+    const commit = async (row: TestGridRow, reason: string, target?: Element | null) => {
+      const event = { defaultMuiPrevented: false, target };
       onRowEditStop?.({ id: row.id, reason }, event);
       if (event.defaultMuiPrevented) {
         return;
@@ -268,6 +268,12 @@ vi.mock('@mui/x-data-grid', async () => {
             </button>
             <button type="button" onClick={() => commit(row, GridRowEditStopReasons.rowFocusOut)}>
               Blur speichern {row.id}
+            </button>
+            <button
+              type="button"
+              onClick={() => commit(row, GridRowEditStopReasons.rowFocusOut, document.querySelector('.MuiDialog-root button'))}
+            >
+              Dialog-Klick {row.id}
             </button>
             <button type="button" onClick={() => commit(row, GridRowEditStopReasons.enterKeyDown)}>
               Enter speichern {row.id}
@@ -948,6 +954,33 @@ describe('EditableDataGrid', () => {
       await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
 
       fireEvent.pointerDown(dialogButton);
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, 0);
+      });
+
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+    } finally {
+      dialogRoot.remove();
+    }
+  });
+
+  it('keeps editing when the focus-out click answers a dialog', async () => {
+    const props = baseProps(() => null);
+    const updateSpy = vi.spyOn(props.api, 'update');
+    const dialogRoot = document.createElement('div');
+    dialogRoot.className = 'MuiDialog-root MuiModal-root';
+    dialogRoot.appendChild(document.createElement('button'));
+    document.body.appendChild(dialogRoot);
+
+    try {
+      render(<EditableDataGrid {...props} showDeleteAction={false} />);
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Zelle 1-name' })).toBeInTheDocument());
+      fireEvent.doubleClick(screen.getByRole('button', { name: 'Zelle 1-name' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Dialog-Klick 1' }));
       await new Promise((resolve) => {
         window.setTimeout(resolve, 0);
       });

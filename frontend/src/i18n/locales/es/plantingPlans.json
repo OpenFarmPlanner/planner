@@ -550,8 +550,8 @@
     },
     "modeDescriptions": {
       "planned": "Ver y editar las fechas previstas",
-      "actual": "Ver y editar las fechas reales",
-      "combined": "Editar las fechas reales. Si falta la fecha real, se muestra la prevista."
+      "actual": "Ver y editar las fechas reales, también en filas nuevas sin fecha prevista",
+      "combined": "Editar las fechas reales, también en filas nuevas. Si falta la fecha real, se muestra la prevista o la cosecha estimada."
     },
     "editTargets": {
       "planned": "Edita la fecha prevista.",
@@ -560,7 +560,8 @@
     "readOnlyReasons": {
       "originSeason": "Edita esta fecha en la temporada de origen.",
       "calculated": "La fecha de cosecha prevista se calcula.",
-      "noHarvestOccurrence": "En esta temporada no hay ninguna cosecha que se pueda editar aquí."
+      "noHarvestOccurrence": "En esta temporada no hay ninguna cosecha que se pueda editar aquí.",
+      "afterSaving": "Registra esta fecha después de guardar la fila."
     },
     "edit": "Registrar fechas reales",
     "saveError": "No se pudieron guardar las fechas reales.",
@@ -575,7 +576,8 @@
     "late_many": "{{count}} días después",
     "modes": {
       "planned": "Previsto",
-      "actual": "Realizado"
+      "actual": "Realizado",
+      "expected": "Estimado"
     },
     "activities": {
       "propagation": "Inicio del semillero",
@@ -738,5 +740,17 @@
       "bedWithoutWidth": "Este bancal no tiene anchura registrada.",
       "noWidth": "Asigna un bancal o define una anchura predeterminada del bancal en los ajustes del proyecto."
     }
+  },
+  "seasonChoice": {
+    "title": "Elegir temporada",
+    "message": "La fecha real está en la temporada {{season}}. ¿Dónde quieres guardar la serie?",
+    "keepIn": "Mantener en {{season}}",
+    "keep": "Mantener en la temporada actual",
+    "saveIn": "Guardar en {{season}}",
+    "saved": "Guardada en la temporada {{season}}."
+  },
+  "recordedStart": {
+    "capacityWarning": "Guardado. Las fechas reales muestran un conflicto: {{reason}} Ajusta la superficie o las fechas si es necesario.",
+    "capacityFallback": "La superficie no basta para todas las series en este periodo."
   }
 }

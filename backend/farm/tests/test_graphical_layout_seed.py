@@ -151,7 +151,7 @@ class GraphicalLayoutSeedTests(TestCase):
         rule = SuccessionRule.for_project(project)
 
         def fits(plan: PlantingPlan) -> bool:
-            start, firm_end, _ = bed_occupancy_period(plan, rule, {})
+            start, firm_end, _ = bed_occupancy_period(plan, rule)
             capacity = calculate_bed_capacity(plan.bed, start=start, end=firm_end,
                                               exclude_plan_id=plan.pk, rule=rule)
             return capacity.has_room_for(plan.area_usage_sqm)
@@ -163,7 +163,7 @@ class GraphicalLayoutSeedTests(TestCase):
         self.assertFalse(all(fits(plan) for plan in plans('Overfull bed')))
         predecessor, follow_up = plans('Succession bed')
         self.assertTrue(fits(predecessor) and fits(follow_up))
-        _, firm_end, occupied_end = bed_occupancy_period(predecessor, rule, {})
+        _, firm_end, occupied_end = bed_occupancy_period(predecessor, rule)
         self.assertLess(firm_end, follow_up.planting_date)
         self.assertGreaterEqual(occupied_end, follow_up.planting_date)
         fixed, automatic = sorted(plans('Fragmented bed'), key=lambda plan: not plan.layout)
@@ -171,7 +171,7 @@ class GraphicalLayoutSeedTests(TestCase):
         self.assertEqual(fixed.layout['y_m'], 2)
         self.assertGreater(float(automatic.area_usage_sqm) / 1.2, 2)
         [incomplete] = plans('Incomplete data bed')
-        self.assertIsNone(bed_occupancy_period(incomplete, rule, {}))
+        self.assertIsNone(bed_occupancy_period(incomplete, rule))
         self.assertTrue(all(fits(plan) for plan in plans('Strip bed')))
 
     def test_kept_automatic_bed_project_gains_missing_capacity_beds_only(self):

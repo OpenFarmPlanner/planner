@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Gewas",
     "plantingDate": "Plantdatum",
+    "plannedStart": "Geplande start",
     "harvestDate": "Oogstdatum",
     "firstHarvest": "Eerste oogst",
     "lastHarvest": "Laatste oogst",
@@ -237,5 +238,6 @@
   "taskNames": {
     "harvest": "{{crop}} (oogst)",
     "unknownCrop": "Gewas {{id}}"
-  }
+  },
+  "plannedStartMarker": "Geplande start: {{date}}"
 }

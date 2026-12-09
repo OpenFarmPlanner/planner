@@ -1987,7 +1987,7 @@ def test_crop_timing_update_cannot_extend_a_layout_into_a_successor():
 
 @pytest.mark.django_db
 @pytest.mark.parametrize('inherited', [False, True])
-def test_configuring_perennial_schedule_rechecks_earlier_recorded_start(inherited):
+def test_configuring_perennial_schedule_keeps_a_recorded_conflicting_start(inherited):
     client, project, variety, bed = _inheritance_fixture(f'layout-crop-schedule-{inherited}')
     general = Crop.objects.get(project=project, crop_species=variety.crop_species, variety='')
     general.life_cycle = 'perennial'
@@ -2010,23 +2010,21 @@ def test_configuring_perennial_schedule_rechecks_earlier_recorded_start(inherite
         'cultivation_type': 'pre_cultivation',
     }, format='json')
     assert following.status_code == 201, following.content
+    assert 'capacity_warning' not in following.json()
     plan_detail = f"{plan_url}{following.json()['id']}/"
+    # Reality is saved; the overlap it reveals comes back as a warning (#2371).
     recorded = client.patch(plan_detail, {'actual_transplanting_date': '2026-04-10'}, format='json')
     assert recorded.status_code == 200, recorded.content
+    assert recorded.json()['capacity_warning']['code'] == 'layout_overlapping_footprint'
+    assert recorded.json()['operational_start_date'] == '2026-04-10'
+    assert recorded.json()['planting_date'] == '2026-04-11'
 
     crop_url = f'/openfarmplanner/api/crops/{general.pk}/'
     payload = {'annual_harvest_window': '06-01/07-31'}
-    conflict = client.patch(crop_url, payload, format='json')
-    assert conflict.status_code == 409, conflict.content
-    assert conflict.json()['code'] == 'layout_overlapping_footprint'
-    general.refresh_from_db()
-    assert general.annual_harvest_window == ''
+    configured = client.patch(crop_url, payload, format='json')
+    assert configured.status_code == 200, configured.content
+    assert configured.json()['annual_harvest_window'] == payload['annual_harvest_window']
     assert client.get(plan_detail).json()['actual_transplanting_date'] == '2026-04-10'
-
-    assert client.delete(f"{plan_url}{first.json()['id']}/").status_code == 204
-    valid = client.patch(crop_url, payload, format='json')
-    assert valid.status_code == 200, valid.content
-    assert valid.json()['annual_harvest_window'] == payload['annual_harvest_window']
 
 
 @pytest.mark.django_db
@@ -2058,7 +2056,7 @@ def test_concurrent_layout_save_returns_retryable_allocation_conflict(monkeypatc
     ('direct_sowing', 'actual_sowing_date'),
     ('pre_cultivation', 'actual_transplanting_date'),
 ])
-def test_recorded_perennial_start_rechecks_placed_footprint(method, actual_field):
+def test_recorded_perennial_start_warns_about_a_placed_footprint(method, actual_field):
     client, project, annual, bed = _inheritance_fixture(f'layout-actual-{method}')
     Crop.objects.filter(pk=annual.pk).update(growth_duration_days=9, harvest_duration_days=0)
     perennial = Crop.objects.create(
@@ -2083,13 +2081,21 @@ def test_recorded_perennial_start_rechecks_placed_footprint(method, actual_field
     assert following.status_code == 201, following.content
     detail = f"{url}{following.json()['id']}/"
 
-    blocked = client.patch(detail, {actual_field: '2026-04-10'}, format='json')
-    assert blocked.status_code == 400, blocked.content
-    assert blocked.json()['code'] == 'layout_overlapping_footprint'
-    assert client.get(detail).json()[actual_field] is None
-    valid = client.patch(detail, {actual_field: '2026-04-12'}, format='json')
-    assert valid.status_code == 200, valid.content
-    assert valid.json()[actual_field] == '2026-04-12'
+    # Recording the earlier start saves reality and warns about the overlap (#2371).
+    recorded = client.patch(detail, {actual_field: '2026-04-10'}, format='json')
+    assert recorded.status_code == 200, recorded.content
+    assert recorded.json()['capacity_warning']['code'] == 'layout_overlapping_footprint'
+    assert recorded.json()[actual_field] == '2026-04-10'
+    assert recorded.json()['layout']['width_m'] == '0.50'
+    # A new prospective plan is still checked against the recorded occupancy.
+    future = client.post(url, {
+        **footprint, 'crop': annual.pk, 'planting_date': '2026-05-01',
+    }, format='json')
+    assert future.status_code == 400, future.content
+    assert future.json()['code'] == 'layout_overlapping_footprint'
+    corrected = client.patch(detail, {actual_field: '2026-04-12'}, format='json')
+    assert corrected.status_code == 200, corrected.content
+    assert 'capacity_warning' not in corrected.json()
 
 
 @pytest.mark.django_db

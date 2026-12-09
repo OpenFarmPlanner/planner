@@ -1,5 +1,6 @@
 """Planning: planting plans and tasks."""
 
+from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -15,6 +16,47 @@ from .crops import Crop
 from .projects import Project
 from .seasons import Season
 from .structure import Bed, Field, Location
+
+
+class PlantingPlanQuerySet(models.QuerySet):
+    """Keeps the stored operational schedule current for writes that skip ``save()``."""
+
+    def bulk_create(
+        self, objs: Iterable['PlantingPlan'], *args: Any, **kwargs: Any,
+    ) -> list['PlantingPlan']:
+        from farm.services.operational_dates import refresh_operational_dates
+
+        objs = list(objs)
+        refresh_operational_dates(objs)
+        return super().bulk_create(objs, *args, **kwargs)
+
+    def bulk_update(
+        self, objs: Iterable['PlantingPlan'], fields: Iterable[str], *args: Any, **kwargs: Any,
+    ) -> int:
+        from farm.services.operational_dates import (
+            OPERATIONAL_DATE_FIELDS,
+            OPERATIONAL_SOURCE_FIELDS,
+            refresh_operational_dates,
+        )
+
+        objs, fields = list(objs), list(fields)
+        if OPERATIONAL_SOURCE_FIELDS.intersection(fields):
+            refresh_operational_dates(objs)
+            fields += [field for field in OPERATIONAL_DATE_FIELDS if field not in fields]
+        return super().bulk_update(objs, fields, *args, **kwargs)
+
+    def update(self, **kwargs: Any) -> int:
+        from farm.services.operational_dates import (
+            OPERATIONAL_SOURCE_FIELDS,
+            refresh_stored_operational_dates,
+        )
+
+        if not OPERATIONAL_SOURCE_FIELDS.intersection(kwargs):
+            return super().update(**kwargs)
+        plan_ids = list(self.values_list('pk', flat=True))
+        count = super().update(**kwargs)
+        refresh_stored_operational_dates(plan_ids)
+        return count
 
 
 class PlantingPlan(TimestampedModel):
@@ -134,6 +176,19 @@ class PlantingPlan(TimestampedModel):
     actual_harvest_start_date = models.DateField(null=True, blank=True)
     # The API already uses actual_harvest_end_date for a calculated succession boundary.
     recorded_harvest_end_date = models.DateField(null=True, blank=True)
+    # Derived on every write (farm/services/operational_dates.py, #2371).
+    operational_start_date = models.DateField(
+        null=True, blank=True, editable=False,
+        help_text='Recorded field establishment, otherwise the planned planting date.',
+    )
+    operational_harvest_start_date = models.DateField(
+        null=True, blank=True, editable=False,
+        help_text='Recorded or estimated harvest start following the operational start.',
+    )
+    operational_harvest_end_date = models.DateField(
+        null=True, blank=True, editable=False,
+        help_text='Recorded or estimated harvest end following the operational start.',
+    )
     quantity = models.IntegerField(null=True, blank=True, help_text="Number of plants or seeds")
     area_usage_sqm = models.DecimalField(
         max_digits=10, 
@@ -212,6 +267,7 @@ class PlantingPlan(TimestampedModel):
         ),
     )
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='planting_plans')
+    objects = PlantingPlanQuerySet.as_manager()
     season = models.ForeignKey(
         Season,
         on_delete=models.CASCADE,
@@ -256,7 +312,17 @@ class PlantingPlan(TimestampedModel):
         general_crop_index: dict[int, Crop] | None = None,
     ) -> tuple[date | None, date | None]:
         """Return harvest dates from planting date and effective crop timing."""
-        if not self.planting_date or not self.crop:
+        if not self.planting_date:
+            return None, None
+        return self.harvest_dates_from(self.planting_date, general_crop_index)
+
+    def harvest_dates_from(
+        self,
+        start: date,
+        general_crop_index: dict[int, Crop] | None = None,
+    ) -> tuple[date | None, date | None]:
+        """Return harvest dates for a field start on ``start`` from effective crop timing."""
+        if not self.crop:
             return None, None
 
         growth_duration_days = self._effective_crop_days(
@@ -266,7 +332,7 @@ class PlantingPlan(TimestampedModel):
         if growth_duration_days is None:
             return None, None
 
-        harvest_date = self.planting_date + timedelta(days=growth_duration_days)
+        harvest_date = start + timedelta(days=growth_duration_days)
         harvest_duration_days = self._effective_crop_days(
             'harvest_duration_days',
             general_crop_index,
@@ -291,19 +357,24 @@ class PlantingPlan(TimestampedModel):
         self, general_crop_index: dict[int, Crop] | None = None,
     ) -> date | None:
         """A planting anniversary, clamped to the last day of February if needed."""
+        from farm.services.operational_dates import recorded_field_start
         from farm.services.seasons import add_months
 
-        if self.planting_date is None:
+        planted = self.planting_date or recorded_field_start(self, general_crop_index)
+        if planted is None:
             return None
         years = self._effective_crop_days('standing_time_years', general_crop_index)
-        if not years or self.planting_date.year + years > date.max.year:
+        if not years or planted.year + years > date.max.year:
             return None
-        return add_months(self.planting_date, years * 12)
+        return add_months(planted, years * 12)
 
     @staticmethod
     def occupancy_end_expression() -> Coalesce:
         """The inclusive last day of a plan's occupancy for queryset filtering."""
-        return Coalesce('clearing_date', 'harvest_end_date', 'harvest_date', 'planting_date')
+        return Coalesce(
+            'clearing_date', 'operational_harvest_end_date', 'operational_harvest_start_date',
+            'operational_start_date',
+        )
 
     @staticmethod
     def assigned_growing_area() -> Q:
@@ -367,8 +438,24 @@ class PlantingPlan(TimestampedModel):
     @property
     def occupancy_end_date(self) -> date | None:
         return (
-            self.clearing_date or self.harvest_end_date or self.harvest_date or self.planting_date
+            self.clearing_date or self.operational_harvest_end_date
+            or self.operational_harvest_start_date or self.operational_start_date
         )
+
+    def apply_operational_dates(
+        self, general_crop_index: dict[int, Crop] | None = None,
+    ) -> list[str]:
+        """Recompute the stored operational schedule; return the fields that changed."""
+        from farm.services.operational_dates import OPERATIONAL_DATE_FIELDS, operational_dates
+
+        values = operational_dates(self, general_crop_index)
+        changed = [
+            field for field, value in zip(OPERATIONAL_DATE_FIELDS, values, strict=True)
+            if getattr(self, field) != value
+        ]
+        for field, value in zip(OPERATIONAL_DATE_FIELDS, values, strict=True):
+            setattr(self, field, value)
+        return changed
 
     def _get_active_period(self) -> tuple[date, date] | None:
         """Return inclusive active period used for overlap validations."""
@@ -398,6 +485,7 @@ class PlantingPlan(TimestampedModel):
         if update_fields & execution_fields and (
             update_fields <= execution_fields | {'updated_by', 'updated_at'}
         ):
+            self._store_operational_dates(kwargs)
             super().save(*args, **kwargs)
             return
 
@@ -420,11 +508,22 @@ class PlantingPlan(TimestampedModel):
 
         if should_recalculate and self.planting_date and self.crop:
             self.recalculate_harvest_dates()
+        self._store_operational_dates(kwargs)
 
         if prev is not None:
             self._reset_rotation_acceptance_if_moved(prev, kwargs)
 
         super().save(*args, **kwargs)
+
+    def _store_operational_dates(self, save_kwargs: dict[str, Any]) -> None:
+        from farm.services.operational_dates import OPERATIONAL_SOURCE_FIELDS
+
+        update_fields = save_kwargs.get('update_fields')
+        if update_fields is not None and not OPERATIONAL_SOURCE_FIELDS.intersection(update_fields):
+            return
+        changed = self.apply_operational_dates()
+        if update_fields is not None and changed:
+            save_kwargs['update_fields'] = set(update_fields) | set(changed)
 
     def _reset_rotation_acceptance_if_moved(self, prev: 'PlantingPlan', save_kwargs: dict[str, Any]) -> None:
         """Drop a stored rotation-conflict acceptance once the plan moved.
@@ -475,6 +574,7 @@ class PlantingPlan(TimestampedModel):
 
     class Meta:
         ordering = ['-planting_date']
+        base_manager_name = 'objects'
         constraints = [
             models.CheckConstraint(
                 condition=Q(parcel__isnull=True) | Q(
@@ -521,6 +621,10 @@ class PlantingPlan(TimestampedModel):
         indexes = [
             models.Index(fields=['project', '-planting_date']),
             models.Index(fields=['project', 'bed', 'planting_date', 'harvest_end_date']),
+            models.Index(
+                fields=['project', 'bed', 'operational_start_date'],
+                name='farm_plan_operational_start',
+            ),
             models.Index(fields=['project', 'crop']),
             models.Index(fields=['project', 'season']),
         ]

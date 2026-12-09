@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Crop",
     "plantingDate": "Planting date",
+    "plannedStart": "Planned start",
     "harvestDate": "Harvest date",
     "firstHarvest": "First harvest",
     "lastHarvest": "Last harvest",
@@ -237,5 +238,6 @@
   "taskNames": {
     "harvest": "{{crop}} (harvest)",
     "unknownCrop": "Crop {{id}}"
-  }
+  },
+  "plannedStartMarker": "Planned start: {{date}}"
 }

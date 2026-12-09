@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlantingPlan, Season } from '../api/types';
 import {
-  displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, planDateDeviation,
+  actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, planDateDeviation,
 } from '../planting-plans/plantingPlanActualDates';
 
 const plan: PlantingPlan = {
@@ -51,12 +51,26 @@ describe('planting plan date editability', () => {
     expect(reasons('combined')).toEqual(actual);
   });
 
-  it('requires an active season for occurrence edits and keeps new rows on planned controls', () => {
+  it('requires an active season for occurrence edits', () => {
     expect(getPlanDateReadOnlyReason(carriedPerennial, 'harvest_end_date', 'combined', false)).toBe('noHarvestOccurrence');
-    expect(getPlanDateReadOnlyReason({ ...annual, isNew: true }, 'harvest_date', 'actual', true)).toBe('calculated');
-    expect(getPlanDateReadOnlyReason({ ...annual, isNew: true }, 'planting_date', 'actual', true)).toBeNull();
-    expect(getPlanDateReadOnlyReason({ ...missingPropagation, isNew: true }, 'sowing_date', 'combined', true))
+  });
+
+  it('keeps new rows on planned controls in Planned mode', () => {
+    expect(getPlanDateReadOnlyReason({ ...annual, isNew: true }, 'harvest_date', 'planned', true)).toBe('calculated');
+    expect(getPlanDateReadOnlyReason({ ...annual, isNew: true }, 'planting_date', 'planned', true)).toBeNull();
+    expect(getPlanDateReadOnlyReason({ ...missingPropagation, isNew: true }, 'sowing_date', 'planned', true))
       .toBe('missingPropagationDuration');
+  });
+
+  it('lets a new row record only its actual field start in Actual and Combined mode (#2371)', () => {
+    for (const mode of ['actual', 'combined'] as const) {
+      expect(getPlanDateReadOnlyReason({ ...annual, isNew: true }, 'planting_date', mode, true)).toBeNull();
+      expect(getPlanDateReadOnlyReason({ ...annual, isNew: true }, 'harvest_date', mode, true)).toBe('afterSaving');
+      expect(getPlanDateReadOnlyReason({ ...missingPropagation, isNew: true }, 'sowing_date', mode, true))
+        .toBe('afterSaving');
+    }
+    expect(getPlanDateReadOnlyReason({ ...annual, isNew: true, cultivation_type: 'purchased_transplant' },
+      'sowing_date', 'actual', true)).toBe('noOwnPropagation');
   });
 });
 
@@ -169,5 +183,41 @@ describe('planting-plan dates', () => {
     expect(planDateDeviation({ activity: 'sowing', planned: '2026-03-30', actual: '2026-03-28' })).toBe(-2);
     expect(planDateDeviation({ activity: 'sowing', planned: '2026-03-30', actual: '2026-03-30' })).toBe(0);
     expect(planDateDeviation({ activity: 'sowing', planned: '2026-03-30', actual: null })).toBeNull();
+  });
+});
+
+describe('operational harvest estimate (#2371)', () => {
+  const later: PlantingPlan = {
+    ...plan, actual_harvest_end_date: null,
+    operational_harvest_start_date: '2026-05-06', operational_harvest_end_date: '2026-05-16',
+  };
+
+  it('shows the estimate only in Combined mode and never as an actual date', () => {
+    const start = getPlanColumnDates(later, 'harvest_date');
+
+    expect(start).toMatchObject({ planned: '2026-05-04', actual: null, estimate: '2026-05-06' });
+    expect(displayedPlanDate(start, 'planned')).toBe('2026-05-04');
+    expect(displayedPlanDate(start, 'actual')).toBeNull();
+    expect(displayedPlanDate(start, 'combined')).toBe('2026-05-06');
+  });
+
+  it('prefers a recorded harvest and omits an estimate equal to the plan', () => {
+    expect(getPlanColumnDates({ ...later, actual_harvest_start_date: '2026-05-08' }, 'harvest_date').estimate)
+      .toBeUndefined();
+    expect(getPlanColumnDates({ ...later, operational_harvest_start_date: '2026-05-04' }, 'harvest_date').estimate)
+      .toBeUndefined();
+  });
+});
+
+describe('actualFieldStartPayload (#2371)', () => {
+  it('saves a new row\'s field start as the date of its establishment activity', () => {
+    const draft = { ...plan, actual_transplanting_date: null, actual_field_start_draft: '2026-04-09' };
+
+    expect(actualFieldStartPayload(draft)).toEqual({ actual_transplanting_date: '2026-04-09' });
+    expect(actualFieldStartPayload({ ...draft, cultivation_type: 'purchased_transplant' }))
+      .toEqual({ actual_transplanting_date: '2026-04-09' });
+    expect(actualFieldStartPayload({ ...draft, cultivation_type: 'direct_sowing' }))
+      .toEqual({ actual_sowing_date: '2026-04-09' });
+    expect(actualFieldStartPayload({ ...draft, actual_field_start_draft: null })).toEqual({});
   });
 });

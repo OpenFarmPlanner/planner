@@ -32,22 +32,17 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import F, Q, QuerySet
+from django.db.models import Q, QuerySet
 from rest_framework.exceptions import APIException
 
 from farm.models import Bed, Crop, PlantingPlan, Project
 from farm.services.crop_inheritance import (
     GeneralCropIdentityConflict,
-    GeneralCropIndex,
-    build_general_crop_index,
     lock_crop_project,
 )
 from farm.services.growing_area_geometry import AreaTimeline, bed_area_timelines
+from farm.services.operational_dates import refresh_stored_operational_dates
 from farm.services.plant_layouts import layouts_intersect
-from farm.services.seasonal_harvest import (
-    early_recorded_planting_candidates,
-    recurring_harvest_schedule,
-)
 
 ZERO_AREA = Decimal('0.00')
 DEFAULT_SUCCESSION_MIN_DAYS = 14
@@ -265,57 +260,41 @@ def _occupancy_candidates_in_period(
     end: date,
     exclude_plan_id: int | None = None,
 ) -> QuerySet[PlantingPlan]:
-    """Plans whose planned or recorded start could overlap the checked period."""
+    """Plans whose operational occupancy could overlap the checked period."""
     plans = _plans_with_period().filter(
-        bed_id__in=list(bed_ids), occupied_until__gte=start,
-    ).filter(
-        Q(planting_date__lte=end) | early_recorded_planting_candidates(start, end),
+        bed_id__in=list(bed_ids), occupied_until__gte=start, operational_start_date__lte=end,
     )
     if exclude_plan_id is not None:
         plans = plans.exclude(pk=exclude_plan_id)
     return plans
 
 
-def _occupancy_start(plan: PlantingPlan, crop_indexes: dict[int, GeneralCropIndex]) -> date:
-    planted = plan.planting_date
-    if not any(
-        actual and actual < planted
-        for actual in (plan.actual_sowing_date, plan.actual_transplanting_date)
-    ):
-        return planted
-    if plan.project_id not in crop_indexes:
-        crop_indexes[plan.project_id] = build_general_crop_index(plan.project_id)
-    schedule = recurring_harvest_schedule(plan, crop_indexes[plan.project_id])
-    return schedule.occupied_from if schedule is not None else planted
+def occupancy_harvest_start(plan: PlantingPlan) -> date | None:
+    """The harvest start that ends the firm stage; an explicit removal date keeps it firm."""
+    return None if plan.clearing_date else plan.operational_harvest_start_date
 
 
 def bed_occupancy_period(
-    plan: PlantingPlan, rule: SuccessionRule, crop_indexes: dict[int, GeneralCropIndex],
+    plan: PlantingPlan, rule: SuccessionRule,
 ) -> tuple[date, date, date] | None:
     """Inclusive start, last firm day and last occupied day, when the plan supplies both bounds.
 
     The days after the firm stage up to the last occupied day are the soft
     stage, in which a permitted follow-up may already use the area.
     """
-    end = plan.clearing_date or plan.harvest_end_date or plan.harvest_date
-    if not plan.planting_date or not end:
+    end = (
+        plan.clearing_date or plan.operational_harvest_end_date
+        or plan.operational_harvest_start_date
+    )
+    start = plan.operational_start_date
+    if not start or not end:
         return None
-    start = _occupancy_start(plan, crop_indexes)
-    harvest_start = None if plan.clearing_date else plan.harvest_date
     end = max(start, end)
-    return start, rule.firm_end(start, harvest_start, end), end
-
-
-def same_bed_occupancy_start(before: PlantingPlan, after: PlantingPlan) -> bool:
-    """Whether both versions of a plan occupy the bed from the same day."""
-    if not before.planting_date or not after.planting_date:
-        return before.planting_date == after.planting_date
-    crop_indexes: dict[int, GeneralCropIndex] = {}
-    return _occupancy_start(before, crop_indexes) == _occupancy_start(after, crop_indexes)
+    return start, rule.firm_end(start, occupancy_harvest_start(plan), end), end
 
 
 def crop_recorded_bed_starts(crop: Crop, previous: dict[str, Any] | None) -> dict[int, date]:
-    """Snapshot effective starts potentially affected by a crop or its inherited defaults."""
+    """Snapshot recorded operational starts potentially affected by a crop or its defaults."""
     species_ids = set()
     if crop.crop_species_id and not crop.variety_normalized:
         species_ids.add(crop.crop_species_id)
@@ -328,21 +307,23 @@ def crop_recorded_bed_starts(crop: Crop, previous: dict[str, Any] | None) -> dic
         relevant, project_id=crop.project_id, crop_id__isnull=False, bed_id__isnull=False,
         season__deleted_at__isnull=True,
     ).filter(
-        Q(actual_sowing_date__lt=F('planting_date'))
-        | Q(actual_transplanting_date__lt=F('planting_date')),
-    ).filter(Q(area_usage_sqm__gt=ZERO_AREA) | ~Q(layout={})).select_related('crop')
-    crop_indexes: dict[int, GeneralCropIndex] = {}
-    return {plan.pk: _occupancy_start(plan, crop_indexes) for plan in plans}
+        Q(actual_sowing_date__isnull=False) | Q(actual_transplanting_date__isnull=False),
+    ).filter(Q(area_usage_sqm__gt=ZERO_AREA) | ~Q(layout={}))
+    return dict(plans.values_list('pk', 'operational_start_date'))
 
 
-def check_crop_recorded_bed_starts(crop: Crop, previous_starts: dict[int, date]) -> None:
+def check_crop_recorded_bed_starts(crop: Crop, previous_starts: dict[int, date | None]) -> None:
+    """Refresh the recorded schedules after a crop change and check starts that moved earlier."""
     if not previous_starts:
         return
-    crop_indexes: dict[int, GeneralCropIndex] = {}
+    refresh_stored_operational_dates(previous_starts)
     plans = PlantingPlan.objects.filter(project_id=crop.project_id, pk__in=previous_starts)
     check_crop_layout_allocations([
         plan for plan in plans.select_related('crop')
-        if _occupancy_start(plan, crop_indexes) < previous_starts[plan.pk]
+        if plan.operational_start_date is not None and (
+            previous_starts[plan.pk] is None
+            or plan.operational_start_date < previous_starts[plan.pk]
+        )
     ], crop.project)
 
 
@@ -386,23 +367,18 @@ def calculate_bed_capacities(
     firm_end = rule.firm_end(start, harvest_start, end)
     occupying: dict[int, list[BedOccupancy]] = defaultdict(list)
     unmeasured_beds = set()
-    crop_indexes: dict[int, GeneralCropIndex] = {}
     plans = _occupancy_candidates_in_period(
         bed_ids=[bed.pk for bed in beds], start=start, end=firm_end,
         exclude_plan_id=exclude_plan_id,
-    ).select_related('crop').only(
+    ).only(
         'bed', 'project', 'crop', 'area_usage_sqm', 'individual_bed', 'individual_positions',
-        'individual_count',
-        'planting_date', 'harvest_date',
-        'harvest_end_date', 'clearing_date', 'cultivation_type', 'harvest_window_overrides',
-        'actual_sowing_date', 'actual_transplanting_date', 'crop__project', 'crop__crop_species',
-        'crop__variety', 'crop__life_cycle', 'crop__annual_harvest_window',
-        'crop__first_harvest_delay_years', 'crop__cultivation_type', 'crop__cultivation_types',
+        'individual_count', 'clearing_date', 'operational_start_date',
+        'operational_harvest_start_date', 'operational_harvest_end_date',
     )
     for plan in plans:
         occupancy = build_occupancy(
-            rule=rule, start=_occupancy_start(plan, crop_indexes),
-            harvest_start=None if plan.clearing_date else plan.harvest_date,
+            rule=rule, start=plan.operational_start_date,
+            harvest_start=occupancy_harvest_start(plan),
             end=plan.occupied_until, area_sqm=plan.area_usage_sqm,
             plan_id=plan.pk, crop_id=plan.crop_id,
         )
@@ -461,22 +437,21 @@ def crop_layout_capacity_issue(
     plan: PlantingPlan, bed: Bed, rule: SuccessionRule, *, check_unplaced=False,
 ) -> str | None:
     """Check exclusive space and measured area against the same succession calendar."""
-    if not plan.planting_date:
+    start = plan.operational_start_date
+    if not start:
         return None
-    crop_indexes: dict[int, GeneralCropIndex] = {}
-    start = _occupancy_start(plan, crop_indexes)
     end = max(start, plan.occupancy_end_date or start)
-    harvest_start = None if plan.clearing_date else plan.harvest_date
+    harvest_start = occupancy_harvest_start(plan)
     firm_end = rule.firm_end(start, harvest_start, end)
     candidates = _occupancy_candidates_in_period(
         bed_ids=[bed.pk], start=start, end=firm_end, exclude_plan_id=plan.pk,
-    ).exclude(layout={}).filter(season__deleted_at__isnull=True).select_related('crop')
+    ).exclude(layout={}).filter(season__deleted_at__isnull=True)
     has_placed_plan = bool(plan.layout)
     for existing in candidates:
         if not existing.layout:
             continue
-        existing_start = _occupancy_start(existing, crop_indexes)
-        existing_harvest = None if existing.clearing_date else existing.harvest_date
+        existing_start = existing.operational_start_date
+        existing_harvest = occupancy_harvest_start(existing)
         existing_end = rule.firm_end(
             existing_start, existing_harvest, max(existing_start, existing.occupied_until),
         )
@@ -501,14 +476,13 @@ def direct_layout_capacity_issue(
     plan: PlantingPlan, rule: SuccessionRule, *, moving: tuple[PlantingPlan, ...] = (),
 ) -> str | None:
     """Direct layouts share a parcel or location's firm occupancy calendar."""
-    if not plan.planting_date or not plan.area_usage_sqm:
+    if not plan.operational_start_date or not plan.area_usage_sqm:
         return None
-    crop_indexes: dict[int, GeneralCropIndex] = {}
 
     def period(item):
         return build_occupancy(
-            rule=rule, start=_occupancy_start(item, crop_indexes),
-            harvest_start=None if item.clearing_date else item.harvest_date,
+            rule=rule, start=item.operational_start_date,
+            harvest_start=occupancy_harvest_start(item),
             end=item.occupancy_end_date, area_sqm=item.area_usage_sqm,
         )
 
@@ -521,21 +495,16 @@ def direct_layout_capacity_issue(
             parcel_id=plan.parcel_id,
             site_id=plan.site_id,
             area_usage_sqm__gt=0,
-            planting_date__isnull=False,
+            operational_start_date__lte=target.firm_end,
             season__deleted_at__isnull=True,
             occupied_until__gte=target.start,
         )
-        .filter(
-            Q(planting_date__lte=target.firm_end)
-            | early_recorded_planting_candidates(target.start, target.firm_end),
-        )
         .exclude(pk__in=(plan.pk, *(peer.pk for peer in moving)))
-        .select_related('crop')
     )
     periods = []
     for existing in [
         *siblings,
-        *(peer for peer in moving if peer.pk != plan.pk and peer.planting_date),
+        *(peer for peer in moving if peer.pk != plan.pk and peer.operational_start_date),
     ]:
         occupancy = period(existing)
         if not occupancy.firmly_overlaps(target.start, target.firm_end):
@@ -561,15 +530,15 @@ def translated_crop_layouts_overlap(
     bed: Bed, plans: list[PlantingPlan], rule: SuccessionRule,
 ) -> bool:
     """Check the combined destination against unchanged occupants of this bed."""
-    crop_indexes: dict[int, GeneralCropIndex] = {}
 
     def occupied_period(plan):
-        start = _occupancy_start(plan, crop_indexes)
+        start = plan.operational_start_date
         end = max(start, plan.occupancy_end_date or start)
-        harvest_start = None if plan.clearing_date else plan.harvest_date
-        return start, rule.firm_end(start, harvest_start, end)
+        return start, rule.firm_end(start, occupancy_harvest_start(plan), end)
 
-    periods = [(plan.layout, *occupied_period(plan)) for plan in plans if plan.planting_date]
+    periods = [
+        (plan.layout, *occupied_period(plan)) for plan in plans if plan.operational_start_date
+    ]
     if not periods:
         return False
     # A common translation leaves each selected footprint in the same relation
@@ -579,7 +548,7 @@ def translated_crop_layouts_overlap(
         end=max(end for _, _, end in periods),
     ).filter(project_id=bed.project_id, season__deleted_at__isnull=True).exclude(
         pk__in=[plan.pk for plan in plans],
-    ).exclude(layout={}).select_related('crop')
+    ).exclude(layout={})
     for other in others:
         if not other.layout:
             continue
@@ -596,13 +565,15 @@ def harvest_timing_expands_bed_occupancy(
     previous_start: date | None,
     previous_end: date | None,
 ) -> bool:
-    planting = plan.planting_date
+    planting = plan.operational_start_date
     if not planting or plan.clearing_date:
         return False
     previous_firm_end = rule.firm_end(
         planting, previous_start, previous_end or previous_start or planting,
     )
-    firm_end = rule.firm_end(planting, plan.harvest_date, plan.occupancy_end_date or planting)
+    firm_end = rule.firm_end(
+        planting, plan.operational_harvest_start_date, plan.occupancy_end_date or planting,
+    )
     return firm_end > previous_firm_end
 
 
@@ -744,21 +715,23 @@ class HarvestOverlapIndex:
         if self._by_bed is None:
             plans = (
                 _plans_with_period()
-                .filter(project_id=self.project_id, bed__isnull=False, planting_date__isnull=False)
+                .filter(
+                    project_id=self.project_id, bed__isnull=False,
+                    operational_start_date__isnull=False,
+                )
                 .select_related('bed', 'crop', 'crop__crop_species')
                 .prefetch_related('crop__crop_species__translations')
             )
             if self._bed_ids is not None:
                 plans = plans.filter(bed_id__in=self._bed_ids)
             by_bed: dict[int, list[BedOccupancy]] = defaultdict(list)
-            crop_indexes: dict[int, GeneralCropIndex] = {}
             plans = list(plans)
             self._bed_areas = bed_area_timelines({plan.bed_id: plan.bed for plan in plans}.values())
             for plan in plans:
                 by_bed[plan.bed_id].append(build_occupancy(
                     rule=self.rule,
-                    start=_occupancy_start(plan, crop_indexes),
-                    harvest_start=None if plan.clearing_date else plan.harvest_date,
+                    start=plan.operational_start_date,
+                    harvest_start=occupancy_harvest_start(plan),
                     end=plan.occupied_until,
                     area_sqm=plan.area_usage_sqm,
                     plan_id=plan.pk,
@@ -770,7 +743,7 @@ class HarvestOverlapIndex:
 
     def plan_overlaps(self, plan: PlantingPlan) -> list[HarvestOverlap]:
         """The harvest overlaps of a saved plan, as stored."""
-        if plan.bed_id is None or plan.planting_date is None:
+        if plan.bed_id is None or plan.operational_start_date is None:
             return []
         occupancies = self._load().get(plan.bed_id, [])
         candidate = next((item for item in occupancies if item.plan_id == plan.pk), None)

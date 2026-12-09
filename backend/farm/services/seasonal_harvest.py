@@ -6,15 +6,14 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import TypedDict
 
-from django.db.models import F, Q, QuerySet
+from django.db.models import F, Q
 
 from farm.models import PlantingPlan, Season
 from farm.services.crop_inheritance import (
     GeneralCropIndex,
-    build_general_crop_index,
-    plan_cultivation_type,
     resolve_crop_field,
 )
+from farm.services.operational_dates import recorded_field_start
 
 HARVEST_YEARS_PER_PAGE = 20
 
@@ -467,13 +466,9 @@ def recurring_harvest_schedule(
     start, end = window.split('/')
     start_month, start_day = map(int, start.split('-'))
     end_month, end_day = map(int, end.split('-'))
-    cultivation = plan_cultivation_type(plan, crop_index)
-    actual = (
-        plan.actual_sowing_date if cultivation == 'direct_sowing'
-        else plan.actual_transplanting_date
-    )
-    planted = (actual or plan.planting_date) if plan.planting_date is not None else None
-    occupied_from = min(planted, plan.planting_date) if planted is not None else None
+    actual = recorded_field_start(plan, crop_index)
+    planted = actual or plan.planting_date
+    occupied_from = planted
     delay = resolve_crop_field(plan.crop, 'first_harvest_delay_years', crop_index) or 0
     overrides = {
         int(year): (
@@ -488,35 +483,21 @@ def recurring_harvest_schedule(
     )
 
 
-def early_recorded_planting_candidates(start: date, end: date) -> Q:
-    """Select possible early carry-ins before resolving crop inheritance in bulk."""
+def carried_into_season(season: Season) -> Q:
+    """Plans of other seasons whose operational occupancy reaches into ``season``.
+
+    That is a planting that started before the season and still occupies its
+    area, or one whose recorded field start lies in or before the season while
+    its own season is a later one. Use on a queryset annotated with
+    ``occupied_until`` (``PlantingPlan.occupancy_end_expression()``).
+    """
     return PlantingPlan.assigned_growing_area() & Q(
-        crop__isnull=False, planting_date__gte=start,
-        occupied_until__gte=start,
+        operational_start_date__lte=season.end_date, occupied_until__gte=season.start_date,
     ) & (
-        Q(actual_sowing_date__lte=end, actual_sowing_date__lt=F('planting_date'))
-        | Q(actual_transplanting_date__lte=end, actual_transplanting_date__lt=F('planting_date'))
+        Q(operational_start_date__lt=season.start_date)
+        | Q(planting_date__isnull=True)
+        | ~Q(operational_start_date=F('planting_date'))
     )
-
-
-def early_recorded_perennial_plan_ids(
-    plans: QuerySet[PlantingPlan], project_id: int, start: date, end: date,
-) -> tuple[list[int], GeneralCropIndex | None]:
-    """Resolve the few plans whose actual occupancy starts before their planned date."""
-    candidates = list(plans.alias(occupied_until=PlantingPlan.occupancy_end_expression()).filter(
-        early_recorded_planting_candidates(start, end),
-    ).select_related('crop').order_by())
-    if not candidates:
-        return [], None
-
-    crop_index = build_general_crop_index(project_id)
-    return [
-        plan.pk for plan in candidates
-        if (schedule := recurring_harvest_schedule(plan, crop_index)) is not None
-        and schedule.occupied_from is not None
-        and schedule.occupied_from < plan.planting_date
-        and schedule.occupied_from <= end
-    ], crop_index
 
 
 def recurring_plan_visible_in_season(
@@ -527,8 +508,10 @@ def recurring_plan_visible_in_season(
         return True
     return bool(
         plan.growing_area_assigned
-        and plan.planting_date is not None
         and schedule.occupied_from is not None and schedule.occupied_from <= season.end_date
         and schedule.occupied_until is not None and schedule.occupied_until >= season.start_date
-        and (plan.planting_date < season.start_date or schedule.occupied_from < plan.planting_date)
+        and (
+            schedule.occupied_from < season.start_date
+            or schedule.occupied_from != plan.planting_date
+        )
     )

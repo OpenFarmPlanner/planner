@@ -550,8 +550,8 @@
     },
     "modeDescriptions": {
       "planned": "Ver e editar as datas planeadas",
-      "actual": "Ver e editar as datas reais",
-      "combined": "Editar as datas reais. Se faltar a data real, é apresentada a data planeada."
+      "actual": "Ver e editar as datas reais, também em linhas novas sem data planeada",
+      "combined": "Editar as datas reais, também em linhas novas. Se faltar a data real, é apresentada a data planeada ou a colheita estimada."
     },
     "editTargets": {
       "planned": "Edita a data planeada.",
@@ -560,7 +560,8 @@
     "readOnlyReasons": {
       "originSeason": "Edite esta data na época de origem.",
       "calculated": "A data de colheita planeada é calculada.",
-      "noHarvestOccurrence": "Nesta época não há nenhuma colheita que possa ser editada aqui."
+      "noHarvestOccurrence": "Nesta época não há nenhuma colheita que possa ser editada aqui.",
+      "afterSaving": "Registe esta data depois de guardar a linha."
     },
     "edit": "Registar datas reais",
     "saveError": "Não foi possível guardar as datas reais.",
@@ -575,7 +576,8 @@
     "late_many": "{{count}} dias depois",
     "modes": {
       "planned": "Planeado",
-      "actual": "Realizado"
+      "actual": "Realizado",
+      "expected": "Estimado"
     },
     "activities": {
       "propagation": "Início do viveiro",
@@ -738,5 +740,17 @@
       "bedWithoutWidth": "Este canteiro não tem largura registada.",
       "noWidth": "Atribuir um canteiro ou definir uma largura predefinida do canteiro nas definições do projeto."
     }
+  },
+  "seasonChoice": {
+    "title": "Escolher época",
+    "message": "A data real situa-se na época {{season}}. Onde deve ser guardada a série?",
+    "keepIn": "Manter em {{season}}",
+    "keep": "Manter na época atual",
+    "saveIn": "Guardar em {{season}}",
+    "saved": "Guardada na época {{season}}."
+  },
+  "recordedStart": {
+    "capacityWarning": "Guardado. As datas reais mostram um conflito: {{reason}} Ajuste a área ou as datas, se necessário.",
+    "capacityFallback": "A área não é suficiente para todas as séries neste período."
   }
 }

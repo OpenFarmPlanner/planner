@@ -538,8 +538,8 @@
     },
     "modeDescriptions": {
       "planned": "Plantermine anzeigen und bearbeiten",
-      "actual": "Ist-Termine anzeigen und bearbeiten",
-      "combined": "Ist-Termine bearbeiten. Ohne Ist-Termin erscheint der Plantermin."
+      "actual": "Ist-Termine anzeigen und bearbeiten, auch für neue Zeilen ohne Plantermin",
+      "combined": "Ist-Termine bearbeiten, auch für neue Zeilen. Ohne Ist-Termin erscheint der Plantermin oder die voraussichtliche Ernte."
     },
     "editTargets": {
       "planned": "Hier bearbeitest du den Plantermin.",
@@ -548,7 +548,8 @@
     "readOnlyReasons": {
       "originSeason": "Bearbeite dieses Datum in der Ursprungssaison.",
       "calculated": "Der geplante Erntetermin wird berechnet.",
-      "noHarvestOccurrence": "In dieser Saison gibt es keine bearbeitbare Ernte."
+      "noHarvestOccurrence": "In dieser Saison gibt es keine bearbeitbare Ernte.",
+      "afterSaving": "Diesen Termin kannst du nach dem Speichern der Zeile eintragen."
     },
     "edit": "Ist-Termine erfassen",
     "saveError": "Ist-Termine konnten nicht gespeichert werden.",
@@ -561,7 +562,8 @@
     "late_other": "{{count}} Tage später",
     "modes": {
       "planned": "Plan",
-      "actual": "Ist"
+      "actual": "Ist",
+      "expected": "Voraussichtlich"
     },
     "activities": {
       "propagation": "Anzuchtbeginn",
@@ -720,5 +722,17 @@
       "bedWithoutWidth": "Für dieses Beet ist keine Breite erfasst.",
       "noWidth": "Weise ein Beet zu oder lege in den Projekteinstellungen eine Standard-Beetbreite fest."
     }
+  },
+  "seasonChoice": {
+    "title": "Saison wählen",
+    "message": "Der Ist-Termin liegt in der Saison {{season}}. Wo soll der Anbauplan gespeichert werden?",
+    "keepIn": "In {{season}} behalten",
+    "keep": "In aktueller Saison behalten",
+    "saveIn": "In {{season}} speichern",
+    "saved": "In der Saison {{season}} gespeichert."
+  },
+  "recordedStart": {
+    "capacityWarning": "Gespeichert. Die Ist-Termine zeigen einen Konflikt: {{reason}} Passe Fläche oder Termine bei Bedarf an.",
+    "capacityFallback": "Die Fläche reicht in diesem Zeitraum nicht für alle Anbaupläne aus."
   }
 }

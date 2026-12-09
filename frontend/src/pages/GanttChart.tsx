@@ -122,6 +122,7 @@ import {
 } from '../components/buttons/segmentedControlStyles';
 import { getGanttRenderWindow } from './ganttRenderWindow';
 import { buildOccupancyTaskGroups } from './occupancyTaskGroups';
+import { movedOperationalDates, toOperationalPlan } from '../planting-plans/operationalDates';
 import { HierarchyLevelButtons } from '../components/hierarchy/HierarchyLevelToggle';
 import { OccupancyFilterRow } from '../components/gantt/OccupancyFilterRow';
 import { SeedlingFilters } from '../components/gantt/SeedlingFilters';
@@ -294,11 +295,13 @@ function GanttChartPage() {
   const hasBedCapacityInputs = Boolean(seasonStartText && seasonEndText) && beds.length > 0;
   const canShowUtilization = calendarMode === 'occupancy' && hasBedCapacityInputs;
   const showBedCapacity = canShowUtilization && showUtilization;
+  // Occupancy views show the operational schedule (#2371); shifts keep editing the plans.
+  const operationalPlans = useMemo(() => plantingPlans.map(toOperationalPlan), [plantingPlans]);
   const capacityTimelines = useMemo(() => (
     showBedCapacity && seasonStartText && seasonEndText
-      ? buildBedCapacityTimelines(beds, plantingPlans, seasonStartText, seasonEndText)
+      ? buildBedCapacityTimelines(beds, operationalPlans, seasonStartText, seasonEndText)
       : null
-  ), [beds, plantingPlans, seasonEndText, seasonStartText, showBedCapacity]);
+  ), [beds, operationalPlans, seasonEndText, seasonStartText, showBedCapacity]);
   // The visible time axis follows the actual data range of the season's plans
   // rather than the season's calendar year: it starts at the earliest planting
   // date and ends at the latest relevant date (harvest end), even when that
@@ -309,8 +312,8 @@ function GanttChartPage() {
   const calendarDataRange = useMemo<CalendarDateRange | null>(
     () => (calendarMode === 'seedlings'
       ? getSeedlingCalendarRange(plantingPlans.filter(plan => !plan.carried_over), crops)
-      : getOccupancyCalendarRange(plantingPlans, seasonStartText, seasonEndText)),
-    [calendarMode, plantingPlans, crops, seasonStartText, seasonEndText],
+      : getOccupancyCalendarRange(operationalPlans, seasonStartText, seasonEndText)),
+    [calendarMode, plantingPlans, operationalPlans, crops, seasonStartText, seasonEndText],
   );
   const seasonEnd = useMemo(() => parseIsoDate(seasonEndText), [seasonEndText]);
   const taskRangeStart = useMemo(() => {
@@ -360,14 +363,14 @@ function GanttChartPage() {
   }, [projectionRequest]);
   const occupancyPlans = useMemo(() => {
     const periodsByPlan = activeProjection?.periods;
-    if (!periodsByPlan) return plantingPlans;
-    return plantingPlans.map(plan => {
+    if (!periodsByPlan) return operationalPlans;
+    return operationalPlans.map(plan => {
       const periods = plan.id !== undefined ? periodsByPlan[plan.id] : undefined;
       return plan.seasonal_harvest && periods
         ? { ...plan, seasonal_harvest: { ...plan.seasonal_harvest, periods } }
         : plan;
     });
-  }, [activeProjection, plantingPlans]);
+  }, [activeProjection, operationalPlans]);
 
   const {
     occupancyHierarchyNodes,
@@ -705,7 +708,8 @@ function GanttChartPage() {
       }
       if (plan.carried_over) return;
 
-      const movedDates = getMovedPlanDates(plan, updatedTask);
+      // Bars show the operational schedule; only plans it still equals can move (#2371).
+      const movedDates = getMovedPlanDates(toOperationalPlan(plan), updatedTask);
       if (!movedDates) {
         console.error('Cannot move incomplete planting plan:', planId);
         return;
@@ -729,6 +733,7 @@ function GanttChartPage() {
         entry.id === planId ? {
           ...entry,
           ...movedDates,
+          ...movedOperationalDates(entry, movedDates),
           occupancy_end_date: movedDates.clearing_date ?? movedDates.harvest_end_date
             ?? movedDates.harvest_date ?? movedDates.planting_date,
           seasonal_harvest: entry.seasonal_harvest && {

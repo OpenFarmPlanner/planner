@@ -606,7 +606,13 @@ erDiagram
   `actual_propagation_start_date`, `actual_sowing_date`,
   `actual_transplanting_date`, `actual_harvest_start_date`, and
   `recorded_harvest_end_date` capture execution independently of that schedule.
-  These fields start unset for existing plans.
+  These fields start unset for existing plans. A recorded field establishment
+  alone (actual direct sowing, or actual transplanting for transplanted and
+  bought-in plans) makes a plan operational without a planned date. The
+  read-only `operational_start_date`, `operational_harvest_start_date` and
+  `operational_harvest_end_date` are derived from both and stored on every
+  write; occupancy, rotation, forecasts and season visibility use them. See
+  [bed occupancy](./bed-occupancy.md#operational-dates-2371).
   The API's read-only `actual_harvest_end_date` is the calculated bed
   succession boundary. See [bed occupancy](./bed-occupancy.md).
   A perennial plan stores its own `clearing_date`. The first save suggests

@@ -477,6 +477,26 @@ class YieldCalendarAPITest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [])
 
+    def test_a_recorded_one_day_harvest_forecasts_its_whole_yield_on_that_day(self):
+        """A recorded harvest end is the last harvest day, not an exclusive limit (#2371)."""
+        crop = Crop.objects.create(
+            name='Kartoffel', harvest_method='per_sqm', expected_yield=50,
+            project=self.project,
+        )
+        plan = self._create_plan(
+            crop=crop, harvest_start=date(2026, 7, 21), harvest_end=date(2026, 8, 11),
+        )
+        PlantingPlan.objects.filter(id=plan.id).update(
+            actual_harvest_start_date=date(2026, 8, 5), recorded_harvest_end_date=date(2026, 8, 5),
+        )
+
+        response = self.client.get('/openfarmplanner/api/yield-calendar/?year=2026')
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual([week['iso_week'] for week in payload], ['2026-W32'])
+        self.assertAlmostEqual(payload[0]['crops'][0]['yield'], 50.0, places=2)
+
     def test_an_inverted_harvest_window_contributes_nothing(self):
         crop = Crop.objects.create(
             name='Rückwärts', harvest_method='per_sqm', expected_yield=50,

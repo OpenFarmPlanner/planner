@@ -798,7 +798,10 @@ class SeasonalPhysicalChangeTest(GeometryChangeTestCase):
         )
         preview = self.preview(season=self.season.pk, width_m=1.5)
         self.assertTrue(preview.data['can_confirm'], preview.data)
-        self.assertEqual(preview.data['affected_plans']['results'][0]['id'], plan.pk)
+        # Its operational occupancy ends with the recorded harvest (#2371).
+        self.assertNotIn(
+            plan.pk, [row['id'] for row in preview.data['affected_plans']['results']],
+        )
 
     def test_recorded_harvests_spanning_the_entire_interval_protect_its_geometry(self):
         plan = self.plan(self.start - timedelta(days=90), self.start - timedelta(days=30), '2')

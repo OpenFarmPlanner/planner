@@ -124,9 +124,11 @@ class ActualHarvestDatesTest(ProjectApiTestCase):
         self.assertEqual(rejected.status_code, 404)
         self.assertEqual(self.edit(plan, summer, end_date="2026-06-24").status_code, 400)
         self.assertEqual(self.edit(plan, summer, end_date=None).status_code, 200)
-        self.assertEqual(
-            self.client.get(PLANS, HTTP_X_SEASON_ID=str(summer.pk)).json()["results"], []
-        )
+        # Without a recorded end the planned ten-day harvest follows the recorded start (#2371).
+        (estimated,) = self.client.get(PLANS, HTTP_X_SEASON_ID=str(summer.pk)).json()["results"]
+        self.assertIsNone(estimated["recorded_harvest_end_date"])
+        self.assertEqual(estimated["operational_harvest_start_date"], "2026-06-25")
+        self.assertEqual(estimated["operational_harvest_end_date"], "2026-07-05")
         plan.refresh_from_db()
         self.assertEqual(
             (plan.season_id, plan.bed_id, plan.area_usage_sqm), (origin.pk, self.bed.pk, 6)
