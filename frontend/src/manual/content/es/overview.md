@@ -14,6 +14,7 @@ Las series pertenecen siempre a una **temporada**. Lo que cambias en una tabla q
 ## Ayuda en la aplicación
 
 - Una información emergente explica los botones que solo muestran un icono.
+- En las tablas, un valor con una indicación aparece subrayado con puntos. Deja el puntero un momento sobre él o selecciona la celda para verla.
 - El **?** junto al título de la página explica los conceptos clave de la página y enlaza con el capítulo correspondiente de este manual.
 - Con `Ctrl` + `K` o `Alt` + `K` buscas acciones; `?` muestra todos los atajos de teclado. Consulta [Atajos de teclado y gestos](manual:shortcuts-and-gestures).
 

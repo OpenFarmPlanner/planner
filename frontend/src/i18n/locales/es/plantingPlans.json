@@ -553,10 +553,6 @@
       "actual": "Ver y editar las fechas reales, también en filas nuevas sin fecha prevista",
       "combined": "Editar las fechas reales, también en filas nuevas. Si falta la fecha real, se muestra la prevista o la cosecha estimada."
     },
-    "editTargets": {
-      "planned": "Edita la fecha prevista.",
-      "actual": "Edita la fecha real."
-    },
     "readOnlyReasons": {
       "originSeason": "Edita esta fecha en la temporada de origen.",
       "calculated": "La fecha de cosecha prevista se calcula.",

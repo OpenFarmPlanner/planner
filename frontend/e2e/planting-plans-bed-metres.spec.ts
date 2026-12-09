@@ -71,6 +71,10 @@ test('bed metres follow the plan date width and a typed length becomes area and 
   await expect(cell(page, plans.narrow, 'bed_metres')).toHaveText('2,50 m');
   await expect(cell(page, plans.unassigned, 'bed_metres')).toHaveText('≈ 2,50 m');
   await expect(cell(page, plans.unmeasured, 'bed_metres')).toHaveText('—');
+  // Each value explains which width it used, so each carries the hint underline (#2373).
+  for (const plan of [plans.narrow, plans.unassigned, plans.unmeasured]) {
+    await expect(cell(page, plan, 'bed_metres').getByTestId('cell-hint')).toHaveCSS('text-decoration-style', 'dotted');
+  }
   await cell(page, plans.unassigned, 'bed_metres').locator('span').hover();
   await expect(page.getByRole('tooltip')).toHaveText('Ohne Beet: angenommene Standard-Beetbreite aus den Projekteinstellungen (1,2 m)');
   await cell(page, plans.unmeasured, 'bed_metres').locator('span').hover();

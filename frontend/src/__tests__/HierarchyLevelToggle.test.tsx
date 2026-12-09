@@ -10,12 +10,14 @@ interface RenderOptions {
   canExpand?: boolean;
   canCollapse?: boolean;
   onHeaderClick?: () => void;
+  showTooltips?: boolean;
 }
 
 const renderButtons = ({
   canExpand = true,
   canCollapse = true,
   onHeaderClick,
+  showTooltips,
 }: RenderOptions = {}) => {
   const onExpandOneLevel = vi.fn();
   const onCollapseOneLevel = vi.fn();
@@ -25,6 +27,7 @@ const renderButtons = ({
       canCollapse={canCollapse}
       onExpandOneLevel={onExpandOneLevel}
       onCollapseOneLevel={onCollapseOneLevel}
+      showTooltips={showTooltips}
     />
   );
   const view = render(
@@ -220,6 +223,35 @@ describe('HierarchyLevelButtons', () => {
       const { container } = renderButtons();
       const wrapper = container.firstElementChild as HTMLElement;
       expect(window.getComputedStyle(wrapper).flexShrink).toBe('0');
+    });
+  });
+
+  /**
+   * The Crop Calendar shows the pair next to its Areas heading, where −/+
+   * explain themselves and the tree changes at once (#2373): no tooltip, but
+   * the same names, order and steps.
+   */
+  describe('without tooltips', () => {
+    it('shows no tooltip on hover or focus', async () => {
+      const user = userEvent.setup();
+      renderButtons({ showTooltips: false });
+      await user.hover(expandButton());
+      await user.tab();
+      expect(collapseButton()).toHaveFocus();
+      await new Promise(resolve => setTimeout(resolve, 800));
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it('keeps the accessible names and steps', async () => {
+      const user = userEvent.setup();
+      const { onExpandOneLevel, onCollapseOneLevel } = renderButtons({ showTooltips: false });
+      const [first, second] = screen.getAllByRole('button');
+      expect(first).toHaveAccessibleName(COLLAPSE_LABEL);
+      expect(second).toHaveAccessibleName(EXPAND_LABEL);
+      await user.click(expandButton());
+      await user.click(collapseButton());
+      expect(onExpandOneLevel).toHaveBeenCalledTimes(1);
+      expect(onCollapseOneLevel).toHaveBeenCalledTimes(1);
     });
   });
 });

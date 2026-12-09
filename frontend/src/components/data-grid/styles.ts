@@ -103,6 +103,20 @@ const NORMAL_EDITING_CELL_SELECTOR = [
 ].join(', ');
 
 /** Marks a cell that a double click, Enter, F2 or typing would edit (desktop only). */
+/**
+ * The subtle dotted underline that tells a table value has a record-specific
+ * hint on hover or focus (a timing finding, a plan/actual comparison, why a
+ * value is missing). It marks available information, not a warning or a
+ * deviation: deviation stays bold (#1391), warnings keep their icon.
+ */
+export const cellHintUnderlineSx = {
+  textDecorationLine: 'underline',
+  textDecorationStyle: 'dotted',
+  textDecorationColor: (theme: Theme) => theme.palette.info.main,
+  textDecorationThickness: 2,
+  textUnderlineOffset: 3,
+} as const;
+
 export const EDITABLE_CELL_CLASS = 'ofp-cell-editable';
 
 /**

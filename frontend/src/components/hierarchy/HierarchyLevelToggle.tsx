@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { Box, Button } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
@@ -22,6 +23,12 @@ export interface HierarchyLevelButtonsProps {
   canCollapse: boolean;
   onExpandOneLevel: () => void;
   onCollapseOneLevel: () => void;
+  /**
+   * Hover/focus tooltips naming the buttons. The Crop Calendar turns them off
+   * (#2373): next to its Areas heading the −/+ are self-explanatory and the
+   * tree changes at once. The accessible names stay either way.
+   */
+  showTooltips?: boolean;
 }
 
 const levelButtonSx = {
@@ -41,10 +48,14 @@ export function HierarchyLevelButtons({
   canCollapse,
   onExpandOneLevel,
   onCollapseOneLevel,
+  showTooltips = true,
 }: HierarchyLevelButtonsProps) {
   const { t } = useTranslation('common');
   const expandTooltip = t('hierarchyLevelToggle.expandTooltip');
   const collapseTooltip = t('hierarchyLevelToggle.collapseTooltip');
+  const withTooltip = (title: string, button: ReactElement) => (
+    showTooltips ? <AppTooltip title={title}><span>{button}</span></AppTooltip> : button
+  );
 
   return (
     <Box
@@ -53,36 +64,32 @@ export function HierarchyLevelButtons({
       // column's own sort-toggle click handler when embedded in its header.
       onClick={(event) => event.stopPropagation()}
     >
-      <AppTooltip title={collapseTooltip}>
-        <span>
-          <Button
-            size="small"
-            variant="outlined"
-            color="inherit"
-            onClick={onCollapseOneLevel}
-            disabled={!canCollapse}
-            aria-label={collapseTooltip}
-            sx={levelButtonSx}
-          >
-            <RemoveIcon fontSize="small" />
-          </Button>
-        </span>
-      </AppTooltip>
-      <AppTooltip title={expandTooltip}>
-        <span>
-          <Button
-            size="small"
-            variant="outlined"
-            color="inherit"
-            onClick={onExpandOneLevel}
-            disabled={!canExpand}
-            aria-label={expandTooltip}
-            sx={levelButtonSx}
-          >
-            <AddIcon fontSize="small" />
-          </Button>
-        </span>
-      </AppTooltip>
+      {withTooltip(collapseTooltip, (
+        <Button
+          size="small"
+          variant="outlined"
+          color="inherit"
+          onClick={onCollapseOneLevel}
+          disabled={!canCollapse}
+          aria-label={collapseTooltip}
+          sx={levelButtonSx}
+        >
+          <RemoveIcon fontSize="small" />
+        </Button>
+      ))}
+      {withTooltip(expandTooltip, (
+        <Button
+          size="small"
+          variant="outlined"
+          color="inherit"
+          onClick={onExpandOneLevel}
+          disabled={!canExpand}
+          aria-label={expandTooltip}
+          sx={levelButtonSx}
+        >
+          <AddIcon fontSize="small" />
+        </Button>
+      ))}
     </Box>
   );
 }

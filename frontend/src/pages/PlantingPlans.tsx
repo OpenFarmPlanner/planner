@@ -95,6 +95,8 @@ import {
 import { getCoupledFieldHeaderClassName } from "../components/data-grid/coupledFieldHeader";
 import { DateEditCell } from "../components/data-grid/DateEditCell";
 import { GridTooltipScope } from "../components/data-grid/GridTooltipScope";
+import { CellHint } from "../components/data-grid/CellHint";
+import { cellHintUnderlineSx } from "../components/data-grid/styles";
 import { formatCalendarDate, formatSeasonDate, resolveSeasonDateLocale } from "../seasons/formatSeasonDate";
 import { usePlantingPlanGridAPI, type PlantingPlanWriteHandlers } from "../planting-plans/usePlantingPlanGridAPI";
 import { useRecordedStartSeasonChoice } from "../planting-plans/RecordedStartSeasonDialog";
@@ -179,7 +181,7 @@ import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlan
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
-  actualFieldStartPayload, getPlanDateReadOnlyReason, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
+  actualFieldStartPayload, getPlanDateReadOnlyReason, hasInformativeDateComparison, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
 import { ActualPlanDateCell, DateComparisonTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts } from "../planting-plans/PlantingPlanDateCells";
@@ -990,7 +992,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     displayDateMode !== 'planned' && getDateReadOnlyReason(row, field) === null,
   [displayDateMode, getDateReadOnlyReason]);
 
-  const renderDateCell = useCallback((params: GridRenderCellParams<PlantingPlanRow>, renderPlanned: (comparison: ReactNode, row: PlantingPlanRow) => ReactNode) => {
+  const renderDateCell = useCallback((
+    params: GridRenderCellParams<PlantingPlanRow>,
+    renderPlanned: (comparison: ReactNode, row: PlantingPlanRow, markComparison: boolean) => ReactNode,
+  ) => {
     const field = params.field as PlantingPlanDateColumn;
     const getCurrentRow = () => params.api?.getRowMode?.(params.id) === 'edit'
       ? params.api.getRowWithUpdatedValues(params.id, field) as PlantingPlanRow : params.row;
@@ -998,12 +1003,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     const dates = getColumnDates(row, field);
     const readOnlyReason = getDateReadOnlyReason(row, field);
     const editable = isActualDateEditor(row, field);
-    const comparison = editable || dates.actual || readOnlyReason ? <DateComparisonTooltipText dates={dates}
-      editMode={editable ? 'actual' : !readOnlyReason && params.isEditable ? 'planned' : undefined}
-      readOnlyReason={readOnlyReason} /> : null;
-    const cell = displayDateMode === 'actual' || (displayDateMode === 'combined' && dates.actual)
-      ? <RecordedPlanDateCell dates={dates} hasFocus={params.hasFocus} editable={editable} readOnlyReason={readOnlyReason} />
-      : renderPlanned(comparison, row);
+    const showsActual = displayDateMode === 'actual' || (displayDateMode === 'combined' && Boolean(dates.actual));
+    // Only facts the shown date does not already tell get a tooltip (#2373);
+    // a locked cell keeps its reason, marked by its grey background.
+    const informative = !showsActual && hasInformativeDateComparison(dates, 'planned');
+    const comparison = informative || readOnlyReason
+      ? <DateComparisonTooltipText dates={dates} readOnlyReason={readOnlyReason} /> : null;
+    const cell = showsActual
+      ? <RecordedPlanDateCell dates={dates} hasFocus={params.hasFocus} readOnlyReason={readOnlyReason} />
+      : renderPlanned(comparison, row, informative && !readOnlyReason);
     return editable ? <ActualPlanDateCell key={actualDateDraftState.key}
       params={params} drafts={actualDateDraftState.drafts}
       getEditDates={() => getColumnDates(getCurrentRow(), field)}
@@ -1019,15 +1027,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   const renderCalculatedHarvestDateCell = useCallback((
     params: GridRenderCellParams<PlantingPlanRow, Date | null>,
-  ) => renderDateCell(params, comparison => {
+  ) => renderDateCell(params, (comparison, _row, markComparison) => {
     const row = params.row as PlantingPlanRow;
     const dates = getColumnDates(row, params.field as PlantingPlanDateColumn);
     if (dates.plannedDates) {
       const labels = dates.plannedDates.map(formatDateForDisplay);
-      const content = <span><SearchHighlightedText text={labels[0] ?? '—'} /></span>;
-      return comparison || labels.length > 1
-        ? <FullCellTooltip describeChild touchPreview={Boolean(comparison)} title={comparison ?? labels.join(' · ')} cellHasFocus={params.hasFocus}>{content}</FullCellTooltip>
-        : content;
+      const hidesDates = labels.length > 1;
+      const text = <SearchHighlightedText text={labels[0] ?? '—'} />;
+      return comparison || hidesDates
+        ? <FullCellTooltip describeChild touchPreview={Boolean(comparison)} title={comparison ?? labels.join(' · ')} cellHasFocus={params.hasFocus}>
+          <CellHint marked={markComparison || hidesDates}>{text}</CellHint>
+        </FullCellTooltip>
+        : <span>{text}</span>;
     }
     // Combined mode shows the harvest expected from a recorded start (#2371).
     const plannedValue = params.field === "harvest_end_date" ? row.harvest_end_date : row.harvest_date;
@@ -1049,14 +1060,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     if (!value) {
       return (
         <FullCellTooltip describeChild touchPreview={Boolean(comparison)} title={<>{comparison}{missingDurationTooltip}</>} cellHasFocus={params.hasFocus}>
-          <Box component="span">—</Box>
+          <CellHint marked>—</CellHint>
         </FullCellTooltip>
       );
     }
 
     const overlaps = params.field === "harvest_end_date" ? getRowHarvestOverlaps(row) : null;
     return (
-      <HarvestOverlapDateCell overlaps={overlaps} cellHasFocus={params.hasFocus} tooltipContent={comparison}>
+      <HarvestOverlapDateCell overlaps={overlaps} cellHasFocus={params.hasFocus} tooltipContent={comparison} markTooltipContent={markComparison}>
         <SearchHighlightedText text={formatDateForDisplay(value)} />
       </HarvestOverlapDateCell>
     );
@@ -1079,7 +1090,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         : params.api?.getRowFormattedValue?.(row, params.colDef) ?? params.formattedValue;
       return typeof value === "string" ? value : "";
     };
-    const renderSowingDate = (params: GridRenderCellParams<PlantingPlanRow>) => renderDateCell(params, (comparison, row) => {
+    const renderSowingDate = (params: GridRenderCellParams<PlantingPlanRow>) => renderDateCell(params, (comparison, row, markComparison) => {
       const schedule = getRowSowingSchedule(row);
       if (!schedule?.sowingDate) {
         const tooltip = schedule?.isPurchasedTransplant
@@ -1087,7 +1098,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           : t("plantingPlans:tooltips.missingPropagationDuration");
         return (
           <FullCellTooltip describeChild touchPreview={Boolean(comparison)} title={comparison ?? tooltip} cellHasFocus={params.hasFocus}>
-            <Box component="span">—</Box>
+            <CellHint marked>—</CellHint>
           </FullCellTooltip>
         );
       }
@@ -1096,6 +1107,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           findings={getRowTimingWindowFindings(row)}
           kinds={TIMING_WINDOW_KINDS_BY_DATE_FIELD.sowing_date}
           tooltipContent={comparison}
+          markTooltipContent={markComparison}
           germinationFindings={row.germination_findings}
           cellHasFocus={params.hasFocus}
         >
@@ -1103,11 +1115,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         </TimingWindowDateCell>
       );
     });
-    const renderPlantingDate = (params: GridRenderCellParams<PlantingPlanRow>) => renderDateCell(params, (comparison, row) => (
+    const renderPlantingDate = (params: GridRenderCellParams<PlantingPlanRow>) => renderDateCell(params, (comparison, row, markComparison) => (
       <TimingWindowDateCell
         findings={getRowTimingWindowFindings(row)}
         kinds={TIMING_WINDOW_KINDS_BY_DATE_FIELD.planting_date}
         tooltipContent={comparison}
+        markTooltipContent={markComparison}
         cellHasFocus={params.hasFocus}
       >
         <SearchHighlightedText text={formatPlannedGridDate(params, row)} />
@@ -1191,7 +1204,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           if (option && option.shortLabel !== option.label) {
             return (
               <FullCellTooltip title={option.label} cellHasFocus={params.hasFocus}>
-                <Box component="span"><SearchHighlightedText text={formattedValue} /></Box>
+                <CellHint marked><SearchHighlightedText text={formattedValue} /></CellHint>
               </FullCellTooltip>
             );
           }
@@ -1567,8 +1580,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               width: formatLocalizedNumber(width.widthM, numberLocale, { maximumFractionDigits: 2 }),
             });
           return (
-            <AppTooltip title={title} describeChild>
-              <Typography component="span" variant="inherit" noWrap tabIndex={hasFocus ? 0 : -1}>
+            <AppTooltip title={title} describeChild explanatory>
+              <Typography component="span" variant="inherit" noWrap tabIndex={hasFocus ? 0 : -1}
+                data-testid="cell-hint" sx={cellHintUnderlineSx}>
                 {formattedValue}
               </Typography>
             </AppTooltip>
@@ -1603,8 +1617,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           value ? t(`plantingPlans:seasonStatus.labels.${value}`) : "—"
         ),
         renderCell: ({ value, formattedValue, hasFocus }) => value && (
-          <AppTooltip title={t(`plantingPlans:seasonStatus.descriptions.${value as SeasonOccupancyStatus}`)} describeChild>
-            <Typography component="span" variant="inherit" noWrap tabIndex={hasFocus ? 0 : -1}>
+          <AppTooltip title={t(`plantingPlans:seasonStatus.descriptions.${value as SeasonOccupancyStatus}`)} describeChild explanatory>
+            <Typography component="span" variant="inherit" noWrap tabIndex={hasFocus ? 0 : -1}
+              data-testid="cell-hint" sx={cellHintUnderlineSx}>
               {formattedValue}
             </Typography>
           </AppTooltip>
@@ -1622,10 +1637,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           const actual = value as PlanActualHarvest | null | undefined;
           const comparable = actual?.forecast_kg && actual.forecast_percentage && actual.quantities.length === 1
             && actual.quantities[0].unit === 'kg';
-          const text = <Typography component="span" variant="inherit" noWrap tabIndex={comparable && hasFocus ? 0 : -1}>
+          const text = <Typography component="span" variant="inherit" noWrap tabIndex={comparable && hasFocus ? 0 : -1}
+            data-testid={comparable ? "cell-hint" : undefined} sx={comparable ? cellHintUnderlineSx : undefined}>
             {formattedValue ?? "—"}
           </Typography>;
-          return comparable ? <AppTooltip describeChild title={tHarvest('forecastComparison', {
+          return comparable ? <AppTooltip describeChild explanatory title={tHarvest('forecastComparison', {
             forecast: formatHarvestQuantity(actual.forecast_kg!, 'kg', numberLocale, tHarvest),
             percent: formatLocalizedNumber(Number(actual.forecast_percentage) / 100, numberLocale, {
               style: 'percent', maximumFractionDigits: 1,

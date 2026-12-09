@@ -1,0 +1,25 @@
+id = "2373-quieter-table-tooltips"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Tabellen zeigen Tooltips nur noch, wenn sie etwas ergänzen. Werte mit Hinweis sind gepunktet unterstrichen."
+
+[text.en]
+summary = "Tables show tooltips only when they add something. Values with a hint are underlined with dots."
+
+[text.fr]
+summary = "Les tableaux n’affichent une infobulle que si elle apporte une information. Les valeurs avec une indication sont soulignées en pointillé."
+
+[text.es]
+summary = "Las tablas solo muestran descripciones emergentes cuando aportan algo. Los valores con una indicación aparecen subrayados con puntos."
+
+[text.it]
+summary = "Le tabelle mostrano i suggerimenti solo quando aggiungono qualcosa. I valori con un’indicazione sono sottolineati a puntini."
+
+[text.pt]
+summary = "As tabelas só mostram dicas quando acrescentam algo. Os valores com uma indicação ficam sublinhados a pontilhado."
+
+[text.nl]
+summary = "Tabellen tonen tooltips alleen nog als ze iets toevoegen. Waarden met een hint zijn gestippeld onderstreept."

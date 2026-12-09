@@ -668,7 +668,12 @@ test.describe('Gantt calendar layout', () => {
     await page.getByRole('button', { name: 'Eine Hierarchieebene mehr anzeigen' }).click();
     await expect(locationRow).toHaveAttribute('aria-expanded', 'true');
     await expect(fieldRow).toBeVisible();
-    await page.getByRole('button', { name: 'Eine Hierarchieebene ausblenden' }).click();
+    // Next to the Areas heading −/+ explain themselves: no tooltip (#2373).
+    const collapseLevel = page.getByRole('button', { name: 'Eine Hierarchieebene ausblenden' });
+    await collapseLevel.hover();
+    await page.waitForTimeout(800);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await collapseLevel.click();
     await expect(locationRow).toHaveAttribute('aria-expanded', 'false');
   });
 

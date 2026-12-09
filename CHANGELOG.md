@@ -6,6 +6,15 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Table cell tooltips follow one policy (#2373): no tooltip that repeats a
+  fully visible value; the planting-plan area path previews only while a part
+  is clipped (`isTextClipped`); record-specific hints are marked with the shared
+  dotted hint underline (`cellHintUnderlineSx`, `CellHint`); passive cell
+  tooltips, including overflow previews inside grid cells, open after
+  `EXPLANATORY_HOVER_DELAY` (600 ms). Date comparison tooltips no longer repeat
+  which field a mode edits (`actualDates.editTargets` keys removed), and the
+  Crop Calendar −/+ level buttons show no tooltip (`showTooltips={false}`).
+
 - Restrict direct crop-library editing (`PUT`/`PATCH /api/public-crops/{id}/`,
   `POST .../change-proposals/`) to library moderators; everyone else gets
   `403 library_editor_moderator_required` and contributes through

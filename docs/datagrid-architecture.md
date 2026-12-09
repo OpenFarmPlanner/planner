@@ -206,8 +206,13 @@ An empty actual editor suggests the plan date. Enter confirms that suggestion,
 while Tab leaves it unrecorded unless the input was edited. Escape cancels the
 draft. Switching between Actual and Combined keeps the draft. Planned hides it
 while the planned cell is shown. Actual date saves patch the selected field.
-Only a genuine deviation is bold. The comparison tooltip shows both dates,
-their difference when available and the field that can be edited. Touch users
+Only a genuine deviation is bold. The comparison tooltip shows both dates and
+their difference when available, but only when it tells more than the cell:
+a recorded date that differs from the plan, an expected harvest, or a locked
+cell's reason. A plan without a recorded date, or equal dates, get no tooltip;
+a comparison that is neither bold nor locked carries the dotted hint
+underline (#2373). Which field a mode edits is explained by the date-mode menu
+and page help, not per cell. Touch users
 can press and hold a comparison cell for the preview and use the rest of the row
 to open its actions. Each date cell reflects whether the active mode can edit
 that field. Locked cells have a grey background, the gridcell’s `aria-readonly`
@@ -1208,7 +1213,19 @@ measures the hovered/focused element only on fine-pointer desktop
 interaction (and while the active element resizes) and shows the full text
 only when the element actually overflows. This keeps desktop truncation
 recoverable without adding hover-equivalent popovers or tap targets on
-mobile/touch surfaces.
+mobile/touch surfaces. Inside a grid cell the preview waits the same
+~600 ms as other passive cell tooltips (`EXPLANATORY_HOVER_DELAY`), so moving
+the pointer across the table opens nothing; headers keep their timing.
+
+A cell whose text is split into parts that clip on their own, such as the
+planting-plan area path with an ellipsised location/field prefix, measures the
+parts with `isTextClipped` (`components/textClipping.ts`) as the
+tooltip's `isEligible` check, so the full path appears only while some part
+is cut off. Record-specific cell hints that are not overflow previews follow
+the [table cell tooltip rules](ux-principles.md#tooltip-roles): they are
+marked with the shared dotted hint underline (`cellHintUnderlineSx` in
+`data-grid/styles.ts`, or `data-grid/CellHint.tsx`) unless bold, grey or an
+icon already marks the cell (#2373).
 
 **Reach for `components/TruncatedTextWithTooltip.tsx` first.** The two
 halves — `overflow/textOverflow/whiteSpace` and the overflow tooltip — are

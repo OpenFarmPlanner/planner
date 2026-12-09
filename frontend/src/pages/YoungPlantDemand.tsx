@@ -42,6 +42,7 @@ import { useProjectRequirement } from '../hooks/useProjectRequirement';
 import ProjectRequiredState from '../components/project/ProjectRequiredState';
 import EmptyStateCard from '../components/project/EmptyStateCard';
 import { ContextMenuHint, TableCopyMenuItems, useContextMenuHint } from '../components/data-grid';
+import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { LocalizedDecimalField } from '../components/inputs/LocalizedDecimalField';
 import { compactFieldSx, formRowSx } from '../components/forms/formLayout';
 import { closestContextMenuElement, shouldOpenCustomContextMenu, suppressNativeContextMenu } from '../utils/contextMenu';
@@ -276,8 +277,9 @@ export default function YoungPlantDemandPage() {
       );
     }
     const breakdown = getReserveBreakdown(row, locale, t);
-    const value = <Typography variant="body2" component="span">{formatted}</Typography>;
-    return breakdown ? <AppTooltip title={breakdown}>{value}</AppTooltip> : value;
+    const value = <Typography variant="body2" component="span" data-testid={breakdown ? 'cell-hint' : undefined}
+      sx={breakdown ? cellHintUnderlineSx : undefined}>{formatted}</Typography>;
+    return breakdown ? <AppTooltip title={breakdown} explanatory>{value}</AppTooltip> : value;
   };
 
   const renderPlans = (row: YoungPlantDemand) => (
@@ -478,8 +480,8 @@ export default function YoungPlantDemandPage() {
                             </Typography>
                           </TableCell>
                           <TableCell align="right" sx={{ display: { xs: 'none', sm: 'table-cell' } }}>
-                            <AppTooltip title={t('youngPlantDemand.plansSummaryTooltip', { count: row.plan_count, beds: row.bed_count })}>
-                              <Typography variant="body2" component="span">{getPlansSummary(row)}</Typography>
+                            <AppTooltip title={t('youngPlantDemand.plansSummaryTooltip', { count: row.plan_count, beds: row.bed_count })} explanatory>
+                              <Typography variant="body2" component="span" data-testid="cell-hint" sx={cellHintUnderlineSx}>{getPlansSummary(row)}</Typography>
                             </AppTooltip>
                           </TableCell>
                         </TableRow>

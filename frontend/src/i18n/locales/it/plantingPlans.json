@@ -553,10 +553,6 @@
       "actual": "Visualizza e modifica le date effettive, anche per nuove righe senza data pianificata",
       "combined": "Modifica le date effettive, anche per nuove righe. Se manca la data effettiva, appare quella pianificata o la raccolta stimata."
     },
-    "editTargets": {
-      "planned": "Modifica la data pianificata.",
-      "actual": "Modifica la data effettiva."
-    },
     "readOnlyReasons": {
       "originSeason": "Modifica questa data nella stagione di origine.",
       "calculated": "La data di raccolta pianificata viene calcolata.",

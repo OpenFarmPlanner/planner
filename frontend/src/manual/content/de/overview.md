@@ -14,6 +14,7 @@ Anbaupläne gehören immer zu einer **Saison**. Was du in einer Tabelle änderst
 ## Hilfe in der App
 
 - Ein Tooltip erklärt Schaltflächen, die nur ein Symbol zeigen.
+- In Tabellen ist ein Wert mit Hinweis gepunktet unterstrichen. Den Hinweis siehst du, wenn du kurz darauf zeigst oder die Zelle auswählst.
 - Das **?** neben dem Seitentitel erklärt die wichtigsten Begriffe der Seite und verlinkt auf das passende Kapitel dieses Handbuchs.
 - Mit `Strg` + `K` oder `Alt` + `K` suchst du nach Aktionen; `?` zeigt alle Tastenkürzel. Mehr dazu unter [Tastenkürzel und Gesten](manual:shortcuts-and-gestures).
 

@@ -11,11 +11,12 @@ import { DateEditCell } from '../components/data-grid/DateEditCell';
 import { buildDialogEditCellKey, useDialogEditCellOpenRequest } from '../components/data-grid/DialogEditCellContext';
 import { dismissGridTooltipForEdit, useGridTooltipScope } from '../components/data-grid/gridTooltipState';
 import { FullCellTooltip } from '../components/data-grid/FullCellTooltip';
+import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { parseGermanDateText, toGridDateValue, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { PlanDateComparisonText } from './PlantingPlanExecutionDates';
-import { planDateDeviation, type PlantingPlanDateComparison, type PlantingPlanDateMode } from './plantingPlanActualDates';
+import { hasInformativeDateComparison, planDateDeviation, type PlantingPlanDateComparison, type PlantingPlanDateMode } from './plantingPlanActualDates';
 
 import { PLANTING_PLAN_DATE_MODES } from './usePlantingPlanDateMode';
 
@@ -61,33 +62,37 @@ export function PlantingPlanDateModeSelect({ mode, onChange }: {
   </>;
 }
 
-export function DateComparisonTooltipText({ dates, editMode, readOnlyReason }: {
+/**
+ * A date cell's comparison tooltip: the plan/actual facts and, for a locked
+ * cell, why it is read-only. Which field a mode edits is explained by the
+ * date-mode selector and page help, not repeated per cell (#2373).
+ */
+export function DateComparisonTooltipText({ dates, readOnlyReason }: {
   dates: PlantingPlanDateComparison;
-  editMode?: 'planned' | 'actual';
   readOnlyReason?: string | null;
 }) {
-  const { t } = useTranslation('plantingPlans');
   return <Stack component="span" spacing={0.5}>
     <PlanDateComparisonText dates={dates} />
     {readOnlyReason && <Typography component="span" variant="inherit">{readOnlyReason}</Typography>}
-    {editMode && <Typography component="span" variant="inherit">
-      {t(`actualDates.editTargets.${editMode}`)}
-    </Typography>}
   </Stack>;
 }
 
-export const RecordedPlanDateCell = memo(function RecordedPlanDateCell({ dates, hasFocus, editable = false, readOnlyReason }: {
+export const RecordedPlanDateCell = memo(function RecordedPlanDateCell({ dates, hasFocus, readOnlyReason }: {
   dates: PlantingPlanDateComparison;
   hasFocus: boolean;
-  editable?: boolean;
   readOnlyReason?: string | null;
 }) {
   const { i18n } = useTranslation('plantingPlans');
   const deviation = planDateDeviation(dates);
-  const title = dates.planned || dates.actual || editable || readOnlyReason
-    ? <DateComparisonTooltipText dates={dates} editMode={editable ? 'actual' : undefined} readOnlyReason={readOnlyReason} /> : '';
+  const informative = hasInformativeDateComparison(dates, 'actual');
+  const title = informative || readOnlyReason
+    ? <DateComparisonTooltipText dates={dates} readOnlyReason={readOnlyReason} /> : '';
+  // Bold already marks a deviation (#1391) and grey a locked cell; any other
+  // comparison gets the neutral hint underline.
+  const marked = informative && !deviation && !readOnlyReason;
   return <FullCellTooltip title={title} cellHasFocus={hasFocus} describeChild touchPreview={Boolean(title)}>
-      <Typography component="span" variant="body2" sx={{ fontWeight: deviation ? 700 : undefined }}>
+      <Typography component="span" variant="body2" data-testid={marked ? 'cell-hint' : undefined}
+        sx={[{ fontWeight: deviation ? 700 : undefined }, marked && cellHintUnderlineSx]}>
         {dates.actual ? formatSeasonDate(dates.actual, resolveSeasonDateLocale(i18n)) : '—'}
       </Typography>
   </FullCellTooltip>;

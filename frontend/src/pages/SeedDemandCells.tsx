@@ -7,6 +7,7 @@ import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import type { SeedDemand } from '../api/types';
 import { useTranslation } from '../i18n';
 import { FullCellTooltip } from '../components/data-grid';
+import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
 import {
   getDisplayedPackageCellState,
@@ -164,7 +165,7 @@ export function SeedDemandPackages({ row, compact = false, onOpenOffer }: SeedDe
     case 'unavailableRequirement':
       return (
         <FullCellTooltip title={tooltip} describeChild focusable triggerSx={dashTriggerSx}>
-          <Typography variant="body2" color="text.secondary">—</Typography>
+          <Typography variant="body2" color="text.secondary" data-testid="cell-hint" sx={cellHintUnderlineSx}>—</Typography>
         </FullCellTooltip>
       );
     case 'notConfigured':

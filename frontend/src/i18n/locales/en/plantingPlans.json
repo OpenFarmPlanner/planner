@@ -541,10 +541,6 @@
       "actual": "View and edit actual dates, also for new rows without a planned date",
       "combined": "Edit actual dates, also for new rows. Without an actual date, the planned date or expected harvest appears."
     },
-    "editTargets": {
-      "planned": "Edits the planned date.",
-      "actual": "Edits the actual date."
-    },
     "readOnlyReasons": {
       "originSeason": "Edit this date in the originating season.",
       "calculated": "The planned harvest date is calculated.",

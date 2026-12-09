@@ -238,6 +238,24 @@ export function planDateDeviation(dates: PlantingPlanDateComparison): number | n
   return plan && actual ? (actual.getTime() - plan.getTime()) / 86_400_000 : null;
 }
 
+/**
+ * Whether the plan/actual comparison tells more than the date the cell shows
+ * (#2373): an expected harvest, or a recorded date that differs from the plan
+ * or has none. Equal dates, or a plan without a recorded date, add nothing
+ * and get no tooltip. `shown` is the side the cell displays.
+ */
+export function hasInformativeDateComparison(
+  dates: PlantingPlanDateComparison,
+  shown: 'planned' | 'actual',
+): boolean {
+  if (dates.estimate) return true;
+  if (!dates.actual) return false;
+  const deviation = planDateDeviation(dates);
+  if (shown === 'planned') return deviation !== 0;
+  const hasPlan = Boolean(dates.planned) || (dates.plannedDates?.length ?? 0) > 0;
+  return hasPlan && deviation !== 0;
+}
+
 export function planDateDeviationLabel(dates: PlantingPlanDateComparison, t: TFunction): string | undefined {
   const deviation = planDateDeviation(dates);
   if (deviation === null) return undefined;

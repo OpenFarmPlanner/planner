@@ -4,7 +4,7 @@ import useEventCallback from '@mui/utils/useEventCallback';
 import { useContextMenuOpenSnapshot } from './contextMenu/contextMenuOpenState';
 import { claimGridTooltip, dismissGridTooltip, isCurrentGridTooltipRequest, registerGridCellPreview, useGridTooltipScope } from './data-grid/gridTooltipState';
 
-const EXPLANATORY_HOVER_DELAY = 600;
+export const EXPLANATORY_HOVER_DELAY = 600;
 
 type AppTooltipProps = TooltipProps & {
   explanatory?: boolean;
@@ -102,6 +102,9 @@ function GridAppTooltip({
   const child = children as ReactElement<HTMLAttributes<HTMLElement>>;
   const openFromFocus = open !== false && (cellHasFocus || open === true);
   const previewsOnCellFocus = cellHasFocus !== undefined && !disableFocusListener;
+  // A passive cell preview (one that also opens on cell focus) waits like an
+  // explanation, so moving the pointer across a table opens nothing (#2373).
+  const hoverDelay = enterDelay ?? (explanatory || cellHasFocus !== undefined ? EXPLANATORY_HOVER_DELAY : undefined);
 
   const revoke = useEventCallback((event: SyntheticEvent | Event | null) => {
     setIntent('idle');
@@ -162,8 +165,8 @@ function GridAppTooltip({
       ref={anchorRef}
       title={title}
       open={effectiveOpen}
-      enterDelay={enterDelay ?? (explanatory ? EXPLANATORY_HOVER_DELAY : undefined)}
-      enterNextDelay={enterNextDelay ?? (explanatory ? EXPLANATORY_HOVER_DELAY : undefined)}
+      enterDelay={hoverDelay}
+      enterNextDelay={enterNextDelay ?? hoverDelay}
       disableHoverListener={disableHoverListener}
       disableFocusListener={disableFocusListener}
       disableTouchListener={disableTouchListener}

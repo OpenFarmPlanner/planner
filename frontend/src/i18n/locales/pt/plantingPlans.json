@@ -553,10 +553,6 @@
       "actual": "Ver e editar as datas reais, também em linhas novas sem data planeada",
       "combined": "Editar as datas reais, também em linhas novas. Se faltar a data real, é apresentada a data planeada ou a colheita estimada."
     },
-    "editTargets": {
-      "planned": "Edita a data planeada.",
-      "actual": "Edita a data real."
-    },
     "readOnlyReasons": {
       "originSeason": "Edite esta data na época de origem.",
       "calculated": "A data de colheita planeada é calculada.",
