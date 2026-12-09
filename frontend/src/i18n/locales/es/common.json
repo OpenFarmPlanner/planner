@@ -176,7 +176,13 @@
     "areaInputPlantsCropRequired": "Selecciona un cultivo para calcular la superficie a partir del número de plantas.",
     "areaInputPlantsSpacingMissing": "A este cultivo le falta la distancia entre plantas o entre filas, por lo que no se puede calcular la superficie a partir del número de plantas.",
     "bedAreaExceeded": "La superficie introducida supera la superficie máxima disponible en este bancal.",
-    "availableArea": "Superficie restante disponible"
+    "availableArea": "Superficie restante disponible",
+    "minValue": "Introduce un valor de al menos {{limit}}.",
+    "maxValue": "Introduce un valor de como máximo {{limit}}.",
+    "numberTooLarge": "Este número es demasiado grande.",
+    "maxDecimalPlaces": "Introduce como máximo {{limit}} decimales.",
+    "relatedMissing": "La selección ya no existe. Recarga la página y vuelve a elegir.",
+    "notInProject": "La selección no pertenece al proyecto activo. Recarga la página y vuelve a elegir."
   },
   "projectRequired": {
     "noProjectsTitle": "Todavía no tienes ningún proyecto.",
@@ -239,7 +245,17 @@
     "bed": "Bancal",
     "field": "Parcela",
     "location": "Ubicación",
-    "non_field_errors": "Error"
+    "non_field_errors": "Error",
+    "clearing_date": "Fecha de fin del cultivo",
+    "season": "Temporada",
+    "parcel": "Parcela",
+    "site": "Ubicación",
+    "row_count": "Número de filas",
+    "row_length_m": "Longitud de fila",
+    "row_spacing_m": "Distancia entre filas",
+    "in_row_spacing_m": "Distancia entre plantas",
+    "planned_harvest_start_date": "Inicio de cosecha",
+    "notes": "Notas"
   },
   "dateFormatPlaceholder": "DD.MM.AAAA",
   "disabledReasons": {

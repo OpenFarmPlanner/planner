@@ -175,7 +175,13 @@
     "areaInputPlantsCropRequired": "Bitte wähle eine Kultur aus, um die Fläche aus der Pflanzenanzahl zu berechnen.",
     "areaInputPlantsSpacingMissing": "Für diese Kultur fehlen Pflanz- oder Reihenabstand. Wir können die Fläche daher nicht aus der Pflanzenanzahl berechnen.",
     "bedAreaExceeded": "Die eingetragene Fläche überschreitet die maximal verfügbare Fläche dieses Beets.",
-    "availableArea": "Verfügbare Restfläche"
+    "availableArea": "Verfügbare Restfläche",
+    "minValue": "Gib einen Wert ab {{limit}} ein.",
+    "maxValue": "Gib einen Wert bis höchstens {{limit}} ein.",
+    "numberTooLarge": "Diese Zahl ist zu groß.",
+    "maxDecimalPlaces": "Gib höchstens {{limit}} Nachkommastellen ein.",
+    "relatedMissing": "Die Auswahl existiert nicht mehr. Lade die Seite neu und wähle erneut.",
+    "notInProject": "Die Auswahl gehört nicht zum aktiven Projekt. Lade die Seite neu und wähle erneut."
   },
   "projectRequired": {
     "noProjectsTitle": "Du hast noch kein Projekt.",
@@ -238,7 +244,17 @@
     "bed": "Beet",
     "field": "Parzelle",
     "location": "Standort",
-    "non_field_errors": "Fehler"
+    "non_field_errors": "Fehler",
+    "clearing_date": "Räumungsdatum",
+    "season": "Saison",
+    "parcel": "Parzelle",
+    "site": "Standort",
+    "row_count": "Reihenanzahl",
+    "row_length_m": "Reihenlänge",
+    "row_spacing_m": "Reihenabstand",
+    "in_row_spacing_m": "Abstand in der Reihe",
+    "planned_harvest_start_date": "Erntebeginn",
+    "notes": "Notizen"
   },
   "dateFormatPlaceholder": "TT.MM.JJJJ",
   "disabledReasons": {

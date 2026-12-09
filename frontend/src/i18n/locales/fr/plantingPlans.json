@@ -96,7 +96,16 @@
     "alreadyAllocated": "Occupée",
     "requestedArea": "Demandée",
     "availableArea": "Surface restante disponible",
-    "noAvailableArea": "Il n'y a plus de surface libre disponible sur cette planche pendant la période choisie."
+    "noAvailableArea": "Il n'y a plus de surface libre disponible sur cette planche pendant la période choisie.",
+    "perennialPlantingDateRequired": "Une culture pérenne a besoin d’une date de plantation.",
+    "clearingDateRequired": "Une culture pérenne a besoin d’une date de fin de culture.",
+    "clearingDateOutOfRange": "Saisissez une date de fin de culture plus proche.",
+    "productiveLifespanMissing": "Saisissez d’abord la durée productive de cette culture pérenne.",
+    "harvestNeedsCropAndPlanting": "Choisissez d’abord une culture et une date de plantation.",
+    "perennialHarvestSeasonal": "Les dates de récolte des cultures pérennes sont fixées par saison.",
+    "activeSeasonRequired": "Créez d’abord une saison.",
+    "rowsNeedRowCount": "Saisissez le nombre de rangs pour planifier des rangs.",
+    "rowsNotForIndividualPlants": "Les plantes individuelles sont comptées une à une ; les rangs ne s’appliquent qu’aux plans par surface."
   },
   "confirmDelete": "Voulez-vous vraiment supprimer cette série ?",
   "addButton": "Ajouter une série",

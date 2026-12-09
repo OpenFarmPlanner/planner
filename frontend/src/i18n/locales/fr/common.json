@@ -176,7 +176,13 @@
     "areaInputPlantsCropRequired": "Choisissez une culture pour calculer la surface à partir du nombre de plants.",
     "areaInputPlantsSpacingMissing": "L'espacement sur le rang ou entre les rangs manque pour cette culture ; la surface ne peut donc pas être calculée à partir du nombre de plants.",
     "bedAreaExceeded": "La surface saisie dépasse la surface maximale disponible sur cette planche.",
-    "availableArea": "Surface restante disponible"
+    "availableArea": "Surface restante disponible",
+    "minValue": "Saisissez une valeur d’au moins {{limit}}.",
+    "maxValue": "Saisissez une valeur d’au plus {{limit}}.",
+    "numberTooLarge": "Ce nombre est trop grand.",
+    "maxDecimalPlaces": "Saisissez au plus {{limit}} décimales.",
+    "relatedMissing": "La sélection n’existe plus. Rechargez la page et choisissez à nouveau.",
+    "notInProject": "La sélection n’appartient pas au projet actif. Rechargez la page et choisissez à nouveau."
   },
   "projectRequired": {
     "noProjectsTitle": "Vous n'avez pas encore de projet.",
@@ -239,7 +245,17 @@
     "bed": "Planche",
     "field": "Parcelle",
     "location": "Site",
-    "non_field_errors": "Erreur"
+    "non_field_errors": "Erreur",
+    "clearing_date": "Date de fin de culture",
+    "season": "Saison",
+    "parcel": "Parcelle",
+    "site": "Site",
+    "row_count": "Nombre de rangs",
+    "row_length_m": "Longueur de rang",
+    "row_spacing_m": "Espacement entre les rangs",
+    "in_row_spacing_m": "Espacement sur le rang",
+    "planned_harvest_start_date": "Début de récolte",
+    "notes": "Notes"
   },
   "dateFormatPlaceholder": "JJ.MM.AAAA",
   "disabledReasons": {

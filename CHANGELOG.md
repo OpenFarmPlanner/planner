@@ -6,6 +6,13 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Planting-plan write rejections (`POST`/`PUT`/`PATCH /api/planting-plans/`)
+  keep their field messages and add `code: "validation_error"` with
+  `field_errors` carrying stable codes (`farm/common/validation_codes.py`).
+  The web app shows these reasons localized in the table, detail and mobile
+  editors instead of the generic error (#2471). The season-boundary message is
+  now English with ISO dates instead of German.
+
 - Crop writes no longer drop values sent under their read name (#2377):
   `supplier_data` is a write alias of `supplier_data_input` (errors reported
   under `supplier_data`); when both are sent `supplier_data_input` applies, a

@@ -9,6 +9,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
 from farm.common.serializer_fields import _resolve_active_project_from_serializer
+from farm.common.validation_codes import coded
 from farm.history.graphic_conflicts import GraphicConflict, GraphicMutationConflict
 from farm.models import Bed, Crop, Field, Location, PlantingPlan
 from farm.services.crop_inheritance import get_general_crop, lock_crop_project
@@ -290,7 +291,10 @@ def validate_individual_planting(attrs: dict, plan: PlantingPlan | None) -> None
     # Existing placements without a date stay editable unless the date is cleared explicitly.
     if (plan is None or 'planting_date' in attrs) and attrs.get('planting_date') is None:
         raise serializers.ValidationError({
-            'planting_date': 'Set a planting date for the individual plants.',
+            'planting_date': coded(
+                'Set a planting date for the individual plants.',
+                'individual_planting_date_required',
+            ),
         })
 
     positions = attrs.get('individual_positions')

@@ -38,6 +38,7 @@ from config.languages import resolve_request_language
 from config.responses import api_error_response
 from farm.agent_api.schema import SEASON_HEADER_PARAMETER
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
+from farm.common.validation_codes import StructuredValidationErrorsMixin
 from farm.history import _current_actor_label, _serialize_instance
 from farm.history.graphic_conflicts import GraphicConflict
 from farm.models import (
@@ -516,7 +517,10 @@ class YieldComparisonView(generics.GenericAPIView):
         description='Read a plan in any non-deleted season of the active project.',
     )]),
 )
-class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet):
+class PlantingPlanViewSet(
+    StructuredValidationErrorsMixin, ProjectScopedMixin, ProjectRevisionMixin,
+    viewsets.ModelViewSet,
+):
     """ViewSet for PlantingPlan model providing CRUD operations.
     
     Provides list, create, retrieve, update, and delete operations

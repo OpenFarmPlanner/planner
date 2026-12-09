@@ -175,7 +175,13 @@
     "areaInputPlantsCropRequired": "Kies een gewas om de oppervlakte uit het aantal planten te berekenen.",
     "areaInputPlantsSpacingMissing": "Bij dit gewas ontbreekt de plantafstand of rijafstand, waardoor we de oppervlakte niet uit het aantal planten kunnen berekenen.",
     "bedAreaExceeded": "De ingevoerde oppervlakte is groter dan de maximaal beschikbare oppervlakte op dit bed.",
-    "availableArea": "Resterende beschikbare oppervlakte"
+    "availableArea": "Resterende beschikbare oppervlakte",
+    "minValue": "Voer een waarde van minstens {{limit}} in.",
+    "maxValue": "Voer een waarde van hoogstens {{limit}} in.",
+    "numberTooLarge": "Dit getal is te groot.",
+    "maxDecimalPlaces": "Voer hoogstens {{limit}} decimalen in.",
+    "relatedMissing": "De selectie bestaat niet meer. Laad de pagina opnieuw en kies opnieuw.",
+    "notInProject": "De selectie hoort niet bij het actieve project. Laad de pagina opnieuw en kies opnieuw."
   },
   "projectRequired": {
     "noProjectsTitle": "Je hebt nog geen project.",
@@ -238,7 +244,17 @@
     "bed": "Bed",
     "field": "Perceel",
     "location": "Locatie",
-    "non_field_errors": "Fout"
+    "non_field_errors": "Fout",
+    "clearing_date": "Einddatum teelt",
+    "season": "Seizoen",
+    "parcel": "Perceel",
+    "site": "Locatie",
+    "row_count": "Aantal rijen",
+    "row_length_m": "Rijlengte",
+    "row_spacing_m": "Rijafstand",
+    "in_row_spacing_m": "Plantafstand in de rij",
+    "planned_harvest_start_date": "Begin oogst",
+    "notes": "Notities"
   },
   "dateFormatPlaceholder": "DD.MM.JJJJ",
   "disabledReasons": {

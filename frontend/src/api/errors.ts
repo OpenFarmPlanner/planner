@@ -8,6 +8,8 @@
 import axios, { AxiosError } from 'axios';
 import i18n from 'i18next';
 import { isExpectedTransportFailure, reportApplicationIncident, type ApiCategory, type SaveOperation } from './operatorAlerts';
+import { formatSeasonDate } from '../seasons/formatSeasonDate';
+import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 
 /**
  * Translation function type from i18n.
@@ -35,6 +37,16 @@ const FALLBACK_LABEL_FIELDS = [
   'field',
   'location',
   'non_field_errors',
+  'clearing_date',
+  'season',
+  'parcel',
+  'site',
+  'row_count',
+  'row_length_m',
+  'row_spacing_m',
+  'in_row_spacing_m',
+  'planned_harvest_start_date',
+  'notes',
 ] as const;
 
 /**
@@ -205,7 +217,59 @@ const structuredValidationKeys: Record<string, string> = {
   required: 'common:validation.required', null: 'common:validation.required', blank: 'common:validation.required',
   invalid_integer: 'common:validation.integer', invalid: 'auth:error.messages.invalid',
   min_length: 'auth:error.messages.tooShort', max_length: 'auth:error.messages.tooLong',
+  min_value: 'common:validation.minValue', max_value: 'common:validation.maxValue',
+  max_digits: 'common:validation.numberTooLarge', max_whole_digits: 'common:validation.numberTooLarge',
+  max_decimal_places: 'common:validation.maxDecimalPlaces',
+  does_not_exist: 'common:validation.relatedMissing', project_mismatch: 'common:validation.notInProject',
+  // Planting-plan writes (`farm/planning/serializers.py`, #2471).
+  perennial_planting_date_required: 'plantingPlans:validation.perennialPlantingDateRequired',
+  clearing_date_required: 'plantingPlans:validation.clearingDateRequired',
+  clearing_before_planting: 'plantingPlans:perennial.invalidDate',
+  clearing_date_out_of_range: 'plantingPlans:validation.clearingDateOutOfRange',
+  productive_lifespan_missing: 'plantingPlans:validation.productiveLifespanMissing',
+  harvest_needs_crop_and_planting: 'plantingPlans:validation.harvestNeedsCropAndPlanting',
+  perennial_harvest_seasonal: 'plantingPlans:validation.perennialHarvestSeasonal',
+  active_season_required: 'plantingPlans:validation.activeSeasonRequired',
+  growing_area_unavailable: 'hierarchy:geometryStatus.unavailableForPlan',
+  area_input_positive: 'common:validation.areaInputPositive',
+  area_input_crop_required: 'common:validation.areaInputPlantsCropRequired',
+  area_input_spacing_missing: 'common:validation.areaInputPlantsSpacingMissing',
+  rows_need_row_count: 'plantingPlans:validation.rowsNeedRowCount',
+  rows_not_for_individual_plants: 'plantingPlans:validation.rowsNotForIndividualPlants',
 };
+/** Codes whose message already names what is wrong, so no field label is prefixed. */
+const standaloneCodes: Record<string, string> = {
+  planting_date_outside_season: 'plantingPlans:validation.plantingDateOutsideSeason',
+  crop_or_bed_required: 'plantingPlans:validation.cropOrBedRequired',
+  individual_planting_date_required: 'plantingPlans:validation.plantingDateRequired',
+};
+const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+type StructuredParams = { limit?: number; start?: string; end?: string };
+
+/** The parameters of a structured error: a number limit and season dates. */
+function structuredParams(value: object): StructuredParams | undefined {
+  const record = value as Record<string, unknown>;
+  const params: StructuredParams = {};
+  const limit = typeof record.limit === 'number' || typeof record.limit === 'string' ? Number(record.limit) : NaN;
+  if (Number.isFinite(limit)) params.limit = limit;
+  for (const name of ['start', 'end'] as const) {
+    const date = record[name];
+    if (typeof date === 'string' && isoDatePattern.test(date)) params[name] = date;
+  }
+  return Object.keys(params).length ? params : undefined;
+}
+
+/** `text` with the parameters filled in, formatted for the language of `t`. */
+function interpolateParams(text: string, params: StructuredParams | undefined, t: TFunction): string {
+  if (!params) return text;
+  const locale = resolveLocaleFromLanguage((t as { lng?: string }).lng ?? i18n.resolvedLanguage);
+  const values: Record<string, string> = {};
+  if (params.limit !== undefined) values.limit = new Intl.NumberFormat(locale).format(params.limit);
+  if (params.start) values.start = formatSeasonDate(params.start, locale);
+  if (params.end) values.end = formatSeasonDate(params.end, locale);
+  return Object.entries(values).reduce((result, [name, value]) => result.replaceAll(`{{${name}}}`, value), text);
+}
 const expectedFallbackCodes = new Set(['public_crop_publishing_checks_failed']);
 const bareFields = new Set(['name', 'description', 'email', 'category']);
 
@@ -217,14 +281,18 @@ function resolveFieldLabel(t: TFunction, field: string): string | undefined {
     ?? (bareFields.has(field) ? translateLabel(t, field) : undefined) ?? fieldLabelFallback(t, field);
 }
 
-type ValidationToken = { key?: string; code?: string; count?: number; standalone?: boolean; failure?: ApiCategory };
+type ValidationToken = {
+  key?: string; code?: string; count?: number; params?: StructuredParams; standalone?: boolean; failure?: ApiCategory;
+};
 
 function validationToken(value: unknown, field: string, operation: SaveOperation): ValidationToken {
   if (value && typeof value === 'object' && 'code' in value && typeof value.code === 'string') {
     const code = value.code;
     if (field === 'area_sqm' && code === 'max_digits') return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
+    const params = structuredParams(value);
+    if (Object.hasOwn(standaloneCodes, code)) return { key: standaloneCodes[code], code, params, standalone: true };
     return Object.hasOwn(structuredValidationKeys, code)
-      ? { key: structuredValidationKeys[code], code } : { failure: 'unknown_code', code };
+      ? { key: structuredValidationKeys[code], code, params } : { failure: 'unknown_code', code };
   }
   if (typeof value !== 'string') return { failure: 'invalid_shape' };
   const normalized = value.trim().toLowerCase();
@@ -358,7 +426,8 @@ export function extractApiErrorMessage(
     }
     const translated = localized(token.key, field, token.code ?? '');
     if (!translated) return;
-    const message = token.count === undefined ? translated : translated.replace('{{count}}', String(token.count));
+    const counted = token.count === undefined ? translated : translated.replace('{{count}}', String(token.count));
+    const message = interpolateParams(counted, token.params, t);
     messages.push(label && !token.standalone ? `${label}: ${message}` : message);
     if (field) fieldMessages[field] = [fieldMessages[field], message].filter(Boolean).join(' ');
   });

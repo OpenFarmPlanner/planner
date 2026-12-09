@@ -176,7 +176,13 @@
     "areaInputPlantsCropRequired": "Selecione uma cultura para calcular a área a partir do número de plantas.",
     "areaInputPlantsSpacingMissing": "Falta a distância entre plantas ou entre linhas desta cultura, pelo que não é possível calcular a área a partir do número de plantas.",
     "bedAreaExceeded": "A área introduzida excede a área máxima disponível neste canteiro.",
-    "availableArea": "Área restante disponível"
+    "availableArea": "Área restante disponível",
+    "minValue": "Introduza um valor de, pelo menos, {{limit}}.",
+    "maxValue": "Introduza um valor de, no máximo, {{limit}}.",
+    "numberTooLarge": "Este número é demasiado grande.",
+    "maxDecimalPlaces": "Introduza, no máximo, {{limit}} casas decimais.",
+    "relatedMissing": "A seleção já não existe. Recarregue a página e escolha novamente.",
+    "notInProject": "A seleção não pertence ao projeto ativo. Recarregue a página e escolha novamente."
   },
   "projectRequired": {
     "noProjectsTitle": "Ainda não existe um projeto.",
@@ -239,7 +245,17 @@
     "bed": "Canteiro",
     "field": "Parcela",
     "location": "Exploração",
-    "non_field_errors": "Erro"
+    "non_field_errors": "Erro",
+    "clearing_date": "Data de fim da cultura",
+    "season": "Época",
+    "parcel": "Parcela",
+    "site": "Exploração",
+    "row_count": "Número de linhas",
+    "row_length_m": "Comprimento da linha",
+    "row_spacing_m": "Distância entre linhas",
+    "in_row_spacing_m": "Distância entre plantas",
+    "planned_harvest_start_date": "Início da colheita",
+    "notes": "Notas"
   },
   "dateFormatPlaceholder": "DD.MM.AAAA",
   "disabledReasons": {

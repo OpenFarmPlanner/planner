@@ -96,7 +96,16 @@
     "alreadyAllocated": "Occupata",
     "requestedArea": "Richiesta",
     "availableArea": "Superficie rimanente disponibile",
-    "noAvailableArea": "Non c'è più superficie libera per questa aiuola nel periodo selezionato."
+    "noAvailableArea": "Non c'è più superficie libera per questa aiuola nel periodo selezionato.",
+    "perennialPlantingDateRequired": "Una coltura perenne ha bisogno di una data di trapianto.",
+    "clearingDateRequired": "Una coltura perenne ha bisogno di una data di fine coltivazione.",
+    "clearingDateOutOfRange": "Inserisci una data di fine coltivazione precedente.",
+    "productiveLifespanMissing": "Inserisci prima la durata produttiva di questa coltura perenne.",
+    "harvestNeedsCropAndPlanting": "Scegli prima una coltura e una data di trapianto.",
+    "perennialHarvestSeasonal": "Le date di raccolta delle colture perenni si fissano per stagione.",
+    "activeSeasonRequired": "Crea prima una stagione.",
+    "rowsNeedRowCount": "Inserisci il numero di file per pianificare le file.",
+    "rowsNotForIndividualPlants": "Le piante singole si contano una per una; le file valgono solo per i piani a superficie."
   },
   "confirmDelete": "Vuoi davvero eliminare questa serie?",
   "addButton": "Aggiungi serie",

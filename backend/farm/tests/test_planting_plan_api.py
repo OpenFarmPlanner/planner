@@ -406,8 +406,96 @@ def test_planting_plan_create_rejects_planting_date_outside_active_season():
     )
 
     assert response.status_code == 400, response.content
-    assert 'Pflanztermin muss innerhalb der Saison liegen' in str(response.content)
-    assert '01.09.2025' in response.json()['planting_date'][0]
+    body = response.json()
+    assert body['planting_date'] == [
+        'The planting date must fall within the season (2025-09-01 – 2026-08-31).',
+    ]
+    assert body['code'] == 'validation_error'
+    assert body['field_errors'] == {'planting_date': [{
+        'code': 'planting_date_outside_season', 'start': '2025-09-01', 'end': '2026-08-31',
+    }]}
+
+
+def _field_error_codes(response) -> dict[str, list[str]]:
+    assert response.status_code == 400, response.content
+    body = response.json()
+    assert body['code'] == 'validation_error'
+    assert set(body['field_errors']) <= set(body) - {'code', 'field_errors'}
+    return {
+        field: [entry['code'] if isinstance(entry, dict) else entry for entry in entries]
+        for field, entries in body['field_errors'].items()
+    }
+
+
+@pytest.mark.django_db
+def test_planting_plan_rejection_names_a_perennial_crop_without_lifespan():
+    client, project, _crop, _season = _season_boundary_fixture('perennial-no-lifespan')
+    perennial = Crop.objects.create(name='Spargel', project=project, life_cycle='perennial')
+
+    response = client.post(
+        '/openfarmplanner/api/planting-plans/',
+        data={'crop': perennial.id, 'planting_date': '2026-04-01'},
+    )
+
+    assert _field_error_codes(response) == {'crop': ['productive_lifespan_missing']}
+    assert response.json()['crop'] == ['Set a productive lifespan on this perennial crop first.']
+
+
+@pytest.mark.django_db
+def test_planting_plan_rejection_codes_a_crop_removal_before_planting():
+    client, project, _crop, _season = _season_boundary_fixture('perennial-early-clearing')
+    perennial = Crop.objects.create(
+        name='Rhabarber', project=project, life_cycle='perennial', standing_time_years=5,
+    )
+
+    response = client.post(
+        '/openfarmplanner/api/planting-plans/',
+        data={'crop': perennial.id, 'planting_date': '2026-04-01', 'clearing_date': '2026-03-01'},
+    )
+
+    assert _field_error_codes(response) == {'clearing_date': ['clearing_before_planting']}
+
+
+@pytest.mark.django_db
+def test_planting_plan_rejection_codes_a_deleted_crop_and_a_foreign_bed():
+    client, project, crop, season = _season_boundary_fixture('plan-missing-related')
+    plan = PlantingPlan.objects.create(
+        project=project, season=season, crop=crop, planting_date=date(2026, 4, 1),
+    )
+    missing_crop_id = crop.id + 1000
+    other = Project.objects.create(name='Other', slug='plan-missing-related-other')
+    location = Location.objects.create(name='Other site', project=other)
+    foreign_bed = Bed.objects.create(
+        name='Foreign', project=other,
+        field=Field.objects.create(name='Other plot', location=location, project=other),
+    )
+
+    missing = client.patch(
+        f'/openfarmplanner/api/planting-plans/{plan.id}/', data={'crop': missing_crop_id},
+        format='json',
+    )
+    foreign = client.patch(
+        f'/openfarmplanner/api/planting-plans/{plan.id}/', data={'bed': foreign_bed.id},
+        format='json',
+    )
+
+    assert _field_error_codes(missing) == {'crop': ['does_not_exist']}
+    assert missing.json()['crop'] == [f'Invalid pk "{missing_crop_id}" - object does not exist.']
+    assert _field_error_codes(foreign) == {'bed': ['project_mismatch']}
+
+
+@pytest.mark.django_db
+def test_planting_plan_rejection_reports_number_limits_with_the_limit():
+    client, _project, crop, _season = _season_boundary_fixture('plan-number-limit')
+
+    response = client.post(
+        '/openfarmplanner/api/planting-plans/',
+        data={'crop': crop.id, 'planting_date': '2026-04-01', 'row_count': -1},
+        format='json',
+    )
+
+    assert response.status_code == 400, response.content
+    assert response.json()['field_errors'] == {'row_count': [{'code': 'min_value', 'limit': 1}]}
 
 
 @pytest.mark.django_db

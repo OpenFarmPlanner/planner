@@ -175,7 +175,13 @@
     "areaInputPlantsCropRequired": "Select a crop to calculate the area from the plant count.",
     "areaInputPlantsSpacingMissing": "This crop is missing its plant or row spacing, so we cannot calculate the area from the plant count.",
     "bedAreaExceeded": "The area entered exceeds the maximum area available on this bed.",
-    "availableArea": "Remaining area available"
+    "availableArea": "Remaining area available",
+    "minValue": "Enter a value of at least {{limit}}.",
+    "maxValue": "Enter a value of at most {{limit}}.",
+    "numberTooLarge": "This number is too large.",
+    "maxDecimalPlaces": "Enter at most {{limit}} decimal places.",
+    "relatedMissing": "The selection no longer exists. Reload the page and choose again.",
+    "notInProject": "The selection does not belong to the active project. Reload the page and choose again."
   },
   "projectRequired": {
     "noProjectsTitle": "You do not have a project yet.",
@@ -238,7 +244,17 @@
     "bed": "Bed",
     "field": "Plot",
     "location": "Location",
-    "non_field_errors": "Error"
+    "non_field_errors": "Error",
+    "clearing_date": "Crop removal date",
+    "season": "Season",
+    "parcel": "Plot",
+    "site": "Location",
+    "row_count": "Number of rows",
+    "row_length_m": "Row length",
+    "row_spacing_m": "Row spacing",
+    "in_row_spacing_m": "In-row spacing",
+    "planned_harvest_start_date": "Harvest start",
+    "notes": "Notes"
   },
   "dateFormatPlaceholder": "DD.MM.YYYY",
   "disabledReasons": {

@@ -95,7 +95,16 @@
     "alreadyAllocated": "Occupied",
     "requestedArea": "Requested",
     "availableArea": "Available remaining area",
-    "noAvailableArea": "No free area is available for this bed in the selected period anymore."
+    "noAvailableArea": "No free area is available for this bed in the selected period anymore.",
+    "perennialPlantingDateRequired": "A perennial crop needs a planting date.",
+    "clearingDateRequired": "A perennial crop needs a crop removal date.",
+    "clearingDateOutOfRange": "Enter an earlier crop removal date.",
+    "productiveLifespanMissing": "Enter the productive lifespan of this perennial crop first.",
+    "harvestNeedsCropAndPlanting": "Choose a crop and a planting date first.",
+    "perennialHarvestSeasonal": "Harvest dates of perennial crops are set per season.",
+    "activeSeasonRequired": "Create a season first.",
+    "rowsNeedRowCount": "Enter the number of rows to plan rows.",
+    "rowsNotForIndividualPlants": "Individual plants are counted one by one; rows apply to area plans only."
   },
   "confirmDelete": "Do you really want to delete this planting plan?",
   "addButton": "Add planting plan",
