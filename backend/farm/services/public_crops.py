@@ -6,7 +6,7 @@ import re
 # Application bridge between project-owned crops and the public library.
 # Transactions and domain policy stay here; model-free value comparison lives
 # in public_crop_values so callers do not need this orchestration dependency.
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -86,12 +86,14 @@ from farm.services.crop_inheritance import (
     GeneralCropIndex,
     build_effective_crop_values,
     build_general_crop_index,
+    build_inherited_crop_values,
     crop_group_rows_to_sync,
     crop_identity_write,
     ensure_general_crop_for_variety,
     find_general_crop,
     forces_species_invariant_inheritance,
     get_general_crop,
+    inherits_from_general_crop,
     is_unset_crop_value,
     is_variety_crop,
     lock_crop_project,
@@ -494,6 +496,64 @@ def _resolved_comparison_fields(
     ):
         payload['plant_health'] = None
     return payload
+
+
+_PUBLIC_REQUIRED_VALUE_FIELDS = frozenset(
+    {*PUBLIC_REQUIRED_DURATIONS, 'annual_harvest_window', 'standing_time_years'},
+)
+
+
+def _required_fields_the_general_entry_lacks(crop: Crop) -> set[str]:
+    """Required fields an existing general library entry leaves unset.
+
+    Without a general entry the publication creates one from the Kultur, which
+    then supplies the values, so nothing has to stay on the variety.
+    """
+    if not crop.crop_species_id:
+        return set()
+    general_entry = find_general_public_crop(crop.crop_species)
+    if general_entry is None:
+        return set()
+    values = _copy_fields(general_entry)
+    return {
+        field for field in _PUBLIC_REQUIRED_VALUE_FIELDS if is_unset_crop_value(values.get(field))
+    }
+
+
+def variety_fields_left_to_general_entry(
+    crop: Crop,
+    public_crop: PublicCrop | None = None,
+    index: GeneralCropIndex | None = None,
+) -> set[str]:
+    """Fields a species-linked Sorte only inherits; its entry leaves them to the general entry.
+
+    The library resolves an unset field of a variety entry through its general
+    entry, as a project resolves a Sorte through its Kultur. A value the Sorte
+    takes from the *private* Kultur is therefore no variety-specific value:
+    publishing it would freeze a project default into an override on the
+    variety entry (#2417). Such a field is neither published nor compared;
+    differences of the parent values show on the Kultur and its general entry.
+
+    Without ``public_crop`` (a new publication) every inherited field counts,
+    except a required value an existing general entry lacks, so the entry stays
+    publishable. With one, only the fields the entry leaves unset: an explicit
+    value of the entry is a real variety value the comparison keeps showing. A general
+    entry, or a variety entry without a species, has nothing to inherit from.
+    """
+    if not inherits_from_general_crop(crop):
+        return set()
+    if public_crop is not None and (
+        is_species_level_entry(public_crop) or not public_crop.crop_species_id
+    ):
+        return set()
+    inherited = (
+        set(build_inherited_crop_values(crop, index))
+        - set(CROP_SPECIES_INVARIANT_FIELDS)
+    ) & set(CROP_COPY_FIELDS)
+    if public_crop is None:
+        return inherited - _required_fields_the_general_entry_lacks(crop)
+    entry_values = _copy_fields(public_crop)
+    return {field for field in inherited if is_unset_crop_value(entry_values.get(field))}
 
 
 # Compared fields that can never be kept locally: ``name`` and ``variety`` are
@@ -1125,6 +1185,7 @@ def build_public_crop_payload(
     include_specific_properties: bool = True,
     companion_note_language: str | None = None,
     retained_public_crop: PublicCrop | None = None,
+    explicit_fields: Collection[str] = (),
 ) -> dict[str, Any]:
     """The public-entry fields taken from ``crop``.
 
@@ -1184,18 +1245,22 @@ def build_public_crop_payload(
                 payload.pop(field, None)
             else:
                 payload[field] = get_crop_field_value(general_source, field)
-    elif crop.crop_species_id:
-        # A species-linked variety entry does not own these fields: leave them
-        # out of the payload so a create falls back to the blank default and an
-        # update keeps whatever the entry already has (a moderator may have
-        # curated it; migration 0102 handles the bulk of the historical data).
-        for field in PUBLIC_SPECIES_INVARIANT_FIELDS:
-            payload.pop(field, None)
-    # A free-text variety (no crop_species) has no species entry to hold these
-    # values, so it keeps its own — untouched from _copy_fields above.
     # Locally pinned values are never shared: a create falls back to the
     # entry's default, an update keeps the entry's value.
-    for field in effective_library_pinned_fields(crop):
+    left_out = set(effective_library_pinned_fields(crop))
+    if not is_general_entry and crop.crop_species_id:
+        # A species-linked variety entry does not own the species-invariant
+        # fields: a create falls back to the blank default and an update keeps
+        # whatever the entry already has (a moderator may have curated it;
+        # migration 0102 handles the bulk of the historical data). Values the
+        # Sorte only inherits from the private Kultur stay with the general
+        # entry the same way (#2417), unless the caller names them explicitly
+        # (a sync push the user chose).
+        left_out |= set(PUBLIC_SPECIES_INVARIANT_FIELDS)
+        left_out |= variety_fields_left_to_general_entry(crop) - set(explicit_fields)
+    # A free-text variety (no crop_species) has no species entry to hold these
+    # values, so it keeps its own — untouched from _copy_fields above.
+    for field in left_out:
         payload.pop(field, None)
     return payload
 
@@ -1734,6 +1799,9 @@ class PublicCropSyncField:
     push_blocked_reason: str | None = None
     # Why it may not (``PIN_BLOCKED_*``); ``None`` exactly when ``pinnable``.
     pin_blocked_reason: str | None = None
+    # The local value is inherited from the project's general Kultur, not set on
+    # the Sorte: sharing it is an explicit choice, never a default (#2417).
+    local_inherited: bool = False
 
 
 @dataclass(frozen=True)
@@ -1893,6 +1961,7 @@ def build_public_crop_sync_preview(
     )
     pinned = effective_library_pinned_fields(crop)
     explicit_pins = get_library_pinned_fields(crop)
+    inherited = set(build_inherited_crop_values(_sync_comparison_crop(crop, public_crop)))
     preview = []
     for field, local_value, public_value in _public_crop_sync_changes(
         crop, public_crop, include_pinned=True,
@@ -1922,6 +1991,7 @@ def build_public_crop_sync_preview(
             pinned=field in pinned and (field != 'germination_types' or field in explicit_pins),
             pinnable=pin_blocked_reason is None,
             pin_blocked_reason=pin_blocked_reason,
+            local_inherited=field in inherited,
         ))
     return preview
 
@@ -2127,6 +2197,7 @@ def sync_crop_with_public_entry(
         if push_fields:
             payload = build_public_crop_payload(
                 crop, companion_note_language=companion_note_language, retained_public_crop=locked,
+                explicit_fields=push_fields,
             )
             data = {field: payload[field] for field in push_fields if field in payload}
             if require_moderation:
@@ -2196,7 +2267,11 @@ def _owned_entry_is_locally_modified(local_crop: Crop, entry: PublicCrop) -> boo
     """
     local = _comparable_copy_fields(_resolved_comparison_fields(local_crop))
     remote = _comparable_copy_fields(_copy_fields(entry))
-    fields = _compared_public_update_fields(local_crop)
+    left_to_general = variety_fields_left_to_general_entry(local_crop, entry)
+    fields = [
+        field for field in _compared_public_update_fields(local_crop)
+        if field not in left_to_general
+    ]
     if is_species_level_entry(entry):
         fields = [
             field for field in fields
@@ -4238,7 +4313,11 @@ def public_crop_field_changes(
     """
     local = _comparable_copy_fields(_resolved_comparison_fields(crop, index))
     remote = _comparable_copy_fields(_copy_fields(public_crop))
-    fields = _compared_public_update_fields(crop, include_pinned=include_pinned)
+    left_to_general = variety_fields_left_to_general_entry(crop, public_crop, index)
+    fields = [
+        field for field in _compared_public_update_fields(crop, include_pinned=include_pinned)
+        if field not in left_to_general
+    ]
     if is_species_level_entry(public_crop):
         fields = [
             field for field in fields

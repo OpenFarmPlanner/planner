@@ -137,7 +137,14 @@ class GerminationTest(ProjectApiTestCase):
         self.assertEqual(inherited["expected_emergence"]["max"], "2026-06-15")
         from farm.services.public_crops import build_public_crop_payload
 
+        # Inherited from the private Kultur: left to the general entry (#2417)
+        # unless the contributor names the fields explicitly.
         payload = build_public_crop_payload(variety)
+        self.assertNotIn("germination_days_max", payload)
+        self.assertNotIn("germination_types", payload)
+        payload = build_public_crop_payload(
+            variety, explicit_fields=["germination_days_max", "germination_types"],
+        )
         self.assertEqual(payload["germination_days_max"], 14)
         self.assertEqual(payload["germination_types"], ["cold", "light"])
         variety.germination_days_min = 2

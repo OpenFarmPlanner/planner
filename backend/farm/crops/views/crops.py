@@ -1341,6 +1341,7 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
                     'pinned': change.pinned,
                     'pinnable': change.pinnable,
                     'pin_blocked_reason': change.pin_blocked_reason,
+                    'local_inherited': change.local_inherited,
                 }
                 for change in changes
             ],

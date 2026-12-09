@@ -1846,6 +1846,7 @@
       "allShare": "Alle teilen",
       "allLocal": "Alle nur lokal",
       "previouslyPinned": "bisher lokal fixiert",
+      "inheritedFromCrop": "von der Kultur übernommen",
       "notPinnableIdentity": "Name und Sorte gehören zum öffentlichen Eintrag und können nicht lokal fixiert werden.",
       "emptyLocalValue": "Deine Kultur hat hier keinen eigenen Wert. Leere Werte werden weder geteilt noch lokal behalten. Um einen Wert in der Kulturbibliothek zu entfernen, bearbeite den Eintrag direkt.",
       "notPinnableSpeciesInvariant": "Dieser Wert gilt für die ganze Kulturart und kann nur bei der allgemeinen Kultur lokal fixiert werden.",

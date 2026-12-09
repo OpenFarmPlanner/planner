@@ -30,6 +30,13 @@ describe('getDefaultSyncChoice', () => {
       .toBe('mine');
   });
 
+  it('never preselects sharing a value the variety only inherits from its private crop', () => {
+    const inherited = change({ local_value: 60, public_value: null, local_inherited: true });
+    expect(getDefaultSyncChoice(inherited)).toBe('library');
+    expect(getDefaultSyncChoice(inherited, { allowLocal: true })).toBe('library');
+    expect(getDefaultSyncChoice({ ...inherited, local_inherited: false })).toBe('mine');
+  });
+
   it('pins private-only values by default during initial linking', () => {
     const privateNotes = change({ field: 'notes', local_value: 'Private note', public_value: '', pinnable: true });
     expect(getDefaultSyncChoice(privateNotes, { allowLocal: true, keepPrivateValuesLocally: true })).toBe('local');

@@ -1024,9 +1024,46 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
         publish = self.publish_current_crop()
         self.assertEqual(publish.status_code, status.HTTP_201_CREATED)
+        # The durations come from the private Kultur, so they go to the new
+        # general entry built from it, never onto the variety (#2417).
         variety_entry = PublicCrop.objects.get(source_project_crop=self.crop)
+        self.assertIsNone(variety_entry.growth_duration_days)
+        self.assertIsNone(variety_entry.harvest_duration_days)
+        general_entry = PublicCrop.objects.get(crop_species=self.species, variety_normalized='')
+        self.assertEqual(general_entry.growth_duration_days, 55)
+        self.assertEqual(general_entry.harvest_duration_days, 25)
+
+    def test_publish_keeps_inherited_required_values_an_existing_general_entry_lacks(self):
+        PublicCrop.objects.create(
+            name='Lettuce',
+            variety='',
+            crop_species=self.species,
+            status=PublicCrop.STATUS_PUBLISHED,
+            row_spacing_m=0.3,
+        )
+        Crop.objects.create(
+            name='Lettuce',
+            variety='',
+            crop_species=self.species,
+            growth_duration_days=55,
+            harvest_duration_days=25,
+            row_spacing_m=0.25,
+            project=self.project,
+        )
+        self.crop.growth_duration_days = None
+        self.crop.harvest_duration_days = None
+        self.crop.row_spacing_m = None
+        self.crop.save()
+
+        publish = self.publish_current_crop()
+
+        self.assertEqual(publish.status_code, status.HTTP_201_CREATED)
+        variety_entry = PublicCrop.objects.get(source_project_crop=self.crop)
+        # Required durations stay so the entry remains complete; the optional
+        # spacing is left to the existing general entry's own value.
         self.assertEqual(variety_entry.growth_duration_days, 55)
         self.assertEqual(variety_entry.harvest_duration_days, 25)
+        self.assertIsNone(variety_entry.row_spacing_m)
 
     def test_publish_preview_allows_update_of_owned_public_crop(self):
         public_crop = PublicCrop.objects.create(
@@ -9604,3 +9641,144 @@ class AutomaticTrustContainmentApiTest(DRFAPITestCase):
             public_crop=entry, status=PublicCropChangeProposal.STATUS_PENDING,
         )
         self.assertEqual(proposal.proposed_data, {'notes': 'Overwriting note'})
+
+
+class VarietyInheritedValueContributionTest(DRFAPITestCase):
+    """#2417: values a Sorte only inherits from its private Kultur are no variety data."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='inherit-user', email='inherit@example.com', password='testpass',
+            is_active=True,
+        )
+        self.project = Project.objects.create(name='Inherit Project', slug='inherit-project')
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        grant_established_trust(self.user)
+        record_acceptance(self.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY)
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        self.species = CropSpecies.objects.create(name='Lettuce')
+        self.kultur = Crop.objects.create(
+            name='Salat',
+            variety='',
+            crop_species=self.species,
+            growth_duration_days=55,
+            harvest_duration_days=25,
+            row_spacing_m=0.3,
+            distance_within_row_m=0.25,
+            expected_yield=2.5,
+            project=self.project,
+        )
+
+    def _sorte(self, variety: str, **values) -> Crop:
+        return Crop.objects.create(
+            name='Salat', variety=variety, crop_species=self.species, project=self.project,
+            **values,
+        )
+
+    def _publish(self, crop: Crop):
+        return self.client.post(
+            f'/openfarmplanner/api/crops/{crop.id}/publish-public/',
+            {
+                'accepted_public_library_terms': True,
+                'crop_species_id': self.species.id,
+                'original_language_code': 'de',
+            },
+            format='json',
+        )
+
+    def test_six_inheriting_varieties_publish_no_override_sets(self):
+        sorten = [self._sorte(f'Sorte {number}') for number in range(1, 7)]
+        for sorte in sorten:
+            self.assertEqual(self._publish(sorte).status_code, status.HTTP_201_CREATED)
+
+        general_entry = find_general_public_crop(self.species)
+        self.assertEqual(general_entry.growth_duration_days, 55)
+        self.assertEqual(general_entry.row_spacing_m, 0.3)
+        entries = PublicCrop.objects.filter(source_project_crop__in=sorten)
+        self.assertEqual(entries.count(), 6)
+        for entry in entries:
+            for field in (
+                'growth_duration_days', 'harvest_duration_days', 'row_spacing_m',
+                'distance_within_row_m', 'expected_yield',
+            ):
+                self.assertIsNone(getattr(entry, field), (entry.variety, field))
+        for sorte in sorten:
+            sorte.refresh_from_db()
+            self.assertEqual(public_crop_update_changes(sorte), [])
+            self.assertFalse(has_pending_public_crop_update(sorte))
+
+    def test_a_real_variety_difference_is_published_alongside_inherited_values(self):
+        sorte = self._sorte('Eigen', row_spacing_m=0.2)
+
+        self.assertEqual(self._publish(sorte).status_code, status.HTTP_201_CREATED)
+
+        entry = PublicCrop.objects.get(source_project_crop=sorte)
+        self.assertEqual(entry.row_spacing_m, 0.2)
+        self.assertIsNone(entry.growth_duration_days)
+        self.assertIsNone(entry.expected_yield)
+
+    def test_changing_the_kultur_later_leaves_published_varieties_unchanged(self):
+        sorte = self._sorte('Später')
+        self.assertEqual(self._publish(sorte).status_code, status.HTTP_201_CREATED)
+        entry = PublicCrop.objects.get(source_project_crop=sorte)
+        version = entry.version
+
+        for spacing in (0.31, 0.32, 0.33):
+            response = self.client.patch(
+                f'/openfarmplanner/api/crops/{self.kultur.id}/',
+                {'row_spacing_cm': spacing * 100},
+                format='json',
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        entry.refresh_from_db()
+        self.assertEqual(entry.version, version)
+        self.assertIsNone(entry.row_spacing_m)
+        sorte.refresh_from_db()
+        self.assertEqual(public_crop_update_changes(sorte), [])
+
+    def _sync_preview(self, crop: Crop, entry: PublicCrop):
+        return self.client.get(
+            f'/openfarmplanner/api/crops/{crop.id}/public-sync/', {'public_crop_id': entry.id},
+        )
+
+    def test_sync_preview_flags_inherited_values_and_hides_those_left_to_the_general_entry(self):
+        sorte = self._sorte('Linked')
+        self.assertEqual(self._publish(sorte).status_code, status.HTTP_201_CREATED)
+        entry = PublicCrop.objects.get(source_project_crop=sorte)
+        PublicCrop.objects.filter(pk=entry.pk).update(growth_duration_days=48)
+
+        response = self._sync_preview(sorte, entry)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        changes = {change['field']: change for change in response.data['changes']}
+        # The entry's own variety value differs from the inherited one: shown, marked.
+        self.assertEqual(changes['growth_duration_days']['local_value'], 55)
+        self.assertTrue(changes['growth_duration_days']['local_inherited'])
+        # Fields the entry leaves to its general entry are no difference at all.
+        self.assertNotIn('row_spacing_m', changes)
+        self.assertNotIn('expected_yield', changes)
+
+    def test_an_explicit_sync_push_shares_an_inherited_value(self):
+        sorte = self._sorte('Explicit')
+        self.assertEqual(self._publish(sorte).status_code, status.HTTP_201_CREATED)
+        entry = PublicCrop.objects.get(source_project_crop=sorte)
+
+        response = self.client.post(
+            f'/openfarmplanner/api/crops/{sorte.id}/public-sync/',
+            {
+                'public_crop_id': entry.id,
+                'pull_fields': [],
+                'push_fields': ['row_spacing_m'],
+                'base_version': entry.version,
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        entry.refresh_from_db()
+        self.assertEqual(entry.row_spacing_m, 0.3)
+        self.assertIsNone(entry.growth_duration_days)
+        sorte.refresh_from_db()
+        self.assertIsNone(sorte.row_spacing_m)

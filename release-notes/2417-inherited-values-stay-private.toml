@@ -1,0 +1,24 @@
+id = "2417-inherited-values-stay-private"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Werte, die eine Sorte nur von deiner Kultur übernimmt, landen nicht mehr als Sortenwerte in der Bibliothek."
+
+[text.en]
+summary = "Values a variety only takes from your crop are no longer published as variety values in the library."
+
+[text.fr]
+summary = "Les valeurs qu’une variété reprend seulement de votre culture ne sont plus publiées comme valeurs de la variété."
+
+[text.es]
+summary = "Los valores que una variedad solo toma de tu cultivo ya no se publican como valores de la variedad."
+
+[text.it]
+summary = "I valori che una varietà acquisisce solo dalla tua coltura non vengono più pubblicati come valori della varietà."
+
+[text.pt]
+summary = "Os valores que uma variedade apenas obtém da sua cultura já não são publicados como valores da variedade."
+
+[text.nl]
+summary = "Waarden die een ras alleen van je gewas overneemt, worden niet meer als waarden van het ras gepubliceerd."

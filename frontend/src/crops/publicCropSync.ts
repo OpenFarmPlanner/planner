@@ -65,7 +65,8 @@ export type PublicCropSyncChoices = Record<string, PublicCropSyncChoice>;
  * remember, whether this is the first link or an update of an already-linked
  * crop.
  * A field the user may not push (the fixed Kulturart name, a Sorte rename on
- * someone else's entry) always starts on the library side.
+ * someone else's entry), or a value the Sorte only inherits from its private
+ * Kultur, always starts on the library side.
  */
 export function getDefaultSyncChoice(
   change: PublicCropSyncFieldChange,
@@ -74,6 +75,9 @@ export function getDefaultSyncChoice(
   // A field the user already pinned stays pinned unless they release it here.
   if (allowLocal && change.pinned && canKeepSyncFieldLocally(change)) return 'local';
   if (!change.pushable) return 'library';
+  // A value the variety only inherits from the private general crop is a
+  // project default, not variety data: sharing it is an explicit choice.
+  if (change.local_inherited) return 'library';
   const hasPublicValue = !isEmptyPublicValue(change.public_value);
   const hasLocalValue = !isEmptyPublicValue(change.local_value);
   if (!hasLocalValue) return 'library';

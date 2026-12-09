@@ -35,7 +35,7 @@ La biblioteca delle colture contiene colture curate dalla comunità che tutti i 
 - **Prendere dalla biblioteca**: quando una coltura importata cambia nella biblioteca, lo vedi sulla tua coltura e decidi quali valori adottare.
 - **Fissare**: puoi fissare localmente i tuoi valori. Gli aggiornamenti non li sovrascrivono.
 - **Condividere**: **Condividi nella biblioteca** pubblica la tua coltura o i tuoi miglioramenti. Ciò che condividi compare nella biblioteca non appena un moderatore lo ha approvato. Ricevi la decisione come notifica, con il feedback della moderazione se presente. La moderazione può anche applicare solo una parte dei tuoi valori; la notifica indica allora cosa è stato applicato e cosa no.
-- **Contribuire**: quando una coltura collegata differisce dalla sua voce, **Contribuisci alla biblioteca** ti permette di scegliere i valori da condividere. Tutti gli altri valori restano solo nel tuo progetto.
+- **Contribuire**: quando una coltura collegata differisce dalla sua voce, **Contribuisci alla biblioteca** ti permette di scegliere i valori da condividere. Tutti gli altri valori restano solo nel tuo progetto. I valori che una varietà acquisisce soltanto dalla sua coltura non vengono condivisi come valori della varietà; la biblioteca li completa dalla voce generale.
 
 Solo i moderatori possono modificare direttamente le voci della biblioteca. Gli altri contribuiscono dalle proprie colture; per loro il pulsante **Modifica** resta disattivato.
 

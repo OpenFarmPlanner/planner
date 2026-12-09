@@ -19,6 +19,12 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
   which field a mode edits (`actualDates.editTargets` keys removed), and the
   Crop Calendar −/+ level buttons show no tooltip (`showTooltips={false}`).
 
+- Keep values a species-linked variety only inherits from the project's
+  general crop out of its library entry: `publish-public` leaves them to the
+  general entry (required values an existing general entry lacks excepted),
+  they no longer count as differences to contribute, and only an explicit
+  `push_fields` entry shares one. The `public-sync` preview adds
+  `local_inherited` per field (#2417).
 - Restrict direct crop-library editing (`PUT`/`PATCH /api/public-crops/{id}/`,
   `POST .../change-proposals/`) to library moderators; everyone else gets
   `403 library_editor_moderator_required` and contributes through

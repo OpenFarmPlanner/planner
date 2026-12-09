@@ -642,11 +642,28 @@ The public Crop Library follows an open-data model:
   quality gate runs. A push becomes available again once the copy is aligned
   with the current public version *and* carries local edits made after that.
   The comparison behind `no_local_changes` runs over the Sorte's *effective*
-  fields (`_resolved_copy_fields` / `public_crop_update_changes`), so a Sorte
-  that only inherits e.g. `growth_duration_days` from its general Kultur is not
-  mistaken for a copy with a local override to push — the published entry
-  already carries that resolved value. The serializer threads the per-project
-  general-Kultur index in, so the check adds no query per row.
+  fields (`_resolved_copy_fields` / `public_crop_update_changes`), but leaves
+  out every field the Sorte only inherits from its general Kultur while its
+  variety entry leaves it unset (`variety_fields_left_to_general_entry`), so
+  an inherited value is never mistaken for a local override to push. The
+  serializer threads the per-project general-Kultur index in, so the check
+  adds no query per row.
+- **Inherited private values are no variety data** (#2417). A value a
+  species-linked Sorte only inherits from the project's general Kultur is a
+  project default, not a property of the variety. `build_public_crop_payload`
+  leaves such fields out of a variety entry, so a new publication leaves them
+  unset and the library resolves them through the general entry, which a
+  first publication builds from the Kultur (#953); an update keeps the entry's
+  own values. Six Sorten inheriting one Kultur therefore publish no six
+  identical override sets, and later edits of the Kultur raise no pending
+  contribution on them. Two exceptions: a required value (growth and harvest
+  duration, harvest window, standing time) that an *existing* general entry
+  lacks stays on the variety so the entry remains complete, and a field the
+  user names explicitly in a sync push (`push_fields`, the `explicit_fields`
+  of the payload) is shared on purpose. The sync preview keeps showing an
+  inherited value that differs from a value the variety entry sets itself,
+  marked `local_inherited` ("von der Kultur übernommen"); the panel never
+  preselects sharing it.
 - The publishing wizard's comparison covers `variety` too. Before the Sorte
   became editable it was left out as immutable, which meant publishing an
   update could rename the public entry without the change ever appearing in
@@ -655,9 +672,10 @@ The public Crop Library follows an open-data model:
 - The comparison resolves inheritance before diffing: `buildPublicCropUpdatePayload`
   overlays `effective_values` for every field in `inherited_fields`, so a Sorte
   that only inherits e.g. `growth_duration_days` from its general Kultur is not
-  shown as clearing the public value (`privateValue` "Nicht angegeben"). This
-  mirrors `build_public_crop_payload` server-side, which resolves the same
-  fields through `resolve_crop_field`.
+  shown as clearing the public value (`privateValue` "Nicht angegeben"). The
+  server-side payload resolves the same fields through `resolve_crop_field`,
+  except the inherited values of a species-linked Sorte, which stay with the
+  general entry (see above).
 - Only library moderators use the direct editor (`PUT`/`PATCH
   /api/public-crops/{id}/`, explicit change proposals; #2417). The library
   page keeps the **Bearbeiten** button visible but disabled for everyone else,

@@ -1890,6 +1890,7 @@
       "allShare": "Compartir todo",
       "allLocal": "Todo solo local",
       "previouslyPinned": "fijado localmente hasta ahora",
+      "inheritedFromCrop": "tomado del cultivo",
       "notPinnableIdentity": "El nombre y la variedad pertenecen a la ficha pública y no se pueden fijar localmente.",
       "emptyLocalValue": "Tu cultivo no tiene ningún valor aquí. Los valores vacíos no se comparten ni se mantienen en local. Para eliminar un valor de la biblioteca de cultivos, edita la ficha directamente.",
       "notPinnableSpeciesInvariant": "Este valor se aplica a toda la especie de cultivo y solo se puede fijar localmente en el cultivo general.",

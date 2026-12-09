@@ -152,6 +152,54 @@ test('a linked crop with local changes is synced field by field with its entry',
   expect(failures).toEqual([]);
 });
 
+test('a value the variety only takes from its crop is marked and not shared by default (#2417)', async ({ page, request }, testInfo) => {
+  const failures = trackFailedApiCalls(page);
+  await loginWithDeterministicProject(page, request, `library-inherited-${Date.now()}`, { loginAsAdmin: true });
+  const [species] = await listSpecies(page, 1);
+  const variety = `E2E Geerbt ${Date.now()}`;
+  const { crop } = await publishVariety(page, species, variety);
+  // The published entry keeps an explicit row spacing of its own; the variety
+  // then drops its value and inherits a different one from its crop.
+  await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { row_spacing_cm: 30 });
+  const linked = await apiRequest<{
+    source_public_crop: number; source_public_version: number; general_crop: number | null;
+  }>(page, 'GET', `/crops/${crop.id}/`);
+  await apiRequest(page, 'POST', `/crops/${crop.id}/public-sync/`, {
+    public_crop_id: linked.source_public_crop,
+    pull_fields: [], push_fields: ['row_spacing_m'],
+    base_version: linked.source_public_version,
+  });
+  const generalCropId = linked.general_crop;
+  expect(generalCropId, 'the variety inherits from a general crop').toBeTruthy();
+  await apiRequest(page, 'PATCH', `/crops/${generalCropId}/`, { row_spacing_cm: 45 });
+  await apiRequest(page, 'PATCH', `/crops/${crop.id}/`, { row_spacing_cm: null });
+
+  let detailUrl = '';
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    if (detailUrl) {
+      await page.goto(detailUrl);
+    } else {
+      await openCrop(page, variety);
+      await expect(page.getByTestId('crop-detail-publish-action')).toBeVisible();
+      detailUrl = page.url();
+    }
+    await page.getByTestId('crop-detail-publish-action').click();
+    const dialog = page.getByRole('dialog', { name: germanCrops.library.sync.dialogTitle });
+    await expect(dialog).toBeVisible();
+    const row = dialog.getByTestId('public-crop-sync-row-row_spacing_m');
+    await expect(row.getByTestId('public-crop-sync-inherited-hint-row_spacing_m'))
+      .toHaveText(germanCrops.library.sync.inheritedFromCrop);
+    await expect(row.getByRole('radio', { name: germanCrops.library.sync.chooseLibrary, exact: true })).toBeChecked();
+    await expect(row.getByRole('radio', { name: germanCrops.library.sync.chooseMine, exact: true })).not.toBeChecked();
+    await expectNoHorizontalPageOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath(`inherited-hint-${viewport.width}.png`) });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  }
+  expect(failures).toEqual([]);
+});
+
 test('correcting the crop species to one that already has the variety shows the conflict inline', async ({ page, request }) => {
   await loginWithDeterministicProject(page, request, `library-relink-${Date.now()}`, {
     loginAsAdmin: true, libraryModerator: true,
