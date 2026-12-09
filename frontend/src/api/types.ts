@@ -624,6 +624,8 @@ export interface PublicCropSyncFieldChange {
   pinnable?: boolean;
   /** Why it may not (backend `library_pin_blocked_reason`); null exactly when `pinnable`. */
   pin_blocked_reason?: PublicCropSyncPinBlockedReason | null;
+  /** The local value is inherited from the project's general crop, not set on the variety: never shared by default. */
+  local_inherited?: boolean;
 }
 
 /** `identity`: the fixed name or a variety this user may not rename; `empty`: no local value. */

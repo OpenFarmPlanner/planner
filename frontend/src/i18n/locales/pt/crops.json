@@ -1884,6 +1884,7 @@
       "allShare": "Partilhar tudo",
       "allLocal": "Tudo apenas local",
       "previouslyPinned": "até agora fixado localmente",
+      "inheritedFromCrop": "obtido da cultura",
       "notPinnableIdentity": "O nome e a variedade pertencem ao registo público e não podem ser fixados localmente.",
       "emptyLocalValue": "A cultura não tem valor neste campo. Os valores vazios não são partilhados nem mantidos localmente. Para remover um valor da biblioteca, edite diretamente o registo.",
       "notPinnableSpeciesInvariant": "Este valor aplica-se a toda a espécie cultivada e apenas pode ser fixado localmente na cultura geral.",

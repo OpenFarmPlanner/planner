@@ -1846,6 +1846,7 @@
       "allShare": "Share all",
       "allLocal": "All local only",
       "previouslyPinned": "pinned locally so far",
+      "inheritedFromCrop": "taken from the crop",
       "notPinnableIdentity": "Name and variety belong to the public entry and cannot be pinned locally.",
       "emptyLocalValue": "Your crop has no value here. Empty values are neither shared nor kept locally. To remove a value from the crop library, edit the entry directly.",
       "notPinnableSpeciesInvariant": "This value applies to the whole crop species and can only be pinned locally on the general crop.",

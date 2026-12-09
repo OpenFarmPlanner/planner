@@ -310,6 +310,16 @@ for a new entry. Both keep the moderation rules above, and only the fields you
 name are sent. `revert/` stays available, but a non-moderator's restore is
 always queued for review.
 
+**Values a variety only inherits are not published.** A species-linked
+variety that takes a value from your general crop (`inherited_fields` on
+`GET /api/crops/{id}/`) does not send it to the library: `publish-public`
+leaves it to the library's general entry, and such fields do not count as a
+difference to contribute. Exception: a required duration, harvest window or
+standing time that an existing general library entry lacks stays on the
+variety. To share an inherited value on purpose, name it in `push_fields`.
+The `public-sync` preview marks a differing inherited value with
+`local_inherited: true`.
+
 Publishing requires accepting the library contribution terms once
 (`accepted_public_library_terms: true`). Published data is licensed
 irrevocably under CC BY-SA 4.0.

@@ -1884,6 +1884,7 @@
       "allShare": "Condividi tutto",
       "allLocal": "Tutto solo locale",
       "previouslyPinned": "finora fissato localmente",
+      "inheritedFromCrop": "acquisito dalla coltura",
       "notPinnableIdentity": "Nome e varietà appartengono alla voce pubblica e non possono essere fissati localmente.",
       "emptyLocalValue": "La tua coltura non ha un valore qui. I valori vuoti non vengono né condivisi né conservati localmente. Per rimuovere un valore dalla biblioteca, modifica direttamente la voce.",
       "notPinnableSpeciesInvariant": "Questo valore si applica all'intera specie coltivata e può essere fissato localmente solo sulla coltura generale.",

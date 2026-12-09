@@ -499,6 +499,17 @@ function SyncFieldRow({ change, choice, disabled, allowLocal, keepMineLocally, l
             {t('library.sync.previouslyPinned')}
           </Typography>
         ) : null}
+        {change.local_inherited ? (
+          <Typography
+            component="span"
+            variant="caption"
+            color="text.secondary"
+            data-testid={`public-crop-sync-inherited-hint-${change.field}`}
+            sx={{ ml: 1, fontWeight: 400 }}
+          >
+            {t('library.sync.inheritedFromCrop')}
+          </Typography>
+        ) : null}
       </Typography>
       <Box
         component="dd"
