@@ -145,11 +145,22 @@ def _forecast_plans(
     project: Project, start: date, end: date, season: Season | None, season_id: int | None,
     *, include_incomplete: bool, whole_season: bool,
 ) -> QuerySet[PlantingPlan]:
-    overlaps = Q(operational_harvest_start_date__lte=end, operational_harvest_end_date__gt=start)
+    # A recorded harvest end is the last harvest day; a planned end is exclusive (#2371).
+    recorded_end = Q(recorded_harvest_end_date=F('operational_harvest_end_date'))
+    estimated_end = (
+        Q(recorded_harvest_end_date__isnull=True)
+        | Q(recorded_harvest_end_date__lt=F('operational_harvest_end_date'))
+        | Q(recorded_harvest_end_date__gt=F('operational_harvest_end_date'))
+    )
+    overlaps = Q(operational_harvest_start_date__lte=end) & (
+        Q(operational_harvest_end_date__gt=start)
+        | (recorded_end & Q(operational_harvest_end_date=start))
+    )
     invalid_period = (
         Q(operational_harvest_start_date__isnull=True)
         | Q(operational_harvest_end_date__isnull=True)
-        | Q(operational_harvest_end_date__lte=F('operational_harvest_start_date'))
+        | Q(operational_harvest_end_date__lt=F('operational_harvest_start_date'))
+        | (Q(operational_harvest_end_date=F('operational_harvest_start_date')) & estimated_end)
     )
     plans = (
         PlantingPlan.objects.filter(project=project)
@@ -314,6 +325,8 @@ def legacy_harvest_projection(
 ) -> list[HarvestProjection]:
     """Project the stored, half-open interval used by one-off forecasts."""
     first, limit = plan.operational_harvest_start_date, plan.operational_harvest_end_date
+    if limit is not None and limit == getattr(plan, 'recorded_harvest_end_date', None):
+        limit += timedelta(days=1)  # A recorded end is the last harvest day (#2371).
     if first is None or limit is None or first >= limit:
         return []
     last = limit - timedelta(days=1)

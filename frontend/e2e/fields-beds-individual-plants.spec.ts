@@ -939,7 +939,10 @@ test('distinguishes actual apple spacing, overlap and a genuine shortfall in the
     const response = await route.fetch();
     const payload = await response.json() as PaginatedResponse<Plan>;
     const results = payload.results.map(plan => plan.id === earlyPlan.id
-      ? { ...plan, planting_date: null, seasonal_harvest: null, actual_sowing_date: null, actual_transplanting_date: null } : plan);
+      ? {
+        ...plan, planting_date: null, seasonal_harvest: null, actual_sowing_date: null, actual_transplanting_date: null,
+        operational_start_date: null, operational_harvest_start_date: null, operational_harvest_end_date: null,
+      } : plan);
     await route.fulfill({ response, json: { ...payload, results } });
   });
   await page.goto(`/app/fields-beds?individualPlan=${saved.id}&locationId=${site.id}`);
