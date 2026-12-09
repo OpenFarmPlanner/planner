@@ -12,3 +12,10 @@ export const API_DOCS_URL = `${computeBaseURL(import.meta.env.PROD, import.meta.
  */
 export const CROP_LIBRARY_TOKEN_DOCS_URL =
   'https://github.com/OpenFarmPlanner/planner/blob/main/docs/crop-library-api-tokens.md';
+
+/**
+ * The two-step crop and variety import for scripts and agents. It is part of
+ * the token documentation, which the generated reference does not contain.
+ */
+export const API_IMPORT_GUIDE_URL =
+  'https://github.com/OpenFarmPlanner/planner/blob/main/docs/agent-api.md#the-two-step-import-flow';

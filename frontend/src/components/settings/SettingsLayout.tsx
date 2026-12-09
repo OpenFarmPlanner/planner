@@ -9,9 +9,16 @@ import {
   settingsNavLinkBaseSx,
 } from './settingsStyles';
 import { useActiveSettingsSection } from './useActiveSettingsSection';
+import { settingsSectionHeadingId } from './settingsSectionHeading';
+import { FOCUS_SETTINGS_SECTION_STATE } from './settingsSearchEntries';
 
-export interface SettingsLayoutSection {
-  id: string;
+function isFocusRequest(state: unknown): boolean {
+  return typeof state === 'object' && state !== null
+    && (state as Record<string, unknown>)[FOCUS_SETTINGS_SECTION_STATE] === true;
+}
+
+export interface SettingsLayoutSection<Id extends string = string> {
+  id: Id;
   label: string;
   tone?: 'danger';
 }
@@ -66,8 +73,11 @@ export function SettingsLayout({ sections, navPlacement, children }: SettingsLay
   const theme = useTheme();
   const isMdUp = useMediaQuery(theme.breakpoints.up('md'));
   const placement: SettingsNavPlacement = isMdUp ? navPlacement : 'top';
-  const { hash } = useLocation();
+  const { hash, key, state } = useLocation();
   const [activeId, setActiveId] = useActiveSettingsSection(sections.map((section) => section.id));
+  // A global search result asks for focus as well; repeating the same result
+  // keeps the hash, so its navigation key re-runs the effect.
+  const focusRequest = isFocusRequest(state) ? key : null;
 
   useEffect(() => {
     const targetId = decodeURIComponent(hash.replace(/^#/, ''));
@@ -77,12 +87,16 @@ export function SettingsLayout({ sections, navPlacement, children }: SettingsLay
     setActiveId(targetId);
     const frame = window.requestAnimationFrame(() => {
       document.getElementById(targetId)?.scrollIntoView?.({ block: 'start' });
+      if (focusRequest) {
+        document.getElementById(settingsSectionHeadingId(targetId))?.focus({ preventScroll: true });
+      }
     });
     return () => window.cancelAnimationFrame(frame);
-    // Only a hash change (deep link or anchor click) should scroll; a new
-    // `sections` array identity on re-render must not yank the page back.
+    // Only a hash change (deep link or anchor click) or a focus request should
+    // scroll; a new `sections` array identity on re-render must not yank the
+    // page back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hash]);
+  }, [hash, focusRequest]);
 
   const isSide = placement === 'side';
 

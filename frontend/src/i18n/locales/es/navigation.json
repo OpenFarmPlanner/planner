@@ -380,20 +380,22 @@
     "project": "Proyecto",
     "account": "Cuenta",
     "navigation": "Navegación",
-    "help": "Ayuda"
+    "help": "Ayuda",
+    "settings": "Ajustes",
+    "documentation": "Documentación"
   },
   "commandPalette": {
-    "label": "Búsqueda de acciones (Alt+K)",
-    "placeholder": "Buscar una acción o ejecutarla directamente",
-    "emptyTitle": "No se han encontrado acciones coincidentes.",
+    "label": "Búsqueda global",
+    "placeholder": "Buscar acciones, páginas, ajustes y el manual",
+    "emptyTitle": "No se han encontrado resultados coincidentes.",
     "emptyDescription": "Prueba con otro término de búsqueda o comprueba si hay más acciones disponibles en el contexto actual.",
     "shortcutsTitle": "Atajos de teclado",
     "createNew": "Crear nuevo…",
     "createNewShortcut": "Crear nuevo",
     "contextualShortcutsTitle": "Atajos de teclado contextuales (Alt+K)",
     "contextualShortcutsDescription": "Los atajos son compatibles con el navegador y no sustituyen sus atajos habituales.",
-    "primaryShortcutTitle": "Búsqueda de acciones",
-    "primaryShortcutDescription": "Mostrar comandos y atajos de teclado específicos de la página",
+    "primaryShortcutTitle": "Búsqueda global",
+    "primaryShortcutDescription": "Buscar acciones, páginas, ajustes y el manual",
     "universalShortcutsTitle": "Navegación básica",
     "universalShortcuts": {
       "nextRegion": "Siguiente zona de foco",
@@ -532,9 +534,45 @@
       "logoutError": "No se ha podido cerrar la sesión. Inténtalo de nuevo.",
       "versionRestoreConflict": "Esta versión está incompleta o entra en conflicto con datos relacionados. No se ha cambiado nada. Elige otra versión del historial."
     },
-    "shortcutHint": "Consejo: pulsa Alt+K para abrir la paleta de comandos.",
+    "shortcutHint": "Consejo: pulsa Alt+K para abrir la búsqueda global.",
     "historyBy": "Por {{actor}}",
-    "unknownUser": "Usuario desconocido"
+    "unknownUser": "Usuario desconocido",
+    "opensInNewTab": "se abre en una pestaña nueva"
+  },
+  "globalSearch": {
+    "docs": {
+      "subtitle": "Documentación para desarrolladores (en inglés)",
+      "apiImport": "Importar cultivos y variedades mediante la API"
+    },
+    "keywords": {
+      "displayName": "nombre,perfil,nombre visible",
+      "publicProfile": "público,perfil,nombre,biblioteca de cultivos",
+      "moderatorRequest": "moderación,moderador,colaborar",
+      "language": "idioma,traducción",
+      "email": "correo electrónico,correo,dirección,iniciar sesión",
+      "password": "contraseña,iniciar sesión,seguridad",
+      "loginMethods": "iniciar sesión,google,inicio de sesión social,vincular cuenta",
+      "apiTokens": "api,token,clave,clave de acceso,agente,ia,automatización,script",
+      "cropLibraryToken": "api,token,biblioteca de cultivos,admin",
+      "dataExport": "datos,exportar,descargar,rgpd,json,privacidad",
+      "hints": "sugerencias,consejos,restablecer,introducción",
+      "whatsNew": "novedades,actualizaciones,cambios,notas de la versión",
+      "developer": "desarrollador,introducción,vista previa",
+      "deleteAccount": "eliminar cuenta,eliminar,cuenta",
+      "projectName": "proyecto,nombre,renombrar",
+      "region": "región,país,alemania,austria,suiza,términos",
+      "currency": "moneda,divisa,euro,franco,precio,presupuesto",
+      "bedDefaults": "bancal,ancho del bancal,largo del bancal,medidas,predeterminado",
+      "seasonPattern": "temporada,temporadas,año de cultivo,año,periodo",
+      "scheduling": "planificación,fechas,intervalo,días,planificación de cultivos",
+      "succession": "cultivo siguiente,sucesión,solapamiento,cosecha",
+      "members": "miembros,invitar,equipo,roles,compartir,usuarios",
+      "projectExport": "exportar,proyecto,copia de seguridad,json",
+      "deleteProject": "eliminar proyecto,eliminar,papelera",
+      "apiReference": "api,interfaz,interfaz de programación,rest,openapi,documentación,desarrollador",
+      "apiImport": "api,importar,importación masiva,cultivos,variedades,agente,automatización",
+      "cropLibraryTokenDocs": "api,token,biblioteca de cultivos,documentación"
+    }
   },
   "language": {
     "label": "Idioma"

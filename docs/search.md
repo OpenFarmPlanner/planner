@@ -11,6 +11,12 @@ The [user manual](user-manual.md) search follows the normalization and AND
 rules below; its searched fields are the chapter title, section heading and
 section text, and it has no filters or synonyms.
 
+The **global search** (`Ctrl`/`Alt` + `K`, the topbar magnifier) follows the
+same normalization and AND rules on actions, pages, settings and manual
+sections; its searched fields are a result's label, subtitle and aliases.
+It finds no farm records. See
+[keyboard-architecture.md](keyboard-architecture.md#global-search-2369).
+
 ## Where the code lives
 
 | Piece | File |

@@ -490,6 +490,10 @@
     "e2e/planting-plans-bed-metres.spec.ts": {
       "tests": 1,
       "duration_ms": 30000
+    },
+    "e2e/global-search.spec.ts": {
+      "tests": 2,
+      "duration_ms": 40000
     }
   }
 }

@@ -359,20 +359,22 @@
     "project": "Projekt",
     "account": "Konto",
     "navigation": "Navigation",
-    "help": "Hilfe"
+    "help": "Hilfe",
+    "settings": "Einstellungen",
+    "documentation": "Dokumentation"
   },
   "commandPalette": {
-    "label": "Aktionssuche",
-    "placeholder": "Aktion suchen oder direkt ausführen",
-    "emptyTitle": "Keine passenden Aktionen gefunden.",
+    "label": "Globale Suche",
+    "placeholder": "Aktionen, Seiten, Einstellungen und Handbuch durchsuchen",
+    "emptyTitle": "Keine passenden Ergebnisse gefunden.",
     "emptyDescription": "Versuche einen anderen Suchbegriff oder prüfe, ob im aktuellen Kontext weitere Aktionen verfügbar sind.",
     "shortcutsTitle": "Tastenkürzel",
     "createNew": "Neu erstellen...",
     "createNewShortcut": "Neu erstellen",
     "contextualShortcutsTitle": "Tastenkürzel (?)",
     "contextualShortcutsDescription": "Shortcuts sind browser-sicher und überschreiben keine üblichen Browser-Shortcuts.",
-    "primaryShortcutTitle": "Aktionssuche",
-    "primaryShortcutDescription": "Seitenspezifische Befehle und Tastenkürzel anzeigen",
+    "primaryShortcutTitle": "Globale Suche",
+    "primaryShortcutDescription": "Aktionen, Seiten, Einstellungen und Handbuch durchsuchen",
     "universalShortcutsTitle": "Grundlegende Navigation",
     "universalShortcuts": {
       "nextRegion": "Nächster Fokusbereich",
@@ -511,9 +513,45 @@
       "logoutError": "Abmeldung fehlgeschlagen. Bitte versuche es erneut.",
       "versionRestoreConflict": "Diese Version ist unvollständig oder steht im Konflikt mit abhängigen Daten. Es wurde nichts geändert. Wähle im Versionsverlauf eine andere Version."
     },
-    "shortcutHint": "Tipp: Drücke Alt+K für die Command Palette.",
+    "shortcutHint": "Tipp: Drücke Alt+K für die globale Suche.",
     "historyBy": "Von {{actor}}",
-    "unknownUser": "Unbekannter Benutzer"
+    "unknownUser": "Unbekannter Benutzer",
+    "opensInNewTab": "öffnet in einem neuen Tab"
+  },
+  "globalSearch": {
+    "docs": {
+      "subtitle": "Entwicklerdokumentation (Englisch)",
+      "apiImport": "Kulturen und Sorten per API importieren"
+    },
+    "keywords": {
+      "displayName": "name,profil,anzeigename",
+      "publicProfile": "öffentlich,profil,name,kulturbibliothek",
+      "moderatorRequest": "moderation,moderator,mithelfen",
+      "language": "sprache,übersetzung",
+      "email": "e-mail,mail,adresse,anmeldung",
+      "password": "passwort,kennwort,anmeldung,sicherheit",
+      "loginMethods": "anmeldung,google,social login,konto verknüpfen",
+      "apiTokens": "api,token,schlüssel,zugriffsschlüssel,agent,ki,automatisierung,skript",
+      "cropLibraryToken": "api,token,kulturbibliothek,admin",
+      "dataExport": "daten,export,download,dsgvo,json,datenschutz",
+      "hints": "hinweise,tipps,zurücksetzen,einführung",
+      "whatsNew": "neuigkeiten,updates,änderungen,versionshinweise",
+      "developer": "entwickler,onboarding,vorschau",
+      "deleteAccount": "konto löschen,löschen,account",
+      "projectName": "projekt,name,umbenennen",
+      "region": "region,land,deutschland,österreich,schweiz,begriffe",
+      "currency": "währung,euro,franken,preis,angebot",
+      "bedDefaults": "beet,beetbreite,beetlänge,maße,standard",
+      "seasonPattern": "saison,saisonen,anbaujahr,jahr,zeitraum",
+      "scheduling": "planung,termine,abstand,tage,anbauplanung",
+      "succession": "folgekultur,nachkultur,überlappung,ernte",
+      "members": "mitglieder,einladen,team,rollen,teilen,benutzer",
+      "projectExport": "export,projekt,sicherung,backup,json",
+      "deleteProject": "projekt löschen,löschen",
+      "apiReference": "api,schnittstelle,programmierschnittstelle,rest,openapi,dokumentation,entwickler",
+      "apiImport": "api,import,massenimport,kulturen,sorten,agent,automatisierung",
+      "cropLibraryTokenDocs": "api,token,kulturbibliothek,dokumentation"
+    }
   },
   "language": {
     "label": "Sprache"

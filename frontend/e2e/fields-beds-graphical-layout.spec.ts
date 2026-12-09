@@ -549,7 +549,7 @@ test('uses the Graphic camera commands only with the appropriate workspace focus
   const initial = await activeCamera(page);
   await card.press('1');
   expect(await activeCamera(page)).toEqual(initial);
-  const search = page.getByRole('textbox', { name: 'Aktionssuche' });
+  const search = page.getByRole('textbox', { name: 'Globale Suche' });
   await card.press('Alt+k');
   await search.fill('Auf Auswahl zoomen');
   await expect(page.getByText('Auf Auswahl zoomen', { exact: true })).toHaveCount(0);
@@ -971,7 +971,7 @@ test.describe('location spacing in a touch-capable browser', () => {
         await expect(locationTarget).toBeFocused();
         const locationKey = await locationTarget.getAttribute('data-graphical-object-target');
         await page.keyboard.press('Alt+k');
-        await expect(page.getByRole('textbox', { name: 'Aktionssuche' })).toBeFocused();
+        await expect(page.getByRole('textbox', { name: 'Globale Suche' })).toBeFocused();
         const focusReturn = await page.evaluateHandle(objectKey => {
           let returned = false;
           let recaptured = false;

@@ -164,7 +164,7 @@ export function createRootCommands(options: RootCommandFactoryOptions): CommandS
     {
       id: 'help.openPalette',
       label: options.labels.openPalette,
-      keywords: ['aktionssuche', 'palette', 'befehl', 'hilfe', 'suche'],
+      keywords: ['globale suche', 'global search', 'aktionssuche', 'palette', 'befehl', 'hilfe', 'suche', 'search'],
       group: 'help',
       // Ctrl+K is the convention most professional apps (VS Code, Slack,
       // Linear, GitHub) use for "search/command everywhere" — kept as the

@@ -4,6 +4,7 @@ import {
   settingsReadableDisabledButtonsSx,
   settingsSectionScrollMarginSx,
 } from './settingsStyles';
+import { settingsSectionHeadingId } from './settingsSectionHeading';
 
 interface SettingsSectionProps {
   id: string;
@@ -20,7 +21,7 @@ interface SettingsSectionProps {
  * `id` that the `SettingsLayout` navigation links to.
  */
 export function SettingsSection({ id, title, description, actions, tone, children }: SettingsSectionProps) {
-  const headingId = `${id}-title`;
+  const headingId = settingsSectionHeadingId(id);
   const isDanger = tone === 'danger';
 
   return (
@@ -40,6 +41,8 @@ export function SettingsSection({ id, title, description, actions, tone, childre
           id={headingId}
           component="h2"
           variant="h6"
+          // Focus target of a global search result; never in the tab order.
+          tabIndex={-1}
           sx={{ mb: description ? 0.5 : 2, color: isDanger ? 'error.main' : undefined }}
         >
           {title}

@@ -380,20 +380,22 @@
     "project": "Projeto",
     "account": "Conta",
     "navigation": "Navegação",
-    "help": "Ajuda"
+    "help": "Ajuda",
+    "settings": "Definições",
+    "documentation": "Documentação"
   },
   "commandPalette": {
-    "label": "Pesquisa de ações (Alt+K)",
-    "placeholder": "Pesquisar ação ou executar diretamente",
-    "emptyTitle": "Não foram encontradas ações correspondentes.",
+    "label": "Pesquisa global",
+    "placeholder": "Pesquisar ações, páginas, definições e o manual",
+    "emptyTitle": "Não foram encontrados resultados correspondentes.",
     "emptyDescription": "Tente outro termo de pesquisa ou verifique se existem mais ações disponíveis no contexto atual.",
     "shortcutsTitle": "Atalhos de teclado",
     "createNew": "Criar novo...",
     "createNewShortcut": "Criar novo",
     "contextualShortcutsTitle": "Atalhos de teclado contextuais (Alt+K)",
     "contextualShortcutsDescription": "Os atalhos são seguros para o navegador e não substituem os atalhos habituais.",
-    "primaryShortcutTitle": "Pesquisa de ações",
-    "primaryShortcutDescription": "Mostrar comandos e atalhos de teclado específicos da página",
+    "primaryShortcutTitle": "Pesquisa global",
+    "primaryShortcutDescription": "Pesquisar ações, páginas, definições e o manual",
     "universalShortcutsTitle": "Navegação básica",
     "universalShortcuts": {
       "nextRegion": "Região de foco seguinte",
@@ -532,9 +534,45 @@
       "logoutError": "Não foi possível terminar sessão. Tente novamente.",
       "versionRestoreConflict": "Esta versão está incompleta ou em conflito com dados relacionados. Nada foi alterado. Escolha outra versão no histórico."
     },
-    "shortcutHint": "Sugestão: premir Alt+K para abrir a paleta de comandos.",
+    "shortcutHint": "Sugestão: premir Alt+K para abrir a pesquisa global.",
     "historyBy": "Por {{actor}}",
-    "unknownUser": "Utilizador desconhecido"
+    "unknownUser": "Utilizador desconhecido",
+    "opensInNewTab": "abre num novo separador"
+  },
+  "globalSearch": {
+    "docs": {
+      "subtitle": "Documentação para programadores (em inglês)",
+      "apiImport": "Importar culturas e variedades através da API"
+    },
+    "keywords": {
+      "displayName": "nome,perfil,nome apresentado",
+      "publicProfile": "público,perfil,nome,biblioteca de culturas",
+      "moderatorRequest": "moderação,moderador,colaborar",
+      "language": "idioma,tradução",
+      "email": "e-mail,correio eletrónico,endereço,iniciar sessão",
+      "password": "palavra-passe,iniciar sessão,segurança",
+      "loginMethods": "iniciar sessão,google,início de sessão social,associar conta",
+      "apiTokens": "api,token,chave,chave de acesso,agente,ia,automatização,script",
+      "cropLibraryToken": "api,token,biblioteca de culturas,admin",
+      "dataExport": "dados,exportação,transferir,rgpd,json,privacidade",
+      "hints": "sugestões,dicas,repor,introdução",
+      "whatsNew": "novidades,atualizações,alterações,notas de versão",
+      "developer": "programador,introdução,pré-visualização",
+      "deleteAccount": "eliminar conta,eliminar,conta",
+      "projectName": "projeto,nome,mudar o nome",
+      "region": "região,país,alemanha,áustria,suíça,termos",
+      "currency": "moeda,euro,franco,preço,orçamento",
+      "bedDefaults": "canteiro,largura do canteiro,comprimento do canteiro,medidas,predefinição",
+      "seasonPattern": "época,épocas,ano agrícola,ano,período",
+      "scheduling": "planeamento,datas,intervalo,dias,planeamento de culturas",
+      "succession": "cultura seguinte,sucessão,sobreposição,colheita",
+      "members": "membros,convidar,equipa,funções,partilhar,utilizadores",
+      "projectExport": "exportação,projeto,cópia de segurança,json",
+      "deleteProject": "eliminar projeto,eliminar,reciclagem",
+      "apiReference": "api,interface,interface de programação,rest,openapi,documentação,programador",
+      "apiImport": "api,importação,importação em massa,culturas,variedades,agente,automatização",
+      "cropLibraryTokenDocs": "api,token,biblioteca de culturas,documentação"
+    }
   },
   "language": {
     "label": "Idioma"

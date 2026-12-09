@@ -380,20 +380,22 @@
     "project": "Projet",
     "account": "Compte",
     "navigation": "Navigation",
-    "help": "Aide"
+    "help": "Aide",
+    "settings": "Paramètres",
+    "documentation": "Documentation"
   },
   "commandPalette": {
-    "label": "Recherche d'actions (Alt+K)",
-    "placeholder": "Rechercher une action ou l'exécuter directement",
-    "emptyTitle": "Aucune action correspondante trouvée.",
+    "label": "Recherche globale",
+    "placeholder": "Rechercher des actions, des pages, des paramètres et le manuel",
+    "emptyTitle": "Aucun résultat correspondant trouvé.",
     "emptyDescription": "Essayez un autre terme de recherche ou vérifiez si d'autres actions sont disponibles dans le contexte actuel.",
     "shortcutsTitle": "Raccourcis clavier",
     "createNew": "Créer…",
     "createNewShortcut": "Créer",
     "contextualShortcutsTitle": "Raccourcis clavier contextuels (Alt+K)",
     "contextualShortcutsDescription": "Les raccourcis sont compatibles avec le navigateur et ne remplacent pas ses raccourcis courants.",
-    "primaryShortcutTitle": "Recherche d'actions",
-    "primaryShortcutDescription": "Afficher les commandes et raccourcis clavier propres à la page",
+    "primaryShortcutTitle": "Recherche globale",
+    "primaryShortcutDescription": "Rechercher des actions, des pages, des paramètres et le manuel",
     "universalShortcutsTitle": "Navigation de base",
     "universalShortcuts": {
       "nextRegion": "Zone de focus suivante",
@@ -532,9 +534,45 @@
       "logoutError": "La déconnexion a échoué. Veuillez réessayer.",
       "versionRestoreConflict": "Cette version est incomplète ou incompatible avec des données liées. Aucune modification n’a été effectuée. Choisissez une autre version dans l’historique."
     },
-    "shortcutHint": "Astuce : appuyez sur Alt+K pour ouvrir la palette de commandes.",
+    "shortcutHint": "Astuce : appuyez sur Alt+K pour ouvrir la recherche globale.",
     "historyBy": "Par {{actor}}",
-    "unknownUser": "Utilisateur inconnu"
+    "unknownUser": "Utilisateur inconnu",
+    "opensInNewTab": "s’ouvre dans un nouvel onglet"
+  },
+  "globalSearch": {
+    "docs": {
+      "subtitle": "Documentation pour les développeurs (en anglais)",
+      "apiImport": "Importer des cultures et des variétés via l’API"
+    },
+    "keywords": {
+      "displayName": "nom,profil,nom affiché",
+      "publicProfile": "public,profil,nom,bibliothèque de cultures",
+      "moderatorRequest": "modération,modérateur,contribuer",
+      "language": "langue,traduction",
+      "email": "e-mail,courriel,adresse,connexion",
+      "password": "mot de passe,connexion,sécurité",
+      "loginMethods": "connexion,google,connexion sociale,associer un compte",
+      "apiTokens": "api,jeton,clé,clé d'accès,agent,ia,automatisation,script",
+      "cropLibraryToken": "api,jeton,bibliothèque de cultures,admin",
+      "dataExport": "données,export,téléchargement,rgpd,json,confidentialité",
+      "hints": "conseils,astuces,réinitialiser,prise en main",
+      "whatsNew": "nouveautés,mises à jour,modifications,notes de version",
+      "developer": "développeur,prise en main,aperçu",
+      "deleteAccount": "supprimer le compte,supprimer,compte",
+      "projectName": "projet,nom,renommer",
+      "region": "région,pays,allemagne,autriche,suisse,termes",
+      "currency": "devise,monnaie,euro,franc,prix,devis",
+      "bedDefaults": "planche,largeur de planche,longueur de planche,dimensions,par défaut",
+      "seasonPattern": "saison,saisons,année de culture,année,période",
+      "scheduling": "planification,dates,intervalle,jours,planification des cultures",
+      "succession": "culture suivante,succession,chevauchement,récolte",
+      "members": "membres,inviter,équipe,rôles,partager,utilisateurs",
+      "projectExport": "export,projet,sauvegarde,json",
+      "deleteProject": "supprimer le projet,supprimer,corbeille",
+      "apiReference": "api,interface,interface de programmation,rest,openapi,documentation,développeur",
+      "apiImport": "api,import,import en masse,cultures,variétés,agent,automatisation",
+      "cropLibraryTokenDocs": "api,jeton,bibliothèque de cultures,documentation"
+    }
   },
   "language": {
     "label": "Langue"

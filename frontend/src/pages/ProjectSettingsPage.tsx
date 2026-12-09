@@ -8,6 +8,7 @@ import { useGuestDemoGuard } from '../auth/useGuestDemoGuard';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { SettingsLayout, type SettingsLayoutSection } from '../components/settings/SettingsLayout';
+import type { ProjectSettingsSectionId } from '../components/settings/settingsSearchEntries';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { settingsActionButtonSx, settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
@@ -297,13 +298,13 @@ export default function ProjectSettingsPage() {
     }
   };
 
-  const sections: SettingsLayoutSection[] = [
+  const sections: SettingsLayoutSection<ProjectSettingsSectionId>[] = [
     { id: 'general', label: t('general.title') },
     { id: 'season-pattern', label: t('navigation:seasonPattern.title') },
     { id: 'scheduling', label: t('scheduling.title') },
     { id: 'members', label: t('membersSectionTitle') },
     { id: 'project-export', label: t('crops:export.submit') },
-    ...(isProjectAdmin ? [{ id: 'delete-project', label: t('projectDelete.title'), tone: 'danger' as const }] : []),
+    ...(isProjectAdmin ? [{ id: 'delete-project' as const, label: t('projectDelete.title'), tone: 'danger' as const }] : []),
   ];
 
   const generalDisabledReason = isSavingGeneral

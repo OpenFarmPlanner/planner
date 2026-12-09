@@ -11,9 +11,14 @@ import {
   Box,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
+import { visuallyHidden } from '@mui/utils';
 import { useTranslation } from '../i18n';
-import type { CommandSpec } from './types';
+import { FALLBACK_LANGUAGE, normalizeLanguageTag } from '../i18n/languages';
+import { useManualSearch } from '../manual/useManualContent';
+import type { CommandGroup, CommandSpec } from './types';
 import { addGroupOffsets, filterCommands } from './commandPaletteUtils';
+import { createManualSearchCommands } from './globalSearchCommands';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -27,6 +32,9 @@ interface GroupedCommands {
   commands: CommandSpec[];
 }
 
+/** Search-only groups follow the actions, in this order. */
+const TRAILING_GROUPS: readonly CommandGroup[] = ['settings', 'documentation'];
+
 function groupCommands(commands: CommandSpec[]): GroupedCommands[] {
   const grouped = new Map<string, CommandSpec[]>();
   commands.forEach((command) => {
@@ -34,16 +42,31 @@ function groupCommands(commands: CommandSpec[]): GroupedCommands[] {
     grouped.set(command.group, [...existing, command]);
   });
 
-  return Array.from(grouped.entries()).map(([group, groupCommands]) => ({ group, commands: groupCommands }));
+  const rank = (group: string) => TRAILING_GROUPS.indexOf(group as CommandGroup);
+  return Array.from(grouped.entries())
+    .map(([group, groupCommands]) => ({ group, commands: groupCommands }))
+    .sort((first, second) => rank(first.group) - rank(second.group));
 }
 
 export function CommandPalette({ open, commands, onClose, onDismissShortcutHint }: CommandPaletteProps) {
-  const { t } = useTranslation(['navigation', 'common']);
+  const { t, i18n } = useTranslation(['navigation', 'common']);
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const manualLanguage = normalizeLanguageTag(i18n.resolvedLanguage ?? i18n.language) ?? FALLBACK_LANGUAGE;
+  const manualSearch = useManualSearch(manualLanguage, open ? query : '');
+  const manualLabel = t('globalMenu.manual');
+  const manualCommands = useMemo(
+    () => (manualSearch.status === 'ready'
+      ? createManualSearchCommands({ hits: manualSearch.value, language: manualLanguage, manualLabel })
+      : []),
+    [manualLabel, manualLanguage, manualSearch],
+  );
 
-  const filteredCommands = useMemo(() => filterCommands(commands, query), [commands, query]);
+  const filteredCommands = useMemo(
+    () => [...filterCommands(commands, query), ...manualCommands],
+    [commands, manualCommands, query],
+  );
   const groupedCommands = useMemo(() => groupCommands(filteredCommands), [filteredCommands]);
   const groupedWithOffsets = useMemo(() => addGroupOffsets(groupedCommands), [groupedCommands]);
   // Grouping reorders commands (all "navigation"-group items together, etc.),
@@ -173,11 +196,19 @@ export function CommandPalette({ open, commands, onClose, onDismissShortcutHint 
                       >
                         <Box sx={{ minWidth: 0 }}>
                           <Typography noWrap>{command.label}</Typography>
+                          {command.subtitle ? (
+                            <Typography variant="body2" color="text.secondary" noWrap>{command.subtitle}</Typography>
+                          ) : null}
                         </Box>
                         {command.shortcutHint ? (
                           <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
                             {command.shortcutHint}
                           </Typography>
+                        ) : command.opensInNewTab ? (
+                          <>
+                            <OpenInNewIcon fontSize="small" color="action" />
+                            <Box component="span" sx={visuallyHidden}>{t('commandPalette.opensInNewTab')}</Box>
+                          </>
                         ) : null}
                       </ListItemButton>
                     );
