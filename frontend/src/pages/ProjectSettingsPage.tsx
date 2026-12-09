@@ -15,6 +15,7 @@ import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect'
 import { CurrencyField } from '../components/inputs/CurrencyField';
 import { extractApiErrorMessage } from '../api/errors';
 import { useTranslation } from '../i18n';
+import { supportsRegionalCropNames } from '../i18n/languages';
 import { showProjectDeleteUndoSnackbar } from '../projects/projectDeletionFeedback';
 import { compactFieldSx, formRowSx, wideFieldSx, wideSingleColumnFieldSx } from '../components/forms/formLayout';
 import { SeasonPatternCard } from '../seasons/SeasonPatternCard';
@@ -39,7 +40,8 @@ const isInvalidDimension = (draft: string, value: number | null): boolean =>
   draft.trim() !== '' && (value === null || !Number.isFinite(value) || value <= 0);
 
 export default function ProjectSettingsPage() {
-  const { t } = useTranslation('projectInvitations');
+  const { t, i18n } = useTranslation('projectInvitations');
+  const showRegionalCropNames = supportsRegionalCropNames(i18n.resolvedLanguage ?? i18n.language);
   const numberLocale = getActiveFormattingLocale();
   const navigate = useNavigate();
   const outletContext = useOutletContext<RootLayoutOutletContext | null>();
@@ -81,7 +83,7 @@ export default function ProjectSettingsPage() {
   const lengthInvalid = isInvalidDimension(defaultBedDraft.length, defaultBedLength);
   const widthInvalid = isInvalidDimension(defaultBedDraft.width, defaultBedWidth);
   const hasProjectNameChanges = normalizedProjectName !== (activeMembership?.project_name ?? '');
-  const hasRegionChanges = projectRegionDraft !== activeProjectRegion;
+  const hasRegionChanges = showRegionalCropNames && projectRegionDraft !== activeProjectRegion;
   const hasCurrencyChanges = defaultCurrencyDraft !== activeDefaultCurrency;
   const hasBedLengthChanges = lengthInvalid || defaultBedLength !== activeDefaultBedLength;
   const hasBedWidthChanges = widthInvalid || defaultBedWidth !== activeDefaultBedWidth;
@@ -371,28 +373,32 @@ export default function ProjectSettingsPage() {
               sx={wideSingleColumnFieldSx}
               slotProps={{ htmlInput: { maxLength: 255 } }}
             />
-            <Box>
-              <FormControl disabled={!isProjectAdmin || isSavingGeneral} sx={wideSingleColumnFieldSx}>
-                <InputLabel id="project-region-label">{t('projectRegion.label')}</InputLabel>
-                <Select
-                  fullWidth
-                  labelId="project-region-label"
-                  label={t('projectRegion.label')}
-                  value={projectRegionDraft}
-                  onChange={(event) => setProjectRegionDraft(event.target.value as ProjectRegion)}
-                >
-                  <MenuItem value="germany">{t('projectRegion.options.germany')}</MenuItem>
-                  <MenuItem value="austria">{t('projectRegion.options.austria')}</MenuItem>
-                  <MenuItem value="switzerland">{t('projectRegion.options.switzerland')}</MenuItem>
-                </Select>
-              </FormControl>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                {t('projectRegion.help')}
-              </Typography>
-            </Box>
+            {showRegionalCropNames ? (
+              <Box>
+                <FormControl disabled={!isProjectAdmin || isSavingGeneral} sx={wideSingleColumnFieldSx}>
+                  <InputLabel id="project-region-label">{t('projectRegion.label')}</InputLabel>
+                  <Select
+                    fullWidth
+                    labelId="project-region-label"
+                    label={t('projectRegion.label')}
+                    value={projectRegionDraft}
+                    onChange={(event) => setProjectRegionDraft(event.target.value as ProjectRegion)}
+                  >
+                    <MenuItem value="germany">{t('projectRegion.options.germany')}</MenuItem>
+                    <MenuItem value="austria">{t('projectRegion.options.austria')}</MenuItem>
+                    <MenuItem value="switzerland">{t('projectRegion.options.switzerland')}</MenuItem>
+                  </Select>
+                </FormControl>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  {t('projectRegion.help')}
+                </Typography>
+              </Box>
+            ) : null}
             <CurrencyField
               label={t('projectCurrency.label')}
-              automaticLabel={t('projectCurrency.automatic', { currency: currencyForRegion(projectRegionDraft) })}
+              automaticLabel={t('projectCurrency.automatic', {
+                currency: currencyForRegion(showRegionalCropNames ? projectRegionDraft : activeProjectRegion),
+              })}
               value={defaultCurrencyDraft}
               onChange={setDefaultCurrencyDraft}
               disabled={!isProjectAdmin || isSavingGeneral}

@@ -1,0 +1,39 @@
+id = "2461-hide-regional-crop-names-setting"
+category = "fixed"
+highlight = false
+link = "/app/project-settings#general"
+
+[text.de]
+summary = "Die Auswahl regionaler Begriffe erscheint in den Projekteinstellungen nur noch in Sprachen mit regionalen Varianten."
+details = """
+Ein bereits gespeicherter Wert für dein Projekt bleibt beim Sprachwechsel und beim Speichern anderer Einstellungen unverändert erhalten."""
+
+[text.en]
+summary = "The regional crop-name setting in Project settings now appears only in languages that support regional variants."
+details = """
+Any choice already saved for your project stays unchanged when you switch languages or save other settings."""
+
+[text.fr]
+summary = "Le réglage des termes régionaux dans les paramètres du projet n'apparaît désormais que dans les langues proposant des variantes régionales."
+details = """
+Un choix déjà enregistré pour votre projet reste inchangé lorsque vous changez de langue ou enregistrez d'autres paramètres."""
+
+[text.es]
+summary = "El ajuste de términos regionales en los ajustes del proyecto solo aparece ahora en idiomas con variantes regionales."
+details = """
+Cualquier elección ya guardada para tu proyecto se mantiene intacta al cambiar de idioma o guardar otros ajustes."""
+
+[text.it]
+summary = "L'impostazione dei termini regionali nelle impostazioni del progetto compare ora solo nelle lingue con varianti regionali."
+details = """
+Qualsiasi scelta già salvata per il tuo progetto rimane invariata quando cambi lingua o salvi altre impostazioni."""
+
+[text.pt]
+summary = "A definição de termos regionais nas definições do projeto só aparece agora em idiomas com variantes regionais."
+details = """
+Qualquer escolha já guardada para o projeto mantém-se inalterada ao mudar de idioma ou guardar outras definições."""
+
+[text.nl]
+summary = "De instelling voor regionale benamingen in de projectinstellingen verschijnt nu alleen nog in talen met regionale varianten."
+details = """
+Een eerder opgeslagen keuze voor je project blijft ongewijzigd bewaard wanneer je van taal wisselt of andere instellingen opslaat."""

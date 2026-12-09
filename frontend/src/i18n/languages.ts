@@ -60,6 +60,19 @@ export function isSupportedLanguage(value: string | null | undefined): value is 
   return normalizeLanguageTag(value) === value;
 }
 
+/**
+ * UI languages that have regional crop-name variants (currently German with
+ * Germany, Austria and Switzerland). Extend this set when another language
+ * ships regional crop-name variants.
+ */
+export const REGIONAL_CROP_NAME_LANGUAGES: ReadonlySet<SupportedLanguage> = new Set<SupportedLanguage>(['de']);
+
+/** Whether the given UI language supports regional crop-name variants. */
+export function supportsRegionalCropNames(language: string | null | undefined): boolean {
+  const normalized = normalizeLanguageTag(language);
+  return normalized !== null && REGIONAL_CROP_NAME_LANGUAGES.has(normalized);
+}
+
 /** Validate a stored/served preference value, defaulting to `auto`. */
 export function normalizeLanguagePreference(value: string | null | undefined): LanguagePreference {
   const normalized = (value ?? '').trim().toLowerCase();

@@ -763,6 +763,7 @@ function RootLayout() {
   useRegisterCommands('global-app', globalCommands);
   const isProjectAdmin = activeMembership?.role === 'admin';
   const isSuperuser = Boolean(user?.is_superuser);
+  const activeUiLanguage = i18n.resolvedLanguage ?? i18n.language;
   const globalSearchCommands = useMemo<CommandSpec[]>(() => [
     ...createSettingsSearchCommands({
       t: tGlobalSearch,
@@ -772,11 +773,12 @@ function RootLayout() {
         isSuperuser,
         isGuestDemoSession,
         isDevelopment: import.meta.env.DEV,
+        uiLanguage: activeUiLanguage,
       },
       onNavigate: (path, state) => { void navigate(path, { state }); },
     }),
     ...createDocumentationCommands({ t: tGlobalSearch, isSuperuser }),
-  ], [hasActiveProject, isGuestDemoSession, isProjectAdmin, isSuperuser, navigate, tGlobalSearch]);
+  ], [activeUiLanguage, hasActiveProject, isGuestDemoSession, isProjectAdmin, isSuperuser, navigate, tGlobalSearch]);
   useRegisterCommands('global-search', globalSearchCommands);
 
   const sidebarWidth = sidebarCollapsed ? 64 : 240;
