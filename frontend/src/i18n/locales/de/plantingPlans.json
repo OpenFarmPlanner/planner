@@ -14,6 +14,7 @@
     "harvestEndDate": "Ernteende",
     "areaM2": "Fläche (m²)",
     "plantsCount": "Pflanzen (≈)",
+    "bedMetres": "Beetmeter",
     "notes": "Notizen",
     "cultivationType": "Anbauart"
   },
@@ -58,6 +59,7 @@
   "tooltips": {
     "areaAutoMax": "Leer oder „max“ nutzt die gesamte verfügbare Restfläche.",
     "estimatedPlantCount": "≈ kennzeichnet eine geschätzte Pflanzenanzahl.",
+    "bedMetres": "Fläche ÷ Beetbreite: so lang wäre ein voll genutztes Beet mit dieser Fläche. Nicht die belegte Länge eines teilweise genutzten Beets und nicht die Reihenlänge. Eine Eingabe ändert die Fläche.",
     "calculatedHarvestStartDate": "Wird automatisch aus Pflanztermin und Wachstumsdauer der Kultur berechnet. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
     "calculatedHarvestEndDate": "Wird automatisch aus Erntebeginn und Erntedauer der Kultur berechnet. Bei mehrjährigen Kulturen mit jährlichem Erntefenster gelten die Termine der gewählten Saison.",
     "missingGrowthDuration": "Nicht berechenbar, da für diese Kultur keine Wachstumsdauer hinterlegt ist.",
@@ -708,5 +710,15 @@
     "rowsPreview_other": "{{rows}} Reihen à {{length}} m · {{plants}} Pflanzen",
     "needsSpacing": "Für Reihen braucht die Kultur Reihen- und Pflanzabstand.",
     "noFit": "Bei diesen Abständen passt keine Reihe ins Beet."
+  },
+  "bedMetres": {
+    "width": {
+      "bed": "Beetbreite: {{width}} m",
+      "assumed": "Ohne Beet: angenommene Standard-Beetbreite aus den Projekteinstellungen ({{width}} m)"
+    },
+    "unavailable": {
+      "bedWithoutWidth": "Für dieses Beet ist keine Breite erfasst.",
+      "noWidth": "Weise ein Beet zu oder lege in den Projekteinstellungen eine Standard-Beetbreite fest."
+    }
   }
 }

@@ -25,6 +25,8 @@ Ohne Reihen wird die Pflanzenanzahl aus Fläche und Pflanzabständen geschätzt 
 
 > Beispiel: 3 Reihen à 5 m mit 25 cm Abstand in der Reihe ergeben 3 × 20 = 60 Pflanzen.
 
+Die Spalte **Beetmeter** blendest du über **Spalten** ein. Sie zeigt Fläche ÷ Beetbreite, also wie lang ein voll genutztes Beet mit dieser Fläche wäre – nicht die belegte Länge eines teilweise genutzten Beets und nicht die Reihenlänge. Gibst du Beetmeter ein, ändern sich Fläche und Pflanzenanzahl. Es gilt die Breite des Beets zum Pflanztermin; ohne Beet die Standard-Beetbreite aus den Projekteinstellungen (≈). Hat das Beet keine erfasste Breite, bleibt das Feld leer.
+
 ## Geplant und tatsächlich
 
 Die Tabelle zeigt drei Datumsansichten:

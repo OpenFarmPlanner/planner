@@ -395,6 +395,18 @@ helper with its own two columns.
   fields; which one the user last touched decides which unit
   (`area_input_unit: "M2" | "PLANTS"`) the backend recomputes the other from
   (`lastEditedFieldRef` in `PlantingPlans.tsx`, read in `mapToApiData`).
+  The optional **Beetmeter (`bed_metres`)** column (#2362, hidden by default)
+  is a third view of the same area and never persisted: area ÷ bed width,
+  the full-width bed-equivalent length — not the occupied length of a partly
+  used bed and not the row metres. Typing it sets the Fläche edit value to
+  length × width (rounded to two decimals) and marks Fläche as last edited,
+  so the plant count, capacity check, unchanged detection and `M2` save run
+  unchanged; Fläche and Pflanzen edits keep the Beetmeter editor in step. The
+  width comes from `planting-plans/bedMetres.ts`: the saved bed's
+  `bed_width_m` (recorded on the plan date), a bed picked in the open edit
+  from the season's bed list, and without a bed the project default bed width
+  as an explicit assumption (≈). An assigned bed without a width makes the
+  cell read-only rather than falling back to the default.
 - **Aussaattermin (`sowing_date`) / Pflanztermin (`planting_date`)** —
   Direct sowing uses the same date for both columns. For standard Anzucht,
   the sowing date is the planting date minus the crop's propagation duration

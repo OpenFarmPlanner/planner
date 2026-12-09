@@ -1963,6 +1963,8 @@ export interface PlantingPlan extends PlantingPlanActualDates {
   bed_name?: string | null;
   /** The plan keeps its bed, parcel or site as recorded history while the area is removed in the selected season. */
   historical_area?: boolean;
+  /** Recorded width of the assigned bed at the plan date or season view date; null when unknown (#2362). */
+  bed_width_m?: number | null;
   parcel?: number | null;
   parcel_name?: string | null;
   site?: number | null;

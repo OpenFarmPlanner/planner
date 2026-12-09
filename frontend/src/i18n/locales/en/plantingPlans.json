@@ -14,6 +14,7 @@
     "harvestEndDate": "Harvest end",
     "areaM2": "Area (m²)",
     "plantsCount": "Plants (≈)",
+    "bedMetres": "Bed metres",
     "notes": "Notes",
     "cultivationType": "Cultivation type"
   },
@@ -58,6 +59,7 @@
   "tooltips": {
     "areaAutoMax": "Leave blank or enter “max” to use all remaining available area.",
     "estimatedPlantCount": "≈ indicates an estimated plant count.",
+    "bedMetres": "Area ÷ bed width: the length of a fully used bed with this area. Not the occupied length of a partly used bed, and not the total row length. Entering a value changes the area.",
     "calculatedHarvestStartDate": "Calculated automatically from the planting date and the crop's growth duration. Perennials with an annual harvest window show the dates for the selected season.",
     "calculatedHarvestEndDate": "Calculated automatically from the harvest start and the crop's harvest duration. Perennials with an annual harvest window show the dates for the selected season.",
     "missingGrowthDuration": "Cannot be calculated because this crop has no growth duration.",
@@ -708,5 +710,15 @@
     "rowsPreview_other": "{{rows}} rows of {{length}} m · {{plants}} plants",
     "needsSpacing": "Rows need the crop’s row and in-row spacing.",
     "noFit": "No row fits into the bed at these spacings."
+  },
+  "bedMetres": {
+    "width": {
+      "bed": "Bed width: {{width}} m",
+      "assumed": "No bed: assumes the default bed width from the project settings ({{width}} m)"
+    },
+    "unavailable": {
+      "bedWithoutWidth": "This bed has no recorded width.",
+      "noWidth": "Assign a bed or set a default bed width in the project settings."
+    }
   }
 }

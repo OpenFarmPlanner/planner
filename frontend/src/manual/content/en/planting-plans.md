@@ -25,6 +25,8 @@ Without rows, the plant count is estimated from the area and spacing (≈). If y
 
 > Example: 3 rows of 5 m at 25 cm in-row spacing give 3 × 20 = 60 plants.
 
+Show the **Bed metres** column through **Columns**. It shows area ÷ bed width: how long a fully used bed with this area would be – not the occupied length of a partly used bed, and not the total row length. Entering bed metres changes the area and the plant count. The width of the bed on the planting date applies; without a bed, the default bed width from the project settings (≈). If the bed has no recorded width, the field stays empty.
+
 ## Planned and actual
 
 The table has three date views:

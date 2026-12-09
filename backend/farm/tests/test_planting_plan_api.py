@@ -691,6 +691,40 @@ def test_plan_details_use_recorded_bed_sides_at_the_planting_date():
 
 
 @pytest.mark.django_db
+def test_plan_list_carries_the_recorded_bed_width_at_the_planting_date():
+    """Bed metres (#2362) divide by the width observed on the plan date, never today's."""
+    client, project, crop, bed = _inheritance_fixture('bed-metres-dated-width')
+    version = GrowingAreaGeometryVersion.objects.get(bed=bed)
+    version.effective_from = date(2026, 1, 1)
+    version.length_m, version.width_m = 10, 0.8
+    version.save(update_fields=['effective_from', 'length_m', 'width_m'])
+    GrowingAreaGeometryVersion.objects.create(
+        project=project, bed=bed, parent_field=bed.field, effective_from=date(2027, 1, 1),
+        length_m=10, width_m=1.2, origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+    )
+    unmeasured = Bed.objects.create(project=project, field=bed.field, name='Ohne Breite')
+    GrowingAreaGeometryVersion.objects.filter(bed=unmeasured).update(width_m=None, length_m=None)
+    def plan(area: Bed | None, day: date) -> PlantingPlan:
+        return PlantingPlan.objects.create(project=project, bed=area, crop=crop, planting_date=day)
+
+    plans = {
+        'before': plan(bed, date(2025, 5, 1)),
+        'first': plan(bed, date(2026, 5, 1)),
+        'widened': plan(bed, date(2027, 5, 1)),
+        'unmeasured': plan(unmeasured, date(2026, 5, 1)),
+        'no bed': plan(None, date(2026, 5, 1)),
+    }
+
+    response = client.get('/openfarmplanner/api/planting-plans/')
+
+    assert response.status_code == 200
+    widths = {row['id']: row['bed_width_m'] for row in response.json()['results']}
+    assert {name: widths[plan.pk] for name, plan in plans.items()} == {
+        'before': None, 'first': 0.8, 'widened': 1.2, 'unmeasured': None, 'no bed': None,
+    }
+
+
+@pytest.mark.django_db
 def test_explicit_rows_are_validated_and_cleared_together():
     client, project, sorte, bed = _inheritance_fixture('explicit-rows-validation')
     plan = PlantingPlan.objects.create(

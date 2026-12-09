@@ -25,6 +25,8 @@ Sans rangs, le nombre de plants est estimé à partir de la surface et de l’es
 
 > Exemple : 3 rangs de 5 m avec 25 cm d’espacement sur le rang donnent 3 × 20 = 60 plants.
 
+Affichez la colonne **Mètres de planche** via **Colonnes**. Elle indique surface ÷ largeur de planche, c’est-à-dire la longueur d’une planche entièrement utilisée avec cette surface – ni la longueur occupée d’une planche partiellement utilisée, ni la longueur totale des rangs. Saisir des mètres de planche modifie la surface et le nombre de plants. La largeur de la planche à la date de plantation s’applique ; sans planche, la largeur de planche par défaut des paramètres du projet (≈). Si aucune largeur n’est enregistrée pour la planche, le champ reste vide.
+
 ## Dates prévues et réelles
 
 Le tableau propose trois affichages des dates :

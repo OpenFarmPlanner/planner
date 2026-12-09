@@ -14,6 +14,7 @@
     "harvestEndDate": "Fim da colheita",
     "areaM2": "Área (m²)",
     "plantsCount": "Plantas (≈)",
+    "bedMetres": "Metros de canteiro",
     "notes": "Notas",
     "cultivationType": "Tipo de cultivo"
   },
@@ -59,6 +60,7 @@
   "tooltips": {
     "areaAutoMax": "Deixe o campo vazio ou introduza «máx.» para usar toda a área restante disponível.",
     "estimatedPlantCount": "≈ indica um número estimado de plantas.",
+    "bedMetres": "Área ÷ largura do canteiro: comprimento de um canteiro totalmente utilizado com esta área. Não é o comprimento ocupado de um canteiro parcialmente utilizado nem o comprimento total das linhas. Um valor introduzido altera a área.",
     "calculatedHarvestStartDate": "Calculado automaticamente a partir da data de transplantação e da duração da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
     "calculatedHarvestEndDate": "Calculado automaticamente a partir do início e da duração da colheita da cultura. Para as culturas perenes com um período anual de colheita, são apresentadas as datas da época selecionada.",
     "missingGrowthDuration": "Não é possível calcular porque esta cultura não tem a duração da cultura definida.",
@@ -726,5 +728,15 @@
     "rowsPreview_other": "{{rows}} linhas de {{length}} m · {{plants}} plantas",
     "needsSpacing": "As linhas precisam do espaçamento entre linhas e na linha da cultura.",
     "noFit": "Com estes espaçamentos nenhuma linha cabe no canteiro."
+  },
+  "bedMetres": {
+    "width": {
+      "bed": "Largura do canteiro: {{width}} m",
+      "assumed": "Sem canteiro: assume-se a largura predefinida do canteiro das definições do projeto ({{width}} m)"
+    },
+    "unavailable": {
+      "bedWithoutWidth": "Este canteiro não tem largura registada.",
+      "noWidth": "Atribuir um canteiro ou definir uma largura predefinida do canteiro nas definições do projeto."
+    }
   }
 }

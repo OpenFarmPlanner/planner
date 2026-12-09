@@ -25,6 +25,8 @@ Senza file, il numero di piante viene stimato dalla superficie e dalle distanze 
 
 > Esempio: 3 file da 5 m con 25 cm di distanza sulla fila danno 3 × 20 = 60 piante.
 
+Mostra la colonna **Metri di aiuola** da **Colonne**. Indica superficie ÷ larghezza dell’aiuola, cioè la lunghezza di un’aiuola usata per intero con questa superficie: non è la lunghezza occupata di un’aiuola usata in parte né la lunghezza totale delle file. Se inserisci i metri di aiuola, cambiano la superficie e il numero di piante. Vale la larghezza dell’aiuola alla data di trapianto; senza aiuola, la larghezza predefinita aiuola delle impostazioni progetto (≈). Se l’aiuola non ha una larghezza registrata, il campo resta vuoto.
+
 ## Date pianificate ed effettive
 
 La tabella ha tre viste delle date:
