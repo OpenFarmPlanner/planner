@@ -883,6 +883,7 @@
       "unconfirmed": "L’esito dell’importazione non è confermato. Ricarica la pagina e controlla le colture prima di importare di nuovo.",
       "incomplete": "L'importazione non è completamente confermata. Controlla i dettagli di ogni riga prima di importare di nuovo.",
       "projectChanged": "Il progetto attivo è cambiato e l'importazione è stata interrotta. Le righe già confermate appartengono al progetto originale. Torna a quel progetto e controlla le colture prima di importare di nuovo.",
+      "inProgress": "In questo progetto è in corso un’altra importazione. Attendi un momento e riprova.",
       "someFailures_many": "Impossibile importare {{count}} voci.",
       "unsupportedVersion": "Questo file proviene da una versione più recente di OpenFarmPlanner e non può essere importato qui.",
       "archiveInvalid": "Non è stato possibile leggere l’archivio ZIP.",

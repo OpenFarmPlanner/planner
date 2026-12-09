@@ -68,6 +68,11 @@ export function isImportProjectChangedError(error: unknown): boolean {
   return response?.status === 409 && response.data?.code === 'crop_import_project_changed';
 }
 
+export function isImportInProgressError(error: unknown): boolean {
+  const response = (error as { response?: { status?: number; data?: { code?: string } } })?.response;
+  return response?.status === 409 && response.data?.code === 'crop_import_in_progress';
+}
+
 export async function previewCropImportBatches(
   payload: ImportRow[], language: string, progress: ProgressCallback,
   expectedProjectId?: number,
@@ -224,7 +229,9 @@ function validateReceipts(response: CropImportApplyResult, count: number, compan
 
 export type BatchedImportResult = CropImportApplyResult & {
   outcomes: ImportOutcome[];
-  interrupted?: { stage: Stage; kind: 'too_large' | 'invalid_response' | 'request_failed' | 'project_changed' };
+  interrupted?: {
+    stage: Stage; kind: 'too_large' | 'invalid_response' | 'request_failed' | 'project_changed' | 'in_progress';
+  };
   attempted: boolean;
 };
 
@@ -306,7 +313,8 @@ export async function applyCropImportBatches(
           else outcomes[row.index].companions = rejected ? 'not_sent' : 'unknown';
         }
         result.interrupted = { stage, kind: projectChanged ? 'project_changed' : tooLarge ? 'too_large'
-          : error instanceof CropImportBatchError ? 'invalid_response' : 'request_failed' };
+          : isImportInProgressError(error) ? 'in_progress'
+            : error instanceof CropImportBatchError ? 'invalid_response' : 'request_failed' };
         return false;
       }
     }
@@ -338,7 +346,8 @@ export async function applyCropImportBatches(
     progress({ stage: 'finalize', completed: 1, total: 1 });
   } catch (error) {
     result.interrupted = { stage: 'finalize', kind: isImportProjectChangedError(error) ? 'project_changed' : isImportBodyLimitError(error) ? 'too_large'
-      : error instanceof CropImportBatchError ? 'invalid_response' : 'request_failed' };
+      : isImportInProgressError(error) ? 'in_progress'
+        : error instanceof CropImportBatchError ? 'invalid_response' : 'request_failed' };
   }
   return result;
 }

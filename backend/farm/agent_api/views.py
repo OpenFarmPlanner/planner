@@ -23,6 +23,12 @@ from farm.common.mixins import ProjectScopedMixin
 from farm.models import CropImportDraft, Project, ProjectApiToken
 from farm.services.crop_import import analyze_import_payload
 from farm.services.crop_import.apply import ImportExecutionError, apply_import_draft
+from farm.services.crop_import.limits import (
+    ImportInProgress,
+    import_in_progress_response,
+    project_import_slot,
+    too_many_rows_response,
+)
 
 from .permissions import get_request_api_token
 from .schema_serializers import (
@@ -106,11 +112,18 @@ class CropImportPreviewView(ProjectScopedMixin, APIView):
     )
     def post(self, request):
         """Analyze the payload and return the preview plus a draft id."""
+        items = request.data.get('items') if isinstance(request.data, dict) else None
+        if isinstance(items, list) and (refusal := too_many_rows_response(items)) is not None:
+            return refusal
         serializer = CropImportPreviewRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         items = serializer.validated_data['items']
 
-        preview = analyze_import_payload(items, project=request.active_project)
+        try:
+            with project_import_slot(request.active_project.pk):
+                preview = analyze_import_payload(items, project=request.active_project)
+        except ImportInProgress:
+            return import_in_progress_response()
         checksum = CropImportDraft.compute_checksum(preview)
         draft = CropImportDraft.objects.create(
             project=request.active_project,
@@ -170,15 +183,20 @@ class CropImportApplyView(ProjectScopedMixin, APIView):
             pk=draft_id,
             project=request.active_project,
         )
+        if (refusal := too_many_rows_response(draft.preview['items'])) is not None:
+            return refusal
         try:
-            result = apply_import_draft(
-                draft,
-                project=request.active_project,
-                request=request,
-                checksum=data['checksum'],
-                confirmed=data['confirm'],
-                acknowledge_warnings=data['acknowledge_warnings'],
-            )
+            with project_import_slot(request.active_project.pk):
+                result = apply_import_draft(
+                    draft,
+                    project=request.active_project,
+                    request=request,
+                    checksum=data['checksum'],
+                    confirmed=data['confirm'],
+                    acknowledge_warnings=data['acknowledge_warnings'],
+                )
+        except ImportInProgress:
+            return import_in_progress_response()
         except ImportExecutionError as exc:
             return api_error_response(
                 code=exc.code,

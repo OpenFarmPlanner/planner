@@ -6,6 +6,14 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- The token import (`/api/crop-imports/`) accepts `supplier_offers`,
+  `selected_supplier_name`, `supplier_names`, the `*_windows` cells,
+  `timing_windows` and `seed_requirements` through the spreadsheet import's
+  parsers and merge rules (`crop_import/catalogue_fields.py`); preview fields
+  gain an optional `changes` list. Both import paths take at most 500 rows per
+  request (`400 crop_import_too_many_rows`) and one import request per project
+  at a time (`409 crop_import_in_progress`, `Retry-After`), held in the shared
+  cache (`crop_import/limits.py`) (#2378).
 - Planting-plan write rejections (`POST`/`PUT`/`PATCH /api/planting-plans/`)
   keep their field messages and add `code: "validation_error"` with
   `field_errors` carrying stable codes (`farm/common/validation_codes.py`).

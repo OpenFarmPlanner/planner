@@ -520,3 +520,62 @@ class LegacyCultureImportPathTests(CropImportFlowTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['draft_id'], draft['draft_id'])
+
+
+class ImportBoundsTests(CropImportFlowTestCase):
+    """At most 500 rows per request and one running import per project (#2378)."""
+
+    def test_a_preview_takes_at_most_500_rows(self):
+        refused = self.preview(*({'name': f'Crop {index}'} for index in range(501)))
+
+        self.assertEqual(refused.status_code, 400)
+        self.assertEqual(refused.data['code'], 'crop_import_too_many_rows')
+        self.assertEqual(refused.data['max_rows'], 500)
+        self.assertFalse(CropImportDraft.objects.exists())
+
+        accepted = self.preview(*({'name': f'Crop {index}'} for index in range(500)))
+
+        self.assertEqual(accepted.status_code, 200, accepted.data)
+        self.assertEqual(accepted.data['summary']['create'], 500)
+
+    def test_a_running_import_refuses_a_second_one_of_the_same_project_only(self):
+        from farm.services.crop_import.limits import project_import_slot
+
+        draft = self.preview({'name': 'Kale'}).data
+        other = Project.objects.create(name='Other farm', slug='other-import-farm')
+        ProjectMembership.objects.create(user=self.user, project=other, role='admin')
+        _, other_token = ProjectApiToken.create_token(
+            user=self.user, project=other, name='Other', scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        other_client = APIClient()
+        other_client.credentials(HTTP_AUTHORIZATION=f'Bearer {other_token}')
+
+        with project_import_slot(self.project.pk):
+            for response in (self.preview({'name': 'Leek'}), self.apply(draft)):
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(response.data['code'], 'crop_import_in_progress')
+                self.assertEqual(response.data['retry_after'], 30)
+                self.assertEqual(response['Retry-After'], '30')
+            elsewhere = other_client.post(
+                PREVIEW_URL, {'items': [{'name': 'Leek'}]}, format='json',
+            )
+            self.assertEqual(elsewhere.status_code, 200, elsewhere.data)
+
+        self.assertFalse(Crop.objects.filter(project=self.project).exists())
+        refused = self.apply(draft, checksum='0' * 64)
+        self.assertEqual(refused.data['code'], 'checksum_mismatch')
+        applied = self.apply(draft)
+        self.assertEqual(applied.status_code, 200, applied.data)
+        self.assertEqual(self.apply(draft).data['already_applied'], True)
+
+    def test_an_unavailable_cache_lets_the_import_run(self):
+        from unittest import mock
+
+        from farm.services.crop_import import limits
+
+        with mock.patch.object(limits, 'cache') as cache:
+            cache.add.return_value = False
+            cache.get.return_value = None
+            response = self.preview({'name': 'Kale'})
+
+        self.assertEqual(response.status_code, 200, response.data)

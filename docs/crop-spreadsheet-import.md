@@ -14,8 +14,16 @@ The page captures its project ID when preparing the file and sends
 differs. A switch in another browser tab therefore stops later batches instead
 of writing into the new project. Legacy requests may omit this additive guard.
 
+The server takes at most 500 rows per preview or apply request
+(`400 crop_import_too_many_rows`) and one import request per project at a
+time: a concurrent one gets `409 crop_import_in_progress` with a retry hint,
+which the page shows as "another import is running" and leaves the unsent rows
+unsaved. The browser's 200-row batches stay below the cap, and its phases are
+sequential requests, so one import never blocks itself (#2378).
+
 This is the crops page's stateless import, distinct from the external agent
-API's draft-based preview/apply protocol.
+API's draft-based preview/apply protocol, which accepts the same supplier
+offers, windows and seed requirements.
 
 ## Editable ODS and XLSX template (#2210)
 

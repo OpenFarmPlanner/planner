@@ -18,7 +18,7 @@ import { buildCompanionImportMessages, buildImportSuccessMessage, mapImportError
 import { buildImportPreviewMessages } from './cropImportPreview';
 import { analyzeCropImportJson, readFileAsText } from './cropsImportUtils';
 import { useCropImportState } from './useCropImportState';
-import { applyCropImportBatches, previewCropImportBatches, CropImportBatchError, isImportBodyLimitError, isImportProjectChangedError, type ImportProgress } from './cropImportBatches';
+import { applyCropImportBatches, previewCropImportBatches, CropImportBatchError, isImportBodyLimitError, isImportInProgressError, isImportProjectChangedError, type ImportProgress } from './cropImportBatches';
 
 export type ExportFormat = SpreadsheetExportFormat | 'json';
 export type ExportScope = 'current' | 'all' | 'view';
@@ -61,7 +61,8 @@ export function useCropImportExport({
   const progressLabel = importProgress
     ? t(`import.progress.${importProgress.stage}`, { completed: importProgress.completed, total: importProgress.total }) : undefined;
   const previewError = useCallback((error: unknown) => isImportProjectChangedError(error)
-    ? t('import.errors.projectChanged') : isImportBodyLimitError(error)
+    ? t('import.errors.projectChanged') : isImportInProgressError(error)
+    ? t('import.errors.inProgress') : isImportBodyLimitError(error)
     ? t('import.errors.bodyLimit') : error instanceof CropImportBatchError
       ? t('import.errors.invalidResponse') : t('import.errors.network'), [t]);
 
@@ -315,6 +316,7 @@ export function useCropImportExport({
           : t('import.errors.someFailures', { count: failedEntries.length })) : '',
         result.interrupted?.kind === 'too_large' ? t('import.errors.bodyLimit') : '',
         result.interrupted?.kind === 'invalid_response' ? t('import.errors.invalidResponse') : '',
+        result.interrupted?.kind === 'in_progress' ? t('import.errors.inProgress') : '',
         projectChanged ? t('import.errors.projectChanged') : '',
         result.interrupted?.stage === 'finalize' ? t('import.errors.finalize') : '',
         refreshFailed && !projectChanged ? t('import.errors.refresh') : '',

@@ -1,0 +1,31 @@
+id = "2378-api-supplier-catalogue-import"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Der Import per API-Token übernimmt jetzt wie der Tabellenimport Lieferantendaten mit Packungen und Preisen, Zeitfenster und Saatgutbedarf."
+details = "Auch der Lieferant für Saatgutbedarf wird übernommen. Eine Anfrage umfasst bis zu 500 Zeilen. Läuft in einem Projekt schon ein Import, meldet ein zweiter das; versuche es dann kurz darauf erneut."
+
+[text.en]
+summary = "Imports with an API token now take supplier data with packages and prices, time windows and seed requirements, like the spreadsheet import."
+details = "The seed demand supplier is imported too. One request takes up to 500 rows. If an import is already running in a project, a second one says so; try again shortly afterwards."
+
+[text.fr]
+summary = "L'import par jeton d'API reprend désormais les données fournisseurs avec conditionnements et prix, les périodes et le besoin en semences."
+details = "Le fournisseur pour le besoin en semences est aussi repris. Une requête comprend jusqu'à 500 lignes. Si un import est déjà en cours dans un projet, un second le signale ; réessayez peu après."
+
+[text.es]
+summary = "La importación con token de API ahora incluye los datos de proveedores con envases y precios, los periodos y la necesidad de semillas."
+details = "También se importa el proveedor para la necesidad de semillas. Una solicitud admite hasta 500 filas. Si ya hay una importación en curso en un proyecto, una segunda lo indica; vuelve a intentarlo poco después."
+
+[text.it]
+summary = "L'importazione con token API ora include i dati del fornitore con confezioni e prezzi, i periodi e il fabbisogno di sementi."
+details = "Viene importato anche il fornitore del fabbisogno di sementi. Una richiesta comprende fino a 500 righe. Se in un progetto è già in corso un'importazione, una seconda lo segnala; riprova poco dopo."
+
+[text.pt]
+summary = "A importação com token de API inclui agora os dados do fornecedor com embalagens e preços, os períodos e as necessidades de sementes."
+details = "O fornecedor das necessidades de sementes também é importado. Um pedido inclui até 500 linhas. Se já estiver em curso uma importação num projeto, uma segunda indica-o; tente novamente pouco depois."
+
+[text.nl]
+summary = "De import met een API-token neemt nu leveranciersgegevens met verpakkingen en prijzen, periodes en zaadbehoefte over, net als de tabelimport."
+details = "Ook de leverancier voor zaadbehoefte wordt overgenomen. Een verzoek bevat tot 500 regels. Loopt er in een project al een import, dan meldt een tweede dat; probeer het kort daarna opnieuw."

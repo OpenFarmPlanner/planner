@@ -1279,3 +1279,61 @@ class CropSpreadsheetRoundTripTest(DRFAPITestCase):
         ]
         self.assertEqual(problems, [])
 
+
+
+class CropImportBoundsTest(DRFAPITestCase):
+    """The spreadsheet import takes at most 500 rows and one import per project (#2378)."""
+
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(username='bounded', password='x', is_active=True)
+        self.project = Project.objects.create(name='Bounded', slug='bounded-import')
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+
+    @staticmethod
+    def rows(count: int) -> list[dict]:
+        return [{'name': f'Crop {index}'} for index in range(count)]
+
+    def test_preview_and_apply_take_at_most_500_rows(self) -> None:
+        for url, body in (
+            ('/api/crops/import/preview/', self.rows(501)),
+            ('/api/crops/import/apply/', {'items': self.rows(501)}),
+        ):
+            with self.subTest(url=url):
+                response = self.client.post(url, body, format='json')
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data['code'], 'crop_import_too_many_rows')
+        self.assertFalse(Crop.objects.filter(project=self.project).exists())
+
+        preview = self.client.post('/api/crops/import/preview/', self.rows(500), format='json')
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(len(preview.data['results']), 500)
+
+    def test_a_running_import_refuses_a_second_one_of_the_same_project(self) -> None:
+        from farm.services.crop_import.limits import project_import_slot
+
+        other = Project.objects.create(name='Elsewhere', slug='bounded-elsewhere')
+        ProjectMembership.objects.create(user=self.user, project=other, role='admin')
+        with project_import_slot(self.project.pk):
+            for url, body in (
+                ('/api/crops/import/preview/', self.rows(1)),
+                ('/api/crops/import/apply/', {'items': self.rows(1)}),
+            ):
+                with self.subTest(url=url):
+                    response = self.client.post(url, body, format='json')
+                    self.assertEqual(response.status_code, 409)
+                    self.assertEqual(response.data['code'], 'crop_import_in_progress')
+                    self.assertEqual(response['Retry-After'], '30')
+            elsewhere = self.client.post(
+                '/api/crops/import/apply/', {'items': self.rows(1)}, format='json',
+                HTTP_X_PROJECT_ID=str(other.pk),
+            )
+            self.assertEqual(elsewhere.status_code, 200, elsewhere.data)
+        self.assertFalse(Crop.objects.filter(project=self.project).exists())
+
+        applied = self.client.post(
+            '/api/crops/import/apply/', {'items': self.rows(1)}, format='json',
+        )
+        self.assertEqual(applied.status_code, 200, applied.data)
+        self.assertEqual(applied.data['created_count'], 1)

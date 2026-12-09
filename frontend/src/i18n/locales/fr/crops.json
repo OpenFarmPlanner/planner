@@ -892,6 +892,7 @@
       "unconfirmed": "Le résultat de l’import est incertain. Rechargez la page et vérifiez les cultures avant de réimporter.",
       "incomplete": "L’import n’est pas entièrement confirmé. Vérifiez les détails de chaque ligne avant de réimporter.",
       "projectChanged": "Le projet actif a changé et l’import a été arrêté. Les lignes déjà confirmées appartiennent au projet initial. Revenez à ce projet et vérifiez ses cultures avant de réimporter.",
+      "inProgress": "Un autre import est en cours dans ce projet. Patientez un instant, puis réessayez.",
       "unsupportedVersion": "Ce fichier provient d’une version plus récente d’OpenFarmPlanner et ne peut pas être importé ici.",
       "archiveInvalid": "L’archive ZIP n’a pas pu être lue.",
       "archiveTooLarge": "L’archive ZIP est trop volumineuse ou contient trop de fichiers.",

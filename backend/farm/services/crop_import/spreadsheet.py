@@ -129,18 +129,26 @@ def apply_timing_window_cells(crop_data: dict, existing_crop: Crop | None) -> li
                 parsed[KIND_HARVEST] = windows
         except TimingWindowParseError:
             pass
-    if parsed:
-        if 'timing_windows' in crop_data:
-            base = [TimingWindow.from_dict(window) for window in crop_data['timing_windows'] or []]
-        else:
-            base = _own_windows(existing_crop)
-        kept = [window for window in base if window.kind not in parsed]
-        added = [window for windows in parsed.values() for window in windows]
-        crop_data['timing_windows'] = [window.as_dict() for window in sort_windows(kept + added)]
+    merge_timing_window_kinds(crop_data, existing_crop, parsed)
     return issues
 
 
-def _timing_window_diff(existing_crop: Crop, import_data: dict) -> list[dict]:
+def merge_timing_window_kinds(
+    crop_data: dict, existing_crop: Crop | None, parsed: dict[str, list[TimingWindow]],
+) -> None:
+    """Replace the windows of each parsed kind in the row's (or else the crop's) windows."""
+    if not parsed:
+        return
+    if 'timing_windows' in crop_data:
+        base = [TimingWindow.from_dict(window) for window in crop_data['timing_windows'] or []]
+    else:
+        base = _own_windows(existing_crop)
+    kept = [window for window in base if window.kind not in parsed]
+    added = [window for windows in parsed.values() for window in windows]
+    crop_data['timing_windows'] = [window.as_dict() for window in sort_windows(kept + added)]
+
+
+def timing_window_diff(existing_crop: Crop, import_data: dict) -> list[dict]:
     """One diff entry per window kind the row changes, under that kind's column name."""
     if 'timing_windows' not in import_data:
         return []
@@ -337,7 +345,7 @@ def compute_crop_diff(
                 })
 
     diff.extend(_reference_diffs(existing_crop, import_data, serializer, language=language))
-    diff.extend(_timing_window_diff(existing_crop, import_data))
+    diff.extend(timing_window_diff(existing_crop, import_data))
     diff.extend(_supplier_diffs(existing_crop, import_data, supplier_names, offer_import))
     return diff
 
@@ -579,7 +587,7 @@ def preview_crop_import(
         try:
             offer_import = read_offer_import(crop_data)
             drop_superseded_supplier_inputs(crop_data, offer_import)
-            supplier_names = _names_without_offers(
+            supplier_names = names_without_offers(
                 parse_supplier_associations(crop_data.get('supplier_names')), offer_import,
             )
             _validate_perennial_harvest_cells(crop_data, field_validator)
@@ -594,7 +602,7 @@ def preview_crop_import(
             timing_window_issues = [
                 *germination_issues, *apply_timing_window_cells(crop_data, matching_crop),
             ]
-            _check_offer_import(matching_crop, offer_import)
+            check_offer_import(matching_crop, offer_import)
 
             diff = (
                 compute_crop_diff(
@@ -644,14 +652,14 @@ def preview_crop_import(
     return results
 
 
-def _names_without_offers(
+def names_without_offers(
     supplier_names: dict[str, str], offer_import: OfferImport | None,
 ) -> dict[str, str]:
     covered = offered_supplier_names(offer_import)
     return {key: name for key, name in supplier_names.items() if key not in covered}
 
 
-def _check_offer_import(crop: Crop | None, offer_import: OfferImport | None) -> None:
+def check_offer_import(crop: Crop | None, offer_import: OfferImport | None) -> None:
     """Raise the row's offer conflicts (currency, selection) before anything is written."""
     if offer_import is None:
         return
@@ -659,7 +667,7 @@ def _check_offer_import(crop: Crop | None, offer_import: OfferImport | None) -> 
     check_selection(crop, offer_import)
 
 
-def _add_supplier_rows(
+def add_supplier_rows(
     crop: Crop, supplier_names: dict[str, str], offer_import: OfferImport | None,
 ) -> None:
     if offer_import is not None:
@@ -772,7 +780,7 @@ def _save_import_row(
             # has no crop write to make, including no timestamp change.
             if all(field in {'name', 'variety'} and value == getattr(matching_crop, field)
                    for field, value in crop_data.items()):
-                _add_supplier_rows(matching_crop, supplier_names, offer_import)
+                add_supplier_rows(matching_crop, supplier_names, offer_import)
                 return matching_crop, {}
     if matching_crop is None:
         resolve_import_crop_species(crop_data)
@@ -791,7 +799,7 @@ def _save_import_row(
         if matching_crop is None else {}
     )
     crop = serializer.save(**defaults)
-    _add_supplier_rows(crop, supplier_names, offer_import)
+    add_supplier_rows(crop, supplier_names, offer_import)
     return crop, {}
 
 
@@ -861,7 +869,7 @@ def apply_crop_import(
         try:
             offer_import = pop_offer_import(crop_data)
             drop_superseded_supplier_inputs(crop_data, offer_import)
-            supplier_names = _names_without_offers(
+            supplier_names = names_without_offers(
                 parse_supplier_associations(crop_data.pop('supplier_names', None)), offer_import,
             )
             _validate_display_color_cell(crop_data, field_validator)
@@ -881,7 +889,7 @@ def apply_crop_import(
             timing_window_issues.extend(
                 {'index': idx, **issue} for issue in [*germination_issues, *row_timing_issues]
             )
-            _check_offer_import(matching_crop, offer_import)
+            check_offer_import(matching_crop, offer_import)
             previous_species = matching_crop.crop_species_id if matching_crop else None
             no_changes, staged = unchanged.check(
                 matching_crop, crop_data, supplier_names, offer_import, companions,

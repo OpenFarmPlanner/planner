@@ -863,6 +863,7 @@
       "unconfirmed": "The import outcome is unknown. Reload the page and check the crops before importing again.",
       "incomplete": "The import is not fully confirmed. Check the details for each row before importing again.",
       "projectChanged": "The active project changed and the import stopped. Already confirmed rows belong to the original project. Switch back and check its crops before importing again.",
+      "inProgress": "Another import is running in this project. Wait a moment, then try again.",
       "unsupportedVersion": "This file comes from a newer version of OpenFarmPlanner and cannot be imported here.",
       "archiveInvalid": "The ZIP archive could not be read.",
       "archiveTooLarge": "The ZIP archive is too large or contains too many files.",
