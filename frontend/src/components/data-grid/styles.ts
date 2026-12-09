@@ -102,7 +102,6 @@ const NORMAL_EDITING_CELL_SELECTOR = [
   '& .MuiDataGrid-cell--editing.Mui-error:focus-within',
 ].join(', ');
 
-/** Marks a cell that a double click, Enter, F2 or typing would edit (desktop only). */
 /**
  * The subtle dotted underline that tells a table value has a record-specific
  * hint on hover or focus (a timing finding, a plan/actual comparison, why a
@@ -117,6 +116,7 @@ export const cellHintUnderlineSx = {
   textUnderlineOffset: 3,
 } as const;
 
+/** Marks a cell that a double click, Enter, F2 or typing would edit (desktop only). */
 export const EDITABLE_CELL_CLASS = 'ofp-cell-editable';
 
 /**
