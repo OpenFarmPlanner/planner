@@ -440,6 +440,8 @@ export default function GraphicalFields({
   const [moveSaving, setMoveSaving] = useState(false);
   const [historyFailed, setHistoryFailed] = useState(false);
   const movePending = useRef(false);
+  // The held area whose measurements were closed while a move was still saving (#2468).
+  const dismissedHeldArea = useRef<string | null>(null);
   const moveDrag = useRef<{ node: Konva.Node; drag: AreaDragOptions } | null>(null);
   const moveKeys = useRef<{ session: AreaMoveSession; held: Set<string>; dx: number; dy: number } | null>(null);
   const layoutMoveGesture = useRef<LayoutMoveGesture | null>(null);
@@ -2555,6 +2557,7 @@ export default function GraphicalFields({
     if (activeLocationId === null || !canEditPhysicalAreas) return;
     const area = dimensionArea(kind, id);
     if (!area || (correction && !area.geometry?.version_id)) return;
+    dismissedHeldArea.current = null;
     const basis = dimensionEditBasis(area);
     const declaredArea = correction && area.geometry?.measurement_basis === 'declared_area'
       ? String(area.area_sqm ?? '') : undefined;
@@ -2580,9 +2583,13 @@ export default function GraphicalFields({
     if (dimensionEdit) focusAreaTarget(graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id));
     setDimensionEdit(null);
     // Closing the measurements of the one selected area ends that selection too (#2336).
-    if (heldAreaKey && heldAreaKey === dimensionTargetKey && !movePending.current) {
-      moveSelection.clear();
-      clearAreaSelection();
+    // A move still saving keeps its selection until it settles; openHeldArea ends it then (#2468).
+    if (heldAreaKey && heldAreaKey === dimensionTargetKey) {
+      if (movePending.current) dismissedHeldArea.current = heldAreaKey;
+      else {
+        moveSelection.clear();
+        clearAreaSelection();
+      }
     }
   };
   /** Escape first drops unsaved measurements, then clears the selection. */
@@ -3361,9 +3368,19 @@ export default function GraphicalFields({
     const area = heldAreaKey ? areaObjects.get(heldAreaKey) : undefined;
     if (!area || heldAreaKey === dimensionTargetKey || heldAreaWaits || movePending.current || moveKeys.current
       || moveDrag.current) return;
+    if (heldAreaKey === dismissedHeldArea.current) {
+      // Its measurements were closed while a move was saving: end the selection now instead (#2468).
+      dismissedHeldArea.current = null;
+      moveSelection.clear();
+      clearAreaSelection();
+      return;
+    }
     startDimensionEdit(area.type, area.id);
   });
   const heldAreaShown = Boolean(heldAreaKey && areaObjects.has(heldAreaKey));
+  useLayoutEffect(() => {
+    if (heldAreaKey !== dismissedHeldArea.current) dismissedHeldArea.current = null;
+  }, [heldAreaKey]);
   useLayoutEffect(() => {
     if (heldAreaShown && heldAreaKey !== dimensionTargetKey && !heldAreaWaits) queueMicrotask(openHeldArea);
   }, [heldAreaShown, heldAreaKey, dimensionTargetKey, heldAreaWaits, openHeldArea]);

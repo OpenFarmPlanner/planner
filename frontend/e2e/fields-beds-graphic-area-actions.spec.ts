@@ -1,6 +1,6 @@
 import { openPlanningDestination } from './planning-navigation';
 import type Konva from 'konva';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import {
   activateCanvasTool, apiRequest, canvasInteractionPoint, continueIndividualPlacement, emptyCanvasPoint, individualPlantsPanel,
   loginWithDeterministicProject, toggleGraphicEdit,
@@ -1952,10 +1952,40 @@ test('draws a box from inside an unselected parcel and moves a parcel by its edg
     expect(Math.abs(rect.x - originalBeds[index].x - delta.x)).toBeLessThan(1);
     expect(Math.abs(rect.y - originalBeds[index].y - delta.y)).toBeLessThan(1);
   }
-  await undo();
+  // Escape while the Undo still reloads the parcel closes its measurements for good: once the
+  // reload settles, the selection ends instead of reopening them (#2468). The parcel read is held
+  // so the Escape lands inside that window every time.
+  const fieldRead = (url: URL) => url.pathname === `/api/fields/${field.id}/`;
+  let fieldReadStarted!: () => void;
+  const fieldReadHeld = new Promise<void>(resolve => { fieldReadStarted = resolve; });
+  let releaseFieldRead!: () => void;
+  const fieldReadReleased = new Promise<void>(resolve => { releaseFieldRead = resolve; });
+  const holdFieldRead = async (route: Route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    fieldReadStarted();
+    await fieldReadReleased;
+    await route.fallback();
+  };
+  await page.route(fieldRead, holdFieldRead);
+  const reverted = page.waitForResponse(item => item.request().method() === 'POST' && item.url().endsWith('/revert/'));
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  expect((await reverted).ok()).toBe(true);
+  await fieldReadHeld;
+  await page.keyboard.press('Escape');
+  await expect(dimensions).toHaveCount(0);
+  const fieldReadDone = page.waitForResponse(item => fieldRead(new URL(item.url())) && item.request().method() === 'GET');
+  releaseFieldRead();
+  await fieldReadDone;
+  await page.unroute(fieldRead, holdFieldRead);
+  await expect(history.getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+  await expect.poll(parcelRect).toEqual(parcel);
+  await expect.poll(bedRects).toEqual(originalBeds);
+  await page.waitForLoadState('networkidle');
+  await expect(parcelTarget).toHaveAttribute('aria-pressed', 'false');
+  await expect(dimensions).toHaveCount(0);
+  await expect(parcelTarget).toBeFocused();
 
   // Unselected, the parcel still drags by its edge, and a bed drags itself.
-  await closeDimensions();
   await drag(edge, { x: edge.x + 40, y: edge.y + 30 }, parcelSurface);
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[1]).toMatchObject({ kind: 'field', ids: [field.id] });
