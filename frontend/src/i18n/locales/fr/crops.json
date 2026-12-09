@@ -1075,6 +1075,12 @@
       "notSpecified": "Non renseigné",
       "noNotes": "Aucune note pour l'instant.",
       "collaborationLoadError": "La discussion et l'historique des versions n'ont pas pu être chargés.",
+      "entryUnavailable": {
+        "generic": "Cette fiche ne se trouve plus dans la bibliothèque de cultures.",
+        "withdrawn": "Cette fiche a été retirée et ne se trouve plus dans la bibliothèque de cultures.",
+        "removed": "Cette fiche a été supprimée et ne se trouve plus dans la bibliothèque de cultures.",
+        "openCropToRepublish": "Ouvrir la culture pour la publier à nouveau"
+      },
       "sections": {
         "general": "Informations générales",
         "metadata": "Données de la bibliothèque",
@@ -1367,6 +1373,9 @@
     "removeAction": "Retirer de la bibliothèque",
     "removeSuccess": "« {{name}} » a été retirée de la bibliothèque de cultures.",
     "removeError": "La culture n'a pas pu être retirée de la bibliothèque.",
+    "withdrawAction": "Retirer de la bibliothèque",
+    "withdrawSuccess": "« {{name}} » a été retirée de la bibliothèque de cultures.",
+    "withdrawError": "La fiche n'a pas pu être retirée de la bibliothèque de cultures.",
     "hardDeleteAction": "Supprimer définitivement",
     "hardDeleteSuccess": "« {{name}} » a été supprimée définitivement.",
     "hardDeleteError": "La culture n'a pas pu être supprimée définitivement. Il reste probablement des références ou des données de provenance.",
@@ -1375,6 +1384,11 @@
       "message": "« {{name}} » disparaît de la bibliothèque de cultures. Les cultures déjà importées dans des projets restent entièrement intactes. Vous pourrez publier à nouveau la culture plus tard.",
       "moderationMessage": "Voulez-vous vraiment retirer « {{name}} » de la bibliothèque de cultures ? Elle sera retirée pour tous les utilisateurs. Les cultures de projet déjà importées restent inchangées. Veuillez choisir le motif de modération.",
       "reasonLabel": "Motif"
+    },
+    "withdrawDialog": {
+      "title": "Retirer de la bibliothèque ?",
+      "message": "« {{name}} » sera retirée de la bibliothèque de cultures. Les cultures de projet déjà importées restent inchangées. Vous pouvez annuler cette action à tout moment en publiant à nouveau votre culture.",
+      "confirm": "Retirer"
     },
     "hardDeleteDialog": {
       "title": "Supprimer définitivement ?",

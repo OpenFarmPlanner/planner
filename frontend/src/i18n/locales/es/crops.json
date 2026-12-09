@@ -1075,6 +1075,12 @@
       "notSpecified": "Sin indicar",
       "noNotes": "Todavía no hay notas.",
       "collaborationLoadError": "No se han podido cargar el debate ni el historial de versiones.",
+      "entryUnavailable": {
+        "generic": "Esta ficha ya no está en la biblioteca de cultivos.",
+        "withdrawn": "Esta ficha fue retirada y ya no está en la biblioteca de cultivos.",
+        "removed": "Esta ficha fue eliminada y ya no está en la biblioteca de cultivos.",
+        "openCropToRepublish": "Abrir cultivo para volver a publicar"
+      },
       "sections": {
         "general": "Información general",
         "metadata": "Datos de la biblioteca",
@@ -1367,6 +1373,9 @@
     "removeAction": "Retirar de la biblioteca",
     "removeSuccess": "«{{name}}» se ha retirado de la biblioteca de cultivos.",
     "removeError": "No se ha podido retirar el cultivo de la biblioteca.",
+    "withdrawAction": "Retirar de la biblioteca",
+    "withdrawSuccess": "«{{name}}» se ha retirado de la biblioteca de cultivos.",
+    "withdrawError": "No se ha podido retirar la ficha de la biblioteca de cultivos.",
     "hardDeleteAction": "Eliminar definitivamente",
     "hardDeleteSuccess": "«{{name}}» se ha eliminado definitivamente.",
     "hardDeleteError": "No se ha podido eliminar definitivamente el cultivo. Probablemente todavía existan referencias o datos de procedencia.",
@@ -1375,6 +1384,11 @@
       "message": "«{{name}}» desaparece de la biblioteca de cultivos. Los cultivos ya importados en proyectos se mantienen intactos. Puedes volver a publicar el cultivo más adelante.",
       "moderationMessage": "¿Seguro que quieres retirar «{{name}}» de la biblioteca de cultivos? Se retirará para todos los usuarios. Los cultivos de proyecto ya importados no cambian. Selecciona el motivo de moderación.",
       "reasonLabel": "Motivo"
+    },
+    "withdrawDialog": {
+      "title": "¿Retirar de la biblioteca?",
+      "message": "«{{name}}» se retirará de la biblioteca de cultivos. Los cultivos de proyecto ya importados no cambian. Puedes deshacer esto en cualquier momento volviendo a publicar tu cultivo.",
+      "confirm": "Retirar"
     },
     "hardDeleteDialog": {
       "title": "¿Eliminar definitivamente?",

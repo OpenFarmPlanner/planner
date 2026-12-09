@@ -76,7 +76,9 @@ The public Crop Library follows an open-data model:
   publication was accidental or needs correction. Withdrawal is
   non-destructive: the entry disappears from discovery, but attribution,
   license evidence, import lineage, and already-imported project copies remain
-  intact. The UI offers this as a single "Aus Bibliothek entfernen" action.
+  intact. The UI frames own entries as "Aus Bibliothek zurückziehen" without a
+  moderation reason, while moderator removals of other entries keep "Aus
+  Bibliothek entfernen" with the required reason.
 - Moderator removal is reserved for exceptional cases such as test data,
   duplicates, unlawful content, personal data in a published record, spam,
   obvious abuse, or another moderation decision. It is also non-destructive.
@@ -2303,8 +2305,16 @@ The status-change API lives on `/api/public-crops/<id>/`:
   entries — a moderator who wants the stronger `removed` state for their own
   publication uses the admin surface.
   `CropSerializer.owned_public_crop_role` (`contributor` / `moderator` /
-  `null`) tells the UI which of the two paths applies, so the confirmation
-  dialog only asks for a moderation reason when one is actually required.
+  `null`) and `PublicCropSerializer.is_contributor` tell the UI which of the
+  two paths applies, so own entries show a reversible withdrawal dialog without
+  asking for a moderation reason, while moderator removal of another user's
+  entry keeps the required reason.
+- `GET /api/public-crops/<id>/` continues to return 404 for non-published
+  entries; only for the entry's own contributor or a moderator does the 404
+  payload include structured `public_crop_withdrawn` / `public_crop_removed`
+  metadata (`source_crop_id` in the active project, `can_restore`) so the
+  library page can deselect the stale entry once and offer the republish link
+  or restore action without exposing unpublished entries to other users.
 - `restore/` is the inverse of a moderator removal: it puts a `withdrawn` or
   `removed` entry back into `published`. It is the action behind the "removed
   entries" table on `/app/public-library-moderation`, so a wrong removal does

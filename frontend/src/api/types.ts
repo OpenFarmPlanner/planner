@@ -566,12 +566,23 @@ export interface PublicCrop {
   created_at?: string;
   updated_at?: string;
   created_by_label?: string;
+  /** True when the signed-in user is the contributor who published this entry. */
+  is_contributor?: boolean;
   source_project_crop?: number | null;
   source_project?: number | null;
   /** Set when the active project already imported this entry; null otherwise. */
   project_import_status?: PublicCropProjectImportStatus | null;
   /** Number of project crops (across all projects) currently linked to this entry. */
   imported_crops_count?: number;
+}
+
+export interface PublicCropUnavailableError {
+  code?: 'public_crop_withdrawn' | 'public_crop_removed' | string;
+  detail?: string;
+  public_crop_id?: number;
+  entry_status?: 'withdrawn' | 'removed';
+  can_restore?: boolean;
+  source_crop_id?: number | null;
 }
 
 export interface PublicCropUpdateFieldChange {

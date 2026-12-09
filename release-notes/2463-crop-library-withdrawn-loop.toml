@@ -1,0 +1,25 @@
+id = "2463-crop-library-withdrawn-loop"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Nach dem Zurückziehen oder Entfernen eines gewählten Eintrags lädt die Kulturbibliothek nicht mehr endlos, sondern zeigt einen Hinweis."
+
+[text.en]
+summary = "After a selected library entry is withdrawn or removed, the crop library no longer loops while loading and shows a notice instead."
+
+[text.fr]
+summary = "Après le retrait ou la suppression d'une fiche sélectionnée, la bibliothèque de cultures ne boucle plus au chargement et affiche un message."
+
+[text.es]
+summary = "Tras retirar o eliminar una ficha seleccionada, la biblioteca de cultivos ya no entra en un bucle de carga y muestra un aviso en su lugar."
+
+[text.it]
+summary = "Dopo il ritiro o la rimozione di una voce selezionata, la biblioteca delle colture non resta più in un ciclo di caricamento e mostra un avviso."
+
+[text.pt]
+summary = "Depois de retirar ou remover um registo selecionado, a biblioteca de culturas deixa de carregar em ciclo infinito e apresenta um aviso."
+
+[text.nl]
+summary = "Na het intrekken of verwijderen van een gekozen item blijft de gewassenbibliotheek niet meer eindeloos laden, maar toont een melding."

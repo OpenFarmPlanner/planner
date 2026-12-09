@@ -15,7 +15,7 @@ import { SITE_HEALTH_FIELDS, formatSiteHealthValue, lifeCycleDetailFields } from
 import { PlantHealthChips } from '../../crops/PlantHealthChips';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type UIEvent } from 'react';
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
+import { Link as RouterLink, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import axios from 'axios';
 import { hasCropIdParam, readCropIdParam } from '../../compat/legacyCropNames';
 import TranslateOutlinedIcon from '@mui/icons-material/TranslateOutlined';
@@ -54,6 +54,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import FactCheckOutlinedIcon from '@mui/icons-material/FactCheckOutlined';
+import RestoreOutlinedIcon from '@mui/icons-material/RestoreOutlined';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined';
@@ -68,6 +69,7 @@ import type {
   PublicCropRemovalReason,
   PublicCropRevision,
   PublicCropSpeciesRelinkResponse,
+  PublicCropUnavailableError,
 } from '../../api/types';
 import { useAuth } from '../../auth/useAuth';
 import { useGuestDemoGuard } from '../../auth/useGuestDemoGuard';
@@ -143,6 +145,7 @@ import {
   arePublicValuesEqual,
   buildPublicCropDescriptionDrafts,
   buildThreadCommentTree,
+  clearStoredPublicCropSelection,
   formatDiscussionPreview,
   getPublicAuthorLabel,
   formatLocalizedNumber,
@@ -163,6 +166,41 @@ import {
 
 type PublicCropLoadStatus = 'loading' | 'success' | 'error';
 
+interface UnavailablePublicCropNotice {
+  cropId: number;
+  entryStatus: 'withdrawn' | 'removed' | null;
+  sourceCropId: number | null;
+  canRestore: boolean;
+}
+
+function isEntryUnavailableError(error: unknown): boolean {
+  return axios.isAxiosError(error)
+    && [403, 404, 410].includes(error.response?.status ?? 0);
+}
+
+function parseUnavailablePublicCropNotice(
+  cropId: number,
+  error: unknown,
+): UnavailablePublicCropNotice {
+  const data = axios.isAxiosError(error)
+    ? (error.response?.data as PublicCropUnavailableError | undefined)
+    : undefined;
+  const entryStatus = data?.entry_status === 'withdrawn' || data?.entry_status === 'removed'
+    ? data.entry_status
+    : null;
+  const sourceCropId = typeof data?.source_crop_id === 'number' && Number.isFinite(data.source_crop_id)
+    ? data.source_crop_id
+    : null;
+  return {
+    cropId: typeof data?.public_crop_id === 'number' && Number.isFinite(data.public_crop_id)
+      ? data.public_crop_id
+      : cropId,
+    entryStatus,
+    sourceCropId,
+    canRestore: data?.can_restore === true,
+  };
+}
+
 export default function PublicCropLibraryPage() {
   const { user, refreshUser, activeProjectId } = useAuth();
   const { isGuestDemo, restrictionMessage, blockInGuestDemo } = useGuestDemoGuard();
@@ -179,6 +217,7 @@ export default function PublicCropLibraryPage() {
   const hasExplicitLibraryState = hasCropIdParam(searchParams) || searchParams.has('tab') || searchParams.has('discussionId');
   const storedViewState = hasExplicitLibraryState ? null : getStoredPublicCropLibraryViewState();
   const activeTab = getPublicCropTabIndex(searchParams.get('tab'), selectedTopicIdFromUrl);
+  const activeTabRef = useRef<number>(activeTab);
   const [rangeMenuAnchor, setRangeMenuAnchor] = useState<HTMLElement | null>(null);
   const [showEmptyRanges, setShowEmptyRanges] = useState(false);
   const selectedTopicId = activeTab === PUBLIC_CROP_TAB_INDEX_BY_PARAM.discussion ? selectedTopicIdFromUrl : null;
@@ -189,12 +228,16 @@ export default function PublicCropLibraryPage() {
     selectedCropIdFromUrl ?? storedViewState?.cropId ?? getStoredPublicCropId()
   ));
   const selectedCropIdRef = useRef<number | null>(selectedCropId);
-  // Tracks the cropId our own updateSelectedCropId last navigated to,
-  // while that navigate() is still in flight (cleared once the URL catches
-  // up, or once an external navigation is detected). See updateSelectedCropId.
-  const pendingNavigationCropIdRef = useRef<number | null>(selectedCropId);
+  // Tracks the cropId our own navigation last targeted while navigate() is
+  // still in flight (`undefined` = idle, `null` = deselection in flight,
+  // `number` = selection in flight). Distinguishing `undefined` from `null`
+  // keeps a deselection from snapping back to a still-stale URL cropId.
+  const pendingNavigationCropIdRef = useRef<number | null | undefined>(undefined);
+  const missingCropCheckRef = useRef<number | null>(null);
   const [loadStatus, setLoadStatus] = useState<PublicCropLoadStatus>('loading');
   const [loadError, setLoadError] = useState('');
+  const [unavailableEntry, setUnavailableEntry] = useState<UnavailablePublicCropNotice | null>(null);
+  const [restoringUnavailableEntry, setRestoringUnavailableEntry] = useState(false);
   const [newTopicOpen, setNewTopicOpen] = useState(false);
   const [topicTitle, setTopicTitle] = useState('');
   const [commentBody, setCommentBody] = useState('');
@@ -215,6 +258,8 @@ export default function PublicCropLibraryPage() {
   const [translationDialogOpen, setTranslationDialogOpen] = useState(false);
   const [relinkSpeciesDialogOpen, setRelinkSpeciesDialogOpen] = useState(false);
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
+  const [removeDialogIsOwn, setRemoveDialogIsOwn] = useState(false);
+  const [removeDialogCropName, setRemoveDialogCropName] = useState('');
   const [removeReason, setRemoveReason] = useState<PublicCropRemovalReason | ''>('');
   const [removing, setRemoving] = useState(false);
   const [descriptionDrafts, setDescriptionDrafts] = useState<Record<string, string>>({});
@@ -258,6 +303,10 @@ export default function PublicCropLibraryPage() {
   const [commentActionMenu, setCommentActionMenu] = useState<{ commentId: number; anchorElement: HTMLElement } | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<number | null>(null);
   const isCropLoading = loadStatus === 'loading';
+  const hasUnavailableNotice = Boolean(unavailableEntry);
+  useLayoutEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
   useLayoutEffect(() => {
     if (useCompactLibraryLayout) {
       return undefined;
@@ -279,7 +328,7 @@ export default function PublicCropLibraryPage() {
       window.removeEventListener('resize', updateMaxHeight);
       resizeObserver?.disconnect();
     };
-  }, [useCompactLibraryLayout, loadError, isCropLoading]);
+  }, [useCompactLibraryLayout, loadError, isCropLoading, hasUnavailableNotice]);
   // The guest demo may read and import, but every write to the shared library is rejected.
   const canEditPublicCrop = Boolean(user) && !isGuestDemo;
   const guestDemoEditReason = isGuestDemo ? restrictionMessage('cropLibraryEdit') : undefined;
@@ -358,7 +407,7 @@ export default function PublicCropLibraryPage() {
     if (cropId !== null) {
       nextParams.set('cropId', String(cropId));
 
-      const nextTab = tab ?? activeTab;
+      const nextTab = tab ?? activeTabRef.current;
       const tabParam = PUBLIC_CROP_TAB_BY_INDEX[nextTab] ?? 'details';
       if (tabParam !== 'details') {
         nextParams.set('tab', tabParam);
@@ -372,10 +421,16 @@ export default function PublicCropLibraryPage() {
     }
 
     const nextSearch = nextParams.toString();
-    navigate(nextSearch ? `?${nextSearch}` : '', { replace });
-  }, [activeTab, navigate]);
+    navigate({ search: nextSearch ? `?${nextSearch}` : '' }, { replace });
+  }, [navigate]);
 
-  const updateSelectedCropId = useCallback((cropId: number | null, options: { replace?: boolean; speciesViewKey?: string | null } = {}): void => {
+  const updateSelectedCropId = useCallback((
+    cropId: number | null,
+    options: { replace?: boolean; speciesViewKey?: string | null; preserveUnavailableNotice?: boolean } = {},
+  ): void => {
+    if (cropId !== null || !options.preserveUnavailableNotice) {
+      setUnavailableEntry(null);
+    }
     setSelectedSpeciesViewKey(options.speciesViewKey ?? null);
     setSelectedCropId(cropId);
     selectedCropIdRef.current = cropId;
@@ -388,27 +443,33 @@ export default function PublicCropLibraryPage() {
     // value in the meantime (see pendingNavigationCropIdRef below).
     pendingNavigationCropIdRef.current = cropId;
     if (cropId === null) {
-      window.localStorage.removeItem(SELECTED_PUBLIC_CROP_STORAGE_KEY);
+      clearStoredPublicCropSelection();
     } else {
       window.localStorage.setItem(SELECTED_PUBLIC_CROP_STORAGE_KEY, String(cropId));
     }
     navigateToLibraryState({
       cropId,
-      tab: activeTab,
+      tab: activeTabRef.current,
       discussionId: null,
       replace: options.replace ?? true,
     });
-  }, [activeTab, navigateToLibraryState]);
+  }, [navigateToLibraryState]);
+
+  const selectedCrop = useMemo(
+    () => crops.find((crop) => crop.id === selectedCropId) ?? null,
+    [crops, selectedCropId],
+  );
+  const isOwnPublicCrop = Boolean(selectedCrop?.is_contributor);
 
   const handleSelectedTopicMissing = useCallback((): void => {
-    if (selectedCropId === null) return;
+    if (selectedCrop === null) return;
     navigateToLibraryState({
-      cropId: selectedCropId,
+      cropId: selectedCrop.id,
       tab: PUBLIC_CROP_TAB_INDEX_BY_PARAM.discussion,
       discussionId: null,
       replace: true,
     });
-  }, [navigateToLibraryState, selectedCropId]);
+  }, [navigateToLibraryState, selectedCrop]);
 
   const {
     topics,
@@ -422,7 +483,7 @@ export default function PublicCropLibraryPage() {
     applyCreatedTopic,
     clearComments,
   } = usePublicCropDiscussion({
-    cropId: selectedCropId,
+    cropId: selectedCrop?.id ?? null,
     topicId: selectedTopicId,
     liveUpdates: Boolean(user),
     onSelectedTopicMissing: handleSelectedTopicMissing,
@@ -431,10 +492,10 @@ export default function PublicCropLibraryPage() {
   const reloadDiscussionAfterNameChange = useCallback(async (): Promise<void> => {
     if (selectedTopicId !== null) {
       await refreshTopicsAndComments();
-    } else if (selectedCropId !== null) {
-      await reloadCollaboration(selectedCropId);
+    } else if (selectedCrop !== null) {
+      await reloadCollaboration(selectedCrop.id);
     }
-  }, [refreshTopicsAndComments, reloadCollaboration, selectedCropId, selectedTopicId]);
+  }, [refreshTopicsAndComments, reloadCollaboration, selectedCrop, selectedTopicId]);
   const anonymousPostingNotice = user && !isGuestDemo && !user.public_display_name ? (
     <AnonymousPostingNotice t={t} onSaved={reloadDiscussionAfterNameChange} />
   ) : null;
@@ -445,20 +506,20 @@ export default function PublicCropLibraryPage() {
   }, [updateSelectedCropId]);
 
   const persistViewState = useCallback((overrides: Partial<PublicCropLibraryViewState> = {}): void => {
-    if (selectedCropId === null) {
+    if (selectedCrop === null) {
       return;
     }
 
     const tab = PUBLIC_CROP_TAB_BY_INDEX[activeTab] ?? 'details';
     storePublicCropLibraryViewState({
-      cropId: selectedCropId,
+      cropId: selectedCrop.id,
       tab,
       discussionId: tab === 'discussion' ? selectedTopicId : null,
       query,
       listScrollTop: cropListScrollTopRef.current,
       ...overrides,
     });
-  }, [activeTab, query, selectedCropId, selectedTopicId]);
+  }, [activeTab, query, selectedCrop, selectedTopicId]);
 
   const handleCropListScroll = useCallback((event: UIEvent<HTMLUListElement>): void => {
     cropListScrollTopRef.current = event.currentTarget.scrollTop;
@@ -471,11 +532,6 @@ export default function PublicCropLibraryPage() {
     }
     return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
   }, [locale, t]);
-
-  const selectedCrop = useMemo(
-    () => crops.find((crop) => crop.id === selectedCropId) ?? null,
-    [crops, selectedCropId],
-  );
   const libraryFilterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
   const normalizedSearchQuery = normalizePublicCropSearchQuery(query);
   const filterMatchingLibraryCrops = useMemo(
@@ -802,27 +858,25 @@ export default function PublicCropLibraryPage() {
   }, [selectedCropId]);
 
   useEffect(() => {
-    if (selectedCropIdFromUrl !== null) {
+    if (pendingNavigationCropIdRef.current !== undefined) {
       if (pendingNavigationCropIdRef.current === selectedCropIdFromUrl) {
         // Our own navigate() just landed — selectedCropId was already set
         // optimistically when it was issued, so there's nothing left to sync.
-        pendingNavigationCropIdRef.current = null;
+        pendingNavigationCropIdRef.current = undefined;
         return;
       }
-      if (pendingNavigationCropIdRef.current !== null) {
-        // Our own navigate() is still resolving; the URL hasn't caught up
-        // with it yet. Leave selectedCropId alone instead of reading this
-        // stale URL as authoritative and snapping the selection back to
-        // whatever it said before we picked something new — that snap-back
-        // (followed by the correction once the URL does catch up) is what
-        // made the crop list, and the import/update button that follows
-        // selectedCrop, look like they were toggling after every pick.
-        return;
-      }
+      // Our own navigate() is still resolving; the URL hasn't caught up with
+      // it yet. Leave selectedCropId alone (including when deselecting to
+      // `null`) instead of reading a stale URL or storage entry as
+      // authoritative and snapping selection back.
+      return;
+    }
+
+    if (selectedCropIdFromUrl !== null) {
       if (selectedCropId !== selectedCropIdFromUrl) {
         setSelectedCropId(selectedCropIdFromUrl);
         selectedCropIdRef.current = selectedCropIdFromUrl;
-        window.localStorage.setItem(SELECTED_PUBLIC_CROP_STORAGE_KEY, String(selectedCropIdFromUrl));
+        setUnavailableEntry(null);
       }
       return;
     }
@@ -839,6 +893,7 @@ export default function PublicCropLibraryPage() {
           setQuery(savedViewState.query);
         }
         cropListScrollTopRef.current = savedViewState.listScrollTop;
+        pendingNavigationCropIdRef.current = savedViewState.cropId;
         navigateToLibraryState({
           cropId: savedViewState.cropId,
           tab: PUBLIC_CROP_TAB_INDEX_BY_PARAM[savedViewState.tab],
@@ -855,21 +910,31 @@ export default function PublicCropLibraryPage() {
         setSelectedCropId(storedCropId);
         selectedCropIdRef.current = storedCropId;
       }
+      pendingNavigationCropIdRef.current = storedCropId;
       navigateToLibraryState({
         cropId: storedCropId,
-        tab: activeTab,
+        tab: activeTabRef.current,
         discussionId: null,
         replace: true,
       });
-    }
-  }, [activeTab, hasExplicitLibraryState, navigateToLibraryState, query, selectedCropId, selectedCropIdFromUrl]);
-
-  useEffect(() => {
-    if (!hasExplicitLibraryState || selectedCropId === null) {
       return;
     }
+
+    if (hasExplicitLibraryState) {
+      // Stale or malformed library params without a valid cropId (e.g.
+      // ?tab=discussion or ?cropId=abc): drop them once with replace.
+      pendingNavigationCropIdRef.current = null;
+      navigateToLibraryState({ cropId: null, replace: true });
+    }
+  }, [hasExplicitLibraryState, navigateToLibraryState, query, selectedCropId, selectedCropIdFromUrl]);
+
+  useEffect(() => {
+    if (!hasExplicitLibraryState || selectedCrop === null) {
+      return;
+    }
+    window.localStorage.setItem(SELECTED_PUBLIC_CROP_STORAGE_KEY, String(selectedCrop.id));
     persistViewState();
-  }, [hasExplicitLibraryState, persistViewState, selectedCropId]);
+  }, [hasExplicitLibraryState, persistViewState, selectedCrop]);
 
   useEffect(() => {
     if (loadStatus !== 'success' || selectedCropId === null || crops.length === 0) {
@@ -888,6 +953,22 @@ export default function PublicCropLibraryPage() {
       }
     }, 0);
   }, [crops.length, loadStatus, selectedCropId]);
+
+  const upsertCropInList = useCallback((updatedCrop: PublicCrop): void => {
+    cropListRequestIdRef.current += 1;
+    savedCropsRef.current.set(updatedCrop.id, updatedCrop);
+    setLoadError('');
+    setLoadStatus('success');
+    setCrops((current) => {
+      const existingIndex = current.findIndex((crop) => crop.id === updatedCrop.id);
+      if (existingIndex === -1) {
+        return [updatedCrop, ...current];
+      }
+      const next = [...current];
+      next[existingIndex] = updatedCrop;
+      return next;
+    });
+  }, []);
 
   const loadCrops = useCallback(async (
     { preserveExisting = false }: { preserveExisting?: boolean } = {},
@@ -908,10 +989,12 @@ export default function PublicCropLibraryPage() {
           if (requestId !== cropListRequestIdRef.current) {
             return;
           }
-          const entryUnavailable = axios.isAxiosError(error)
-            && [403, 404, 410].includes(error.response?.status ?? 0);
+          const entryUnavailable = isEntryUnavailableError(error);
           if (preserveExisting && !entryUnavailable) throw error;
-          updateSelectedCropId(null);
+          if (entryUnavailable) {
+            setUnavailableEntry(parseUnavailablePublicCropNotice(currentSelectedCropId, error));
+          }
+          updateSelectedCropId(null, { replace: true, preserveUnavailableNotice: entryUnavailable });
         }
       }
       if (requestId !== cropListRequestIdRef.current) {
@@ -928,7 +1011,7 @@ export default function PublicCropLibraryPage() {
         setLoadStatus('success');
       } else {
         setCrops([]);
-        updateSelectedCropId(null);
+        updateSelectedCropId(null, { replace: true });
         setLoadStatus('error');
       }
     }
@@ -937,6 +1020,41 @@ export default function PublicCropLibraryPage() {
   useEffect(() => {
     void loadCrops();
   }, [loadCrops]);
+
+  useEffect(() => {
+    if (loadStatus !== 'success' || selectedCropId === null || selectedCrop !== null) {
+      missingCropCheckRef.current = null;
+      return;
+    }
+    if (missingCropCheckRef.current === selectedCropId) {
+      return;
+    }
+    missingCropCheckRef.current = selectedCropId;
+    const targetCropId = selectedCropId;
+    let cancelled = false;
+    publicCropAPI.get(targetCropId)
+      .then((response) => {
+        if (cancelled || selectedCropIdRef.current !== targetCropId) {
+          return;
+        }
+        missingCropCheckRef.current = null;
+        upsertCropInList(response.data);
+      })
+      .catch((error) => {
+        if (cancelled || selectedCropIdRef.current !== targetCropId) {
+          return;
+        }
+        missingCropCheckRef.current = null;
+        const entryUnavailable = isEntryUnavailableError(error);
+        if (entryUnavailable) {
+          setUnavailableEntry(parseUnavailablePublicCropNotice(targetCropId, error));
+        }
+        updateSelectedCropId(null, { replace: true, preserveUnavailableNotice: entryUnavailable });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadStatus, selectedCrop, selectedCropId, updateSelectedCropId, upsertCropInList]);
 
   useEffect(() => {
     setCommentBody('');
@@ -1158,9 +1276,11 @@ export default function PublicCropLibraryPage() {
     if (!selectedCrop) {
       return;
     }
+    setRemoveDialogIsOwn(isOwnPublicCrop);
+    setRemoveDialogCropName(getCropTitle(selectedCrop, t, language));
     setRemoveReason('');
     setRemoveDialogOpen(true);
-  }, [selectedCrop]);
+  }, [isOwnPublicCrop, language, selectedCrop, t]);
 
   const closeRemoveDialog = (): void => {
     if (removing) {
@@ -1171,26 +1291,62 @@ export default function PublicCropLibraryPage() {
   };
 
   const handleConfirmRemove = async (): Promise<void> => {
-    if (!selectedCrop || !removeReason) {
+    if (!selectedCrop || (!isOwnPublicCrop && !removeReason)) {
       return;
     }
+    const targetCrop = selectedCrop;
+    const withdrawingOwnEntry = isOwnPublicCrop;
     setRemoving(true);
     try {
-      await publicCropAPI.remove(selectedCrop.id, removeReason);
+      await publicCropAPI.remove(
+        targetCrop.id,
+        withdrawingOwnEntry ? undefined : (removeReason || undefined),
+      );
+      savedCropsRef.current.delete(targetCrop.id);
       showGlobalSnackbar({
-        message: t('library.removeSuccess', { name: getCropTitle(selectedCrop, t, language) }),
+        message: t(withdrawingOwnEntry ? 'library.withdrawSuccess' : 'library.removeSuccess', {
+          name: getCropTitle(targetCrop, t, language),
+        }),
         severity: 'success',
       });
       setRemoveDialogOpen(false);
       setRemoveReason('');
-      updateSelectedCropId(null);
+      updateSelectedCropId(null, { replace: true });
       await loadCrops();
     } catch {
-      showGlobalSnackbar({ message: t('library.removeError'), severity: 'error' });
+      showGlobalSnackbar({
+        message: t(withdrawingOwnEntry ? 'library.withdrawError' : 'library.removeError'),
+        severity: 'error',
+      });
     } finally {
       setRemoving(false);
     }
   };
+
+  const handleRestoreUnavailableEntry = useCallback(async (): Promise<void> => {
+    if (!unavailableEntry || !unavailableEntry.canRestore || restoringUnavailableEntry) {
+      return;
+    }
+    setRestoringUnavailableEntry(true);
+    try {
+      const response = await publicCropAPI.restore(unavailableEntry.cropId);
+      const restoredCrop = response.data;
+      setUnavailableEntry(null);
+      upsertCropInList(restoredCrop);
+      updateSelectedCropId(restoredCrop.id, { replace: true });
+      showGlobalSnackbar({
+        message: t('library.moderation.removed.restoreSuccess', {
+          name: getCropTitle(restoredCrop, t, language),
+        }),
+        severity: 'success',
+      });
+      void loadCrops({ preserveExisting: true });
+    } catch {
+      showGlobalSnackbar({ message: t('library.moderation.removed.restoreError'), severity: 'error' });
+    } finally {
+      setRestoringUnavailableEntry(false);
+    }
+  }, [language, loadCrops, restoringUnavailableEntry, t, unavailableEntry, updateSelectedCropId, upsertCropInList]);
 
   const openRelinkSpeciesDialog = useCallback((): void => {
     if (!selectedCrop) {
@@ -1230,7 +1386,7 @@ export default function PublicCropLibraryPage() {
             }] : []),
             ...(selectedCrop ? [{
               id: 'public-crop-library-remove',
-              label: t('library.removeAction'),
+              label: isOwnPublicCrop ? t('library.withdrawAction') : t('library.removeAction'),
               onClick: openRemoveDialog,
               destructive: true,
             }] : []),
@@ -1238,7 +1394,7 @@ export default function PublicCropLibraryPage() {
         },
       ]
       : []
-  ), [canModeratePublicLibrary, openModeration, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
+  ), [canModeratePublicLibrary, isOwnPublicCrop, openModeration, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
 
   useTopbarContextActions(setTopbarContextActions, topbarContextActions);
 
@@ -1263,22 +1419,6 @@ export default function PublicCropLibraryPage() {
   ), [crops, directEditDisabledReason, focusSearch, goToRelativeCrop, handleImport, importingId, isSelectedSpeciesPending, openEditDialog, primaryImport, selectedCrop, t, varietyImport]);
 
   useRegisterCommands('public-crop-library-page', commandSpecs);
-
-  const upsertCropInList = (updatedCrop: PublicCrop): void => {
-    cropListRequestIdRef.current += 1;
-    savedCropsRef.current.set(updatedCrop.id, updatedCrop);
-    setLoadError('');
-    setLoadStatus('success');
-    setCrops((current) => {
-      const existingIndex = current.findIndex((crop) => crop.id === updatedCrop.id);
-      if (existingIndex === -1) {
-        return [updatedCrop, ...current];
-      }
-      const next = [...current];
-      next[existingIndex] = updatedCrop;
-      return next;
-    });
-  };
 
   const handleSpeciesRelinked = async (
     result: PublicCropSpeciesRelinkResponse,
@@ -1634,6 +1774,60 @@ export default function PublicCropLibraryPage() {
         <Stack spacing={2}>
           <GuestDemoNotice messageKey="cropLibraryNotice" />
           {loadError ? <Alert severity="error" sx={loadRetryAlertSx} action={<LoadRetryButton disabled={isCropLoading} onClick={() => { void loadCrops({ preserveExisting: crops.length > 0 }); }} />}>{loadError}</Alert> : null}
+          {unavailableEntry ? (
+            <Alert
+              severity="info"
+              sx={loadRetryAlertSx}
+              onClose={() => setUnavailableEntry(null)}
+            >
+              <Stack spacing={1}>
+                <Typography variant="body2">
+                  {unavailableEntry.entryStatus === 'withdrawn'
+                    ? t('library.page.entryUnavailable.withdrawn')
+                    : unavailableEntry.entryStatus === 'removed'
+                      ? t('library.page.entryUnavailable.removed')
+                      : t('library.page.entryUnavailable.generic')}
+                </Typography>
+                {unavailableEntry.sourceCropId !== null || unavailableEntry.canRestore ? (
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                    {unavailableEntry.sourceCropId !== null ? (
+                      <Button
+                        component={RouterLink}
+                        to={`/app/crops?cropId=${unavailableEntry.sourceCropId}`}
+                        size="small"
+                        variant="outlined"
+                      >
+                        {t('library.page.entryUnavailable.openCropToRepublish')}
+                      </Button>
+                    ) : null}
+                    {unavailableEntry.canRestore ? (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        startIcon={<RestoreOutlinedIcon fontSize="small" />}
+                        disabled={restoringUnavailableEntry}
+                        onClick={() => void handleRestoreUnavailableEntry()}
+                      >
+                        {restoringUnavailableEntry
+                          ? t('library.moderation.saving')
+                          : t('library.moderation.removed.restore')}
+                      </Button>
+                    ) : null}
+                    {unavailableEntry.entryStatus === 'removed' && canModeratePublicLibrary ? (
+                      <Button
+                        component={RouterLink}
+                        to="/app/public-library-moderation"
+                        size="small"
+                        variant="outlined"
+                      >
+                        {t('library.moderation.title')}
+                      </Button>
+                    ) : null}
+                  </Stack>
+                ) : null}
+              </Stack>
+            </Alert>
+          ) : null}
 
           {(!loadError || crops.length > 0) ? <Box
             ref={libraryAreaRef}
@@ -2481,37 +2675,41 @@ export default function PublicCropLibraryPage() {
         varietyEditable={canManageModeratorRequests}
       />
       <Dialog open={removeDialogOpen} onClose={closeRemoveDialog} maxWidth="sm" fullWidth>
-        <DialogTitle>{t('library.removeDialog.title')}</DialogTitle>
+        <DialogTitle>
+          {removeDialogIsOwn ? t('library.withdrawDialog.title') : t('library.removeDialog.title')}
+        </DialogTitle>
         <DialogContent sx={{ pt: 1 }}>
-          <Typography variant="body1" color="text.secondary" sx={{ mb: 2 }}>
-            {t('library.removeDialog.moderationMessage', {
-              name: selectedCrop ? getCropTitle(selectedCrop, t, language) : '',
+          <Typography variant="body1" color="text.secondary" sx={{ mb: removeDialogIsOwn ? 0 : 2 }}>
+            {t(removeDialogIsOwn ? 'library.withdrawDialog.message' : 'library.removeDialog.moderationMessage', {
+              name: removeDialogCropName,
             })}
           </Typography>
-          <FormControl fullWidth size="small">
-            <InputLabel id="public-crop-removal-reason-label">
-              {t('library.removeDialog.reasonLabel')}
-            </InputLabel>
-            <Select
-              labelId="public-crop-removal-reason-label"
-              value={removeReason}
-              label={t('library.removeDialog.reasonLabel')}
-              onChange={(event) => setRemoveReason(event.target.value as PublicCropRemovalReason)}
-            >
-              {([
-                'accidental_publication',
-                'test_data',
-                'duplicate',
-                'wrong_mapping',
-                'unlawful_content',
-                'other',
-              ] as PublicCropRemovalReason[]).map((reason) => (
-                <MenuItem key={reason} value={reason}>
-                  {t(`library.removeReasons.${reason}`)}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+          {!removeDialogIsOwn ? (
+            <FormControl fullWidth size="small">
+              <InputLabel id="public-crop-removal-reason-label">
+                {t('library.removeDialog.reasonLabel')}
+              </InputLabel>
+              <Select
+                labelId="public-crop-removal-reason-label"
+                value={removeReason}
+                label={t('library.removeDialog.reasonLabel')}
+                onChange={(event) => setRemoveReason(event.target.value as PublicCropRemovalReason)}
+              >
+                {([
+                  'accidental_publication',
+                  'test_data',
+                  'duplicate',
+                  'wrong_mapping',
+                  'unlawful_content',
+                  'other',
+                ] as PublicCropRemovalReason[]).map((reason) => (
+                  <MenuItem key={reason} value={reason}>
+                    {t(`library.removeReasons.${reason}`)}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          ) : null}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5, pt: 1 }}>
           <Button variant="outlined" onClick={closeRemoveDialog} disabled={removing}>
@@ -2520,17 +2718,21 @@ export default function PublicCropLibraryPage() {
           <DisabledActionTooltip
             title={removing
               ? t('common:disabledReasons.busy')
-              : !removeReason
+              : !removeDialogIsOwn && !removeReason
                 ? t('disabledReasons.selectRemovalReason')
                 : ''}
           >
             <Button
               color="error"
               variant="contained"
-              disabled={!removeReason || removing}
+              disabled={(!removeDialogIsOwn && !removeReason) || removing}
               onClick={() => void handleConfirmRemove()}
             >
-              {removing ? t('library.moderation.saving') : t('library.removeAction')}
+              {removing
+                ? t('library.moderation.saving')
+                : removeDialogIsOwn
+                  ? t('library.withdrawDialog.confirm')
+                  : t('library.removeAction')}
             </Button>
           </DisabledActionTooltip>
         </DialogActions>

@@ -46,6 +46,7 @@ from farm.services.public_crops import (
     PUBLIC_CROP_EDITABLE_FIELDS,
     find_general_public_crop,
     is_project_crop_up_to_date,
+    is_public_crop_contributor,
     public_crop_proposed_restore_version,
 )
 from farm.services.public_pseudonyms import has_public_name, number_topic_authors
@@ -175,6 +176,9 @@ class PublicCropSerializer(serializers.ModelSerializer):
     """
 
     created_by_label = serializers.SerializerMethodField()
+    is_contributor = serializers.SerializerMethodField(
+        help_text='Whether the requesting user is the contributor who published this entry.',
+    )
     crop_family = PlantFamilyField(read_only=True)
     light_requirement = CropLightField(read_only=True)
     crop_family_display_name = serializers.SerializerMethodField(
@@ -335,6 +339,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
             'created_by_label',
+            'is_contributor',
             'source_project_crop',
             'source_project',
             'project_import_status',
@@ -386,6 +391,11 @@ class PublicCropSerializer(serializers.ModelSerializer):
 
     def get_created_by_label(self, obj: PublicCrop) -> str:
         return obj.created_by_label
+
+    def get_is_contributor(self, obj: PublicCrop) -> bool:
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        return is_public_crop_contributor(public_crop=obj, user=user)
 
     def _general_crop_index(self, project_id: int | None) -> GeneralCropIndex:
         """The project's Sorte-to-Kultur fallback map, built at most once per project.
