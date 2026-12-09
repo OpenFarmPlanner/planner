@@ -86,8 +86,8 @@ test('selected nutrient demand stays readable in both French filters', async ({ 
   }
 });
 
-test('public crop library supports quick import, direct edit, versions, discussion, and mobile layout', async ({ page, request }) => {
-  // Covers import, library browsing, a reload, a discussion thread, an edit,
+test('public crop library supports quick import, moderator edit, versions, discussion, and mobile layout', async ({ page, request }) => {
+  // Covers import, library browsing, a reload, a discussion thread, a moderator's edit,
   // version restore, and a full mobile-viewport re-check in one scenario —
   // comfortably over the default 60s budget on a loaded CI runner, so it
   // gets an explicit extension.
@@ -96,7 +96,8 @@ test('public crop library supports quick import, direct edit, versions, discussi
   const scenarioId = `public-crop-library-${Date.now()}`;
 
   try {
-    await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
+    // Only library moderators edit entries directly (#2417).
+    await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true, libraryModerator: true });
     const publicCrop = await publishUniquePublicCrop(page);
 
     await page.goto('/app/crops');
@@ -191,7 +192,7 @@ test('public crop library supports quick import, direct edit, versions, discussi
     await expect(growthDurationInput).toHaveValue('42');
     await growthDurationInput.fill('48');
     await expect(growthDurationInput).toHaveValue('48');
-    const saveButton = editDialog.getByRole('button', { name: 'Speichern' });
+    const saveButton = editDialog.getByRole('button', { name: 'Bibliothek aktualisieren' });
     await expect(saveButton).toBeEnabled();
     const [saveResponse] = await Promise.all([
       page.waitForResponse((response) => (
@@ -540,6 +541,48 @@ test.describe('quick import dialog on touch phones', () => {
       await resetE2EScenario(request, scenarioId);
     }
   });
+});
+
+test('an ordinary user cannot open or call the direct library editor', async ({ page, request }) => {
+  const scenarioId = `public-crop-library-ordinary-${Date.now()}`;
+
+  try {
+    await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true });
+    const publicCrop = await publishUniquePublicCrop(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/app/crop-library?cropId=${publicCrop.id}`);
+    await expect(page.getByRole('heading', { name: 'Allgemeine Informationen' })).toBeVisible();
+
+    const edit = page.getByTestId('public-crop-detail-header').getByRole('button', { name: 'Bearbeiten' });
+    await expect(edit).toBeDisabled();
+    await edit.locator('..').hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Nur Moderatoren können Bibliothekseinträge direkt bearbeiten.');
+    await page.keyboard.press('Alt+E');
+    await expect(page.getByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' })).toHaveCount(0);
+
+    // The server enforces the boundary too, not only the disabled button.
+    const direct = await page.evaluate(async (entryId) => {
+      const csrfToken = document.cookie.split('; ').find((row) => row.startsWith('csrftoken='))?.split('=')[1] ?? '';
+      const response = await fetch(`/api/public-crops/${entryId}/`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+        body: JSON.stringify({ notes: 'Direct write' }),
+      });
+      return { status: response.status, body: await response.json() as { code?: string } };
+    }, publicCrop.id);
+    expect(direct.status).toBe(403);
+    expect(direct.body.code).toBe('library_editor_moderator_required');
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Kulturbibliothek' })).toBeVisible();
+    await expect(page.getByText('Nur Moderatoren können Bibliothekseinträge direkt bearbeiten.')).toHaveCount(0);
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(375);
+  } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
 });
 
 test('quick import dialog keeps its desktop split view without a back control', async ({ page, request }) => {

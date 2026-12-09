@@ -78,7 +78,7 @@ import { useTranslation } from '../../i18n';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { getLanguageDisplayName, normalizeLanguageTag } from '../../i18n/languages';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
-import { extractApiErrorCode } from '../../api/errors';
+import { extractApiErrorCode, LIBRARY_EDITOR_MODERATOR_REQUIRED_CODE } from '../../api/errors';
 import { LocalizedMarkdownNotes } from '../components/LocalizedMarkdownNotes';
 import { buildCropHierarchy, findSpeciesCrop, getCropSpeciesKey, type CropHierarchyItemKind } from '../../crops/cropHierarchy';
 import { filterCropGroupsForSearch } from '../../crops/cropGroupSearch';
@@ -284,6 +284,9 @@ export default function PublicCropLibraryPage() {
   const canEditPublicCrop = Boolean(user) && !isGuestDemo;
   const guestDemoEditReason = isGuestDemo ? restrictionMessage('cropLibraryEdit') : undefined;
   const canModeratePublicLibrary = Boolean(user?.is_public_library_moderator || user?.is_staff || user?.is_superuser);
+  // Only moderators edit library entries directly; everyone else contributes from their own crops (#2417).
+  const directEditDisabledReason = guestDemoEditReason
+    ?? (canModeratePublicLibrary ? undefined : t('library.page.edit.moderatorsOnly'));
   const canManageModeratorRequests = Boolean(user?.is_staff || user?.is_superuser);
   const [pendingModerationCount, setPendingModerationCount] = useState(0);
 
@@ -1128,12 +1131,12 @@ export default function PublicCropLibraryPage() {
   }, [importConflict, performImport]);
 
   const openEditDialog = useCallback((): void => {
-    if (!selectedCrop || blockInGuestDemo('cropLibraryEdit')) {
+    if (!selectedCrop || blockInGuestDemo('cropLibraryEdit') || !canModeratePublicLibrary) {
       return;
     }
     setDescriptionDrafts(buildPublicCropDescriptionDrafts(selectedCrop));
     setEditDialogOpen(true);
-  }, [blockInGuestDemo, selectedCrop]);
+  }, [blockInGuestDemo, canModeratePublicLibrary, selectedCrop]);
 
   const closeEditDialog = (): void => {
     setEditDialogOpen(false);
@@ -1251,11 +1254,12 @@ export default function PublicCropLibraryPage() {
       goToRelativeCrop,
       handleImport: () => void handleImport(),
       openEditDialog,
+      canEdit: !directEditDisabledReason,
       selectedCrop,
       importAction: primaryImport,
       importing: importingId !== null || isSelectedSpeciesPending || Boolean(varietyImport),
     })
-  ), [crops, focusSearch, goToRelativeCrop, handleImport, importingId, isSelectedSpeciesPending, openEditDialog, primaryImport, selectedCrop, t, varietyImport]);
+  ), [crops, directEditDisabledReason, focusSearch, goToRelativeCrop, handleImport, importingId, isSelectedSpeciesPending, openEditDialog, primaryImport, selectedCrop, t, varietyImport]);
 
   useRegisterCommands('public-crop-library-page', commandSpecs);
 
@@ -1356,6 +1360,10 @@ export default function PublicCropLibraryPage() {
         && (error.response.data as { code?: string } | undefined)?.code === 'public_crop_variety_conflict'
       ) {
         showGlobalSnackbar({ message: t('form.varietyConflict'), severity: 'error' });
+        return;
+      }
+      if (extractApiErrorCode(error) === LIBRARY_EDITOR_MODERATOR_REQUIRED_CODE) {
+        showGlobalSnackbar({ message: t('library.page.edit.moderatorsOnly'), severity: 'error' });
         return;
       }
       showGlobalSnackbar({ message: t('library.page.edit.error'), severity: 'error' });
@@ -1584,8 +1592,8 @@ export default function PublicCropLibraryPage() {
           label: t('library.page.edit.open'),
           icon: <EditOutlinedIcon fontSize="small" />,
           onClick: openEditDialog,
-          disabled: Boolean(guestDemoEditReason),
-          tooltip: guestDemoEditReason,
+          disabled: Boolean(directEditDisabledReason),
+          tooltip: directEditDisabledReason,
         },
         ...(hasSeparateUpdate ? [{
           label: importingId !== null ? t('library.importing') : t(PUBLIC_CROP_IMPORT_LABELS.update),
@@ -1606,7 +1614,7 @@ export default function PublicCropLibraryPage() {
     />
   ) : null), [
     activeTab,
-    guestDemoEditReason,
+    directEditDisabledReason,
     handleImport,
     hasSeparateUpdate,
     importingId,

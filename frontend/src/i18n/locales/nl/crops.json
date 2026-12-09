@@ -1157,8 +1157,10 @@
       },
       "edit": {
         "open": "Bewerken",
+        "moderatorsOnly": "Alleen moderators kunnen bibliotheekitems rechtstreeks bewerken.",
         "title": "Openbaar gewas bewerken",
         "save": "Opslaan",
+        "updateLibrary": "Bibliotheek bijwerken",
         "saving": "Opslaan…",
         "success": "Het openbare gewas is bijgewerkt.",
         "error": "Het openbare gewas kon niet worden bijgewerkt.",
@@ -1300,9 +1302,9 @@
     "libraryAction": {
       "publish": "Delen met de bibliotheek",
       "publishTooltip": "Koppel aan de gewassenbibliotheek of publiceer je eigen gewas.",
-      "pullUpdate": "Gewas bijwerken",
+      "pullUpdate": "Uit bibliotheek overnemen",
       "pullUpdateTooltip": "De bibliotheek heeft een nieuwere versie. Bekijk de wijzigingen en pas ze op je projectgewas toe.",
-      "pushUpdate": "Bibliotheek bijwerken",
+      "pushUpdate": "Bijdragen aan bibliotheek",
       "pushUpdateTooltip": "Je gewas wijkt af van de gewassenbibliotheek. Deel de waarden of bewaar ze uitsluitend lokaal.",
       "proposalPending": "Voorstel in beoordeling",
       "proposalPendingTooltip": "Je wijzigingen aan de gewassenbibliotheek wachten op goedkeuring.",

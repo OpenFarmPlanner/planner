@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from accounts.trust import grant_established_trust
 from crops.models import CropSpecies
+from crops.permissions import grant_public_library_moderator_access
 from farm.models import Bed, Crop, CropCompanion, EntityRevision, PlantingPlan, Project, PublicCrop
 from farm.services.crop_companions import ImportCompanionIndex, find_kultur
 from farm.tests.api_base import ProjectApiTestCase
@@ -780,6 +781,7 @@ class CompanionLibraryTests(CompanionLibraryTestCase):
         self.assertTrue(relations.filter(crop=imported, companion_family_id='Brassicaceae').exists())
 
     def test_a_direct_edit_rejects_a_neighbour_naming_both_species_and_family(self):
+        grant_public_library_moderator_access(self.user)
         self.publish(self.tomato)
         entry = PublicCrop.objects.get(variety='')
 
@@ -1089,6 +1091,7 @@ class LocalizedCompanionNotesTests(CompanionLibraryTestCase):
         self.assertEqual(CropCompanion.objects.filter(project=self.project).count(), 1)
 
     def test_public_note_edits_and_missing_language_have_no_fallback(self) -> None:
+        grant_public_library_moderator_access(self.user)
         self.publish(self.tomato)
         entry = PublicCrop.objects.get(variety='')
         url = f'/openfarmplanner/api/public-crops/{entry.pk}/'
@@ -1255,6 +1258,7 @@ class LocalizedCompanionNotesTests(CompanionLibraryTestCase):
         self.assertEqual(CropCompanion.objects.get().notes, {'fr': 'Source FR'})
 
     def test_private_and_public_maps_ignore_derived_text_without_an_explicit_language(self) -> None:
+        grant_public_library_moderator_access(self.user)
         relation = self.relate(self.tomato, self.potato)
         private_url = f'{COMPANIONS_URL}{relation.pk}/'
         self.publish(self.tomato)

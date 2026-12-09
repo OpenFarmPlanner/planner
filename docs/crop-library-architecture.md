@@ -18,7 +18,7 @@ two disagree about what exists, this file wins.
 | Publishing wizard (species mapping, original language, duplicate gate, species proposals) | **implemented** |
 | Duplicate detection on `crop_species` + normalized `variety` (cross-language) | **implemented** |
 | Per-language variety trade names (`PublicCropTradeName`): read API, search, duplicate detection, unmoderated editing API with history, revert, reports and throttles | **implemented** (phases 1–2 of [rfc-variety-trade-names.md](./rfc-variety-trade-names.md)); the frontend follows in phase 3 |
-| Direct wiki-style editing of public entries + immutable `PublicCropRevision` history + revert | **implemented** |
+| Direct editing of public entries (library moderators only since #2417) + immutable `PublicCropRevision` history + revert | **implemented** |
 | Threaded discussions (`PublicCropDiscussionTopic` → `…Comment`, soft delete) | **implemented** |
 | Non-destructive lifecycle (`draft`/`published`/`withdrawn`/`removed`) + status events + staff hard delete | **implemented** |
 | Moderation surfaces: species proposals, moderator-access requests, restoring removed entries (`/app/public-library-moderation`) | **implemented** |
@@ -658,8 +658,18 @@ The public Crop Library follows an open-data model:
   shown as clearing the public value (`privateValue` "Nicht angegeben"). This
   mirrors `build_public_crop_payload` server-side, which resolves the same
   fields through `resolve_crop_field`.
+- Only library moderators use the direct editor (`PUT`/`PATCH
+  /api/public-crops/{id}/`, explicit change proposals; #2417). The library
+  page keeps the **Bearbeiten** button visible but disabled for everyone else,
+  with the tooltip "Nur Moderatoren können Bibliothekseinträge direkt
+  bearbeiten."; the editor's primary action reads **Bibliothek aktualisieren**.
+  Ordinary users contribute from their own crops ("Meine Kulturen"): the crop's
+  library action reads **Aus Bibliothek übernehmen** for a pull and **Zur
+  Bibliothek beitragen** for a push, so taking and contributing values are
+  never confused. Server rule: see
+  [account-trust-levels.md](./account-trust-levels.md#the-direct-library-editor-is-moderator-only).
 - Reverting a public entry restores an older snapshot as a new version.
-  A new account submits the restore to moderation first. The approval checks
+  Only a moderator restores live; anyone else's restore goes to moderation first. The approval checks
   the version the proposal was based on before appending a restore revision.
 - Public crop data is intended to be reusable through the app, future
   public APIs, future downloads/exports, and external open-source or

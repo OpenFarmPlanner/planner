@@ -97,7 +97,7 @@ for (const width of [375, 1440]) {
       await input.fill(scenario);
       await page.getByRole('option', { name: new RegExp(`Syntheticus second ${scenario}`) }).click();
       await page.screenshot({ path: info.outputPath(`public-editor-${width}.png`), animations: 'disabled' });
-      await editor.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await editor.getByRole('button', { name: 'Bibliothek aktualisieren', exact: true }).click();
       await expect(editor).toBeHidden();
       const edited = await apiRequest<PublicCrop>(page, 'GET', `/public-crops/${publicCrop.id}/`);
       expect(edited.plant_health?.entries).toEqual([{ name: second.name, catalogue_identity: second.identity_key }]);

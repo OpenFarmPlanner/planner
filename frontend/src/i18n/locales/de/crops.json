@@ -1157,8 +1157,10 @@
       },
       "edit": {
         "open": "Bearbeiten",
+        "moderatorsOnly": "Nur Moderatoren können Bibliothekseinträge direkt bearbeiten.",
         "title": "Öffentliche Kultur bearbeiten",
         "save": "Speichern",
+        "updateLibrary": "Bibliothek aktualisieren",
         "saving": "Speichere…",
         "success": "Die öffentliche Kultur wurde aktualisiert.",
         "error": "Die öffentliche Kultur konnte nicht aktualisiert werden.",
@@ -1300,9 +1302,9 @@
     "libraryAction": {
       "publish": "In Bibliothek teilen",
       "publishTooltip": "Mit der Kulturbibliothek verknüpfen oder eigene Kultur veröffentlichen.",
-      "pullUpdate": "Kultur aktualisieren",
+      "pullUpdate": "Aus Bibliothek übernehmen",
       "pullUpdateTooltip": "Die Bibliothek hat eine neuere Version. Änderungen ansehen und in deine Projektkultur übernehmen.",
-      "pushUpdate": "Bibliothek aktualisieren",
+      "pushUpdate": "Zur Bibliothek beitragen",
       "pushUpdateTooltip": "Deine Kultur weicht von der Kulturbibliothek ab. Teile die Werte oder behalte sie nur lokal.",
       "proposalPending": "Vorschlag in Prüfung",
       "proposalPendingTooltip": "Deine Änderungen an der Kulturbibliothek warten auf Freigabe.",

@@ -293,7 +293,7 @@ describe('CropForm variety override highlighting', () => {
     fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.light_requirement.full_sun' }));
     fireEvent.click(screen.getByRole('option', { name: 'siteHealth.values.light_requirement.partial_shade' }));
     fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
-    const save = await screen.findByRole('button', { name: 'form.save' });
+    const save = await screen.findByRole('button', { name: variant === 'project' ? 'form.save' : 'library.page.edit.updateLibrary' });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));

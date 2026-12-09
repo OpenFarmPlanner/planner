@@ -169,6 +169,12 @@ const backendMessageMap: Record<string, string> = {
  */
 export const GUEST_DEMO_RESTRICTED_CODE = 'guest_demo_restricted';
 
+/**
+ * A non-moderator tried to edit a public library entry directly; ordinary
+ * users contribute from their own crops instead (`farm/crops/views/public.py`).
+ */
+export const LIBRARY_EDITOR_MODERATOR_REQUIRED_CODE = 'library_editor_moderator_required';
+
 const authenticationExpiredDetails = new Set([
   'authentication credentials were not provided.',
   'not authenticated',

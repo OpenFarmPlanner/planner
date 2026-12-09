@@ -11,7 +11,7 @@ const languages = [
     authoritativeClause: 'prevale la versione inglese',
     publicPaths: ['/it', '/it/chi-siamo', '/it/note-legali', '/it/privacy', '/it/termini'],
     routes: {
-      dashboard: 'Panoramica', 'fields-beds': 'Superfici coltivate', crops: 'Colture',
+      dashboard: 'Panoramica', 'fields-beds': 'Superfici coltivate', crops: 'Le mie colture',
       anbauplaene: 'Piano colturale', 'gantt-chart': 'Calendario colturale',
       'yield-overview': 'Panoramica delle rese', 'seed-demand': 'Fabbisogno di sementi',
       'young-plant-demand': 'Fabbisogno di piantine', suppliers: 'Fornitori',
@@ -26,7 +26,7 @@ const languages = [
     authoritativeClause: 'prevalece a versão inglesa',
     publicPaths: ['/pt', '/pt/sobre', '/pt/aviso-legal', '/pt/privacidade', '/pt/termos'],
     routes: {
-      dashboard: 'Visão geral', 'fields-beds': 'Áreas de cultivo', crops: 'Culturas',
+      dashboard: 'Visão geral', 'fields-beds': 'Áreas de cultivo', crops: 'As minhas culturas',
       anbauplaene: 'Plano de cultivo', 'gantt-chart': 'Calendário de cultivo',
       'yield-overview': 'Visão geral dos rendimentos', 'seed-demand': 'Necessidades de sementes',
       'young-plant-demand': 'Necessidades de plantas de viveiro', suppliers: 'Fornecedores',
@@ -41,7 +41,7 @@ const languages = [
     authoritativeClause: 'de Engelse versie doorslaggevend',
     publicPaths: ['/nl', '/nl/over', '/nl/juridische-informatie', '/nl/privacy', '/nl/voorwaarden'],
     routes: {
-      dashboard: 'Overzicht', 'fields-beds': 'Teeltoppervlakken', crops: 'Gewassen',
+      dashboard: 'Overzicht', 'fields-beds': 'Teeltoppervlakken', crops: 'Mijn gewassen',
       anbauplaene: 'Teeltplan', 'gantt-chart': 'Teeltkalender',
       'yield-overview': 'Opbrengstoverzicht', 'seed-demand': 'Zaadbehoefte',
       'young-plant-demand': 'Plantgoedbehoefte', suppliers: 'Leveranciers',

@@ -1,4 +1,4 @@
-Sous **Cultures**, vous gérez les cultures que vous produisez avec leurs propriétés principales : espacements, durées de culture, pépinière, densité de semis et rendements. Le plan de culture, le calendrier de culture, le besoin en semences et le besoin en plants calculent avec ces données.
+Sous **Mes cultures**, vous gérez les cultures que vous produisez avec leurs propriétés principales : espacements, durées de culture, pépinière, densité de semis et rendements. Le plan de culture, le calendrier de culture, le besoin en semences et le besoin en plants calculent avec ces données.
 
 ## Cultures et variétés
 
@@ -32,9 +32,12 @@ La planification utilise les bons et mauvais voisins d’une culture pour vérif
 La bibliothèque de cultures contient des cultures entretenues par la communauté, utilisables par tous les projets.
 
 - **Importer** : reprendre une culture dans votre projet comme copie propre.
-- **Mettre à jour** : lorsqu’une culture importée change dans la bibliothèque, vous le voyez sur votre culture et décidez quelles valeurs reprendre.
+- **Reprendre de la bibliothèque** : lorsqu’une culture importée change dans la bibliothèque, vous le voyez sur votre culture et décidez quelles valeurs reprendre.
 - **Figer** : vous pouvez figer localement vos propres valeurs. Les mises à jour ne les écrasent pas.
 - **Partager** : **Partager dans la bibliothèque** publie votre propre culture ou vos améliorations. Les contributions partagées apparaissent dans la bibliothèque dès qu'un modérateur les a approuvées. Vous recevez la décision par notification, accompagnée du retour de la modération le cas échéant. La modération peut aussi n'appliquer qu'une partie de vos valeurs ; la notification indique alors ce qui a été appliqué et ce qui ne l'a pas été.
+- **Contribuer** : lorsqu’une culture liée diffère de sa fiche, **Contribuer à la bibliothèque** vous permet de choisir les valeurs à partager. Toutes les autres valeurs restent uniquement dans votre projet.
+
+Seuls les modérateurs peuvent modifier directement les fiches de la bibliothèque. Les autres contribuent à partir de leurs propres cultures ; le bouton **Modifier** reste désactivé pour eux.
 
 Chaque modification dans la bibliothèque est enregistrée comme version. Sous **Discussions**, vous échangez avec d’autres à propos d’une fiche.
 

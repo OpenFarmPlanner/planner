@@ -531,6 +531,8 @@ class PublicPlantHealthTests(ProjectApiTestCase):
     def setUp(self):
         super().setUp()
         grant_established_trust(self.user)
+        # The library editor is moderator-only (#2417).
+        grant_public_library_moderator_access(self.user)
         record_acceptance(self.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY)
         self.species = CropSpecies.objects.create(
             name="Synthetic public health", status="published"
@@ -814,6 +816,8 @@ class PublicPlantHealthTests(ProjectApiTestCase):
 
     def test_moderated_reference_change_keeps_private_names_until_explicit_pull(self):
         contributor = User.objects.create_user(username="health-contributor", password="testpass")
+        # A new-trust moderator: the editor accepts the write but queues it.
+        grant_public_library_moderator_access(contributor)
         self.client.force_authenticate(contributor)
         response = self.client.patch(
             self.public_url,
@@ -844,6 +848,7 @@ class PublicPlantHealthTests(ProjectApiTestCase):
         contributor = User.objects.create_user(
             username="health-label-proposer", password="testpass"
         )
+        grant_public_library_moderator_access(contributor)
         self.client.force_authenticate(contributor)
         expected = {"entries": [self.official(self.entries[1])]}
         supplied = {

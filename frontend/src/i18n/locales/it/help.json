@@ -18,7 +18,7 @@
       ]
     },
     {
-      "title": "Colture",
+      "title": "Le mie colture",
       "points": [
         "Inserisci qui i dati delle tue colture oppure attingi alla biblioteca delle colture."
       ]
@@ -144,7 +144,7 @@
       }
     },
     "crops": {
-      "title": "Guida: colture",
+      "title": "Guida: le mie colture",
       "intro": "Gestisci qui le colture e le loro proprietà principali. Questi dati vengono usati nelle serie, nel calendario e nel fabbisogno di sementi.",
       "sections": [
         {

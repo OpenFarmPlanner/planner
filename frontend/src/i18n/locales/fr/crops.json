@@ -1187,8 +1187,10 @@
       },
       "edit": {
         "open": "Modifier",
+        "moderatorsOnly": "Seuls les modérateurs peuvent modifier directement les fiches de la bibliothèque.",
         "title": "Modifier la culture publique",
         "save": "Enregistrer",
+        "updateLibrary": "Mettre à jour la bibliothèque",
         "saving": "Enregistrement…",
         "success": "La culture publique a été mise à jour.",
         "error": "La culture publique n'a pas pu être mise à jour.",
@@ -1333,9 +1335,9 @@
     "libraryAction": {
       "publish": "Partager dans la bibliothèque",
       "publishTooltip": "Associer au catalogue des cultures ou publier votre propre culture.",
-      "pullUpdate": "Mettre à jour la culture",
+      "pullUpdate": "Reprendre de la bibliothèque",
       "pullUpdateTooltip": "La bibliothèque contient une version plus récente. Examinez les modifications et appliquez-les à la culture de votre projet.",
-      "pushUpdate": "Mettre à jour la bibliothèque",
+      "pushUpdate": "Contribuer à la bibliothèque",
       "pushUpdateTooltip": "Votre culture diffère de la bibliothèque de cultures. Partagez les valeurs ou gardez-les uniquement en local.",
       "proposalPending": "Proposition en cours d'examen",
       "proposalPendingTooltip": "Vos modifications de la bibliothèque de cultures attendent d'être approuvées.",

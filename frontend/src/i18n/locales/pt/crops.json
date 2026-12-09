@@ -1187,8 +1187,10 @@
       },
       "edit": {
         "open": "Editar",
+        "moderatorsOnly": "Só os moderadores podem editar diretamente as entradas da biblioteca.",
         "title": "Editar cultura pública",
         "save": "Guardar",
+        "updateLibrary": "Atualizar biblioteca",
         "saving": "A guardar…",
         "success": "A cultura pública foi atualizada.",
         "error": "Não foi possível atualizar a cultura pública.",
@@ -1333,9 +1335,9 @@
     "libraryAction": {
       "publish": "Partilhar na biblioteca",
       "publishTooltip": "Ligar à biblioteca de culturas ou publicar uma cultura própria.",
-      "pullUpdate": "Atualizar cultura",
+      "pullUpdate": "Obter da biblioteca",
       "pullUpdateTooltip": "A biblioteca tem uma versão mais recente. Reveja as alterações e aplique-as à cultura do projeto.",
-      "pushUpdate": "Atualizar biblioteca",
+      "pushUpdate": "Contribuir para a biblioteca",
       "pushUpdateTooltip": "A cultura difere da biblioteca. Partilhe os valores ou mantenha-os apenas localmente.",
       "proposalPending": "Proposta em análise",
       "proposalPendingTooltip": "As alterações à biblioteca aguardam aprovação.",

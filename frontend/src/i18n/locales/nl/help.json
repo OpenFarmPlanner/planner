@@ -18,7 +18,7 @@
       ]
     },
     {
-      "title": "Gewassen",
+      "title": "Mijn gewassen",
       "points": [
         "Voer hier je gewasgegevens in of gebruik de gewassenbibliotheek."
       ]
@@ -144,7 +144,7 @@
       }
     },
     "crops": {
-      "title": "Hulp: Gewassen",
+      "title": "Hulp: Mijn gewassen",
       "intro": "Beheer hier gewassen en hun belangrijkste eigenschappen. Deze gegevens worden gebruikt in het teeltplan, de kalender en de zaadbehoefte.",
       "sections": [
         {
