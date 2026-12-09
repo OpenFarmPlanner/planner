@@ -6,6 +6,14 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Crop writes no longer drop values sent under their read name (#2377):
+  `supplier_data` is a write alias of `supplier_data_input` (errors reported
+  under `supplier_data`); when both are sent `supplier_data_input` applies, a
+  deprecated rule for web-app tabs opened before this change. Echoed
+  `image_file` and legacy `supplier` values are ignored when unchanged and
+  rejected with 400 naming `image_file_id`/`supplier_id` when changed. The
+  web app no longer echoes `supplier_data` or `image_file` in crop saves.
+
 - Graphic: Escape on the measurements of a held bed or parcel while its move
   is still saving (for example right after Undo) now ends that selection once
   the move settles; before, `openHeldArea` reopened the measurements (#2468).

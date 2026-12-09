@@ -181,11 +181,43 @@ def _seed_requirements_schema() -> dict[str, Any]:
     }
 
 
+def _supplier_offer_write_schemas() -> dict[str, Any]:
+    """Return the write fields for a crop's supplier offers (#2377)."""
+    offers = {
+        'type': 'array',
+        'items': {'type': 'object', 'additionalProperties': True},
+        'description': (
+            'Supplier offers of the crop, one object per supplier: supplier_id or '
+            'supplier_name_input, supplier_product_name, supplier_product_url, '
+            'packaging_sizes with prices, package_currency, seed statuses and '
+            'germination_rate. Rows with an id update that offer; offers not listed '
+            'are deleted.'
+        ),
+        'examples': [[{
+            'supplier_name_input': 'Example Seeds',
+            'packaging_sizes': [{'size_value': 100, 'size_unit': 'seeds', 'price': '3.20'}],
+            'package_currency': 'EUR',
+        }]],
+    }
+    return {
+        'supplier_data_input': offers,
+        'supplier_data': {
+            **offers,
+            'description': (
+                'Alias of supplier_data_input under the name responses use, so the '
+                'shape read from GET can be sent back. When both are sent, '
+                'supplier_data_input applies.'
+            ),
+        },
+    }
+
+
 def build_crop_write_item_schema() -> dict[str, Any]:
     """Return the JSON Schema for direct crop create/update payloads."""
     properties = {spec.name: _field_schema(spec) for spec in CROP_FIELD_SPECS}
     properties['variety']['type'] = ['string', 'null']
     properties['seed_requirements'] = _seed_requirements_schema()
+    properties.update(_supplier_offer_write_schemas())
     return {
         'type': 'object',
         'title': 'CropWriteItem',

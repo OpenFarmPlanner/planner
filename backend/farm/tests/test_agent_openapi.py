@@ -123,6 +123,12 @@ class OpenApiDocumentTests(APITestCase):
         )
         self.assertEqual(entry['x-unit-value-constraints']['g_per_m2']['value_type'], 'number')
 
+    def test_crop_write_schema_names_both_supplier_offer_fields(self):
+        properties = self.crop_write_schema['properties']
+        self.assertEqual(properties['supplier_data_input']['type'], 'array')
+        self.assertEqual(properties['supplier_data']['type'], 'array')
+        self.assertIn('Alias of supplier_data_input', properties['supplier_data']['description'])
+
     def test_flat_seed_rate_value_fields_document_unit_value_constraints(self):
         schema = self.crop_schema['properties']['seed_rate_pre_cultivation_value']
 

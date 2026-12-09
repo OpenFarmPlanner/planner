@@ -182,6 +182,27 @@ Kultur of the same species. Nothing is copied:
 field: it is rejected on a general crop and never inherited, so it does not
 appear in `effective_values`.
 
+### Read and write names on crops
+
+A few crop values are returned under a different name than the one that
+writes them. Sending back the shape a `GET` returned never succeeds while
+silently dropping a value (#2377):
+
+| Returned as | Written as | Sending the returned name |
+| --- | --- | --- |
+| `supplier_data` | `supplier_data_input` | Accepted as an alias with the same validation; errors are reported under `supplier_data`. When both are sent, `supplier_data_input` applies (see below). |
+| `image_file` (`{id, storage_path}`) | `image_file_id` | An unchanged value is ignored, so a read-modify-write round trip works; a different value is rejected with `400` naming `image_file_id`. |
+| `supplier` (legacy) | `supplier_id` (deprecated) | Same as `image_file`. |
+
+Supplier offers are a complete list: a row with an `id` updates that offer,
+a row without one adds an offer, and offers not listed are deleted.
+
+**Deprecated:** when a write carries both `supplier_data` and
+`supplier_data_input`, `supplier_data` is ignored. The web app sent the
+returned offers alongside its edits until this change, and tabs opened before
+that deploy still do. Once no such client remains, sending both will be
+rejected with `400`.
+
 ## Plant families
 
 `crop_family` is the **botanical name** of a family from the curated list at
