@@ -2301,6 +2301,9 @@ def _owned_entry_is_locally_modified(local_crop: Crop, entry: PublicCrop) -> boo
     consistent between the push gate and this baseline flag. ``variety`` is
     dropped when the entry is species-level: a specific Sorte linked to the
     general entry is an inherent granularity difference, not a local edit.
+    ``name`` is dropped when the entry is linked to a ``crop_species``: the
+    public entry's name is derived from the species while the private crop
+    keeps its own name, so a naming difference is not a local edit.
     """
     local = _comparable_copy_fields(_resolved_comparison_fields(local_crop))
     remote = _comparable_copy_fields(_copy_fields(entry))
@@ -2309,6 +2312,8 @@ def _owned_entry_is_locally_modified(local_crop: Crop, entry: PublicCrop) -> boo
         field for field in _compared_public_update_fields(local_crop)
         if field not in left_to_general
     ]
+    if entry.crop_species_id is not None:
+        fields = [field for field in fields if field != 'name']
     if is_species_level_entry(entry):
         fields = [
             field for field in fields

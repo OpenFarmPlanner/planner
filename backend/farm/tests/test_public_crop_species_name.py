@@ -135,11 +135,13 @@ class CanonicalPublishNameTests(PublicCropSpeciesNameBase):
         self.assertEqual(general_entry.name_normalized, 'rote rübe')
         self.assertEqual(variety_entry.name, 'Rote Rübe')
         self.assertEqual(variety_entry.name_normalized, 'rote rübe')
-        # Private project crops keep their own names untouched.
+        # Private project crops keep their own names untouched and are not marked modified.
         general.refresh_from_db()
         variety.refresh_from_db()
         self.assertEqual(general.name, 'Rote Bete')
         self.assertEqual(variety.name, 'Rote Bete')
+        self.assertFalse(general.is_modified_from_source)
+        self.assertFalse(variety.is_modified_from_source)
 
         # Swiss project still sees the regional display name and synonym search still finds it.
         listed = client.get(PUBLIC_CROPS, {'q': 'Rote Bete', 'language': 'de'})
