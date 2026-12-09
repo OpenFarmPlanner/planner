@@ -190,3 +190,35 @@ class GraphicalLayoutSeedTests(TestCase):
         self.seed(automatic_bed_layouts=True, apply=True)
         self.assertIn('Capacity beds already exist.', self.options['stdout'].getvalue())
         self.assertEqual(Bed.objects.filter(project=project).count(), 5)
+
+    def test_automatic_bed_fixture_puts_the_capacity_beds_in_a_parcel_of_their_own(self):
+        """#2397: the strip bed and the four capacity beds do not share the Graphic parcel."""
+        self.seed(automatic_bed_layouts=True, apply=True)
+        project = Project.objects.get(slug=f'local-automatic-bed-layouts-{self.user.pk}')
+        beds = {bed.name: bed
+                for bed in Bed.objects.filter(project=project).select_related('field')}
+        self.assertEqual(beds['Strip bed'].field.name, 'Vegetables')
+        capacity = {'Overfull bed', 'Succession bed', 'Fragmented bed', 'Incomplete data bed'}
+        self.assertEqual({beds[name].field.name for name in capacity}, {'Capacity beds'})
+        parcel = beds['Overfull bed'].field
+        self.assertEqual(parcel.location_id, beds['Strip bed'].field.location_id)
+        self.assertEqual((parcel.width_m, parcel.length_m), (10, 6))
+        self.assertGreaterEqual(parcel.width_m, sum(beds[name].width_m for name in capacity))
+
+    def test_kept_project_without_capacity_beds_gets_them_in_a_new_parcel(self):
+        self.seed(automatic_bed_layouts=True, apply=True)
+        project = Project.objects.get(slug=f'local-automatic-bed-layouts-{self.user.pk}')
+        PlantingPlan.objects.filter(project=project).exclude(bed__name='Strip bed').delete()
+        Bed.objects.filter(project=project).exclude(name='Strip bed').delete()
+        Field.objects.filter(project=project, name='Capacity beds').delete()
+        strip = Bed.objects.get(project=project, name='Strip bed')
+        kept = list(PlantingPlan.objects.filter(bed=strip).values_list('pk', 'area_usage_sqm'))
+        self.seed(automatic_bed_layouts=True, apply=True)
+        self.assertIn('Added capacity beds: Overfull bed, Succession bed, Fragmented bed, '
+                      'Incomplete data bed.', self.options['stdout'].getvalue())
+        self.assertEqual(list(Bed.objects.filter(field=strip.field).values_list('name', flat=True)),
+                         ['Strip bed'])
+        self.assertEqual(
+            Bed.objects.filter(project=project, field__name='Capacity beds').count(), 4)
+        self.assertEqual(
+            list(PlantingPlan.objects.filter(bed=strip).values_list('pk', 'area_usage_sqm')), kept)
