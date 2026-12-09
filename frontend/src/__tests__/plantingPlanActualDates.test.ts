@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlantingPlan, Season } from '../api/types';
 import {
-  actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, planDateDeviation,
+  actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, planDateDeviation,
 } from '../planting-plans/plantingPlanActualDates';
 
 const plan: PlantingPlan = {
@@ -219,5 +219,21 @@ describe('actualFieldStartPayload (#2371)', () => {
     expect(actualFieldStartPayload({ ...draft, cultivation_type: 'direct_sowing' }))
       .toEqual({ actual_sowing_date: '2026-04-09' });
     expect(actualFieldStartPayload({ ...draft, actual_field_start_draft: null })).toEqual({});
+  });
+});
+
+describe('hasInformativeDateComparison (#2373)', () => {
+  const sowing = (planned: string | null, actual: string | null, extra = {}) => ({ activity: 'sowing' as const, planned, actual, ...extra });
+
+  it.each([
+    ['a plan without a recorded date', sowing('2026-03-30', null), false, false],
+    ['equal planned and recorded dates', sowing('2026-03-30', '2026-03-30'), false, false],
+    ['a recorded date that differs from the plan', sowing('2026-03-28', '2026-03-30'), true, true],
+    ['a recorded date without a plan', sowing(null, '2026-03-30'), true, false],
+    ['a recorded date against several planned dates', sowing(null, '2026-03-30', { plannedDates: ['2026-03-28', '2026-04-11'] }), true, true],
+    ['an expected harvest', { activity: 'harvestEnd' as const, planned: '2026-06-01', actual: null, estimate: '2026-06-03' }, true, true],
+  ])('treats %s as planned %s / actual %s', (_label, dates, planned, actual) => {
+    expect(hasInformativeDateComparison(dates, 'planned')).toBe(planned);
+    expect(hasInformativeDateComparison(dates, 'actual')).toBe(actual);
   });
 });

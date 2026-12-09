@@ -14,6 +14,7 @@ Planting plans always belong to a **season**. What you change in one table is up
 ## Help in the app
 
 - A tooltip explains buttons that only show an icon.
+- In tables, a value with a hint is underlined with dots. Rest the pointer on it briefly or select the cell to see the hint.
 - The **?** next to the page title explains the key concepts of the page and links to the matching chapter of this manual.
 - Press `Ctrl` + `K` or `Alt` + `K` to search for actions; `?` shows all keyboard shortcuts. See [Keyboard shortcuts and gestures](manual:shortcuts-and-gestures).
 

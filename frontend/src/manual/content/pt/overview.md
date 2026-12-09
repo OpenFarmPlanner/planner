@@ -14,6 +14,7 @@ As séries pertencem sempre a uma **época**. O que alterar numa tabela fica atu
 ## Ajuda na aplicação
 
 - Uma dica explica os botões que mostram apenas um ícone.
+- Nas tabelas, um valor com uma indicação fica sublinhado a pontilhado. Deixe o ponteiro um momento sobre ele ou selecione a célula para a ver.
 - O **?** junto ao título da página explica os conceitos principais da página e liga ao capítulo correspondente deste manual.
 - `Ctrl` + `K` ou `Alt` + `K` pesquisa ações; `?` mostra todos os atalhos de teclado. Ver [Atalhos de teclado e gestos](manual:shortcuts-and-gestures).
 

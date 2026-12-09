@@ -541,10 +541,6 @@
       "actual": "Werkelijke datums bekijken en bewerken, ook voor nieuwe rijen zonder geplande datum",
       "combined": "Werkelijke datums bewerken, ook voor nieuwe rijen. Ontbreekt de werkelijke datum, dan verschijnt de geplande datum of de verwachte oogst."
     },
-    "editTargets": {
-      "planned": "Bewerkt de geplande datum.",
-      "actual": "Bewerkt de werkelijke datum."
-    },
     "readOnlyReasons": {
       "originSeason": "Bewerk deze datum in het oorspronkelijke seizoen.",
       "calculated": "De geplande oogstdatum wordt berekend.",

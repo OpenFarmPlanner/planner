@@ -71,7 +71,6 @@ function renderSiteConditionCell(
   return (
     <FullCellTooltip
       title={inheritedFrom}
-      enterDelay={250}
       cellHasFocus={params.hasFocus}
       {...NON_BLOCKING_TOOLTIP_PROPS}
     >

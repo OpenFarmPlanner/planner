@@ -14,6 +14,7 @@ Les séries appartiennent toujours à une **saison**. Ce que vous modifiez dans 
 ## Aide dans l’application
 
 - Une infobulle explique les boutons qui n’affichent qu’une icône.
+- Dans les tableaux, une valeur accompagnée d’une indication est soulignée en pointillé. Survolez-la un instant ou sélectionnez la cellule pour la lire.
 - Le **?** à côté du titre de la page explique les notions clés de la page et renvoie au chapitre correspondant de ce manuel.
 - `Ctrl` + `K` ou `Alt` + `K` recherche une action ; `?` affiche tous les raccourcis clavier. Voir [Raccourcis clavier et gestes](manual:shortcuts-and-gestures).
 

@@ -553,10 +553,6 @@
       "actual": "Afficher et modifier les dates réelles, y compris pour les nouvelles lignes sans date prévue",
       "combined": "Modifier les dates réelles, y compris pour les nouvelles lignes. En l’absence de date réelle, la date prévue ou la récolte estimée apparaît."
     },
-    "editTargets": {
-      "planned": "Modifie la date prévue.",
-      "actual": "Modifie la date réelle."
-    },
     "readOnlyReasons": {
       "originSeason": "Modifiez cette date dans la saison d’origine.",
       "calculated": "La date de récolte prévue est calculée.",

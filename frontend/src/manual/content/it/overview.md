@@ -14,6 +14,7 @@ Le serie appartengono sempre a una **stagione**. Ciò che modifichi in una tabel
 ## Aiuto nell’app
 
 - Un suggerimento spiega i pulsanti che mostrano solo un’icona.
+- Nelle tabelle un valore con un’indicazione è sottolineato a puntini. Tieni il puntatore per un attimo sul valore o seleziona la cella per vederla.
 - Il **?** accanto al titolo della pagina spiega i concetti chiave della pagina e rimanda al capitolo corrispondente di questo manuale.
 - Con `Ctrl` + `K` o `Alt` + `K` cerchi le azioni; `?` mostra tutte le scorciatoie da tastiera. Vedi [Scorciatoie da tastiera e gesti](manual:shortcuts-and-gestures).
 

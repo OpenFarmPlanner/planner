@@ -927,6 +927,7 @@ function GanttChartPage() {
             canCollapse={hierarchyLevelToggle.canCollapse}
             onExpandOneLevel={hierarchyLevelToggle.expandOneLevel}
             onCollapseOneLevel={hierarchyLevelToggle.collapseOneLevel}
+            showTooltips={false}
           />
         </Box>
       </>

@@ -13,7 +13,8 @@ import {
 } from 'react';
 import type { TooltipProps } from '@mui/material';
 import { unstable_useForkRef as useForkRef } from '@mui/utils';
-import { AppTooltip } from './AppTooltip';
+import { AppTooltip, EXPLANATORY_HOVER_DELAY } from './AppTooltip';
+import { isElementOverflowing } from './textClipping';
 
 type OverflowTooltipChild = ReactElement<{
   ref?: Ref<HTMLElement>;
@@ -37,8 +38,29 @@ const isFinePointer = (): boolean => {
   return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 };
 
-const isElementOverflowing = (element: HTMLElement): boolean =>
-  element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight;
+
+
+// Pending delayed hover activations, keyed by the hovered element. A table
+// cell's preview waits like the other passive cell tooltips, so moving across
+// the table opens nothing (#2373); elsewhere it opens at once.
+const pendingHoverActivations = new WeakMap<HTMLElement, number>();
+
+const cancelHoverActivation = (target: HTMLElement): void => {
+  window.clearTimeout(pendingHoverActivations.get(target));
+  pendingHoverActivations.delete(target);
+};
+
+const scheduleHoverActivation = (target: HTMLElement, activate: () => void): void => {
+  cancelHoverActivation(target);
+  if (!target.closest('[role="gridcell"]')) {
+    activate();
+    return;
+  }
+  pendingHoverActivations.set(target, window.setTimeout(() => {
+    pendingHoverActivations.delete(target);
+    if (target.isConnected) activate();
+  }, EXPLANATORY_HOVER_DELAY));
+};
 
 export function OverflowTooltip({
   children,
@@ -119,12 +141,17 @@ export function OverflowTooltip({
           children.props.onFocus?.(event);
         },
         onMouseEnter: (event: MouseEvent<HTMLElement>) => {
-          setActiveElement(event.currentTarget);
-          setIsActive(true);
-          updateTooltipVisibility(event.currentTarget);
+          const target = event.currentTarget;
+          const activate = () => {
+            setActiveElement(target);
+            setIsActive(true);
+            updateTooltipVisibility(target);
+          };
+          scheduleHoverActivation(target, activate);
           children.props.onMouseEnter?.(event);
         },
         onMouseLeave: (event: MouseEvent<HTMLElement>) => {
+          cancelHoverActivation(event.currentTarget);
           setIsActive(false);
           if (!headerFocused) setActiveElement(null);
           children.props.onMouseLeave?.(event);

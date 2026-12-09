@@ -95,10 +95,16 @@ test('the grid sorts, filters and edits the displayed dates without writing plan
   await cell(first.id).click();
   const comparison = page.getByRole('tooltip', { name: /^Pflanztermin/ });
   await expect(comparison).toContainText('Tage später');
-  await expect(comparison).toContainText('Hier bearbeitest du den Ist-Termin.');
+  // The comparison repeats no edit instruction, and a planned date without a
+  // recorded one has nothing to compare: no tooltip, no hint marker (#2373).
+  await expect(comparison).not.toContainText('bearbeitest');
+  await expect(cell(first.id).getByTestId('cell-hint')).toHaveCount(0);
   await modes.hover();
   await cell(third.id).focus();
-  await expect(comparison).toContainText('Hier bearbeitest du den Ist-Termin.');
+  await expect(cell(third.id)).toHaveText('1.6.2026');
+  await page.waitForTimeout(800);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(cell(third.id).getByTestId('cell-hint')).toHaveCount(0);
 
   await selectMode('Geplant');
   await expect.poll(rowIds).toEqual([first.id, second.id, third.id]);
@@ -402,7 +408,7 @@ test.describe('touch and French actual date labels', () => {
       touchPoints: [touchPoint],
     });
     try {
-      await expect(page.getByRole('tooltip').filter({ hasText: 'Modifie la date réelle.' })).toBeVisible();
+      await expect(page.getByRole('tooltip').filter({ hasText: '98 jours de retard' })).toBeVisible();
       await page.screenshot({ path: info.outputPath('date-comparison-touch-tablet.png'), animations: 'disabled' });
     } finally {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

@@ -6,6 +6,7 @@ import type { TimingWindowFinding, TimingWindowKind } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { AppTooltip } from '../AppTooltip';
 import { FullCellTooltip } from '../data-grid/FullCellTooltip';
+import { cellHintUnderlineSx } from '../data-grid/styles';
 import { type GerminationFindings, useGerminationFindingLines } from './useGerminationFindingLines';
 import { useTimingWindowLines } from './useTimingWindowLines';
 
@@ -54,13 +55,6 @@ export function TimingWindowIcon({ findings, germinationFindings, fontSize = 'sm
   );
 }
 
-const dateUnderlineSx = {
-  textDecorationLine: 'underline',
-  textDecorationStyle: 'dotted',
-  textDecorationColor: (theme: Theme) => theme.palette.info.main,
-  textDecorationThickness: 2,
-  textUnderlineOffset: 3,
-} as const;
 
 interface TimingWindowDateCellProps {
   findings: readonly TimingWindowFinding[] | null | undefined;
@@ -71,6 +65,8 @@ interface TimingWindowDateCellProps {
   cellHasFocus: boolean;
   children: ReactNode;
   tooltipContent?: ReactNode;
+  /** Underline the date for `tooltipContent` too, when nothing else marks that hint. */
+  markTooltipContent?: boolean;
 }
 
 /**
@@ -78,14 +74,17 @@ interface TimingWindowDateCellProps {
  * hints: the same dotted info underline and full-cell tooltip as a harvest
  * overlap. Needs FULL_CELL_TOOLTIP_CELL_CLASS.
  */
-export function TimingWindowDateCell({ findings, kinds, germinationFindings, cellHasFocus, children, tooltipContent }: TimingWindowDateCellProps) {
+export function TimingWindowDateCell({
+  findings, kinds, germinationFindings, cellHasFocus, children, tooltipContent, markTooltipContent = false,
+}: TimingWindowDateCellProps) {
   const lines = useDateHintLines(findings, germinationFindings, kinds);
   if (lines.length === 0 && !tooltipContent) {
     return <>{children}</>;
   }
+  const marked = lines.length > 0 || (markTooltipContent && Boolean(tooltipContent));
   return (
     <FullCellTooltip cellHasFocus={cellHasFocus} describeChild={Boolean(tooltipContent)} touchPreview={Boolean(tooltipContent)} title={<>{tooltipContent}{linesTitle(lines)}</>}>
-      {lines.length > 0 ? <Box component="span" sx={dateUnderlineSx} data-testid="timing-window-date">{children}</Box> : children}
+      {marked ? <Box component="span" sx={cellHintUnderlineSx} data-testid={lines.length > 0 ? 'timing-window-date' : 'cell-hint'}>{children}</Box> : children}
     </FullCellTooltip>
   );
 }

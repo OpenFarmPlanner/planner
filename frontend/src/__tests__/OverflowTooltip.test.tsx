@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { OverflowTooltip } from '../components/OverflowTooltip';
+import { isTextClipped } from '../components/textClipping';
 
 function mockFinePointer(matches: boolean): void {
   Object.defineProperty(window, 'matchMedia', {
@@ -113,5 +114,91 @@ describe('OverflowTooltip', () => {
     await user.hover(screen.getByText('Mobile gekürzt'));
 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+});
+
+describe('isTextClipped (#2373)', () => {
+  const path = (): HTMLElement => {
+    const cell = document.createElement('span');
+    cell.innerHTML = '<span class="prefix">Standort / Feld</span><span class="name">Beet 12</span>';
+    document.body.append(cell);
+    for (const element of [cell, ...Array.from(cell.querySelectorAll<HTMLElement>('span'))]) {
+      mockElementOverflow(element, { clientWidth: 80, scrollWidth: 80 });
+    }
+    return cell;
+  };
+
+  it('is false while every part of a path is fully visible', () => {
+    expect(isTextClipped(path())).toBe(false);
+  });
+
+  it('is true when the element itself overflows', () => {
+    const cell = path();
+    mockElementOverflow(cell, { clientWidth: 80, scrollWidth: 140 });
+    expect(isTextClipped(cell)).toBe(true);
+  });
+
+  it('is true when a nested part is ellipsised', () => {
+    const cell = path();
+    const prefix = cell.querySelector<HTMLElement>('.prefix') as HTMLElement;
+    prefix.style.overflow = 'hidden';
+    mockElementOverflow(prefix, { clientWidth: 40, scrollWidth: 90 });
+    expect(isTextClipped(cell)).toBe(true);
+  });
+
+  it('ignores a descendant that overflows visibly or is not laid out', () => {
+    const cell = path();
+    const [prefix, name] = Array.from(cell.querySelectorAll<HTMLElement>('span'));
+    mockElementOverflow(prefix, { clientWidth: 40, scrollWidth: 90 });
+    name.style.overflow = 'hidden';
+    mockElementOverflow(name, { clientWidth: 0, scrollWidth: 60 });
+    expect(isTextClipped(cell)).toBe(false);
+  });
+});
+
+describe('OverflowTooltip inside a table cell (#2373)', () => {
+  it('waits for the hover delay before previewing a clipped cell value', async () => {
+    mockFinePointer(true);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <div role="gridcell">
+          <OverflowTooltip title="Sehr langer Zellwert">
+            <span>Sehr langer Zellwert</span>
+          </OverflowTooltip>
+        </div>,
+      );
+      mockElementOverflow(screen.getByText('Sehr langer Zellwert'), { clientWidth: 60, scrollWidth: 180 });
+      await user.hover(screen.getByText('Sehr langer Zellwert'));
+      await act(async () => { vi.advanceTimersByTime(300); });
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      await act(async () => { vi.advanceTimersByTime(400); });
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Sehr langer Zellwert');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens nothing when the pointer leaves before the delay', async () => {
+    mockFinePointer(true);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <div role="gridcell">
+          <OverflowTooltip title="Sehr langer Zellwert">
+            <span>Sehr langer Zellwert</span>
+          </OverflowTooltip>
+        </div>,
+      );
+      mockElementOverflow(screen.getByText('Sehr langer Zellwert'), { clientWidth: 60, scrollWidth: 180 });
+      await user.hover(screen.getByText('Sehr langer Zellwert'));
+      await user.unhover(screen.getByText('Sehr langer Zellwert'));
+      await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

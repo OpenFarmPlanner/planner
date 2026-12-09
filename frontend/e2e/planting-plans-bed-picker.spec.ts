@@ -200,6 +200,23 @@ test.describe('inline bed picker', () => {
     await expect(page.getByRole('tooltip')).toHaveText(path);
   });
 
+  test('shows no path tooltip while the whole path fits (#2373)', async ({ page, request }) => {
+    const { location, field, name } = await seedBeds(page, request, 'bed-picker-path-fits');
+    const bedCell = cell(page, 'bed');
+    const prefix = bedCell.getByText(`${location} › ${field}`, { exact: true });
+    await expect(prefix).toBeVisible();
+    expect(await prefix.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
+    await prefix.hover();
+    await page.waitForTimeout(800);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await cell(page, 'cultivation_type').focus();
+    await page.keyboard.press('Tab');
+    await expect.poll(() => bedCell.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    await page.waitForTimeout(800);
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await expect(bedCell).toContainText(name);
+  });
+
   test('keeps the saved bed and allows retry after a failed change', async ({ page, request }) => {
     const { plan, original, nearby } = await seedBeds(page, request, 'bed-picker-retry');
     const path = `/planting-plans/${plan}/`;

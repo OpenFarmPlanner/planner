@@ -77,6 +77,14 @@ Examples:
 - **Action identification.** Give icon-only controls a concise hover and focus label when their action needs clarification, and give each control an accessible name. A text button's visible label generally provides the action name on its own. Keep shortcut reminders in the existing keyboard-shortcuts help. Owner-approved exception: the Growing Areas List row quick actions (add, delete, the three-dot Actions button) show no tooltip; their icons, accessible names and the labelled context menu identify them ([#1576](https://github.com/OpenFarmPlanner/planner/issues/1576)).
 - **Data previews.** Keep previews that reveal record details, such as planting dates and plan information in the Crop Calendar. Preserve their responsive hover behavior and make the same details available with keyboard focus and touch.
 
+**Table cells** ([#2373](https://github.com/OpenFarmPlanner/planner/issues/2373)). A cell tooltip must add something the cell does not already show:
+
+- No tooltip that repeats a fully visible value. A clipped value, or a multi-part value such as an area path with an ellipsised part, gets a preview only while something is actually cut off, measured on hover and focus.
+- Keep record-specific hints: a deviating or expected date, a timing window, a missing value's reason, a read-only reason, a calculation basis. Mark them before hover: bold marks a date deviation, grey a read-only cell, a warning icon a warning; any other hint gets the shared dotted hint underline (`cellHintUnderlineSx`, `CellHint`).
+- No generic instructions such as which field a mode edits; that belongs to the control that sets the mode or the page help.
+- Passive cell tooltips open after about 600 ms on hover, so moving across the table opens nothing; keyboard focus shows them at once. Header help keeps its own behavior.
+- Owner-approved exception: the Crop Calendar's −/+ buttons next to the Areas heading show no tooltip; they explain themselves there and change the tree at once. They keep their accessible names. Growing Areas keeps its −/+ tooltips.
+
 Put essential warnings, requirements, errors and reasons an action is unavailable in the visible UI or behind an explicit control that supports keyboard and touch. Use the active UI language for tooltip text and accessible names. Keep explanatory tooltip availability independent of account age and feature use. Use one shared behavior across accounts and revisit a personal opt-out only if targeted cleanup leaves demonstrable overload.
 
 ## UX issue preflight

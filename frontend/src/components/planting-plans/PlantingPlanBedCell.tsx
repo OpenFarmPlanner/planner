@@ -7,6 +7,7 @@ import { useTranslation } from '../../i18n';
 import { SearchHighlightedText } from '../../search/SearchHighlightedText';
 import { isContextMenuDismissGestureInProgress } from '../../utils/contextMenu';
 import { AppTooltip } from '../AppTooltip';
+import { isTextClipped } from '../textClipping';
 import { isAnyContextMenuOpen } from '../contextMenu/contextMenuOpenState';
 import { useDialogEditCellOpenRequest } from '../data-grid/DialogEditCellContext';
 import { dismissGridTooltipForEdit, useGridTooltipScope } from '../data-grid/gridTooltipState';
@@ -132,6 +133,8 @@ export function PlantingPlanBedCell({
         <>
           <AppTooltip
             title={areaPath}
+            // The full path only when part of it is cut off (#2373).
+            isEligible={isTextClipped}
             open={conflictAnchor ? false : undefined}
             cellHasFocus={hasFocus}
             describeChild

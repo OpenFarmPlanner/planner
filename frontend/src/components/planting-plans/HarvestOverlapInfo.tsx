@@ -6,6 +6,7 @@ import type { HarvestOverlap } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { AppTooltip } from '../AppTooltip';
 import { FullCellTooltip } from '../data-grid/FullCellTooltip';
+import { cellHintUnderlineSx } from '../data-grid/styles';
 import { getPredecessorOverlaps, useHarvestOverlapLines } from './useHarvestOverlapLines';
 
 interface HarvestOverlapIconProps {
@@ -40,19 +41,14 @@ export function HarvestOverlapIcon({ overlaps, fontSize = 'small', sx }: Harvest
   );
 }
 
-const overlapUnderlineSx = {
-  textDecorationLine: 'underline',
-  textDecorationStyle: 'dotted',
-  textDecorationColor: (theme: Theme) => theme.palette.info.main,
-  textDecorationThickness: 2,
-  textUnderlineOffset: 3,
-} as const;
 
 interface HarvestOverlapDateCellProps {
   overlaps: readonly HarvestOverlap[] | null | undefined;
   cellHasFocus: boolean;
   children: ReactNode;
   tooltipContent?: ReactNode;
+  /** Underline the date for `tooltipContent` too, when nothing else marks that hint. */
+  markTooltipContent?: boolean;
 }
 
 /**
@@ -61,7 +57,9 @@ interface HarvestOverlapDateCellProps {
  * the overlap lines as tooltip. The cell needs FULL_CELL_TOOLTIP_CELL_CLASS.
  * Follow-up crops stay unmarked in the table to keep it calm.
  */
-export function HarvestOverlapDateCell({ overlaps, cellHasFocus, children, tooltipContent }: HarvestOverlapDateCellProps) {
+export function HarvestOverlapDateCell({
+  overlaps, cellHasFocus, children, tooltipContent, markTooltipContent = false,
+}: HarvestOverlapDateCellProps) {
   const lines = useHarvestOverlapLines(getPredecessorOverlaps(overlaps));
   if (lines.length === 0 && !tooltipContent) {
     return <>{children}</>;
@@ -75,7 +73,9 @@ export function HarvestOverlapDateCell({ overlaps, cellHasFocus, children, toolt
         <Box component="span" key={index} sx={{ display: 'block' }}>{line}</Box>
       ))}</>}
     >
-      {lines.length > 0 ? <Box component="span" sx={overlapUnderlineSx} data-testid="harvest-overlap-date">{children}</Box> : children}
+      {lines.length > 0 || (markTooltipContent && tooltipContent)
+        ? <Box component="span" sx={cellHintUnderlineSx} data-testid={lines.length > 0 ? 'harvest-overlap-date' : 'cell-hint'}>{children}</Box>
+        : children}
     </FullCellTooltip>
   );
 }

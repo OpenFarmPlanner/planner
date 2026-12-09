@@ -32,6 +32,7 @@ import { getPlainExcerpt } from '../data-grid/markdown';
 import { CALCULATED_COLUMN_CELL_CLASS, getCalculatedColumnProps } from '../data-grid/calculatedColumns';
 import { HierarchyLevelButtons } from './HierarchyLevelToggle';
 import { FullCellTooltip, FULL_CELL_TOOLTIP_CELL_CLASS } from '../data-grid/FullCellTooltip';
+import { cellHintUnderlineSx } from '../data-grid/styles';
 import { dataGridHeaderLabelSx } from '../data-grid/dataGridHeaderLabelSx';
 import { widthForHeaderTitles } from '../data-grid/columnHeaderWidth';
 import { PLANNED_PLANT_COUNT_FIELD } from './utils/plantingPlanHierarchyRows';
@@ -161,7 +162,6 @@ const renderDimensionCell = (
   return (
     <FullCellTooltip
       title={t('hierarchy:messages.missingDimensionsCellTooltip')}
-      enterDelay={250}
       cellHasFocus={params.hasFocus}
       {...NON_BLOCKING_TOOLTIP_PROPS}
     >
@@ -183,7 +183,9 @@ const renderDimensionCell = (
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
             color: hasDisplayValue ? 'text.primary' : 'text.secondary',
+            ...cellHintUnderlineSx,
           }}
+          data-testid="cell-hint"
         >
           {hasDisplayValue ? String(displayValue) : '—'}
         </Box>
