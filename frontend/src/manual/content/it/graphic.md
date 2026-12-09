@@ -43,5 +43,6 @@ Trascina una pianta salvata per correggerne la posizione; sul touchscreen toccal
 
 In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o ne cambi le dimensioni. Sposta un appezzamento dal bordo o, se selezionato, dall’interno. `Canc` verifica se puoi rimuovere la selezione.
 
+- Se un sito non ha ancora appezzamenti, la scheda sopra il grafico offre **Aggiungi appezzamento** e **Vai alle superfici coltivate**. Puoi anche pianificare direttamente nel sito senza appezzamenti.
 - L’azzurro mostra lo spazio libero fuori dagli appezzamenti, il verde chiaro lo spazio libero negli appezzamenti fuori dalle aiuole.
 - Un avviso di disposizione segnala passaggi troppo stretti, un problema di disposizione sovrapposizioni o superfici fuori dal confine.

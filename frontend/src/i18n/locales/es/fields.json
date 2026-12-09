@@ -175,7 +175,12 @@
       "saveError": "No se han podido guardar las distancias."
     },
     "layoutLoadError": "No se ha podido cargar el gráfico. Vuelve a intentarlo.",
-    "noFields": "Esta ubicación aún no tiene parcelas. Cambia a la lista para añadirlas.",
+    "emptyLocation": {
+      "title": "Aún no hay parcelas",
+      "description": "Planifica directamente en la ubicación o añade parcelas para dividirla.",
+      "descriptionReadOnly": "Esta ubicación aún no tiene parcelas.",
+      "openGrowingAreas": "Ir a las superficies de cultivo"
+    },
     "locationSelector": "Ubicación",
     "title": "Vista gráfica de parcelas",
     "viewMode": "Modo",

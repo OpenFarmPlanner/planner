@@ -175,7 +175,12 @@
       "saveError": "Não foi possível guardar o espaçamento."
     },
     "layoutLoadError": "Não foi possível carregar o gráfico. Tente novamente.",
-    "noFields": "Esta exploração ainda não tem parcelas. Mude para a lista para adicionar parcelas.",
+    "emptyLocation": {
+      "title": "Ainda sem parcelas",
+      "description": "Planeie diretamente na exploração ou adicione parcelas para a dividir.",
+      "descriptionReadOnly": "Esta exploração ainda não tem parcelas.",
+      "openGrowingAreas": "Ir para as áreas de cultivo"
+    },
     "locationSelector": "Exploração",
     "title": "Vista gráfica das parcelas",
     "viewMode": "Modo",

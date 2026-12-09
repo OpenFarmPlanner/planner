@@ -25,7 +25,7 @@ import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { locationAPI } from '../api/api';
 import type { LocationPathSpacing } from '../api/types';
 import { useParcelRotationGroups } from '../components/hierarchy/rotation/useParcelRotationGroups';
-import { GRAPHIC_PLANNING_PATH, GROWING_AREAS_PATH, graphicAreaEditPath, getEntityDetailPath, type HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
+import { GRAPHIC_PLANNING_PATH, GROWING_AREAS_PATH, graphicAreaEditPath, getEntityDetailPath, getGrowingAreaListPath, type HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import {
   beginGrowingAreaDetail, getGrowingAreaWorkspacePosition, type GrowingAreaListPosition,
 } from '../components/hierarchy/details/growingAreaWorkspaceNavigation';
@@ -83,6 +83,19 @@ const CONTENT_ALIGNED_EMPTY_STATE_SX: SxProps<Theme> = {
   },
   '& > .MuiBox-root:last-of-type': {
     justifyContent: 'center',
+  },
+};
+
+// Above the canvas the card spans the workspace like its toolbar and keeps the canvas close (#2358).
+// On short screens (phone landscape) title and actions share one row so the canvas keeps its room.
+const GRAPHIC_EMPTY_STATE_SX: SxProps<Theme> = {
+  mb: 1,
+  maxWidth: 'none',
+  '@media (max-height: 500px)': {
+    display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2, rowGap: 1, py: 1,
+    '& > .MuiBox-root:first-of-type': { mb: 0 },
+    '& > .MuiTypography-body2': { display: 'none' },
+    '& > .MuiBox-root:last-of-type': { flexDirection: 'row' },
   },
 };
 
@@ -301,6 +314,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   }, [location.key, navigate, projectId]);
   const restoredListPosition = restoredWorkspace?.view === 'list' ? restoredWorkspace.position : undefined;
   const [isEditingGraphic, setIsEditingGraphic] = useState(previousGraphic ? Boolean(previousGraphic.editTarget) : query.get('mode') === 'areas');
+  const [parcelDraftRequest, setParcelDraftRequest] = useState(0);
   const [removedGraphicLocation, setRemovedGraphicLocation] = useState<{ id: number; season: number | undefined } | null>(null);
   const [cropDraftActive, setCropDraftActive] = useState(false);
   const [discardedDrafts, setDiscardedDrafts] = useState(0);
@@ -523,6 +537,22 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
     && !hasUnsavedFields && createFieldRequest <= 0;
   const showEmptyGraphicalLocation = shouldShowMissingFieldsState && effectiveViewMode === 'graphical'
     && Boolean(selectedLocation);
+  // Graphic without parcels (#2358): planting directly at the location stays possible, so the
+  // card offers the parcel draft in Edit areas and the location's row in the list as next steps.
+  const requestParcelDraft = useCallback(() => {
+    if (canEditGraphic && !cropDraftActive) leaveMeasurementDraft(() => {
+      setIsEditingGraphic(true);
+      setParcelDraftRequest(value => value + 1);
+    });
+  }, [canEditGraphic, cropDraftActive, leaveMeasurementDraft, setIsEditingGraphic, setParcelDraftRequest]);
+  const graphicEmptyLocationActions = useMemo<EmptyStateAction[]>(() => [
+    ...(showEmptyGraphicalLocation && canEditGraphic ? [{
+      label: t('hierarchy:actions.addField'), icon: <AddIcon fontSize="small" />, onClick: requestParcelDraft,
+      disabled: cropDraftActive, tooltip: cropDraftActive ? t('fields:graphical.mode.draftOpen') : undefined,
+    }] : []),
+    { label: t('fields:graphical.emptyLocation.openGrowingAreas'),
+      to: selectedLocation?.id ? getGrowingAreaListPath('location', selectedLocation.id) : GROWING_AREAS_PATH },
+  ], [canEditGraphic, cropDraftActive, requestParcelDraft, selectedLocation, showEmptyGraphicalLocation, t]);
   const shouldShowMissingBedsHint = hasFields && !hasBeds && !hasUnsavedBeds;
   const shouldRenderHierarchy = hasHierarchyRows || createFieldRequest > 0;
   const createBedAction = getProjectSetupAction('beds');
@@ -763,18 +793,16 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
             containerSx={CONTENT_ALIGNED_EMPTY_STATE_SX}
           />
         ) : null}
-        {!shouldShowProjectRequiredState && !isAreaDataLoading && showEmptyGraphicalLocation ? (
-          <Alert severity="info" sx={{ mb: 1 }}>{t('fields:graphical.noFields')}</Alert>
-        ) : null}
         {!shouldShowProjectRequiredState && !isAreaDataLoading && effectiveViewMode === 'graphical'
           && !selectedLocation && !graphicFullscreen && graphicToolbar}
         {!shouldShowProjectRequiredState && !isAreaDataLoading
           && (shouldShowAreasEmptyState || (shouldShowMissingFieldsState && !showEmptyGraphicalLocation)) ? (
           <EmptyStateCard
-            title={shouldShowMissingFieldsState ? t('hierarchy:emptyAreas.missingFieldTitle') : t('hierarchy:emptyAreas.missingLocationTitle')}
-            description={effectiveViewMode === 'graphical' && hasLocations ? t('fields:graphical.noFields') : emptyAreasDescription}
-            actions={effectiveViewMode === 'graphical'
-              ? [{ label: t('fields:representation.table'), onClick: showTableView }] : emptyAreaActions}
+            title={effectiveViewMode === 'graphical' && hasLocations ? t('fields:graphical.emptyLocation.title')
+              : shouldShowMissingFieldsState ? t('hierarchy:emptyAreas.missingFieldTitle') : t('hierarchy:emptyAreas.missingLocationTitle')}
+            description={effectiveViewMode === 'graphical' && hasLocations
+              ? t('fields:graphical.emptyLocation.descriptionReadOnly') : emptyAreasDescription}
+            actions={effectiveViewMode === 'graphical' ? graphicEmptyLocationActions : emptyAreaActions}
             containerSx={CONTENT_ALIGNED_EMPTY_STATE_SX}
           />
         ) : null}
@@ -784,9 +812,18 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
         {!shouldShowProjectRequiredState && !isAreaDataLoading && shouldRenderHierarchy
           && selectedLocation && effectiveViewMode === 'graphical' ? (
           <>
+            {!graphicFullscreen && showEmptyGraphicalLocation && (
+              <EmptyStateCard
+                title={t('fields:graphical.emptyLocation.title')}
+                description={t(canEditGraphic ? 'fields:graphical.emptyLocation.description' : 'fields:graphical.emptyLocation.descriptionReadOnly')}
+                actions={graphicEmptyLocationActions}
+                containerSx={GRAPHIC_EMPTY_STATE_SX}
+              />
+            )}
             {!graphicFullscreen && graphicToolbar}
             <GraphicNavigationGuard status={dimensionDraftStatus} />
             <GraphicalFields key={discardedDrafts} projectId={projectId}
+              requestedParcelDraft={parcelDraftRequest}
               requestedAreaKey={previousGraphic ? (previousGraphic.locationId === selectedLocation.id ? previousGraphic.editTarget : null)
                 : query.get('mode') === 'areas' && selectedLocation.id === Number(query.get('locationId')) ? query.get('area') : null}
               selectedLocationId={locationSelection.id ?? selectedLocation?.id}

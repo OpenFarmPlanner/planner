@@ -242,6 +242,12 @@ selected automatically and has no toolbar control, as the canvas names it
 icons with tooltips as space tightens. Edit areas hides plant creation and the
 crop date. While a plant draft is open, Edit areas stays visible but disabled
 with the reason in its tooltip. The remaining controls keep their positions.
+A location without parcels shows an `EmptyStateCard` above the toolbar
+(#2358). *Add field* switches to Edit areas and opens the parcel draft through
+the `requestedParcelDraft` request of `GraphicalFields`, which waits only for
+the layout and drops a request that cannot start then; *Go to growing areas*
+opens the list with the location's row highlighted. The canvas stays below, so
+planting directly at the location remains possible.
 
 Selection-specific content lives in one contextual sidebar (`GraphicalSidebar`,
 #1993) instead of floating popups and bars over the drawing. From the `md`

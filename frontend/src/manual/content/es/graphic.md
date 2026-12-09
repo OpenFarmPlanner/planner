@@ -43,5 +43,6 @@ Arrastra una planta guardada para corregir su posición; en pantallas táctiles,
 
 En el modo **Editar superficies** añades parcelas y bancales, los mueves o cambias sus medidas. Mueve una parcela por su borde o, una vez seleccionada, desde dentro. `Supr` comprueba si se puede eliminar la selección.
 
+- Si una ubicación aún no tiene parcelas, la tarjeta sobre el gráfico ofrece **Añadir parcela** e **Ir a las superficies de cultivo**. También puedes planificar directamente en la ubicación sin parcelas.
 - El azul claro muestra el espacio libre fuera de las parcelas; el verde claro, el espacio libre dentro de las parcelas fuera de los bancales.
 - Un aviso de distribución señala pasillos demasiado estrechos; un problema de distribución, solapamientos o superficies fuera del límite.

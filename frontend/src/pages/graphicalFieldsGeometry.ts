@@ -68,6 +68,8 @@ export interface GraphicalFieldsProps {
   onDisplayModeChange?: (mode: GraphicalDisplayMode) => void;
   cropReference?: CropReference;
   requestedAreaKey?: string | null;
+  /** Each new value opens a parcel draft at the selected location once Edit areas allows it (#2358). */
+  requestedParcelDraft?: number;
   fullscreenWorkspaceControls?: ReactNode;
   historyToolbarTarget?: HTMLElement | null;
   onFullscreenChange?: (fullscreen: boolean) => void;

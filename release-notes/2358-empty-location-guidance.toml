@@ -1,0 +1,25 @@
+id = "2358-empty-location-guidance"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Hat ein Standort in der Grafik noch keine Parzellen, fügst du direkt aus dem Hinweis eine Parzelle hinzu oder springst zur Standortzeile in den Anbauflächen."
+
+[text.en]
+summary = "If a location in Graphic has no fields yet, add a field straight from the hint or jump to the location's row in growing areas."
+
+[text.fr]
+summary = "Si un site du graphique n’a pas encore de parcelles, ajoutez-en une directement depuis l’indication ou allez à la ligne du site dans les surfaces de culture."
+
+[text.es]
+summary = "Si una ubicación del gráfico aún no tiene parcelas, añade una directamente desde el aviso o ve a la fila de la ubicación en las superficies de cultivo."
+
+[text.it]
+summary = "Se un sito nel grafico non ha ancora appezzamenti, aggiungine uno direttamente dal suggerimento o vai alla riga del sito nelle superfici coltivate."
+
+[text.pt]
+summary = "Se uma exploração no gráfico ainda não tiver parcelas, adicione uma diretamente a partir do aviso ou vá para a linha da exploração nas áreas de cultivo."
+
+[text.nl]
+summary = "Heeft een locatie in de grafiek nog geen percelen, voeg er dan direct vanuit de hint een toe of ga naar de rij van de locatie bij de teeltoppervlakken."

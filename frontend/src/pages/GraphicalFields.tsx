@@ -308,7 +308,7 @@ export default function GraphicalFields({
   displayMode: browsingMode = 'cropsAndTasks',
   onDisplayModeChange,
   cropReference,
-  requestedAreaKey, fullscreenWorkspaceControls,
+  requestedAreaKey, requestedParcelDraft = 0, fullscreenWorkspaceControls,
   historyToolbarTarget,
   onFullscreenChange,
   onCropDraftChange,
@@ -3337,6 +3337,18 @@ export default function GraphicalFields({
   const canStartPhysicalAreaAction = canEditPhysicalAreas && areaInteractionEnabled && !areaRemoval
     && !dimensionUnresolved && !dimensionSaving && !moveSaving && !moveSelection.moved
     && !areaPositionDraft && !areaDraft && !drawing && !cropDraftActive && !draftSaving;
+  // The empty-location card asks for a parcel together with Edit areas (#2358). The request
+  // waits only for the layout; one that cannot start then (another draft, a change in
+  // progress, Edit areas left) is dropped, so it never opens a draft later by surprise.
+  const handledParcelDraft = useRef(requestedParcelDraft);
+  const layoutSettled = Boolean(activeLocationId && !loading && !error && layoutReady && !layoutFailed);
+  const startRequestedParcelDraft = useEventCallback((locationId: number) => startAreaDraft('field', locationId));
+  useEffect(() => {
+    if (handledParcelDraft.current === requestedParcelDraft || (canEditPhysicalAreas && !layoutSettled)) return;
+    handledParcelDraft.current = requestedParcelDraft;
+    if (canStartPhysicalAreaAction && activeLocationId !== null) startRequestedParcelDraft(activeLocationId);
+  }, [activeLocationId, canEditPhysicalAreas, canStartPhysicalAreaAction, layoutSettled, requestedParcelDraft,
+    startRequestedParcelDraft]);
   const selectedPhysicalAreaKeys = physicalSelection
     ? selectionGroups(physicalSelection).flatMap(group => group.items.map(item => graphicalObjectKey(group.kind, item.id)))
     : selectedAreaKeys.size ? [...selectedAreaKeys]
