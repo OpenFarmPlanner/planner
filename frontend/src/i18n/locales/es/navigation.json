@@ -436,7 +436,7 @@
         "toggleGraphicalEdit": "Activar o desactivar la edición de superficies",
         "selectAllOfKind": "Seleccionar en el gráfico todas las superficies de cultivo del mismo tipo (Mayús- o Ctrl-clic amplía la selección)",
         "moveSelection": "Mover la selección (1 m con Mayús); si no, la vista",
-        "selectionBox": "Dibujar un rectángulo de selección desde un espacio vacío. En una pantalla táctil, usa «Seleccionar con un recuadro» en las herramientas del plano.",
+        "selectionBox": "Dibujar un rectángulo de selección desde un espacio vacío y, en «Editar superficies», también dentro de una parcela no seleccionada (Mayús añade). Mover una parcela por su borde o ya seleccionada. En una pantalla táctil, usa «Seleccionar con un recuadro» en las herramientas del plano.",
         "selectionBoxGesture": "Arrastrar",
         "pan": "Mover la vista, también sobre objetos. En una pantalla táctil, arrastra con un dedo.",
         "panGesture": "Botón central del ratón / Espacio + arrastrar",

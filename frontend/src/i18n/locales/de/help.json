@@ -282,7 +282,7 @@
             "Mit Fokus in der Grafik verschieben die Pfeiltasten eine verschiebbare Auswahl, etwa eine Pflanze oder ein Pflanzmuster in Bearbeitung, sonst die Ansicht. Ist das Verschieben gerade gesperrt, bleibt auch die Ansicht stehen. Strg + Pfeiltaste (am Mac ⌘ + Pfeiltaste) verschiebt immer die Ansicht.",
             "Zoome mit Mausrad oder Pinch-Geste.",
             "Mit Umschalt-, Strg- oder ⌘-Klick Objekte zur Auswahl hinzufügen oder abwählen. Auf Touchscreens ein Objekt lange drücken, „Mehrere auswählen“ wählen und weitere Objekte antippen.",
-            "Ziehe auf freier Fläche ein Auswahlrechteck. Auf Touchscreens nutzt du „Mit Rahmen auswählen“ in den Grafikwerkzeugen. Ein markiertes Objekt ziehen, um die Gruppe zu verschieben."
+            "Ziehe auf freier Fläche ein Auswahlrechteck, in „Flächen bearbeiten“ auch im Inneren einer nicht ausgewählten Parzelle; mit der Umschalttaste ergänzt es die Auswahl. Eine Parzelle verschiebst du an ihrem Rand oder, wenn sie ausgewählt ist, von innen. Auf Touchscreens nutzt du „Mit Rahmen auswählen“ in den Grafikwerkzeugen. Ein markiertes Objekt ziehen, um die Gruppe zu verschieben."
           ]
         },
         {

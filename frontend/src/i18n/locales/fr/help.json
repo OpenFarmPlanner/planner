@@ -282,7 +282,7 @@
             "Lorsque le focus est dans le graphique, les touches fléchées déplacent une sélection déplaçable, par exemple un plant ou une disposition de plantation en cours de modification, sinon la vue. Si le déplacement est bloqué pour l’instant, la vue ne bouge pas non plus. Ctrl + flèche (⌘ + flèche sur Mac) déplace toujours la vue.",
             "Zoomez avec la molette de la souris ou en pinçant.",
             "Maj-clic ou Ctrl/⌘-clic ajoute ou retire un objet. Sur écran tactile, appuyez longuement sur un objet, choisissez « Sélection multiple », puis touchez les autres objets.",
-            "Tracez un rectangle de sélection depuis un espace vide. Sur écran tactile, utilisez « Sélectionner avec un cadre » dans les outils du plan. Faites glisser un objet sélectionné pour déplacer le groupe."
+            "Tracez un rectangle de sélection depuis un espace vide et, dans « Modifier les surfaces », aussi depuis l’intérieur d’une parcelle non sélectionnée ; avec Maj, il complète la sélection. Déplacez une parcelle par son bord ou, une fois sélectionnée, depuis l’intérieur. Sur écran tactile, utilisez « Sélectionner avec un cadre » dans les outils du plan. Faites glisser un objet sélectionné pour déplacer le groupe."
           ]
         },
         {

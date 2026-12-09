@@ -13,7 +13,7 @@ La vista gráfica muestra tus superficies de cultivo como plano a escala, tal co
 
 - Haz clic en un bancal, una parcela o una plantación para ver sus detalles y tareas en el panel lateral. En el móvil aparecen en un panel en la parte inferior.
 - `Mayús`, `Ctrl` o `⌘` + clic añade objetos a la selección o los quita.
-- Dibuja un rectángulo de selección desde un espacio vacío.
+- Dibuja un rectángulo de selección desde un espacio vacío y, en **Editar superficies**, también desde el interior de una parcela no seleccionada; con `Mayús` se añade a la selección.
 - En pantallas táctiles, mantén pulsado un objeto, elige **Seleccionar varios** y toca otros objetos. **Seleccionar con un recuadro** está en las herramientas del plano.
 
 ## Mover la vista y hacer zoom
@@ -41,7 +41,7 @@ Arrastra una planta guardada para corregir su posición; en pantallas táctiles,
 
 ## Editar superficies
 
-En el modo **Editar superficies** añades parcelas y bancales, los mueves o cambias sus medidas. `Supr` comprueba si se puede eliminar la selección.
+En el modo **Editar superficies** añades parcelas y bancales, los mueves o cambias sus medidas. Mueve una parcela por su borde o, una vez seleccionada, desde dentro. `Supr` comprueba si se puede eliminar la selección.
 
 - El azul claro muestra el espacio libre fuera de las parcelas; el verde claro, el espacio libre dentro de las parcelas fuera de los bancales.
 - Un aviso de distribución señala pasillos demasiado estrechos; un problema de distribución, solapamientos o superficies fuera del límite.

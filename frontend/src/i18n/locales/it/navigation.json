@@ -436,7 +436,7 @@
         "toggleGraphicalEdit": "Attiva o termina la modifica delle superfici",
         "selectAllOfKind": "Seleziona nel grafico tutte le superfici coltivate dello stesso tipo (Maiusc- o Ctrl-clic amplia la selezione)",
         "moveSelection": "Sposta la selezione (1 m con Maiusc); altrimenti la vista",
-        "selectionBox": "Traccia un rettangolo di selezione da uno spazio vuoto. Sul touchscreen usa «Seleziona con un riquadro» negli strumenti della mappa.",
+        "selectionBox": "Traccia un rettangolo di selezione da uno spazio vuoto e, in «Modifica superfici», anche dentro un appezzamento non selezionato (Maiusc aggiunge). Sposta un appezzamento dal bordo o se selezionato. Sul touchscreen usa «Seleziona con un riquadro» negli strumenti della mappa.",
         "selectionBoxGesture": "Trascina",
         "pan": "Sposta la vista, anche sopra gli oggetti. Sul touchscreen trascina con un dito.",
         "panGesture": "Tasto centrale del mouse / Spazio + trascina",

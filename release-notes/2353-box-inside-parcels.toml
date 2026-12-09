@@ -1,0 +1,25 @@
+id = "2353-box-inside-parcels"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In „Flächen bearbeiten“ ziehst du ein Auswahlrechteck jetzt auch im Inneren einer Parzelle auf; die Parzelle verschiebst du an ihrem Rand oder ausgewählt."
+
+[text.en]
+summary = "In Edit areas you can now drag a selection rectangle inside a plot too; move the plot by its edge or once it is selected."
+
+[text.fr]
+summary = "Dans « Modifier les surfaces », tracez aussi un rectangle de sélection à l’intérieur d’une parcelle ; déplacez-la par son bord ou sélectionnée."
+
+[text.es]
+summary = "En «Editar superficies» también puedes dibujar un rectángulo de selección dentro de una parcela; muévela por su borde o ya seleccionada."
+
+[text.it]
+summary = "In «Modifica superfici» puoi tracciare un rettangolo di selezione anche dentro un appezzamento; spostalo dal bordo o se selezionato."
+
+[text.pt]
+summary = "Em «Editar áreas» também pode traçar um retângulo de seleção dentro de uma parcela; mova-a pelo rebordo ou já selecionada."
+
+[text.nl]
+summary = "In ‘Oppervlakten bewerken’ sleep je nu ook binnen een perceel een selectierechthoek; verplaats het perceel aan de rand of als het geselecteerd is."

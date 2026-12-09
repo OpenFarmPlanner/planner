@@ -13,7 +13,7 @@ La vista grafica mostra le tue superfici coltivate come pianta in scala, così c
 
 - Fai clic su un’aiuola, un appezzamento o una piantagione per vederne dettagli e attività nel pannello laterale. Sullo smartphone compaiono in un pannello in basso.
 - `Maiusc`, `Ctrl` o `⌘` + clic aggiunge oggetti alla selezione o li toglie.
-- Traccia un rettangolo di selezione da uno spazio vuoto.
+- Traccia un rettangolo di selezione da uno spazio vuoto e, in **Modifica superfici**, anche dall’interno di un appezzamento non selezionato; con `Maiusc` si aggiunge alla selezione.
 - Sul touchscreen tieni premuto un oggetto, scegli **Seleziona più elementi** e tocca altri oggetti. **Seleziona con un riquadro** si trova negli strumenti della mappa.
 
 ## Spostare la vista e zoomare
@@ -41,7 +41,7 @@ Trascina una pianta salvata per correggerne la posizione; sul touchscreen toccal
 
 ## Modificare le superfici
 
-In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o ne cambi le dimensioni. `Canc` verifica se puoi rimuovere la selezione.
+In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o ne cambi le dimensioni. Sposta un appezzamento dal bordo o, se selezionato, dall’interno. `Canc` verifica se puoi rimuovere la selezione.
 
 - L’azzurro mostra lo spazio libero fuori dagli appezzamenti, il verde chiaro lo spazio libero negli appezzamenti fuori dalle aiuole.
 - Un avviso di disposizione segnala passaggi troppo stretti, un problema di disposizione sovrapposizioni o superfici fuori dal confine.

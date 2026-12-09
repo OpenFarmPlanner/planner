@@ -1045,11 +1045,13 @@ test('snaps real bed and parcel edges and permits closer placement with Shift or
   const bedScale = bedSurface.width / 8;
   expect(bedSurface.height / 10).toBeCloseTo(bedScale);
   await expect.poll(async () => (await findRect(bedId))?.width).toBeCloseTo(1.2 * bedScale);
-  const startDrag = async (id: string, targetX: number, heightFraction: number) => {
+  const startDrag = async (id: string, targetX: number, grab: number | 'edge') => {
     const rect = await findRect(id);
     const { scale } = await activeCamera(page);
-    const x = rect.container.x + rect.bounds.x + rect.bounds.width / 2;
-    const y = rect.container.y + rect.bounds.y + rect.bounds.height * heightFraction;
+    // An unselected parcel moves from its edge, clear of the resize handles of a selected one; its
+    // free interior draws the selection box (#2353).
+    const x = rect.container.x + rect.bounds.x + rect.bounds.width / (grab === 'edge' ? 4 : 2);
+    const y = rect.container.y + rect.bounds.y + (grab === 'edge' ? 5 : rect.bounds.height * grab);
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + (targetX - rect.x) * scale, y, { steps: 10 });
@@ -1074,7 +1076,7 @@ test('snaps real bed and parcel edges and permits closer placement with Shift or
   await finishDrag();
 
   const fieldTarget = 40 + 8 * 18 + 0.75 * 18;
-  await startDrag(fieldId, fieldTarget + 5, 0.1);
+  await startDrag(fieldId, fieldTarget + 5, 'edge');
   await expect.poll(async () => (await findRect(fieldId)).x).toBeCloseTo(fieldTarget);
   await expect.poll(guideLabels).toContain('75 cm');
   await page.screenshot({ path: testInfo.outputPath('location-spacing-gap.png'), animations: 'disabled' });
@@ -1085,7 +1087,7 @@ test('snaps real bed and parcel edges and permits closer placement with Shift or
   await expect.poll(async () => (await findRect(fieldId)).x).toBeCloseTo(fieldTarget);
   await finishDrag();
 
-  await startDrag(fieldId, fieldTarget + 8, 0.1);
+  await startDrag(fieldId, fieldTarget + 8, 'edge');
   await page.keyboard.down('Shift');
   await expect.poll(async () => (await findRect(fieldId)).x).toBeGreaterThan(fieldTarget + 5);
   await finishDrag();
@@ -1098,7 +1100,7 @@ test('snaps real bed and parcel edges and permits closer placement with Shift or
   await spacing.getByRole('checkbox', { name: 'Pflanzen und Flächen an Abständen einrasten' }).uncheck();
   await spacing.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0);
-  await startDrag(fieldId, 188, 0.1);
+  await startDrag(fieldId, 188, 'edge');
   await expect.poll(async () => (await findRect(fieldId)).x).toBeLessThan(fieldTarget - 5);
   await expect.poll(guideLabels).toEqual([]);
   await finishDrag();
@@ -1749,7 +1751,9 @@ test('keeps a dragged plot inside the location boundary at any zoom and viewport
   };
   const dragPlotBy = async (dx: number, dy: number) => {
     const plot = await fieldRect();
-    const start = { x: plot.container.x + plot.bounds.x + plot.bounds.width / 2, y: plot.container.y + plot.bounds.y + plot.bounds.height / 2 };
+    // An unselected parcel moves from its edge, clear of the resize handles of a selected one; its
+    // free interior draws the selection box (#2353).
+    const start = { x: plot.container.x + plot.bounds.x + plot.bounds.width / 4, y: plot.container.y + plot.bounds.y + 5 };
     await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, start)).toBe('CANVAS');
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
@@ -1854,9 +1858,10 @@ for (const input of ['mouse', 'touch'] as const) {
       const before = await plot();
       const offsets = await bedOffsets();
       const touch = input === 'touch' ? await page.context().newCDPSession(page) : null;
+      // A mouse moves an unselected parcel from its edge; its free interior draws the selection box (#2353).
       const start = {
         x: Math.round(before.container.x + before.bounds.x + before.bounds.width * 0.22),
-        y: Math.round(before.container.y + before.bounds.y + before.bounds.height * 0.21),
+        y: Math.round(before.container.y + before.bounds.y + (touch ? before.bounds.height * 0.21 : 5)),
       };
       await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, start)).toBe('CANVAS');
       const beginDrag = async () => {

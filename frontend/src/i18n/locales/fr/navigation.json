@@ -436,7 +436,7 @@
         "toggleGraphicalEdit": "Activer ou quitter la modification des surfaces",
         "selectAllOfKind": "Sélectionner dans le graphique toutes les surfaces de culture du même type (Maj- ou Ctrl-clic complète la sélection)",
         "moveSelection": "Déplacer la sélection (1 m avec Maj) ; sinon la vue",
-        "selectionBox": "Tracer un rectangle de sélection depuis un espace vide. Sur écran tactile, utilisez « Sélectionner avec un cadre » dans les outils du plan.",
+        "selectionBox": "Tracer un rectangle de sélection depuis un espace vide et, dans « Modifier les surfaces », aussi dans une parcelle non sélectionnée (Maj complète). Déplacer une parcelle par son bord ou une fois sélectionnée. Sur écran tactile, utilisez « Sélectionner avec un cadre » dans les outils du plan.",
         "selectionBoxGesture": "Glisser",
         "pan": "Déplacer la vue, même au-dessus des objets. Sur écran tactile, glissez avec un doigt.",
         "panGesture": "Bouton central de la souris / Espace + glisser",

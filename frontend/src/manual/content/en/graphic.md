@@ -13,7 +13,7 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
 
 - Click a bed, field or planting to see its details and tasks in the sidebar. On a phone, they appear in a panel at the bottom.
 - `Shift`, `Ctrl` or `⌘` + click adds objects to the selection or removes them.
-- Drag a selection rectangle from empty space.
+- Drag a selection rectangle from empty space, and in **Edit areas** also from inside an unselected field; with `Shift` it adds to the selection.
 - On touchscreens, long-press an object, choose **Select multiple** and tap other objects. **Select with a box** is in the canvas tools.
 
 ## Pan and zoom
@@ -41,7 +41,7 @@ Drag a saved plant to correct its position; on touchscreens, tap it first. If it
 
 ## Edit areas
 
-In **Edit areas** mode you add fields and beds, move them or change their dimensions. `Delete` checks removal of the selection.
+In **Edit areas** mode you add fields and beds, move them or change their dimensions. Move a field by its edge or, once selected, from inside. `Delete` checks removal of the selection.
 
 - Light blue shows free space outside fields, light green free space inside fields outside the beds.
 - A layout warning points to paths that are too narrow, a layout problem to overlaps or areas outside the boundary.

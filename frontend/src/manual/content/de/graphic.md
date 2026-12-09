@@ -13,7 +13,7 @@ Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gel
 
 - Klicke auf ein Beet, eine Parzelle oder eine Pflanzung, um Details und Aufgaben in der Seitenleiste zu sehen. Auf dem Handy erscheinen sie in einem Bereich am unteren Rand.
 - Mit `Umschalt`, `Strg` oder `⌘` + Klick fügst du Objekte zur Auswahl hinzu oder wählst sie ab.
-- Ziehe auf freier Fläche ein Auswahlrechteck.
+- Ziehe auf freier Fläche ein Auswahlrechteck, in **Flächen bearbeiten** auch im Inneren einer nicht ausgewählten Parzelle; mit `Umschalt` ergänzt es die Auswahl.
 - Auf Touchscreens drückst du ein Objekt lange, wählst **Mehrere auswählen** und tippst weitere Objekte an. **Mit Rahmen auswählen** findest du in den Grafikwerkzeugen.
 
 ## Ansicht bewegen und zoomen
@@ -41,7 +41,7 @@ Ziehe eine gespeicherte Pflanze, um ihre Position zu korrigieren; auf Touchscree
 
 ## Flächen bearbeiten
 
-Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebst sie oder änderst ihre Maße. `Entf` prüft das Entfernen der Auswahl.
+Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebst sie oder änderst ihre Maße. Eine Parzelle verschiebst du an ihrem Rand oder, wenn sie ausgewählt ist, von innen. `Entf` prüft das Entfernen der Auswahl.
 
 - Hellblau zeigt freie Fläche außerhalb von Parzellen, Hellgrün freie Fläche innerhalb von Parzellen außerhalb der Beete.
 - Eine Layoutwarnung weist auf zu geringe Wegabstände hin, ein Layoutproblem auf Überlappungen oder Flächen außerhalb der Grenze.
