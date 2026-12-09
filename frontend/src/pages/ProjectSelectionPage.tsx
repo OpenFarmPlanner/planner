@@ -14,6 +14,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { projectAPI, type ProjectPayload } from '../api/api';
+import { dataCeilingMessage } from '../api/errors';
 import { useAuth } from '../auth/useAuth';
 import { useGuestDemoGuard } from '../auth/useGuestDemoGuard';
 import { useTranslation } from '../i18n';
@@ -114,7 +115,7 @@ export default function ProjectSelectionPage() {
       navigate('/app/fields-beds', { replace: true });
     } catch (error) {
       console.error('Error creating demo project:', error);
-      setDemoError(t('common:projectOnboarding.demoCreateError'));
+      setDemoError(dataCeilingMessage(error, t) ?? t('common:projectOnboarding.demoCreateError'));
     } finally {
       if (isMountedRef.current) {
         setIsCreatingDemoProject(false);
@@ -141,8 +142,8 @@ export default function ProjectSelectionPage() {
       await loadDeletedProjects();
       window.dispatchEvent(new CustomEvent('ofp:project-trash-changed'));
       showSnackbar(t('projectTrash.restoreSuccess'), 'success');
-    } catch {
-      showSnackbar(t('projectTrash.restoreError'), 'error');
+    } catch (error) {
+      showSnackbar(dataCeilingMessage(error, t) ?? t('projectTrash.restoreError'), 'error');
     }
   };
 

@@ -17,10 +17,10 @@ export type ImportOutcome = {
 };
 
 export class CropImportBatchError extends Error {
-  readonly kind: 'too_large' | 'invalid_response';
+  readonly kind: 'too_large' | 'invalid_response' | 'crop_limit';
   readonly index: number;
 
-  constructor(kind: 'too_large' | 'invalid_response', index = 0) {
+  constructor(kind: 'too_large' | 'invalid_response' | 'crop_limit', index = 0) {
     super(kind);
     this.kind = kind;
     this.index = index;
@@ -63,6 +63,12 @@ export function isImportBodyLimitError(error: unknown): boolean {
     && /RequestDataTooBig|request body|request.*too large|<!doctype html|<html/i.test(response.data));
 }
 
+export function isCropLimitError(error: unknown): boolean {
+  if (error instanceof CropImportBatchError) return error.kind === 'crop_limit';
+  const response = (error as { response?: { status?: number; data?: { code?: string } } })?.response;
+  return response?.status === 409 && response.data?.code === 'project_crop_limit_reached';
+}
+
 export function isImportProjectChangedError(error: unknown): boolean {
   const response = (error as { response?: { status?: number; data?: { code?: string } } })?.response;
   return response?.status === 409 && response.data?.code === 'crop_import_project_changed';
@@ -87,6 +93,7 @@ export async function previewCropImportBatches(
       ...(priorPlan ? { prior_companion_plan: priorPlan } : {}),
     } : items;
   const batches = buildCropImportBatches(payload.map((data, index) => ({ data, index })), previewBody);
+  let availableCrops: number | undefined;
   const fetchPreview = async (batch: IndexedRow[], priorPlan?: CompanionPairPlan) => {
     const rows = batch.map(row => row.data);
     const response = priorPlan ? await cropAPI.importPreview(rows, language, names, expectedProjectId, priorPlan)
@@ -94,6 +101,8 @@ export async function previewCropImportBatches(
         : names ? await cropAPI.importPreview(rows, language, names)
           : await cropAPI.importPreview(rows, language);
     const received = response.data.results;
+    const available = response.data.crop_capacity?.available;
+    if (typeof available === 'number') availableCrops = Math.min(availableCrops ?? available, available);
     if (!Array.isArray(received) || received.length !== batch.length
       || new Set(received.map(row => row.index)).size !== batch.length) {
       throw new CropImportBatchError('invalid_response', batch[0].index);
@@ -182,6 +191,9 @@ export async function previewCropImportBatches(
     progress({ stage: 'preview', completed: results.length, total: payload.length });
   }
   results.sort((a, b) => a.index - b.index);
+  // Refuse the whole file before any batch is written, instead of stopping halfway.
+  const creates = results.filter(row => row.status === 'create' && !row.error).length;
+  if (availableCrops !== undefined && creates > availableCrops) throw new CropImportBatchError('crop_limit');
   if (!results.some(row => row.diff?.some(change => change.field === 'crop_species'))) return results;
   // A relink can affect neighbours named by other rows, including aliases
   // whose target is known only to the backend. The old pair may not survive.
@@ -230,7 +242,8 @@ function validateReceipts(response: CropImportApplyResult, count: number, compan
 export type BatchedImportResult = CropImportApplyResult & {
   outcomes: ImportOutcome[];
   interrupted?: {
-    stage: Stage; kind: 'too_large' | 'invalid_response' | 'request_failed' | 'project_changed' | 'in_progress';
+    stage: Stage;
+    kind: 'too_large' | 'invalid_response' | 'request_failed' | 'project_changed' | 'in_progress' | 'crop_limit';
   };
   attempted: boolean;
 };
@@ -314,6 +327,7 @@ export async function applyCropImportBatches(
         }
         result.interrupted = { stage, kind: projectChanged ? 'project_changed' : tooLarge ? 'too_large'
           : isImportInProgressError(error) ? 'in_progress'
+          : isCropLimitError(error) ? 'crop_limit'
             : error instanceof CropImportBatchError ? 'invalid_response' : 'request_failed' };
         return false;
       }

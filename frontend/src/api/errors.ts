@@ -92,6 +92,8 @@ const backendMessageMap: Record<string, string> = {
   'this field is required.': 'validation.required',
   'die fläche dieses beets wird im überlappenden zeitraum überschritten.': 'plantingPlans:validation.areaExceedsRemaining',
   'crop_name_conflict': 'form.cropNameConflict',
+  project_crop_limit_reached: 'common:errors.cropLimitReached',
+  user_project_limit_reached: 'common:errors.projectLimitReached',
   'duplicate_supplier_name': 'suppliers:duplicateName',
   'ein lieferant mit diesem namen existiert bereits.': 'suppliers:duplicateName',
   'dieses feld ist erforderlich.': 'common:validation.required',
@@ -467,6 +469,17 @@ export function isAreaInputSpacingMissingError(error: unknown): boolean {
 export function translateApiWarningCode(code: string, t: TFunction, fallbackMessage: string): string {
   const key = Object.hasOwn(backendMessageMap, code) ? backendMessageMap[code] : undefined;
   return (key && translateLabel(t, key)) ?? fallbackMessage;
+}
+
+const DATA_CEILING_MESSAGE_KEYS: Record<string, string> = {
+  project_crop_limit_reached: 'common:errors.cropLimitReached',
+  user_project_limit_reached: 'common:errors.projectLimitReached',
+};
+
+/** The localized message for a refused write at a project's or account's data ceiling (#2379). */
+export function dataCeilingMessage(error: unknown, t: TFunction): string | undefined {
+  const code = extractApiErrorCode(error);
+  return code && Object.hasOwn(DATA_CEILING_MESSAGE_KEYS, code) ? t(DATA_CEILING_MESSAGE_KEYS[code]) : undefined;
 }
 
 export function extractApiErrorCode(error: unknown): string | undefined {

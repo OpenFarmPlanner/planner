@@ -46,6 +46,7 @@ from farm.models import (
 from farm.models.crop_losses import CropLossCause, CropLossType, CropLossUnit
 from farm.models.harvests import HarvestConversionSource, HarvestUnit
 from farm.services.crop_companions import library_companions
+from farm.services.data_ceilings import ensure_project_capacity
 from farm.services.demo_features import (
     FEATURE_TEXT,
     populate_demo_crop_features,
@@ -982,6 +983,7 @@ def create_personal_demo_project(
                 created_user=False,
             )
 
+        ensure_project_capacity(locked_user)
         project = Project.objects.create(
             name=resolved_project_name,
             slug=_build_unique_demo_project_slug(resolved_project_name),

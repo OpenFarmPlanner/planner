@@ -60,3 +60,21 @@ msgstr "Volledige versies"
 
 msgid "Keine Verlaufseinträge vorhanden."
 msgstr "Geen geschiedenisitems."
+
+msgid "Projekte mit den meisten Datensätzen"
+msgstr "Projecten met de meeste records"
+
+msgid "Datensätze"
+msgstr "Records"
+
+msgid "Kulturen"
+msgstr "Gewassen"
+
+msgid "Verlaufseinträge"
+msgstr "Geschiedenisitems"
+
+msgid "Keine Projektdaten vorhanden."
+msgstr "Geen projectgegevens."
+
+msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
+msgstr "Records telt alle rijen van een project buiten de versiegeschiedenis. Maximum: %(limit)s gewassen per project."

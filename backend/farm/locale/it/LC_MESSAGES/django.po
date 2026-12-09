@@ -60,3 +60,21 @@ msgstr "Versioni complete"
 
 msgid "Keine Verlaufseinträge vorhanden."
 msgstr "Nessuna voce nella cronologia."
+
+msgid "Projekte mit den meisten Datensätzen"
+msgstr "Progetti con più record"
+
+msgid "Datensätze"
+msgstr "Record"
+
+msgid "Kulturen"
+msgstr "Colture"
+
+msgid "Verlaufseinträge"
+msgstr "Voci della cronologia"
+
+msgid "Keine Projektdaten vorhanden."
+msgstr "Nessun dato di progetto."
+
+msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
+msgstr "Record conta tutte le righe di un progetto al di fuori della cronologia delle versioni. Limite: %(limit)s colture per progetto."

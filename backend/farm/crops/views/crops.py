@@ -88,6 +88,7 @@ from farm.services.crop_inheritance import (
     validate_crop_identity,
 )
 from farm.services.crop_plant_health import map_crop_plant_health
+from farm.services.data_ceilings import crop_capacity
 from farm.services.public_crop_trade_names import matched_trade_name
 from farm.services.public_crops import (
     VARIETY_ONLY_COPY_FIELDS,
@@ -496,7 +497,12 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
         except ImportInProgress:
             return import_in_progress_response()
         return Response(
-            {'results': results, 'companion_plan': companion_plan}, status=status.HTTP_200_OK,
+            {
+                'results': results,
+                'companion_plan': companion_plan,
+                'crop_capacity': crop_capacity(request.active_project.pk),
+            },
+            status=status.HTTP_200_OK,
         )
 
     @action(detail=False, methods=['post'], url_path='import/apply')

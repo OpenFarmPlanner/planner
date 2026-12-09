@@ -190,6 +190,28 @@ class EngagementDashboardTests(TestCase):
         with self.assertNumQueries(len(original_queries)):
             self.assertEqual(self.client.get(url).status_code, 200)
 
+    def test_data_usage_lists_rows_and_history_per_project_without_query_growth(self) -> None:
+        """#2379: rows and history size per project, by id only."""
+        self.client.force_login(self.superuser)
+        for index in range(3):
+            Crop.objects.create(project=self.active_project, name=f'Usage {index}')
+        url = reverse('admin:farm_project_engagement')
+        with CaptureQueriesContext(connection) as original_queries:
+            response = self.client.get(url)
+
+        section = response.content.decode().split('id="project-data-usage"', 1)[1]
+        section = section.split('</div>', 1)[0]
+        project_url = reverse('admin:farm_project_change', args=[self.active_project.pk])
+        self.assertIn(f'href="{project_url}">{self.active_project.pk}</a>', section)
+        self.assertNotIn(self.active_project.name, section)
+        self.assertIn(gettext('Datensätze'), section)
+
+        for index in range(12):
+            project = Project.objects.create(name=f'Usage {index}', slug=f'usage-{index}')
+            Crop.objects.create(project=project, name='Kale')
+        with self.assertNumQueries(len(original_queries)):
+            self.assertEqual(self.client.get(url).status_code, 200)
+
     def test_the_projects_table_can_be_sorted_by_column(self) -> None:
         self.client.force_login(self.superuser)
 

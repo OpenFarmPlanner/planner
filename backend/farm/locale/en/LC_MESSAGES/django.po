@@ -60,3 +60,21 @@ msgstr "Full versions"
 
 msgid "Keine Verlaufseinträge vorhanden."
 msgstr "No history entries."
+
+msgid "Projekte mit den meisten Datensätzen"
+msgstr "Projects with the most rows"
+
+msgid "Datensätze"
+msgstr "Rows"
+
+msgid "Kulturen"
+msgstr "Crops"
+
+msgid "Verlaufseinträge"
+msgstr "History entries"
+
+msgid "Keine Projektdaten vorhanden."
+msgstr "No project data."
+
+msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
+msgstr "Rows counts every record of a project outside its version history. Ceiling: %(limit)s crops per project."

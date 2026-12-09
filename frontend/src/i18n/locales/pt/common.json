@@ -164,7 +164,9 @@
     "supplierSpecificTkgUnsupported": "O peso de mil sementes específico do fornecedor já não é suportado.",
     "supplierProjectMismatch": "O fornecedor não pertence ao projeto ativo.",
     "selectedSupplierProjectMismatch": "O fornecedor de sementes selecionado não pertence ao projeto ativo.",
-    "cropProjectMismatch": "A cultura não pertence ao projeto ativo."
+    "cropProjectMismatch": "A cultura não pertence ao projeto ativo.",
+    "cropLimitReached": "Este projeto atingiu o número máximo de culturas. Elimine as culturas de que já não precisa ou crie um novo projeto.",
+    "projectLimitReached": "Atingiu o número máximo de projetos. Elimine um projeto de que já não precisa para criar um novo."
   },
   "validation": {
     "integer": "Introduza um número inteiro.",

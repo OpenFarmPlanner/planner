@@ -831,7 +831,9 @@ PostgreSQL supplies the database and relation sizes via `pg_database_size` and
 `pg_total_relation_size`, including indexes and TOAST in the relation total.
 Stored snapshot sizes sum `pg_column_size(snapshot)` and reflect compression.
 The overview lists the ten largest projects by stored snapshot size, using
-project IDs and counts only. SQLite shows the same history counts and the ten
+project IDs and counts only, and the ten projects with the most rows
+outside history, with their crops and history size
+([rows per project](./usage-analytics.md#rows-per-project)). SQLite shows the same history counts and the ten
 projects with the most entries, with byte sizes unavailable. Both backends
 aggregate in SQL without loading snapshots into the dashboard.
 

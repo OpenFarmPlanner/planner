@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, Typography } from '@mui/material';
 import { publicCropAPI } from '../../api/api';
 import type { PublicCrop, PublicCropImportDecision, PublicCropSelectionImportResult } from '../../api/types';
-import { extractApiErrorCode } from '../../api/errors';
+import { dataCeilingMessage, extractApiErrorCode } from '../../api/errors';
 import { useTranslation } from '../../i18n';
 import { ExistingCropLinkDialog, type CropLinkCandidate } from '../../crops/ExistingCropLinkDialog';
 import { getPublicCropTitle } from '../publicCropDisplay';
@@ -56,7 +56,7 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
   const parentLinked = Boolean(entries?.[0].project_import_status);
   const describeError = (failure: unknown) => {
     const code = extractApiErrorCode(failure);
-    return t(code === 'public_crop_import_project_changed' ? 'library.importProjectChanged'
+    return dataCeilingMessage(failure, t) ?? t(code === 'public_crop_import_project_changed' ? 'library.importProjectChanged'
       : code === 'crop_name_conflict' ? 'form.cropNameConflict'
         : 'library.varietyImport.failed');
   };

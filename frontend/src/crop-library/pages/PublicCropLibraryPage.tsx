@@ -78,7 +78,7 @@ import { useTranslation } from '../../i18n';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { getLanguageDisplayName, normalizeLanguageTag } from '../../i18n/languages';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
-import { extractApiErrorCode, LIBRARY_EDITOR_MODERATOR_REQUIRED_CODE } from '../../api/errors';
+import { dataCeilingMessage, extractApiErrorCode, LIBRARY_EDITOR_MODERATOR_REQUIRED_CODE } from '../../api/errors';
 import { LocalizedMarkdownNotes } from '../components/LocalizedMarkdownNotes';
 import { buildCropHierarchy, findSpeciesCrop, getCropSpeciesKey, type CropHierarchyItemKind } from '../../crops/cropHierarchy';
 import { filterCropGroupsForSearch } from '../../crops/cropGroupSearch';
@@ -1063,8 +1063,9 @@ export default function PublicCropLibraryPage() {
       setImportConflict(null);
     } catch (error) {
       const code = extractApiErrorCode(error);
-      if (code === 'public_crop_import_project_changed') {
-        showGlobalSnackbar({ message: t('library.importProjectChanged'), severity: 'error' });
+      const ceiling = dataCeilingMessage(error, t);
+      if (ceiling || code === 'public_crop_import_project_changed') {
+        showGlobalSnackbar({ message: ceiling ?? t('library.importProjectChanged'), severity: 'error' });
         return;
       }
       if (newEntry && (code === 'existing_crop_requires_link' || code === 'duplicate_general_crop')) {

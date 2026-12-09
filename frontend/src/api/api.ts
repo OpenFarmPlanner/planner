@@ -252,6 +252,8 @@ export const cropAPI = {
       companions?: CompanionImportPreview;
     }>;
     companion_plan?: CompanionPairPlan;
+    /** How many crops the project can still take before its ceiling. */
+    crop_capacity?: { limit: number; available: number };
   }>('/crops/import/preview/', knownCropNames || expectedProjectId !== undefined || priorCompanionPlan ? {
     items: data, ...(knownCropNames ? { known_crop_names: knownCropNames } : {}),
     ...(expectedProjectId !== undefined ? { expected_project_id: expectedProjectId } : {}),

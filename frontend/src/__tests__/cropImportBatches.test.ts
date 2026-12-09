@@ -1,7 +1,7 @@
 import { cropAPI } from '../api/api';
 import {
   applyCropImportBatches, buildCropImportBatches, CROP_IMPORT_BATCH_BYTES,
-  previewCropImportBatches, isImportBodyLimitError,
+  previewCropImportBatches, isCropLimitError, isImportBodyLimitError,
 } from '../pages/cropImportBatches';
 import type { ImportPreviewResult } from '../pages/cropsPageUtils';
 
@@ -218,6 +218,26 @@ it('treats body rejection as unsaved, and missing receipts as an unknown outcome
   const uncertain = await applyCropImportBatches(payload, previews(payload), options, progress);
   expect(uncertain.created_count).toBe(0);
   expect(uncertain.outcomes.every(row => row.status === 'unknown')).toBe(true);
+});
+
+it('refuses the whole file in the preview when its new crops exceed the project ceiling (#2379)', async () => {
+  const capacity = (available: number) => previewAPI.mockImplementation(async items => ({ data: {
+    results: previews(items), crop_capacity: { limit: 20000, available },
+  } }) as Awaited<ReturnType<typeof cropAPI.importPreview>>);
+  capacity(201);
+  await expect(previewCropImportBatches(rows(201), 'de', progress)).resolves.toHaveLength(201);
+  capacity(200);
+  const refused = previewCropImportBatches(rows(201), 'de', progress);
+  await expect(refused).rejects.toSatisfy(isCropLimitError);
+  expect(applyAPI).not.toHaveBeenCalled();
+});
+
+it('stops a batch the server refuses at the crop ceiling without reporting it as unknown (#2379)', async () => {
+  const payload = rows(2);
+  applyAPI.mockRejectedValueOnce({ response: { status: 409, data: { code: 'project_crop_limit_reached' } } });
+  const result = await applyCropImportBatches(payload, previews(payload), options, progress);
+  expect(result.interrupted?.kind).toBe('crop_limit');
+  expect(result.outcomes.every(row => row.status === 'not_sent')).toBe(true);
 });
 
 it('stops on a project switch and retains the original binding and confirmed outcomes', async () => {

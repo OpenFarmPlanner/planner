@@ -60,3 +60,21 @@ msgstr "Versões completas"
 
 msgid "Keine Verlaufseinträge vorhanden."
 msgstr "Sem entradas no histórico."
+
+msgid "Projekte mit den meisten Datensätzen"
+msgstr "Projetos com mais registos"
+
+msgid "Datensätze"
+msgstr "Registos"
+
+msgid "Kulturen"
+msgstr "Culturas"
+
+msgid "Verlaufseinträge"
+msgstr "Entradas do histórico"
+
+msgid "Keine Projektdaten vorhanden."
+msgstr "Sem dados de projetos."
+
+msgid "Datensätze zählt alle Zeilen eines Projekts außerhalb des Versionsverlaufs. Obergrenze: %(limit)s Kulturen pro Projekt."
+msgstr "Registos conta todas as linhas de um projeto fora do histórico de versões. Limite: %(limit)s culturas por projeto."

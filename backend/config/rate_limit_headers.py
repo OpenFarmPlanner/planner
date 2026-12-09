@@ -17,6 +17,8 @@ from typing import TYPE_CHECKING, Any
 
 from rest_framework.throttling import ScopedRateThrottle
 
+from config.throttle_log import record_throttled_scope
+
 if TYPE_CHECKING:
     from django.http import HttpRequest, HttpResponse
     from rest_framework.request import Request
@@ -45,6 +47,10 @@ class RateLimitHeadersMixin:
         allowed = super().allow_request(request, view)  # type: ignore[misc]
         if getattr(self, 'key', None) is not None:
             _record(request, self._rate_limit_policy())
+            if not allowed:
+                record_throttled_scope(
+                    getattr(request, '_request', request), getattr(self, 'scope', 'unknown'),
+                )
         return allowed
 
     def _rate_limit_policy(self) -> RateLimitPolicy:
