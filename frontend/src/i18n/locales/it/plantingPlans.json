@@ -14,6 +14,7 @@
     "harvestEndDate": "Fine della raccolta",
     "areaM2": "Superficie (m²)",
     "plantsCount": "Piante (≈)",
+    "bedMetres": "Metri di aiuola",
     "notes": "Note",
     "cultivationType": "Tipo di coltivazione"
   },
@@ -59,6 +60,7 @@
   "tooltips": {
     "areaAutoMax": "Lascia vuoto o inserisci «max» per usare tutta la superficie rimanente disponibile.",
     "estimatedPlantCount": "≈ indica un numero stimato di piante.",
+    "bedMetres": "Superficie ÷ larghezza dell’aiuola: lunghezza di un’aiuola usata per intero con questa superficie. Non è la lunghezza occupata di un’aiuola usata in parte né la lunghezza totale delle file. Un valore inserito modifica la superficie.",
     "calculatedHarvestStartDate": "Calcolato automaticamente dalla data di trapianto e dalla durata della coltura. Per le colture perenni con un periodo annuale di raccolta si mostrano le date della stagione selezionata.",
     "calculatedHarvestEndDate": "Calcolato automaticamente dall'inizio della raccolta e dalla durata della raccolta della coltura. Per le colture perenni con un periodo annuale di raccolta si mostrano le date della stagione selezionata.",
     "missingGrowthDuration": "Impossibile calcolare: per questa coltura non è impostata una durata della coltura.",
@@ -726,5 +728,15 @@
     "rowsPreview_other": "{{rows}} file da {{length}} m · {{plants}} piante",
     "needsSpacing": "Per le file servono la distanza tra le file e sulla fila della coltura.",
     "noFit": "Con queste distanze nessuna fila entra nell’aiuola."
+  },
+  "bedMetres": {
+    "width": {
+      "bed": "Larghezza aiuola: {{width}} m",
+      "assumed": "Senza aiuola: si assume la larghezza predefinita aiuola delle impostazioni progetto ({{width}} m)"
+    },
+    "unavailable": {
+      "bedWithoutWidth": "Per questa aiuola non è registrata una larghezza.",
+      "noWidth": "Assegna un’aiuola o imposta una larghezza predefinita aiuola nelle impostazioni progetto."
+    }
   }
 }

@@ -66,6 +66,7 @@ from farm.services.demo_project import find_demo_crop_species, is_demo_project_d
 from farm.services.germination_check import check_germination
 from farm.services.growing_area_geometry import (
     AvailabilityIndex,
+    BedWidthIndex,
     RemovedAreaIndex,
     attribution_geometry,
     geometry_view_date,
@@ -431,6 +432,12 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             "area is removed from planning at the selected season's view date."
         ),
     )
+    bed_width_m = serializers.SerializerMethodField(
+        help_text=(
+            'Recorded width in metres of the assigned bed at the plan date or season view '
+            'date, or null when unknown. The base of the derived bed metres (#2362).'
+        ),
+    )
     parcel = IndividualPlantParentField(
         queryset=Field.objects.all(), required=False, allow_null=True,
         help_text='Direct parcel assignment for individual plants.',
@@ -587,6 +594,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             indexes[obj.project_id] = RemovedAreaIndex(obj.project_id)
         view_day = geometry_view_date(self.context.get('harvest_season') or obj.season)
         return indexes[obj.project_id].removed(*area, view_day)
+
+    def get_bed_width_m(self, obj: PlantingPlan) -> float | None:
+        if obj.bed_id is None or obj.is_individual:
+            return None
+        indexes = self.context.setdefault('_bed_width_index_by_project', {})
+        if obj.project_id not in indexes:
+            indexes[obj.project_id] = BedWidthIndex(obj.project_id)
+        view_day = geometry_view_date(self.context.get('harvest_season') or obj.season)
+        return indexes[obj.project_id].width(obj.bed_id, obj.planting_date or view_day)
 
     def get_parcel_location_id(self, obj: PlantingPlan) -> int | None:
         location = obj.growing_area_location if obj.is_individual or obj.direct_area else None

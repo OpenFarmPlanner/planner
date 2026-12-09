@@ -21,6 +21,10 @@ export const toNumericValue = (value: unknown): number | null => {
 export const formatAreaM2 = (value: number, locale: string): string =>
   `${formatLocalizedNumber(value, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${UNIT_NON_BREAKING_SPACE}m²`;
 
+/** Bed metres with two decimals; `assumed` marks a project-default width with ≈. */
+export const formatBedMetres = (value: number, locale: string, assumed: boolean): string =>
+  `${assumed ? '≈ ' : ''}${formatLocalizedNumber(value, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${UNIT_NON_BREAKING_SPACE}m`;
+
 export const buildBedDisplayLabel = (
   locationName: string | null | undefined,
   fieldName: string | null | undefined,
@@ -122,6 +126,8 @@ export interface PlantingPlanRow extends PlantingPlan, EditableRow {
   field_id?: number;
   area_m2?: number;
   plants_count?: number | null; // UI-only derived field
+  /** The bed `bed_width_m` was recorded for, so a bed changed in an edit uses its own width (#2362). */
+  bed_width_bed_id?: number | null;
   note_attachment_count?: number;
   generatedPositions?: import('../api/types').StemCoordinates[];
 }

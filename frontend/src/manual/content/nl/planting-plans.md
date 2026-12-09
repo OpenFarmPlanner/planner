@@ -25,6 +25,8 @@ Zonder rijen wordt het aantal planten geschat uit oppervlakte en plantafstanden 
 
 > Voorbeeld: 3 rijen van 5 m met 25 cm plantafstand in de rij geven 3 × 20 = 60 planten.
 
+Toon de kolom **Bedmeters** via **Kolommen**. Die geeft oppervlakte ÷ bedbreedte: hoe lang een volledig gebruikt bed met deze oppervlakte zou zijn – niet de bezette lengte van een gedeeltelijk gebruikt bed en niet de totale rijlengte. Voer je bedmeters in, dan veranderen de oppervlakte en het aantal planten. De breedte van het bed op de plantdatum geldt; zonder bed de standaardbedbreedte uit de projectinstellingen (≈). Heeft het bed geen vastgelegde breedte, dan blijft het veld leeg.
+
 ## Gepland en werkelijk
 
 De tabel heeft drie datumweergaven:

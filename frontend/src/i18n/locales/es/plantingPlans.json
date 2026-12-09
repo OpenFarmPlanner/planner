@@ -14,6 +14,7 @@
     "harvestEndDate": "Fin de cosecha",
     "areaM2": "Superficie (m²)",
     "plantsCount": "Plantas (≈)",
+    "bedMetres": "Metros de bancal",
     "notes": "Notas",
     "cultivationType": "Tipo de cultivo"
   },
@@ -59,6 +60,7 @@
   "tooltips": {
     "areaAutoMax": "Deja el campo vacío o escribe «max» para usar toda la superficie restante.",
     "estimatedPlantCount": "≈ indica un número estimado de plantas.",
+    "bedMetres": "Superficie ÷ anchura del bancal: longitud de un bancal usado por completo con esta superficie. No es la longitud ocupada de un bancal usado en parte ni la longitud total de filas. Si introduces un valor, cambia la superficie.",
     "calculatedHarvestStartDate": "Calculado automáticamente a partir de la fecha de plantación y de la duración del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
     "calculatedHarvestEndDate": "Calculado automáticamente a partir del inicio de cosecha y de la duración de la cosecha del cultivo. Para los cultivos perennes con un periodo anual de cosecha se muestran las fechas de la temporada seleccionada.",
     "missingGrowthDuration": "No se puede calcular porque este cultivo no tiene duración del cultivo.",
@@ -726,5 +728,15 @@
     "rowsPreview_other": "{{rows}} hileras de {{length}} m · {{plants}} plantas",
     "needsSpacing": "Las hileras necesitan la distancia entre hileras y entre plantas del cultivo.",
     "noFit": "Con estas distancias no cabe ninguna hilera en el bancal."
+  },
+  "bedMetres": {
+    "width": {
+      "bed": "Anchura del bancal: {{width}} m",
+      "assumed": "Sin bancal: se supone la anchura predeterminada del bancal de los ajustes del proyecto ({{width}} m)"
+    },
+    "unavailable": {
+      "bedWithoutWidth": "Este bancal no tiene anchura registrada.",
+      "noWidth": "Asigna un bancal o define una anchura predeterminada del bancal en los ajustes del proyecto."
+    }
   }
 }

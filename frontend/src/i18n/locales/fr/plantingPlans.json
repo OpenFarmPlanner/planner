@@ -14,6 +14,7 @@
     "harvestEndDate": "Fin de récolte",
     "areaM2": "Surface (m²)",
     "plantsCount": "Plants (≈)",
+    "bedMetres": "Mètres de planche",
     "notes": "Notes",
     "cultivationType": "Mode de culture"
   },
@@ -59,6 +60,7 @@
   "tooltips": {
     "areaAutoMax": "Laissez le champ vide ou saisissez « max » pour utiliser toute la surface disponible restante.",
     "estimatedPlantCount": "≈ indique un nombre estimé de plants.",
+    "bedMetres": "Surface ÷ largeur de planche : longueur d’une planche entièrement utilisée avec cette surface. Ni la longueur occupée d’une planche partiellement utilisée, ni la longueur totale des rangs. Une saisie modifie la surface.",
     "calculatedHarvestStartDate": "Calculé automatiquement à partir de la date de plantation et de la durée de culture. Pour les cultures vivaces avec une période annuelle de récolte, les dates correspondent à la saison sélectionnée.",
     "calculatedHarvestEndDate": "Calculé automatiquement à partir du début de récolte et de la durée de récolte de la culture. Pour les cultures vivaces avec une période annuelle de récolte, les dates correspondent à la saison sélectionnée.",
     "missingGrowthDuration": "Calcul impossible, car aucune durée de culture n'est indiquée pour cette culture.",
@@ -726,5 +728,15 @@
     "rowsPreview_other": "{{rows}} rangs de {{length}} m · {{plants}} plantes",
     "needsSpacing": "Les rangs nécessitent l’espacement entre les rangs et sur le rang de la culture.",
     "noFit": "Aucun rang ne tient dans la planche avec ces espacements."
+  },
+  "bedMetres": {
+    "width": {
+      "bed": "Largeur de planche : {{width}} m",
+      "assumed": "Sans planche : largeur de planche par défaut des paramètres du projet supposée ({{width}} m)"
+    },
+    "unavailable": {
+      "bedWithoutWidth": "Aucune largeur n’est enregistrée pour cette planche.",
+      "noWidth": "Attribuez une planche ou définissez une largeur de planche par défaut dans les paramètres du projet."
+    }
   }
 }

@@ -25,6 +25,8 @@ Sem linhas, o número de plantas é estimado a partir da área e dos espaçament
 
 > Exemplo: 3 linhas de 5 m com 25 cm entre plantas na linha dão 3 × 20 = 60 plantas.
 
+A coluna **Metros de canteiro** é apresentada através de **Colunas**. Indica área ÷ largura do canteiro, ou seja, o comprimento de um canteiro totalmente utilizado com esta área; não é o comprimento ocupado de um canteiro parcialmente utilizado nem o comprimento total das linhas. Ao introduzir metros de canteiro, a área e o número de plantas mudam. Aplica-se a largura do canteiro na data de transplantação; sem canteiro, a largura predefinida do canteiro das definições do projeto (≈). Se o canteiro não tiver largura registada, o campo fica vazio.
+
 ## Planeado e real
 
 A tabela tem três vistas de datas:

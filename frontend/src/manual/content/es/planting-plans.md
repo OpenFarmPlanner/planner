@@ -25,6 +25,8 @@ Sin filas, el número de plantas se estima a partir de la superficie y las dista
 
 > Ejemplo: 3 filas de 5 m con 25 cm de distancia entre plantas dan 3 × 20 = 60 plantas.
 
+Muestra la columna **Metros de bancal** desde **Columnas**. Indica superficie ÷ anchura del bancal, es decir, la longitud de un bancal usado por completo con esta superficie; no es la longitud ocupada de un bancal usado en parte ni la longitud total de filas. Si introduces metros de bancal, cambian la superficie y el número de plantas. Se aplica la anchura del bancal en la fecha de trasplante; sin bancal, la anchura predeterminada del bancal de los ajustes del proyecto (≈). Si el bancal no tiene anchura registrada, el campo queda vacío.
+
 ## Fechas previstas y reales
 
 La tabla tiene tres vistas de fechas:

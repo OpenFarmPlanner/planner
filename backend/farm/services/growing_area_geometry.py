@@ -364,6 +364,29 @@ class RemovedAreaIndex:
         return _removed_from_planning(self._timelines.get((kind, area_id), []), view_day)
 
 
+class BedWidthIndex:
+    """Recorded bed widths on plan dates for a whole page, in one query (#2362).
+
+    Answers ``attribution_geometry``'s physical question for the width alone:
+    the observation in effect on the work date, so a past plan never reads a
+    later or present width.
+    """
+
+    def __init__(self, project_id: int) -> None:
+        self._timelines: dict[int, list[Version]] = {}
+        versions = Version.objects.filter(project_id=project_id, bed__isnull=False).order_by(
+            'effective_from', 'pk',
+        ).only('bed', 'effective_from', 'origin', 'superseded', 'state', 'width_m')
+        for version in versions:
+            self._timelines.setdefault(version.bed_id, []).append(version)
+
+    def width(self, bed_id: int, day: date) -> float | None:
+        """The bed's recorded positive width in metres on ``day``, or None when unknown."""
+        version = _physical_at(self._timelines.get(bed_id, []), day)
+        width = version.width_m if version else None
+        return float(width) if width and width > 0 else None
+
+
 def _physical_at(versions: list[Version], day: date) -> Version | None:
     removals = [v for v in versions if v.origin == Version.ORIGIN_PLANNING_REMOVAL]
     physical = next((
