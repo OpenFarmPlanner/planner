@@ -6,6 +6,10 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Graphic: Escape on the measurements of a held bed or parcel while its move
+  is still saving (for example right after Undo) now ends that selection once
+  the move settles; before, `openHeldArea` reopened the measurements (#2468).
+
 - Table cell tooltips follow one policy (#2373): no tooltip that repeats a
   fully visible value; the planting-plan area path previews only while a part
   is clipped (`isTextClipped`); record-specific hints are marked with the shared

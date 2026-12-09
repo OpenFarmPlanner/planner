@@ -1,0 +1,25 @@
+id = "2468-escape-after-graphic-undo"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Drückst du in der Grafik direkt nach dem Rückgängigmachen einer Verschiebung Escape, schließen sich die Abmessungen jetzt, statt sich wieder zu öffnen."
+
+[text.en]
+summary = "Pressing Escape in the graphic right after undoing a move now reliably closes the dimensions instead of reopening them."
+
+[text.fr]
+summary = "Si vous appuyez sur Échap dans le plan juste après avoir annulé un déplacement, les dimensions se ferment désormais à coup sûr au lieu de se rouvrir."
+
+[text.es]
+summary = "Si pulsas Escape en el plano justo después de deshacer un desplazamiento, las medidas ahora se cierran siempre en lugar de volver a abrirse."
+
+[text.it]
+summary = "Se premi Esc nella mappa subito dopo aver annullato uno spostamento, le misure ora si chiudono sempre invece di riaprirsi."
+
+[text.pt]
+summary = "Ao premir Escape no esquema logo depois de anular uma deslocação, as medidas fecham-se agora sempre em vez de voltarem a abrir."
+
+[text.nl]
+summary = "Druk je in de tekening direct na het ongedaan maken van een verplaatsing op Escape, dan sluiten de maten nu altijd in plaats van weer te openen."
