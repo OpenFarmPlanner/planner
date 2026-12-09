@@ -1,10 +1,9 @@
 """Rate limiting for crop-library API token requests.
 
-Mirrors `farm.agent_api.throttling`: read and write are split into separate
-scopes so polling cannot starve a token's own write budget. No
-"declared agent" distinction here — unlike `ProjectApiToken`, this token
-has no self-declared-agent bonus ceiling, since it is already restricted to
-a handful of platform admins rather than general project automation.
+Read and write are split into separate per-token scopes so polling cannot
+starve the token's own write budget. This platform-admin token keeps these
+ceilings instead of the per-user write budget and the library write scope
+(#1650, #2376).
 """
 
 from __future__ import annotations
@@ -12,6 +11,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from rest_framework.throttling import SimpleRateThrottle
+
+from config.rate_limit_headers import RateLimitHeadersMixin
 
 from .permissions import get_request_crop_library_token
 
@@ -22,7 +23,7 @@ if TYPE_CHECKING:
 SAFE_METHODS = ('GET', 'HEAD', 'OPTIONS')
 
 
-class CropLibraryTokenReadRateThrottle(SimpleRateThrottle):
+class CropLibraryTokenReadRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
     """Rate-limits read requests authenticated by a crop-library API token."""
 
     scope = 'crop_library_token_read'
@@ -36,7 +37,7 @@ class CropLibraryTokenReadRateThrottle(SimpleRateThrottle):
         return self.cache_format % {'scope': self.scope, 'ident': token.pk}
 
 
-class CropLibraryTokenWriteRateThrottle(SimpleRateThrottle):
+class CropLibraryTokenWriteRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
     """Rate-limits write requests authenticated by a crop-library API token."""
 
     scope = 'crop_library_token_write'

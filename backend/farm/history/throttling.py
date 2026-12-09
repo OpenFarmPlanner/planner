@@ -2,12 +2,14 @@
 
 from rest_framework.throttling import SimpleRateThrottle, UserRateThrottle
 
+from config.rate_limit_headers import RateLimitHeadersMixin
 
-class ProjectRestorePreviewUserThrottle(UserRateThrottle):
+
+class ProjectRestorePreviewUserThrottle(RateLimitHeadersMixin, UserRateThrottle):
     scope = 'project_restore_preview_user'
 
 
-class ProjectRestorePreviewIpThrottle(SimpleRateThrottle):
+class ProjectRestorePreviewIpThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
     scope = 'project_restore_preview_ip'
 
     def get_cache_key(self, request, view):

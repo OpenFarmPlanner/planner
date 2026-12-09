@@ -191,10 +191,19 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
         'report_trade_name': 'public_crop_report',
     }
 
+    # Contributions to the library itself draw on the per-user library write
+    # scope (#2376); moderation decisions and trade names do not.
+    _LIBRARY_WRITE_ACTIONS = frozenset(
+        {'update', 'partial_update', 'translations', 'change_proposals'},
+    )
+
     def get_throttles(self):
         if self.request.method not in permissions.SAFE_METHODS:
             self.throttle_scope = self._WRITE_THROTTLE_SCOPES.get(self.action)
         return super().get_throttles()
+
+    def is_library_write(self, request: Request) -> bool:
+        return self.action in self._LIBRARY_WRITE_ACTIONS
 
     def get_permissions(self):
         if self.action in {'discussion_topics', 'topic_comments'} and self.request.method == 'GET':

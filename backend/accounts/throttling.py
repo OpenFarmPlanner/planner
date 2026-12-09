@@ -5,12 +5,14 @@ from typing import TYPE_CHECKING
 
 from rest_framework.throttling import SimpleRateThrottle
 
+from config.rate_limit_headers import RateLimitHeadersMixin
+
 if TYPE_CHECKING:
     from rest_framework.request import Request
     from rest_framework.views import APIView
 
 
-class EmailDomainRateThrottle(SimpleRateThrottle):
+class EmailDomainRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
     """Throttles registration attempts by the submitted email's domain.
 
     Complements the IP-scoped `auth_register` throttle: an attacker rotating
@@ -47,40 +49,73 @@ class EmailDomainRateThrottle(SimpleRateThrottle):
         return self.cache_format % {'scope': self.scope, 'ident': domain}
 
 
-class TrustAwareWriteRateThrottle(SimpleRateThrottle):
-    """Lowers the write-request rate for accounts still under the new-account cap.
+SAFE_METHODS = ('GET', 'HEAD', 'OPTIONS')
 
-    Reads/safe methods, anonymous requests, established accounts and accounts
-    whose cap was lifted by age and activity (`accounts.trust.
-    write_limit_lifted`) are never throttled by this class — it only narrows
-    the ceiling for a freshly registered account's writes, per the
-    account-trust-levels design (docs/account-trust-levels.md). Lifting the
-    cap grants no crop-library trust (#2413). Other accounts keep whatever
-    other throttle scopes already apply to the endpoint they're calling.
+
+def _write_budget_user_id(request: Request) -> int | None:
+    """The user whose write budget a request draws on, or None when none applies.
+
+    The browser session and all of the user's project API tokens share one
+    budget. Reads, anonymous requests and the platform admin's crop-library
+    token (which keeps its own ceilings, #1650) do not draw on it.
+    """
+    from crops.agent_api.permissions import get_request_crop_library_token
+
+    if request.method in SAFE_METHODS:
+        return None
+    user = getattr(request, 'user', None)
+    if user is None or not user.is_authenticated:
+        return None
+    if get_request_crop_library_token(request) is not None:
+        return None
+    return user.pk
+
+
+class UserWriteRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
+    """The sustained per-user write budget (#2376), the same for every account.
+
+    Independent of account age, trust level and the self-declared client
+    type, so a person and their automation get the same limits. Invalid
+    requests count too. See docs/account-trust-levels.md.
     """
 
-    scope = 'write_new_account'
-
-    def allow_request(self, request: Request, view: APIView) -> bool:
-        from accounts.trust import write_limit_lifted
-
-        if request.method in ('GET', 'HEAD', 'OPTIONS'):
-            return True
-        user = getattr(request, 'user', None)
-        if user is None or not user.is_authenticated:
-            return True
-        if write_limit_lifted(user):
-            return True
-        return super().allow_request(request, view)
+    scope = 'user_write'
 
     def get_cache_key(self, request: Request, view: APIView) -> str | None:
-        user = getattr(request, 'user', None)
-        if user is None or not user.is_authenticated:
+        user_id = _write_budget_user_id(request)
+        if user_id is None:
             return None
-        return self.cache_format % {'scope': self.scope, 'ident': user.pk}
+        return self.cache_format % {'scope': self.scope, 'ident': user_id}
 
 
-class ClientErrorReportIpRateThrottle(SimpleRateThrottle):
+class UserWriteBurstRateThrottle(UserWriteRateThrottle):
+    """The short burst window of the same per-user write budget."""
+
+    scope = 'user_write_burst'
+
+
+class LibraryWriteRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
+    """Per-user ceiling on contributions to the public crop library (#2376).
+
+    Applies to every trust level, on top of the user write budget and the
+    moderation rules. A view opts a request in through
+    `is_library_write(request)`; trade-name edits and reports keep their own
+    scopes.
+    """
+
+    scope = 'library_write'
+
+    def get_cache_key(self, request: Request, view: APIView) -> str | None:
+        user_id = _write_budget_user_id(request)
+        if user_id is None:
+            return None
+        is_library_write = getattr(view, 'is_library_write', None)
+        if not callable(is_library_write) or not is_library_write(request):
+            return None
+        return self.cache_format % {'scope': self.scope, 'ident': user_id}
+
+
+class ClientErrorReportIpRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
     """Per-IP limit for the unauthenticated client error report endpoint."""
 
     scope = 'client_error_report'
@@ -89,7 +124,7 @@ class ClientErrorReportIpRateThrottle(SimpleRateThrottle):
         return self.cache_format % {'scope': self.scope, 'ident': self.get_ident(request)}
 
 
-class ClientErrorReportGlobalRateThrottle(SimpleRateThrottle):
+class ClientErrorReportGlobalRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
     """One bucket shared by every client, so rotating IPs cannot flood the alert pipeline."""
 
     scope = 'client_error_report_global'

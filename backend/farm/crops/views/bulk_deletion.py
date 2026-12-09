@@ -6,6 +6,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from config.languages import resolve_request_language
+from config.rate_limit_headers import RateLimitHeadersMixin
 from config.responses import api_error_response
 from farm.history import _current_actor_label
 from farm.history.actors import ProjectHistoryActorMixin
@@ -62,7 +63,7 @@ class BulkCropRecoverySerializer(serializers.Serializer):
     batch_id = serializers.IntegerField(min_value=1)
 
 
-class BulkCropDeletionIpThrottle(SimpleRateThrottle):
+class BulkCropDeletionIpThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
     scope = "crop_bulk_delete_ip"
 
     def get_cache_key(self, request, view):

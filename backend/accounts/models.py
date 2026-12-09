@@ -226,10 +226,9 @@ class AccountTrustProfile(models.Model):
     contributions go through the moderation queue (see
     ``farm.crops.moderation.requires_moderation_queue``). Only an explicit
     grant (``accounts.trust.grant_established_trust``) sets
-    ``TRUST_ESTABLISHED``; age and project activity never do (#2413). They only
-    lift the new-account write cap (``write_limit_lifted_at``, see
-    ``accounts.throttling.TrustAwareWriteRateThrottle``). See
-    docs/account-trust-levels.md.
+    ``TRUST_ESTABLISHED``; age and project activity never do (#2413). Write
+    rates do not depend on the level: every account has the same per-user
+    write budget (#2376). See docs/account-trust-levels.md.
     """
 
     TRUST_NEW = 'new'
@@ -251,6 +250,9 @@ class AccountTrustProfile(models.Model):
         help_text='When the account became established; kept as a record after an '
         'automatic promotion was revoked.',
     )
+    # Historical: the new-account write cap this recorded was replaced by the
+    # per-user write budget (#2376). Nothing reads or writes it any more; it
+    # stays so a code rollback still finds the column.
     write_limit_lifted_at = models.DateTimeField(
         null=True,
         blank=True,
