@@ -19,6 +19,12 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
   `0197_reconcile_public_crop_species_names` reconciles existing stale
   published and draft entries safely without altering unlinked or
   withdrawn/removed rows.
+- `issue-parent-link.yml` also reconciles the native epic hierarchy (#2399):
+  weekly and on dispatch (dry run unless `mode=apply`; scheduled writes need the
+  `EPIC_ARCHIVE_APPLY` repository variable) it detaches children closed for 30+
+  days once their `Parent epic: #N` declaration is durable, backfills open
+  declared children and reports capacity. Reopened issues relink, edits of
+  closed issues no longer relink, and a full epic fails with its capacity.
 - The token import (`/api/crop-imports/`) accepts `supplier_offers`,
   `selected_supplier_name`, `supplier_names`, the `*_windows` cells,
   `timing_windows` and `seed_requirements` through the spreadsheet import's

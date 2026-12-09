@@ -43,7 +43,9 @@ behavior, scope boundaries, acceptance criteria and necessary validation.
 Distinguish observations from assumptions; exclude personal production data.
 Choose an appropriate existing `Epic: ...` parent and existing priority label.
 Declare `Parent epic: #N`; verify that existing parent-link automation establishes
-the native parent, without replacing an unrelated parent. Keep one issue per
+the native parent, without replacing an unrelated parent. If the link run reports
+a full epic, follow the [archive and reconciliation](../../../docs/work-execution-queue.md#archive-and-reconciliation)
+procedure; never move the issue to another epic to make room. Keep one issue per
 coherent change; creating an issue does not authorize implementing it.
 For UI/UX-facing issue creation or backlog refinement, apply the lightweight
 [product UX preflight](../../../docs/ux-principles.md#ux-issue-preflight),
