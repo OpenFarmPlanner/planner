@@ -342,3 +342,37 @@ class LibraryWriteScopeTests(WriteBudgetTestCase):
             self.assertIn('"library_admin_token_write";r=0', refused['RateLimit'])
             # The browser session keeps its own library budget.
             self.assertNotEqual(self._edit(3).status_code, 429)
+
+    def test_relink_species_via_direct_edit_token_uses_library_admin_token_write_scope(
+        self,
+    ) -> None:
+        from crops.models import CropSpecies
+
+        self.user.is_superuser = True
+        self.user.save(update_fields=['is_superuser'])
+        species = CropSpecies.objects.create(name='Solanum tomato')
+        self.public_crop.crop_species = species
+        self.public_crop.save(update_fields=['crop_species'])
+        _token, raw = ProjectApiToken.create_token(
+            user=self.user, project=self.project, name='Relink sync',
+            scope=ProjectApiToken.SCOPE_WRITE, library_direct_edit=True,
+        )
+        token_client = APIClient()
+        token_client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        url = f'{self.PUBLIC_CROPS}{self.public_crop.id}/relink-species/'
+        with self.throttled(library_write='1/hour', library_admin_token_write='1/hour'):
+            repaired = token_client.post(
+                url,
+                {'crop_species': species.id, 'base_version': self.public_crop.version},
+                format='json',
+            )
+            self.assertEqual(repaired.status_code, 200, repaired.data)
+            self.assertNotIn('"library_write"', repaired.get('RateLimit-Policy', ''))
+            self.public_crop.refresh_from_db()
+            refused = token_client.post(
+                url,
+                {'crop_species': species.id, 'base_version': self.public_crop.version},
+                format='json',
+            )
+            self.assertEqual(refused.status_code, 429)
+            self.assertIn('"library_admin_token_write";r=0', refused['RateLimit'])

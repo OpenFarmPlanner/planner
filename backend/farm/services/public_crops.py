@@ -760,6 +760,7 @@ def build_public_crop_snapshot(public_crop: PublicCrop) -> dict[str, Any]:
         field: _json_safe(get_crop_field_value(public_crop, field))
         for field in PUBLIC_CROP_EDITABLE_FIELDS
     }
+    snapshot['name'] = public_crop.name
     snapshot['crop_species'] = public_crop.crop_species_id
     snapshot['original_language_code'] = public_crop.original_language_code
     return snapshot
@@ -1209,6 +1210,8 @@ def build_public_crop_payload(
     *,
     public_variety: str | None = None,
     source_crop: Crop | None = None,
+    crop_species: CropSpecies | None = None,
+    original_language_code: str | None = None,
     include_specific_properties: bool = True,
     companion_note_language: str | None = None,
     retained_public_crop: PublicCrop | None = None,
@@ -1220,9 +1223,13 @@ def build_public_crop_payload(
     origin. It differs from ``crop`` only when a Sorte's publish creates the
     species-level entry alongside it: most values come from the Sorte, but the
     entry belongs to the project's general Kultur, which is the row that later
-    updates it (see :func:`ensure_general_public_crop`). In that case the
-    public entry's species-level name must also come from the general Kultur,
-    so temporary variety/copy names never become the displayed Kultur name.
+    updates it (see :func:`ensure_general_public_crop`).
+
+    Whenever a ``crop_species`` is linked (passed explicitly or already on the
+    origin crop), ``payload['name']`` is derived from that species' canonical
+    name for ``original_language_code`` rather than copied from the private
+    project crop's free-text name, so synonyms and local labels never diverge
+    from the species identity.
 
     ``crop_family`` and ``nutrient_demand`` follow the same rule as the whole
     Sorte -> Kultur value model: a species-linked variety entry never carries
@@ -1250,7 +1257,10 @@ def build_public_crop_payload(
         payload['variety'] = public_variety
     payload['seed_packages'] = _seed_packages_payload_from_crop(crop)
     origin_crop = source_crop or crop
-    if source_crop is not None:
+    effective_species = crop_species or origin_crop.crop_species
+    if effective_species is not None:
+        payload['name'] = effective_species.canonical_name(original_language_code)
+    elif source_crop is not None:
         payload['name'] = source_crop.name
     payload['source_project_crop'] = origin_crop
     payload['source_project'] = origin_crop.project
@@ -2811,6 +2821,8 @@ def ensure_general_public_crop(
             parent or crop,
             public_variety='',
             source_crop=parent,
+            crop_species=crop_species,
+            original_language_code=original_language_code,
             include_specific_properties=False,
         )),
     )
@@ -2827,6 +2839,81 @@ def ensure_general_public_crop(
         action=PublicCropRevision.ACTION_CREATED,
     )
     return public_crop
+
+
+def _sync_single_public_crop_name_if_stale(
+    locked: PublicCrop,
+    *,
+    crop_species: CropSpecies | None = None,
+    user: User | None = None,
+    record_revision: bool = True,
+) -> bool:
+    """Align ``locked.name`` / ``name_normalized`` to its linked species if stale.
+
+    The caller must hold a row lock on ``locked`` inside ``transaction.atomic()``.
+    Returns True when the stored name was updated.
+    """
+    from farm.utils import normalize_text
+
+    species = crop_species or locked.crop_species
+    if species is None:
+        return False
+    target_name = species.canonical_name(locked.original_language_code)
+    target_normalized = normalize_text(target_name) or ''
+    if locked.name == target_name and locked.name_normalized == target_normalized:
+        return False
+    if record_revision:
+        ensure_public_crop_revision(locked)
+        previous_snapshot = build_public_crop_snapshot(locked)
+        locked.name = target_name
+        locked.name_normalized = target_normalized
+        locked.version = max(locked.version, 1) + 1
+        locked.save(update_fields=['name', 'name_normalized', 'version', 'updated_at'])
+        create_public_crop_revision(
+            public_crop=locked,
+            user=user,
+            action=PublicCropRevision.ACTION_UPDATED,
+            previous_snapshot=previous_snapshot,
+        )
+        return True
+    locked.name = target_name
+    locked.name_normalized = target_normalized
+    locked.save(update_fields=['name', 'name_normalized', 'updated_at'])
+    return True
+
+
+@transaction.atomic
+def sync_public_crop_names_for_species(
+    *,
+    crop_species: CropSpecies,
+    user: User | None = None,
+) -> list[PublicCrop]:
+    """Keep linked published and draft entries aligned after a species rename.
+
+    Historical ``withdrawn`` and ``removed`` entries stay untouched; if one is
+    later republished or restored, those paths re-derive its name from the
+    species before returning it to ``published``.
+    """
+    species = CropSpecies.objects.prefetch_related('translations').get(pk=crop_species.pk)
+    entries = list(
+        PublicCrop.objects
+        .select_for_update()
+        .filter(
+            crop_species=species,
+            status__in=[PublicCrop.STATUS_PUBLISHED, PublicCrop.STATUS_DRAFT],
+        )
+        .order_by('id')
+    )
+    updated: list[PublicCrop] = []
+    for entry in entries:
+        if _sync_single_public_crop_name_if_stale(
+            entry,
+            crop_species=species,
+            user=user,
+            record_revision=entry.status == PublicCrop.STATUS_PUBLISHED,
+        ):
+            updated.append(entry)
+    return updated
 
 
 def find_owned_public_crop_for_update(*, crop: Crop, user: User | None) -> PublicCrop | None:
@@ -2945,13 +3032,25 @@ def _update_public_crop_from_project_crop(
     public_crop: PublicCrop,
     crop: Crop,
     public_variety: str | None = None,
+    crop_species: CropSpecies | None = None,
+    original_language_code: str | None = None,
     companion_note_language: str | None = None,
 ) -> PublicCrop:
     public_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     ensure_public_crop_revision(public_crop)
     previous_snapshot = build_public_crop_snapshot(public_crop)
+    effective_species = crop_species or public_crop.crop_species
+    effective_language = (
+        original_language_code
+        if original_language_code is not None
+        else public_crop.original_language_code
+    )
     payload = build_public_crop_payload(
-        crop, public_variety=public_variety, companion_note_language=companion_note_language,
+        crop,
+        public_variety=public_variety,
+        crop_species=effective_species,
+        original_language_code=effective_language,
+        companion_note_language=companion_note_language,
         retained_public_crop=public_crop,
     )
     if COMPANIONS_FIELD in payload:
@@ -2959,6 +3058,10 @@ def _update_public_crop_from_project_crop(
     payload.pop('published_at', None)
     for field, value in payload.items():
         set_crop_field_value(public_crop, field, value)
+    if crop_species is not None:
+        public_crop.crop_species = crop_species
+    if original_language_code is not None:
+        public_crop.original_language_code = original_language_code
     public_crop.version = max(public_crop.version, 1) + 1
     if public_crop.status == PublicCrop.STATUS_WITHDRAWN:
         public_crop.status = PublicCrop.STATUS_PUBLISHED
@@ -3035,19 +3138,23 @@ def _validate_public_crop_species_relink(
     """Everything that makes a relink inapplicable, before anything is written.
 
     Moderator-gated rather than admin-gated on purpose: correcting a wrong
-    species mapping does not mutate the entry's locked ``name`` identity. The
-    ``variety`` may move alongside it (splitting a too-general species, e.g.
-    "Gurke", into more specific ones means each Sorte's variety often needs
-    correcting in the same step, not just its species) — but an actual variety
-    *change* still mutates that part of the identity, so it stays behind the
-    same admin gate :func:`update_public_crop_directly` uses for a direct
-    variety rename (``public_crop_identity_admin_required``). A moderator who
-    is not an admin may still relink the species alone.
+    species mapping (or reconciling a stale entry name from its linked species)
+    never accepts an arbitrary free-text name — the canonical species name is
+    always derived from ``crop_species``. The ``variety`` may move alongside it
+    (splitting a too-general species, e.g. "Gurke", into more specific ones
+    means each Sorte's variety often needs correcting in the same step, not
+    just its species) — but an actual variety *change* still mutates that part
+    of the identity, so it stays behind the same admin gate
+    :func:`update_public_crop_directly` uses for a direct variety rename
+    (``public_crop_identity_admin_required``). A moderator who is not an admin
+    may still relink the species or repair a stale name alone.
 
     ``variety`` is ``None`` when the caller is not touching it, which keeps
     the "nothing actually changed" check — and the permission check above —
-    about the species alone in that case.
+    about the species and derived name alone in that case.
     """
+    from farm.utils import normalize_text
+
     if not _is_public_library_moderator(user):
         raise PublicCropPermissionError(
             'Moderator privileges are required to correct a crop species mapping.',
@@ -3072,18 +3179,27 @@ def _validate_public_crop_species_relink(
             code='public_crop_identity_admin_required',
         )
     target_variety = variety if variety is not None else public_crop.variety
-    if crop_species.pk == public_crop.crop_species_id and target_variety == public_crop.variety:
+    target_name = crop_species.canonical_name(public_crop.original_language_code)
+    target_name_normalized = normalize_text(target_name) or ''
+    species_changed = crop_species.pk != public_crop.crop_species_id
+    variety_changed = target_variety != public_crop.variety
+    name_is_stale = (
+        public_crop.name != target_name
+        or public_crop.name_normalized != target_name_normalized
+    )
+    if not species_changed and not variety_changed and not name_is_stale:
         raise PublicCropSpeciesRelinkError(
             'This entry is already mapped to that crop species and variety.',
             code='crop_species_unchanged',
         )
-    conflict = find_public_crop_identity_conflict(
-        public_crop,
-        variety=target_variety,
-        crop_species_id=crop_species.pk,
-    )
-    if conflict is not None:
-        raise PublicCropIdentityConflictError(conflicting_public_crop=conflict)
+    if species_changed or variety_changed:
+        conflict = find_public_crop_identity_conflict(
+            public_crop,
+            variety=target_variety,
+            crop_species_id=crop_species.pk,
+        )
+        if conflict is not None:
+            raise PublicCropIdentityConflictError(conflicting_public_crop=conflict)
 
 
 def _apply_public_crop_species_relink(
@@ -3093,12 +3209,16 @@ def _apply_public_crop_species_relink(
     crop_species: CropSpecies,
     variety: str | None = None,
 ) -> PublicCrop:
-    """Move a published entry onto another species (and variety) and audit the move.
+    """Move a published entry onto ``crop_species`` (or repair a stale name) and audit it.
+
+    The entry's ``name`` and ``name_normalized`` are always derived from
+    ``crop_species`` in the entry's ``original_language_code`` so public
+    entries can never diverge from their linked species.
 
     The audit is a :class:`PublicCropRevision`, not a
     :class:`PublicCropStatusEvent`: the entry's status does not change, and the
     revision's ``changed_fields`` already carry exactly what has to be on
-    record — who, when, and the old and new ``crop_species``/``variety``.
+    record — who, when, and the old and new ``crop_species``/``name``/``variety``.
 
     The species being corrected away from is deliberately left untouched: other
     entries may still map to it correctly, and taking it out of circulation is
@@ -3106,48 +3226,72 @@ def _apply_public_crop_species_relink(
 
     ``variety`` is ``None`` when the caller is not touching it.
     """
+    from farm.utils import normalize_text
+
     with transaction.atomic():
         locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
         previous_species_id = locked.crop_species_id
         target_variety = variety if variety is not None else locked.variety
-        if previous_species_id == crop_species.pk and target_variety == locked.variety:
-            return locked
-        # Re-asked under the row lock: the caller's check ran before it, so a
-        # concurrent publish or relink could have claimed this identity since.
-        conflict = find_public_crop_identity_conflict(
-            locked,
-            variety=target_variety,
-            crop_species_id=crop_species.pk,
+        target_name = crop_species.canonical_name(locked.original_language_code)
+        target_name_normalized = normalize_text(target_name) or ''
+        species_changed = previous_species_id != crop_species.pk
+        variety_changed = target_variety != locked.variety
+        name_changed = (
+            locked.name != target_name
+            or locked.name_normalized != target_name_normalized
         )
-        if conflict is not None:
-            raise PublicCropIdentityConflictError(conflicting_public_crop=conflict)
+        if not species_changed and not variety_changed and not name_changed:
+            return locked
+        if species_changed or variety_changed:
+            # Re-asked under the row lock: the caller's check ran before it, so a
+            # concurrent publish or relink could have claimed this identity since.
+            conflict = find_public_crop_identity_conflict(
+                locked,
+                variety=target_variety,
+                crop_species_id=crop_species.pk,
+            )
+            if conflict is not None:
+                raise PublicCropIdentityConflictError(conflicting_public_crop=conflict)
         ensure_public_crop_revision(locked)
         previous_snapshot = build_public_crop_snapshot(locked)
         locked.crop_species = crop_species
+        locked.name = target_name
+        locked.name_normalized = target_name_normalized
         locked.variety = target_variety
-        update_fields = ['crop_species', 'variety', 'variety_normalized', 'version', 'updated_at']
-        if is_species_level_entry(locked):
+        update_fields = [
+            'crop_species', 'name', 'name_normalized',
+            'variety', 'variety_normalized', 'version', 'updated_at',
+        ]
+        if is_species_level_entry(locked) and (species_changed or variety_changed):
             for field in VARIETY_ONLY_COPY_FIELDS:
                 set_crop_field_value(locked, field, '')
             update_fields.extend(VARIETY_ONLY_COPY_FIELDS)
-        errors = crop_specific_property_errors(locked)
-        if errors:
-            raise ApiValidationError(errors)
+        if species_changed:
+            errors = crop_specific_property_errors(locked)
+            if errors:
+                raise ApiValidationError(errors)
         locked.version = max(locked.version, 1) + 1
         locked.save(update_fields=update_fields)
-        prune_trade_names_for_variety(locked, user=user)
+        if variety_changed:
+            prune_trade_names_for_variety(locked, user=user)
+        revision_action = (
+            PublicCropRevision.ACTION_SPECIES_RELINKED
+            if species_changed or variety_changed
+            else PublicCropRevision.ACTION_UPDATED
+        )
         create_public_crop_revision(
             public_crop=locked,
             user=user,
-            action=PublicCropRevision.ACTION_SPECIES_RELINKED,
+            action=revision_action,
             previous_snapshot=previous_snapshot,
         )
-        _sync_owned_crop_group_species(
-            public_crop=locked,
-            crop_species=crop_species,
-            previous_species_id=previous_species_id,
-            user=user,
-        )
+        if species_changed:
+            _sync_owned_crop_group_species(
+                public_crop=locked,
+                crop_species=crop_species,
+                previous_species_id=previous_species_id,
+                user=user,
+            )
         return locked
 
 
@@ -3342,42 +3486,56 @@ def relink_public_crop_species(
     crop_species: CropSpecies,
     note: str = '',
     variety: str | None = None,
+    base_version: int | None = None,
 ) -> PublicCropSpeciesRelinkResult:
-    """Correct a published entry's crop species mapping ("Kulturart korrigieren").
+    """Correct a published entry's crop species mapping ("Kulturart korrigieren")
+    or reconcile a stale stored name from its linked species.
 
-    A species that is still ``proposed`` is not applied right away — see
-    :class:`~farm.models.PublicCropSpeciesRelinkRequest` for why the entry has
-    to stay on its current species until the proposal is decided; ``variety``
-    is parked on the same request and applied together with it.
+    A species that is still ``proposed`` is not applied right away when moving
+    from another species — see :class:`~farm.models.PublicCropSpeciesRelinkRequest`
+    for why the entry has to stay on its current species until the proposal is
+    decided; ``variety`` is parked on the same request and applied together
+    with it.
 
     ``variety`` is ``None`` when the caller is not touching it (only the
-    species is being corrected).
+    species and/or derived canonical name is being corrected). ``base_version``
+    guards against overwriting a newer entry version.
     """
     normalized_variety = variety.strip() if variety is not None else None
-    _validate_public_crop_species_relink(
-        public_crop=public_crop,
-        user=user,
-        crop_species=crop_species,
-        variety=normalized_variety,
-    )
     with transaction.atomic():
-        relink_request = _record_species_relink_request(
-            public_crop=public_crop,
+        locked = (
+            PublicCrop.objects
+            .select_for_update()
+            .select_related('crop_species')
+            .get(pk=public_crop.pk)
+        )
+        target_species = (
+            CropSpecies.objects.prefetch_related('translations').get(pk=crop_species.pk)
+        )
+        _validate_base_version(locked, base_version)
+        _validate_public_crop_species_relink(
+            public_crop=locked,
             user=user,
-            crop_species=crop_species,
+            crop_species=target_species,
+            variety=normalized_variety,
+        )
+        relink_request = _record_species_relink_request(
+            public_crop=locked,
+            user=user,
+            crop_species=target_species,
             note=note,
             variety=normalized_variety,
         )
-        if crop_species.is_pending:
+        if target_species.is_pending and target_species.pk != locked.crop_species_id:
             return PublicCropSpeciesRelinkResult(
-                public_crop=public_crop,
+                public_crop=locked,
                 status=PublicCropSpeciesRelinkResult.STATUS_PENDING_SPECIES_PROPOSAL,
                 relink_request=relink_request,
             )
         updated = _apply_public_crop_species_relink(
-            public_crop=public_crop,
+            public_crop=locked,
             user=user,
-            crop_species=crop_species,
+            crop_species=target_species,
             variety=normalized_variety,
         )
         _resolve_relink_request(
@@ -3503,10 +3661,15 @@ def complete_public_crop_species_relinks(
     identity in the meantime, and neither may be forced through just because
     the request is older — nor may either fail the approval itself.
     """
+    from farm.utils import normalize_text
+
+    target_species = (
+        CropSpecies.objects.prefetch_related('translations').get(pk=crop_species.pk)
+    )
     pending = (
         PublicCropSpeciesRelinkRequest.objects
         .filter(
-            to_crop_species=crop_species,
+            to_crop_species=target_species,
             status=PublicCropSpeciesRelinkRequest.STATUS_PENDING,
         )
         .select_related('public_crop', 'to_crop_species', 'requested_by')
@@ -3518,14 +3681,24 @@ def complete_public_crop_species_relinks(
             _cancel_relink_request(request, resolution_note='The entry is no longer published.')
             continue
         target_variety = request.to_variety if request.to_variety is not None else public_crop.variety
-        if public_crop.crop_species_id == crop_species.pk and target_variety == public_crop.variety:
+        target_name = target_species.canonical_name(public_crop.original_language_code)
+        target_name_normalized = normalize_text(target_name) or ''
+        name_matches = (
+            public_crop.name == target_name
+            and public_crop.name_normalized == target_name_normalized
+        )
+        if (
+            public_crop.crop_species_id == target_species.pk
+            and target_variety == public_crop.variety
+            and name_matches
+        ):
             _resolve_relink_request(request, status=PublicCropSpeciesRelinkRequest.STATUS_COMPLETED)
             continue
         try:
             relinked.append(_apply_public_crop_species_relink(
                 public_crop=public_crop,
                 user=request.requested_by or user,
-                crop_species=crop_species,
+                crop_species=target_species,
                 variety=request.to_variety,
             ))
         except PublicCropIdentityConflictError:
@@ -3656,13 +3829,23 @@ def _publish_new_crop(
         # and the species move are applied only when the proposal is approved.
         with transaction.atomic(), revision_actor(user):
             _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
-            draft_payload = build_public_crop_payload(crop, public_variety=public_variety)
+            draft_payload = build_public_crop_payload(
+                crop,
+                public_variety=public_variety,
+                crop_species=checks.crop_species,
+                original_language_code=checks.original_language_code,
+            )
             transaction.set_rollback(True)
     else:
         with revision_actor(user):
             _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
         draft_payload = (
-            build_public_crop_payload(crop, public_variety=public_variety)
+            build_public_crop_payload(
+                crop,
+                public_variety=public_variety,
+                crop_species=checks.crop_species,
+                original_language_code=checks.original_language_code,
+            )
             if require_moderation else None
         )
     created_general_entry: PublicCrop | None = None
@@ -3711,7 +3894,12 @@ def _publish_new_crop(
         version=1,
         crop_species=checks.crop_species,
         original_language_code=checks.original_language_code,
-        **crop_model_kwargs(build_public_crop_payload(crop, public_variety=public_variety)),
+        **crop_model_kwargs(build_public_crop_payload(
+            crop,
+            public_variety=public_variety,
+            crop_species=checks.crop_species,
+            original_language_code=checks.original_language_code,
+        )),
     )
     sync_original_language_translation(public_crop)
     _record_public_crop_status_event(
@@ -3762,16 +3950,14 @@ def _publish_existing_crop(
         public_crop=update_target,
         crop=crop,
         public_variety=public_variety,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
         companion_note_language=companion_note_language,
     )
-    updated_public_crop.crop_species = checks.crop_species
-    updated_public_crop.original_language_code = checks.original_language_code
     was_published = previous_status == PublicCrop.STATUS_PUBLISHED
     if not was_published:
         updated_public_crop.status_changed_by = user
-    updated_public_crop.save(update_fields=[
-        'crop_species', 'original_language_code', 'status_changed_by', 'updated_at',
-    ])
+        updated_public_crop.save(update_fields=['status_changed_by', 'updated_at'])
     if not was_published and updated_public_crop.status == PublicCrop.STATUS_PUBLISHED:
         _record_public_crop_status_event(
             public_crop=updated_public_crop,
@@ -3852,6 +4038,7 @@ def approve_new_publish_proposal(
             user=public_crop.created_by or user,
             parent=parent,
         )
+    _sync_single_public_crop_name_if_stale(public_crop, record_revision=False)
     _set_public_crop_status(public_crop=public_crop, status=PublicCrop.STATUS_PUBLISHED, user=user)
     sync_original_language_translation(public_crop)
     create_public_crop_revision(
@@ -4031,6 +4218,7 @@ def remove_public_crop(
     )
 
 
+@transaction.atomic
 def reinstate_removed_public_crop(*, public_crop: PublicCrop, user: User | None) -> PublicCrop:
     """Moderator-only undo for `remove_public_crop`'s moderator path.
 
@@ -4042,12 +4230,19 @@ def reinstate_removed_public_crop(*, public_crop: PublicCrop, user: User | None)
     """
     if not _is_public_library_moderator(user):
         raise PublicCropPermissionError('Only a moderator may restore a removed public crop.')
-    if public_crop.status not in {PublicCrop.STATUS_REMOVED, PublicCrop.STATUS_WITHDRAWN}:
+    locked = (
+        PublicCrop.objects
+        .select_for_update()
+        .select_related('crop_species')
+        .get(pk=public_crop.pk)
+    )
+    if locked.status not in {PublicCrop.STATUS_REMOVED, PublicCrop.STATUS_WITHDRAWN}:
         raise PublicCropStatusTransitionError(
             'Only a removed or withdrawn public crop can be restored.',
         )
+    _sync_single_public_crop_name_if_stale(locked, user=user, record_revision=True)
     return _set_public_crop_status(
-        public_crop=public_crop,
+        public_crop=locked,
         status=PublicCrop.STATUS_PUBLISHED,
         user=user,
     )

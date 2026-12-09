@@ -1412,7 +1412,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             self.crop,
         )
 
-    def test_publishing_a_sorte_keeps_the_general_kultur_name_for_the_species_entry(self):
+    def test_publishing_a_sorte_derives_the_canonical_species_name_for_general_and_variety(self):
         general_kultur = self._create_general_kultur(name='t')
         self.crop.name = 'PublishCopy 1787901718647'
         self.crop.save(update_fields=['name', 'name_normalized', 'updated_at'])
@@ -1421,11 +1421,11 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         general_public_crop = PublicCrop.objects.get(variety='')
-        self.assertEqual(general_public_crop.name, 't')
+        self.assertEqual(general_public_crop.name, self.species.canonical_name('en'))
         self.assertEqual(general_public_crop.source_project_crop, general_kultur)
         self.assertEqual(
             PublicCrop.objects.get(variety='Bijella').name,
-            'PublishCopy 1787901718647',
+            self.species.canonical_name('en'),
         )
 
     def test_publishing_a_sorte_without_a_general_kultur_keeps_the_sorte_as_owner(self):
@@ -6393,13 +6393,13 @@ class PublicCropSpeciesRelinkApiTest(DRFAPITestCase):
         self.assertEqual(self.entry.crop_species_id, self.correct_species.id)
         self.assertEqual(response.data['crop']['id'], self.entry.id)
 
-    def test_the_locked_identity_fields_are_left_alone(self):
+    def test_relink_derives_the_name_from_the_target_species_and_keeps_variety(self):
         self.authenticate(self.moderator)
 
         self.client.post(self.url, {'crop_species': self.correct_species.id}, format='json')
 
         self.entry.refresh_from_db()
-        self.assertEqual(self.entry.name, 'Bean')
+        self.assertEqual(self.entry.name, 'Runner bean')
         self.assertEqual(self.entry.variety, 'Neckarkoenigin')
 
     def test_the_old_species_is_neither_deleted_nor_renamed(self):
@@ -6691,7 +6691,7 @@ class PublicCropSpeciesRelinkApiTest(DRFAPITestCase):
         self.assertEqual(self.entry.crop_species_id, self.broad_species.id)
         self.assertEqual(self.entry.variety, 'Neckarkoenigin')
 
-    def test_the_name_stays_locked_even_when_the_variety_changes(self):
+    def test_the_name_derives_from_the_target_species_even_when_the_variety_changes(self):
         self.authenticate(self.admin)
 
         self.client.post(
@@ -6701,7 +6701,7 @@ class PublicCropSpeciesRelinkApiTest(DRFAPITestCase):
         )
 
         self.entry.refresh_from_db()
-        self.assertEqual(self.entry.name, 'Bean')
+        self.assertEqual(self.entry.name, 'Runner bean')
 
     def test_a_rejected_species_is_not_a_valid_mapping_target(self):
         rejected = CropSpecies.objects.create(name='Beanish', status=CropSpecies.STATUS_REJECTED)
@@ -9658,6 +9658,9 @@ class VarietyInheritedValueContributionTest(DRFAPITestCase):
         self.client.force_authenticate(user=self.user)
         self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
         self.species = CropSpecies.objects.create(name='Lettuce')
+        CropSpeciesTranslation.objects.create(
+            species=self.species, language_code='de', common_name='Salat',
+        )
         self.kultur = Crop.objects.create(
             name='Salat',
             variety='',

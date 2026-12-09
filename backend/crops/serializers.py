@@ -296,6 +296,8 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
                     'regional_names': entry.get('regional_names', {}),
                 },
             )
+        if hasattr(species, '_prefetched_objects_cache'):
+            species._prefetched_objects_cache.pop('translations', None)
 
     def validate_translations(self, value: list[dict]) -> list[dict]:
         seen: set[str] = set()

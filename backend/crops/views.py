@@ -24,11 +24,14 @@ from rest_framework.response import Response
 from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
 from config.languages import REQUIRED_PUBLIC_CROP_SPECIES_LANGUAGE_CODES
 from config.responses import api_error_response
-from farm.agent_api.permissions import ApiTokenAccessPermission
+from farm.agent_api.permissions import ApiTokenAccessPermission, client_declared_as_agent
 from farm.services.public_crop_trade_names import matched_trade_name
 
 from . import services
-from .agent_api.permissions import CropLibraryTokenAccessPermission
+from .agent_api.permissions import (
+    CropLibraryTokenAccessPermission,
+    get_request_crop_library_token,
+)
 from .models import CropSpecies, PlantFamily, PlantFamilyTranslation, PublicLibraryModeratorRequest
 from .permissions import (
     grant_public_library_moderator_access,
@@ -171,6 +174,16 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         return CropSpecies.objects.filter(
             name_normalized=normalized, status=CropSpecies.STATUS_REJECTED,
         ).first()
+
+    def perform_update(self, serializer) -> None:
+        with transaction.atomic():
+            species = serializer.save()
+            services.sync_public_crop_names_for_species(
+                species,
+                user=self.request.user,
+                origin_api=get_request_crop_library_token(self.request) is not None,
+                origin_declared_agent=client_declared_as_agent(self.request),
+            )
 
     def update(self, request, *args, **kwargs):
         if not is_public_library_moderator(request.user):
@@ -367,6 +380,7 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
                 'name', 'name_normalized', 'scientific_name', 'status',
                 'reviewed_by', 'reviewed_at', 'review_note',
             ])
+            services.sync_public_crop_names_for_species(species, user=request.user)
         services.apply_public_crop_species_relinks_for_approved_species(species, request.user)
         services.notify_species_proposal_reviewed(species)
         return Response(self.get_serializer(species).data)

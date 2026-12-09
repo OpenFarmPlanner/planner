@@ -1066,7 +1066,7 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 )
             }
         else:
-            label = format_crop_display_name(crop.name, crop.variety)
+            label = format_crop_display_name(public_crop.name, public_crop.variety)
             summary = truncate_proposal_summary(f'New publish awaiting moderation: {label}')
             proposed_data = {'_source_crop_id': crop.id, '_publish_as_general': publish_as_general}
             if parent_decision is not None:

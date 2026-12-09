@@ -771,17 +771,31 @@ class PublicCropRevertSerializer(serializers.Serializer):
 
 
 class PublicCropSpeciesRelinkSerializer(serializers.Serializer):
-    """Payload of the moderator's "Kulturart korrigieren" action.
+    """Payload of the moderator/admin species-relink and name-repair action.
 
-    Deliberately carries no ``name``: the relink never touches that locked
-    identity field. ``variety`` may move alongside the species correction —
-    splitting a too-general species into more specific ones usually means
-    each Sorte's variety needs correcting in the same step.
+    Deliberately carries no ``name``: the public crop-type name is always
+    derived from ``crop_species``, so unknown fields (including ``name``) are
+    explicitly rejected. ``variety`` may move alongside the species correction
+    — splitting a too-general species into more specific ones usually means
+    each Sorte's variety needs correcting in the same step. ``base_version`` is
+    optional for browser sessions and required for API tokens.
     """
 
     crop_species = serializers.PrimaryKeyRelatedField(queryset=CropSpecies.objects.all())
     variety = serializers.CharField(required=False, allow_blank=True, max_length=200)
     note = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    base_version = serializers.IntegerField(required=False, min_value=1, write_only=True)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        incoming_fields = set(getattr(self, 'initial_data', {}) or {})
+        unknown_fields = sorted(incoming_fields - set(self.fields))
+        if unknown_fields:
+            raise serializers.ValidationError({
+                'non_field_errors': [
+                    f"Unsupported relink fields: {', '.join(unknown_fields)}",
+                ],
+            })
+        return attrs
 
 
 class PublicCropSpeciesRelinkRequestSerializer(serializers.ModelSerializer):

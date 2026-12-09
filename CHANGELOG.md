@@ -6,6 +6,19 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Derive `PublicCrop.name` and `name_normalized` from the linked `CropSpecies`
+  in the entry's `original_language_code` (canonical, non-regional name) on
+  publication, republish, proposal approval, restore, species relink, and
+  species rename/approval (`CropSpecies.canonical_name()`,
+  `sync_public_crop_names_for_species()`, #2404). `POST /api/public-crops/{id}/relink-species/`
+  also repairs stale stored names when the species link is already correct,
+  rejects arbitrary `name` overrides, accepts `base_version` (required for API
+  tokens, `400 base_version_required`, `409` on stale version), and is opted
+  into `api_token_library_admin_actions` under `library_admin_token_write`
+  with revision origin tracking. Data migration
+  `0197_reconcile_public_crop_species_names` reconciles existing stale
+  published and draft entries safely without altering unlinked or
+  withdrawn/removed rows.
 - The token import (`/api/crop-imports/`) accepts `supplier_offers`,
   `selected_supplier_name`, `supplier_names`, the `*_windows` cells,
   `timing_windows` and `seed_requirements` through the spreadsheet import's

@@ -176,6 +176,25 @@ class CropSpecies(models.Model):
         }
         return resolve_translation(values_by_language, language_code, fallback=self.name)
 
+    def canonical_name(self, language_code: str | None = None) -> str:
+        """Canonical (non-regional) species name for ``language_code``, or ``self.name``.
+
+        Regional names (e.g. "Paradeiser", "Rande") are display overrides only and
+        never become stored library identity. When ``language_code`` is given, the
+        species' canonical translation in that language (falling back through the
+        standard language chain to ``self.name``) is returned. When no language is
+        given, ``self.name`` is used.
+        """
+        from config.languages import normalize_language_tag
+
+        normalized = normalize_language_tag(language_code)
+        if normalized:
+            return self.localized_name(normalized, region=None)[0]
+        canonical = ' '.join((self.name or '').split())
+        if canonical:
+            return canonical
+        return self.localized_name(None, region=None)[0]
+
     def __str__(self) -> str:
         return self.name
 
