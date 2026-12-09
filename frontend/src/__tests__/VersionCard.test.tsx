@@ -73,6 +73,17 @@ const chips = (): string[] =>
  */
 describe('VersionCard', () => {
   describe('every version', () => {
+    it('shows where an automated change came from (#1650)', () => {
+      renderCard({ rev: revision({ origin_api: true, origin_declared_agent: true }) });
+      expect(chips()).toEqual(expect.arrayContaining(['API-Zugang', 'Automatisierter Client']));
+    });
+
+    it('shows no origin for a browser change', () => {
+      renderCard();
+      expect(chips()).not.toContain('API-Zugang');
+      expect(chips()).not.toContain('Automatisierter Client');
+    });
+
     it('names its version number', () => {
       renderCard({ rev: revision({ version: 5 }) });
       expect(screen.getByText('Version 5')).toBeInTheDocument();

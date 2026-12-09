@@ -6,7 +6,9 @@ import re
 # Application bridge between project-owned crops and the public library.
 # Transactions and domain policy stay here; model-free value comparison lives
 # in public_crop_values so callers do not need this orchestration dependency.
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -784,6 +786,26 @@ def build_public_crop_changed_fields(
     return changes
 
 
+_revision_origin: ContextVar[tuple[bool, bool]] = ContextVar(
+    'public_crop_revision_origin', default=(False, False),
+)
+
+
+@contextmanager
+def public_crop_revision_origin(*, origin_api: bool, origin_declared_agent: bool) -> Iterator[None]:
+    """Record the request's origin on every public-crop revision created inside the block.
+
+    Views set it once per request (`ContributionOriginMixin`) so every
+    service path that writes a revision carries the provenance without
+    threading it through each call (#1650).
+    """
+    token = _revision_origin.set((origin_api, origin_declared_agent))
+    try:
+        yield
+    finally:
+        _revision_origin.reset(token)
+
+
 def create_public_crop_revision(
     *,
     public_crop: PublicCrop,
@@ -792,6 +814,7 @@ def create_public_crop_revision(
     previous_snapshot: dict[str, Any] | None = None,
     restored_from_version: int | None = None,
 ) -> PublicCropRevision:
+    origin_api, origin_declared_agent = _revision_origin.get()
     current_snapshot = build_public_crop_snapshot(public_crop)
     changed_fields = build_public_crop_changed_fields(
         previous_snapshot=previous_snapshot or {},
@@ -805,6 +828,8 @@ def create_public_crop_revision(
         changed_fields=changed_fields,
         restored_from_version=restored_from_version,
         created_by=user,
+        origin_api=origin_api,
+        origin_declared_agent=origin_declared_agent,
     )
 
 
@@ -812,11 +837,13 @@ def ensure_public_crop_revision(public_crop: PublicCrop) -> PublicCropRevision:
     revision = public_crop.revisions.filter(version=public_crop.version).first()
     if revision is not None:
         return revision
-    return create_public_crop_revision(
-        public_crop=public_crop,
-        user=public_crop.created_by,
-        action=PublicCropRevision.ACTION_CREATED,
-    )
+    # A backfilled baseline describes the entry's creation, not this request.
+    with public_crop_revision_origin(origin_api=False, origin_declared_agent=False):
+        return create_public_crop_revision(
+            public_crop=public_crop,
+            user=public_crop.created_by,
+            action=PublicCropRevision.ACTION_CREATED,
+        )
 
 
 def _validate_public_crop_edit_user(user: User | None) -> None:

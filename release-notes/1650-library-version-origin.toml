@@ -1,0 +1,25 @@
+id = "1650-library-version-origin"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Der Versionsverlauf der Kulturbibliothek zeigt jetzt, ob eine Änderung über einen API-Zugang oder einen automatisierten Client kam."
+
+[text.en]
+summary = "The crop library's version history now shows whether a change came through an API token or an automated client."
+
+[text.fr]
+summary = "L'historique des versions de la bibliothèque de cultures indique désormais si une modification provient d'un jeton d'API ou d'un client automatisé."
+
+[text.es]
+summary = "El historial de versiones de la biblioteca de cultivos muestra ahora si un cambio llegó mediante un token de API o un cliente automatizado."
+
+[text.it]
+summary = "La cronologia delle versioni della biblioteca delle colture mostra ora se una modifica è arrivata tramite un token API o un client automatico."
+
+[text.pt]
+summary = "O histórico de versões da biblioteca de culturas mostra agora se uma alteração chegou através de um token de API ou de um cliente automatizado."
+
+[text.nl]
+summary = "De versiegeschiedenis van de gewassenbibliotheek toont nu of een wijziging via een API-token of een geautomatiseerde client binnenkwam."

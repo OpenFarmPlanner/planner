@@ -32,6 +32,16 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
   editors instead of the generic error (#2471). The season-boundary message is
   now English with ISO dates instead of German.
 
+- A superuser can opt their own write/delete `ProjectApiToken` into direct
+  crop-library edits (`library_direct_edit`, #1650): it reads
+  `/api/public-crops/` (list, detail, versions), reaches `public-sync`,
+  `public-update` and `publish-public-preview`, and its entry edits, publishes
+  and sync pushes apply live. `PATCH` and sync pushes need `base_version`
+  (`400 base_version_required`); writes use the per-token
+  `library_admin_token_write` scope (`THROTTLE_LIBRARY_ADMIN_TOKEN_WRITE`,
+  600/hour) instead of `library_write`. `PublicCropRevision` gains
+  `origin_api`/`origin_declared_agent` (migration 0196), shown in the version
+  history. Ordinary tokens stay moderated.
 - Crop writes no longer drop values sent under their read name (#2377):
   `supplier_data` is a write alias of `supplier_data_input` (errors reported
   under `supplier_data`); when both are sent `supplier_data_input` applies, a

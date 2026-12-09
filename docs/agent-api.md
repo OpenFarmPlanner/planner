@@ -118,7 +118,8 @@ Reachable endpoints (everything else returns 403 for tokens):
 | `DELETE /api/crops/{id}/`, `POST /api/crops/{id}/undelete/` | ❌ | ❌ | ✅ |
 | `GET /api/crops/duplicate-check/`, `GET /api/crops/{id}/history/` | ✅ | ✅ | ✅ |
 | `GET /api/crops/{id}/delete-preview/`, `GET /api/crops/seed-rate-constraints/` | ✅ | ✅ | ✅ |
-| `POST /api/crops/{id}/publish-public/`, `PUT`/`PATCH /api/public-crops/{id}/` (always moderated) | ❌ | ✅ | ✅ |
+| `POST /api/crops/{id}/publish-public/` (moderated) | ❌ | ✅ | ✅ |
+| `PUT`/`PATCH /api/public-crops/{id}/` (library moderators only, moderated) | ❌ | ✅ | ✅ |
 | `POST /api/crop-imports/preview/` | ❌ | ✅ | ✅ |
 | `GET /api/crop-imports/{draft_id}/` | ✅ | ✅ | ✅ |
 | `POST /api/crop-imports/{draft_id}/apply/` | ❌ | ✅ | ✅ |
@@ -126,6 +127,36 @@ Reachable endpoints (everything else returns 403 for tokens):
 | `GET /api/suppliers/`, `/seed-packages/`, `/crop-supplier-data/`, `/crop-companions/` | ✅ | ✅ | ✅ |
 | `GET /api/locations/`, `/fields/`, `/beds/`, `/planting-plans/`, `/tasks/` | ✅ | ✅ | ✅ |
 | `GET /api/agent/openapi.json` | ✅ | ✅ | ✅ |
+
+An ordinary token contributes to the public crop library from its project's
+own crops: `publish-public` queues a new entry or an edit as a change
+proposal, whatever the account's trust level. Editing an entry directly is
+reserved for library moderators (#2417), and a moderator's token still
+queues its edits.
+
+### Direct library edits (superuser opt-in)
+
+A superuser can create a `write` or `delete` token for themselves with
+`library_direct_edit: true` (the account settings offer the switch only to
+them). Such a token keeps every rule above and additionally (#1650):
+
+- reads the library: `GET /api/public-crops/`, `GET /api/public-crops/{id}/`
+  and `GET /api/public-crops/{id}/versions/`;
+- previews and syncs a project crop with its entry:
+  `GET`/`POST /api/crops/{id}/public-sync/`, `GET /api/crops/{id}/public-update/`
+  and `GET /api/crops/{id}/publish-public-preview/`;
+- writes live instead of queuing: entry edits, `publish-public` (new entries
+  go live without review) and the push part of `public-sync`.
+
+Guard rails: a `PATCH` and a sync push must send `base_version` (missing →
+`400 base_version_required`, stale → `409`); only the fields named in the
+request are written; every resulting version records `origin_api` (and
+`origin_declared_agent` when the client sends `X-Client-Declared-Type: agent`)
+in the entry's version history; the writes draw on their own per-token
+`library_admin_token_write` scope instead of `library_write`. The exception
+is checked on every request: once the owner is no longer an active superuser,
+the token behaves like any other token. Approving or rejecting proposals,
+deleting entries and species approval stay session-only.
 
 Explicitly **not** reachable with any token, in this version:
 
@@ -594,7 +625,8 @@ naming the same crop is blocked with `duplicate_in_payload`.
   (`api_token_read`, `farm.agent_api.throttling`); writes draw on the owner's
   per-user budget (`user_write_burst`, `user_write`), shared with the browser
   and the owner's other tokens, plus the `library_write` scope for public
-  library contributions — see
+  library contributions (`library_admin_token_write` per token for a direct
+  library edit token) — see
   [`account-trust-levels.md`](./account-trust-levels.md#rate-limits). There
   is no per-endpoint budget within those ceilings.
 

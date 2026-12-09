@@ -93,8 +93,9 @@ The public Crop Library follows an open-data model:
   [`public-crop-library-data-model.md`](public-crop-library-data-model.md).
 - Public entries can be edited directly by logged-in users. Each edit is
   immediately published as the current public version and records an immutable
-  `PublicCropRevision` snapshot with author, timestamp, changed fields, and
-  old/new values where they are displayable.
+  `PublicCropRevision` snapshot with author, timestamp, changed fields,
+  old/new values where they are displayable, and its origin (API token,
+  declared agent).
 - The public entry identity is fixed after publication in one direction only:
   `name` (`Kulturart`) can never be changed through the wiki-style edit
   payload — the API rejects manipulated direct edit requests that try to

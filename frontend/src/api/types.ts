@@ -830,6 +830,10 @@ export interface PublicCropRevision {
   created_by_label?: string;
   /** Per-entry pseudonym number for authors without a public name, else null. */
   created_by_anonymous_number?: number | null;
+  /** Written through an API token. Derived from the credential. */
+  origin_api?: boolean;
+  /** Self-declared automated client — context only, never trusted. */
+  origin_declared_agent?: boolean;
   created_at?: string;
 }
 
@@ -3031,6 +3035,8 @@ export interface ApiToken {
   project: number;
   project_name: string;
   scope: ApiTokenScope;
+  /** Superuser opt-in: crop-library writes through this token apply live (#1650). */
+  library_direct_edit: boolean;
   token_prefix: string;
   status: ApiTokenStatus;
   created_at: string;
@@ -3049,6 +3055,8 @@ export interface ApiTokenCreatePayload {
   project: number;
   scope: ApiTokenScope;
   expires_at?: string | null;
+  /** Accepted only for a superuser's own write or delete token. */
+  library_direct_edit?: boolean;
 }
 
 /**

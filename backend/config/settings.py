@@ -699,6 +699,8 @@ REST_FRAMEWORK = {
         'accounts.throttling.UserWriteRateThrottle',
         # Crop-library contributions, for views that mark them.
         'accounts.throttling.LibraryWriteRateThrottle',
+        # Live library writes of a superuser's direct-edit token (#1650).
+        'farm.agent_api.throttling.LibraryAdminTokenWriteRateThrottle',
         # Per-token read ceiling as a polling guard.
         'farm.agent_api.throttling.ApiTokenReadRateThrottle',
         'crops.agent_api.throttling.CropLibraryTokenReadRateThrottle',
@@ -746,6 +748,10 @@ REST_FRAMEWORK = {
         ),
         'library_write': _validate_throttle_rate(
             'THROTTLE_LIBRARY_WRITE', _env_str('THROTTLE_LIBRARY_WRITE', '60/hour'),
+        ),
+        'library_admin_token_write': _validate_throttle_rate(
+            'THROTTLE_LIBRARY_ADMIN_TOKEN_WRITE',
+            _env_str('THROTTLE_LIBRARY_ADMIN_TOKEN_WRITE', '600/hour'),
         ),
         'api_token_read': _env_str('THROTTLE_API_TOKEN_READ', '2000/hour'),
         'crop_library_token_read': _env_str('THROTTLE_CROP_LIBRARY_TOKEN_READ', '2000/hour'),

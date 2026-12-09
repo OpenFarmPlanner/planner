@@ -112,7 +112,17 @@ class LibraryWriteRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
         is_library_write = getattr(view, 'is_library_write', None)
         if not callable(is_library_write) or not is_library_write(request):
             return None
+        if _is_direct_library_token(request):
+            # Bounded by its own scope instead (LibraryAdminTokenWriteRateThrottle, #1650).
+            return None
         return self.cache_format % {'scope': self.scope, 'ident': user_id}
+
+
+def _is_direct_library_token(request: Request) -> bool:
+    from farm.agent_api.permissions import get_request_api_token
+
+    token = get_request_api_token(request)
+    return token is not None and token.edits_library_directly()
 
 
 class ClientErrorReportIpRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):

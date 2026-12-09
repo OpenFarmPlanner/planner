@@ -30,7 +30,7 @@ from accounts.trust import grant_established_trust, resolve_trust_level
 from crops.models import CropLibraryApiToken
 from crops.permissions import grant_public_library_moderator_access
 from farm.agent_api.permissions import DECLARED_AGENT_CLIENT_TYPE, DECLARED_CLIENT_TYPE_HEADER
-from farm.agent_api.throttling import ApiTokenReadRateThrottle
+from farm.agent_api.throttling import ApiTokenReadRateThrottle, LibraryAdminTokenWriteRateThrottle
 from farm.models import Crop, Project, ProjectApiToken, ProjectMembership, PublicCrop
 
 User = get_user_model()
@@ -39,6 +39,7 @@ PRODUCTION_THROTTLES = [
     UserWriteBurstRateThrottle,
     UserWriteRateThrottle,
     LibraryWriteRateThrottle,
+    LibraryAdminTokenWriteRateThrottle,
     ApiTokenReadRateThrottle,
 ]
 
@@ -99,6 +100,7 @@ class UserWriteBudgetTests(WriteBudgetTestCase):
         self.assertEqual(rates['user_write_burst'], '120/minute')
         self.assertEqual(rates['user_write'], '2000/hour')
         self.assertEqual(rates['library_write'], '60/hour')
+        self.assertEqual(rates['library_admin_token_write'], '600/hour')
         self.assertEqual(rates['api_token_read'], '2000/hour')
         for removed in ('write_new_account', 'api_token_write', 'api_token_write_declared_agent'):
             self.assertNotIn(removed, rates)
@@ -311,3 +313,32 @@ class LibraryWriteScopeTests(WriteBudgetTestCase):
                 {'public_crop_id': self.public_crop.id, 'push_fields': ['notes']}, format='json',
             )
             self.assertEqual(push.status_code, 429)
+
+    def test_a_direct_edit_token_draws_on_its_own_scope_instead(self) -> None:
+        """A superuser's opted-in token is bounded per token, not by library_write (#1650)."""
+        self.user.is_superuser = True
+        self.user.save(update_fields=['is_superuser'])
+        _token, raw = ProjectApiToken.create_token(
+            user=self.user, project=self.project, name='Library sync',
+            scope=ProjectApiToken.SCOPE_WRITE, library_direct_edit=True,
+        )
+        token_client = APIClient()
+        token_client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        url = f'{self.PUBLIC_CROPS}{self.public_crop.id}/'
+        with self.throttled(library_write='1/hour', library_admin_token_write='2/hour'):
+            for index in range(2):
+                self.public_crop.refresh_from_db()
+                response = token_client.patch(
+                    url, {'notes': f'Edit {index}', 'base_version': self.public_crop.version},
+                    format='json',
+                )
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertNotIn('"library_write"', response.get('RateLimit-Policy', ''))
+            self.public_crop.refresh_from_db()
+            refused = token_client.patch(
+                url, {'notes': 'Edit 2', 'base_version': self.public_crop.version}, format='json',
+            )
+            self.assertEqual(refused.status_code, 429)
+            self.assertIn('"library_admin_token_write";r=0', refused['RateLimit'])
+            # The browser session keeps its own library budget.
+            self.assertNotEqual(self._edit(3).status_code, 429)

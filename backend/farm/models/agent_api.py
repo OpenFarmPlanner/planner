@@ -79,6 +79,14 @@ class ProjectApiToken(TimestampedModel):
     expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    library_direct_edit = models.BooleanField(
+        default=False,
+        help_text=(
+            'Superuser-only opt-in: crop-library writes through this token apply '
+            'live instead of entering the moderation queue (#1650). Only honored '
+            'while the owner is an active superuser and the scope allows writes.'
+        ),
+    )
 
     class Meta:
         ordering = ['-created_at']
@@ -113,6 +121,7 @@ class ProjectApiToken(TimestampedModel):
         name: str,
         scope: str = SCOPE_READ,
         expires_at=None,
+        library_direct_edit: bool = False,
     ) -> tuple[ProjectApiToken, str]:
         """Create a token and return it together with its one-time plaintext.
 
@@ -124,6 +133,8 @@ class ProjectApiToken(TimestampedModel):
         :param name: Human-readable label.
         :param scope: Either ``read``, ``write``, or ``delete``.
         :param expires_at: Optional expiry timestamp.
+        :param library_direct_edit: Superuser-only opt-in for live crop-library
+            writes; the caller validates who may set it.
         :return: Tuple of persisted token and its plaintext value.
         """
         if scope not in cls.SCOPE_VALUES:
@@ -139,6 +150,7 @@ class ProjectApiToken(TimestampedModel):
             token_hash=cls.hash_token(raw_token),
             token_prefix=random_part[:API_TOKEN_DISPLAY_PREFIX_LENGTH],
             expires_at=expires_at,
+            library_direct_edit=library_direct_edit,
         )
         return token, raw_token
 
@@ -173,6 +185,21 @@ class ProjectApiToken(TimestampedModel):
     def can_delete(self) -> bool:
         """Return True when the token's scope permits destructive requests."""
         return self.scope == self.SCOPE_DELETE
+
+    def edits_library_directly(self) -> bool:
+        """Whether crop-library writes through this token skip the moderation queue.
+
+        Re-evaluated on every request: the flag alone is not enough, the owner
+        must still be an active superuser, so losing the role removes the
+        exception immediately (#1650).
+        """
+        user = self.user
+        return bool(
+            self.library_direct_edit
+            and self.can_write()
+            and user.is_active
+            and user.is_superuser
+        )
 
     def revoke(self) -> None:
         """Mark the token as revoked; a revoked token is never reactivated."""

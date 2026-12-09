@@ -157,7 +157,9 @@
       "projectHelper": "Het token heeft uitsluitend toegang tot dit project. Dit kan later niet worden gewijzigd.",
       "scope": "Rechten",
       "expiresAt": "Vervaldatum (optioneel)",
-      "expiresAtHelper": "Laat dit leeg voor een token zonder vervaldatum. Maximaal één jaar vooruit."
+      "expiresAtHelper": "Laat dit leeg voor een token zonder vervaldatum. Maximaal één jaar vooruit.",
+      "libraryDirectEdit": "Gewassenbibliotheek direct bewerken",
+      "libraryDirectEditHelper": "Wijzigingen in de gewassenbibliotheek via dit token gaan direct live, zonder moderatie."
     },
     "created": {
       "title": "Je nieuwe API-token",
@@ -166,7 +168,8 @@
       "tokenLabel": "Token",
       "usageHint": "Gebruik het als HTTP-header: Authorization: Bearer <token>",
       "confirm": "Ik heb het token opgeslagen"
-    }
+    },
+    "libraryDirectEdit": "Bibliotheek direct"
   },
   "cropLibraryToken": {
     "title": "API-token voor de gewassenbibliotheek",

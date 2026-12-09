@@ -157,7 +157,9 @@
       "projectHelper": "The token can only ever access this project. This cannot be changed later.",
       "scope": "Permissions",
       "expiresAt": "Expiry date (optional)",
-      "expiresAtHelper": "Leave empty for a token without an expiry date. At most one year ahead."
+      "expiresAtHelper": "Leave empty for a token without an expiry date. At most one year ahead.",
+      "libraryDirectEdit": "Edit the crop library directly",
+      "libraryDirectEditHelper": "Crop library changes through this token go live immediately, without moderation."
     },
     "created": {
       "title": "Your new API token",
@@ -166,7 +168,8 @@
       "tokenLabel": "Token",
       "usageHint": "Use it as an HTTP header: Authorization: Bearer <token>",
       "confirm": "I have stored the token"
-    }
+    },
+    "libraryDirectEdit": "Library direct"
   },
   "cropLibraryToken": {
     "title": "Crop library API token",

@@ -157,7 +157,9 @@
       "projectHelper": "Il token potrà accedere solo a questo progetto. Questa impostazione non potrà essere modificata.",
       "scope": "Permessi",
       "expiresAt": "Data di scadenza (facoltativa)",
-      "expiresAtHelper": "Lascia vuoto per un token senza scadenza. Al massimo un anno da oggi."
+      "expiresAtHelper": "Lascia vuoto per un token senza scadenza. Al massimo un anno da oggi.",
+      "libraryDirectEdit": "Modificare direttamente la biblioteca delle colture",
+      "libraryDirectEditHelper": "Le modifiche alla biblioteca delle colture fatte con questo token vengono pubblicate subito, senza moderazione."
     },
     "created": {
       "title": "Il tuo nuovo token API",
@@ -166,7 +168,8 @@
       "tokenLabel": "Token",
       "usageHint": "Usalo come intestazione HTTP: Authorization: Bearer <token>",
       "confirm": "Ho conservato il token"
-    }
+    },
+    "libraryDirectEdit": "Biblioteca diretta"
   },
   "cropLibraryToken": {
     "title": "Token API della biblioteca delle colture",

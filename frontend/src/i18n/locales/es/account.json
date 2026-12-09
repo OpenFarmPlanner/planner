@@ -157,7 +157,9 @@
       "projectHelper": "El token solo podrá acceder a este proyecto. No se puede cambiar más adelante.",
       "scope": "Permisos",
       "expiresAt": "Fecha de caducidad (opcional)",
-      "expiresAtHelper": "Déjalo vacío para un token sin fecha de caducidad. Como máximo, un año en el futuro."
+      "expiresAtHelper": "Déjalo vacío para un token sin fecha de caducidad. Como máximo, un año en el futuro.",
+      "libraryDirectEdit": "Editar directamente la biblioteca de cultivos",
+      "libraryDirectEditHelper": "Los cambios en la biblioteca de cultivos hechos con este token se publican al instante, sin moderación."
     },
     "created": {
       "title": "Tu nuevo token de API",
@@ -166,7 +168,8 @@
       "tokenLabel": "Token",
       "usageHint": "Úsalo como cabecera HTTP: Authorization: Bearer <token>",
       "confirm": "He guardado el token"
-    }
+    },
+    "libraryDirectEdit": "Biblioteca directa"
   },
   "cropLibraryToken": {
     "title": "Token de API de la biblioteca de cultivos",

@@ -108,6 +108,11 @@ they cover every endpoint without a per-view opt-in.
 - **`X-Client-Declared-Type: agent` changes no limit.** It only sets the
   `origin_declared_agent` provenance flag, so automation and people get the
   same limits.
+- **A direct library edit token has its own library scope.** A superuser's
+  `ProjectApiToken` with `library_direct_edit` draws on
+  `library_admin_token_write` per token instead of `library_write`, so a
+  research batch does not exhaust the browser's contribution budget; the
+  per-user write budget still applies (#1650).
 - **The crop-library token is outside the user budget.** The platform
   admin's `CropLibraryApiToken` keeps its own `crop_library_token_read` /
   `crop_library_token_write` ceilings (#1650).
@@ -234,7 +239,11 @@ decision point. It returns true for:
 
 - any request authenticated with a `ProjectApiToken` — **regardless of the
   token's scopes, and regardless of the account's trust level**. A token
-  belonging to a long-established member still queues.
+  belonging to a long-established member still queues. The single exception
+  is a token whose owner is an active superuser and opted it into
+  `library_direct_edit` (`ProjectApiToken.edits_library_directly()`, #1650);
+  it never comes from trust, and losing the superuser role ends it on the
+  next request.
 - any session-authenticated user still at the `new` trust level, however
   old or active the account is.
 
@@ -246,6 +255,7 @@ publish/contribution behavior.
 | Session, `established` (explicit grant) | Applies live |
 | Session, `new` (including revoked automatic promotions) | Queued as a `PublicCropChangeProposal` |
 | API token, any trust level | Queued as a `PublicCropChangeProposal` |
+| Superuser's token with `library_direct_edit` | Applies live; `base_version` required, origin recorded in the version |
 | Anonymous | Rejected earlier by authentication, never reaches this check |
 
 Queued edits and explicit change proposals both validate the proposed fields
@@ -275,8 +285,7 @@ safeguards act afterwards instead: an append-only history with revert, a
 report action that notifies moderators, and the per-user
 `public_crop_trade_name_write` / `public_crop_report` throttles (on top of
 the per-user write budget). `ProjectApiToken` cannot reach these
-actions at all, so "a token never writes the public library live" still
-holds.
+actions at all.
 
 **Owning the entry is not a way around this.** `publish_crop_to_public_library`
 resolves `find_owned_public_crop_for_update` before it publishes, and that
@@ -505,15 +514,24 @@ token, not just the opted-in `update`/`partial_update`. This was a latent
 gap in the permission wiring, not something the moderation work introduced;
 it only became reachable once the view opted into the token surface.
 
-Opting `update`/`partial_update` into the token surface is safe *only*
-because `requires_moderation_queue()` unconditionally queues token writes. A
-token can never edit or publish the library live. If that invariant is ever
-relaxed, this opt-in has to be revisited in the same change.
+Opting `update`/`partial_update` into the token surface does not give
+ordinary tokens a live editor: `_library_editor_forbidden` admits only
+library moderators (#2417), and `requires_moderation_queue()` queues every
+ordinary token write. Other contributors use the authorized project path
+(`publish-public`, the push part of `public-sync`). The only token that
+writes the library live is a superuser's opted-in direct library edit token
+(#1650); its extra reads and syncs are listed in
+`api_token_library_admin_actions` and granted by `ApiTokenAccessPermission`
+only while `edits_library_directly()` holds. Widening that exception needs an
+owner decision.
 
 ## Provenance flags
 
 `describe_contribution_origin(request)` stamps two booleans onto each
-proposal so a moderator can weigh the source:
+proposal so a moderator can weigh the source. Each `PublicCropRevision`
+written by the request carries the same pair (`ContributionOriginMixin`,
+#1650), so live token writes stay visible and restorable in the version
+history:
 
 - **`origin_api`** — the request carried a `ProjectApiToken`. Trustworthy;
   derived from the authenticated credential.
@@ -819,6 +837,7 @@ All are read from the environment in `backend/config/settings.py`.
 | `THROTTLE_USER_WRITE_BURST` | `120/minute` | Burst window of the per-user write budget (browser and tokens together) |
 | `THROTTLE_USER_WRITE` | `2000/hour` | Sustained window of the per-user write budget |
 | `THROTTLE_LIBRARY_WRITE` | `60/hour` | Public crop library contributions per user (every trust level) |
+| `THROTTLE_LIBRARY_ADMIN_TOKEN_WRITE` | `600/hour` | Live library writes per superuser direct library edit token |
 | `THROTTLE_AUTH_REGISTER` | `5/minute` | Registration attempts per IP |
 | `THROTTLE_AUTH_REGISTER_DOMAIN` | `10/hour` | Registration attempts per email domain |
 | `THROTTLE_AUTH_REGISTER_SUCCESS_PER_IP` | `3/hour` (`100000/hour` in dev/test) | Successful registrations per IP |

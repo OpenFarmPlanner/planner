@@ -28,6 +28,7 @@ from accounts.consent import has_accepted_current, record_acceptance
 from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
 from accounts.models import DocumentConsent
 from config.responses import api_error_response
+from farm.agent_api.permissions import get_request_api_token
 from farm.agent_api.schema_serializers import (
     ApiErrorSerializer,
     CoPublishedVarietySerializer,
@@ -41,6 +42,8 @@ from farm.agent_api.schema_serializers import (
 from farm.common.mixins import ProjectScopedMixin
 from farm.companion_notes import note_language, validate_notes
 from farm.crops.moderation import (
+    ContributionOriginMixin,
+    base_version_required_response,
     describe_contribution_origin,
     pending_queue_limit_exceeded,
     requires_moderation_queue,
@@ -224,7 +227,7 @@ def _crop_color_reset_conflict():
     update=extend_schema(responses={200: CropSerializer, **_CROP_WRITE_ERROR_RESPONSES}),
     partial_update=extend_schema(responses={200: CropSerializer, **_CROP_WRITE_ERROR_RESPONSES}),
 )
-class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
+class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelViewSet):
     """ViewSet for Crop model providing CRUD operations.
     
     Provides list, create, retrieve, update, and delete operations
@@ -256,13 +259,17 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
         'duplicate_check',
         'seed_rate_constraints',
         'history',
-        # Safe to opt in: requires_moderation_queue() forces any
+        # Safe to opt in: requires_moderation_queue() forces any ordinary
         # token-authenticated publish into the moderation queue as a draft
-        # PublicCrop, never live (see farm/crops/moderation.py).
+        # PublicCrop, never live (see farm/crops/moderation.py). Only a
+        # superuser's opted-in direct-edit token publishes live (#1650).
         'publish_public',
         'undelete',
     }
     api_token_delete_actions = {'destroy', 'undelete'}
+    # Library sync for a token whose superuser owner opted it into direct
+    # library edits (#1650); ordinary tokens keep using publish_public.
+    api_token_library_admin_actions = {'public_sync', 'public_update', 'publish_public_preview'}
 
     @extend_schema(request=CropPlantHealthMappingSerializer, responses={200: CropSerializer})
     @action(detail=True, methods=['post'], url_path='plant-health/mappings')
@@ -1385,6 +1392,9 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
                 detail='base_version must be an integer.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+
+        if push_fields and base_version is None and get_request_api_token(request) is not None:
+            return base_version_required_response()
 
         moderated = requires_moderation_queue(request)
         has_library_consent = not push_fields or has_accepted_current(
