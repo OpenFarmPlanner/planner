@@ -794,13 +794,14 @@ new/changed files, project variants, literal filters and fail-closed inputs.
 `frontend/e2e/*.spec.ts` file has no entry in the profile, or when the profile
 lists a deleted file. A new spec therefore lands with either a refreshed
 profile or an estimated `{ tests, duration_ms }` entry until the next refresh.
-The latest refresh uses [run 45000245910](https://github.com/OpenFarmPlanner/planner/actions/runs/45000245910)
-(79 files, 459 tests, zero retries). Its Playwright steps took about 1074, 1057
-and 744 seconds. Applying its file weights to the next run's measured tests
-reduces the slowest partition estimate from 1076 to 959 seconds before
-startup and teardown. Runner variability still pushed a partition over the
-20-minute job limit after rebalancing. Each job has 25 minutes for setup,
-test execution, and artifact upload. [#1406](https://github.com/OpenFarmPlanner/planner/issues/1406)
+The latest refresh uses [run 48300316548](https://github.com/OpenFarmPlanner/planner/actions/runs/48300316548)
+(123 files, 824 tests, zero retries). Partitioned with the previous profile,
+its Playwright steps took about 1877, 2401 and 1730 seconds, and the 2,401-second
+partition left too little of the job's 45 minutes for setup and artifact upload:
+two later runs had that partition cancelled at the limit. The refreshed
+weights estimate about 1960 seconds for each partition of the same suite.
+Runner variability still applies, so compare the actual slowest partition after
+a refresh. [#1406](https://github.com/OpenFarmPlanner/planner/issues/1406)
 
 To refresh the profile, combine `E2E_TIMING_FILE` durations and counts from
 all three successful, retry-free jobs of one comparable run. Use the selected
