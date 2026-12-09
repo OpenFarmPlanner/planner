@@ -280,7 +280,9 @@ when a selection changes. Closing that single inspector (its close button,
 Escape, or a click on empty canvas) ends the whole selection behind it. In Edit
 areas the dimension editor of one held bed or parcel opens only while no
 unsaved measurements, draft, position entry, removal or move is pending, and
-Escape closes both in one step. A touch selection stays on while it holds one
+Escape closes both in one step. Escape during a pending move, such as right
+after an undo, ends that selection as soon as the move settles instead of
+letting the editor reopen (#2468). A touch selection stays on while it holds one
 object, so further taps still add to it; only its hint bar remains while it is
 empty.
 The inspector has the same hierarchy for areas, crop layouts and individual
