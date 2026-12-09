@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Cultivo",
     "plantingDate": "Fecha de plantación",
+    "plannedStart": "Inicio previsto",
     "harvestDate": "Fecha de cosecha",
     "firstHarvest": "Primera cosecha",
     "lastHarvest": "Última cosecha",
@@ -240,5 +241,6 @@
   "taskNames": {
     "harvest": "{{crop}} (cosecha)",
     "unknownCrop": "Cultivo {{id}}"
-  }
+  },
+  "plannedStartMarker": "Inicio previsto: {{date}}"
 }

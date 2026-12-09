@@ -444,7 +444,7 @@ class SeasonalHarvestTest(ProjectApiTestCase):
         annual = Crop.objects.create(
             project=self.project, name='Annual comparator', life_cycle='annual',
         )
-        PlantingPlan.objects.create(
+        early_annual = PlantingPlan.objects.create(
             project=self.project, crop=annual, bed=self.bed, season=owner, area_usage_sqm=8,
             planting_date=date(2027, 1, 10), actual_transplanting_date=date(2026, 12, 17),
             cultivation_type='purchased_transplant',
@@ -453,8 +453,12 @@ class SeasonalHarvestTest(ProjectApiTestCase):
         headers = {'HTTP_X_SEASON_ID': str(earlier.pk)}
         response = self.client.get(PLANS, **headers)
         self.assertEqual(response.status_code, 200, response.data)
-        row, = response.json()['results']
-        self.assertEqual(row['id'], plan.pk)
+        # An annual planted out early occupies the earlier season as well (#2371).
+        rows = {row['id']: row for row in response.json()['results']}
+        self.assertEqual(set(rows), {plan.pk, early_annual.pk})
+        self.assertTrue(rows[early_annual.pk]['carried_over'])
+        self.assertEqual(rows[early_annual.pk]['operational_start_date'], '2026-12-17')
+        row = rows[plan.pk]
         self.assertEqual(row['season'], owner.pk)
         self.assertTrue(row['carried_over'])
         self.assertEqual(row['seasonal_harvest']['occupancy_start_date'], '2026-12-17')

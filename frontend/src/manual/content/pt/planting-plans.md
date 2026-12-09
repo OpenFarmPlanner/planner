@@ -33,9 +33,11 @@ A tabela tem três vistas de datas:
 
 - **Planeadas**: ver e editar as datas planeadas. É a vista predefinida.
 - **Reais**: as datas registadas; os valores em falta ficam em branco.
-- **Reais ou planeadas**: a data real ou, se faltar, a data planeada.
+- **Reais ou planeadas**: a data real ou, se faltar, a data planeada; nas colheitas, a colheita estimada com base nas datas reais.
 
 As datas reais editam-se em **Reais** e **Reais ou planeadas**. A tabela guarda a última vista neste navegador. No telemóvel, registe as datas reais na série aberta.
+
+Se uma cultura já estiver no terreno, adicione uma linha em **Reais** ou **Reais ou planeadas** e introduza a data real de sementeira ou de transplantação. A linha é guardada sem data planeada; as restantes datas reais registam-se depois. Se a data estiver noutra época, escolhe-se a época. As datas reais movem o calendário, a ocupação e a previsão de produção; as datas planeadas não se alteram. Se revelarem um conflito com outras séries, a linha é guardada na mesma e surge um aviso. Um viveiro por si só ainda não ocupa área.
 
 ## Rotação de culturas e canteiros adequados
 
@@ -48,6 +50,7 @@ Ao atribuir um canteiro, a rotação de culturas é verificada. Se a mesma famí
 - Alterne entre as vistas de ocupação e de viveiro.
 - Passe o rato sobre um registo para ver os detalhes.
 - **Mover período** arrasta uma série para a esquerda ou para a direita. Todas as fases movem-se em conjunto.
+- Se uma barra começar com uma data real, uma linha tracejada assinala um início planeado diferente. Essa barra não se move no calendário: altere a data real na tabela.
 
 ## Notas e fotografias
 

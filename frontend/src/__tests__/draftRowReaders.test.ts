@@ -69,6 +69,21 @@ describe('mergeVisibleDateEditInputValues', () => {
     expect((draft.sownAt as Date).getFullYear()).toBe(2026);
   });
 
+  it('does not read a dedicated editor inside an editing date cell into the column', () => {
+    const root = document.createElement('div');
+    root.innerHTML = `
+      <div role="row" data-id="1">
+        <div data-field="sownAt" class="MuiDataGrid-cell--editing">
+          <div data-grid-dedicated-editor><input value="15.03.2026" /></div>
+        </div>
+      </div>
+    `;
+
+    const draft = mergeVisibleDateEditInputValues(root, columns, 1, { id: 1, name: 'x', sownAt: 'planned' } as TestRow);
+
+    expect(draft.sownAt).toBe('planned');
+  });
+
   it('leaves non-date columns and non-editing cells untouched', () => {
     const root = document.createElement('div');
     root.innerHTML = `

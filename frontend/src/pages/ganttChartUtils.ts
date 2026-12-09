@@ -8,6 +8,11 @@ import { getCropDisplayColor } from '../crops/displayColor';
 import { getGanttPhaseColors } from '../utils/colorContrast';
 import { getPlanSowingSchedule } from './planSowingDate';
 import { hasEarlyRecordedOccupancy } from './plantingPlansUtils';
+import {
+  hasRecordedFieldStart,
+  plannedStartDeviation,
+  type OperationalPlantingPlan,
+} from '../planting-plans/operationalDates';
 
 export interface GanttTask extends Task {
   plantingPlanId?: number;
@@ -67,6 +72,8 @@ export interface GanttTaskLabels {
   harvestTaskName: (cropLabel: string) => string;
   unknownCropName: (cropId: number | null | undefined) => string;
   individualPlants?: string;
+  /** Accessible name of the planned-start marker beside a recorded start (#2371). */
+  plannedStart?: (date: Date) => string;
 }
 
 export function createGanttTaskLabels(t: TFunction): GanttTaskLabels {
@@ -74,6 +81,23 @@ export function createGanttTaskLabels(t: TFunction): GanttTaskLabels {
     harvestTaskName: (cropLabel) => t('ganttChart:taskNames.harvest', { crop: cropLabel }),
     unknownCropName: (cropId) => t('ganttChart:taskNames.unknownCrop', { id: cropId ?? '' }),
     individualPlants: t('fields:individualPlants.title'),
+    plannedStart: (date) => t('ganttChart:plannedStartMarker', { date: formatGanttDate(date, 'UTC') }),
+  };
+}
+
+/**
+ * A bar anchored by a recorded field start cannot be shifted by editing the plan,
+ * and shows the original planned start only where it differs (#2371).
+ */
+function operationalTaskExtras(
+  plan: OperationalPlantingPlan | PlantingPlan, labels: GanttTaskLabels, parseDate: (value: string) => Date | null,
+): Pick<GanttTask, 'positionLocked' | 'marker'> {
+  const planned = plannedStartDeviation(plan);
+  const plannedDate = planned ? parseDate(planned) : null;
+  return {
+    ...(hasRecordedFieldStart(plan) ? { positionLocked: true } : {}),
+    ...(plannedDate && labels.plannedStart
+      ? { marker: { date: plannedDate, label: labels.plannedStart(plannedDate) } } : {}),
   };
 }
 
@@ -129,7 +153,7 @@ interface SeedlingTooltipDetail {
 }
 
 export interface OccupancyTooltipDetail {
-  labelKey: 'plantingDate' | 'clearingDate' | 'harvestDate' | 'firstHarvest' | 'lastHarvest' | 'actualHarvestEnd' | 'seasonalHarvest' | 'areaUsage' | 'notes';
+  labelKey: 'plantingDate' | 'plannedStart' | 'clearingDate' | 'harvestDate' | 'firstHarvest' | 'lastHarvest' | 'actualHarvestEnd' | 'seasonalHarvest' | 'areaUsage' | 'notes';
   value: string;
 }
 
@@ -435,7 +459,7 @@ export function buildOccupancyTooltipDetails(task: Pick<
   GanttTask,
   'id' | 'startDate' | 'endDate' | 'harvestStartDate' | 'harvestEndDate' | 'actualHarvestEndDate'
   | 'areaUsage' | 'notes' | 'readOnly' | 'plantingAnchor' | 'clearingDate' | 'phaseBands' | 'positionLocked'
-  | 'useCalendarDateScale'
+  | 'useCalendarDateScale' | 'marker'
 >): OccupancyTooltipDetail[] {
   const phase = getOccupancyTaskPhase(task);
   const formatDate = (date: Date) => formatGanttDate(date, task.useCalendarDateScale || task.phaseBands ? 'UTC' : undefined);
@@ -462,6 +486,10 @@ export function buildOccupancyTooltipDetails(task: Pick<
   const details: Array<OccupancyTooltipDetail | null> = [
     !isHarvestTask
       ? { labelKey: 'plantingDate', value: formatDate(shownPlantingDate) }
+      : null,
+    // The bar follows a recorded start; the plan's own start stays readable (#2371).
+    !isHarvestTask && task.marker
+      ? { labelKey: 'plannedStart', value: formatGanttDate(task.marker.date, 'UTC') }
       : null,
     task.clearingDate
       ? { labelKey: 'clearingDate', value: formatDate(addUtcDays(task.clearingDate, harvestShiftDays)) }
@@ -554,7 +582,8 @@ function buildPerennialOccupancyTask(
     percent: 100,
     plantingPlanId: plan.id,
     readOnly: plan.carried_over,
-    positionLocked: Boolean(recurring?.planting_recorded),
+    ...operationalTaskExtras(plan, labels, parseIsoDate),
+    positionLocked: Boolean(recurring?.planting_recorded) || hasRecordedFieldStart(plan),
     originSeasonId: plan.season ?? undefined,
     originSeasonLabel: plan.origin_season_label,
     earlyRecordedOccupancy: hasEarlyRecordedOccupancy(plan),
@@ -666,6 +695,7 @@ export function buildFieldOccupancyTaskGroups({
             notes: plan.notes,
             harvestStartDate: plan.harvest_date ? harvestStartDate : undefined,
             harvestEndDate,
+            ...operationalTaskExtras(plan, labels, parseDateString),
           });
 
           if (harvestEndDate > harvestStartDate) {
@@ -846,6 +876,7 @@ export function buildFieldOccupancyHierarchy({
         notes: plan.notes,
         harvestStartDate: plan.harvest_date ? harvestStartDate : undefined,
         harvestEndDate,
+        ...operationalTaskExtras(plan, labels, parseDateString),
         ...carryover,
       });
 

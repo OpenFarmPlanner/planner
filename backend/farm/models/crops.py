@@ -1225,16 +1225,19 @@ class Crop(TimestampedModel):
                 plan.crop._resolved_general_crop = self
             previous_harvest_date = plan.harvest_date
             previous_harvest_end_date = plan.harvest_end_date
+            previous_operational = (
+                plan.operational_harvest_start_date, plan.operational_harvest_end_date,
+            )
             plan.recalculate_harvest_dates()
+            operational_changed = plan.apply_operational_dates()
             if (
                 plan.harvest_date != previous_harvest_date
                 or plan.harvest_end_date != previous_harvest_end_date
+                or operational_changed
             ):
                 plan.updated_at = now
                 plans_to_update.append(plan)
-                if harvest_timing_expands_bed_occupancy(
-                    plan, rule, previous_harvest_date, previous_harvest_end_date,
-                ):
+                if harvest_timing_expands_bed_occupancy(plan, rule, *previous_operational):
                     extended_allocations.append(plan)
                 date_changes[plan.pk] = [
                     field

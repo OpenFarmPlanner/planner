@@ -33,9 +33,11 @@ La tabla tiene tres vistas de fechas:
 
 - **Previstas**: ver y editar las fechas previstas. Es la vista predeterminada.
 - **Reales**: fechas reales; los valores que faltan quedan en blanco.
-- **Reales o previstas**: la fecha real o, si falta, la prevista.
+- **Reales o previstas**: la fecha real o, si falta, la prevista; en las cosechas, la cosecha estimada según las fechas reales.
 
 En **Reales** y **Reales o previstas** editas las fechas reales. La tabla recuerda la última vista en este navegador. En el móvil, registras las fechas reales en la serie abierta.
+
+Si un cultivo ya está en el terreno, añade una fila en **Reales** o **Reales o previstas** e introduce la fecha real de siembra o de trasplante. La fila se guarda sin fecha prevista; después registras las demás fechas reales. Si la fecha está en otra temporada, eliges la temporada. Las fechas reales mueven el calendario, la ocupación y la previsión de rendimiento; las fechas previstas no cambian. Si muestran un conflicto con otras series, la fila se guarda igualmente y aparece un aviso. Un semillero por sí solo todavía no ocupa superficie.
 
 ## Rotación de cultivos y bancales adecuados
 
@@ -48,6 +50,7 @@ Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia 
 - Cambia entre la vista de ocupación y la de semillero.
 - Pasa el ratón sobre una entrada para ver sus detalles.
 - **Mover periodo** arrastra una serie a la izquierda o a la derecha. Todas las fases se mueven juntas.
+- Si una barra empieza con una fecha real, una línea discontinua marca un inicio previsto distinto. Esa barra no se mueve en el calendario: cambia la fecha real en la tabla.
 
 ## Notas y fotos
 

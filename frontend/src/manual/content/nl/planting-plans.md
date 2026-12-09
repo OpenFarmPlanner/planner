@@ -33,9 +33,11 @@ De tabel heeft drie datumweergaven:
 
 - **Gepland**: geplande datums bekijken en bewerken. Dit is de standaardweergave.
 - **Werkelijk**: vastgelegde datums; ontbrekende waarden blijven leeg.
-- **Werkelijk of gepland**: de werkelijke datum, of de geplande datum als die ontbreekt.
+- **Werkelijk of gepland**: de werkelijke datum, of de geplande datum als die ontbreekt; bij de oogst de verwachte oogst op basis van de werkelijke datums.
 
 Werkelijke datums bewerk je in **Werkelijk** en **Werkelijk of gepland**. De tabel onthoudt de laatste weergave in deze browser. Op een telefoon leg je werkelijke datums vast in de geopende teelt.
+
+Staat een gewas al op het bed, voeg dan in **Werkelijk** of **Werkelijk of gepland** een rij toe en vul de werkelijke zaai- of uitplantdatum in. De rij wordt zonder geplande datum opgeslagen; verdere werkelijke datums vul je daarna in. Valt de datum in een ander seizoen, dan kies je het seizoen. Werkelijke datums verschuiven de kalender, de bezetting en de opbrengstprognose; de geplande datums blijven ongewijzigd. Tonen ze een conflict met andere teelten, dan wordt de rij toch opgeslagen en verschijnt er een melding. Opkweek alleen bezet nog geen ruimte.
 
 ## Vruchtwisseling en geschikte bedden
 
@@ -48,6 +50,7 @@ Bij het toewijzen van een bed wordt de vruchtwisseling gecontroleerd. Komt dezel
 - Wissel tussen de weergaven bezetting en opkweek.
 - Ga met de muis over een item om details te zien.
 - Met **Periode verschuiven** sleep je een teelt naar links of rechts. Alle fasen verschuiven samen.
+- Begint een balk met een werkelijke datum, dan markeert een stippellijn een afwijkende geplande start. Zo’n balk verschuif je niet in de kalender; wijzig de werkelijke datum in de tabel.
 
 ## Notities en foto's
 

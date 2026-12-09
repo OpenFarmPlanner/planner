@@ -59,6 +59,9 @@ export function PlanDateComparisonText({ dates, omitMissing = false }: {
       {(!omitMissing || dates.actual) && <Typography component="span" variant="inherit">{t('actualDates.modes.actual')}{' '}
         <Box component="span">{dateLabel(dates.actual)}</Box>
       </Typography>}
+      {dates.estimate && <Typography component="span" variant="inherit">{t('actualDates.modes.expected')}{' '}
+        <Box component="span">{dateLabel(dates.estimate)}</Box>
+      </Typography>}
       {difference && <Typography component="span" variant="inherit">{difference}</Typography>}
     </Stack>
   );

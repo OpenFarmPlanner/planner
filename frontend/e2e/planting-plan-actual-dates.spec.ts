@@ -71,7 +71,7 @@ test('the grid sorts, filters and edits the displayed dates without writing plan
   await expect(planned).toHaveAttribute('aria-checked', 'true');
   await expect(planned).toBeFocused();
   await expect(planned).toHaveAccessibleDescription('Plantermine anzeigen und bearbeiten');
-  await expect(actual).toHaveAccessibleDescription('Ist-Termine anzeigen und bearbeiten');
+  await expect(actual).toHaveAccessibleDescription('Ist-Termine anzeigen und bearbeiten, auch für neue Zeilen ohne Plantermin');
   await expect(combined).toHaveAccessibleDescription(/Ohne Ist-Termin erscheint der Plantermin/);
   await page.screenshot({ path: info.outputPath('date-mode-menu-desktop.png'), animations: 'disabled' });
   await planned.press('Escape');
@@ -382,7 +382,7 @@ test.describe('touch and French actual date labels', () => {
     await modes.tap();
     const frenchMenu = page.getByRole('menu', { name: 'Affichage des dates' });
     await expect(frenchMenu.getByRole('menuitemradio', { name: 'Réelles ou prévues', exact: true }))
-      .toHaveAccessibleDescription(/la date prévue apparaît/);
+      .toHaveAccessibleDescription(/la date prévue ou la récolte estimée apparaît/);
     expect(await frenchMenu.evaluate(menu => menu.scrollWidth)).toBeLessThanOrEqual(
       await frenchMenu.evaluate(menu => menu.clientWidth),
     );

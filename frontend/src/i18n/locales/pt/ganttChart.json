@@ -37,6 +37,7 @@
   "tooltip": {
     "crop": "Cultura",
     "plantingDate": "Data de transplantação",
+    "plannedStart": "Início planeado",
     "harvestDate": "Data de colheita",
     "firstHarvest": "Primeira colheita",
     "lastHarvest": "Última colheita",
@@ -240,5 +241,6 @@
   "taskNames": {
     "harvest": "{{crop}} (colheita)",
     "unknownCrop": "Cultura {{id}}"
-  }
+  },
+  "plannedStartMarker": "Início planeado: {{date}}"
 }

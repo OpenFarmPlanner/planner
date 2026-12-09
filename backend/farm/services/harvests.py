@@ -12,10 +12,7 @@ from farm.models import Crop, PlantingPlan, Season
 from farm.models.harvests import MIN_HARVEST_QUANTITY, HarvestConversionSource, HarvestUnit
 from farm.services.crop_inheritance import GeneralCropIndex, get_general_crop
 from farm.services.public_crops import effective_library_pinned_fields
-from farm.services.seasonal_harvest import (
-    early_recorded_perennial_plan_ids,
-    recurring_harvest_schedule,
-)
+from farm.services.seasonal_harvest import recurring_harvest_schedule
 from farm.services.yield_calendar import compute_plan_expected_yield, forecast_yield_for_projection
 
 REFERENCE_WEIGHT_FIELDS = {
@@ -88,12 +85,10 @@ def eligible_harvest_plans(project_id: int, crop_id: int, day: date) -> QuerySet
     plans = PlantingPlan.objects.filter(
         project_id=project_id, crop_id=crop_id, season__deleted_at__isnull=True,
     )
-    early_plans, _ = early_recorded_perennial_plan_ids(plans, project_id, day, day)
     return plans.alias(occupied_until=PlantingPlan.occupancy_end_expression()).filter(
         Q(season__start_date__lte=day, season__end_date__gte=day)
         | (PlantingPlan.assigned_growing_area()
-           & Q(planting_date__lte=day, occupied_until__gte=day))
-        | Q(pk__in=early_plans)
+           & Q(operational_start_date__lte=day, occupied_until__gte=day))
     )
 
 

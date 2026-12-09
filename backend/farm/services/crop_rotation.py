@@ -37,7 +37,7 @@ from farm.services.crop_inheritance import (
     get_general_crop,
     resolve_crop_field,
 )
-from farm.services.seasonal_harvest import recurring_harvest_schedule
+from farm.services.operational_dates import OperationalDates, operational_dates
 
 STATUS_CONFLICT = 'conflict'
 STATUS_ACCEPTED = 'accepted'
@@ -431,16 +431,16 @@ def incomplete_result() -> RotationResult:
     return RotationResult(status=STATUS_INFO, findings=[RotationFinding(kind=KIND_INCOMPLETE)])
 
 
-def _plan_end_date(plan: PlantingPlan, general_crop_index: GeneralCropIndex) -> date | None:
-    """The last date a plan occupies its bed."""
-    if plan.planting_date is None:
-        return None
-    end = plan.clearing_date or plan.harvest_end_date or plan.harvest_date
+def _plan_end_date(
+    plan: PlantingPlan, dates: OperationalDates, general_crop_index: GeneralCropIndex,
+) -> date:
+    """The last date a plan occupies its bed, following its operational start."""
+    end = plan.clearing_date or dates.harvest_end or dates.harvest_start
     if end is None and plan.crop_id is not None:
-        harvest_start, harvest_end = plan.calculate_effective_harvest_dates(general_crop_index)
+        harvest_start, harvest_end = plan.harvest_dates_from(dates.start, general_crop_index)
         end = harvest_end or harvest_start
-    if end is None or end < plan.planting_date:
-        return plan.planting_date
+    if end is None or end < dates.start:
+        return dates.start
     return end
 
 
@@ -554,16 +554,17 @@ class RotationService:
         )
 
     def plan_occupancy(self, plan: PlantingPlan) -> RotationOccupancy | None:
-        if plan.crop is None or plan.bed_id is None or plan.planting_date is None:
+        if plan.crop is None or plan.bed_id is None:
             return None
         crop_index = self.general_crop_index
-        schedule = recurring_harvest_schedule(plan, crop_index)
-        start = schedule.occupied_from if schedule is not None else plan.planting_date
+        dates = operational_dates(plan, crop_index)
+        if dates.start is None:
+            return None
         return self.occupancy(
             crop=plan.crop,
             bed_id=plan.bed_id,
-            start=start,
-            end=_plan_end_date(plan, crop_index),
+            start=dates.start,
+            end=_plan_end_date(plan, dates, crop_index),
             plan_id=plan.pk,
         )
 
@@ -575,7 +576,7 @@ class RotationService:
                     project_id=self.project_id,
                     bed__isnull=False,
                     crop__isnull=False,
-                    planting_date__isnull=False,
+                    operational_start_date__isnull=False,
                 )
                 .select_related('crop', 'crop__crop_species')
                 .prefetch_related('crop__crop_species__translations')

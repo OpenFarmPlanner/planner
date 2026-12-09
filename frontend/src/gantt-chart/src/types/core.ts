@@ -19,6 +19,12 @@ export interface Task {
   /** Dated highlights along a continuous bar. */
   phaseBands?: { startDate: Date; endDate: Date; color: string }[];
   /**
+   * A dated tick drawn on the task's lane, inside or outside the bar (e.g. a
+   * plan's original start beside a bar anchored by a recorded date); the label
+   * is its accessible name. The look comes from `.rmg-task-marker`.
+   */
+  marker?: { date: Date; label: string };
+  /**
    * Tasks in the same row sharing this id are moved together as one unit
    * (e.g. the phases of one planting plan): dragging any of them shifts all
    * of them by the same number of days, live during the drag.

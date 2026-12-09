@@ -117,8 +117,9 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
+from farm.services.operational_dates import recorded_field_start
 from farm.services.seasonal_harvest import (
-    early_recorded_perennial_plan_ids,
+    carried_into_season,
     harvest_occurrence_page,
     recurring_harvest_schedule,
     seasonal_harvest_payload,
@@ -287,8 +288,7 @@ def _capacity_start(
     )
     draft.actual_sowing_date = existing.actual_sowing_date
     draft.actual_transplanting_date = existing.actual_transplanting_date
-    schedule = recurring_harvest_schedule(draft, crop_index)
-    return schedule.occupied_from if schedule is not None else draft.planting_date
+    return recorded_field_start(draft, crop_index) or draft.planting_date
 
 
 def _succession_limit_payload(
@@ -607,9 +607,6 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
             self.action in {'retrieve', 'create', 'update', 'partial_update'}
             or (self.action == 'list' and self.request.query_params.get('bed') is not None)
         )
-        crop_index = getattr(self, '_harvest_crop_index', None)
-        if crop_index is not None:
-            context['_general_crop_index_by_project'] = {self.request.active_project.pk: crop_index}
         return context
 
     def get_queryset(self):
@@ -719,13 +716,9 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         self._harvest_season = active_season
         queryset = queryset.alias(occupied_until=PlantingPlan.occupancy_end_expression())
         assigned = PlantingPlan.assigned_growing_area()
-        starts_before = assigned & Q(
-            planting_date__lt=active_season.start_date,
-            occupied_until__gte=active_season.start_date,
-        )
         bounds = (active_season.start_date, active_season.end_date)
         recorded_harvest_overlap = assigned & Q(
-            planting_date__lte=active_season.end_date,
+            operational_start_date__lte=active_season.end_date,
         ) & (
             Q(actual_harvest_start_date__range=bounds) | Q(recorded_harvest_end_date__range=bounds)
             | Q(actual_harvest_start_date__lt=active_season.start_date,
@@ -735,10 +728,7 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         candidates = PlantingPlan.objects.filter(
             project_id=project_id, season__deleted_at__isnull=True,
         ).exclude(season_id=season_id)
-        early_plans, self._harvest_crop_index = early_recorded_perennial_plan_ids(
-            candidates, project_id, active_season.start_date, active_season.end_date,
-        )
-        carries = starts_before | Q(pk__in=early_plans) | recorded_harvest_overlap
+        carries = carried_into_season(active_season) | recorded_harvest_overlap
         if self.action in {'list', 'retrieve'} | self.graphical_placement_actions:
             after_occupancy = candidates.alias(
                 occupied_until=PlantingPlan.occupancy_end_expression(),
@@ -1250,14 +1240,12 @@ class PlantingPlanViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.Mod
         project_id = request.active_project.pk
         candidates = PlantingPlan.objects.filter(
             PlantingPlan.assigned_growing_area(), project_id=project_id, crop__isnull=False,
-            planting_date__isnull=False,
+            operational_start_date__isnull=False,
         )
         plans = self._read_season_plans(candidates, season_id, across_seasons=False)
         if getattr(self, '_harvest_season', None) is None:
             return Response({'windows_by_plan': {}, 'next_start_date': None})
-        crop_index = self._harvest_crop_index
-        if crop_index is None:
-            crop_index = build_general_crop_index(project_id)
+        crop_index = build_general_crop_index(project_id)
         windows_by_plan = {}
         for plan in plans.filter(occupied_until__gte=start).select_related('crop'):
             schedule = recurring_harvest_schedule(plan, crop_index)

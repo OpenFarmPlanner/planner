@@ -550,8 +550,8 @@
     },
     "modeDescriptions": {
       "planned": "Afficher et modifier les dates prévues",
-      "actual": "Afficher et modifier les dates réelles",
-      "combined": "Modifier les dates réelles. En l’absence de date réelle, la date prévue apparaît."
+      "actual": "Afficher et modifier les dates réelles, y compris pour les nouvelles lignes sans date prévue",
+      "combined": "Modifier les dates réelles, y compris pour les nouvelles lignes. En l’absence de date réelle, la date prévue ou la récolte estimée apparaît."
     },
     "editTargets": {
       "planned": "Modifie la date prévue.",
@@ -560,7 +560,8 @@
     "readOnlyReasons": {
       "originSeason": "Modifiez cette date dans la saison d’origine.",
       "calculated": "La date de récolte prévue est calculée.",
-      "noHarvestOccurrence": "Aucune récolte de cette saison ne peut être modifiée ici."
+      "noHarvestOccurrence": "Aucune récolte de cette saison ne peut être modifiée ici.",
+      "afterSaving": "Saisissez cette date après avoir enregistré la ligne."
     },
     "edit": "Saisir les dates réelles",
     "saveError": "Impossible d’enregistrer les dates réelles.",
@@ -575,7 +576,8 @@
     "late_many": "{{count}} jours de retard",
     "modes": {
       "planned": "Prévu",
-      "actual": "Réalisé"
+      "actual": "Réalisé",
+      "expected": "Estimé"
     },
     "activities": {
       "propagation": "Début des semis en pépinière",
@@ -738,5 +740,17 @@
       "bedWithoutWidth": "Aucune largeur n’est enregistrée pour cette planche.",
       "noWidth": "Attribuez une planche ou définissez une largeur de planche par défaut dans les paramètres du projet."
     }
+  },
+  "seasonChoice": {
+    "title": "Choisir la saison",
+    "message": "La date réelle se situe dans la saison {{season}}. Où enregistrer la série ?",
+    "keepIn": "Garder dans {{season}}",
+    "keep": "Garder dans la saison actuelle",
+    "saveIn": "Enregistrer dans {{season}}",
+    "saved": "Enregistrée dans la saison {{season}}."
+  },
+  "recordedStart": {
+    "capacityWarning": "Enregistré. Les dates réelles révèlent un conflit : {{reason}} Ajustez la surface ou les dates si nécessaire.",
+    "capacityFallback": "La surface ne suffit pas pour toutes les séries sur cette période."
   }
 }

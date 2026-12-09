@@ -23,7 +23,7 @@ from farm.services.plant_count import PLANT_COUNT_BLOCKER_MISSING_AREA, compute_
 from farm.services.seasonal_harvest import (
     HarvestProjection,
     RecurringHarvestSchedule,
-    early_recorded_planting_candidates,
+    carried_into_season,
     recurring_harvest_schedule,
     recurring_plan_visible_in_season,
 )
@@ -33,7 +33,8 @@ _COPIED_FORECAST_FIELDS = (
     'copied_from_plan_id', 'season_id', 'crop_id', 'bed_id', 'parcel_id', 'cultivation_type',
     'planting_date', 'planned_propagation_start_date', 'planned_sowing_date',
     'harvest_date', 'harvest_end_date', 'clearing_date', 'area_usage_sqm', 'quantity',
-    'individual_bed', 'site_id', 'individual_count',
+    'individual_bed', 'site_id', 'individual_count', 'operational_start_date',
+    'operational_harvest_start_date', 'operational_harvest_end_date',
 )
 
 
@@ -144,11 +145,11 @@ def _forecast_plans(
     project: Project, start: date, end: date, season: Season | None, season_id: int | None,
     *, include_incomplete: bool, whole_season: bool,
 ) -> QuerySet[PlantingPlan]:
-    overlaps = Q(harvest_date__lte=end, harvest_end_date__gt=start)
+    overlaps = Q(operational_harvest_start_date__lte=end, operational_harvest_end_date__gt=start)
     invalid_period = (
-        Q(harvest_date__isnull=True)
-        | Q(harvest_end_date__isnull=True)
-        | Q(harvest_end_date__lte=F('harvest_date'))
+        Q(operational_harvest_start_date__isnull=True)
+        | Q(operational_harvest_end_date__isnull=True)
+        | Q(operational_harvest_end_date__lte=F('operational_harvest_start_date'))
     )
     plans = (
         PlantingPlan.objects.filter(project=project)
@@ -159,18 +160,20 @@ def _forecast_plans(
     )
     legacy_visibility = Q()
     if season is not None:
-        legacy_visibility = Q(season_id=season.pk) | Q(
-            planting_date__lt=season.start_date, occupied_until__gte=season.start_date,
+        legacy_visibility = (
+            Q(season_id=season.pk)
+            | Q(operational_start_date__lt=season.start_date, occupied_until__gte=season.start_date)
+            | carried_into_season(season)
         )
-        early_occupancy = early_recorded_planting_candidates(season.start_date, season.end_date)
-        plans = plans.filter(season__deleted_at__isnull=True).filter(
-            legacy_visibility | early_occupancy,
-        )
+        plans = plans.filter(season__deleted_at__isnull=True).filter(legacy_visibility)
     elif season_id is not None:
         plans = plans.filter(season_id=season_id)
     if include_incomplete:
         plans = plans.alias(
-            diagnostic_date=Coalesce('harvest_date', 'harvest_end_date', 'planting_date'),
+            diagnostic_date=Coalesce(
+                'operational_harvest_start_date', 'operational_harvest_end_date',
+                'operational_start_date',
+            ),
         )
         diagnosis_scope = Q(diagnostic_date__gte=start, diagnostic_date__lte=end)
         if season is not None and whole_season:
@@ -180,12 +183,7 @@ def _forecast_plans(
         legacy_selection = overlaps & ~invalid_period
     legacy_selection &= legacy_visibility
     # Active perennials can contribute without any stored legacy harvest dates.
-    could_be_planted = (
-        Q(planting_date__lte=end)
-        | Q(actual_sowing_date__lte=end)
-        | Q(actual_transplanting_date__lte=end)
-    )
-    occupied = Q(occupied_until__gte=start, crop__isnull=False) & could_be_planted
+    occupied = Q(occupied_until__gte=start, crop__isnull=False, operational_start_date__lte=end)
     return plans.filter(legacy_selection | occupied).annotate(
         legacy_forecast_candidate=Case(
             When(legacy_selection, then=Value(True)), default=Value(False),
@@ -251,7 +249,7 @@ def _forecast_projections(
     if season is not None and not recurring_plan_visible_in_season(plan, season, schedule):
         return None
     projections = schedule.project(start, end)
-    unscheduled = plan.planting_date is None and plan.legacy_forecast_candidate
+    unscheduled = plan.operational_start_date is None and plan.legacy_forecast_candidate
     return projections if projections or unscheduled else None
 
 
@@ -296,7 +294,7 @@ def _incomplete_plan(
         'bed_name': plan.bed.name if plan.bed else '',
         'parcel_name': plan.parcel.name if plan.parcel_id else '',
         'site_name': plan.site.name if plan.site_id else '',
-        'planting_date': plan.planting_date,
+        'planting_date': plan.operational_start_date,
         'calculation_blockers': list(blockers),
     }
 
@@ -315,7 +313,7 @@ def legacy_harvest_projection(
     plan: PlantingPlan, start: date, end: date,
 ) -> list[HarvestProjection]:
     """Project the stored, half-open interval used by one-off forecasts."""
-    first, limit = plan.harvest_date, plan.harvest_end_date
+    first, limit = plan.operational_harvest_start_date, plan.operational_harvest_end_date
     if first is None or limit is None or first >= limit:
         return []
     last = limit - timedelta(days=1)

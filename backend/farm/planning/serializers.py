@@ -50,7 +50,6 @@ from farm.services.bed_capacity import (
     crop_layout_capacity_issue,
     direct_layout_capacity_issue,
     lock_crop_layout_project,
-    same_bed_occupancy_start,
 )
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
@@ -72,6 +71,7 @@ from farm.services.growing_area_geometry import (
     geometry_view_date,
 )
 from farm.services.harvests import HarvestTotals, plan_harvest_totals
+from farm.services.operational_dates import recorded_field_start
 from farm.services.plant_count import (
     area_estimate_plant_count,
     effective_in_row_spacing_m,
@@ -158,6 +158,19 @@ class PlannedHarvestDateInvalid(APIException):
     status_code = 400
 
 
+class RecordedStartSeasonChoice(APIException):
+    """A new recorded-only plan whose field start lies in another existing season (#2371)."""
+
+    status_code = 409
+
+    def __init__(self, season: Season) -> None:
+        super().__init__({
+            'code': 'recorded_start_in_other_season',
+            'detail': 'The recorded field start lies in another season.',
+            'season': {'id': str(season.pk), 'label': season.label},
+        })
+
+
 def _layout_error(code: str) -> LayoutRejected:
     return LayoutRejected({'code': code, 'detail': LAYOUT_ERRORS[code]})
 
@@ -210,14 +223,24 @@ def _planned_bed_allocation_changed(before: PlantingPlan | None, after: Planting
     )
 
 
-def _earlier_recorded_date_changed(before: PlantingPlan | None, after: PlantingPlan) -> bool:
-    if not before or not after.planting_date:
+def _checks_planned_allocation(before: PlantingPlan | None, after: PlantingPlan) -> bool:
+    """Whether a write changes the plan's prospective allocation (#2371).
+
+    Recording or correcting what happened, actual dates or a plan that exists
+    only as a recorded planting, is saved even when it reveals a conflict; the
+    response then carries the conflict as ``capacity_warning`` instead.
+    """
+    if after.planting_date is None:
         return False
-    for field in RECORDED_BED_START_FIELDS:
-        old, new = getattr(before, field), getattr(after, field)
-        if old != new and any(day and day < after.planting_date for day in (old, new)):
-            return True
-    return False
+    return _planned_bed_allocation_changed(before, after)
+
+
+def _recorded_start_changed(before: PlantingPlan | None, after: PlantingPlan) -> bool:
+    if before is None:
+        return any(getattr(after, field) for field in RECORDED_BED_START_FIELDS)
+    return any(
+        getattr(before, field) != getattr(after, field) for field in RECORDED_BED_START_FIELDS
+    )
 
 
 class StripMetresField(serializers.DecimalField):
@@ -569,6 +592,13 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         required=False,
         help_text='Unit for area input: M2 (square meters) or PLANTS (plant count)'
     )
+    confirm_season = serializers.BooleanField(
+        write_only=True, required=False,
+        help_text=(
+            'Keep the target season for a new plan recorded without a planned start whose '
+            'recorded field start lies in another season.'
+        ),
+    )
 
     def get_image_file(self, obj: PlantingPlan) -> dict[str, object] | None:
         if not obj.image_file_id:
@@ -900,7 +930,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         return planting_plan_display_count(obj, self._general_crop_index(obj))
 
     def get_bed_layout_period(self, obj: PlantingPlan) -> dict[str, str] | None:
-        if not obj.bed_id or not obj.planting_date:
+        if not obj.bed_id or not obj.operational_start_date:
             return None
         rules = self.context.setdefault('_bed_layout_rules', {})
         if obj.project_id not in rules:
@@ -909,8 +939,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 SuccessionRule.for_project(active) if active and active.pk == obj.project_id
                 else SuccessionRule.for_project_id(obj.project_id)
             )
-        crop_indexes = self.context.setdefault('_general_crop_index_by_project', {})
-        period = bed_occupancy_period(obj, rules[obj.project_id], crop_indexes)
+        period = bed_occupancy_period(obj, rules[obj.project_id])
         if not period:
             return None
         start, firm_end, occupied_end = period
@@ -982,6 +1011,7 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         self._validate_explicit_rows(attrs)
         self._validate_create_has_active_season(attrs)
         self._validate_planting_date_within_season(attrs)
+        self._validate_recorded_start_season(attrs)
         self._validate_growing_area_available(attrs)
         self._resolve_clearing_date(attrs)
         self._apply_planned_harvest_dates(attrs)
@@ -1089,36 +1119,41 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         else:
             self._check_bed_layout_allocation(project, current, proposed, data, locked_bed)
 
+    def to_representation(self, instance: Any) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        if issue := getattr(self, '_capacity_warning', None):
+            data['capacity_warning'] = {'code': issue, 'detail': LAYOUT_CAPACITY_ERRORS[issue]}
+        return data
+
+    def _capacity_issue(self, issue: str | None, planned: bool) -> None:
+        """Reject a prospective conflict; report one revealed by recorded dates (#2371)."""
+        if issue and planned:
+            raise _layout_error(issue)
+        self._capacity_warning = issue
+
     def _check_bed_layout_allocation(self, project, current, proposed, data, locked_bed):
         has_allocation = proposed.layout or proposed.area_usage_sqm
-        if not (proposed.bed_id and proposed.planting_date and has_allocation):
+        if not (proposed.bed_id and has_allocation):
             return
-        planned_changed = _planned_bed_allocation_changed(current, proposed)
-        if not planned_changed and not _earlier_recorded_date_changed(current, proposed):
+        planned = _checks_planned_allocation(current, proposed)
+        if not planned and not _recorded_start_changed(current, proposed):
             return
         if locked_bed is None:
-            # Serialize located and unlocated bookings and all changes that could
-            # alter an early recorded start, even before a crop has a schedule.
+            # Serialize located and unlocated bookings, even before a crop has a schedule.
             self._lock_layout_allocation_inputs(project, proposed)
-        if not planned_changed and same_bed_occupancy_start(current, proposed):
-            return
         self._refresh_layout_harvest_dates(current, proposed, data)
         if locked_bed is None:
             locked_bed = Bed.objects.select_for_update().get(pk=proposed.bed_id)
         if proposed.layout:
             self._check_inside_bed(proposed.layout, locked_bed)
         rule = SuccessionRule.for_project(project)
-        issue = crop_layout_capacity_issue(proposed, locked_bed, rule)
-        if issue:
-            raise _layout_error(issue)
+        self._capacity_issue(crop_layout_capacity_issue(proposed, locked_bed, rule), planned)
 
     def _check_direct_layout_allocation(self, project, current, proposed, data) -> None:
-        if not proposed.area_usage_sqm or not proposed.planting_date:
+        if not proposed.area_usage_sqm:
             return
-        if not (
-            _planned_bed_allocation_changed(current, proposed)
-            or _earlier_recorded_date_changed(current, proposed)
-        ):
+        planned = _checks_planned_allocation(current, proposed)
+        if not planned and not _recorded_start_changed(current, proposed):
             return
         self._lock_layout_allocation_inputs(project, proposed)
         if proposed.layout:
@@ -1127,8 +1162,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
                 if issue := direct_layout_geometry_issue(proposed, self.layout_scene):
                     raise _layout_error(issue)
         self._refresh_layout_harvest_dates(current, proposed, data)
-        if issue := direct_layout_capacity_issue(proposed, SuccessionRule.for_project(project)):
-            raise _layout_error(issue)
+        rule = SuccessionRule.for_project(project)
+        self._capacity_issue(direct_layout_capacity_issue(proposed, rule), planned)
 
     def _lock_layout_allocation_inputs(self, project: Project, proposed: PlantingPlan) -> None:
         lock_crop_layout_project(project.pk)
@@ -1145,16 +1180,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
     def _refresh_layout_harvest_dates(
         current: PlantingPlan | None, proposed: PlantingPlan, data: dict[str, Any],
     ) -> None:
-        if current:
-            crop_changed = proposed.crop_id != current.crop_id
-            if not crop_changed and proposed.planting_date == current.planting_date:
-                return
-            if crop_changed:
-                for field in PLANNED_HARVEST_DATE_FIELDS:
-                    flag = f'{field}_is_explicit'
-                    if flag not in data:
-                        setattr(proposed, flag, False)
-        proposed.recalculate_harvest_dates()
+        crop_changed = current is not None and proposed.crop_id != current.crop_id
+        if crop_changed:
+            for field in PLANNED_HARVEST_DATE_FIELDS:
+                flag = f'{field}_is_explicit'
+                if flag not in data:
+                    setattr(proposed, flag, False)
+        if current is None or crop_changed or proposed.planting_date != current.planting_date:
+            proposed.recalculate_harvest_dates()
+        proposed.apply_operational_dates()
 
     @staticmethod
     def _check_inside_bed(layout: dict[str, Any], bed: Bed) -> None:
@@ -1206,6 +1240,15 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if 'parts' in layout:
             layout['plant_limit'] = sum(rows.plant_count for rows in generated)
 
+    def _recorded_field_start(self, attrs: dict[str, Any], crop: Crop | None) -> date | None:
+        current = self.instance
+        values = {
+            field: attrs.get(field, getattr(current, field, None))
+            for field in ('cultivation_type', 'actual_sowing_date', 'actual_transplanting_date')
+        }
+        values['cultivation_type'] = values['cultivation_type'] or ''
+        return recorded_field_start(PlantingPlan(crop=crop, **values))
+
     def _resolve_clearing_date(self, attrs: dict[str, Any]) -> None:
         current = self.instance
         if current is not None and not any(
@@ -1222,6 +1265,8 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return
 
         planted = attrs.get('planting_date', getattr(current, 'planting_date', None))
+        if planted is None:
+            planted = self._recorded_field_start(attrs, crop)
         if planted is None:
             raise serializers.ValidationError({
                 'planting_date': 'A perennial planting requires a planting date.',
@@ -1425,6 +1470,26 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             'planting_date': f'Pflanztermin muss innerhalb der Saison liegen ({period}).',
         })
 
+    def _validate_recorded_start_season(self, attrs) -> None:
+        """Offer the origin season for a new plan recorded without a planned start (#2371).
+
+        Its own season is not silently replaced; the grower confirms the
+        offered season or keeps the target with ``confirm_season``.
+        """
+        confirmed = attrs.pop('confirm_season', False)
+        if confirmed or self.instance is not None or attrs.get('planting_date') is not None:
+            return
+        recorded = self._recorded_field_start(attrs, attrs.get('crop'))
+        season = self._resolve_target_season(attrs)
+        if recorded is None or season is None or season.start_date <= recorded <= season.end_date:
+            return
+        origin = Season.objects.filter(
+            project_id=season.project_id, start_date__lte=recorded, end_date__gte=recorded,
+        ).order_by('start_date').first()
+        if origin is None:
+            return
+        raise RecordedStartSeasonChoice(origin)
+
     def _validate_growing_area_available(self, attrs) -> None:
         """A new or moved assignment needs an area available on the plan's date (#1634).
 
@@ -1448,6 +1513,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if area is None:
             return
         day = attrs.get('planting_date', getattr(current, 'planting_date', None))
+        if day is None:
+            crop = attrs.get('crop', getattr(current, 'crop', None))
+            day = self._recorded_field_start(attrs, crop)
         if day is None:
             season = (
                 attrs.get('season', current.season)
@@ -1908,12 +1976,15 @@ class TaskSerializer(serializers.ModelSerializer):
             return False
         if plan.season_id == season.pk:
             return True
-        if not plan.growing_area_assigned or plan.planting_date is None:
+        start = plan.operational_start_date
+        if not plan.growing_area_assigned or start is None:
             return False
         occupancy_end = plan.occupancy_end_date
         if occupancy_end is None:
             return False
-        if plan.planting_date < season.start_date <= occupancy_end:
+        if start <= season.end_date and occupancy_end >= season.start_date and (
+            start < season.start_date or start != plan.planting_date
+        ):
             return True
         schedule = recurring_harvest_schedule(plan)
         return schedule is not None and recurring_plan_visible_in_season(plan, season, schedule)

@@ -59,9 +59,9 @@ from farm.services.bed_capacity import (
     ZERO_AREA,
     BedOccupancy,
     SuccessionRule,
-    _occupancy_start,
     _peak_area,
     build_occupancy,
+    occupancy_harvest_start,
 )
 from farm.services.bed_layouts import move_bed_layouts
 from farm.services.crop_inheritance import (
@@ -245,7 +245,7 @@ def _plan_summary(plan: PlantingPlan) -> dict[str, Any]:
         'label': _entity_display_name(plan),
         'season': season,
         'linkable': plan.season_id is None or season is not None,
-        'start': plan.planting_date,
+        'start': plan.operational_start_date,
         'end': plan.occupancy_end_date,
         'area_usage_sqm': float(plan.area_usage_sqm) if plan.area_usage_sqm is not None else None,
         'individual_count': len(plan.individual_positions or []),
@@ -283,7 +283,7 @@ def affected_plan_summary(
     rows = [_plan_summary(plan) for plan in plans[offset:offset + MAX_LISTED_PLANS]]
     if disambiguate and len(plans) > 1:
         keys = {
-            plan.pk: (_entity_display_name(plan), plan.season_id, plan.planting_date)
+            plan.pk: (_entity_display_name(plan), plan.season_id, plan.operational_start_date)
             for plan in plans
         }
         by_name = Counter(key[:2] for key in keys.values())
@@ -369,17 +369,15 @@ def _plans_in_interval(
     plans = PlantingPlan.objects.annotate(
         occupied_until=PlantingPlan.occupancy_end_expression(),
     ).filter(
-        _subtree_plan_filter(kind, area_id), project=project, planting_date__isnull=False,
+        _subtree_plan_filter(kind, area_id), project=project,
+        operational_start_date__isnull=False,
     )
     if start is not None:
         plans = plans.filter(occupied_until__gte=start)
     if end is not None:
-        plans = plans.filter(
-            Q(planting_date__lte=end) | Q(actual_sowing_date__lte=end)
-            | Q(actual_transplanting_date__lte=end),
-        )
+        plans = plans.filter(operational_start_date__lte=end)
     return plans.select_related('crop', 'bed', 'parcel', 'site', 'season').order_by(
-        'planting_date', 'pk',
+        'operational_start_date', 'pk',
     )
 
 
@@ -387,7 +385,7 @@ def _undated_removal_plans(
     project: Project, kind: AreaKind, area_id: int, start: date,
 ) -> QuerySet[PlantingPlan]:
     return PlantingPlan.objects.filter(
-        _subtree_plan_filter(kind, area_id), project=project, planting_date__isnull=True,
+        _subtree_plan_filter(kind, area_id), project=project, operational_start_date__isnull=True,
     ).filter(
         Q(season__end_date__gte=start) | Q(season__isnull=True),
     ).select_related('crop', 'bed', 'parcel', 'site', 'season').order_by('season__start_date', 'pk')
@@ -405,7 +403,7 @@ def _retirement_plans(
 def _dateless_positions(project: Project, kind: AreaKind, area_id: int) -> QuerySet:
     """Individual placements without dates still have to fit every interval."""
     return PlantingPlan.objects.filter(
-        _own_placements(kind, area_id), project=project, planting_date__isnull=True,
+        _own_placements(kind, area_id), project=project, operational_start_date__isnull=True,
     ).exclude(individual_positions=[])
 
 
@@ -580,11 +578,10 @@ def _area_capacity_conflict(
         preview.warnings.append({'code': 'geometry_capacity_unknown'})
         return
     rule = SuccessionRule.for_project(project)
-    crop_indexes: dict = {}
     occupancies: list[BedOccupancy] = [
         build_occupancy(
-            rule=rule, start=_occupancy_start(plan, crop_indexes),
-            harvest_start=None if plan.clearing_date else plan.harvest_date,
+            rule=rule, start=plan.operational_start_date,
+            harvest_start=occupancy_harvest_start(plan),
             end=plan.occupied_until, area_sqm=plan.area_usage_sqm, plan_id=plan.pk,
         )
         for plan in area_plans
@@ -631,7 +628,7 @@ def _layouts_conflict(
     parent_field = _PLAN_PARENT_FIELD[preview.request.kind]
     dated = [plan for plan in _own_area_plans(preview) if plan.layout]
     dateless = PlantingPlan.objects.filter(
-        project=project, planting_date__isnull=True, **{parent_field: preview.area.pk},
+        project=project, operational_start_date__isnull=True, **{parent_field: preview.area.pk},
     ).exclude(PlantingPlan.individual_placements() | Q(layout={}))
     measured = facts.width_m and facts.length_m
     outside = [plan for plan in [*dated, *dateless]

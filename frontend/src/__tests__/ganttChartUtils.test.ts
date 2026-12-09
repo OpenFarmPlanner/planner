@@ -19,6 +19,7 @@ import {
 import theme from '../theme';
 import { getGanttPhaseColors } from '../utils/colorContrast';
 import { parseIsoDate } from '../utils/isoDate';
+import { toOperationalPlan } from '../planting-plans/operationalDates';
 
 const locations = [{ id: 1, name: 'Hof' }];
 const fields = [{ id: 10, name: 'Nordfeld', location: 1 }];
@@ -138,6 +139,20 @@ describe('buildOccupancyTooltipDetails', () => {
 
     expect(valueOf(details, 'firstHarvest')).toBe(formatted('2026-05-20'));
     expect(valueOf(details, 'lastHarvest')).toBe(formatted('2026-06-10'));
+    expect(valueOf(details, 'plannedStart')).toBeUndefined();
+  });
+
+  it('names the planned start beside a recorded one (#2371)', () => {
+    const details = buildOccupancyTooltipDetails({
+      ...storedTask,
+      id: 'plan-1-growth',
+      positionLocked: true,
+      marker: { date: parseIsoDate('2026-04-04')!, label: 'Geplanter Beginn: 4.4.2026' },
+    });
+
+    expect(details.map(detail => detail.labelKey).slice(0, 2)).toEqual(['plantingDate', 'plannedStart']);
+    expect(valueOf(details, 'plantingDate')).toBe(formatted('2026-04-01'));
+    expect(valueOf(details, 'plannedStart')).toBe('4.4.2026');
   });
 });
 
@@ -930,6 +945,42 @@ describe('buildFieldOccupancyHierarchy', () => {
     expect(getOccupancyCalendarRange(plantingPlans, '2026-01-01', '2026-12-31')).toEqual({
       start: parseIsoDate('2026-03-01'), end: parseIsoDate('2026-12-31'),
     });
+  });
+
+  it('draws a recorded start on one bar with a planned-start marker and locks its shift (#2371)', () => {
+    const base = {
+      crop: 2, crop_name: 'Salat', bed: 100, cultivation_type: 'direct_sowing' as const,
+      planting_date: '2026-04-04', harvest_date: '2026-06-03', harvest_end_date: '2026-06-13',
+    };
+    const plantingPlans = [
+      toOperationalPlan({
+        ...base, id: 21, actual_sowing_date: '2026-04-14', operational_start_date: '2026-04-14',
+        operational_harvest_start_date: '2026-06-13', operational_harvest_end_date: '2026-06-23',
+      }),
+      toOperationalPlan({
+        ...base, id: 22, operational_start_date: '2026-04-04',
+        operational_harvest_start_date: '2026-06-03', operational_harvest_end_date: '2026-06-13',
+      }),
+      toOperationalPlan({
+        ...base, id: 23, planting_date: null, harvest_date: null, harvest_end_date: null,
+        actual_sowing_date: '2026-04-10', operational_start_date: '2026-04-10',
+        operational_harvest_start_date: '2026-06-09', operational_harvest_end_date: '2026-06-19',
+      }),
+    ];
+    const tasks = buildFieldOccupancyHierarchy({
+      locations: multiLocationLocations, fields: multiLocationFields, beds: multiLocationBeds,
+      labels, crops: [], plantingPlans,
+    }).flatMap(node => node.tasks);
+    const growth = (id: number) => tasks.find(task => task.id === `plan-${id}-growth`);
+
+    expect(growth(21)).toMatchObject({
+      startDate: parseIsoDate('2026-04-14'), positionLocked: true,
+      marker: { date: parseIsoDate('2026-04-04'), label: 'Geplanter Beginn: 4.4.2026' },
+    });
+    expect(growth(22)?.marker).toBeUndefined();
+    expect(growth(22)?.positionLocked).toBeFalsy();
+    expect(growth(23)).toMatchObject({ startDate: parseIsoDate('2026-04-10'), positionLocked: true });
+    expect(growth(23)?.marker).toBeUndefined();
   });
 
   it('always builds a location node and a field node, even for a single location', () => {

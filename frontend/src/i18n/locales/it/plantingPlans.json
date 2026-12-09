@@ -550,8 +550,8 @@
     },
     "modeDescriptions": {
       "planned": "Visualizza e modifica le date pianificate",
-      "actual": "Visualizza e modifica le date effettive",
-      "combined": "Modifica le date effettive. Se manca la data effettiva, appare quella pianificata."
+      "actual": "Visualizza e modifica le date effettive, anche per nuove righe senza data pianificata",
+      "combined": "Modifica le date effettive, anche per nuove righe. Se manca la data effettiva, appare quella pianificata o la raccolta stimata."
     },
     "editTargets": {
       "planned": "Modifica la data pianificata.",
@@ -560,7 +560,8 @@
     "readOnlyReasons": {
       "originSeason": "Modifica questa data nella stagione di origine.",
       "calculated": "La data di raccolta pianificata viene calcolata.",
-      "noHarvestOccurrence": "In questa stagione non ci sono raccolte modificabili qui."
+      "noHarvestOccurrence": "In questa stagione non ci sono raccolte modificabili qui.",
+      "afterSaving": "Registra questa data dopo aver salvato la riga."
     },
     "edit": "Registra date effettive",
     "saveError": "Impossibile salvare le date effettive.",
@@ -575,7 +576,8 @@
     "late_many": "{{count}} giorni in ritardo",
     "modes": {
       "planned": "Previsto",
-      "actual": "Effettivo"
+      "actual": "Effettivo",
+      "expected": "Stimato"
     },
     "activities": {
       "propagation": "Avvio in vivaio",
@@ -738,5 +740,17 @@
       "bedWithoutWidth": "Per questa aiuola non è registrata una larghezza.",
       "noWidth": "Assegna un’aiuola o imposta una larghezza predefinita aiuola nelle impostazioni progetto."
     }
+  },
+  "seasonChoice": {
+    "title": "Scegli la stagione",
+    "message": "La data effettiva cade nella stagione {{season}}. Dove vuoi salvare la serie?",
+    "keepIn": "Mantieni in {{season}}",
+    "keep": "Mantieni nella stagione attuale",
+    "saveIn": "Salva in {{season}}",
+    "saved": "Salvata nella stagione {{season}}."
+  },
+  "recordedStart": {
+    "capacityWarning": "Salvato. Le date effettive mostrano un conflitto: {{reason}} Se necessario, modifica la superficie o le date.",
+    "capacityFallback": "La superficie non basta per tutte le serie in questo periodo."
   }
 }

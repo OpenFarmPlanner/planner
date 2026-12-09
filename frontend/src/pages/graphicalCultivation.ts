@@ -1,6 +1,7 @@
 import type { PlantingPlan, Season, SeasonalHarvestPeriod } from '../api/types';
 import { addUtcDays, formatDateToAPI, formatIsoDate, parseIsoDate } from '../utils/isoDate';
 import { getPlanPropagationInfo } from './planSowingDate';
+import { toOperationalPlan } from '../planting-plans/operationalDates';
 
 export const GRAPHICAL_DISPLAY_MODES = ['crops', 'cropsAndTasks', 'tasks'] as const;
 export type GraphicalDisplayMode = typeof GRAPHICAL_DISPLAY_MODES[number];
@@ -104,15 +105,18 @@ export function cultivationPlan(plan: PlantingPlan & { id: number }): BedCultiva
     harvestInterval(occurrence.actual_start_date, occurrence.actual_end_date))
     ?? harvestInterval(recurring?.actual_start_date ?? plan.actual_harvest_start_date,
       recurring?.actual_end_date ?? plan.recorded_harvest_end_date);
-  const estimatedHarvest = recurring?.periods ?? harvestInterval(plan.harvest_date, plan.harvest_end_date);
+  // The operational schedule follows a recorded field start (#2371).
+  const { planting_date: plannedOrOperationalStart, harvest_date: harvestStart, harvest_end_date: harvestEnd }
+    = toOperationalPlan(plan);
+  const estimatedHarvest = recurring?.periods ?? harvestInterval(harvestStart, harvestEnd);
   // A plan with only a planting date has no reliable end. The serialized
   // occupancy end falls back to that same date for older incomplete plans.
-  const explicitEnd = plan.clearing_date ?? plan.harvest_end_date ?? plan.harvest_date;
+  const explicitEnd = plan.clearing_date ?? harvestEnd ?? harvestStart;
   const end = explicitEnd ? plan.occupancy_end_date ?? explicitEnd : null;
   return {
     id: plan.id, crop: plan.crop, name: plan.crop_display_name || plan.crop_name || null,
     variety: plan.crop_variety, color: plan.crop_display_color,
-    start: planted ?? recurring?.occupancy_start_date ?? plan.planting_date,
+    start: planted ?? recurring?.occupancy_start_date ?? plannedOrOperationalStart,
     end, planted, estimatedHarvest, recordedHarvest, perennial,
   };
 }

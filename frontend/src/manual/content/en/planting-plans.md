@@ -33,9 +33,11 @@ The table has three date views:
 
 - **Planned**: view and edit planned dates. This is the default view.
 - **Actual**: recorded dates; missing values stay blank.
-- **Actual or planned**: the actual date, or the planned date where it is missing.
+- **Actual or planned**: the actual date, or the planned date where it is missing; for harvests, the expected harvest based on the actual dates.
 
 Edit actual dates in **Actual** and **Actual or planned**. The table remembers the last view in this browser. On a phone, record actual dates in the opened planting plan.
+
+If a crop is already in the ground, add a row in **Actual** or **Actual or planned** and enter the actual sowing or transplanting date. The row is saved without a planned date; add further actual dates afterwards. If the date lies in another season, you choose the season. Actual dates move the calendar, occupancy and yield forecast; the planned dates stay unchanged. If they reveal a conflict with other planting plans, the row is still saved and a notice appears. Propagation alone does not occupy any area yet.
 
 ## Crop rotation and suitable beds
 
@@ -48,6 +50,7 @@ Assigning a bed checks the crop rotation. If the same crop family returns to the
 - Switch between the occupancy and propagation views.
 - Hover over an entry to see details.
 - **Move period** drags a planting plan to the left or right. All phases move together.
+- If a bar starts with an actual date, a dashed line marks a different planned start. You do not move such a bar in the calendar; change the actual date in the table instead.
 
 ## Notes and photos
 

@@ -22,6 +22,8 @@ export interface PlantingPlanDateComparison {
   activity: PlantingPlanActivity;
   planned: string | null;
   actual: string | null;
+  /** A one-off harvest date expected from a recorded start; never an actual (#2371). */
+  estimate?: string | null;
   plannedDates?: string[];
   occurrenceYear?: number | null;
 }
@@ -29,10 +31,11 @@ export interface PlantingPlanDateComparison {
 type ActivityDatePlan = PlantingPlanActualDates & Pick<PlantingPlan,
   'cultivation_type' | 'crop_cultivation_type' | 'crop_cultivation_types' | 'crop_propagation_duration_days'
   | 'planting_date' | 'planned_sowing_date' | 'planned_propagation_start_date'
-  | 'harvest_date' | 'harvest_end_date' | 'seasonal_harvest' | 'harvest_actual_occurrences' | 'carried_over'>;
+  | 'harvest_date' | 'harvest_end_date' | 'seasonal_harvest' | 'harvest_actual_occurrences' | 'carried_over'
+  | 'operational_harvest_start_date' | 'operational_harvest_end_date'>;
 
 export type DateReadOnlyReason = 'originSeason' | 'calculated' | 'noHarvestOccurrence'
-  | 'noOwnPropagation' | 'missingPropagationDuration';
+  | 'noOwnPropagation' | 'missingPropagationDuration' | 'afterSaving';
 
 export function getPlanDateReadOnlyReason(
   plan: ActivityDatePlan & { isNew?: boolean },
@@ -42,6 +45,12 @@ export function getPlanDateReadOnlyReason(
   crop?: Crop,
 ): DateReadOnlyReason | null {
   const isHarvest = field === 'harvest_date' || field === 'harvest_end_date';
+  if (plan.isNew && mode !== 'planned') {
+    // A new row records its actual field start; its other actual dates follow once it exists (#2371).
+    if (field === 'planting_date') return null;
+    return field === 'sowing_date' && getPlanPropagationInfo(plan, crop).isPurchasedTransplant
+      ? 'noOwnPropagation' : 'afterSaving';
+  }
   if (mode === 'planned' || plan.isNew) {
     if (isHarvest) return 'calculated';
     if (plan.carried_over) return 'originSeason';
@@ -78,7 +87,23 @@ function occurrenceComparison(
   };
 }
 
+/** The operational harvest estimate where it differs from what the row already shows. */
+function withHarvestEstimate(
+  plan: ActivityDatePlan, dates: PlantingPlanDateComparison,
+): PlantingPlanDateComparison {
+  if (plan.seasonal_harvest || dates.plannedDates || dates.actual) return dates;
+  const estimate = dates.activity === 'harvestStart'
+    ? plan.operational_harvest_start_date : plan.operational_harvest_end_date;
+  return estimate && estimate !== dates.planned ? { ...dates, estimate } : dates;
+}
+
 function harvestComparison(plan: ActivityDatePlan, activity: 'harvestStart' | 'harvestEnd'): PlantingPlanDateComparison {
+  return withHarvestEstimate(plan, recordedHarvestComparison(plan, activity));
+}
+
+function recordedHarvestComparison(
+  plan: ActivityDatePlan, activity: 'harvestStart' | 'harvestEnd',
+): PlantingPlanDateComparison {
   const isStart = activity === 'harvestStart';
   const harvest = plan.seasonal_harvest;
   const occurrences = plan.harvest_actual_occurrences;
@@ -183,10 +208,19 @@ export function getPlanColumnDates(
   };
 }
 
+/** A new row's actual field start as the date field of its establishment activity (#2371). */
+export function actualFieldStartPayload(
+  plan: PlantingPlan & { actual_field_start_draft?: string | null },
+  crop?: Crop,
+): Partial<PlantingPlanActualDates> {
+  const value = plan.actual_field_start_draft;
+  return value ? { [ACTUAL_DATE_FIELDS[getPlanColumnDates(plan, 'planting_date', crop).activity]]: value } : {};
+}
+
 export function displayedPlanDate(dates: PlantingPlanDateComparison, mode: PlantingPlanDateMode): string | null {
   if (mode === 'planned') return dates.planned;
   if (mode === 'actual') return dates.actual;
-  return dates.actual ?? dates.planned;
+  return dates.actual ?? dates.estimate ?? dates.planned;
 }
 
 export function displayedPlanDates(dates: PlantingPlanDateComparison, mode: PlantingPlanDateMode): string[] {

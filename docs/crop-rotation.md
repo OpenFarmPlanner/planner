@@ -20,14 +20,17 @@ The data foundation — the curated plant-family list, `Crop.crop_family`,
 ## The rules
 
 **Scope is the bed.** Only planting plans on the same `Bed` are compared,
-across all seasons of the project. A plan without a bed, crop or planting date
-cannot be checked yet (status `info`, finding `incomplete`); the table does
+across all seasons of the project. A plan without a bed, crop or operational
+start (a planned planting date or a recorded field establishment) cannot be
+checked yet (status `info`, finding `incomplete`); the table does
 not flag it, since there is nothing to fix in the crop data.
 
-**Year occupancy.** A plan occupies every calendar year from its planting
-date through its removal date when one is recorded. The ordinary fallback is
-the harvest end, then the harvest start, the effective harvest dates from
-crop timing, and finally the planting date. Garlic
+**Year occupancy.** A plan occupies every calendar year from its operational
+start through its removal date when one is recorded. The ordinary fallback is
+the operational harvest end, then the operational harvest start, the harvest
+dates from crop timing counted from that start, and finally the start itself
+([operational dates](./bed-occupancy.md#operational-dates-2371)). A recorded
+field establishment therefore moves the occupied years with it. Garlic
 planted in October 2025 and harvested in July 2026 occupies 2025 *and* 2026.
 Perennial plantings do not receive rotation warnings. Their occupied years
 remain in the bed's history and count when checking a later annual planting.

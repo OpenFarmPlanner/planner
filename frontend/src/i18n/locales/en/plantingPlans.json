@@ -538,8 +538,8 @@
     },
     "modeDescriptions": {
       "planned": "View and edit planned dates",
-      "actual": "View and edit actual dates",
-      "combined": "Edit actual dates. If an actual date is missing, show the planned date."
+      "actual": "View and edit actual dates, also for new rows without a planned date",
+      "combined": "Edit actual dates, also for new rows. Without an actual date, the planned date or expected harvest appears."
     },
     "editTargets": {
       "planned": "Edits the planned date.",
@@ -548,7 +548,8 @@
     "readOnlyReasons": {
       "originSeason": "Edit this date in the originating season.",
       "calculated": "The planned harvest date is calculated.",
-      "noHarvestOccurrence": "There is no editable harvest occurrence in this season."
+      "noHarvestOccurrence": "There is no editable harvest occurrence in this season.",
+      "afterSaving": "Record this date after saving the row."
     },
     "edit": "Record actual dates",
     "saveError": "Could not save actual dates.",
@@ -561,7 +562,8 @@
     "late_other": "{{count}} days late",
     "modes": {
       "planned": "Planned",
-      "actual": "Actual"
+      "actual": "Actual",
+      "expected": "Expected"
     },
     "activities": {
       "propagation": "Propagation start",
@@ -720,5 +722,17 @@
       "bedWithoutWidth": "This bed has no recorded width.",
       "noWidth": "Assign a bed or set a default bed width in the project settings."
     }
+  },
+  "seasonChoice": {
+    "title": "Choose season",
+    "message": "The actual date falls in the {{season}} season. Where should the planting plan be saved?",
+    "keepIn": "Keep in {{season}}",
+    "keep": "Keep in current season",
+    "saveIn": "Save in {{season}}",
+    "saved": "Saved in the {{season}} season."
+  },
+  "recordedStart": {
+    "capacityWarning": "Saved. The actual dates show a conflict: {{reason}} Adjust the area or dates if needed.",
+    "capacityFallback": "The area is not sufficient for all plans in this period."
   }
 }

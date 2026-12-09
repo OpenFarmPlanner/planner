@@ -220,6 +220,13 @@ declare module '@mui/x-data-grid' {
   }
 }
 
+// The click that answers a dialog opened by the row's own save (a choice or a
+// validation) lands outside the row; like the pointer guard, it is not a row exit.
+const isDialogInteraction = (event: unknown): boolean => {
+  const target = (event as { target?: unknown } | null)?.target;
+  return target instanceof Element && target.closest('.MuiDialog-root') !== null;
+};
+
 const selectEditingRow = (api: ReturnType<typeof useGridApiContext>, id: GridRowId) => gridEditRowsStateSelector(api)[id];
 
 const GridCellWithReadOnlyReason = forwardRef<HTMLDivElement, GridCellProps & {
@@ -1290,7 +1297,8 @@ export function EditableDataGrid<T extends EditableRow>({
   const handleEditableRowEditStop: GridEventListener<'rowEditStop'> = useCallback((params, event, details): void => {
     if (params.reason === GridRowEditStopReasons.rowFocusOut) {
       if (isAnyContextMenuOpen() || isContextMenuDismissGestureInProgress()
-        || document.activeElement?.closest('[data-grid-view-control]')) {
+        || document.activeElement?.closest('[data-grid-view-control]')
+        || isDialogInteraction(event)) {
         event.defaultMuiPrevented = true;
         return;
       }

@@ -33,9 +33,11 @@ Die Tabelle zeigt drei Datumsansichten:
 
 - **Geplant**: Plantermine sehen und bearbeiten. Das ist die Standardansicht.
 - **Tatsächlich**: Ist-Termine; fehlende Werte bleiben leer.
-- **Plan mit Ist**: der Ist-Termin oder, wenn er fehlt, der Plantermin.
+- **Plan mit Ist**: der Ist-Termin oder, wenn er fehlt, der Plantermin; bei der Ernte die voraussichtliche Ernte nach den Ist-Terminen.
 
 In **Tatsächlich** und **Plan mit Ist** bearbeitest du Ist-Termine. Die Tabelle merkt sich die zuletzt gewählte Ansicht in diesem Browser. Auf dem Handy erfasst du Ist-Termine im geöffneten Anbauplan.
+
+Steht eine Kultur schon auf der Fläche, legst du in **Tatsächlich** oder **Plan mit Ist** eine neue Zeile an und trägst den Ist-Aussaat- bzw. Ist-Pflanztermin ein. Die Zeile wird ohne Plantermin gespeichert; weitere Ist-Termine trägst du danach ein. Liegt der Termin in einer anderen Saison, wählst du die Saison. Ist-Termine verschieben Kalender, Belegung und Ertragsprognose, die Plantermine bleiben unverändert. Zeigen sie einen Konflikt mit anderen Anbauplänen, wird trotzdem gespeichert und ein Hinweis erscheint. Eine Anzucht allein belegt noch keine Fläche.
 
 ## Fruchtfolge und passende Beete
 
@@ -48,6 +50,7 @@ Beim Zuordnen eines Beets wird die Fruchtfolge geprüft. Steht dieselbe Pflanzen
 - Wechsle zwischen der Belegungs- und der Anzuchtansicht.
 - Fahre über einen Eintrag, um Details zu sehen.
 - Mit **Zeitraum verschieben** ziehst du einen Anbauplan nach links oder rechts. Alle Phasen werden gemeinsam verschoben.
+- Beginnt ein Balken mit einem Ist-Termin, markiert eine gestrichelte Linie einen abweichenden Plantermin. Diesen Balken verschiebst du nicht im Kalender, sondern änderst den Ist-Termin in der Tabelle.
 
 ## Notizen und Fotos
 

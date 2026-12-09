@@ -1249,7 +1249,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 clearing_date=date(2029, 12, 31), area_usage_sqm=5,
                 project=self.project, season=self.seasons[index],
             )
-            with self.assertNumQueries(7):
+            with self.assertNumQueries(6):
                 response = self.client.get(
                     '/openfarmplanner/api/planting-plans/calendar-harvest-windows/',
                     {'start_date': '2027-12-01', 'end_date': '2028-02-29'},

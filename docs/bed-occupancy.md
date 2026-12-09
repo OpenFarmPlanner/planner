@@ -62,18 +62,46 @@ kept project adds only the beds it lacks and changes nothing else.
 
 ## Firm and soft occupancy
 
-A plan occupies its bed from its planting date (the planting date for
-transplants, the sowing date for direct sowing — both are stored as
-`planting_date`) to its explicit perennial removal date if present. The
-ordinary fallback is the harvest end, then the harvest start, then the
-planting date. Plans without a bed or planting date never count. Two periods overlap
-when they share at least one day (inclusive bounds).
+A plan occupies its bed from its operational start to its explicit perennial
+removal date if present. The ordinary fallback is the operational harvest end,
+then the operational harvest start, then the operational start. Plans without
+a bed or operational start never count. Two periods overlap when they share at
+least one day (inclusive bounds).
+
+### Operational dates (#2371)
+
+The operational start is the recorded field establishment, otherwise the
+planned `planting_date` (the planting date for transplants, the sowing date
+for direct sowing). The establishment is the actual direct sowing of a
+direct-sown plan and the actual transplanting of a transplanted or bought-in
+plan; a nursery sowing alone never occupies the final area. A plan with
+neither start stays an incomplete draft.
+
+`farm/services/operational_dates.py` derives `operational_start_date`,
+`operational_harvest_start_date` and `operational_harvest_end_date` and stores
+them on every write, including `bulk_create`, `bulk_update` and queryset
+`update()` (`PlantingPlanQuerySet`), so database filters can use them. A
+recorded harvest date replaces the corresponding estimate. When a planned
+start exists, an estimated harvest shifts by the distance between the
+recorded and the planned start, which keeps explicit harvest overrides;
+otherwise it follows the crop's durations from the recorded start. A recorded
+harvest start without an end keeps the estimated harvest duration. Derived
+dates are estimates; they never become actual dates, and the planned dates
+stay unchanged.
+
+The occupancy calendar, Graphic, remaining-area check, bed suggestions,
+succession infos, crop rotation, yield forecast and season visibility all
+read these dates. A recorded date that reveals a capacity conflict is saved:
+the write returns `capacity_warning` (`code`, `detail`) instead of the usual
+error, so a grower can record reality without shrinking or moving any plan.
+Planned edits, and a later plan that would conflict with the recorded one,
+are still checked with the same rules. The Crop Calendar draws one bar from
+the operational dates, marks a different planned start with a dashed line,
+and locks the bar against shifting when a recorded start anchors it.
 
 A perennial with a recurring harvest window can occupy its bed from an
-earlier recorded direct sowing or transplant. The calendar's area band, the
-remaining-area check and bed suggestions use the same start. The same dates
-count toward the bed's calendar-year crop rotation history. The planned
-planting date continues to identify the original plan and its season.
+earlier recorded direct sowing or transplant, like any other plan. The
+planned planting date continues to identify the original plan and its season.
 
 That occupancy has two stages:
 

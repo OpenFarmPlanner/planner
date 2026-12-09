@@ -33,9 +33,11 @@ Le tableau propose trois affichages des dates :
 
 - **Prévues** : consulter et modifier les dates prévues. C’est l’affichage par défaut.
 - **Réelles** : dates réelles ; les valeurs manquantes restent vides.
-- **Réelles ou prévues** : la date réelle ou, à défaut, la date prévue.
+- **Réelles ou prévues** : la date réelle ou, à défaut, la date prévue ; pour les récoltes, la récolte estimée d’après les dates réelles.
 
 Dans **Réelles** et **Réelles ou prévues**, vous modifiez les dates réelles. Le tableau mémorise le dernier affichage dans ce navigateur. Sur téléphone, saisissez les dates réelles dans la série ouverte.
+
+Si une culture est déjà en place, ajoutez une ligne dans **Réelles** ou **Réelles ou prévues** et saisissez la date réelle de semis ou de plantation. La ligne est enregistrée sans date prévue ; saisissez ensuite les autres dates réelles. Si la date se situe dans une autre saison, vous choisissez la saison. Les dates réelles déplacent le calendrier, l’occupation et la prévision de rendement ; les dates prévues restent inchangées. Si elles révèlent un conflit avec d’autres séries, la ligne est tout de même enregistrée et un avertissement s’affiche. Une pépinière seule n’occupe encore aucune surface.
 
 ## Rotation des cultures et planches adaptées
 
@@ -48,6 +50,7 @@ L’affectation d’une planche vérifie la rotation des cultures. Si la même f
 - Basculez entre la vue occupation et la vue pépinière.
 - Survolez une entrée pour voir ses détails.
 - **Déplacer la période** fait glisser une série vers la gauche ou la droite. Toutes les phases se déplacent ensemble.
+- Si une barre commence par une date réelle, une ligne pointillée indique un début prévu différent. Une telle barre ne se déplace pas dans le calendrier : modifiez la date réelle dans le tableau.
 
 ## Notes et photos
 

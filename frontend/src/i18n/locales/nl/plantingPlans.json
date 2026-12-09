@@ -538,8 +538,8 @@
     },
     "modeDescriptions": {
       "planned": "Geplande datums bekijken en bewerken",
-      "actual": "Werkelijke datums bekijken en bewerken",
-      "combined": "Werkelijke datums bewerken. Ontbreekt de werkelijke datum, dan verschijnt de geplande datum."
+      "actual": "Werkelijke datums bekijken en bewerken, ook voor nieuwe rijen zonder geplande datum",
+      "combined": "Werkelijke datums bewerken, ook voor nieuwe rijen. Ontbreekt de werkelijke datum, dan verschijnt de geplande datum of de verwachte oogst."
     },
     "editTargets": {
       "planned": "Bewerkt de geplande datum.",
@@ -548,7 +548,8 @@
     "readOnlyReasons": {
       "originSeason": "Bewerk deze datum in het oorspronkelijke seizoen.",
       "calculated": "De geplande oogstdatum wordt berekend.",
-      "noHarvestOccurrence": "In dit seizoen is hier geen oogst te bewerken."
+      "noHarvestOccurrence": "In dit seizoen is hier geen oogst te bewerken.",
+      "afterSaving": "Vul deze datum in nadat je de rij hebt opgeslagen."
     },
     "edit": "Werkelijke datums invoeren",
     "saveError": "De werkelijke datums konden niet worden opgeslagen.",
@@ -561,7 +562,8 @@
     "late_other": "{{count}} dagen later",
     "modes": {
       "planned": "Gepland",
-      "actual": "Werkelijk"
+      "actual": "Werkelijk",
+      "expected": "Verwacht"
     },
     "activities": {
       "propagation": "Begin opkweek",
@@ -720,5 +722,17 @@
       "bedWithoutWidth": "Voor dit bed is geen breedte vastgelegd.",
       "noWidth": "Wijs een bed toe of stel in de projectinstellingen een standaardbedbreedte in."
     }
+  },
+  "seasonChoice": {
+    "title": "Seizoen kiezen",
+    "message": "De werkelijke datum valt in seizoen {{season}}. Waar moet de teelt worden opgeslagen?",
+    "keepIn": "Behouden in {{season}}",
+    "keep": "Behouden in huidig seizoen",
+    "saveIn": "Opslaan in {{season}}",
+    "saved": "Opgeslagen in seizoen {{season}}."
+  },
+  "recordedStart": {
+    "capacityWarning": "Opgeslagen. De werkelijke datums tonen een conflict: {{reason}} Pas de ruimte of datums zo nodig aan.",
+    "capacityFallback": "De ruimte is in deze periode niet voldoende voor alle teelten."
   }
 }
