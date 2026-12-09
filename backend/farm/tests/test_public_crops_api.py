@@ -8699,7 +8699,7 @@ class LibraryPinnedFieldsApiTest(DRFAPITestCase):
         legacy.snapshot['light_requirement'] = 'full_sun'
         legacy.save(update_fields=['snapshot'])
         response = self._patch(self.kultur, {'light_requirement': 'full_sun'})
-        self.assertEqual(response.data['light_requirement'], 'full_sun')
+        self.assertEqual(response.data['light_requirement'], ['full_sun'])
         invalid = self._patch(self.kultur, {'light_requirement': ['sunny']})
         self.assertEqual(invalid.status_code, 400)
 

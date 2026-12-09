@@ -156,6 +156,32 @@ class PublishedSurfaceTests(APITestCase):
         self.assertIn('not overridable', crop['crop_family']['description'])
         self.assertNotIn('effective_values', crop['name'].get('description', ''))
 
+    def test_light_requirement_responses_are_array_only(self):
+        schemas = self.schema['components']['schemas']
+        response = schemas['Crop']['properties']['light_requirement']
+        request = schemas['CropRequest']['properties']['light_requirement']
+
+        def enum_of(items: dict) -> list[str]:
+            if '$ref' in items:
+                items = schemas[items['$ref'].rsplit('/', 1)[-1]]
+            return items['enum']
+
+        values = ['full_sun', 'partial_shade', 'shade']
+        self.assertEqual(response['type'], 'array')
+        self.assertTrue(response['uniqueItems'])
+        self.assertEqual(enum_of(response['items']), values)
+        self.assertNotIn('oneOf', response)
+        # Writes document the array first and the deprecated legacy scalar.
+        array_request, legacy_request = request['oneOf']
+        self.assertEqual(array_request['type'], 'array')
+        self.assertTrue(array_request['uniqueItems'])
+        self.assertEqual(enum_of(array_request['items']), values)
+        self.assertEqual(legacy_request['type'], 'string')
+        self.assertTrue(legacy_request['deprecated'])
+        public = schemas['PublicCrop']['properties']['light_requirement']
+        self.assertEqual(public['type'], 'array')
+        self.assertEqual(enum_of(public['items']), values)
+
     def test_description_embeds_the_api_guide(self):
         description = self.schema['info']['description']
 

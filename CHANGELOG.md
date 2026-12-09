@@ -25,6 +25,11 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
   daily row creation or 429 counts and projects or accounts above half a
   ceiling (schedule in Ops). The usage overview lists rows and history size
   for the ten projects with the most rows.
+- `light_requirement` on crops and public crop entries is always returned as an
+  array (`[]`, `["full_sun"]`, …) instead of a string for one value and `""`
+  for none (#2393). Legacy scalar writes are still accepted. The OpenAPI
+  response schema is array-only; the request schema lists the array first and
+  the legacy string as deprecated (`CropLightFieldSchema`).
 - Planting-plan write rejections (`POST`/`PUT`/`PATCH /api/planting-plans/`)
   keep their field messages and add `code: "validation_error"` with
   `field_errors` carrying stable codes (`farm/common/validation_codes.py`).

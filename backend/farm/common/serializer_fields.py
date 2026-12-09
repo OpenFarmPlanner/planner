@@ -1,21 +1,28 @@
 """Shared DRF serializer fields and helpers used across farm domain serializers."""
 
+from __future__ import annotations
+
+import copy
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 from django.core.exceptions import ValidationError
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.extensions import OpenApiSerializerFieldExtension
 from rest_framework import serializers
 
 from farm.crop_light import CROP_LIGHT_VALUES, normalize_crop_light, validate_crop_light
 from farm.models import Project
 
+if TYPE_CHECKING:
+    from drf_spectacular.openapi import AutoSchema
 
-@extend_schema_field({'oneOf': [
-    {'type': 'string', 'enum': ['', *CROP_LIGHT_VALUES]},
-    {'type': 'array', 'items': {'type': 'string', 'enum': list(CROP_LIGHT_VALUES)}, 'maxItems': 3},
-]})
+
 class CropLightField(serializers.Field):
-    """Accept legacy scalar inputs and keep their representation for one choice."""
+    """Light tolerances, always answered as a list (#2393).
+
+    Responses are an array in every case: `[]`, one value or several. Writes
+    take the canonical array and, for older clients, a single value or `''`.
+    """
 
     def to_internal_value(self, data: object) -> list[str]:
         try:
@@ -24,9 +31,35 @@ class CropLightField(serializers.Field):
             raise serializers.ValidationError(error.messages) from error
         return normalize_crop_light(data)
 
-    def to_representation(self, value: object) -> str | list[str]:
-        choices = normalize_crop_light(value)
-        return choices if len(choices) > 1 else ''.join(choices)
+    def to_representation(self, value: object) -> list[str]:
+        return normalize_crop_light(value)
+
+
+_CROP_LIGHT_ARRAY_SCHEMA = {
+    'type': 'array',
+    'items': {'type': 'string', 'enum': list(CROP_LIGHT_VALUES)},
+    'uniqueItems': True,
+    'maxItems': len(CROP_LIGHT_VALUES),
+}
+
+
+class CropLightFieldSchema(OpenApiSerializerFieldExtension):
+    """Array-only responses; requests also document the legacy scalar input."""
+
+    target_class = CropLightField
+
+    def map_serializer_field(self, auto_schema: AutoSchema, direction: str) -> dict:
+        if direction == 'response':
+            return copy.deepcopy(_CROP_LIGHT_ARRAY_SCHEMA)
+        return {'oneOf': [
+            copy.deepcopy(_CROP_LIGHT_ARRAY_SCHEMA),
+            {
+                'type': 'string',
+                'enum': ['', *CROP_LIGHT_VALUES],
+                'description': 'Legacy single value, still accepted; send an array instead.',
+                'deprecated': True,
+            },
+        ]}
 
 
 def _resolve_active_project_from_serializer(serializer) -> Project | None:

@@ -258,6 +258,7 @@ export interface Crop {
   specific_property_profile?: string;
   plant_health?: PlantHealthSelections | null;
   pests_diseases?: string;
+  /** Always an array in responses (#2393); a scalar is legacy write input or an old snapshot. */
   light_requirement?: LightRequirement | LightRequirement[] | '';
   water_requirement?: WaterRequirement | '';
   life_cycle?: LifeCycle | '';
@@ -527,6 +528,7 @@ export interface PublicCrop {
   specific_property_profile?: string;
   plant_health?: PlantHealthSelections | null;
   pests_diseases?: string;
+  /** Always an array in responses (#2393); a scalar is legacy write input or an old snapshot. */
   light_requirement?: LightRequirement | LightRequirement[] | '';
   water_requirement?: WaterRequirement | '';
   life_cycle?: LifeCycle | '';
