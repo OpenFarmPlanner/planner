@@ -273,9 +273,8 @@ the token's scope or the owner's trust level:
   pending proposals per account is capped (`429
   pending_proposal_limit_exceeded`).
 - Send `X-Client-Declared-Type: agent` if your client is automated. It labels
-  the proposal for moderators and moves your writes to the higher
-  declared-agent rate limit. It is a self-declaration and grants no extra
-  permissions.
+  the proposal for moderators. It is a self-declaration and changes neither
+  permissions nor rate limits.
 
 Publishing requires accepting the library contribution terms once
 (`accepted_public_library_terms: true`). Published data is licensed
@@ -283,18 +282,33 @@ irrevocably under CC BY-SA 4.0.
 
 ## Rate limits
 
-Limits are counted per token and reset on a rolling window:
+Limits are counted on rolling windows. Writes draw on one budget per user,
+shared by the browser and all of that user's tokens, so a second token does
+not double it. Account age and `X-Client-Declared-Type` do not change any
+limit.
 
-| Requests | Default limit |
-|---|---|
-| Reads (`GET`, `HEAD`, `OPTIONS`) | 2000 / hour |
-| Writes | 300 / hour |
-| Writes with `X-Client-Declared-Type: agent` | 600 / hour |
+| Requests | Counted per | Default limit |
+|---|---|---|
+| Reads (`GET`, `HEAD`, `OPTIONS`) | token | 2000 / hour |
+| Writes (every other method, invalid requests included) | user | 120 / minute and 2000 / hour |
+| Public crop library writes: `publish-public`, the push part of `public-sync`, public-crop edits and change proposals | user | 60 / hour, on top of the write budget |
 
-Operators can change these per deployment. When a limit is hit the API
-answers `429` with a `Retry-After` header and `retry_after` in the body; wait
-that many seconds. Moderated library contributions are additionally capped by
-pending proposals, as above.
+Operators can change these per deployment. Every response that counted
+against a limit says where you stand, in the
+[IETF RateLimit header format](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/),
+with one item per limit:
+
+```http
+RateLimit-Policy: "user_write_burst";q=120;w=60, "user_write";q=2000;w=3600
+RateLimit: "user_write_burst";r=118;t=60, "user_write";r=1998;t=3600
+```
+
+`q` is the quota and `w` the window in seconds; `r` is the number of requests
+left and `t` the number of seconds until the oldest counted request leaves
+the window. Pace your client so that `r` does not reach 0. When a limit is
+hit the API answers `429` with a `Retry-After` header and `retry_after` in
+the body; wait that many seconds. Moderated library contributions are
+additionally capped by pending proposals, as above.
 
 ## Versioning and deprecation
 

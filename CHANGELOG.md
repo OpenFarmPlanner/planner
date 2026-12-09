@@ -6,6 +6,19 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Replace the new-account write cap and the per-token write ceilings with one
+  write budget per user, shared by the browser and all of the user's API tokens
+  (`THROTTLE_USER_WRITE_BURST`, default 120/minute; `THROTTLE_USER_WRITE`,
+  default 2000/hour), plus a `library_write` scope for public crop library
+  contributions at every trust level (`THROTTLE_LIBRARY_WRITE`, default 60/hour).
+  `X-Client-Declared-Type: agent` no longer changes a limit. Throttled responses
+  carry the IETF `RateLimit` / `RateLimit-Policy` headers. Removed settings:
+  `THROTTLE_WRITE_NEW_ACCOUNT`, `THROTTLE_API_TOKEN_WRITE`,
+  `THROTTLE_API_TOKEN_WRITE_DECLARED_AGENT`, `TRUST_ESTABLISHED_MIN_AGE_DAYS` and
+  `TRUST_ESTABLISHED_MIN_ACTIVITY`; a deployment that still sets them gets the
+  new defaults (#2376). `AccountTrustProfile.write_limit_lifted_at` is unused
+  and kept for code rollback; a later migration drops it.
+
 - Group a spreadsheet/JSON crop import across HTTP batches into one history entry;
   offer selective import undo with dependency/edit checks and restore whole-project
   historical states with automatic restorable backups.

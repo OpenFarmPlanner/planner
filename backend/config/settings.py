@@ -278,6 +278,9 @@ MIDDLEWARE = [
     # Required by django-allauth; must run after AuthenticationMiddleware.
     'allauth.account.middleware.AccountMiddleware',
     'farm.services.usage_capture.ProjectUsageMiddleware',
+    # RateLimit / RateLimit-Policy headers for every throttle scope that
+    # counted the request — see config/rate_limit_headers.py.
+    'config.rate_limit_headers.RateLimitHeadersMiddleware',
 ]
 
 if DEBUG_TOOLBAR_ENABLED:
@@ -631,11 +634,6 @@ TURNSTILE_SITE_KEY = _env_str('TURNSTILE_SITE_KEY')
 TURNSTILE_SECRET_KEY = _env_str('TURNSTILE_SECRET_KEY')
 TURNSTILE_VERIFY_TIMEOUT_SECONDS = float(_env_str('TURNSTILE_VERIFY_TIMEOUT_SECONDS', '5') or '5')
 
-# Account trust-level promotion thresholds — see accounts/trust.py and
-# docs/account-trust-levels.md.
-TRUST_ESTABLISHED_MIN_AGE_DAYS = int(_env_str('TRUST_ESTABLISHED_MIN_AGE_DAYS', '7'))
-TRUST_ESTABLISHED_MIN_ACTIVITY = int(_env_str('TRUST_ESTABLISHED_MIN_ACTIVITY', '3'))
-
 # Caps how many of one account's public-crop-library proposals may sit in
 # PublicCropChangeProposal.STATUS_PENDING at once — see
 # farm.crops.moderation.pending_queue_limit_exceeded and
@@ -674,21 +672,23 @@ REST_FRAMEWORK = {
         # `crop_library_token_actions` instead.
         'crops.agent_api.permissions.CropLibraryTokenAccessPermission',
     ],
+    # Every class reports its budget in the RateLimit response headers
+    # (config/rate_limit_headers.py).
     'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.ScopedRateThrottle',
+        'config.rate_limit_headers.ReportingScopedRateThrottle',
         # Only engages on RegisterView (needs an 'email' in the request
         # body); a no-op everywhere else.
         'accounts.throttling.EmailDomainRateThrottle',
-        # Narrows write throughput for accounts still in the "new" trust
-        # level (docs/account-trust-levels.md). No-ops for everything else
-        # (reads, anonymous requests, established accounts).
-        'accounts.throttling.TrustAwareWriteRateThrottle',
-        # Per-token read/write ceilings, independent of the token owner's
-        # trust level — see docs/account-trust-levels.md. Each is a no-op
-        # outside its own method/declaration combination.
+        # One write budget per user, shared by the browser session and all
+        # of the user's tokens, the same for every account
+        # (docs/account-trust-levels.md). No-ops for reads and anonymous
+        # requests.
+        'accounts.throttling.UserWriteBurstRateThrottle',
+        'accounts.throttling.UserWriteRateThrottle',
+        # Crop-library contributions, for views that mark them.
+        'accounts.throttling.LibraryWriteRateThrottle',
+        # Per-token read ceiling as a polling guard.
         'farm.agent_api.throttling.ApiTokenReadRateThrottle',
-        'farm.agent_api.throttling.ApiTokenWriteRateThrottle',
-        'farm.agent_api.throttling.ApiTokenWriteDeclaredAgentRateThrottle',
         'crops.agent_api.throttling.CropLibraryTokenReadRateThrottle',
         'crops.agent_api.throttling.CropLibraryTokenWriteRateThrottle',
     ],
@@ -726,10 +726,16 @@ REST_FRAMEWORK = {
             'THROTTLE_PROJECT_RESTORE_PREVIEW_IP',
             '600/minute' if DJANGO_ENV in ('development', 'test') else '60/minute',
         ),
-        'write_new_account': _env_str('THROTTLE_WRITE_NEW_ACCOUNT', '100/hour'),
+        'user_write_burst': _validate_throttle_rate(
+            'THROTTLE_USER_WRITE_BURST', _env_str('THROTTLE_USER_WRITE_BURST', '120/minute'),
+        ),
+        'user_write': _validate_throttle_rate(
+            'THROTTLE_USER_WRITE', _env_str('THROTTLE_USER_WRITE', '2000/hour'),
+        ),
+        'library_write': _validate_throttle_rate(
+            'THROTTLE_LIBRARY_WRITE', _env_str('THROTTLE_LIBRARY_WRITE', '60/hour'),
+        ),
         'api_token_read': _env_str('THROTTLE_API_TOKEN_READ', '2000/hour'),
-        'api_token_write': _env_str('THROTTLE_API_TOKEN_WRITE', '300/hour'),
-        'api_token_write_declared_agent': _env_str('THROTTLE_API_TOKEN_WRITE_DECLARED_AGENT', '600/hour'),
         'crop_library_token_read': _env_str('THROTTLE_CROP_LIBRARY_TOKEN_READ', '2000/hour'),
         'crop_library_token_write': _env_str('THROTTLE_CROP_LIBRARY_TOKEN_WRITE', '300/hour'),
     },

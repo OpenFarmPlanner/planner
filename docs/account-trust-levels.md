@@ -1,19 +1,20 @@
 # Account Trust Levels
 
-How OpenFarmPlanner decides that an account is new enough — or automated
-enough — that its writes should be rate-limited harder and its public
-crop-library contributions reviewed before they go live.
+How OpenFarmPlanner decides whether an account's public crop-library
+contributions go live or are reviewed first, and how fast any account may
+write.
 
 This is anti-abuse plumbing, not a permission system. Trust level never
 decides *whether* someone may do something; project membership and the
-moderator/admin roles still do that. It only decides how fast a write may
-happen and whether a crop-library contribution applies immediately or waits
-in a queue.
+moderator/admin roles still do that. It only decides whether a crop-library
+contribution applies immediately or waits in a queue. Write rates are the
+same for every account ([Rate limits](#rate-limits)).
 
 ## Contents
 
 - [The two levels](#the-two-levels)
 - [No automatic promotion](#no-automatic-promotion)
+- [Rate limits](#rate-limits)
 - [What the "new" level restricts](#what-the-new-level-restricts)
 - [Moderated crop-library contributions](#moderated-crop-library-contributions)
 - [Provenance flags](#provenance-flags)
@@ -27,8 +28,8 @@ in a queue.
 
 | Level | Constant | Meaning |
 |---|---|---|
-| `new` | `AccountTrustProfile.TRUST_NEW` | The default for every account. Crop-library contributions are queued for review; writes are capped until the account's write limit is lifted (below). |
-| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | Granted explicitly only: normal write throughput, direct edit/publish to the crop library. |
+| `new` | `AccountTrustProfile.TRUST_NEW` | The default for every account. Crop-library contributions are queued for review. |
+| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | Granted explicitly only: direct edit/publish to the crop library. |
 
 There is deliberately no third level. `accounts.trust.
 grant_established_trust()` is the only way to make an account established;
@@ -64,65 +65,74 @@ record of the revoked promotion and gets `automatic_trust_revoked_at`, the
 audit marker of this migration. Its pending proposals, drafts and histories
 are untouched. Reversing the migration restores exactly these accounts.
 
-### The write limit is separate
+### The former new-account write cap
 
-The age and activity rule survives for one purpose only: lifting the
-new-account write cap (`TrustAwareWriteRateThrottle`, below) until #2376
-replaces it with one per-user write budget. `accounts.trust.
-write_limit_lifted(user)` answers it: an established account is never
-capped; any other account is released once it is at least
-`TRUST_ESTABLISHED_MIN_AGE_DAYS` old (default 7, from `user.date_joined`)
-with `TRUST_ESTABLISHED_MIN_ACTIVITY` (default 3) or more crops and planting
-plans across the projects it belongs to. The release is recorded lazily in
-`write_limit_lifted_at` the first time a write request finds the rule met, so
-the counts run at most until then. It grants no crop-library trust, and the
-migration set it for every reset account (to its old `established_at`), so
-no account's private work is throttled harder than before.
+Until #2376 the age and activity rule also lifted a separate new-account
+write cap (100 writes an hour until the account was 7 days old with 3 crops
+or planting plans). It blocked a fresh account's seed-catalogue import and
+plain Graphic autosave, so it was replaced by one write budget for every
+account ([below](#rate-limits)), together with the age and activity rule and
+its `TRUST_ESTABLISHED_MIN_*` settings. The `write_limit_lifted_at` column
+stays in place, unused, so a code rollback still finds it; a later
+migration drops it.
 
-The activity count is a coarse "this looks like a real gardener, not a bulk
--write bot" signal. It is explicitly **not** an ownership check — it counts
-rows in projects the user is a member of, not rows they personally created.
-Don't reuse `_plausible_usage_count()` for anything that needs to be right
-about authorship, and never for trust.
+## Rate limits
+
+Private project data does not depend on account age or trust level: after
+activation every account gets the same limits. All write throttles are
+global default classes in `REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES']`, so
+they cover every endpoint without a per-view opt-in.
+
+| Scope | Class | Counted per | Default | Applies to |
+|---|---|---|---|---|
+| `user_write_burst` | `accounts.throttling.UserWriteBurstRateThrottle` | user | 120/minute | every write |
+| `user_write` | `accounts.throttling.UserWriteRateThrottle` | user | 2000/hour | every write |
+| `library_write` | `accounts.throttling.LibraryWriteRateThrottle` | user | 60/hour | public crop library contributions |
+| `api_token_read` | `farm.agent_api.throttling.ApiTokenReadRateThrottle` | token | 2000/hour | reads with a `ProjectApiToken` |
+
+- **One write budget per user.** A write is any method other than `GET`,
+  `HEAD` and `OPTIONS`, invalid requests included. The browser session and
+  all of the user's project API tokens draw on the same two windows, so
+  creating a second token does not double the budget. 2,000 an hour covers
+  a 1,000-variety import sent one request at a time and heavy Graphic
+  autosave; 120 a minute keeps one client at about two writes a second and
+  means the wait after a burst is under a minute.
+- **The library write scope** applies to every trust level, on top of the
+  write budget and of moderation. A view opts a request in through
+  `is_library_write(request)`: `PublicCropViewSet` for entry edits,
+  translations and change proposals, `CropViewSet` for `publish-public` and
+  a `public-sync` that pushes fields (a preview or a pull-only sync is not
+  counted). Trade-name edits and reports keep their own
+  `public_crop_trade_name_write` / `public_crop_report` scopes.
+- **`X-Client-Declared-Type: agent` changes no limit.** It only sets the
+  `origin_declared_agent` provenance flag, so automation and people get the
+  same limits.
+- **The crop-library token is outside the user budget.** The platform
+  admin's `CropLibraryApiToken` keeps its own `crop_library_token_read` /
+  `crop_library_token_write` ceilings (#1650).
+- **No database work.** The write throttles key on `request.user.pk` and
+  read nothing else; `resolve_trust_level()` does not run on private writes.
+
+Every throttle in `config/rate_limit_headers.py`'s `RateLimitHeadersMixin`
+records its budget once it has counted a request, and
+`RateLimitHeadersMiddleware` answers with the IETF `RateLimit-Policy` and
+`RateLimit` headers (draft-ietf-httpapi-ratelimit-headers, structured form),
+one item per scope that counted the request. A `429` keeps DRF's
+`Retry-After` header and the `retry_after` body field from
+`config.exceptions`. The client-facing description is the
+[Rate limits section of the API guide](./api.md#rate-limits).
 
 ## What the "new" level restricts
 
-**1. Write throughput.** `accounts.throttling.TrustAwareWriteRateThrottle`
-runs as a global default throttle class and caps writes from `new` accounts
-at the `write_new_account` scope (default 100/hour) until their write limit
-is lifted ([above](#the-write-limit-is-separate)). It is a no-op for safe
-methods (`GET`/`HEAD`/`OPTIONS`), anonymous requests, established accounts
-and accounts whose limit was lifted — those are simply left to whatever other
-throttle scopes the endpoint already declares.
+**1. Crop-library contributions go through moderation.** See below.
 
-Because it is a global default class, it is on for every endpoint. There is
-no per-view opt-in for this one, by design: the point is a ceiling across the
-whole write surface, not per-endpoint tuning.
-
-**2. API-token read/write throughput, independent of trust level.**
-`farm.agent_api.throttling.ApiTokenReadRateThrottle`,
-`ApiTokenWriteRateThrottle`, and `ApiTokenWriteDeclaredAgentRateThrottle`
-are global default throttle classes that key on the authenticating
-`ProjectApiToken`'s id (not the user), at the `api_token_read`,
-`api_token_write`, and `api_token_write_declared_agent` scopes respectively.
-Unlike `TrustAwareWriteRateThrottle`, these apply to **every** token request
-regardless of the token owner's trust level — closing the gap where an
-established account's token had no dedicated write ceiling at all. Each
-class is a no-op outside its own method/declaration combination (e.g. the
-write throttle ignores `GET` and ignores a declared-agent request, leaving
-that to the declared-agent class), so all three coexist without double
-counting one request. A session-authenticated request is never seen by any
-of them, since `get_request_api_token()` returns `None` for it.
-
-**3. Crop-library contributions go through moderation.** See below.
-
-**4. A cap on standing moderation backlog per account.**
+**2. A cap on standing moderation backlog per account.**
 `farm.crops.moderation.pending_queue_limit_exceeded()` rejects a new
 `PublicCropChangeProposal` (edit or new-publish) with
 `429 pending_proposal_limit_exceeded` once the submitting account already has
 `PUBLIC_CROP_MAX_PENDING_PROPOSALS_PER_USER` (default 20) proposals sitting
-at `STATUS_PENDING`. This is deliberately independent of the write-rate
-throttles above: those bound requests per hour, so a slow drip that never
+at `STATUS_PENDING`. This is deliberately independent of the
+[rate limits](#rate-limits): those bound requests per hour, so a slow drip that never
 trips the hourly rate could still, given enough hours, pile up an unbounded
 backlog for moderators to work through. The cap is checked per-request in
 `PublicCropViewSet._queue_edit_proposal`, `CropViewSet.publish_public` and the
@@ -176,7 +186,7 @@ session user, `new` accounts included, and never consults
 safeguards act afterwards instead: an append-only history with revert, a
 report action that notifies moderators, and the per-user
 `public_crop_trade_name_write` / `public_crop_report` throttles (on top of
-`TrustAwareWriteRateThrottle`). `ProjectApiToken` cannot reach these
+the per-user write budget). `ProjectApiToken` cannot reach these
 actions at all, so "a token never writes the public library live" still
 holds.
 
@@ -718,17 +728,15 @@ All are read from the environment in `backend/config/settings.py`.
 
 | Setting | Default | Effect |
 |---|---|---|
-| `TRUST_ESTABLISHED_MIN_AGE_DAYS` | `7` | Minimum account age for lifting the new-account write cap (never promotes) |
-| `TRUST_ESTABLISHED_MIN_ACTIVITY` | `3` | Minimum crops + planting plans for lifting the new-account write cap (never promotes) |
-| `THROTTLE_WRITE_NEW_ACCOUNT` | `100/hour` | Write ceiling for `new` accounts |
+| `THROTTLE_USER_WRITE_BURST` | `120/minute` | Burst window of the per-user write budget (browser and tokens together) |
+| `THROTTLE_USER_WRITE` | `2000/hour` | Sustained window of the per-user write budget |
+| `THROTTLE_LIBRARY_WRITE` | `60/hour` | Public crop library contributions per user (every trust level) |
 | `THROTTLE_AUTH_REGISTER` | `5/minute` | Registration attempts per IP |
 | `THROTTLE_AUTH_REGISTER_DOMAIN` | `10/hour` | Registration attempts per email domain |
 | `THROTTLE_AUTH_REGISTER_SUCCESS_PER_IP` | `3/hour` (`100000/hour` in dev/test) | Successful registrations per IP |
 | `ACTIVATION_RESEND_COOLDOWN_SECONDS` | `60` | Wait between activation-email resends per address |
 | `ACTIVATION_RESEND_MAX_PER_HOUR` | `5` | Activation-email resends per address in a rolling hour |
 | `THROTTLE_API_TOKEN_READ` | `2000/hour` | Read ceiling per `ProjectApiToken` |
-| `THROTTLE_API_TOKEN_WRITE` | `300/hour` | Write ceiling per `ProjectApiToken` (not declared as an agent) |
-| `THROTTLE_API_TOKEN_WRITE_DECLARED_AGENT` | `600/hour` | Write ceiling per `ProjectApiToken` declared as an agent |
 | `PUBLIC_CROP_MAX_PENDING_PROPOSALS_PER_USER` | `20` | Cap on one account's standing moderation-queue backlog |
 | `THROTTLE_PUBLIC_CROP_TRADE_NAME_WRITE` | `30/hour` | Trade-name edits and reverts per user (every trust level) |
 | `THROTTLE_PUBLIC_CROP_REPORT` | `20/hour` | Library reports per user |
@@ -745,8 +753,8 @@ All are read from the environment in `backend/config/settings.py`.
 | `THROTTLE_CLIENT_ERROR_REPORT` | `10/hour` | Turnstile client error reports per IP |
 | `THROTTLE_CLIENT_ERROR_REPORT_GLOBAL` | `60/hour` | Turnstile client error reports across all clients |
 
-The E2E backend raises the trust/registration rates in
-`frontend/playwright.config.ts` alongside the auth rates already raised
+The E2E backend raises the write and registration rates in
+`frontend/playwright.webservers.ts` alongside the auth rates already raised
 there. Every fixture account is created moments before use, so the whole
 suite runs at the `new` trust level against one shared email domain — the
 production defaults would throttle it. See
@@ -765,11 +773,9 @@ Stated plainly so nobody re-derives them from the code:
   moderated until someone calls `grant_established_trust()` for it; there is
   no admin screen for that yet, by design (see
   [No automatic promotion](#no-automatic-promotion)).
-- **The write limit still costs queries until it is lifted.**
-  `write_limit_lifted()` runs `get_or_create` plus, for an account that is old
-  enough but not yet released, two `COUNT` queries — on every write request
-  from such an account, via the global throttle class. Once the rule is met
-  the release is stored and only the profile lookup remains.
+- **Write budgets are per user, not per project.** A member of several
+  projects shares one budget across all of them, and a project's members
+  each bring their own.
 
 ## Related documentation
 

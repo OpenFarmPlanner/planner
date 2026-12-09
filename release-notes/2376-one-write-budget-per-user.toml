@@ -1,0 +1,24 @@
+id = "2376-one-write-budget-per-user"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Neue Konten werden nach 100 Änderungen pro Stunde nicht mehr gebremst, etwa in der grafischen Anbauplanung oder beim Import per API-Token."
+
+[text.en]
+summary = "New accounts are no longer held back after 100 changes an hour, for example in the graphical planting planner or when importing with an API token."
+
+[text.fr]
+summary = "Les nouveaux comptes ne sont plus freinés après 100 modifications par heure, par exemple dans la planification graphique ou lors d'un import par jeton d'API."
+
+[text.es]
+summary = "Las cuentas nuevas ya no se frenan tras 100 cambios por hora, por ejemplo en la planificación gráfica o al importar con un token de API."
+
+[text.it]
+summary = "I nuovi account non vengono più rallentati dopo 100 modifiche all'ora, ad esempio nella pianificazione grafica o importando con un token API."
+
+[text.pt]
+summary = "As contas novas já não são travadas após 100 alterações por hora, por exemplo no planeamento gráfico ou ao importar com um token de API."
+
+[text.nl]
+summary = "Nieuwe accounts worden niet meer afgeremd na 100 wijzigingen per uur, bijvoorbeeld in de grafische teeltplanning of bij een import met een API-token."

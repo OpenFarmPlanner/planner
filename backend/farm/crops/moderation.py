@@ -51,8 +51,8 @@ def pending_queue_limit_exceeded(request: Request) -> bool:
     routed into the queue by `requires_moderation_queue`) can flood the
     moderation queue while contributions are still pending a human decision.
     Rejecting new proposals here is independent of the write-rate throttles
-    (`accounts.throttling.TrustAwareWriteRateThrottle`,
-    `farm.agent_api.throttling`): those bound requests per hour, this bounds
+    (`accounts.throttling.UserWriteRateThrottle` and
+    `LibraryWriteRateThrottle`): those bound requests per hour, this bounds
     standing backlog regardless of how slowly it was built up.
     """
     from farm.models import PublicCropChangeProposal

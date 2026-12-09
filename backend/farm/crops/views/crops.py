@@ -1,6 +1,7 @@
 """API endpoints for crops (CRUD, history, publish, undelete)."""
 
 from collections import ChainMap
+from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
 
@@ -331,6 +332,15 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
             'deletes_general_crop': crop.variety_normalized is None,
             'group_without_general': crop.variety_normalized is not None and not has_general_entry,
         }
+
+    def is_library_write(self, request: Request) -> bool:
+        """Publishing and the push part of a sync draw on the library write scope (#2376)."""
+        if self.action == 'publish_public':
+            return True
+        data = request.data if isinstance(request.data, Mapping) else {}
+        if self.action != 'public_sync' or data.get('preview_only') is True:
+            return False
+        return bool(_request_field_list(data.get('push_fields', [])))
 
     def perform_create(self, serializer):
         instance = serializer.save(project=self.request.active_project)
