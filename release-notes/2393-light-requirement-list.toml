@@ -1,0 +1,38 @@
+id = "2393-light-requirement-list"
+category = "fixed"
+highlight = false
+
+[text.de]
+summary = "Die API gibt die geeigneten Lichtverhältnisse einer Kultur jetzt immer als Liste zurück, auch bei nur einem Wert."
+details = """
+Für eigene Skripte und Agenten: Statt "full_sun" kommt jetzt ["full_sun"] zurück, statt eines leeren Texts eine leere Liste. Wer bisher einen Text erwartet hat, liest stattdessen die Liste. Einzelwerte werden beim Schreiben weiterhin angenommen."""
+
+[text.en]
+summary = "The API now always returns a crop's suitable light conditions as a list, even for a single value."
+details = """
+For your own scripts and agents: instead of "full_sun" you now get ["full_sun"], and an empty list instead of empty text. If you expected text so far, read the list instead. Single values are still accepted when writing."""
+
+[text.fr]
+summary = "L'API renvoie désormais toujours l'exposition adaptée d'une culture sous forme de liste, même pour une seule valeur."
+details = """
+Pour vos propres scripts et agents : au lieu de "full_sun", vous recevez désormais ["full_sun"], et une liste vide au lieu d'un texte vide. Si vous attendiez un texte jusqu'ici, lisez la liste à la place. Les valeurs uniques restent acceptées à l'écriture."""
+
+[text.es]
+summary = "La API devuelve ahora siempre la exposición solar adecuada de un cultivo como lista, incluso con un solo valor."
+details = """
+Para tus propios scripts y agentes: en lugar de "full_sun" recibes ahora ["full_sun"], y una lista vacía en lugar de un texto vacío. Si hasta ahora esperabas un texto, lee la lista en su lugar. Los valores únicos se siguen aceptando al escribir."""
+
+[text.it]
+summary = "L'API restituisce ora sempre l'esposizione alla luce di una coltura come elenco, anche con un solo valore."
+details = """
+Per i tuoi script e agenti: invece di "full_sun" ora ricevi ["full_sun"], e un elenco vuoto invece di un testo vuoto. Se finora ti aspettavi un testo, leggi invece l'elenco. I valori singoli restano accettati in scrittura."""
+
+[text.pt]
+summary = "A API devolve agora sempre a exposição solar adequada de uma cultura como lista, mesmo com um único valor."
+details = """
+Para os seus próprios scripts e agentes: em vez de "full_sun" recebe agora ["full_sun"], e uma lista vazia em vez de um texto vazio. Quem esperava um texto até agora deve ler a lista. Os valores únicos continuam a ser aceites na escrita."""
+
+[text.nl]
+summary = "De API geeft de geschikte lichtomstandigheden van een gewas nu altijd als lijst terug, ook bij één waarde."
+details = """
+Voor je eigen scripts en agents: in plaats van "full_sun" krijg je nu ["full_sun"] terug, en een lege lijst in plaats van lege tekst. Verwachtte je tot nu toe tekst, lees dan de lijst. Losse waarden worden bij het schrijven nog steeds geaccepteerd."""

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase
 
 from crops.models import CropSpecies
-from farm.models import Bed, Crop, Field, Location, Project, Season
+from farm.models import Bed, Crop, Field, Location, Project, PublicCrop, Season
 from farm.services.field_duplication import duplicate_field
 from farm.services.site_conditions import (
     INHERITED_SITE_CONDITION_FIELDS,
@@ -223,3 +223,53 @@ class CropSiteSuitabilityApiTest(ProjectApiTestCase):
         self.assertEqual(preview.status_code, 404, preview.data)
         missing_bed = self.client.get(self.undated_check_url, {'crop_id': self.crop.pk})
         self.assertEqual(missing_bed.status_code, 400)
+
+
+class CropLightRequirementContractTest(ProjectApiTestCase):
+    """`light_requirement` is answered as a list for any number of values (#2393)."""
+
+    def _crop_url(self) -> str:
+        return f'{API}/crops/{self.crop.id}/'
+
+    def test_private_crop_responses_are_always_lists(self) -> None:
+        cases = [
+            ([], []),
+            (['full_sun'], ['full_sun']),
+            (['shade', 'full_sun'], ['full_sun', 'shade']),
+            # Legacy scalar writes keep working and read back as a list.
+            ('partial_shade', ['partial_shade']),
+            ('', []),
+        ]
+        for sent, expected in cases:
+            with self.subTest(sent=sent):
+                written = self.client.patch(
+                    self._crop_url(), {'light_requirement': sent}, format='json',
+                )
+                self.assertEqual(written.status_code, 200, written.data)
+                self.assertEqual(written.data['light_requirement'], expected)
+                detail = self.client.get(self._crop_url())
+                self.assertEqual(detail.data['light_requirement'], expected)
+                listed = self.client.get(f'{API}/crops/')
+                rows = listed.data['results'] if isinstance(listed.data, dict) else listed.data
+                row = next(item for item in rows if item['id'] == self.crop.id)
+                self.assertEqual(row['light_requirement'], expected)
+
+    def test_invalid_values_are_still_rejected(self) -> None:
+        for sent in (['sunny'], 'sunny', ['full_sun'] * 4):
+            with self.subTest(sent=sent):
+                response = self.client.patch(
+                    self._crop_url(), {'light_requirement': sent}, format='json',
+                )
+                self.assertEqual(response.status_code, 400)
+
+    def test_public_crop_responses_are_always_lists(self) -> None:
+        for stored, expected in (([], []), (['full_sun'], ['full_sun']), ('shade', ['shade'])):
+            with self.subTest(stored=stored):
+                entry = PublicCrop.objects.create(
+                    name=f'Light {expected}', variety='', status=PublicCrop.STATUS_PUBLISHED,
+                    created_by=self.user, light_requirement=stored,
+                )
+                response = self.client.get(f'{API}/public-crops/{entry.id}/')
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data['light_requirement'], expected)
+

@@ -215,6 +215,15 @@ returned offers alongside its edits until this change, and tabs opened before
 that deploy still do. Once no such client remains, sending both will be
 rejected with `400`.
 
+## Light requirement
+
+`light_requirement` (crops and public crop entries) is always answered as an
+array of `full_sun`, `partial_shade` and `shade`: `[]` when unset,
+`["full_sun"]` for one value, several values in that order. Send an array as
+well. A single string (`"full_sun"`) or `""` is still accepted on writes for
+older clients, but responses never return a string since #2393; a client that
+read a string for one value has to read the array instead.
+
 ## Plant families
 
 `crop_family` is the **botanical name** of a family from the curated list at
