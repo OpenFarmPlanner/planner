@@ -23,7 +23,8 @@ def dispatch() -> None:
             tags.append(match[1])
     if not tags:
         raise RuntimeError(
-            f'main ({sha}) has no release tag. Check the Release workflow and its version PR. '
+            f'main ({sha}) has no release tag. Check the Release workflow and its version PR; '
+            'release the open batch with: gh workflow run release.yml --ref main -f merge=true. '
             'Once the protected release process publishes a tag on main, run make release-e2e again.'
         )
 
