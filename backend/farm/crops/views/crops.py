@@ -71,6 +71,12 @@ from farm.services.crop_colors import (
 from farm.services.crop_companions import KINDS, link_free_text_companions
 from farm.services.crop_deletion import MAX_BULK_CROPS, crop_group_query, crops_affected_by_delete
 from farm.services.crop_import.field_specs import seed_rate_unit_constraints_payload
+from farm.services.crop_import.limits import (
+    ImportInProgress,
+    import_in_progress_response,
+    project_import_slot,
+    too_many_rows_response,
+)
 from farm.services.crop_import.spreadsheet import (
     apply_crop_import,
     apply_crop_import_companions,
@@ -453,6 +459,8 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
                 detail='Request body must be an array of crop objects.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+        if (refusal := too_many_rows_response(rows)) is not None:
+            return refusal
 
         if not isinstance(known_names, list) or any(
             not isinstance(name, str) for name in known_names
@@ -478,11 +486,15 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
             for key, (kind, notes) in prior_companion_plan.items()
         }
         companion_plan = {}
-        results = preview_crop_import(
-            request.active_project, rows, known_names=known_names,
-            companion_note_language=language,
-            companion_plan=ChainMap(companion_plan, prior_companion_plan),
-        )
+        try:
+            with project_import_slot(request.active_project.pk):
+                results = preview_crop_import(
+                    request.active_project, rows, known_names=known_names,
+                    companion_note_language=language,
+                    companion_plan=ChainMap(companion_plan, prior_companion_plan),
+                )
+        except ImportInProgress:
+            return import_in_progress_response()
         return Response(
             {'results': results, 'companion_plan': companion_plan}, status=status.HTTP_200_OK,
         )
@@ -506,6 +518,8 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
                 detail='Items must be an array of crop objects.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+        if (refusal := too_many_rows_response(items)) is not None:
+            return refusal
 
         phase = request.data.get('phase')
         if phase not in (None, 'crops', 'companions', 'finalize'):
@@ -524,7 +538,7 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
         from farm.history.import_operations import ImportOperationConflict, execute_import_request
 
         try:
-            with revision_actor(request.user):
+            with project_import_slot(request.active_project.pk), revision_actor(request.user):
                 summary = execute_import_request(
                     request.active_project,
                     request_id=request.data.get("import_operation_id"),
@@ -533,6 +547,8 @@ class CropViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
                     phase=phase,
                     run=lambda: self._apply_import_phase(request, items, phase, language),
                 )
+        except ImportInProgress:
+            return import_in_progress_response()
         except ImportOperationConflict:
             return api_error_response(
                 code="crop_import_operation_unavailable",

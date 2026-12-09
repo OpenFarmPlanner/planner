@@ -105,6 +105,8 @@ class FieldAnalysis:
     errors: list[dict[str, str]] = field(default_factory=list)
     current_value: Any = None
     changes_existing: bool = False
+    # Itemized changes for list-valued catalogue fields (offers, windows), see catalogue_fields.
+    changes: list[dict[str, Any]] | None = None
 
     @property
     def is_usable(self) -> bool:
@@ -113,7 +115,7 @@ class FieldAnalysis:
 
     def to_dict(self) -> dict[str, Any]:
         """Return the JSON-serializable preview representation."""
-        return {
+        result = {
             'field': self.field_name,
             'source_key': self.source_key,
             'source_value': _jsonable(self.source_value),
@@ -126,6 +128,9 @@ class FieldAnalysis:
             'current_value': _jsonable(self.current_value),
             'changes_existing': self.changes_existing,
         }
+        if self.changes is not None:
+            result['changes'] = _jsonable(self.changes)
+        return result
 
 
 def _issue(code: str, detail: str = '') -> dict[str, str]:
@@ -676,7 +681,10 @@ def analyze_item(
             'errors': [_issue('not_a_list', 'Each import row must be an object.')],
         }
 
-    recognized, ignored = _map_payload_keys(raw_item)
+    from .catalogue_fields import analyze_catalogue_fields, split_catalogue_keys
+
+    crop_fields, catalogue = split_catalogue_keys(raw_item)
+    recognized, ignored = _map_payload_keys(crop_fields)
     analyses = {
         name: analyze_field(spec, source_key, raw_value, implied_unit)
         for name, (spec, source_key, raw_value, implied_unit) in recognized.items()
@@ -739,6 +747,11 @@ def analyze_item(
         row_errors.append(_issue('specific_properties_invalid', str(error)))
     if existing is not None:
         _annotate_existing_values(analyses, existing)
+    cultivation_types = analyses.get('cultivation_types')
+    analyses.update(analyze_catalogue_fields(
+        catalogue, existing,
+        cultivation_types.api_value if cultivation_types and not cultivation_types.errors else None,
+    ))
 
     action = _decide_action(analyses, existing, row_errors)
     return {

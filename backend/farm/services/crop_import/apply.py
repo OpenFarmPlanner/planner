@@ -19,11 +19,13 @@ from farm.crops.serializers import CropSerializer
 from farm.history.records import revision_actor
 from farm.models import CropImportDraft
 from farm.services.crop_companions import link_free_text_companions
+from farm.services.crop_inheritance import lock_crop_project
 
 from .analysis import ACTION_CREATE, ACTION_SKIP, ACTION_UPDATE
+from .catalogue_fields import CATALOGUE_KEYS, CatalogueWrite
 from .field_specs import INHERIT_DISPLAY_COLOR
 from .specific_properties import apply_specific_property_cells
-from .spreadsheet import resolve_import_crop_species
+from .spreadsheet import add_supplier_rows, resolve_import_crop_species
 
 # Canonical (metre-based) field names mapped to the centimetre-based fields the
 # existing CropSerializer exposes. The agent-facing contract stays in SI
@@ -62,6 +64,8 @@ def build_serializer_payload(item: dict[str, Any]) -> dict[str, Any]:
             continue
         name = field_entry['field']
         value = field_entry['api_value']
+        if name in CATALOGUE_KEYS:
+            continue  # Written by CatalogueWrite.
         if value is None and name != 'plant_health':
             continue
         if name == 'display_color':
@@ -83,9 +87,11 @@ def _apply_row(item: dict[str, Any], *, project, context: dict[str, Any]) -> dic
     from farm.models import Crop
 
     payload = build_serializer_payload(item)
+    catalogue = CatalogueWrite(item)
     action = item['action']
 
     if action == ACTION_CREATE:
+        payload.update(catalogue.crop_payload(None))
         resolve_import_crop_species(payload)
         apply_specific_property_cells(payload)
         serializer = CropSerializer(data=payload, context=context)
@@ -94,6 +100,7 @@ def _apply_row(item: dict[str, Any], *, project, context: dict[str, Any]) -> dic
         # token's bound project, so a payload can never place a crop in a
         # different project.
         crop = serializer.save(project=project, creation_origin=Crop.CREATION_FILE_IMPORT)
+        add_supplier_rows(crop, catalogue.supplier_names, catalogue.offer_import)
         return {'index': item['index'], 'action': ACTION_CREATE, 'crop_id': crop.id}
 
     existing = Crop.objects.filter(project=project, pk=item['matched_crop_id']).first()
@@ -102,10 +109,12 @@ def _apply_row(item: dict[str, Any], *, project, context: dict[str, Any]) -> dic
             'match_disappeared',
             f"The crop matched for row {item['index']} no longer exists. Re-run the preview.",
         )
+    payload.update(catalogue.crop_payload(existing))
     apply_specific_property_cells(payload, existing)
     serializer = CropSerializer(existing, data=payload, partial=True, context=context)
     serializer.is_valid(raise_exception=True)
     crop = serializer.save()
+    add_supplier_rows(crop, catalogue.supplier_names, catalogue.offer_import)
     return {'index': item['index'], 'action': ACTION_UPDATE, 'crop_id': crop.id}
 
 
@@ -186,6 +195,10 @@ def apply_import_draft(
 
     with transaction.atomic():
         items = sorted(draft.preview['items'], key=lambda item: bool(item['identity']['variety']))
+        if any(CatalogueWrite(item).writes_suppliers for item in items
+               if item['action'] != ACTION_SKIP):
+            # Serializes supplier creation with other writers, like the spreadsheet import.
+            lock_crop_project(project.pk)
         for item in items:
             if item['action'] == ACTION_SKIP:
                 rows.append({

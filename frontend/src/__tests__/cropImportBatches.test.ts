@@ -234,6 +234,18 @@ it('stops on a project switch and retains the original binding and confirmed out
   for (const [body] of applyAPI.mock.calls) expect(body.expected_project_id).toBe(42);
 });
 
+it('stops when another import of the project is running and keeps the unsent rows unsaved', async () => {
+  const payload = rows(201);
+  const success = applyAPI.getMockImplementation()!;
+  applyAPI.mockImplementationOnce(success).mockRejectedValueOnce({
+    response: { status: 409, data: { code: 'crop_import_in_progress', retry_after: 30 } },
+  });
+  const result = await applyCropImportBatches(payload, previews(payload), options, progress);
+  expect(result.created_count).toBe(200);
+  expect(result.interrupted?.kind).toBe('in_progress');
+  expect(result.outcomes[200].status).toBe('not_sent');
+});
+
 it('retains confirmed crop writes when the companion phase or final linking fails', async () => {
   const payload = [{ name: 'A', good_companions: [{ name: 'B' }] }];
   const success = applyAPI.getMockImplementation()!;

@@ -121,6 +121,8 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `warnings_not_acknowledged` | 400 | crop import apply | Send `acknowledge_warnings: true`. |
 | `match_disappeared` | 400 | crop import apply | A matched crop was deleted after the preview. |
 | `execution_failed` | 400 | crop import apply | A row failed to save; the whole import was rolled back. |
+| `crop_import_too_many_rows` | 400 | crop import preview/apply, spreadsheet import | More than 500 rows in one request (`max_rows`); split the batch. |
+| `crop_import_in_progress` | 409 | crop import preview/apply, spreadsheet import | Another import request of the project is running; retry after `retry_after` seconds (`Retry-After` header). |
 | `crop_name_required` | 400 | `publish-public` | The crop has no name. |
 | `public_library_terms_required` | 400 | `publish-public` | Send `accepted_public_library_terms: true` once. |
 | `public_crop_publishing_checks_failed` | 400 | `publish-public` | Data-quality checks failed; `checks.blocking_reasons` names every failed check (`missing_crop_species`, `crop_species_unavailable`, `missing_original_language`, `missing_required_fields`, `duplicates`). |

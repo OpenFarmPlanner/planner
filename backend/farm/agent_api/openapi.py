@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import Any
 
 from crops.specific_properties import REGISTRY
-
 from farm.services.crop_import.field_specs import (
     CROP_FIELD_SPECS,
     KIND_BOOLEAN,
@@ -25,6 +24,11 @@ from farm.services.crop_import.field_specs import (
     KIND_STRING_LIST,
     FieldSpec,
     seed_rate_unit_constraints_payload,
+)
+from farm.services.crop_import.limits import (
+    IMPORT_IN_PROGRESS_CODE,
+    MAX_IMPORT_ROWS,
+    TOO_MANY_ROWS_CODE,
 )
 
 OPENAPI_VERSION = '3.1.0'
@@ -117,7 +121,112 @@ def build_crop_import_item_schema() -> dict[str, Any]:
         ),
         'required': ['name'],
         'additionalProperties': True,
-        'properties': {spec.name: _field_schema(spec) for spec in CROP_FIELD_SPECS},
+        'properties': {
+            **{spec.name: _field_schema(spec) for spec in CROP_FIELD_SPECS},
+            **_catalogue_import_properties(),
+        },
+    }
+
+
+def _catalogue_import_properties() -> dict[str, Any]:
+    """Supplier offers, windows and seed requirements, read like the spreadsheet import."""
+    from farm.services.crop_import.spreadsheet import TIMING_WINDOW_COLUMNS
+    from farm.services.crop_import.supplier_offers import (
+        LEGACY_PRICE_KEY,
+        MAX_OFFERS_PER_CROP,
+        MAX_PACKAGES_PER_OFFER,
+        OFFER_STATUS_FIELDS,
+        OFFER_TEXT_FIELDS,
+        PACKAGE_UNITS,
+        SELECTED_SUPPLIER_KEY,
+        SUPPLIER_OFFERS_KEY,
+    )
+
+    package = {
+        'type': 'object',
+        'required': ['size_value', 'size_unit'],
+        'properties': {
+            'size_value': {'type': 'number', 'exclusiveMinimum': 0},
+            'size_unit': {'type': 'string', 'enum': list(PACKAGE_UNITS)},
+            'price': {
+                'type': ['string', 'number', 'null'],
+                'description': 'Package price in the offer\'s package_currency.',
+            },
+        },
+    }
+    offer = {
+        'type': 'object',
+        'required': ['supplier_name'],
+        'properties': {
+            'supplier_name': {'type': 'string', 'description': 'Matched by normalized name.'},
+            'supplier_homepage_url': {
+                'type': 'string', 'description': 'Used only when the supplier is created.',
+            },
+            **{name: {'type': ['string', 'null']} for name in OFFER_TEXT_FIELDS},
+            **{name: {'type': ['string', 'null']} for name in OFFER_STATUS_FIELDS},
+            'germination_rate': {
+                'type': ['number', 'string', 'null'], 'minimum': 0, 'maximum': 100,
+            },
+            'package_currency': {
+                'type': ['string', 'null'], 'description': 'ISO 4217 code, e.g. EUR.',
+            },
+            LEGACY_PRICE_KEY: {
+                'type': ['number', 'string', 'null'],
+                'description': 'Offer-level price without package.',
+            },
+            'packages': {'type': 'array', 'maxItems': MAX_PACKAGES_PER_OFFER, 'items': package},
+        },
+    }
+    window_cell = {
+        'type': ['string', 'null'],
+        'description': (
+            'Windows of this kind as text, e.g. "early March to late April; week 30". '
+            'Replaces only the windows of this kind. An unreadable cell is dropped '
+            'with a warning.'
+        ),
+        'examples': ['early March to late April', 'week 10 to 14; September'],
+    }
+    return {
+        SUPPLIER_OFFERS_KEY: {
+            'type': ['array', 'null'],
+            'maxItems': MAX_OFFERS_PER_CROP,
+            'items': offer,
+            'description': (
+                'Every offer of this crop with packages and prices. Offers are added or '
+                'updated by supplier name; empty values never clear stored ones, and '
+                'offers or packages the payload omits stay. See docs/supplier-seed-status.md.'
+            ),
+            'examples': [[{
+                'supplier_name': 'Example Seeds', 'supplier_product_name': 'Carrot Nantes 2',
+                'seed_status': 'organic', 'package_currency': 'EUR',
+                'packages': [{'size_value': 500, 'size_unit': 'seeds', 'price': '3.20'},
+                             {'size_value': 10, 'size_unit': 'g', 'price': '6.90'}],
+            }]],
+        },
+        SELECTED_SUPPLIER_KEY: {
+            'type': ['string', 'null'],
+            'description': (
+                'Supplier used for seed demand; it needs an offer on the crop. null clears '
+                'the selection; omit the key to leave it unchanged.'
+            ),
+            'examples': ['Example Seeds'],
+        },
+        'supplier_names': {
+            'type': 'array', 'items': {'type': 'string'},
+            'description': 'Suppliers to associate without offer details.',
+            'examples': [['Example Seeds', 'Local Nursery']],
+        },
+        **{column: window_cell for column in TIMING_WINDOW_COLUMNS},
+        'timing_windows': {
+            'type': 'array',
+            'description': (
+                "The crop's own windows as written by the crop endpoints; window cells "
+                'above replace their kind within this list.'
+            ),
+            'examples': [[{'kind': 'direct_sowing', 'unit': 'iso_week',
+                           'start_week': 14, 'end_week': 22}]],
+        },
+        'seed_requirements': _seed_requirements_schema(),
     }
 
 
@@ -310,6 +419,14 @@ def _preview_field_schema() -> dict[str, Any]:
             },
             'current_value': {'description': 'Currently stored value when a crop matched.'},
             'changes_existing': {'type': 'boolean'},
+            'changes': {
+                'type': 'array',
+                'items': {'type': 'object'},
+                'description': (
+                    'Only for supplier offers, the selection, supplier names and windows of '
+                    'a matched crop: each offer, package or window change the row makes.'
+                ),
+            },
             'warnings': {'type': 'array', 'items': {'$ref': '#/components/schemas/Issue'}},
             'errors': {'type': 'array', 'items': {'$ref': '#/components/schemas/Issue'}},
         },
@@ -482,6 +599,14 @@ def _crop_paths() -> dict[str, Any]:
     }
 
 
+_IMPORT_IN_PROGRESS_RESPONSE = {
+    'description': (
+        f'`{IMPORT_IN_PROGRESS_CODE}`: another import request of this project is running. '
+        'Retry after `retry_after` seconds (also sent as the Retry-After header).'
+    ),
+}
+
+
 def _import_paths() -> dict[str, Any]:
     """Return the path items for the two-step crop import."""
     return {
@@ -505,6 +630,11 @@ def _import_paths() -> dict[str, Any]:
                                     'items': {
                                         'type': 'array',
                                         'minItems': 1,
+                                        'maxItems': MAX_IMPORT_ROWS,
+                                        'description': (
+                                            f'At most {MAX_IMPORT_ROWS} rows; split a larger '
+                                            'catalogue into several drafts.'
+                                        ),
                                         'items': {'$ref': '#/components/schemas/CropImportItem'},
                                     },
                                     'source_label': {'type': 'string', 'maxLength': 200},
@@ -521,7 +651,14 @@ def _import_paths() -> dict[str, Any]:
                                 'schema': {'$ref': '#/components/schemas/CropImportDraft'}
                             }
                         },
-                    }
+                    },
+                    '400': {
+                        'description': (
+                            f'`{TOO_MANY_ROWS_CODE}`: more than {MAX_IMPORT_ROWS} rows; '
+                            'split the batch.'
+                        ),
+                    },
+                    '409': _IMPORT_IN_PROGRESS_RESPONSE,
                 },
             }
         },
@@ -601,6 +738,7 @@ def _import_paths() -> dict[str, Any]:
                 'responses': {
                     '200': {'description': 'Import result.'},
                     '400': {'description': 'Draft not executable; see the "code" member.'},
+                    '409': _IMPORT_IN_PROGRESS_RESPONSE,
                 },
             },
         },

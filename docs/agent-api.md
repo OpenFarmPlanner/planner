@@ -464,6 +464,7 @@ Per row it reports `action` (`create` / `update` / `skip` / `blocked`),
 | `confidence` | `exact` / `converted` / `needs_clarification` / `invalid` |
 | `current_value` | what is stored today, when a crop matched |
 | `changes_existing` | whether applying would change it |
+| `changes` | only for the supplier and window fields below: each offer, package, selection or window change of a matched crop |
 | `warnings`, `errors` | machine codes plus human messages |
 
 Rendered as a table, the two cases from the specification look like this:
@@ -472,6 +473,58 @@ Rendered as a table, the two cases from the specification look like this:
 |---|---|---:|---:|---|
 | Brokkoli | `row_spacing_m` | 50 cm | 0.5 m | `converted` |
 | Karotte | `seed_rate_direct_value` | 5, no unit | – | `needs_clarification` |
+
+### Supplier catalogues, windows and seed requirements (#2378)
+
+Besides the crop fields of the specs, a row takes the supplier and planning
+values of the crops page's spreadsheet import, with the same parsers and merge
+rules (`farm/services/crop_import/catalogue_fields.py` reuses
+`supplier_offers.py`, `supplier_associations.py` and `timing_windows.py`):
+
+| Key | Content |
+|---|---|
+| `supplier_offers` | every offer of the crop: `supplier_name`, `supplier_homepage_url`, product name and links, `notes`, `seed_status`, `seed_exemption_status`, `germination_rate`, `package_currency`, `legacy_price` and `packages` (`size_value`, `size_unit` `g`/`seeds`, `price`) |
+| `selected_supplier_name` | the seed-demand supplier; it needs an offer on the crop. `null` clears it, an omitted key leaves it |
+| `supplier_names` | suppliers to associate without offer details |
+| `pre_cultivation_windows`, `direct_sowing_windows`, `planting_windows`, `harvest_windows` | windows of one kind as text; each replaces only its kind |
+| `timing_windows` | the crop's own windows as the crop endpoints write them |
+| `seed_requirements` | the seed-rate object of the crop endpoints, keyed by cultivation method |
+
+Offers are added or updated by supplier name. An empty value never clears a
+stored one, and offers or packages the row omits stay
+([merge rules](supplier-seed-status.md)). The preview shows the normalized
+offers in `api_value` and, for a matched crop, each change in `changes`. A
+repeated catalogue is `skip`. A currency that conflicts with stored package
+prices (`supplier_offer_currency_conflict`), a selection without an offer
+(`selected_supplier_without_offer`) or an invalid offer
+(`invalid_supplier_offers`) blocks the row. An unreadable window cell is
+dropped with a warning, as in the spreadsheet import. `supplier_name` keeps its
+role in the identity and is not superseded by `selected_supplier_name`.
+
+### Batches and concurrency
+
+A preview takes **at most 500 rows**; more are refused with
+`400 crop_import_too_many_rows` (`max_rows`) before any analysis. A project
+runs one import request at a time, on this surface and on the crops page's
+spreadsheet import alike. A second request gets
+`409 crop_import_in_progress` with `retry_after` seconds and a `Retry-After`
+header; imports of other projects are not affected. Import a larger catalogue
+as consecutive drafts:
+
+```python
+for start in range(0, len(rows), 500):
+    batch = {'items': rows[start:start + 500]}
+    draft = post('/api/crop-imports/preview/', batch)
+    while draft.status_code == 409:  # crop_import_in_progress
+        sleep(int(draft.headers['Retry-After']))
+        draft = post('/api/crop-imports/preview/', batch)
+    post(f"/api/crop-imports/{draft.json()['draft_id']}/apply/",
+         {'confirm': True, 'checksum': draft.json()['checksum'], 'acknowledge_warnings': True})
+```
+
+The slot lives in the shared cache. Like the rate limits it lapses when the
+cache is unavailable: it protects server capacity, while the project row lock
+and the idempotency below keep concurrent writes correct.
 
 **Apply** re-reads the stored draft — it never re-analyzes a payload sent with
 the apply call — and refuses unless all of the following hold:
@@ -524,18 +577,17 @@ naming the same crop is blocked with `duplicate_in_payload`.
   with any token. Global history restore remains session-only.
 - **Read-only supporting data.** Suppliers, locations, fields, beds, planting
   plans, and tasks can be read but not changed with a token. An import can
-  create a supplier indirectly via `supplier_name`, but there is no supplier
-  write endpoint.
+  create suppliers indirectly through `supplier_name`, `supplier_offers` and
+  `supplier_names`, but there is no supplier write endpoint.
 - **Three coarse scopes only.** There is no separate per-field or per-resource
   grant beyond the dedicated crop delete/restore scope.
 - **One project per token.** Working across two projects means two tokens. This
   is the point, not an oversight.
 - **Drafts expire after two hours** and are not garbage-collected on a schedule;
   expired rows stay in the table until someone prunes them.
-- **`seed_requirements`, seed packages, images, and supplier rows** are not part
-  of the preview/apply import schema yet. `seed_requirements` is available on
-  direct crop create/update endpoints; seed packages remain editable through
-  the browser and crop endpoints.
+- **Seed packages (stock) and images** are not part of the preview/apply
+  import schema. Seed packages remain editable through the browser and crop
+  endpoints.
 - **`last_used_at` is coalesced** to at most one write per minute, so it is
   accurate to the minute rather than the request.
 - **Rate limiting is not per-endpoint.** Reads are capped per token
@@ -560,9 +612,12 @@ naming the same crop is blocked with `duplicate_in_payload`.
 | `backend/farm/services/crop_import/units.py` | value/unit parsing and conversion |
 | `backend/farm/services/crop_import/analysis.py` | preview generation |
 | `backend/farm/services/crop_import/apply.py` | transactional execution |
+| `backend/farm/services/crop_import/catalogue_fields.py` | supplier offers, windows and seed requirements of a draft row |
+| `backend/farm/services/crop_import/limits.py` | 500-row cap and the per-project import slot, shared with the spreadsheet import |
 | `frontend/src/pages/accountSettingsApiTokensCard.tsx` | token management UI |
 
 `backend/farm/services/crop_import/spreadsheet.py` sits in the same package but
-is **not** part of this surface: it backs the crops page's own
+is **not** part of this surface (only its supplier and window helpers are
+shared): it backs the crops page's own
 `POST /api/crops/import/preview/` and `/import/apply/`, which take spreadsheet
 rows directly instead of going through a `CropImportDraft`.
