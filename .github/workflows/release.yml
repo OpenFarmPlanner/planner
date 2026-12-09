@@ -3,7 +3,12 @@ name: Release
 on:
   push:
     branches: [main]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      merge:
+        description: Release now - enable checked auto-merge of the open version PR
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -94,7 +99,10 @@ jobs:
       # PAT-authored PRs start normal CI without a manual workflow approval.
       # Main protection applies to this credential too; only the reserved
       # automation/release branch is pushed, with an explicit lease.
-      - name: Prepare or update the version PR and enable checked auto-merge
+      # Pushes only keep the version PR current, so merges do not move main
+      # twice; a manual run with merge=true releases the batch.
+      - name: Prepare or update the version PR; enable checked auto-merge on request
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+          OFP_RELEASE_MERGE: ${{ github.event_name == 'workflow_dispatch' && inputs.merge && 'true' || 'false' }}
         run: python scripts/ci/release_pr.py prepare

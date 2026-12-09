@@ -496,11 +496,14 @@ build a throwaway local integration branch; never a shared branch:
   hand when the script applies.
 - The normal GitHub release flow uses `.github/workflows/release.yml` and
   `scripts/ci/release_pr.py`: calculate the Conventional Commit version with
-  semantic release, open/update `automation/release`, wait for normal CI/review
-  and squash auto-merge, then tag that exact merge SHA as `v{version}` and
-  publish release notes. Never push version commits directly to main or use
-  `--admin`. Main protection must apply to admins too; automatic merging stays
-  enabled. An app merge may remain untagged while its version PR is pending.
+  semantic release and keep one `automation/release` version PR current on
+  every main push. It stays open, batching application merges, until a Release
+  run with `merge=true` enables squash auto-merge behind normal CI/review; then
+  tag that exact merge SHA as `v{version}` and publish release notes. Release
+  a batch before a deploy, not after every merge. Never push version commits
+  directly to main or use `--admin`. Main protection must apply to admins too;
+  repository auto-merge stays enabled. An app merge remains untagged until its
+  batch is released.
   See `docs/releases.md` for credentials, rollout and recovery. Fix release
   failures through that workflow, not by bypassing checks or moving tags.
 - Protected backports use a reviewed plan on main and the **Publish protected

@@ -14,11 +14,13 @@ alone does not authorize production deployment.
 
 ## 1. Find the release tag
 
-Merges to `main` prepare a version PR through `.github/workflows/release.yml`.
-It uses the existing Conventional Commit calculation, stamps version files on
-`automation/release`, and enables squash auto-merge behind normal CI/review.
-After that PR merges, the workflow tags its exact merge SHA and publishes release
-notes. Never push version commits directly to main, move a release tag or use
+Merges to `main` keep one version PR current through
+`.github/workflows/release.yml`. It uses the existing Conventional Commit
+calculation and stamps version files on `automation/release`, and the PR stays
+open, batching merges. To release before a deploy, run
+`gh workflow run release.yml --repo OpenFarmPlanner/planner --ref main -f merge=true`;
+that enables squash auto-merge behind normal CI/review. After that PR merges,
+the workflow tags its exact merge SHA and publishes release notes. Never push version commits directly to main, move a release tag or use
 an admin bypass. Read [`docs/releases.md`](../../../docs/releases.md) for the
 credential split, protection settings and retry behavior. Use the skill-creator
 guidance when changing this procedure.
