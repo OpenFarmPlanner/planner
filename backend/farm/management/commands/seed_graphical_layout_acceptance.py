@@ -25,6 +25,9 @@ from farm.models import (
 from farm.services.growing_area_geometry import geometry_creation_season
 
 MARKER = 'Synthetic graphical layout acceptance fixture v1.'
+CAPACITY_PARCEL = 'Capacity beds'
+# Four 1.2 m beds fit side by side in the Graphic's automatic arrangement (#2397).
+CAPACITY_PARCEL_SIZE_M = {'width_m': 10, 'length_m': 6}
 
 
 class Command(LocalFixtureCommand):
@@ -118,24 +121,27 @@ class Command(LocalFixtureCommand):
             PlantingPlan.objects.create(project=project, season=season, crop=crop, bed=bed,
                                         planting_date=today, cultivation_type='direct_sowing',
                                         area_usage_sqm=area)
-        Command._create_capacity_beds(project, season, field)
+        Command._create_capacity_beds(project, season, site)
 
     def _add_capacity_beds(self, project: Project) -> None:
         """Add the capacity beds to a kept project; existing beds and plans stay untouched."""
         today = date.today()
         season = project.seasons.filter(start_date__lte=today, end_date__gte=today).first()
-        field = Field.objects.filter(project=project, name='Vegetables').first()
-        if season is None or field is None:
+        vegetables = Field.objects.filter(project=project, name='Vegetables').first()
+        if season is None or vegetables is None:
             self.stdout.write('Capacity beds skipped: no current season or “Vegetables” parcel.')
             return
-        added = Command._create_capacity_beds(project, season, field)
+        added = Command._create_capacity_beds(project, season, vegetables.location)
         self.stdout.write(
             f'Added capacity beds: {", ".join(added)}.' if added
             else 'Capacity beds already exist.')
 
     @staticmethod
-    def _create_capacity_beds(project: Project, season: Season, field: Field) -> list[str]:
+    def _create_capacity_beds(project: Project, season: Season, site: Location) -> list[str]:
         """Synthetic bed capacity cases (#2313), written past the save checks on purpose.
+
+        The beds get a parcel of their own, so the Graphic draws each of them apart from the
+        strip bed (#2397). Beds a kept project already has, in any parcel, are not repeated.
 
         Overfull bed: two concurrent firm 4 m² plans on 6 m² (legacy invalid data).
         Succession bed: a follow-up in its predecessor's soft harvest stage (permitted).
@@ -143,16 +149,22 @@ class Command(LocalFixtureCommand):
         Incomplete data bed: a crop without durations, so no occupancy period.
         """
         today = date.today()
-        existing = set(
-            Bed.objects.filter(project=project, field=field).values_list('name', flat=True))
+        existing = set(Bed.objects.filter(project=project).values_list('name', flat=True))
         added: list[str] = []
+        parcel: Field | None = None
 
         def bed(name: str) -> Bed | None:
+            nonlocal parcel
             if name in existing:
                 return None
             added.append(name)
             with geometry_creation_season(season):
-                return Bed.objects.create(project=project, field=field, name=name,
+                if parcel is None:
+                    parcel, _ = Field.objects.get_or_create(
+                        project=project, name=CAPACITY_PARCEL,
+                        defaults={'location': site, **CAPACITY_PARCEL_SIZE_M},
+                    )
+                return Bed.objects.create(project=project, field=parcel, name=name,
                                           width_m=1.2, length_m=5)
 
         def plan(target: Bed, crop: str, area: float, planting: date,
@@ -201,8 +213,8 @@ class Command(LocalFixtureCommand):
     def _preview_fixture(self, selection, moves, editors, automatic):
         if automatic:
             description = ('one 10 × 1.2 m bed with three area allocations, plus overfull, '
-                           'succession, fragmented and incomplete-data beds (also added to a '
-                           'kept project).')
+                           'succession, fragmented and incomplete-data beds in a parcel of '
+                           'their own (also added to a kept project).')
         elif editors:
             description = ('a separate project with carrot area and row layouts, an apple variety '
                            'with a stored canopy and pending stem, beetroot and a crop with '

@@ -54,11 +54,14 @@ To prepare the example locally, use the [local test data procedure](work-executi
 with `seed_graphical_layout_acceptance --automatic-bed-layouts --username USER --database-name LOCAL_DATABASE`.
 Preview before adding `--apply`. Open **Automatic bed layouts** in Graphic on today’s date.
 The 10 × 1.2 m bed shows 5, 2.5 and 2.5 m strips for carrot, lettuce and radish.
-Four 5 × 1.2 m beds cover the capacity cases: **Overfull bed** (two concurrent firm
-4 m² plans), **Succession bed** (a follow-up in the soft harvest stage),
-**Fragmented bed** (a fixed 1 m layout in the middle leaves no 3 m strip) and
-**Incomplete data bed** (a crop without durations). Rerunning the command on a
-kept project adds only the beds it lacks and changes nothing else.
+Four 5 × 1.2 m beds in a 10 × 6 m parcel of their own, **Capacity beds**, cover the
+capacity cases: **Overfull bed** (two concurrent firm 4 m² plans), **Succession bed**
+(a follow-up in the soft harvest stage), **Fragmented bed** (a fixed 1 m layout in
+the middle leaves no 3 m strip) and **Incomplete data bed** (a crop without
+durations). The separate parcel keeps every bed apart in the Graphic's automatic
+arrangement, which stacks four such beds in smaller parcels (#2478). Rerunning the
+command on a kept project adds only the beds it lacks, in that parcel, and changes
+nothing else.
 
 ## Firm and soft occupancy
 
