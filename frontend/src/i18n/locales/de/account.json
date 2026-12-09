@@ -157,7 +157,9 @@
       "projectHelper": "Das Token kann ausschließlich auf dieses Projekt zugreifen. Das lässt sich später nicht ändern.",
       "scope": "Berechtigungen",
       "expiresAt": "Ablaufdatum (optional)",
-      "expiresAtHelper": "Leer lassen für ein Token ohne Ablaufdatum. Höchstens ein Jahr in der Zukunft."
+      "expiresAtHelper": "Leer lassen für ein Token ohne Ablaufdatum. Höchstens ein Jahr in der Zukunft.",
+      "libraryDirectEdit": "Kulturbibliothek direkt bearbeiten",
+      "libraryDirectEditHelper": "Änderungen an der Kulturbibliothek über dieses Token gehen ohne Moderation sofort live."
     },
     "created": {
       "title": "Dein neues API-Token",
@@ -166,7 +168,8 @@
       "tokenLabel": "Token",
       "usageHint": "Verwendung als HTTP-Header: Authorization: Bearer <token>",
       "confirm": "Ich habe das Token gespeichert"
-    }
+    },
+    "libraryDirectEdit": "Bibliothek direkt"
   },
   "cropLibraryToken": {
     "title": "API-Token für die Kulturbibliothek",

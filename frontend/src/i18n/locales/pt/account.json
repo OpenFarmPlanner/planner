@@ -157,7 +157,9 @@
       "projectHelper": "O token apenas pode aceder a este projeto. Não é possível alterar esta definição mais tarde.",
       "scope": "Permissões",
       "expiresAt": "Data de validade (opcional)",
-      "expiresAtHelper": "Deixar vazio para um token sem prazo de validade. No máximo, um ano no futuro."
+      "expiresAtHelper": "Deixar vazio para um token sem prazo de validade. No máximo, um ano no futuro.",
+      "libraryDirectEdit": "Editar diretamente a biblioteca de culturas",
+      "libraryDirectEditHelper": "As alterações à biblioteca de culturas feitas com este token são publicadas de imediato, sem moderação."
     },
     "created": {
       "title": "Novo token de API",
@@ -166,7 +168,8 @@
       "tokenLabel": "Token",
       "usageHint": "Utilizar como cabeçalho HTTP: Authorization: Bearer <token>",
       "confirm": "Já guardei o token"
-    }
+    },
+    "libraryDirectEdit": "Biblioteca direta"
   },
   "cropLibraryToken": {
     "title": "Token da API da biblioteca de culturas",

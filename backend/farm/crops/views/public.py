@@ -24,10 +24,12 @@ from config.responses import api_error_response
 from crops import services as crop_services
 from crops.permissions import is_public_library_moderator
 from crops.services import build_public_crop_search_query, find_exact_crop_match
-from farm.agent_api.permissions import ApiTokenAccessPermission
+from farm.agent_api.permissions import ApiTokenAccessPermission, get_request_api_token
 from farm.agent_api.schema_serializers import ApiErrorSerializer
 from farm.companion_notes import note_language
 from farm.crops.moderation import (
+    ContributionOriginMixin,
+    base_version_required_response,
     describe_contribution_origin,
     pending_queue_limit_exceeded,
     requires_moderation_queue,
@@ -150,7 +152,7 @@ def _optional_int(value: Any) -> int | None:
 
 
 @extend_schema_view(update=_PUBLIC_CROP_UPDATE_SCHEMA, partial_update=_PUBLIC_CROP_UPDATE_SCHEMA)
-class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
+class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, viewsets.ModelViewSet):
     """Public library for published crops with project import and direct edit actions.
 
     Candidate for extraction into a separate service consumed by OFP over an
@@ -158,13 +160,14 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
     Import actions also record the resulting changes in the destination project.
     """
 
-    # Only `update`/`partial_update` are opted into the token surface so far,
-    # and only because `requires_moderation_queue()` (farm/crops/moderation.py)
-    # unconditionally routes any token-authenticated write into the
-    # PublicCropChangeProposal queue — a token can never publish/edit the
-    # public library live. Broader read access is deferred (see
-    # docs/agent-api.md).
+    # Only `update`/`partial_update` are opted into the ordinary token
+    # surface, and `_library_editor_forbidden` limits them to library
+    # moderators, whose token writes `requires_moderation_queue()`
+    # (farm/crops/moderation.py) still routes into the change-proposal queue.
+    # A token whose superuser owner opted it into direct library edits
+    # (#1650) also reads entries and their history, and its edits apply live.
     api_token_actions = {'update', 'partial_update'}
+    api_token_library_admin_actions = {'list', 'retrieve', 'versions'}
     history_actor_actions = frozenset({'import_to_project', 'import_selection', 'import_batch'})
 
     queryset = (
@@ -472,6 +475,8 @@ class PublicCropViewSet(ProjectHistoryActorMixin, viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         validated_data = dict(serializer.validated_data)
         base_version = validated_data.pop('base_version', None)
+        if base_version is None and get_request_api_token(request) is not None:
+            return base_version_required_response()
         try:
             updated = update_public_crop_directly(
                 public_crop=public_crop,

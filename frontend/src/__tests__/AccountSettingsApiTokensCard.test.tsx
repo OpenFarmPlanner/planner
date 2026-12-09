@@ -4,7 +4,11 @@ import userEvent from '@testing-library/user-event';
 import AccountSettingsApiTokensCard from '../pages/accountSettingsApiTokensCard';
 import type { ApiToken, ApiTokenCreated } from '../api/types';
 
-const authUser = {
+const authUser: {
+  is_superuser: boolean;
+  memberships: { project_id: number; project_name: string; role: 'admin' | 'member' }[];
+} = {
+  is_superuser: false,
   memberships: [
     { project_id: 1, project_name: 'Hof Nord', role: 'admin' as const },
     { project_id: 2, project_name: 'Hof Süd', role: 'member' as const },
@@ -34,6 +38,7 @@ function token(overrides: Partial<ApiToken> = {}): ApiToken {
     project: 1,
     project_name: 'Hof Nord',
     scope: 'read',
+    library_direct_edit: false,
     token_prefix: 'abcd1234',
     status: 'active',
     created_at: '2026-07-01T10:00:00Z',
@@ -53,6 +58,7 @@ describe('AccountSettingsApiTokensCard', () => {
     listMock.mockReset();
     createMock.mockReset();
     revokeMock.mockReset();
+    authUser.is_superuser = false;
   });
 
   it('shows the short scope intro without a lead-in before the docs link', async () => {
@@ -233,6 +239,52 @@ describe('AccountSettingsApiTokensCard', () => {
       scope: 'delete',
       expires_at: null,
     });
+  });
+
+  it('offers direct library edits only to a superuser for a writing token (#1650)', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue({ data: [] });
+    createMock.mockResolvedValue({ data: createdToken({ scope: 'write', library_direct_edit: true }) });
+
+    const { unmount } = render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
+    await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
+    expect(screen.queryByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' })).not.toBeInTheDocument();
+    unmount();
+
+    authUser.is_superuser = true;
+    render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    expect(screen.queryByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Name'), 'Library sync');
+    await user.click(screen.getByRole('combobox', { name: 'Berechtigungen' }));
+    await user.click(await screen.findByRole('option', { name: 'Lesen und schreiben' }));
+    const directEdit = screen.getByRole('switch', { name: 'Kulturbibliothek direkt bearbeiten' });
+    expect(directEdit).toHaveAccessibleDescription(
+      'Änderungen an der Kulturbibliothek über dieses Token gehen ohne Moderation sofort live.',
+    );
+    await user.click(directEdit);
+    await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    expect(createMock).toHaveBeenCalledWith({
+      name: 'Library sync',
+      project: 1,
+      scope: 'write',
+      expires_at: null,
+      library_direct_edit: true,
+    });
+  });
+
+  it('marks a token that edits the crop library directly', async () => {
+    listMock.mockResolvedValue({ data: [token({ scope: 'write', library_direct_edit: true })] });
+
+    render(<AccountSettingsApiTokensCard />);
+
+    expect(await screen.findByText('Bibliothek direkt')).toBeInTheDocument();
   });
 
   it('shows the plaintext token once, with an explicit one-time warning', async () => {

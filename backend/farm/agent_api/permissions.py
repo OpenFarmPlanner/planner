@@ -11,6 +11,10 @@ Three independent checks apply to every token-authenticated request:
 2. **Delete actions** — destructive or restorative actions require a dedicated
    delete scope and an allowlist marker, so write tokens cannot destroy data.
 3. **Scope** — ``read`` tokens may only use safe (non-mutating) HTTP methods.
+
+A view may additionally list ``api_token_library_admin_actions``: crop-library
+reads and syncs reachable only by a token whose superuser owner opted it into
+direct library edits (``ProjectApiToken.edits_library_directly``, #1650).
 """
 
 from __future__ import annotations
@@ -77,10 +81,12 @@ class ApiTokenAccessPermission(permissions.BasePermission):
         if token is None:
             return True
 
-        allowed_actions = getattr(view, 'api_token_actions', None)
+        allowed_actions = set(getattr(view, 'api_token_actions', None) or ())
         if not allowed_actions:
             self.message = 'This endpoint is not available for API tokens.'
             return False
+        if token.edits_library_directly():
+            allowed_actions |= set(getattr(view, 'api_token_library_admin_actions', ()))
 
         action = _resolve_action(request, view)
         if action not in allowed_actions:

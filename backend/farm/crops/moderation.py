@@ -7,13 +7,18 @@ section of docs/crop-library-architecture.md.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from contextlib import ExitStack
+from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
+from rest_framework import status
+from rest_framework.response import Response
 
 from accounts.models import AccountTrustProfile
 from accounts.trust import resolve_trust_level
+from config.responses import api_error_response
 from farm.agent_api.permissions import client_declared_as_agent, get_request_api_token
+from farm.services.public_crops import public_crop_revision_origin
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -27,10 +32,14 @@ def requires_moderation_queue(request: Request) -> bool:
     token) and for any session user whose account is not explicitly
     established. Age and project activity never make an account established
     (#2413). Established, session-authenticated users keep the existing
-    direct-edit/publish behavior.
+    direct-edit/publish behavior. The one token exception is a token whose
+    superuser owner opted it into direct library edits
+    (`ProjectApiToken.edits_library_directly`, #1650); it never follows from
+    trust.
     """
-    if get_request_api_token(request) is not None:
-        return True
+    token = get_request_api_token(request)
+    if token is not None:
+        return not token.edits_library_directly()
     user = getattr(request, 'user', None)
     if user is None or not user.is_authenticated:
         return False
@@ -42,6 +51,48 @@ def describe_contribution_origin(request: Request) -> tuple[bool, bool]:
     origin_api = get_request_api_token(request) is not None
     origin_declared_agent = client_declared_as_agent(request)
     return origin_api, origin_declared_agent
+
+
+class ContributionOriginMixin:
+    """Stamp public-crop revisions written by this request with its origin.
+
+    Listed before the DRF view base so the origin is known once the request is
+    authenticated and is reset however the request ends.
+    """
+
+    _WRITE_METHODS = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
+
+    def dispatch(self, request: Any, *args: Any, **kwargs: Any) -> Any:
+        with ExitStack() as stack:
+            self._origin_stack = stack
+            try:
+                return super().dispatch(request, *args, **kwargs)
+            finally:
+                self._origin_stack = None
+
+    def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
+        super().initial(request, *args, **kwargs)
+        stack = getattr(self, '_origin_stack', None)
+        if stack is None or request.method not in self._WRITE_METHODS:
+            return
+        origin_api, origin_declared_agent = describe_contribution_origin(request)
+        if origin_api or origin_declared_agent:
+            stack.enter_context(public_crop_revision_origin(
+                origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+            ))
+
+
+def base_version_required_response() -> Response:
+    """A direct token write names the entry version it is based on (#1650).
+
+    Browser edits may omit it for compatibility; automated writes must not
+    overwrite a version they never read.
+    """
+    return api_error_response(
+        code='base_version_required',
+        detail='API token writes to the crop library must send base_version.',
+        status_code=status.HTTP_400_BAD_REQUEST,
+    )
 
 
 def pending_queue_limit_exceeded(request: Request) -> bool:

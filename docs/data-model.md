@@ -72,7 +72,9 @@ erDiagram
   second, narrower permission axis on top of `ProjectMembership.role` — it can
   only ever *reduce* what the owning member may do, never widen it, and it
   grants no administrative access at all. The `delete` scope is limited to
-  crop soft-delete/restore. **`CropImportDraft`**
+  crop soft-delete/restore. `library_direct_edit` lets a superuser's own
+  token write the public crop library live, as their session could, while
+  they remain an active superuser (#1650). **`CropImportDraft`**
   stores a validated import awaiting confirmation, which is what makes the
   preview/apply split tamper-evident. See [agent-api.md](./agent-api.md).
 - Every API request that touches project-scoped data must send an
@@ -744,14 +746,17 @@ erDiagram
 - **`PublicCropRevision`** is the library's own immutable version history —
   a *different* mechanism from `EntityRevision` in §6, which only covers
   project-scoped data. Editing a public entry always appends a revision;
-  reverting appends another one rather than deleting any.
+  reverting appends another one rather than deleting any. `origin_api` /
+  `origin_declared_agent` record whether the change came through an API token
+  and whether the client declared itself an agent (#1650).
 - **`PublicCropStatusEvent`** records every `draft`/`published`/
   `withdrawn`/`removed` transition, which is what makes contributor withdrawal
   and moderator removal auditable instead of destructive.
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
   contributions that may not apply live: those from accounts at the `new`
   trust level (every account without an explicit grant; age and activity
-  never promote since #2413) and those made with a `ProjectApiToken`. `kind`
+  never promote since #2413) and those made with a `ProjectApiToken`, except
+  a superuser's token with `library_direct_edit` (#1650). `kind`
   distinguishes an edit from a new publish, the latter pointing at a
   still-`draft` `PublicCrop`. An edit records the entry version it was
   submitted against (`base_version`) and the base of its field groups

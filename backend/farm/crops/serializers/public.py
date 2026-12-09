@@ -830,6 +830,8 @@ class PublicCropRevisionSerializer(serializers.ModelSerializer):
             'restored_from_version',
             'created_by_label',
             'created_by_anonymous_number',
+            'origin_api',
+            'origin_declared_agent',
             'created_at',
         ]
         read_only_fields = fields

@@ -26,6 +26,7 @@ class ProjectApiTokenSerializer(serializers.ModelSerializer):
             'project',
             'project_name',
             'scope',
+            'library_direct_edit',
             'token_prefix',
             'status',
             'created_at',
@@ -46,6 +47,7 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
         default=ProjectApiToken.SCOPE_READ,
     )
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
+    library_direct_edit = serializers.BooleanField(default=False)
 
     def validate_name(self, value: str) -> str:
         """Require a non-empty label so tokens stay distinguishable in the UI."""
@@ -81,6 +83,22 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
                 f'The expiry date must be within {MAX_TOKEN_LIFETIME_DAYS} days.'
             )
         return value
+
+
+    def validate(self, attrs: dict) -> dict:
+        """Only a superuser opts their own write token into direct library edits (#1650)."""
+        if attrs.get('library_direct_edit'):
+            if not self.context['request'].user.is_superuser:
+                raise serializers.ValidationError({
+                    'library_direct_edit': (
+                        'Only platform administrators can enable direct library edits.'
+                    ),
+                })
+            if attrs.get('scope') == ProjectApiToken.SCOPE_READ:
+                raise serializers.ValidationError({
+                    'library_direct_edit': 'Direct library edits need a token that can write.',
+                })
+        return attrs
 
 
 class CropImportPreviewRequestSerializer(serializers.Serializer):

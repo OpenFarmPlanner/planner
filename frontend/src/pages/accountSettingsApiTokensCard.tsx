@@ -17,9 +17,12 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControlLabel,
+  FormHelperText,
   Link,
   MenuItem,
   Stack,
+  Switch,
   TextField,
   Typography,
 } from '@mui/material';
@@ -105,7 +108,12 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
           flex: 1,
           minWidth: 140,
           renderCell: (params) => (
-            <Chip size="small" variant="outlined" label={t(`apiTokens.scopes.${params.value}`)} />
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+              <Chip size="small" variant="outlined" label={t(`apiTokens.scopes.${params.value}`)} />
+              {params.row.library_direct_edit ? (
+                <Chip size="small" color="warning" variant="outlined" label={t('apiTokens.libraryDirectEdit')} />
+              ) : null}
+            </Stack>
           ),
         },
         {
@@ -217,8 +225,11 @@ export default function AccountSettingsApiTokensCard() {
   const [projectId, setProjectId] = useState<number | ''>('');
   const [scope, setScope] = useState<ApiTokenScope>('read');
   const [expiresAt, setExpiresAt] = useState('');
+  const [libraryDirectEdit, setLibraryDirectEdit] = useState(false);
 
   const memberships = useMemo(() => user?.memberships ?? [], [user?.memberships]);
+  // Only a superuser may opt their own writing token into live library edits (#1650).
+  const canEditLibraryDirectly = Boolean(user?.is_superuser) && scope !== 'read';
 
   const loadTokens = useCallback(async () => {
     setLoading(true);
@@ -262,6 +273,7 @@ export default function AccountSettingsApiTokensCard() {
     setName('');
     setScope('read');
     setExpiresAt('');
+    setLibraryDirectEdit(false);
     setFormError(null);
   };
 
@@ -285,6 +297,7 @@ export default function AccountSettingsApiTokensCard() {
         // A date input yields a plain date; the API expects a timestamp, and
         // end-of-day keeps the token usable for the whole chosen day.
         expires_at: expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : null,
+        ...(canEditLibraryDirectly && libraryDirectEdit ? { library_direct_edit: true } : {}),
       });
       setCreatedToken(response.data);
       closeForm();
@@ -417,6 +430,23 @@ export default function AccountSettingsApiTokensCard() {
               </MenuItem>
             ))}
           </TextField>
+          {canEditLibraryDirectly ? (
+            <Box>
+              <FormControlLabel
+                control={(
+                  <Switch
+                    checked={libraryDirectEdit}
+                    onChange={(_, checked) => setLibraryDirectEdit(checked)}
+                    slotProps={{ input: { 'aria-describedby': 'api-token-library-direct-edit-helper' } }}
+                  />
+                )}
+                label={t('apiTokens.form.libraryDirectEdit')}
+              />
+              <FormHelperText id="api-token-library-direct-edit-helper" sx={{ mt: 0 }}>
+                {t('apiTokens.form.libraryDirectEditHelper')}
+              </FormHelperText>
+            </Box>
+          ) : null}
           <TextField
             type="date"
             label={t('apiTokens.form.expiresAt')}

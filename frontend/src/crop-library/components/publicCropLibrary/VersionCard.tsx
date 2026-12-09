@@ -4,6 +4,7 @@ import RestoreOutlinedIcon from '@mui/icons-material/RestoreOutlined';
 import type { PublicCropRevision } from '../../../api/types';
 import { getPublicAuthorLabel, getPublicCropFieldLabel, getRevisionValueLabel } from './formatters';
 import { DisabledActionTooltip } from '../../../components/DisabledActionTooltip';
+import { AppTooltip } from '../../../components/AppTooltip';
 
 export interface VersionCardProps {
   revision: PublicCropRevision;
@@ -47,7 +48,15 @@ export function VersionCard({
             })}
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", }} >
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: 'wrap', rowGap: 1 }} >
+          {revision.origin_api ? (
+            <Chip size="small" variant="outlined" label={t('library.moderation.contributions.origin.api')} />
+          ) : null}
+          {revision.origin_declared_agent ? (
+            <AppTooltip title={t('library.moderation.contributions.origin.agentTooltip')}>
+              <Chip size="small" variant="outlined" label={t('library.moderation.contributions.origin.agent')} />
+            </AppTooltip>
+          ) : null}
           {revision.action === 'restored' && revision.restored_from_version ? (
             <Chip size="small" label={t('library.page.versions.restoredFrom', { version: revision.restored_from_version })} variant="outlined" />
           ) : null}

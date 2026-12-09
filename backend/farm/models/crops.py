@@ -2223,6 +2223,15 @@ class PublicCropRevision(models.Model):
         on_delete=models.SET_NULL,
         related_name='public_crop_revisions',
     )
+    origin_api = models.BooleanField(
+        default=False, help_text='Written through an API token rather than a browser session.',
+    )
+    origin_declared_agent = models.BooleanField(
+        default=False,
+        help_text=(
+            'The client declared itself an automated agent (X-Client-Declared-Type); self-reported.'
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

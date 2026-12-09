@@ -157,7 +157,9 @@
       "projectHelper": "Le jeton ne pourra jamais accéder qu'à ce projet. Ce choix ne peut pas être modifié ultérieurement.",
       "scope": "Autorisations",
       "expiresAt": "Date d'expiration (facultatif)",
-      "expiresAtHelper": "Laissez vide pour un jeton sans date d'expiration. Au maximum un an à l'avance."
+      "expiresAtHelper": "Laissez vide pour un jeton sans date d'expiration. Au maximum un an à l'avance.",
+      "libraryDirectEdit": "Modifier directement la bibliothèque de cultures",
+      "libraryDirectEditHelper": "Les modifications de la bibliothèque de cultures faites avec ce jeton sont publiées immédiatement, sans modération."
     },
     "created": {
       "title": "Votre nouveau jeton d'API",
@@ -166,7 +168,8 @@
       "tokenLabel": "Jeton",
       "usageHint": "Utilisez-le comme en-tête HTTP : Authorization: Bearer <token>",
       "confirm": "J'ai conservé le jeton"
-    }
+    },
+    "libraryDirectEdit": "Bibliothèque directe"
   },
   "cropLibraryToken": {
     "title": "Jeton d'API de la bibliothèque de cultures",
