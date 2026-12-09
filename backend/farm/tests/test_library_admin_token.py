@@ -47,7 +47,11 @@ class LibraryAdminTokenTestCase(APITestCase):
         ensure_public_crop_revision(self.entry)
 
     def _token_client(
-        self, *, direct: bool, scope: str = ProjectApiToken.SCOPE_WRITE, declared_agent: bool = False,
+        self,
+        *,
+        direct: bool,
+        scope: str = ProjectApiToken.SCOPE_WRITE,
+        declared_agent: bool = False,
     ) -> APIClient:
         _token, raw = ProjectApiToken.create_token(
             user=self.admin, project=self.project, name='Library sync', scope=scope,
@@ -82,7 +86,8 @@ class LibraryAdminTokenCreationTests(LibraryAdminTokenTestCase):
 
     def test_other_accounts_and_read_tokens_cannot_opt_in(self) -> None:
         staff = User.objects.create_user(
-            username='staff', email='staff@example.com', password='pw', is_active=True, is_staff=True,
+            username='staff', email='staff@example.com', password='pw',
+            is_active=True, is_staff=True,
         )
         ProjectMembership.objects.create(user=staff, project=self.project, role='admin')
         cases = [
@@ -136,7 +141,8 @@ class LibraryAdminTokenLibraryTests(LibraryAdminTokenTestCase):
         client = self._token_client(direct=True, declared_agent=True)
         previous_version = self.entry.version
 
-        response = self._patch(client, {'notes': 'Researched notes', 'base_version': previous_version})
+        response = self._patch(
+            client, {'notes': 'Researched notes', 'base_version': previous_version})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.entry.refresh_from_db()
@@ -172,7 +178,8 @@ class LibraryAdminTokenLibraryTests(LibraryAdminTokenTestCase):
         self.admin.save(update_fields=['is_superuser'])
 
         self.assertEqual(client.get(PUBLIC_CROPS).status_code, status.HTTP_403_FORBIDDEN)
-        response = self._patch(client, {'notes': 'After demotion', 'base_version': self.entry.version})
+        response = self._patch(
+            client, {'notes': 'After demotion', 'base_version': self.entry.version})
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.entry.refresh_from_db()
@@ -208,7 +215,9 @@ class LibraryAdminTokenProjectCropTests(LibraryAdminTokenTestCase):
         )
 
     def _sync(self, client: APIClient, **data):
-        payload = {'public_crop_id': self.entry.id, 'pull_fields': [], 'push_fields': ['notes'], **data}
+        payload = {
+            'public_crop_id': self.entry.id, 'pull_fields': [], 'push_fields': ['notes'], **data,
+        }
         return client.post(f'/api/crops/{self.crop.id}/public-sync/', payload, format='json')
 
     def test_direct_token_previews_and_pushes_named_fields_live(self) -> None:
