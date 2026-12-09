@@ -359,20 +359,22 @@
     "project": "Project",
     "account": "Account",
     "navigation": "Navigatie",
-    "help": "Hulp"
+    "help": "Hulp",
+    "settings": "Instellingen",
+    "documentation": "Documentatie"
   },
   "commandPalette": {
-    "label": "Acties zoeken (Alt+K)",
-    "placeholder": "Actie zoeken of rechtstreeks uitvoeren",
-    "emptyTitle": "Geen overeenkomende acties gevonden.",
+    "label": "Globaal zoeken",
+    "placeholder": "Zoek naar acties, pagina’s, instellingen en de handleiding",
+    "emptyTitle": "Geen overeenkomende resultaten gevonden.",
     "emptyDescription": "Probeer een andere zoekterm of controleer of er in de huidige context meer acties beschikbaar zijn.",
     "shortcutsTitle": "Sneltoetsen",
     "createNew": "Nieuw maken...",
     "createNewShortcut": "Nieuw maken",
     "contextualShortcutsTitle": "Contextafhankelijke sneltoetsen (Alt+K)",
     "contextualShortcutsDescription": "Sneltoetsen zijn veilig voor de browser en overschrijven geen gebruikelijke browsersneltoetsen.",
-    "primaryShortcutTitle": "Acties zoeken",
-    "primaryShortcutDescription": "Paginaspecifieke opdrachten en sneltoetsen tonen",
+    "primaryShortcutTitle": "Globaal zoeken",
+    "primaryShortcutDescription": "Zoek naar acties, pagina’s, instellingen en de handleiding",
     "universalShortcutsTitle": "Basisnavigatie",
     "universalShortcuts": {
       "nextRegion": "Volgend focusgebied",
@@ -511,9 +513,45 @@
       "logoutError": "Afmelden mislukt. Probeer het opnieuw.",
       "versionRestoreConflict": "Deze versie is onvolledig of conflicteert met gekoppelde gegevens. Er is niets gewijzigd. Kies een andere versie in de geschiedenis."
     },
-    "shortcutHint": "Tip: druk op Alt+K voor het opdrachtenpalet.",
+    "shortcutHint": "Tip: druk op Alt+K om globaal te zoeken.",
     "historyBy": "Door {{actor}}",
-    "unknownUser": "Onbekende gebruiker"
+    "unknownUser": "Onbekende gebruiker",
+    "opensInNewTab": "opent in een nieuw tabblad"
+  },
+  "globalSearch": {
+    "docs": {
+      "subtitle": "Documentatie voor ontwikkelaars (Engelstalig)",
+      "apiImport": "Gewassen en rassen importeren via de API"
+    },
+    "keywords": {
+      "displayName": "naam,profiel,weergavenaam",
+      "publicProfile": "openbaar,profiel,naam,gewassenbibliotheek",
+      "moderatorRequest": "moderatie,moderator,meehelpen",
+      "language": "taal,vertaling",
+      "email": "e-mail,mail,adres,aanmelden",
+      "password": "wachtwoord,aanmelden,beveiliging",
+      "loginMethods": "aanmelden,google,sociale login,account koppelen",
+      "apiTokens": "api,token,sleutel,toegangssleutel,agent,ai,automatisering,script",
+      "cropLibraryToken": "api,token,gewassenbibliotheek,admin",
+      "dataExport": "gegevens,export,downloaden,avg,json,privacy",
+      "hints": "hints,tips,herstellen,introductie",
+      "whatsNew": "nieuws,updates,wijzigingen,releaseopmerkingen",
+      "developer": "ontwikkelaar,introductie,voorbeeld",
+      "deleteAccount": "account verwijderen,verwijderen,account",
+      "projectName": "project,naam,hernoemen",
+      "region": "regio,land,duitsland,oostenrijk,zwitserland,termen",
+      "currency": "valuta,munteenheid,euro,frank,prijs,offerte",
+      "bedDefaults": "bed,bedbreedte,bedlengte,afmetingen,standaard",
+      "seasonPattern": "seizoen,seizoenen,teeltjaar,jaar,periode",
+      "scheduling": "planning,datums,interval,dagen,teeltplanning",
+      "succession": "nateelt,opvolging,overlap,oogst",
+      "members": "leden,uitnodigen,team,rollen,delen,gebruikers",
+      "projectExport": "export,project,back-up,json",
+      "deleteProject": "project verwijderen,verwijderen,prullenbak",
+      "apiReference": "api,interface,programmeerinterface,rest,openapi,documentatie,ontwikkelaar",
+      "apiImport": "api,import,bulkimport,gewassen,rassen,agent,automatisering",
+      "cropLibraryTokenDocs": "api,token,gewassenbibliotheek,documentatie"
+    }
   },
   "language": {
     "label": "Taal"

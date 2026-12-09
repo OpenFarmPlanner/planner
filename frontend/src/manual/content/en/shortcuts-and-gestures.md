@@ -1,8 +1,8 @@
 Most functions can also be reached with the keyboard. On touch devices, gestures replace the mouse.
 
-## Search for actions
+## Global search
 
-`Ctrl` + `K` or `Alt` + `K` opens the action search. Type a few letters, for example "bed" or "season", and choose the action with `Enter`. That way you find every function without knowing its menu.
+The magnifying glass at the top right, `Ctrl` + `K` or `Alt` + `K` open the global search. Type a few letters, for example "bed", "season" or "API", and choose a result with `Enter`. You find actions, pages, individual account and project settings, sections of this manual and the API documentation. A setting opens its section without changing anything. `/` still moves to the search field of the current page.
 
 ## All keyboard shortcuts
 

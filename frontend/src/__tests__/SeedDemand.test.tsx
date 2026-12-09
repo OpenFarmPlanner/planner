@@ -77,6 +77,8 @@ vi.mock('../i18n', () => ({
         translations[key] ?? key,
       );
     },
+    // The global search reads the UI language for its manual results.
+    i18n: { language: 'de', resolvedLanguage: 'de' },
   }),
 }));
 

@@ -33,6 +33,7 @@ import { useTheme } from '@mui/material/styles';
 import { useTranslation } from '../i18n';
 import { useCommandContext, useRegisterCommands } from '../commands/useCommandContext';
 import type { CommandSpec } from '../commands/types';
+import { createDocumentationCommands, createSettingsSearchCommands } from '../commands/globalSearchCommands';
 import { createRootCommands } from '../commands/commands';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
@@ -47,6 +48,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import { ProjectMenu } from './ProjectMenu';
 import { GlobalMenu } from './GlobalMenu';
+import { GlobalSearchButton } from './GlobalSearchButton';
 import { FeedbackDialog } from '../components/feedback/FeedbackDialog';
 import { WhatsNewHost } from '../whatsNew/WhatsNewHost';
 import { useWhatsNew } from '../whatsNew/whatsNewContext';
@@ -156,6 +158,7 @@ interface SnackbarState {
 function RootLayout() {
   const { t, i18n } = useTranslation('navigation');
   const { t: tNotifications } = useTranslation('notifications');
+  const { t: tGlobalSearch } = useTranslation(['navigation', 'account', 'projectInvitations', 'crops']);
   useGlobalOverlayKeyboardScroll();
   const tCrops = useMemo(
     () => i18n.getFixedT(i18n.resolvedLanguage ?? i18n.language ?? 'de', 'crops'),
@@ -757,6 +760,23 @@ function RootLayout() {
   })), [navItems, hasActiveProject, navigate]);
   useRegisterCommands('main-destinations', destinationCommands);
   useRegisterCommands('global-app', globalCommands);
+  const isProjectAdmin = activeMembership?.role === 'admin';
+  const isSuperuser = Boolean(user?.is_superuser);
+  const globalSearchCommands = useMemo<CommandSpec[]>(() => [
+    ...createSettingsSearchCommands({
+      t: tGlobalSearch,
+      context: {
+        hasActiveProject,
+        isProjectAdmin,
+        isSuperuser,
+        isGuestDemoSession,
+        isDevelopment: import.meta.env.DEV,
+      },
+      onNavigate: (path, state) => { void navigate(path, { state }); },
+    }),
+    ...createDocumentationCommands({ t: tGlobalSearch, isSuperuser }),
+  ], [hasActiveProject, isGuestDemoSession, isProjectAdmin, isSuperuser, navigate, tGlobalSearch]);
+  useRegisterCommands('global-search', globalSearchCommands);
 
   const sidebarWidth = sidebarCollapsed ? 64 : 240;
   // Account settings are not project-scoped: the page links back to the last
@@ -1512,6 +1532,7 @@ function RootLayout() {
             onOpenProjectTrash={handleOpenProjectTrash}
             t={t}
           />
+          <GlobalSearchButton label={t('commandPalette.label')} size={TOPBAR_STATUS_ICON_SIZE} onOpen={openPalette} />
           <NotificationBell controller={notifications} buttonSize={TOPBAR_STATUS_ICON_SIZE} />
           </Box>
           <IconButton
@@ -1804,6 +1825,7 @@ function RootLayout() {
               {/* Tight sub-group so the season switcher always sits directly
                   next to "Mehr", regardless of the outer group's spacing. */}
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
+                <GlobalSearchButton label={t('commandPalette.label')} size={COMPACT_TOPBAR_TOGGLE_SIZE} onOpen={openPalette} />
                 <ConnectionStatusIndicator size={COMPACT_TOPBAR_TOGGLE_SIZE} hideWhenOnline />
                 {hasActiveProject ? (
                   <SeasonSwitcher

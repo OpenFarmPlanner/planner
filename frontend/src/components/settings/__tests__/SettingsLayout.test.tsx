@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsLayout, type SettingsLayoutSection, type SettingsNavPlacement } from '../SettingsLayout';
 import { SettingsSection } from '../SettingsSection';
+import { FOCUS_SETTINGS_SECTION_STATE } from '../settingsSearchEntries';
 
 const sections: SettingsLayoutSection[] = [
   { id: 'profile', label: 'Profil' },
@@ -50,7 +51,9 @@ class IntersectionObserverMock {
   }
 }
 
-const renderLayout = (navPlacement: SettingsNavPlacement = 'side', initialEntry = '/app/account-settings') =>
+type InitialEntry = string | { pathname: string; hash: string; state: unknown };
+
+const renderLayout = (navPlacement: SettingsNavPlacement = 'side', initialEntry: InitialEntry = '/app/account-settings') =>
   render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <SettingsLayout sections={sections} navPlacement={navPlacement}>
@@ -141,6 +144,25 @@ describe('SettingsLayout', () => {
         expect(navLink('Sprache')).toHaveAttribute('aria-current', 'true');
         await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' }));
         expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('language'));
+      } finally {
+        delete (Element.prototype as Partial<Element>).scrollIntoView;
+      }
+    });
+
+    it('moves focus to the section heading only when a search result asks for it', async () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      try {
+        const { unmount } = renderLayout('side', {
+          pathname: '/app/account-settings',
+          hash: '#language',
+          state: { [FOCUS_SETTINGS_SECTION_STATE]: true },
+        });
+        await vi.waitFor(() => expect(screen.getByRole('heading', { name: 'Sprache' })).toHaveFocus());
+        unmount();
+
+        renderLayout('side', '/app/account-settings#language');
+        await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2));
+        expect(screen.getByRole('heading', { name: 'Sprache' })).not.toHaveFocus();
       } finally {
         delete (Element.prototype as Partial<Element>).scrollIntoView;
       }

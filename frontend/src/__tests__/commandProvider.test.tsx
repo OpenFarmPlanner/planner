@@ -64,7 +64,7 @@ function RootCommandFixture(props: {
       openAccountSettings: 'Kontoeinstellungen',
       openVersionHistory: 'Versionsverlauf',
       logout: 'Abmelden',
-      openPalette: 'Aktionssuche',
+      openPalette: 'Globale Suche',
       openPageHelp: 'Seitenhilfe',
       openShortcutsHelp: 'Tastenkürzel anzeigen',
       toggleSidebar: 'Sidebar ein-/ausklappen',
@@ -101,14 +101,14 @@ describe('CommandProvider', () => {
     await act(async () => fireEvent.click(within(note).getByRole('button', { name: 'Schließen' })));
     expect(write).toHaveBeenCalledWith(7, 0, { event: 'dismissed', hint: 'shortcut-discovery' });
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Aktionssuche' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Globale Suche' })).toHaveFocus();
   });
 
   it('retires shortcut discovery when the keyboard action actually opens the palette', async () => {
     const { Wrapper, write } = createHintHarness();
     render(<FocusManagerProvider><CommandProvider><RootCommandFixture /></CommandProvider></FocusManagerProvider>, { wrapper: Wrapper });
     await act(async () => fireEvent.keyDown(window, { key: 'k', altKey: true }));
-    expect(screen.getByRole('textbox', { name: 'Aktionssuche' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Globale Suche' })).toBeInTheDocument();
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
     expect(write).toHaveBeenCalledWith(7, 0, { event: 'used', hint: 'shortcut-discovery' });
   });
@@ -122,7 +122,7 @@ describe('CommandProvider', () => {
 
     fireEvent.keyDown(window, { key: 'k', altKey: true });
 
-    expect(screen.getAllByText('Aktionssuche').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Globale Suche').length).toBeGreaterThan(0);
     expect(screen.getByText('Seitenhilfe')).toBeInTheDocument();
     expect(screen.getByText('Projekteinstellungen')).toBeInTheDocument();
     expect(screen.getByText('Projekt wechseln: Garten')).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe('CommandProvider', () => {
 
     fireEvent.keyDown(window, { key: 'k', altKey: true });
 
-    expect(screen.getByRole('textbox', { name: 'Aktionssuche' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Globale Suche' })).toBeInTheDocument();
   });
 
   it('does not open the command palette with Alt+K while typing in an input', () => {
@@ -154,7 +154,7 @@ describe('CommandProvider', () => {
     input.focus();
     fireEvent.keyDown(window, { key: 'k', altKey: true });
 
-    expect(screen.queryByRole('textbox', { name: 'Aktionssuche' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Globale Suche' })).not.toBeInTheDocument();
   });
 
   it('keeps Ctrl+Shift+Arrow navigation working through root commands', () => {
@@ -206,7 +206,7 @@ describe('CommandProvider', () => {
 
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
 
-    expect(screen.getByRole('textbox', { name: 'Aktionssuche' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Globale Suche' })).toBeInTheDocument();
   });
 
   it('opens the dynamic shortcuts-help dialog with a bare "?" and only lists assigned shortcuts', () => {
@@ -218,10 +218,10 @@ describe('CommandProvider', () => {
 
     fireEvent.keyDown(window, { key: '?' });
 
-    const actionSearchTitle = screen.getByText('Aktionssuche');
+    const actionSearchTitle = screen.getByText('Globale Suche');
     const basicNavigationTitle = screen.getByText('Grundlegende Navigation');
     expect(actionSearchTitle.compareDocumentPosition(basicNavigationTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByText('Aktionssuche')).toHaveLength(1);
+    expect(screen.getAllByText('Globale Suche')).toHaveLength(1);
     const primaryShortcutSection = actionSearchTitle.closest('section');
     expect(primaryShortcutSection).not.toBeNull();
     expect(within(primaryShortcutSection as HTMLElement).getByText('Ctrl+K')).toBeInTheDocument();
@@ -242,7 +242,7 @@ describe('CommandProvider', () => {
     expect(screen.getByText('Leertaste + Ziehen')).toBeInTheDocument();
     const globalSection = screen.getByText('Global').closest('section');
     expect(globalSection).not.toBeNull();
-    expect(within(globalSection as HTMLElement).queryByText('Aktionssuche')).not.toBeInTheDocument();
+    expect(within(globalSection as HTMLElement).queryByText('Globale Suche')).not.toBeInTheDocument();
     expect(screen.queryByText('Projekteinstellungen')).not.toBeInTheDocument();
     expect(screen.queryByText('Projekt erstellen')).not.toBeInTheDocument();
     expect(screen.queryByText('Projekt wechseln: Garten')).not.toBeInTheDocument();

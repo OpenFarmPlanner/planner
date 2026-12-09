@@ -1,8 +1,8 @@
 La maggior parte delle funzioni è raggiungibile anche con la tastiera. Sui dispositivi touch i gesti sostituiscono il mouse.
 
-## Cercare le azioni
+## Ricerca globale
 
-`Ctrl` + `K` o `Alt` + `K` apre la ricerca delle azioni. Digita qualche lettera, ad esempio «aiuola» o «stagione», e scegli l’azione con `Invio`. Così trovi ogni funzione senza conoscerne il menu.
+La lente in alto a destra, `Ctrl` + `K` o `Alt` + `K` aprono la ricerca globale. Digita qualche lettera, ad esempio «aiuola», «stagione» o «API», e scegli un risultato con `Invio`. Trovi azioni, pagine, singole impostazioni dell’account e del progetto, sezioni di questo manuale e la documentazione API. Un’impostazione apre la sua sezione senza modificare nulla. `/` porta ancora al campo di ricerca della pagina.
 
 ## Tutte le scorciatoie da tastiera
 

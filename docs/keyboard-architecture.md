@@ -92,8 +92,13 @@ implementations).
   different, locally obvious action.
 - A binding can list more than one key combination
   (`keys: [{ ctrl: true, key: 'k' }, { alt: true, key: 'k' }]`) — used for
-  the command palette, which now opens on **Ctrl+K** (the convention used by
-  VS Code, Slack, Linear, GitHub) as well as the app's original **Alt+K**.
+  the global search (the command palette), which now opens on **Ctrl+K** (the
+  convention used by VS Code, Slack, Linear, GitHub) as well as the app's
+  original **Alt+K**. The magnifying glass in the topbar
+  (`navigation/GlobalSearchButton.tsx`, immediately left of the bell on
+  desktop, before the "Mehr" menu on the compact topbar) opens the same
+  palette; it has no tooltip by owner decision (#2369) and names both
+  shortcuts in `aria-keyshortcuts`.
   The one-time shortcut notification appears only when the available input can
   hover or the layout is otherwise keyboard-oriented. A touch-only layout keeps
   the notification eligible for later and leaves both shortcuts available.
@@ -138,20 +143,49 @@ toolbar. A compatible group sends the selected IDs together. In Graphic view,
 `Delete` leaves physical areas in place. Plant, layout and task interactions use
 their own targets. `Ctrl`/`⌘`+`D` and checked area undo/redo also require Edit areas.
 
+### Global search (#2369)
+
+The palette is the app's only global search; there is no second search
+system and no search of farm records (plans, crops, beds, tasks). It lists:
+
+- **Actions and navigation**: every runnable command of the current context,
+  as before, also without a query.
+- **Settings** (`group: 'settings'`, query only): one result per individual
+  account or project setting, from the canonical list in
+  `components/settings/settingsSearchEntries.ts`. Each entry names its page
+  section (the section ids are typed against the settings pages) and when it
+  exists: project settings need an active project, deleting a project needs
+  the project admin role, the crop-library token a platform admin, the
+  developer section a development build; the guest demo offers no account
+  changes. Selecting a result navigates to `<page>#<section>` with the router
+  state `focusSettingsSection`, so `SettingsLayout` scrolls to the section and
+  focuses its heading. It never changes a value.
+- **Documentation** (`group: 'documentation'`, query only): up to five
+  sections from the shared manual index (`manual/useManualContent.ts`,
+  #2346) in the UI language, and the API entry points in `api/apiDocsUrl.ts`
+  (API reference, the crop and variety import guide, and for platform admins
+  the crop-library token docs). They open in a new tab.
+
+Matching follows the normalization and AND rules of [search.md](search.md)
+on the label, subtitle, group and aliases (`keywordList`: the UI language's
+aliases plus the English ones under `navigation:globalSearch.keywords`).
+Settings and documentation follow the actions, in that order. Page search
+fields keep `/`, and `?` keeps the shortcut overview.
+
 ## 3. Shortcuts help (`?`)
 
 `?` opens a single dialog (`CommandProvider`'s `helpOpen` state, previously
 built but never wired to anything) showing:
-1. The action search as the primary shortcut (`Ctrl+K` / `Alt+K`), because it
-   lets users discover commands and page navigation without memorizing the
-   rest of the shortcut inventory.
+1. The global search as the primary shortcut (`Ctrl+K` / `Alt+K`), because it
+   lets users discover commands, page navigation, settings and the manual
+   without memorizing the rest of the shortcut inventory.
 2. Universal keys (F6, Shift+F6, Tab/Shift+Tab, Esc) — always relevant. The
    Tab row reads "next or previous control" (`universalShortcuts.nextControl`);
    it no longer claims Tab stays within a region.
 3. The **current focus region's** single-key shortcuts (from
    `useRegionShortcuts`'s registry, filtered by `activeRegionId`).
 4. All commands active for the current page (grouped by context tag, same
-   list the command palette searches).
+   list the global search searches).
 5. A compact all-pages reference for page-specific shortcuts, so users can
    discover e.g. the Crops page shortcuts even while they opened help from
    account settings or another page without local commands.
@@ -411,6 +445,10 @@ without any extra wiring.
   arrow keys after F6.
 - `frontend/src/__tests__/commandProvider.test.tsx` — Ctrl+K/Alt+K palette
   alias, `?` shortcuts-help dialog, Ctrl+B sidebar toggle as a command.
+- `frontend/src/__tests__/globalSearch.test.tsx` and
+  `frontend/e2e/global-search.spec.ts` — global search matching, settings
+  visibility, documentation and manual results, the topbar magnifier, deep
+  links into settings sections and focus restoration.
 - `frontend/src/__tests__/YieldOverview.test.tsx` — chart arrow-key/Enter/
   Space/ContextMenu-key navigation (`describe('keyboard navigation on the
   chart bars')`).

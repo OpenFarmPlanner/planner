@@ -1,8 +1,8 @@
 La mayoría de las funciones también se pueden usar con el teclado. En pantallas táctiles, los gestos sustituyen al ratón.
 
-## Buscar acciones
+## Búsqueda global
 
-`Ctrl` + `K` o `Alt` + `K` abre la búsqueda de acciones. Escribe unas letras, por ejemplo «bancal» o «temporada», y elige la acción con `Intro`. Así encuentras cualquier función sin conocer su menú.
+La lupa arriba a la derecha, `Ctrl` + `K` o `Alt` + `K` abren la búsqueda global. Escribe unas letras, por ejemplo «bancal», «temporada» o «API», y elige un resultado con `Intro`. Encuentras acciones, páginas, ajustes concretos de la cuenta y del proyecto, secciones de este manual y la documentación de la API. Un ajuste abre su sección sin cambiar nada. `/` sigue llevando al campo de búsqueda de la página.
 
 ## Todos los atajos de teclado
 

@@ -22,7 +22,7 @@ shorter one.
 | Level | Answers | Where |
 | --- | --- | --- |
 | Tooltip | What does this icon-only control do? | [Tooltip roles](ux-principles.md#tooltip-roles) |
-| Action search and shortcut overview | How do I reach a function, which keys and gestures exist? | `Alt`/`Ctrl` + `K` and `?` ([keyboard architecture](keyboard-architecture.md)) |
+| Global search and shortcut overview | How do I reach a function or setting, which keys and gestures exist? | Topbar magnifier, `Alt`/`Ctrl` + `K` and `?` ([keyboard architecture](keyboard-architecture.md)) |
 | Page help (`?` next to the title) | What are the key concepts of this page? | `help` namespace; ends with a link to the matching manual chapter |
 | Manual | How do I do the whole workflow, with examples? | This document |
 

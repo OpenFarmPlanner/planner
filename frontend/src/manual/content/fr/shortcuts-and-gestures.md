@@ -1,8 +1,8 @@
 La plupart des fonctions sont aussi accessibles au clavier. Sur écran tactile, les gestes remplacent la souris.
 
-## Rechercher une action
+## Recherche globale
 
-`Ctrl` + `K` ou `Alt` + `K` ouvre la recherche d’actions. Tapez quelques lettres, par exemple « planche » ou « saison », et choisissez l’action avec `Entrée`. Vous trouvez ainsi chaque fonction sans connaître son menu.
+La loupe en haut à droite, `Ctrl` + `K` ou `Alt` + `K` ouvrent la recherche globale. Tapez quelques lettres, par exemple « planche », « saison » ou « API », et choisissez un résultat avec `Entrée`. Vous trouvez des actions, des pages, les paramètres du compte et du projet un par un, des sections de ce manuel et la documentation de l’API. Un paramètre ouvre sa section sans rien modifier. `/` place toujours le curseur dans le champ de recherche de la page.
 
 ## Tous les raccourcis clavier
 

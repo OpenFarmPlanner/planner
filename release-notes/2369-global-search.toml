@@ -1,0 +1,24 @@
+id = "2369-global-search"
+category = "new"
+highlight = false
+
+[text.de]
+summary = "Die globale Suche über die Lupe oben rechts findet Aktionen, Seiten, einzelne Einstellungen, Handbuchabschnitte und die API-Dokumentation."
+
+[text.en]
+summary = "The global search behind the magnifier at the top right finds actions, pages, individual settings, manual sections and the API documentation."
+
+[text.fr]
+summary = "La recherche globale, via la loupe en haut à droite, trouve actions, pages, paramètres, sections du manuel et documentation de l'API."
+
+[text.es]
+summary = "La búsqueda global de la lupa arriba a la derecha encuentra acciones, páginas, ajustes concretos, secciones del manual y la documentación de la API."
+
+[text.it]
+summary = "La ricerca globale dalla lente in alto a destra trova azioni, pagine, singole impostazioni, sezioni del manuale e documentazione API."
+
+[text.pt]
+summary = "A pesquisa global na lupa no canto superior direito encontra ações, páginas, definições, secções do manual e a documentação da API."
+
+[text.nl]
+summary = "Globaal zoeken via het vergrootglas rechtsboven vindt acties, pagina's, afzonderlijke instellingen, delen van de handleiding en de API-documentatie."

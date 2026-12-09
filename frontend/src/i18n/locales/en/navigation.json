@@ -359,20 +359,22 @@
     "project": "Project",
     "account": "Account",
     "navigation": "Navigation",
-    "help": "Help"
+    "help": "Help",
+    "settings": "Settings",
+    "documentation": "Documentation"
   },
   "commandPalette": {
-    "label": "Action search (Alt+K)",
-    "placeholder": "Search action or run directly",
-    "emptyTitle": "No matching actions found.",
+    "label": "Global search",
+    "placeholder": "Search actions, pages, settings and the manual",
+    "emptyTitle": "No matching results found.",
     "emptyDescription": "Try another search term or check whether more actions are available in the current context.",
     "shortcutsTitle": "Keyboard shortcuts",
     "createNew": "Create new...",
     "createNewShortcut": "Create new",
     "contextualShortcutsTitle": "Contextual keyboard shortcuts (Alt+K)",
     "contextualShortcutsDescription": "Shortcuts are browser-safe and do not override common browser shortcuts.",
-    "primaryShortcutTitle": "Action search",
-    "primaryShortcutDescription": "Show page-specific commands and keyboard shortcuts",
+    "primaryShortcutTitle": "Global search",
+    "primaryShortcutDescription": "Search actions, pages, settings and the manual",
     "universalShortcutsTitle": "Basic navigation",
     "universalShortcuts": {
       "nextRegion": "Next focus region",
@@ -511,9 +513,45 @@
       "logoutError": "Logout failed. Please try again.",
       "versionRestoreConflict": "This version is incomplete or conflicts with dependent data. Nothing was changed. Choose a different version in the history."
     },
-    "shortcutHint": "Tip: press Alt+K for the command palette.",
+    "shortcutHint": "Tip: press Alt+K for the global search.",
     "historyBy": "By {{actor}}",
-    "unknownUser": "Unknown user"
+    "unknownUser": "Unknown user",
+    "opensInNewTab": "opens in a new tab"
+  },
+  "globalSearch": {
+    "docs": {
+      "subtitle": "Developer documentation",
+      "apiImport": "Import crops and varieties via the API"
+    },
+    "keywords": {
+      "displayName": "name,profile,display name",
+      "publicProfile": "public,profile,name,crop library",
+      "moderatorRequest": "moderation,moderator,contribute",
+      "language": "language,translation",
+      "email": "email,e-mail,mail,address,sign in",
+      "password": "password,sign in,login,security",
+      "loginMethods": "sign in,login,google,social login,link account",
+      "apiTokens": "api,token,key,access key,agent,ai,automation,script",
+      "cropLibraryToken": "api,token,crop library,admin",
+      "dataExport": "data,export,download,gdpr,json,privacy",
+      "hints": "hints,tips,reset,onboarding",
+      "whatsNew": "news,updates,changes,release notes",
+      "developer": "developer,onboarding,preview",
+      "deleteAccount": "delete account,delete,account",
+      "projectName": "project,name,rename",
+      "region": "region,country,germany,austria,switzerland,terms",
+      "currency": "currency,euro,franc,price,quote",
+      "bedDefaults": "bed,bed width,bed length,dimensions,default",
+      "seasonPattern": "season,seasons,growing year,year,period",
+      "scheduling": "planning,scheduling,dates,interval,days,crop planning",
+      "succession": "succession,follow-up crop,overlap,harvest",
+      "members": "members,invite,team,roles,share,users",
+      "projectExport": "export,project,backup,json",
+      "deleteProject": "delete project,delete,trash",
+      "apiReference": "api,interface,programming interface,rest,openapi,documentation,developer",
+      "apiImport": "api,import,bulk import,crops,varieties,agent,automation",
+      "cropLibraryTokenDocs": "api,token,crop library,documentation"
+    }
   },
   "language": {
     "label": "Language"

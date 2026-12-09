@@ -44,6 +44,7 @@ import AccountSettingsApiTokensCard from './accountSettingsApiTokensCard';
 import AccountSettingsCropLibraryTokenCard from './accountSettingsCropLibraryTokenCard';
 import { AccountLanguageSelect } from '../i18n/LanguageSwitcher';
 import { SettingsLayout, type SettingsLayoutSection } from '../components/settings/SettingsLayout';
+import type { AccountSettingsSectionId } from '../components/settings/settingsSearchEntries';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { settingsFlatAlertSx } from '../components/settings/settingsStyles';
 import { BackToProjectLink } from '../navigation/BackToProjectLink';
@@ -246,7 +247,7 @@ export default function AccountSettingsPage() {
     }
   };
 
-  const sections: SettingsLayoutSection[] = [
+  const sections: SettingsLayoutSection<AccountSettingsSectionId>[] = [
     { id: 'profile', label: t('sections.profile') },
     { id: 'language', label: t('sections.language') },
     { id: 'security', label: t('sections.security') },
@@ -254,7 +255,7 @@ export default function AccountSettingsPage() {
     { id: 'privacy', label: t('sections.privacy') },
     { id: 'hints', label: t('hints.title') },
     { id: WHATS_NEW_SECTION_ID, label: t('whatsNew.title') },
-    ...(import.meta.env.DEV ? [{ id: 'developer', label: t('developer.title') }] : []),
+    ...(import.meta.env.DEV ? [{ id: 'developer' as const, label: t('developer.title') }] : []),
     { id: 'delete-account', label: t('sections.deleteAccount'), tone: 'danger' },
   ];
 

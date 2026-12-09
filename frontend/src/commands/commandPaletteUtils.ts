@@ -1,14 +1,20 @@
+import { textContainsTerm, tokenizeSearchQuery } from '../search/searchText';
 import type { CommandSpec } from './types';
 
+/**
+ * The global search's matching (docs/search.md): normalized query terms, each
+ * of which has to occur in the label, the subtitle, an alias or the group.
+ * Search-only results (settings, documentation) need a query.
+ */
 export function filterCommands(commands: CommandSpec[], query: string): CommandSpec[] {
-  const normalized = query.trim().toLowerCase();
-  if (!normalized) {
-    return commands;
+  const terms = tokenizeSearchQuery(query);
+  if (terms.length === 0) {
+    return commands.filter((command) => !command.searchOnly);
   }
 
   return commands.filter((command) => {
-    const haystacks = [command.label, command.group, ...command.keywords].map((value) => value.toLowerCase());
-    return haystacks.some((value) => value.includes(normalized));
+    const fields = [command.label, command.subtitle, command.group, ...command.keywords];
+    return terms.every((term) => fields.some((field) => textContainsTerm(field, term)));
   });
 }
 

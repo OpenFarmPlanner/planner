@@ -380,20 +380,22 @@
     "project": "Progetto",
     "account": "Account",
     "navigation": "Navigazione",
-    "help": "Guida"
+    "help": "Guida",
+    "settings": "Impostazioni",
+    "documentation": "Documentazione"
   },
   "commandPalette": {
-    "label": "Ricerca azioni (Alt+K)",
-    "placeholder": "Cerca un'azione o eseguila direttamente",
-    "emptyTitle": "Nessuna azione corrispondente trovata.",
+    "label": "Ricerca globale",
+    "placeholder": "Cerca azioni, pagine, impostazioni e il manuale",
+    "emptyTitle": "Nessun risultato corrispondente trovato.",
     "emptyDescription": "Prova un altro termine di ricerca o verifica se nel contesto attuale sono disponibili altre azioni.",
     "shortcutsTitle": "Scorciatoie da tastiera",
     "createNew": "Crea nuovo…",
     "createNewShortcut": "Crea nuovo",
     "contextualShortcutsTitle": "Scorciatoie contestuali (Alt+K)",
     "contextualShortcutsDescription": "Le scorciatoie sono compatibili con il browser e non sostituiscono quelle comuni del browser.",
-    "primaryShortcutTitle": "Ricerca azioni",
-    "primaryShortcutDescription": "Mostra comandi e scorciatoie specifici della pagina",
+    "primaryShortcutTitle": "Ricerca globale",
+    "primaryShortcutDescription": "Cerca azioni, pagine, impostazioni e il manuale",
     "universalShortcutsTitle": "Navigazione di base",
     "universalShortcuts": {
       "nextRegion": "Area di focus successiva",
@@ -532,9 +534,45 @@
       "logoutError": "Uscita non riuscita. Riprova.",
       "versionRestoreConflict": "Questa versione è incompleta o in conflitto con dati collegati. Nessuna modifica effettuata. Scegli un’altra versione nella cronologia."
     },
-    "shortcutHint": "Suggerimento: premi Alt+K per la tavolozza dei comandi.",
+    "shortcutHint": "Suggerimento: premi Alt+K per la ricerca globale.",
     "historyBy": "Di {{actor}}",
-    "unknownUser": "Utente sconosciuto"
+    "unknownUser": "Utente sconosciuto",
+    "opensInNewTab": "si apre in una nuova scheda"
+  },
+  "globalSearch": {
+    "docs": {
+      "subtitle": "Documentazione per sviluppatori (in inglese)",
+      "apiImport": "Importare colture e varietà tramite API"
+    },
+    "keywords": {
+      "displayName": "nome,profilo,nome visualizzato",
+      "publicProfile": "pubblico,profilo,nome,biblioteca delle colture",
+      "moderatorRequest": "moderazione,moderatore,collaborare",
+      "language": "lingua,traduzione",
+      "email": "e-mail,email,indirizzo,accesso",
+      "password": "password,accesso,sicurezza",
+      "loginMethods": "accesso,google,accesso social,collegare account",
+      "apiTokens": "api,token,chiave,chiave di accesso,agente,ia,automazione,script",
+      "cropLibraryToken": "api,token,biblioteca delle colture,admin",
+      "dataExport": "dati,esportazione,download,gdpr,json,privacy",
+      "hints": "suggerimenti,consigli,reimpostare,introduzione",
+      "whatsNew": "novità,aggiornamenti,modifiche,note di rilascio",
+      "developer": "sviluppatore,introduzione,anteprima",
+      "deleteAccount": "eliminare account,eliminare,account",
+      "projectName": "progetto,nome,rinominare",
+      "region": "regione,paese,germania,austria,svizzera,termini",
+      "currency": "valuta,euro,franco,prezzo,offerta",
+      "bedDefaults": "aiuola,larghezza aiuola,lunghezza aiuola,dimensioni,predefinito",
+      "seasonPattern": "stagione,stagioni,anno colturale,anno,periodo",
+      "scheduling": "pianificazione,date,intervallo,giorni,pianificazione colturale",
+      "succession": "coltura successiva,successione,sovrapposizione,raccolta",
+      "members": "membri,invitare,team,ruoli,condividere,utenti",
+      "projectExport": "esportazione,progetto,backup,json",
+      "deleteProject": "eliminare progetto,eliminare,cestino",
+      "apiReference": "api,interfaccia,interfaccia di programmazione,rest,openapi,documentazione,sviluppatore",
+      "apiImport": "api,importazione,importazione in blocco,colture,varietà,agente,automazione",
+      "cropLibraryTokenDocs": "api,token,biblioteca delle colture,documentazione"
+    }
   },
   "language": {
     "label": "Lingua"

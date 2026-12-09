@@ -317,6 +317,7 @@ and Portuguese agricultural guidance *diâmetro da copa*.
 | Abmelden | Sign out | Se déconnecter | Cerrar sesión | uscire | terminar sessão | afmelden |
 | Passwort | Password | Mot de passe | Contraseña | password | palavra-passe | wachtwoord |
 | Einstellungen | Settings | Paramètres | Ajustes | impostazioni | definições | instellingen |
+| Globale Suche | Global search | Recherche globale | Búsqueda global | ricerca globale | pesquisa global | globaal zoeken |
 | Sprache | Language | Langue | Idioma | lingua | idioma | taal |
 | Rückgängig | Undo | Annuler | Deshacer | annullare | anular | ongedaan maken |
 | Speichern | Save | Enregistrer | Guardar | salvare | guardar | opslaan |

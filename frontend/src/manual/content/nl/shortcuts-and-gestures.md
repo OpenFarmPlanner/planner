@@ -1,8 +1,8 @@
 De meeste functies zijn ook met het toetsenbord bereikbaar. Op aanraakapparaten vervangen gebaren de muis.
 
-## Acties zoeken
+## Globaal zoeken
 
-`Ctrl` + `K` of `Alt` + `K` opent het zoeken naar acties. Typ een paar letters, bijvoorbeeld ‘bed’ of ‘seizoen’, en kies de actie met `Enter`. Zo vind je elke functie zonder het menu te kennen.
+Het vergrootglas rechtsboven, `Ctrl` + `K` of `Alt` + `K` openen het globale zoeken. Typ een paar letters, bijvoorbeeld ‘bed’, ‘seizoen’ of ‘API’, en kies een resultaat met `Enter`. Je vindt acties, pagina’s, afzonderlijke account- en projectinstellingen, delen van deze handleiding en de API-documentatie. Een instelling opent haar onderdeel zonder iets te wijzigen. Met `/` ga je nog steeds naar het zoekveld van de pagina.
 
 ## Alle sneltoetsen
 

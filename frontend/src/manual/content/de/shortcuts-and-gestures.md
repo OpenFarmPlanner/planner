@@ -1,8 +1,8 @@
 Die meisten Funktionen erreichst du auch mit der Tastatur. Auf Touchgeräten ersetzen Gesten die Maus.
 
-## Aktionen suchen
+## Globale Suche
 
-Mit `Strg` + `K` oder `Alt` + `K` öffnest du die Aktionssuche. Tippe ein paar Buchstaben, zum Beispiel „Beet“ oder „Saison“, und wähle die Aktion mit `Enter`. So findest du jede Funktion, ohne ihr Menü zu kennen.
+Die Lupe oben rechts, `Strg` + `K` oder `Alt` + `K` öffnen die globale Suche. Tippe ein paar Buchstaben, zum Beispiel „Beet“, „Saison“ oder „API“, und wähle ein Ergebnis mit `Enter`. Du findest Aktionen, Seiten, einzelne Konto- und Projekteinstellungen sowie Abschnitte dieses Handbuchs und die API-Dokumentation. Eine Einstellung öffnet ihren Abschnitt, ohne etwas zu ändern. Die Suchfelder der einzelnen Seiten erreichst du weiterhin mit `/`.
 
 ## Alle Tastenkürzel
 

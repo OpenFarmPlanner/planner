@@ -1,8 +1,8 @@
 A maioria das funções também se alcança com o teclado. Nos dispositivos táteis, os gestos substituem o rato.
 
-## Pesquisar ações
+## Pesquisa global
 
-`Ctrl` + `K` ou `Alt` + `K` abre a pesquisa de ações. Escreva algumas letras, por exemplo «canteiro» ou «época», e escolha a ação com `Enter`. Assim encontra qualquer função sem conhecer o respetivo menu.
+A lupa no canto superior direito, `Ctrl` + `K` ou `Alt` + `K` abrem a pesquisa global. Escreva algumas letras, por exemplo «canteiro», «época» ou «API», e escolha um resultado com `Enter`. Encontra ações, páginas, definições individuais da conta e do projeto, secções deste manual e a documentação da API. Uma definição abre a respetiva secção sem alterar nada. `/` continua a levar ao campo de pesquisa da página.
 
 ## Todos os atalhos de teclado
 
