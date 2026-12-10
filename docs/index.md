@@ -110,6 +110,7 @@ for step-by-step procedures of recurring tasks, see the skills in
   and small model-free extractions with compatibility and rollback guidance.
 - **[Tabular exports](./tabular-exports.md)** — project scope, column and sheet order, workbook types and CSV conventions.
 - **[Exporting a table](./table-export-actions.md)** — supported pages, filters, columns and how to add another table.
+- **[Growing-area import and export](./growing-area-import-export.md)** — unified ODS, XLSX, CSV and JSON interchange schema for locations, parcels and beds, order-independent hierarchy resolution, own vs. inherited site conditions, season-effective atomic import and history undo.
 - **[Crop spreadsheet and JSON import](./crop-spreadsheet-import.md)** — bounded
   preview/apply batches, cross-batch identity and neighbours, source rows,
   truthful partial results after an interrupted import, the multi-table

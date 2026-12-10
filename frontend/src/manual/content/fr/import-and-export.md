@@ -10,6 +10,17 @@ La plupart des pages ont un bouton **Exporter le tableau** à côté du tableau�
 
 Vous pouvez notamment exporter le plan de culture, les surfaces de culture, les sites, les cultures, les récoltes, les tâches, les fournisseurs ainsi que les besoins en semences et en plants. Les en-têtes de colonnes et les dates suivent la langue de l’application. Le nom du fichier commence par le nom du projet et se termine par la date d’export.
 
+## Exporter et importer des surfaces de culture
+
+Sur la page **Surfaces de culture**, vous pouvez exporter les sites, parcelles et planches en **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, puis les réimporter :
+
+1. Choisissez **Importer des surfaces de culture** à côté du tableau (ou dans le menu de l’espace de travail sur mobile).
+2. Si besoin, téléchargez un modèle avec exemples (**ODS**, **XLSX**, **CSV** ou **JSON**) et modifiez-le dans LibreOffice, Excel ou un éditeur de texte.
+3. Choisissez le fichier. Sites, parcelles et planches peuvent apparaître dans n’importe quel ordre ; les conditions de site vides restent héritées.
+4. L’aperçu indique le projet cible, la saison active, les nouvelles surfaces, les entrées inchangées ignorées ainsi que les conflits ou erreurs éventuels. Confirmez avec **Importer**.
+
+Les surfaces existantes identiques sont ignorées ; les écarts sont signalés comme conflits sans écraser vos données. Un import terminé peut être annulé en une seule étape depuis l’**Historique du projet**.
+
 ## Exporter des cultures
 
 Sous **Cultures → Import/Export**, vous exportez la culture actuelle ou toutes les cultures :

@@ -6,6 +6,17 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Add growing-area import and aligned interchange exports in ODS, XLSX, CSV and
+  JSON (`POST /api/growing-area-imports/preview/` and
+  `POST /api/growing-area-imports/apply/`, session-only, #2125; documented in
+  `docs/growing-area-import-export.md`): creates locations, parcels/fields and
+  beds together in any row order, validates optional dimensions/areas without
+  applying project bed defaults, preserves own vs. inherited site conditions
+  and optional schematic placements, skips unchanged existing records, blocks
+  conflicting or ambiguous records atomically, remaps cross-project numeric
+  IDs safely, uses season-effective creation, records one undoable
+  `BatchOperation` (`source="growing_area_import"`), adds downloadable
+  templates (ODS first) and the Growing Areas import dialog on `/app/fields-beds`.
 - Add optional non-unique `eppo_code` (5–6 uppercase alphanumeric characters,
   indexed) and matching `eppo_source_url` (`https://gd.eppo.int/taxon/<CODE>`,
   structural validation only) to `crops.CropSpecies` via schema-only migration

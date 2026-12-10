@@ -1784,9 +1784,111 @@ export interface Location extends SiteConditionFields, Partial<LocationPathSpaci
   length_m?: number | null;
   width_m?: number | null;
   area_sqm?: number | null;
+  boundary_x?: number | null;
+  boundary_y?: number | null;
   notes?: string;
   created_at?: string;
   updated_at?: string;
+}
+
+export type GrowingAreaImportType = 'location' | 'field' | 'bed';
+
+export interface GrowingAreaImportLayout {
+  x: number;
+  y: number;
+  runs_across_parcel?: boolean;
+}
+
+export interface GrowingAreaImportAreaInput {
+  type?: GrowingAreaImportType;
+  id?: string | null;
+  parent_id?: string | null;
+  location?: string | null;
+  field?: string | null;
+  bed?: string | null;
+  name?: string | null;
+  length_m?: number | null;
+  width_m?: number | null;
+  area_sqm?: number | null;
+  light_condition?: Location['light_condition'];
+  soil_moisture?: Location['soil_moisture'];
+  irrigation?: Location['irrigation'];
+  soil_type?: Location['soil_type'];
+  cultivation_environment?: CultivationEnvironment | null;
+  exposure?: Location['exposure'];
+  address?: string | null;
+  description?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  soil_description?: string | null;
+  wind_exposure?: string | null;
+  water_supply?: string | null;
+  notes?: string | null;
+  layout?: GrowingAreaImportLayout | null;
+  layout_x?: number | null;
+  layout_y?: number | null;
+  runs_across_parcel?: boolean | null;
+  source_sheet?: string | null;
+  source_row?: number | null;
+}
+
+export interface GrowingAreaImportIssue {
+  code: string;
+  field?: string;
+  detail: string;
+  current?: unknown;
+  incoming?: unknown;
+}
+
+export interface GrowingAreaImportPreviewItem {
+  index: number;
+  type: GrowingAreaImportType | null;
+  name: string;
+  location: string | null;
+  field: string | null;
+  bed: string | null;
+  status: 'create' | 'skip' | 'conflict' | 'error';
+  matched_id: number | null;
+  source_sheet: string | null;
+  source_row: number | null;
+  conflicts: GrowingAreaImportIssue[];
+  errors: GrowingAreaImportIssue[];
+}
+
+export interface GrowingAreaImportPreviewResponse {
+  project: { id: number; name: string };
+  season: { id: number; label: string; start_date: string; end_date: string } | null;
+  view_date: string;
+  summary: {
+    total: number;
+    create: number;
+    skip: number;
+    conflict: number;
+    error: number;
+    locations_to_create: number;
+    fields_to_create: number;
+    beds_to_create: number;
+  };
+  can_apply: boolean;
+  items: GrowingAreaImportPreviewItem[];
+}
+
+export interface GrowingAreaImportApplyResponse {
+  source: 'growing_area_import';
+  batch_id: number | null;
+  created_count: number;
+  skipped_count: number;
+  location_count: number;
+  field_count: number;
+  bed_count: number;
+  season_label: string | null;
+  created_ids: {
+    locations: number[];
+    fields: number[];
+    beds: number[];
+  };
+  project: { id: number; name: string };
+  season: { id: number; label: string; start_date: string; end_date: string } | null;
 }
 
 export interface Field extends SiteConditionFields {

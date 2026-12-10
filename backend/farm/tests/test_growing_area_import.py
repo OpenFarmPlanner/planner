@@ -1,0 +1,603 @@
+"""Tests for growing-area import preview, atomic apply, conflicts, seasons and undo (#2125)."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from farm.models import (
+    BatchOperation,
+    Bed,
+    BedLayout,
+    Crop,
+    Field,
+    FieldLayout,
+    GrowingAreaGeometryVersion,
+    Location,
+    PlantingPlan,
+    Project,
+    ProjectApiToken,
+    ProjectMembership,
+    Season,
+)
+from farm.services.growing_area_geometry import (
+    STATUS_ACTIVE,
+    STATUS_NOT_YET_AVAILABLE,
+    resolve_geometry,
+)
+
+User = get_user_model()
+
+PREVIEW_URL = '/api/growing-area-imports/preview/'
+APPLY_URL = '/api/growing-area-imports/apply/'
+
+
+class GrowingAreaImportTests(APITestCase):
+    """Verify growing-area import hierarchy resolution, safety, seasons and history."""
+
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(
+            username='grower', password='pw', email='g@example.org',
+        )
+        self.other_user = User.objects.create_user(
+            username='outsider', password='pw', email='o@example.org',
+        )
+        self.project = Project.objects.create(
+            name='Target Farm',
+            slug='target-farm',
+            default_bed_length_m=20.0,
+            default_bed_width_m=1.25,
+        )
+        ProjectMembership.objects.create(
+            project=self.project, user=self.user, role=ProjectMembership.ROLE_ADMIN,
+        )
+        self.source_project = Project.objects.create(name='Source Farm', slug='source-farm')
+        ProjectMembership.objects.create(
+            project=self.source_project, user=self.user, role=ProjectMembership.ROLE_ADMIN,
+        )
+        self.season_2025 = Season.objects.create(
+            project=self.project,
+            start_date=date(2025, 1, 1),
+            end_date=date(2025, 12, 31),
+        )
+        self.season_2026 = Season.objects.create(
+            project=self.project,
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 12, 31),
+        )
+        self.client.force_authenticate(self.user)
+
+    def _headers(
+        self, project: Project | None = None, season: Season | None = None,
+    ) -> dict[str, str]:
+        headers = {'HTTP_X_PROJECT_ID': str((project or self.project).pk)}
+        if season is not None:
+            headers['HTTP_X_SEASON_ID'] = str(season.pk)
+        return headers
+
+    def _sample_hierarchy_children_first(self) -> list[dict]:
+        """Beds before fields before locations, repeated bed names, rich fields."""
+        return [
+            {
+                'type': 'bed',
+                'id': 'b1',
+                'parent_id': 'f1',
+                'location': 'Nordhof · Süd',
+                'field': 'Schlag A',
+                'name': 'Beet 1',
+                'length_m': 12.5,
+                'width_m': 1.2,
+                'area_sqm': 15.0,
+                'light_condition': None,
+                'soil_moisture': 'moist',
+                'irrigation': None,
+                'soil_type': None,
+                'notes': 'Line 1; with, comma & "quotes"\nLine 2',
+                'layout': {'x': 12.5, 'y': 24.0, 'runs_across_parcel': True},
+            },
+            {
+                'type': 'bed',
+                'id': 'b2',
+                'parent_id': 'f2',
+                'location': 'Nordhof · Süd',
+                'field': 'Schlag B',
+                'name': 'Beet 1',
+                'length_m': None,
+                'width_m': None,
+                'area_sqm': None,
+                'light_condition': 'partial_shade',
+                'soil_moisture': None,
+                'irrigation': 'unavailable',
+                'soil_type': None,
+                'notes': '',
+                'layout': None,
+            },
+            {
+                'type': 'bed',
+                'id': 'b3',
+                'parent_id': 'f2',
+                'location': 'Nordhof · Süd',
+                'field': 'Schlag B',
+                'name': 'Beet 2 (Fläche)',
+                'length_m': None,
+                'width_m': None,
+                'area_sqm': 18.5,
+                'light_condition': None,
+                'soil_moisture': None,
+                'irrigation': None,
+                'soil_type': None,
+                'notes': '',
+                'layout': None,
+            },
+            {
+                'type': 'field',
+                'id': 'f1',
+                'parent_id': 'l1',
+                'location': 'Nordhof · Süd',
+                'name': 'Schlag A',
+                'length_m': 40.5,
+                'width_m': 15.2,
+                'cultivation_environment': 'polytunnel',
+                'light_condition': None,
+                'soil_moisture': None,
+                'irrigation': 'available',
+                'soil_type': None,
+                'soil_description': 'Humusreich',
+                'wind_exposure': 'Geschützt',
+                'water_supply': 'Tropfschlauch',
+                'notes': 'Folientunnel Ost',
+                'layout': {'x': 30.0, 'y': 45.0},
+            },
+            {
+                'type': 'field',
+                'id': 'f2',
+                'parent_id': 'l1',
+                'location': 'Nordhof · Süd',
+                'name': 'Schlag B',
+                'length_m': None,
+                'width_m': None,
+                'area_sqm': 120.5,
+                'cultivation_environment': 'open_field',
+                'light_condition': None,
+                'soil_moisture': None,
+                'irrigation': None,
+                'soil_type': 'sand',
+                'notes': '',
+                'layout': None,
+            },
+            {
+                'type': 'location',
+                'id': 'l1',
+                'name': 'Nordhof · Süd',
+                'length_m': 120.5,
+                'width_m': 80.25,
+                'light_condition': 'sunny',
+                'soil_moisture': 'normal',
+                'irrigation': None,
+                'soil_type': 'loam',
+                'exposure': 'south',
+                'address': 'Gartenweg 7\n80331 München',
+                'description': 'Hauptfläche mit Hecke',
+                'latitude': 48.137154,
+                'longitude': 11.576124,
+                'soil_description': 'Tiefgründig',
+                'wind_exposure': 'Westwind',
+                'water_supply': 'Brunnen',
+                'notes': 'Standortnotiz\nZeile 2',
+                'layout': {'x': 15.0, 'y': 25.0},
+            },
+        ]
+
+    def test_children_before_parents_full_fidelity_and_no_default_fill(self) -> None:
+        areas = self._sample_hierarchy_children_first()
+        headers = self._headers(season=self.season_2026)
+        preview = self.client.post(
+            PREVIEW_URL,
+            {
+                'expected_project_id': self.project.pk,
+                'expected_season_id': self.season_2026.pk,
+                'areas': areas,
+            },
+            format='json',
+            **headers,
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertTrue(preview.data['can_apply'])
+        self.assertEqual(preview.data['summary']['create'], 6)
+        self.assertEqual(preview.data['summary']['locations_to_create'], 1)
+        self.assertEqual(preview.data['summary']['fields_to_create'], 2)
+        self.assertEqual(preview.data['summary']['beds_to_create'], 3)
+        self.assertEqual(preview.data['season']['label'], '2026')
+        self.assertEqual(Location.objects.filter(project=self.project).count(), 0)
+
+        req_id = str(uuid4())
+        apply_resp = self.client.post(
+            APPLY_URL,
+            {
+                'request_id': req_id,
+                'expected_project_id': self.project.pk,
+                'expected_season_id': self.season_2026.pk,
+                'areas': areas,
+            },
+            format='json',
+            **headers,
+        )
+        self.assertEqual(apply_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(apply_resp.data['created_count'], 6)
+        self.assertEqual(apply_resp.data['skipped_count'], 0)
+        self.assertIsNotNone(apply_resp.data['batch_id'])
+
+        loc = Location.objects.get(project=self.project, name='Nordhof · Süd')
+        self.assertAlmostEqual(loc.length_m, 120.5)
+        self.assertAlmostEqual(loc.width_m, 80.25)
+        self.assertEqual(loc.exposure, 'south')
+        self.assertEqual(loc.light_condition, 'sunny')
+        self.assertEqual(loc.soil_type, 'loam')
+        self.assertEqual(loc.boundary_x, 15.0)
+        self.assertEqual(loc.boundary_y, 25.0)
+        self.assertIn('Zeile 2', loc.notes)
+
+        field_a = Field.objects.get(project=self.project, location=loc, name='Schlag A')
+        field_b = Field.objects.get(project=self.project, location=loc, name='Schlag B')
+        # Inherited values MUST stay None on the child, never flattened into overrides.
+        self.assertIsNone(field_a.light_condition)
+        self.assertIsNone(field_a.soil_type)
+        self.assertEqual(field_a.irrigation, 'available')
+        self.assertEqual(field_a.cultivation_environment, 'polytunnel')
+        self.assertEqual(field_b.area_sqm, Decimal('120.5'))
+        self.assertIsNone(field_b.length_m)
+        self.assertIsNone(field_b.width_m)
+
+        bed_a1 = Bed.objects.get(project=self.project, field=field_a, name='Beet 1')
+        bed_b1 = Bed.objects.get(project=self.project, field=field_b, name='Beet 1')
+        bed_b2 = Bed.objects.get(project=self.project, field=field_b, name='Beet 2 (Fläche)')
+        # Repeated bed names under different parcels preserved independently.
+        self.assertEqual(bed_a1.length_m, 12.5)
+        self.assertEqual(bed_a1.width_m, 1.2)
+        self.assertEqual(bed_a1.area_sqm, Decimal('15.0'))
+        self.assertIsNone(bed_a1.light_condition)
+        self.assertEqual(bed_a1.soil_moisture, 'moist')
+        self.assertEqual(bed_a1.notes, 'Line 1; with, comma & "quotes"\nLine 2')
+        # Missing dimensions stay None — NEVER filled from project.default_bed_length_m!
+        self.assertIsNone(bed_b1.length_m)
+        self.assertIsNone(bed_b1.width_m)
+        self.assertIsNone(bed_b1.area_sqm)
+        self.assertEqual(bed_b1.light_condition, 'partial_shade')
+        self.assertEqual(bed_b1.irrigation, 'unavailable')
+        self.assertEqual(bed_b2.area_sqm, Decimal('18.5'))
+
+        fld_layout = FieldLayout.objects.get(field=field_a)
+        self.assertEqual((fld_layout.x, fld_layout.y), (30.0, 45.0))
+        bed_layout = BedLayout.objects.get(bed=bed_a1)
+        self.assertEqual((bed_layout.x, bed_layout.y, bed_layout.runs_across_parcel),
+                         (12.5, 24.0, True))
+        self.assertFalse(FieldLayout.objects.filter(field=field_b).exists())
+        self.assertFalse(BedLayout.objects.filter(bed=bed_b1).exists())
+
+        # Replaying same request_id returns idempotent receipt without duplicating.
+        replay = self.client.post(
+            APPLY_URL,
+            {
+                'request_id': req_id,
+                'expected_project_id': self.project.pk,
+                'expected_season_id': self.season_2026.pk,
+                'areas': areas,
+            },
+            format='json',
+            **headers,
+        )
+        self.assertEqual(replay.status_code, status.HTTP_200_OK)
+        self.assertEqual(replay.data['created_count'], 6)
+        self.assertEqual(Bed.objects.filter(project=self.project).count(), 3)
+
+        # Reimporting same payload with a NEW request_id skips all unchanged rows cleanly.
+        reimport_preview = self.client.post(
+            PREVIEW_URL, {'areas': areas}, format='json', **headers,
+        )
+        self.assertEqual(reimport_preview.status_code, status.HTTP_200_OK)
+        self.assertEqual(reimport_preview.data['summary']['skip'], 6)
+        self.assertEqual(reimport_preview.data['summary']['create'], 0)
+        self.assertEqual(reimport_preview.data['summary']['conflict'], 0)
+        self.assertFalse(reimport_preview.data['can_apply'])
+
+        reimport_apply = self.client.post(
+            APPLY_URL, {'request_id': str(uuid4()), 'areas': areas}, format='json', **headers,
+        )
+        self.assertEqual(reimport_apply.status_code, status.HTTP_200_OK)
+        self.assertEqual(reimport_apply.data['created_count'], 0)
+        self.assertEqual(reimport_apply.data['skipped_count'], 6)
+        self.assertEqual(Bed.objects.filter(project=self.project).count(), 3)
+
+    def test_colliding_numeric_ids_remap_safely_without_attaching_to_unrelated_target(self) -> None:
+        existing_loc = Location.objects.create(project=self.project, name='Südhof')
+        existing_fld = Field.objects.create(
+            project=self.project, location=existing_loc, name='Anderes Feld',
+        )
+        # File uses numeric IDs that collide directly with target's existing PKs!
+        colliding_areas = [
+            {'type': 'location', 'id': str(existing_loc.pk), 'name': 'Nordhof'},
+            {
+                'type': 'field',
+                'id': str(existing_fld.pk),
+                'parent_id': str(existing_loc.pk),
+                'location': 'Nordhof',
+                'name': 'Schlag Nord',
+            },
+            {
+                'type': 'bed',
+                'id': '999',
+                'parent_id': str(existing_fld.pk),
+                'location': 'Nordhof',
+                'field': 'Schlag Nord',
+                'name': 'Beet 1',
+            },
+        ]
+        headers = self._headers(season=self.season_2026)
+        resp = self.client.post(
+            APPLY_URL,
+            {'source_project_id': self.source_project.pk, 'areas': colliding_areas},
+            format='json',
+            **headers,
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.data['created_count'], 3)
+
+        new_loc = Location.objects.get(project=self.project, name='Nordhof')
+        new_fld = Field.objects.get(project=self.project, name='Schlag Nord')
+        new_bed = Bed.objects.get(project=self.project, name='Beet 1')
+        self.assertNotEqual(new_loc.pk, existing_loc.pk)
+        self.assertEqual(new_fld.location_id, new_loc.pk)
+        self.assertEqual(new_bed.field_id, new_fld.pk)
+        # Original unrelated target records stay completely untouched.
+        existing_loc.refresh_from_db()
+        existing_fld.refresh_from_db()
+        self.assertEqual(existing_loc.name, 'Südhof')
+        self.assertEqual(existing_fld.beds.count(), 0)
+
+        # Partial file referencing colliding parent_id + non-matching location name must fail.
+        orphan = [{
+            'type': 'field',
+            'parent_id': str(existing_loc.pk),
+            'location': 'Missing Location',
+            'name': 'Orphan Field',
+        }]
+        preview = self.client.post(PREVIEW_URL, {'areas': orphan}, format='json', **headers)
+        self.assertEqual(preview.data['items'][0]['status'], 'error')
+        self.assertEqual(preview.data['items'][0]['errors'][0]['code'], 'parent_not_found')
+
+    def test_conflicts_validation_errors_and_atomic_rollback(self) -> None:
+        loc = Location.objects.create(project=self.project, name='Hof', notes='Original')
+        fld_a = Field.objects.create(project=self.project, location=loc, name='Parzelle')
+        loc2 = Location.objects.create(project=self.project, name='Hof 2')
+        Field.objects.create(project=self.project, location=loc2, name='Parzelle')
+        Bed.objects.create(
+            project=self.project, field=fld_a, name='Beet 1', length_m=10.0, width_m=1.0,
+        )
+
+        # Conflicting edit + valid new bed + invalid dimension + ambiguous parent + missing parent
+        areas = [
+            {'type': 'location', 'name': 'Neu-Standort'},
+            {'type': 'location', 'name': 'Hof', 'notes': 'Changed note'},
+            {
+                'type': 'bed', 'location': 'Hof', 'field': 'Parzelle', 'name': 'Beet 1',
+                'length_m': 12.0, 'width_m': 1.0,
+            },
+            {'type': 'bed', 'field': 'Parzelle', 'name': 'Ambiguous Bed'},
+            {'type': 'bed', 'location': 'Hof', 'field': 'Nope', 'name': 'Missing Parent Bed'},
+            {
+                'type': 'bed', 'location': 'Hof', 'field': 'Parzelle', 'name': 'Bad Dim',
+                'length_m': -2.0, 'width_m': 1.0, 'exposure': 'north',
+            },
+        ]
+        headers = self._headers(season=self.season_2026)
+        preview = self.client.post(PREVIEW_URL, {'areas': areas}, format='json', **headers)
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertFalse(preview.data['can_apply'])
+        statuses = [item['status'] for item in preview.data['items']]
+        self.assertEqual(statuses, ['create', 'conflict', 'conflict', 'error', 'error', 'error'])
+        self.assertEqual(preview.data['items'][3]['errors'][0]['code'], 'ambiguous_parent')
+        self.assertEqual(preview.data['items'][4]['errors'][0]['code'], 'parent_not_found')
+        err_codes = {err['code'] for err in preview.data['items'][5]['errors']}
+        self.assertIn('dimension_not_positive', err_codes)
+        self.assertIn('field_not_allowed', err_codes)
+
+        # Atomic apply must reject with 409 and leave Neu-Standort uncreated!
+        blocked = self.client.post(APPLY_URL, {'areas': areas}, format='json', **headers)
+        self.assertEqual(blocked.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(blocked.data['code'], 'growing_area_import_blocked')
+        self.assertFalse(
+            Location.objects.filter(project=self.project, name='Neu-Standort').exists(),
+        )
+        loc.refresh_from_db()
+        self.assertEqual(loc.notes, 'Original')
+
+    def test_season_effective_creation_preserves_earlier_season_history(self) -> None:
+        loc = Location.objects.create(project=self.project, name='Alt-Hof')
+        fld = Field.objects.create(project=self.project, location=loc, name='Alt-Schlag')
+        old_bed = Bed.objects.create(
+            project=self.project, field=fld, name='Alt-Beet', length_m=10.0, width_m=1.0,
+        )
+        GrowingAreaGeometryVersion.objects.filter(bed=old_bed).update(
+            effective_from=date(2025, 1, 1),
+        )
+        GrowingAreaGeometryVersion.objects.create(
+            project=self.project,
+            bed=old_bed,
+            parent_field=fld,
+            effective_from=date(2026, 1, 1),
+            state=GrowingAreaGeometryVersion.STATE_ACTIVE,
+            length_m=15.0,
+            width_m=1.0,
+            confirmed_area_sqm=Decimal('15.0'),
+            measurement_basis=GrowingAreaGeometryVersion.BASIS_DIMENSIONS,
+            origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+            original_season=self.season_2026,
+        )
+
+        # Import new bed in 2026 while referencing existing Alt-Hof / Alt-Schlag
+        resp = self.client.post(
+            APPLY_URL,
+            {
+                'expected_season_id': self.season_2026.pk,
+                'areas': [
+                    {
+                        'type': 'bed',
+                        'location': 'Alt-Hof',
+                        'field': 'Alt-Schlag',
+                        'name': 'Neu-Beet-2026',
+                        'length_m': 8.0,
+                        'width_m': 1.2,
+                    },
+                ],
+            },
+            format='json',
+            **self._headers(season=self.season_2026),
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        new_bed = Bed.objects.get(project=self.project, name='Neu-Beet-2026')
+        res_2025 = resolve_geometry(
+            self.project, date(2025, 6, 1), loaded=[old_bed, new_bed], with_ancestors=False,
+        )
+        res_2026 = resolve_geometry(
+            self.project, date(2026, 6, 1), loaded=[old_bed, new_bed], with_ancestors=False,
+        )
+        self.assertEqual(res_2025.get('bed', old_bed.pk).area_sqm, Decimal('10.0'))
+        self.assertEqual(res_2026.get('bed', old_bed.pk).area_sqm, Decimal('15.0'))
+        self.assertEqual(res_2025.get('bed', new_bed.pk).status, STATUS_NOT_YET_AVAILABLE)
+        self.assertEqual(res_2026.get('bed', new_bed.pk).status, STATUS_ACTIVE)
+
+    def test_placement_validation_rejects_overlap_with_direct_planting(self) -> None:
+        loc = Location.objects.create(project=self.project, name='Hof')
+        fld = Field.objects.create(
+            project=self.project, location=loc, name='Schlag', length_m=10.0, width_m=10.0,
+        )
+        crop = Crop.objects.create(project=self.project, name='Kürbis')
+        PlantingPlan.objects.create(
+            project=self.project,
+            crop=crop,
+            parcel=fld,
+            season=self.season_2026,
+            direct_area=True,
+            layout={'x_m': 0.0, 'y_m': 0.0, 'width_m': 4.0, 'length_m': 4.0},
+        )
+        preview = self.client.post(
+            PREVIEW_URL,
+            {
+                'areas': [{
+                    'type': 'bed',
+                    'location': 'Hof',
+                    'field': 'Schlag',
+                    'name': 'Overlapping Bed',
+                    'length_m': 3.0,
+                    'width_m': 1.2,
+                    'layout': {'x': 10.0, 'y': 10.0, 'runs_across_parcel': False},
+                }],
+            },
+            format='json',
+            **self._headers(season=self.season_2026),
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertEqual(preview.data['items'][0]['status'], 'error')
+        self.assertEqual(
+            preview.data['items'][0]['errors'][0]['code'], 'graphic_area_move_layout_overlap',
+        )
+
+    def test_history_batch_undo_and_dependency_protection(self) -> None:
+        headers = self._headers(season=self.season_2026)
+        areas = [
+            {'type': 'location', 'name': 'Undo-Hof'},
+            {'type': 'field', 'location': 'Undo-Hof', 'name': 'Undo-Parzelle'},
+            {
+                'type': 'bed', 'location': 'Undo-Hof', 'field': 'Undo-Parzelle',
+                'name': 'Undo-Beet', 'length_m': 10.0, 'width_m': 1.0,
+            },
+        ]
+        apply_resp = self.client.post(APPLY_URL, {'areas': areas}, format='json', **headers)
+        self.assertEqual(apply_resp.status_code, status.HTTP_200_OK)
+        batch_id = apply_resp.data['batch_id']
+        batch = BatchOperation.objects.get(pk=batch_id)
+        self.assertEqual(batch.context['source'], 'growing_area_import')
+        self.assertEqual(batch.context['created_count'], 3)
+
+        # History endpoint exposes the single batch group.
+        history = self.client.get('/api/history/project/', **headers)
+        self.assertEqual(history.status_code, status.HTTP_200_OK)
+        batch_entries = [entry for entry in history.data if entry.get('batch_id') == batch_id]
+        self.assertEqual(len(batch_entries), 1)
+
+        # Undo preview reports 3 created areas and 0 conflicts.
+        undo_preview = self.client.post(f'/api/history/batch/{batch_id}/undo-preview/', **headers)
+        self.assertEqual(undo_preview.status_code, status.HTTP_200_OK)
+        self.assertEqual(undo_preview.data['created_count'], 3)
+        self.assertEqual(undo_preview.data['conflicts'], [])
+
+        # Undo removes all 3 imported areas atomically.
+        revert = self.client.post(f'/api/history/batch/{batch_id}/revert/', **headers)
+        self.assertEqual(revert.status_code, status.HTTP_200_OK)
+        self.assertFalse(Location.objects.filter(project=self.project, name='Undo-Hof').exists())
+        self.assertFalse(Field.objects.filter(project=self.project, name='Undo-Parzelle').exists())
+        self.assertFalse(Bed.objects.filter(project=self.project, name='Undo-Beet').exists())
+
+        # Re-import, then add a planting plan -> undo must be blocked by dependent_data.
+        apply_again = self.client.post(APPLY_URL, {'areas': areas}, format='json', **headers)
+        batch_id_2 = apply_again.data['batch_id']
+        bed = Bed.objects.get(project=self.project, name='Undo-Beet')
+        crop = Crop.objects.create(project=self.project, name='Salat')
+        PlantingPlan.objects.create(
+            project=self.project, crop=crop, bed=bed, season=self.season_2026,
+        )
+        blocked_preview = self.client.post(
+            f'/api/history/batch/{batch_id_2}/undo-preview/', **headers,
+        )
+        self.assertTrue(
+            any(c['code'] == 'dependent_data' for c in blocked_preview.data['conflicts']),
+        )
+        blocked_revert = self.client.post(f'/api/history/batch/{batch_id_2}/revert/', **headers)
+        self.assertEqual(blocked_revert.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(Bed.objects.filter(pk=bed.pk).exists())
+
+    def test_project_isolation_permissions_and_session_only_access(self) -> None:
+        headers = self._headers(season=self.season_2026)
+        # Context mismatch rejected.
+        mismatch = self.client.post(
+            PREVIEW_URL,
+            {
+                'expected_project_id': self.source_project.pk,
+                'areas': [{'type': 'location', 'name': 'X'}],
+            },
+            format='json',
+            **headers,
+        )
+        self.assertEqual(mismatch.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(mismatch.data['code'], 'growing_area_import_project_changed')
+
+        # Non-member denied.
+        self.client.force_authenticate(self.other_user)
+        denied = self.client.post(
+            PREVIEW_URL, {'areas': [{'type': 'location', 'name': 'X'}]}, format='json', **headers,
+        )
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        # API token denied (session-only endpoint).
+        _token, raw_key = ProjectApiToken.create_token(
+            project=self.project,
+            user=self.user,
+            name='Agent',
+            scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        self.client.force_authenticate(user=None)
+        token_resp = self.client.post(
+            PREVIEW_URL,
+            {'areas': [{'type': 'location', 'name': 'X'}]},
+            format='json',
+            HTTP_AUTHORIZATION=f'Bearer {raw_key}',
+            **headers,
+        )
+        self.assertIn(
+            token_resp.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
+        )

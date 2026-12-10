@@ -698,7 +698,11 @@
       "restoreUpdated_many": "{{count}} cultures existantes retrouveront leur état avant l’import.",
       "undone": "Import annulé",
       "alreadyUndone": "Cet import a déjà été annulé. Utilisez « Restaurer cette version » pour choisir un état antérieur du projet.",
-      "unavailableState": "L’état précédent n’est plus entièrement disponible ou est incompatible avec d’autres enregistrements. L’annulation est bloquée ; rien n’a été modifié."
+      "unavailableState": "L’état précédent n’est plus entièrement disponible ou est incompatible avec d’autres enregistrements. L’annulation est bloquée ; rien n’a été modifié.",
+      "growingAreasSummary_one": "{{count}} surface de culture importée",
+      "growingAreasSummary_many": "{{count}} surfaces de culture importées",
+      "growingAreasSummary_other": "{{count}} surfaces de culture importées",
+      "growingAreasUndone": "Import des surfaces de culture annulé"
     }
   },
   "shortcuts": {

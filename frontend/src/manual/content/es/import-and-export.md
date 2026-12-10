@@ -10,6 +10,17 @@ La mayoría de las páginas tienen el botón **Exportar tabla** junto a la tabla
 
 Puedes exportar, entre otros, el plan de cultivos, las superficies de cultivo, las ubicaciones, los cultivos, las cosechas, las tareas, los proveedores y las necesidades de semillas y de plantel. Los encabezados de columna y las fechas siguen el idioma de la aplicación. El nombre del archivo empieza con el nombre del proyecto y termina con la fecha de exportación.
 
+## Exportar e importar superficies de cultivo
+
+En la página **Superficies de cultivo** puedes exportar ubicaciones, parcelas y bancales en **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, y volver a importarlos:
+
+1. Elige **Importar superficies de cultivo** junto a la tabla (o en el menú del espacio de trabajo en el móvil).
+2. Si lo necesitas, descarga una plantilla con ejemplos (**ODS**, **XLSX**, **CSV** o **JSON**) y edítala en LibreOffice, Excel o un editor de texto.
+3. Elige el archivo. Ubicaciones, parcelas y bancales pueden aparecer en cualquier orden; las condiciones de sitio vacías siguen heredándose.
+4. La vista previa muestra el proyecto de destino, la temporada efectiva, las nuevas superficies, los registros sin cambios omitidos y cualquier conflicto o error. Confirma con **Importar**.
+
+Las superficies existentes sin cambios se omiten; las diferencias se muestran como conflictos y nunca se sobrescriben. Una importación completada puede deshacerse en un solo paso desde el **Historial del proyecto**.
+
 ## Exportar cultivos
 
 En **Cultivos → Importación/Exportación** exportas el cultivo actual o todos los cultivos:

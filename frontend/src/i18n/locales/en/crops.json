@@ -679,7 +679,10 @@
       "dependentData": "Other records refer to this import. Undo is blocked to protect references and data.",
       "undone": "Import undone",
       "alreadyUndone": "This import has already been undone. Use “Restore this version” to choose an earlier project state.",
-      "unavailableState": "The previous state is no longer fully available or conflicts with other records. Undo is blocked; nothing was changed."
+      "unavailableState": "The previous state is no longer fully available or conflicts with other records. Undo is blocked; nothing was changed.",
+      "growingAreasSummary_one": "{{count}} growing area imported",
+      "growingAreasSummary_other": "{{count}} growing areas imported",
+      "growingAreasUndone": "Growing-area import undone"
     }
   },
   "shortcuts": {

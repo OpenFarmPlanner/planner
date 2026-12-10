@@ -348,6 +348,9 @@ function batchBaseText(
     if (context.source === 'public_library_bulk_update') {
       return t('library.bulkUpdate.historySummary', { count: Number(context.updated_count ?? 0) });
     }
+    if (context.source === 'growing_area_import') {
+      return t('history.import.growingAreasSummary', { count: Number(context.created_count ?? 0) });
+    }
     return t('history.import.summary', { count: Number(context.created_count ?? 0) + Number(context.updated_count ?? 0) });
   }
   if (operationType === 'crop_bulk_delete') {
@@ -387,6 +390,9 @@ export function getBatchSummary(entry: CropHistoryEntry, t: TFunction<'crops'>):
       if (context.source === 'public_library_bulk_update') {
         return t('library.bulkUpdate.historyUndone');
       }
+      if (context.source === 'growing_area_import') {
+        return t('history.import.growingAreasUndone');
+      }
       return t('history.import.undone');
     }
     return t('history.batch.reverted', {
@@ -424,6 +430,13 @@ export function getHistoryEntryTarget(entry: CropHistoryEntry): string | null {
 
   if (entry.object_type === 'planting_plan') {
     return '/app/planting-plans';
+  }
+
+  if (
+    (entry.object_type === 'location' || entry.object_type === 'field' || entry.object_type === 'bed')
+    && entry.object_id
+  ) {
+    return `/app/fields-beds?highlight=${entry.object_type}:${entry.object_id}`;
   }
 
   return null;

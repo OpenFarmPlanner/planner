@@ -1,0 +1,192 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { GrowingAreaImportDialog } from '../components/hierarchy/GrowingAreaImportDialog';
+import { growingAreaImportAPI } from '../api/api';
+import { buildGrowingAreaTemplateFile } from '../components/hierarchy/growingAreaExchange';
+import i18n, { loadLanguages } from '../i18n/config';
+
+vi.mock('../api/api', async () => {
+  const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
+  return {
+    ...actual,
+    growingAreaImportAPI: {
+      preview: vi.fn(),
+      apply: vi.fn(),
+    },
+  };
+});
+
+describe('GrowingAreaImportDialog', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await loadLanguages(['de']);
+    await i18n.changeLanguage('de');
+  });
+
+  it('shows target project, effective season, templates (ODS first), preview counts and applies import', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onImported = vi.fn().mockResolvedValue(undefined);
+    const previewMock = vi.mocked(growingAreaImportAPI.preview);
+    const applyMock = vi.mocked(growingAreaImportAPI.apply);
+
+    previewMock.mockResolvedValue({
+      data: {
+        project: { id: 5, name: 'Hof Sonnenacker' },
+        season: { id: 9, label: '2026', start_date: '2026-01-01', end_date: '2026-12-31' },
+        view_date: '2026-01-01',
+        summary: {
+          total: 2,
+          create: 1,
+          skip: 1,
+          conflict: 0,
+          error: 0,
+          locations_to_create: 0,
+          fields_to_create: 0,
+          beds_to_create: 1,
+        },
+        can_apply: true,
+        items: [
+          {
+            index: 0,
+            type: 'location',
+            name: 'Hof Nord',
+            location: 'Hof Nord',
+            field: null,
+            bed: null,
+            status: 'skip',
+            matched_id: 1,
+            source_sheet: 'Anbauflächen',
+            source_row: 2,
+            conflicts: [],
+            errors: [],
+          },
+          {
+            index: 1,
+            type: 'bed',
+            name: 'Beet 1',
+            location: 'Hof Nord',
+            field: 'Parzelle A',
+            bed: 'Beet 1',
+            status: 'create',
+            matched_id: null,
+            source_sheet: 'Anbauflächen',
+            source_row: 3,
+            conflicts: [],
+            errors: [],
+          },
+        ],
+      },
+    } as never);
+
+    applyMock.mockResolvedValue({
+      data: {
+        source: 'growing_area_import',
+        batch_id: 42,
+        created_count: 1,
+        skipped_count: 1,
+        location_count: 0,
+        field_count: 0,
+        bed_count: 1,
+        season_label: '2026',
+        created_ids: { locations: [], fields: [], beds: [99] },
+        project: { id: 5, name: 'Hof Sonnenacker' },
+        season: { id: 9, label: '2026', start_date: '2026-01-01', end_date: '2026-12-31' },
+      },
+    } as never);
+
+    const { container } = render(
+      <GrowingAreaImportDialog
+        open
+        projectId={5}
+        projectName="Hof Sonnenacker"
+        season={{ id: 9, label: '2026', start_date: '2026-01-01', end_date: '2026-12-31' }}
+        onClose={onClose}
+        onImported={onImported}
+      />,
+    );
+
+    expect(screen.getByText(/Hof Sonnenacker/)).toBeInTheDocument();
+    expect(screen.getByText(/2026/)).toBeInTheDocument();
+    const odsBtn = screen.getByRole('button', { name: 'Vorlage (ODS)' });
+    const xlsxBtn = screen.getByRole('button', { name: 'XLSX' });
+    expect(odsBtn.compareDocumentPosition(xlsxBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const t = i18n.getFixedT('de', ['hierarchy', 'locations', 'plantingPlans', 'crops', 'common']);
+    const { content, filename } = buildGrowingAreaTemplateFile(t, 'json');
+    const file = new File([content as string], filename, { type: 'application/json' });
+    // Ensure jsdom File has arrayBuffer()
+    if (!file.arrayBuffer) {
+      Object.defineProperty(file, 'arrayBuffer', {
+        value: async () => new TextEncoder().encode(content as string).buffer,
+      });
+    }
+
+    const input = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, file);
+
+    await waitFor(() => {
+      expect(previewMock).toHaveBeenCalledTimes(1);
+    });
+    const importButton = await screen.findByRole('button', { name: 'Importieren' });
+    expect(importButton).toBeEnabled();
+    await user.click(importButton);
+
+    await waitFor(() => {
+      expect(applyMock).toHaveBeenCalledTimes(1);
+      expect(onImported).toHaveBeenCalledTimes(1);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('disables Import when conflicts or errors exist in preview', async () => {
+    const user = userEvent.setup();
+    vi.mocked(growingAreaImportAPI.preview).mockResolvedValue({
+      data: {
+        project: { id: 5, name: 'Hof Sonnenacker' },
+        season: null,
+        view_date: '2026-01-01',
+        summary: {
+          total: 1, create: 0, skip: 0, conflict: 1, error: 0,
+          locations_to_create: 0, fields_to_create: 0, beds_to_create: 0,
+        },
+        can_apply: false,
+        items: [
+          {
+            index: 0, type: 'location', name: 'Hof Nord', location: 'Hof Nord', field: null, bed: null,
+            status: 'conflict', matched_id: 1, source_sheet: 'Anbauflächen', source_row: 2,
+            conflicts: [{ code: 'field_conflict', field: 'notes', detail: 'Notes differ.' }],
+            errors: [],
+          },
+        ],
+      },
+    } as never);
+
+    const { container } = render(
+      <GrowingAreaImportDialog
+        open
+        projectId={5}
+        projectName="Hof Sonnenacker"
+        season={null}
+        onClose={vi.fn()}
+        onImported={vi.fn()}
+      />,
+    );
+
+    const t = i18n.getFixedT('de', ['hierarchy', 'locations', 'plantingPlans', 'crops', 'common']);
+    const { content, filename } = buildGrowingAreaTemplateFile(t, 'json');
+    const file = new File([content as string], filename, { type: 'application/json' });
+    if (!file.arrayBuffer) {
+      Object.defineProperty(file, 'arrayBuffer', {
+        value: async () => new TextEncoder().encode(content as string).buffer,
+      });
+    }
+    const input = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, file);
+
+    const importButton = await screen.findByRole('button', { name: 'Importieren' });
+    expect(importButton).toBeDisabled();
+    expect(screen.getByText(/Konflikte mit bestehenden Flächen/)).toBeInTheDocument();
+  });
+});

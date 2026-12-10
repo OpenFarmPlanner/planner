@@ -698,7 +698,11 @@
       "restoreUpdated_many": "{{count}} culturas existentes voltarão ao estado anterior à importação.",
       "undone": "Importação anulada",
       "alreadyUndone": "Esta importação já foi anulada. Usa «Repor esta versão» para escolher um estado anterior do projeto.",
-      "unavailableState": "O estado anterior já não está completo ou entra em conflito com outros registos. A anulação está bloqueada; nada foi alterado."
+      "unavailableState": "O estado anterior já não está completo ou entra em conflito com outros registos. A anulação está bloqueada; nada foi alterado.",
+      "growingAreasSummary_one": "{{count}} área de cultivo importada",
+      "growingAreasSummary_many": "{{count}} áreas de cultivo importadas",
+      "growingAreasSummary_other": "{{count}} áreas de cultivo importadas",
+      "growingAreasUndone": "Importação de áreas de cultivo anulada"
     }
   },
   "shortcuts": {

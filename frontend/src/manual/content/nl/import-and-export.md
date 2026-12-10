@@ -10,6 +10,17 @@ De meeste pagina's hebben naast de tabel een knop **Tabel exporteren**:
 
 Je kunt onder meer teelten, teeltoppervlakken, locaties, gewassen, oogsten, taken, leveranciers en de zaad- en plantgoedbehoefte exporteren. Kolomkoppen en datums volgen de taal van de app. De bestandsnaam begint met de projectnaam en eindigt met de exportdatum.
 
+## Teeltoppervlakken exporteren en importeren
+
+Op de pagina **Teeltoppervlakken** kun je locaties, percelen en bedden exporteren als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** of **JSON** en ze ook weer importeren:
+
+1. Kies **Teeltoppervlakken importeren** naast de tabel (of in het werkruimtemenu op mobiel).
+2. Download zo nodig een sjabloon met voorbeelden (**ODS**, **XLSX**, **CSV** of **JSON**) en bewerk dit in LibreOffice, Excel of een teksteditor.
+3. Kies het bestand. Locaties, percelen en bedden mogen in willekeurige volgorde staan; lege standplaatsomstandigheden blijven overgeërfd.
+4. Het voorbeeld toont het doelproject, het actieve seizoen, nieuwe oppervlakken, ongewijzigd overgeslagen items en eventuele conflicten of fouten. Bevestig daarna met **Importeren**.
+
+Ongewijzigde bestaande oppervlakken worden overgeslagen; afwijkingen worden als conflict gemeld en niet overschreven. Een voltooide import kan als één stap ongedaan worden gemaakt via de **Projectgeschiedenis**.
+
 ## Gewassen exporteren
 
 Onder **Gewassen → Importeren/exporteren** exporteer je het huidige gewas of alle gewassen:

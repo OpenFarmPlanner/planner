@@ -698,7 +698,11 @@
       "restoreUpdated_many": "{{count}} colture esistenti torneranno allo stato precedente all’importazione.",
       "undone": "Importazione annullata",
       "alreadyUndone": "Questa importazione è già stata annullata. Usa «Ripristina questa versione» per scegliere uno stato precedente del progetto.",
-      "unavailableState": "Lo stato precedente non è più completo o è in conflitto con altri dati. L’annullamento è bloccato; nessuna modifica è stata effettuata."
+      "unavailableState": "Lo stato precedente non è più completo o è in conflitto con altri dati. L’annullamento è bloccato; nessuna modifica è stata effettuata.",
+      "growingAreasSummary_one": "{{count}} superficie coltivata importata",
+      "growingAreasSummary_many": "{{count}} superfici coltivate importate",
+      "growingAreasSummary_other": "{{count}} superfici coltivate importate",
+      "growingAreasUndone": "Importazione delle superfici coltivate annullata"
     }
   },
   "shortcuts": {
