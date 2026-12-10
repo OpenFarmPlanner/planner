@@ -247,7 +247,10 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assertEqual([row['parent_id'] for row in required], payload['crop_ids'])
 
     def test_bulk_library_update_preview_keeps_constant_query_counts(self):
-        from farm.services.public_crops import ensure_public_crop_revision, update_public_crop_directly
+        from farm.services.public_crops import (
+            ensure_public_crop_revision,
+            update_public_crop_directly,
+        )
 
         linked_crops = []
         for index in range(6):
