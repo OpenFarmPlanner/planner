@@ -9,7 +9,7 @@ The **yield overview** calculates the expected quantity for each planting plan o
 
 The quantity is spread across the days of the harvest period. A warning lists planting plans with missing or invalid inputs.
 
-- Filter to one crop or switch between weeks and months under **Display**.
+- Filter by crop or variety, switch **Grouping** (**By crop** / **By variety**), or toggle between **Week** and **Month**. On narrow screens, crop and variety filters and grouping sit under **Filter**, and longer legends collapse below the chart.
 - Hover over a bar, or press `Space` when it has focus, to see the period, crop and expected quantity.
 
 The expected yields come from the crop data, see [Crops](manual:crops).

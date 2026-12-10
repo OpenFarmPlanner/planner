@@ -9,7 +9,7 @@ Het **opbrengstoverzicht** berekent voor elke teelt van het actieve seizoen de v
 
 De hoeveelheid wordt verdeeld over de dagen van de oogstperiode. Een waarschuwing noemt teelten met ontbrekende of ongeldige gegevens.
 
-- Filter op één gewas of wissel onder **Weergave** tussen weken en maanden.
+- Filter op gewas of ras, wissel de **Groepering** (**Per gewas** / **Per ras**) of schakel tussen **Week** en **Maand**. Op smalle schermen staan filters en groepering onder **Filteren**, en langere legenda’s klappen in onder de grafiek.
 - Ga met de muis over een balk, of druk op `Spatie` als de balk focus heeft, om periode, gewas en verwachte hoeveelheid te zien.
 
 De verwachte opbrengsten komen uit de gewasgegevens, zie [Gewassen](manual:crops).

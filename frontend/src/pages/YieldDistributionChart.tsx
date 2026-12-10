@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
-  Box, Button, Card, CardContent, Divider, MenuItem,
+  Box, Button, Card, CardContent, Collapse, Divider, MenuItem,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from "@mui/material";
 import { type YieldCalendarWeek } from "../api/api";
@@ -17,9 +19,10 @@ import {
   useLongPress,
 } from "../utils/contextMenu";
 import { useFocusRegion } from "../focus/useFocusManager";
+import { useCompactMobileLayout } from "../hooks/useCompactMobileLayout";
 import { useTranslation } from "../i18n";
 import { YieldChartSegment } from "./YieldChartSegment";
-import { useYieldChartData } from "./useYieldChartData";
+import { useYieldChartData, type YieldChartCrop } from "./useYieldChartData";
 import { getCropDisplayName } from "../crops/cropDisplay";
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from "../utils/numberLocalization";
 import {
@@ -39,6 +42,7 @@ interface YieldContextMenuPayload {
 }
 
 const DEFAULT_LEGEND_CROP_LIMIT = 15;
+const MOBILE_LEGEND_COLLAPSE_THRESHOLD = 4;
 
 interface YieldDistributionChartProps {
   weeklyYield: YieldCalendarWeek[];
@@ -56,6 +60,8 @@ export function YieldDistributionChart({
   activeSeason,
 }: YieldDistributionChartProps) {
   const { t, i18n } = useTranslation(["yieldOverview", "common"]);
+  const isCompact = useCompactMobileLayout();
+  const mobileLegendId = useId();
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const formattingLocale = resolveLocaleFromLanguage(locale);
   const yieldUnitLabel = t('common:units.kilograms');
@@ -316,15 +322,87 @@ export function YieldDistributionChart({
     ? highlightedCropId
     : null;
   const isLegendExpandable = legendCropCount > DEFAULT_LEGEND_CROP_LIMIT;
+  const isMobileLegendCollapsible = legendCropCount > MOBILE_LEGEND_COLLAPSE_THRESHOLD;
   const visibleLegendCrops = useMemo(
     () => (
-      isLegendExpanded || !isLegendExpandable
+      isCompact || isLegendExpanded || !isLegendExpandable
         ? chartCrops
         : chartCrops.slice(0, DEFAULT_LEGEND_CROP_LIMIT)
     ),
-    [chartCrops, isLegendExpanded, isLegendExpandable],
+    [chartCrops, isCompact, isLegendExpanded, isLegendExpandable],
   );
   const hiddenLegendCropCount = legendCropCount - DEFAULT_LEGEND_CROP_LIMIT;
+
+  const renderLegendItems = (crops: YieldChartCrop[]) => (
+    <Box
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        gap: 1,
+      }}
+    >
+      {crops.map((crop) => {
+        const isHighlighted = activeHighlightedCropId === crop.id;
+        const isDimmed = activeHighlightedCropId !== null && !isHighlighted;
+        const formattedYield = formatCompactYield(crop.totalYield, formattingLocale);
+        return (
+          <Box
+            key={crop.id}
+            component="button"
+            type="button"
+            aria-label={`${crop.name} ${formattedYield} ${yieldUnitLabel}`}
+            aria-pressed={isHighlighted}
+            onClick={() => toggleHighlightedCrop(crop.id)}
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 0.75,
+              minHeight: isCompact ? 36 : 30,
+              px: 0.75,
+              py: 0.25,
+              border: "1px solid",
+              borderColor: isHighlighted ? "primary.main" : "transparent",
+              borderRadius: 1,
+              bgcolor: isHighlighted ? "action.selected" : "transparent",
+              color: "text.primary",
+              cursor: "pointer",
+              font: "inherit",
+              opacity: isDimmed ? 0.55 : 1,
+              transition: "background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease",
+              "&:hover": {
+                bgcolor: "action.hover",
+              },
+              "&:focus-visible": {
+                outline: "2px solid",
+                outlineColor: "primary.main",
+                outlineOffset: 2,
+              },
+            }}
+          >
+            <Box
+              sx={{
+                width: 12,
+                height: 12,
+                borderRadius: 0.5,
+                backgroundColor: crop.color,
+                flex: "0 0 auto",
+              }}
+            />
+            <Typography variant="body2" component="span" sx={{ lineHeight: 1.3 }}>
+              {crop.name}
+            </Typography>
+            <Typography
+              variant="caption"
+              component="span"
+              sx={{ color: "text.secondary", fontWeight: 600, lineHeight: 1.3, whiteSpace: "nowrap" }}
+            >
+              {formattedYield} {yieldUnitLabel}
+            </Typography>
+          </Box>
+        );
+      })}
+    </Box>
+  );
 
   return (
     <>
@@ -339,90 +417,29 @@ export function YieldDistributionChart({
       <CardContent
         sx={{ p: { xs: 1.5, sm: 2, lg: 3 }, "&:last-child": { pb: 2 } }}
       >
-        <Typography variant="h5" component="h2" sx={{ fontWeight: 700 }}>
+        <Typography
+          variant={isCompact ? "h6" : "h5"}
+          component="h2"
+          sx={{ fontWeight: 700, mb: isCompact ? 1.5 : 0 }}
+        >
           {t("chart.title")}
         </Typography>
-        <Box sx={{ my: 2 }}>
-          <Box
-            sx={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 1,
-            }}
-          >
-            {visibleLegendCrops.map((crop) => {
-              const isHighlighted = activeHighlightedCropId === crop.id;
-              const isDimmed = activeHighlightedCropId !== null && !isHighlighted;
-              const formattedYield = formatCompactYield(crop.totalYield, formattingLocale);
-              return (
-                <Box
-                  key={crop.id}
-                  component="button"
-                  type="button"
-                  aria-label={`${crop.name} ${formattedYield} ${yieldUnitLabel}`}
-                  aria-pressed={isHighlighted}
-                  onClick={() => toggleHighlightedCrop(crop.id)}
-                  sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 0.75,
-                    minHeight: 30,
-                    px: 0.75,
-                    py: 0.25,
-                    border: "1px solid",
-                    borderColor: isHighlighted ? "primary.main" : "transparent",
-                    borderRadius: 1,
-                    bgcolor: isHighlighted ? "action.selected" : "transparent",
-                    color: "text.primary",
-                    cursor: "pointer",
-                    font: "inherit",
-                    opacity: isDimmed ? 0.55 : 1,
-                    transition: "background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease",
-                    "&:hover": {
-                      bgcolor: "action.hover",
-                    },
-                    "&:focus-visible": {
-                      outline: "2px solid",
-                      outlineColor: "primary.main",
-                      outlineOffset: 2,
-                    },
-                  }}
-                >
-                  <Box
-                    sx={{
-                      width: 12,
-                      height: 12,
-                      borderRadius: 0.5,
-                      backgroundColor: crop.color,
-                      flex: "0 0 auto",
-                    }}
-                  />
-                  <Typography variant="body2" component="span" sx={{ lineHeight: 1.3 }}>
-                    {crop.name}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    component="span"
-                    sx={{ color: "text.secondary", fontWeight: 600, lineHeight: 1.3, whiteSpace: "nowrap" }}
-                  >
-                    {formattedYield} {yieldUnitLabel}
-                  </Typography>
-                </Box>
-              );
-            })}
+        {!isCompact ? (
+          <Box sx={{ my: 2 }}>
+            {renderLegendItems(visibleLegendCrops)}
+            {isLegendExpandable ? (
+              <Button
+                size="small"
+                onClick={toggleLegendExpanded}
+                sx={{ textTransform: "none", mt: 1 }}
+              >
+                {isLegendExpanded
+                  ? t("legend.collapse", { count: DEFAULT_LEGEND_CROP_LIMIT })
+                  : t("legend.showMore", { count: hiddenLegendCropCount })}
+              </Button>
+            ) : null}
           </Box>
-          {isLegendExpandable ? (
-            <Button
-              size="small"
-              onClick={toggleLegendExpanded}
-              sx={{ textTransform: "none", mt: 1 }}
-            >
-              {isLegendExpanded
-                ? t("legend.collapse", { count: DEFAULT_LEGEND_CROP_LIMIT })
-                : t("legend.showMore", { count: hiddenLegendCropCount })}
-            </Button>
-          ) : null}
-        </Box>
+        ) : null}
 
         <Box
           sx={{
@@ -600,6 +617,36 @@ export function YieldDistributionChart({
             </Box>
           </Box>
         </Box>
+        {isCompact && legendCropCount > 0 ? (
+          <Box sx={{ mt: 1.5 }} data-testid="yield-mobile-legend">
+            {isMobileLegendCollapsible ? (
+              <>
+                <Button
+                  type="button"
+                  size="small"
+                  color="inherit"
+                  variant="text"
+                  aria-expanded={isLegendExpanded}
+                  aria-controls={mobileLegendId}
+                  endIcon={isLegendExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                  onClick={toggleLegendExpanded}
+                  sx={{ textTransform: "none", minHeight: 44, px: 0.75, fontWeight: 600 }}
+                >
+                  {isLegendExpanded
+                    ? t("legend.hideLegend", { count: legendCropCount })
+                    : t("legend.showLegend", { count: legendCropCount })}
+                </Button>
+                <Collapse in={isLegendExpanded} id={mobileLegendId} unmountOnExit>
+                  <Box sx={{ pt: 1 }}>
+                    {renderLegendItems(chartCrops)}
+                  </Box>
+                </Collapse>
+              </>
+            ) : (
+              renderLegendItems(chartCrops)
+            )}
+          </Box>
+        ) : null}
         {showBreakdown && (
           <Box component="details" open={isBreakdownOpen}
             onToggle={event => setBreakdownOpen(event.currentTarget.open)}>

@@ -3,20 +3,18 @@ import { Link as RouterLink } from 'react-router';
 import CloseIcon from '@mui/icons-material/Close';
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import {
-  Box, Button, Dialog, DialogContent, IconButton, Link, Popover, Stack, Typography, useMediaQuery, useTheme,
+  Box, Button, Dialog, DialogContent, IconButton, Link, Popover, Stack, Typography,
 } from '@mui/material';
 import type { IncompleteYieldPlan } from '../api/types';
 import { formatCropDisplayName } from '../crops/cropDisplay';
+import { useCompactMobileLayout } from '../hooks/useCompactMobileLayout';
 import { useTranslation } from '../i18n';
 import { plantingPlanDetailPath } from '../planting-plans/plantingPlanDetailRoutes';
 
 export function YieldForecastWarning({ plans }: { plans: IncompleteYieldPlan[] }) {
   const { t, i18n } = useTranslation(['yieldOverview', 'common']);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const theme = useTheme();
-  const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
-  const isShortLandscape = useMediaQuery('(max-width: 900px) and (max-height: 500px)');
-  const fullScreen = isNarrow || isShortLandscape;
+  const fullScreen = useCompactMobileLayout();
   const id = useId();
   const titleId = `${id}-title`;
   const count = plans.length;

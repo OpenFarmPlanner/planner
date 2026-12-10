@@ -12,23 +12,38 @@ test.describe('forecast grouping', () => {
       loginAsAdmin: true, demoProject: true, demoYear: 2026,
     });
     await page.goto('/app/yield-overview');
-    const byCrop = page.getByRole('button', { name: 'Nach Kultur', exact: true });
+    const mobileLegend = page.getByTestId('yield-mobile-legend');
+    const legendToggle = mobileLegend.getByRole('button', { name: /^Legende anzeigen \(\d+\)$/ });
+    await expect(legendToggle).toHaveAttribute('aria-expanded', 'false');
+    await legendToggle.tap();
+    await expect(mobileLegend.getByRole('button', { name: /^Salat [\d,]+ kg$/ })).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Filter', exact: true }).tap();
+    const sheet = page.getByRole('dialog', { name: 'Filter & Gruppierung' });
+    const byCrop = sheet.getByRole('button', { name: 'Nach Kultur', exact: true });
     await expect(byCrop).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: /^Salat [\d,]+ kg$/ })).toHaveCount(1);
-    const crop = page.getByRole('combobox', { name: 'Kultur', exact: true });
-    await crop.tap();
+    await sheet.getByRole('combobox', { name: 'Kultur', exact: true }).tap();
     const lettuce = page.getByRole('option', { name: 'Salat', exact: true });
     await expect(lettuce).toHaveCount(1);
     await lettuce.tap();
+    await sheet.getByRole('button', { name: 'Schließen', exact: true }).tap();
+    await expect(sheet).toBeHidden();
     await expectNoHorizontalPageOverflow(page);
     await page.screenshot({ path: info.outputPath('forecast-by-crop-phone.png'), animations: 'disabled' });
 
-    await page.getByRole('button', { name: 'Nach Sorte', exact: true }).tap();
-    await expect(page.getByRole('button', { name: /^Salat \(Lollo Bionda\) [\d,]+ kg$/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Salat \(Maikönig\) [\d,]+ kg$/ })).toBeVisible();
-    const variety = page.getByRole('combobox', { name: 'Sorte', exact: true });
+    await page.getByRole('button', { name: 'Filter (1)', exact: true }).tap();
+    await sheet.getByRole('button', { name: 'Nach Sorte', exact: true }).tap();
+    await sheet.getByRole('button', { name: 'Schließen', exact: true }).tap();
+    await expect(mobileLegend.getByRole('button', { name: /^Salat \(Lollo Bionda\) [\d,]+ kg$/ })).toBeVisible();
+    await expect(mobileLegend.getByRole('button', { name: /^Salat \(Maikönig\) [\d,]+ kg$/ })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Filter (1)', exact: true }).tap();
+    const variety = sheet.getByRole('combobox', { name: 'Sorte', exact: true });
     await variety.tap();
     await page.getByRole('option', { name: 'Salat (Maikönig)', exact: true }).tap();
+    await sheet.getByRole('button', { name: 'Schließen', exact: true }).tap();
+    await expect(page.getByRole('button', { name: 'Filter (2)', exact: true })).toBeVisible();
+
     const breakdown = page.locator('summary').filter({ hasText: 'Prognosedaten als Tabelle' });
     await breakdown.press('Enter');
     const table = page.getByRole('table');
@@ -37,12 +52,149 @@ test.describe('forecast grouping', () => {
     await expectNoHorizontalPageOverflow(page);
     await page.screenshot({ path: info.outputPath('forecast-by-variety-phone.png'), animations: 'disabled' });
 
-    await byCrop.press('Enter');
-    await expect(variety).toHaveText('Salat (Maikönig)');
-    await expect(crop).toHaveText('Salat');
-    await expect(page.getByRole('button', { name: /^Salat [\d,]+ kg$/ })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Filter (2)', exact: true }).tap();
+    await sheet.getByRole('button', { name: 'Nach Kultur', exact: true }).press('Enter');
+    await expect(sheet.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveText('Salat (Maikönig)');
+    await expect(sheet.getByRole('combobox', { name: 'Kultur', exact: true })).toHaveText('Salat');
+    await sheet.getByRole('button', { name: 'Schließen', exact: true }).tap();
+    await expect(mobileLegend.getByRole('button', { name: /^Salat [\d,]+ kg$/ })).toHaveCount(1);
     await expect(table.getByRole('rowheader', { name: 'Salat (Lollo Bionda)', exact: true })).toHaveCount(0);
     await expectNoHorizontalPageOverflow(page);
+  });
+
+  test('keeps the mobile forecast chart-first with single-row controls, filter sheet, collapsible legend and Back closing (#2215)', async ({ page, request }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await loginWithDeterministicProject(page, request, 'yield-mobile-chart-first-2215', {
+      loginAsAdmin: true, demoProject: true, demoYear: 2026,
+    });
+    // Navigate from dashboard so browser Back has a previous route to verify it does not leave too early.
+    await page.goto('/app/dashboard');
+    await page.goto('/app/yield-overview');
+    const plot = page.getByTestId('yield-chart-plot');
+    await expect(plot).toBeVisible();
+
+    for (const viewport of [
+      { width: 320, height: 800 },
+      { width: 375, height: 800 },
+      { width: 414, height: 800 },
+      { width: 800, height: 375 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expectNoHorizontalPageOverflow(page);
+      const filterBtn = page.getByRole('button', { name: /^Filter/ });
+      const weekBtn = page.getByRole('button', { name: 'Woche', exact: true });
+      const monthBtn = page.getByRole('button', { name: 'Monat', exact: true });
+      await expect(filterBtn).toBeVisible();
+      await expect(weekBtn).toBeVisible();
+      await expect(monthBtn).toBeVisible();
+      // No dedicated crop/variety selects or grouping row on the main page.
+      await expect(page.getByRole('combobox', { name: 'Kultur', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Nach Kultur', exact: true })).toHaveCount(0);
+
+      const filterBox = await filterBtn.boundingBox();
+      const weekBox = await weekBtn.boundingBox();
+      const monthBox = await monthBtn.boundingBox();
+      expect(filterBox).not.toBeNull();
+      expect(weekBox).not.toBeNull();
+      expect(monthBox).not.toBeNull();
+      // Filter and Week/Month sit on a single toolbar row.
+      expect(Math.abs((filterBox?.y ?? 0) - (weekBox?.y ?? 0))).toBeLessThan(4);
+      expect(Math.abs((weekBox?.y ?? 0) - (monthBox?.y ?? 0))).toBeLessThan(4);
+
+      if (viewport.width === 375) {
+        const plotBox = await plot.boundingBox();
+        expect(plotBox).not.toBeNull();
+        // Chart starts well above the fold even with 14+ series (was ~732 px before #2215).
+        expect(plotBox?.y ?? 999).toBeLessThan(360);
+        expect((plotBox?.y ?? 999) + (plotBox?.height ?? 999)).toBeLessThanOrEqual(800);
+        expect(filterBox?.x ?? 0).toBeGreaterThanOrEqual(8);
+      }
+    }
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    const plotBox = await plot.boundingBox();
+    const mobileLegend = page.getByTestId('yield-mobile-legend');
+    const legendBox = await mobileLegend.boundingBox();
+    expect((legendBox?.y ?? 0)).toBeGreaterThanOrEqual((plotBox?.y ?? 0) + (plotBox?.height ?? 0));
+
+    // Collapsible legend expands via touch and collapses via keyboard.
+    const legendToggle = mobileLegend.getByRole('button', { name: /^Legende (?:anzeigen|ausblenden) \(\d+\)$/ });
+    await expect(legendToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(legendToggle).toHaveText(/^Legende anzeigen \(\d+\)$/);
+    await legendToggle.tap();
+    await expect(legendToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(legendToggle).toHaveText(/^Legende ausblenden \(\d+\)$/);
+    const firstSeriesButton = mobileLegend.getByRole('button', { name: /kg$/ }).first();
+    await expect(firstSeriesButton).toBeVisible();
+    await firstSeriesButton.tap();
+    await expect(firstSeriesButton).toHaveAttribute('aria-pressed', 'true');
+    await firstSeriesButton.tap();
+    await expect(firstSeriesButton).toHaveAttribute('aria-pressed', 'false');
+    await legendToggle.focus();
+    await legendToggle.press('Enter');
+    await expect(legendToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(legendToggle).toHaveText(/^Legende anzeigen \(\d+\)$/);
+
+    // Filter sheet: Crop, Variety, separate Grouping, active count, Back/Escape closing, and reset preserving display settings.
+    const filterButton = page.getByRole('button', { name: 'Filter', exact: true });
+    await filterButton.tap();
+    const sheet = page.getByRole('dialog', { name: 'Filter & Gruppierung' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('group', { name: 'Filter' })).toBeVisible();
+    await expect(sheet.getByRole('group', { name: 'Gruppierung' })).toBeVisible();
+
+    // Switching grouping does not add to active filter count.
+    await sheet.getByRole('button', { name: 'Nach Sorte', exact: true }).tap();
+    await expect(sheet.getByRole('button', { name: 'Filter zurücksetzen' })).toBeDisabled();
+
+    // Pick Crop + Variety -> count becomes 2.
+    await sheet.getByRole('combobox', { name: 'Kultur', exact: true }).tap();
+    await page.getByRole('option', { name: 'Salat', exact: true }).tap();
+    await sheet.getByRole('combobox', { name: 'Sorte', exact: true }).tap();
+    await page.getByRole('option', { name: 'Salat (Maikönig)', exact: true }).tap();
+
+    // Browser Back closes the filter overlay without leaving /app/yield-overview.
+    await page.goBack();
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(/\/app\/yield-overview$/);
+    const activeFilterButton = page.getByRole('button', { name: 'Filter (2)', exact: true });
+    await expect(activeFilterButton).toBeVisible();
+
+    // Toggle Month directly on the toolbar without altering active filter count or shifting controls.
+    const beforePeriodBoxes = await Promise.all([
+      activeFilterButton.boundingBox(),
+      page.getByRole('button', { name: 'Woche', exact: true }).boundingBox(),
+      page.getByRole('button', { name: 'Monat', exact: true }).boundingBox(),
+    ]);
+    await page.getByRole('button', { name: 'Monat', exact: true }).tap();
+    await expect(page.getByRole('button', { name: 'Monat', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(activeFilterButton).toBeVisible();
+    const afterPeriodBoxes = await Promise.all([
+      activeFilterButton.boundingBox(),
+      page.getByRole('button', { name: 'Woche', exact: true }).boundingBox(),
+      page.getByRole('button', { name: 'Monat', exact: true }).boundingBox(),
+    ]);
+    expect(afterPeriodBoxes).toEqual(beforePeriodBoxes);
+
+    // Reopen, reset data filters -> preserves Grouping (Nach Sorte) and Period (Monat), Escape closes.
+    await activeFilterButton.tap();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Filter zurücksetzen' }).tap();
+    await expect(sheet.getByRole('button', { name: 'Nach Sorte', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Monat', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    // Warning remains discoverable and actionable after clearing filters.
+    await expect(page.getByRole('button', { name: '1 ohne Prognose' })).toBeVisible();
+
+    // Resizing to desktop preserves display settings and restores direct desktop controls.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByRole('combobox', { name: 'Kultur', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nach Sorte', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Monat', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
@@ -101,15 +253,33 @@ async function compareCrop(page: Page, crop: string) {
   await expect(page.getByRole('combobox', { name: 'Saisonen' })).toHaveText('Letzte 3 Saisonen');
   await page.getByRole('combobox', { name: 'Saisonen' }).click();
   await page.getByRole('option', { name: 'Alle Saisonen', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Kultur' }).click();
-  await page.getByRole('option', {
-    name: crop === 'Tomate (Roma)' ? 'Tomate' : crop, exact: true,
-  }).click();
-  await page.getByRole('combobox', { name: 'Kultur' }).press('Escape');
-  if (crop === 'Tomate (Roma)') {
-    await page.getByRole('button', { name: 'Weitere Filter' }).click();
-    await page.getByRole('combobox', { name: 'Sorte' }).click();
-    await page.getByRole('option', { name: crop, exact: true }).click();
+  const viewport = page.viewportSize();
+  const isCompact = viewport !== null && (viewport.width < 600 || (viewport.width <= 900 && viewport.height <= 500));
+  if (isCompact) {
+    await page.getByRole('button', { name: /^Filter/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter' });
+    await sheet.getByRole('combobox', { name: 'Kultur' }).click();
+    await page.getByRole('option', {
+      name: crop === 'Tomate (Roma)' ? 'Tomate' : crop, exact: true,
+    }).click();
+    await sheet.getByRole('combobox', { name: 'Kultur' }).press('Escape');
+    if (crop === 'Tomate (Roma)') {
+      await sheet.getByRole('combobox', { name: 'Sorte' }).click();
+      await page.getByRole('option', { name: crop, exact: true }).click();
+    }
+    await sheet.getByRole('button', { name: 'Schließen', exact: true }).click();
+    await expect(sheet).toBeHidden();
+  } else {
+    await page.getByRole('combobox', { name: 'Kultur' }).click();
+    await page.getByRole('option', {
+      name: crop === 'Tomate (Roma)' ? 'Tomate' : crop, exact: true,
+    }).click();
+    await page.getByRole('combobox', { name: 'Kultur' }).press('Escape');
+    if (crop === 'Tomate (Roma)') {
+      await page.getByRole('button', { name: 'Weitere Filter' }).click();
+      await page.getByRole('combobox', { name: 'Sorte' }).click();
+      await page.getByRole('option', { name: crop, exact: true }).click();
+    }
   }
   return page.getByRole('table', { name: crop });
 }
@@ -299,19 +469,28 @@ test.describe('touch comparison', () => {
     await expect(results.getByText(/Totalausfall.*Krankheit/)).toBeVisible();
     expect(await results.evaluate(table => table.scrollWidth <= table.clientWidth + 1)).toBeTruthy();
 
-    await page.getByRole('combobox', { name: 'Standort' }).tap();
+    const sheet = page.getByRole('dialog', { name: 'Filter' });
+    await page.getByRole('button', { name: 'Filter (2)', exact: true }).tap();
+    await sheet.getByRole('combobox', { name: 'Standort' }).tap();
     await page.getByRole('option', { name: 'Hofgarten', exact: true }).tap();
+    await sheet.getByRole('button', { name: 'Schließen', exact: true }).tap();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Filter (3)', exact: true })).toBeVisible();
     await expect(results.getByText(/Anteile ohne Flächenzuordnung ausgeblendet/).first()).toBeVisible();
     await expect(summary.getByText('12,8 kg + 8 Stück', { exact: true })).toBeVisible();
     await expect(summary.getByText('Anteile ohne Flächenzuordnung ausgeblendet (2 Ernten)')).toBeVisible();
     await expect(unit).toHaveText('Stück');
     await expect(results.getByText('3 kg ohne Zuordnung', { exact: true })).toHaveCount(0);
-    await page.getByRole('combobox', { name: 'Standort' }).tap();
+
+    await page.getByRole('button', { name: 'Filter (3)', exact: true }).tap();
+    await sheet.getByRole('combobox', { name: 'Standort' }).tap();
     await page.getByRole('option', { name: 'Alle Standorte', exact: true }).tap();
-    await page.getByRole('button', { name: 'Kulturauswahl leeren' }).tap();
-    await page.getByRole('combobox', { name: 'Kultur' }).tap();
+    await sheet.getByRole('button', { name: 'Kulturauswahl leeren' }).tap();
+    await sheet.getByRole('combobox', { name: 'Kultur' }).tap();
     await page.getByRole('option', { name: 'Kartoffel', exact: true }).tap();
-    await page.getByRole('combobox', { name: 'Kultur' }).press('Escape');
+    await sheet.getByRole('combobox', { name: 'Kultur' }).press('Escape');
+    await sheet.getByRole('button', { name: 'Schließen', exact: true }).tap();
+    await expect(sheet).toBeHidden();
     await page.getByRole('figure').getByRole('button', { name: /^Ertrag für 2026/ }).tap();
     await expect(page.getByRole('tooltip').getByText('Erntemenge · 88,5 kg', { exact: true })).toBeVisible();
   });

@@ -22,7 +22,15 @@
     "allCrops": "All crops",
     "period": "Display",
     "week": "Week",
-    "month": "Month"
+    "month": "Month",
+    "filterButton": "Filter",
+    "filterButtonWithCount": "Filter ({{count}})",
+    "sheetTitle": "Filters & grouping",
+    "comparisonSheetTitle": "Filters",
+    "sectionFilters": "Filters",
+    "resetFilters": "Reset filters",
+    "activeFiltersAria": "Active filters",
+    "removeFilterAria": "Remove {{filter}}"
   },
   "chart": {
     "forecastTable": "Forecast data table",
@@ -36,7 +44,9 @@
     "showAll": "Show all {{count}} crops",
     "showMore": "Show {{count}} more",
     "expand": "Show more",
-    "collapse": "Reduce to top {{count}}"
+    "collapse": "Reduce to top {{count}}",
+    "showLegend": "Show legend ({{count}})",
+    "hideLegend": "Hide legend ({{count}})"
   },
   "contextMenu": {
     "openCrop": "Open crop"

@@ -14,7 +14,11 @@ const INSET_ROUTES: {
   gutter: Record<number, number> | null;
 }[] = [
   { path: '/app/harvests', first: (main) => main.getByRole('button', { name: 'Ernte hinzufügen' }), gutter: { 800: 16, 1440: 0 } },
-  { path: '/app/yield-overview', first: (main) => main.getByRole('combobox', { name: /^Kultur/ }), gutter: { 800: 16, 1440: 0 } },
+  {
+    path: '/app/yield-overview',
+    first: (main) => main.getByRole('button', { name: /^Filter/ }).or(main.getByRole('combobox', { name: /^Kultur/ })).first(),
+    gutter: { 800: 16, 1440: 0 },
+  },
   { path: '/app/young-plant-demand', first: (main) => main.getByLabel('Reserve für Ausfälle'), gutter: null },
   { path: '/app/public-library-moderation', first: (main) => main.getByRole('region', { name: 'Beiträge zur Kulturbibliothek' }), gutter: { 800: 16, 1440: 16 } },
 ];

@@ -9,7 +9,7 @@ Die **Ertragsübersicht** berechnet die erwartete Menge je Anbauplan der aktiven
 
 Die Menge wird über die Tage des Erntezeitraums verteilt. Ein Warnhinweis zeigt Anbaupläne mit fehlenden oder ungültigen Angaben.
 
-- Grenze die Ansicht auf eine Kultur ein oder wechsle unter **Darstellung** zwischen Wochen und Monaten.
+- Grenze die Ansicht auf eine Kultur oder Sorte ein, wechsle die **Gruppierung** (**Nach Kultur** / **Nach Sorte**) oder schalte zwischen **Woche** und **Monat** um. Auf kleinen Bildschirmen findest du Kultur-, Sortenfilter und Gruppierung unter **Filter**, und längere Legenden lassen sich unter dem Diagramm auf- und zuklappen.
 - Fahre über einen Balken oder drücke `Leertaste`, wenn er fokussiert ist, um Zeitraum, Kultur und erwartete Menge zu sehen.
 
 Die erwarteten Erträge stammen aus den Kulturdaten, siehe [Kulturen](manual:crops).
