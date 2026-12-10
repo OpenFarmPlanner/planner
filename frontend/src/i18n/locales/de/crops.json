@@ -1329,7 +1329,9 @@
       "entryWithdrawn": "Eintrag zurückgezogen",
       "entryUnavailableTooltip": "Der verknüpfte Eintrag ist nicht mehr in der Kulturbibliothek. Du kannst die Verknüpfung aufheben oder warten, bis er wiederhergestellt wird.",
       "republish": "Wieder veröffentlichen",
-      "republishTooltip": "Den zurückgezogenen Eintrag wieder in der Kulturbibliothek veröffentlichen."
+      "republishTooltip": "Den zurückgezogenen Eintrag wieder in der Kulturbibliothek veröffentlichen.",
+      "updateProposal": "Vorschlag aktualisieren",
+      "updateProposalTooltip": "Du hast weitere lokale Änderungen. Übertrage sie in deinen offenen Vorschlag."
     },
     "publishSuccess": "„{{name}}“ wurde in die Kulturbibliothek veröffentlicht.",
     "publishPendingModeration": "„{{name}}“ wurde zur Prüfung eingereicht und erscheint in der Kulturbibliothek, sobald ein Moderator den Beitrag freigegeben hat.",
@@ -1536,6 +1538,15 @@
           "approvePartial": "Teilweise annehmen",
           "partialSuccess": "Der Beitrag wurde teilweise angenommen.",
           "resultInvalid": "Die angenommenen Werte ergeben allein keinen gültigen Eintrag. Nimm die zugehörigen Gruppen mit an oder lehne sie gemeinsam ab."
+        },
+        "revisionChip": "Rev. {{revision}}",
+        "mergeCandidates": {
+          "mergeAction": "Zusammenführen",
+          "sameContributor": "Weiterer offener Vorschlag (#{{id}}, {{date}}) derselben Person für diesen Eintrag. Du kannst beide sicher zusammenführen.",
+          "pendingIdentity": "Weiterer offener Vorschlag (#{{id}}) für „{{name}}“ von {{contributor}} wartet auf Prüfung.",
+          "otherContributor": "Weiterer offener Vorschlag (#{{id}}) von {{contributor}} für denselben Eintrag (getrennt prüfen).",
+          "mergeSuccess": "Die Vorschläge wurden zusammengeführt.",
+          "mergeError": "Die Vorschläge konnten nicht zusammengeführt werden."
         }
       },
       "speciesAliases": {
@@ -1750,7 +1761,10 @@
         "missingCropSpecies": "Bitte wähle eine offizielle Kulturart aus.",
         "cropSpeciesUnavailable": "Die zugeordnete Kulturart ist in der Kulturbibliothek nicht mehr verfügbar. Bitte wähle eine offizielle Kulturart aus.",
         "missingOriginalLanguage": "Bitte wähle die Originalsprache aus."
-      }
+      },
+      "pendingDraftNotice": "Du hast bereits einen offenen Veröffentlichungsentwurf (Revision {{revision}}) für diese Kultur. Beim Absenden wird dieser Entwurf aktualisiert.",
+      "pendingDuplicatesNotice_one": "Es liegt bereits 1 offener Vorschlag für denselben Eintrag vor. Die Moderation prüft mögliche Überschneidungen.",
+      "pendingDuplicatesNotice_other": "Es liegen bereits {{count}} offene Vorschläge für denselben Eintrag vor. Die Moderation prüft mögliche Überschneidungen."
     },
     "filters": {
       "variety": "Sorte",
@@ -1890,7 +1904,12 @@
       "summaryLocal_one": "{{count}} Wert bleibt nur lokal",
       "summaryLocal_other": "{{count}} Werte bleiben nur lokal",
       "summaryThree": "{{first}}, {{second}}, {{third}}.",
-      "localInfo": "Lokal fixierte Werte gelten nur für deinen Betrieb, etwa weil Klima oder Höhenlage abweichen. Sie werden nicht geteilt und bei Updates der Kulturbibliothek nicht überschrieben."
+      "localInfo": "Lokal fixierte Werte gelten nur für deinen Betrieb, etwa weil Klima oder Höhenlage abweichen. Sie werden nicht geteilt und bei Updates der Kulturbibliothek nicht überschrieben.",
+      "updatingPendingProposal": "Du hast bereits einen offenen Vorschlag für diesen Eintrag. Deine geänderten Werte aktualisieren diesen Vorschlag.",
+      "proposalUpdated": "Dein offener Vorschlag wurde mit den neuen Werten aktualisiert.",
+      "proposalUnchanged": "Dein offener Vorschlag enthält diese Änderungen bereits.",
+      "proposalWithdrawn": "Dein offener Vorschlag wurde zurückgezogen, da die Werte wieder dem Bibliothekseintrag entsprechen.",
+      "proposalNoOp": "Keine Änderungen einzureichen – die Werte entsprechen bereits dem Bibliothekseintrag."
     },
     "unlink": {
       "menuItem": "Verknüpfung aufheben",
@@ -2221,7 +2240,9 @@
         "rejected": "Nicht übernommen",
         "note": "Hinweis: {{note}}"
       }
-    }
+    },
+    "publishPendingDraftUpdated": "Dein offener Entwurf für „{{name}}“ wurde mit den aktuellen Werten aktualisiert.",
+    "publishPendingDraftUnchanged": "Dein offener Entwurf für „{{name}}“ ist bereits auf diesem Stand."
   },
   "commands": {
     "focusSearch": "Kultursuche fokussieren (/)",

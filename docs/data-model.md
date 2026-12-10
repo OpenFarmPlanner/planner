@@ -777,7 +777,15 @@ erDiagram
   `group_decisions`; a proposal with rejected groups ends as
   `partially_approved`. Contributors can withdraw pending proposals
   (`status='withdrawn'`, `withdrawn_at`), and `merged_into` / `status='merged'`
-  records merges into another proposal (#2416, displayed in #2502).
+  records merges into another proposal (#2416, displayed in #2502). Pending
+  deduplication (#2416) tracks `source_crop` (originating project crop for
+  `new_publish` drafts), monotonic `revision` (incremented on every effective
+  update to invalidate stale moderator reviews), `consolidation_events` (audit
+  trail of updates and merges), and a nullable `active_dedupe_key` guarded by
+  a partial `UniqueConstraint` on pending rows
+  (`unique_pending_crop_proposal_dedupe_key`) so at most one active edit per
+  `(contributor, public_crop)` and one active new-publish draft per
+  `(contributor, source_crop, publish_as_general)` can be created concurrently.
   `source_project` records which farm project a contribution originated from
   (when submitted from a project crop or project API token) so project admins
   can inspect contributions made from their own project without seeing

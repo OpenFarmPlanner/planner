@@ -3,7 +3,6 @@
 from collections import ChainMap
 from collections.abc import Mapping
 from datetime import timedelta
-from typing import Any
 
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
@@ -45,9 +44,7 @@ from farm.crops.moderation import (
     ContributionOriginMixin,
     base_version_required_response,
     describe_contribution_origin,
-    pending_queue_limit_exceeded,
     requires_moderation_queue,
-    truncate_proposal_summary,
 )
 from farm.history import (
     _current_actor_label,
@@ -92,6 +89,14 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_plant_health import map_crop_plant_health
 from farm.services.data_ceilings import crop_capacity
+from farm.services.public_crop_proposal_dedupe import (
+    OUTCOME_NO_OP,
+    OUTCOME_WITHDRAWN,
+    PendingProposalLimitExceededError,
+    pending_limit_exceeded_for_user,
+    privacy_safe_pending_preview_matches,
+    submit_edit_proposal,
+)
 from farm.services.public_crop_trade_names import matched_trade_name
 from farm.services.public_crops import (
     VARIETY_ONLY_COPY_FIELDS,
@@ -116,7 +121,6 @@ from farm.services.public_crops import (
     is_species_level_entry,
     link_project_crop_to_public_reference,
     normalize_identity_value,
-    notify_moderators_of_change_proposal,
     publish_crop_to_public_library,
     reject_public_crop_update,
     sync_crop_with_public_entry,
@@ -923,6 +927,42 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             result[key] += 1
         return result
 
+    @staticmethod
+    def _pending_queue_limit_response() -> Response:
+        return api_error_response(
+            code='pending_proposal_limit_exceeded',
+            detail='Too many contributions are already awaiting moderation for this account.',
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    @staticmethod
+    def _has_active_pending_proposal_for_crop(user, crop: Crop) -> bool:
+        pending_filter = Q(
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            source_crop=crop,
+        )
+        if crop.source_public_crop_id:
+            pending_filter |= Q(
+                kind=PublicCropChangeProposal.KIND_EDIT,
+                public_crop_id=crop.source_public_crop_id,
+            )
+        return PublicCropChangeProposal.objects.filter(
+            proposed_by=user,
+            status=PublicCropChangeProposal.STATUS_PENDING,
+        ).filter(pending_filter).exists()
+
+    @classmethod
+    def _pending_limit_error_for_publish(
+        cls, user, crop: Crop, *, moderated: bool,
+    ) -> Response | None:
+        if (
+            not moderated
+            or not pending_limit_exceeded_for_user(user)
+            or cls._has_active_pending_proposal_for_crop(user, crop)
+        ):
+            return None
+        return cls._pending_queue_limit_response()
+
     def _publish_crop_response(
         self, request, crop, crop_species_id, publish_as_general, *,
         parent_decision=None, pending_parent_id=None,
@@ -932,9 +972,10 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         )
         moderated = requires_moderation_queue(request)
         if (error := self._crop_publication_precondition_error(
-            request, crop, has_library_consent, moderated,
+            request, crop, has_library_consent, moderated=moderated,
         )) is not None:
             return error
+        origin_api, origin_declared_agent = describe_contribution_origin(request)
         try:
             public_crop, duplicates, operation = publish_crop_to_public_library(
                 crop=crop,
@@ -945,45 +986,29 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 require_moderation=moderated,
                 companion_note_language=note_language({'request': request}),
                 parent_decision=parent_decision,
-            )
-        except PublicCropPublishingValidationError as error:
-            return api_error_response(
-                code='public_crop_publishing_checks_failed',
-                detail='Public crop publishing checks failed.',
-                status_code=status.HTTP_400_BAD_REQUEST,
-                checks=self._serialize_publishing_check_result(error.check_result),
-            )
-        except PublicCropLinkUnavailableError as error:
-            return self._link_unavailable_response(error)
-        except PublicCropUpdateBlockedError as error:
-            return api_error_response(
-                code='public_crop_update_blocked',
-                detail='The public entry has a newer version this copy has not taken over.',
-                status_code=status.HTTP_409_CONFLICT,
-                reason=error.reason,
+                origin_api=origin_api,
+                origin_declared_agent=origin_declared_agent,
+                pending_parent_id=pending_parent_id,
             )
         except (
-            PublicCropEditConflictError, LibraryPinnedFieldsError, PublicCropPermissionError,
+            PendingProposalLimitExceededError,
+            PublicCropPublishingValidationError,
+            PublicCropLinkUnavailableError,
+            PublicCropUpdateBlockedError,
+            PublicCropEditConflictError,
+            LibraryPinnedFieldsError,
+            PublicCropPermissionError,
+            PublicCropSyncFieldsError,
+            DuplicatePublicCropError,
         ) as error:
-            return self._public_sync_error_response(error)
-        except PublicCropSyncFieldsError as error:
-            return _invalid_sync_fields_response(error.fields, code=error.code)
-        except DuplicatePublicCropError as error:
-            return api_error_response(
-                code='duplicate_public_crop',
-                detail='A similar public crop already exists.',
-                status_code=status.HTTP_409_CONFLICT,
-                duplicates=self._serialize_duplicates(error.duplicates),
-                normalized_identity=error.normalized_identity,
-            )
+            return self._publish_crop_error_response(error)
         if not has_library_consent:
             record_acceptance(request.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY)
 
         if operation in ('pending_moderation', 'pending_moderation_edit'):
             return self._pending_crop_publication_response(
                 request, crop, public_crop, duplicates, operation,
-                publish_as_general=publish_as_general, parent_decision=parent_decision,
-                pending_parent_id=pending_parent_id,
+                publish_as_general=publish_as_general,
             )
 
         serializer = PublicCropSerializer(public_crop, context={'request': request})
@@ -998,8 +1023,41 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             'duplicates': self._serialize_duplicates(duplicates),
         }, status=response_status)
 
-    @staticmethod
-    def _crop_publication_precondition_error(request, crop, has_library_consent, moderated):
+    def _publish_crop_error_response(self, error: Exception) -> Response:
+        if isinstance(error, PendingProposalLimitExceededError):
+            return self._pending_queue_limit_response()
+        if isinstance(error, PublicCropPublishingValidationError):
+            return api_error_response(
+                code='public_crop_publishing_checks_failed',
+                detail='Public crop publishing checks failed.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+                checks=self._serialize_publishing_check_result(error.check_result),
+            )
+        if isinstance(error, PublicCropLinkUnavailableError):
+            return self._link_unavailable_response(error)
+        if isinstance(error, PublicCropUpdateBlockedError):
+            return api_error_response(
+                code='public_crop_update_blocked',
+                detail='The public entry has a newer version this copy has not taken over.',
+                status_code=status.HTTP_409_CONFLICT,
+                reason=error.reason,
+            )
+        if isinstance(error, PublicCropSyncFieldsError):
+            return _invalid_sync_fields_response(error.fields, code=error.code)
+        if isinstance(error, DuplicatePublicCropError):
+            return api_error_response(
+                code='duplicate_public_crop',
+                detail='A similar public crop already exists.',
+                status_code=status.HTTP_409_CONFLICT,
+                duplicates=self._serialize_duplicates(error.duplicates),
+                normalized_identity=error.normalized_identity,
+            )
+        return self._public_sync_error_response(error)
+
+    @classmethod
+    def _crop_publication_precondition_error(
+        cls, request, crop, has_library_consent, *, moderated: bool = False,
+    ):
         if not crop.name.strip():
             return api_error_response(
                 code='crop_name_required',
@@ -1013,45 +1071,16 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 detail='Public library contribution terms must be accepted before publishing.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-        if moderated and pending_queue_limit_exceeded(request):
-            return api_error_response(
-                code='pending_proposal_limit_exceeded',
-                detail='Too many contributions are already awaiting moderation for this account.',
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            )
-
-        return None
-
-    @staticmethod
-    def _edit_proposal_base(
-        crop: Crop, public_crop: PublicCrop, proposed_data: dict[str, Any],
-    ) -> dict[str, Any]:
-        """The base of a publish queued as an edit: the entry version the crop last synced with."""
-        synced_version = (
-            crop.source_public_version if crop.source_public_crop_id == public_crop.id else None
-        )
-        return public_crop_proposals.edit_proposal_base(
-            public_crop, proposed_data,
-            base_revision=public_crop_proposals.proposal_base_revision(public_crop, synced_version),
-        )
+        return cls._pending_limit_error_for_publish(request.user, crop, moderated=moderated)
 
     def _pending_crop_publication_response(
         self, request, crop, public_crop, duplicates, operation, *,
-        publish_as_general, parent_decision, pending_parent_id,
+        publish_as_general,
     ):
         origin_api, origin_declared_agent = describe_contribution_origin(request)
-        # `summary` is a CharField(max_length=240) and a crop's name and
-        # variety are 200 characters each, so the composed label has to be
-        # truncated: PostgreSQL rejects an over-long value outright.
         is_edit = operation == 'pending_moderation_edit'
         if is_edit:
-            # The contributor owns this published entry but may not write
-            # to it directly, so the values their crop would have pushed
-            # become an edit proposal against the live row. Restricted to
-            # the proposable fields, which is what the approval path
-            # re-validates before applying.
             label = format_crop_display_name(public_crop.name, public_crop.variety)
-            summary = truncate_proposal_summary(f'Update awaiting moderation: {label}')
             payload = build_public_crop_payload(
                 crop, public_variety=None if publish_as_general else crop.variety,
                 companion_note_language=note_language({'request': request}),
@@ -1065,34 +1094,53 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                     and field in VARIETY_ONLY_COPY_FIELDS
                 )
             }
+            synced_version = (
+                crop.source_public_version
+                if crop.source_public_crop_id == public_crop.id else None
+            )
+            base_revision = public_crop_proposals.proposal_base_revision(
+                public_crop, synced_version,
+            )
+            try:
+                submission = submit_edit_proposal(
+                    public_crop=public_crop,
+                    user=request.user,
+                    data=proposed_data,
+                    summary=f'Update awaiting moderation: {label}',
+                    origin_api=origin_api,
+                    origin_declared_agent=origin_declared_agent,
+                    source_project=crop.project,
+                    source_crop=crop,
+                    base_revision=base_revision,
+                )
+            except PendingProposalLimitExceededError:
+                return self._pending_queue_limit_response()
+            if submission.outcome == OUTCOME_NO_OP:
+                return Response({
+                    'operation': OUTCOME_NO_OP,
+                    'proposal_outcome': OUTCOME_NO_OP,
+                    'change_proposal': None,
+                    'duplicates': self._serialize_duplicates(duplicates),
+                }, status=status.HTTP_200_OK)
+            if submission.outcome == OUTCOME_WITHDRAWN:
+                return Response({
+                    'operation': OUTCOME_WITHDRAWN,
+                    'proposal_outcome': OUTCOME_WITHDRAWN,
+                    'change_proposal': PublicCropChangeProposalSerializer(submission.proposal).data,
+                    'duplicates': self._serialize_duplicates(duplicates),
+                }, status=status.HTTP_200_OK)
+            proposal = submission.proposal
+            proposal_outcome = submission.outcome
         else:
-            label = format_crop_display_name(public_crop.name, public_crop.variety)
-            summary = truncate_proposal_summary(f'New publish awaiting moderation: {label}')
-            proposed_data = {'_source_crop_id': crop.id, '_publish_as_general': publish_as_general}
-            if parent_decision is not None:
-                proposed_data['_variety_parent'] = parent_decision
-                proposed_data['_source_updated_at'] = crop.updated_at.isoformat()
-            if pending_parent_id is not None:
-                proposed_data['_batch_public_parent_id'] = pending_parent_id
-        proposal = PublicCropChangeProposal.objects.create(
-            public_crop=public_crop,
-            source_project=crop.project,
-            kind=(
-                PublicCropChangeProposal.KIND_EDIT if is_edit
-                else PublicCropChangeProposal.KIND_NEW_PUBLISH
-            ),
-            summary=summary,
-            proposed_data=proposed_data,
-            proposed_by=request.user,
-            origin_api=origin_api,
-            origin_declared_agent=origin_declared_agent,
-            **(self._edit_proposal_base(crop, public_crop, proposed_data) if is_edit else {}),
-        )
-        notify_moderators_of_change_proposal(proposal)
+            submission = getattr(public_crop, '_pending_proposal_result', None)
+            proposal = submission.proposal
+            proposal_outcome = submission.outcome
+
         return Response({
             # One operation on the wire: the client's concern is "queued,
             # not live", and it already has `change_proposal.kind`.
             'operation': 'pending_moderation',
+            'proposal_outcome': proposal_outcome,
             'change_proposal': PublicCropChangeProposalSerializer(proposal).data,
             'duplicates': self._serialize_duplicates(duplicates),
         }, status=status.HTTP_202_ACCEPTED)
@@ -1271,6 +1319,7 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         request: Request, target: PublicCrop, *, has_library_consent: bool, moderated: bool,
     ) -> Response | None:
         """Why pushing values into `target` may not happen right now, if it may not."""
+        _ = moderated
         if target.crop_species is not None and target.crop_species.is_pending:
             return api_error_response(
                 code='crop_species_pending',
@@ -1283,12 +1332,6 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 code='public_library_terms_required',
                 detail='Public library contribution terms must be accepted before publishing.',
                 status_code=status.HTTP_400_BAD_REQUEST,
-            )
-        if moderated and pending_queue_limit_exceeded(request):
-            return api_error_response(
-                code='pending_proposal_limit_exceeded',
-                detail='Too many contributions are already awaiting moderation for this account.',
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             )
         return None
 
@@ -1332,9 +1375,9 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         before the link exists.
         POST applies the user's decision: `pull_fields` take the entry's
         values locally, `push_fields` write the crop's values into the entry —
-        live through the direct-edit path, or as one edit proposal when the
-        contribution is moderated — and `pin_fields` keep the crop's values
-        locally (`library_pinned_fields`). A pinned field named under
+        live through the direct-edit path, or as one consolidated edit proposal
+        when the contribution is moderated — and `pin_fields` keep the crop's
+        values locally (`library_pinned_fields`). A pinned field named under
         `pull_fields`/`push_fields` is released. Nothing to push creates no
         public version.
         """
@@ -1423,6 +1466,8 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 origin_declared_agent=origin_declared_agent,
                 companion_note_language=note_language({'request': request}),
             )
+        except PendingProposalLimitExceededError:
+            return self._pending_queue_limit_response()
         except (
             PublicCropSyncFieldsError,
             LibraryPinnedFieldsError,
@@ -1438,6 +1483,7 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         proposal = result.proposal
         return Response({
             'operation': result.operation,
+            'proposal_outcome': result.proposal_outcome,
             'crop': self.get_serializer(refreshed).data,
             'change_proposal': (
                 PublicCropChangeProposalSerializer(proposal).data if proposal else None
@@ -1521,15 +1567,25 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             crop_species_id = int(crop_species_id) if crop_species_id else None
         except (TypeError, ValueError):
             crop_species_id = None
+        publish_as_general = _request_boolean(params.get('publish_as_general'))
         result = build_publishing_check_result(
             crop=crop,
             crop_species_id=crop_species_id,
             original_language_code=params.get('original_language_code'),
             user=request.user,
-            publish_as_general=_request_boolean(params.get('publish_as_general')),
+            publish_as_general=publish_as_general,
         )
         payload = self._serialize_publishing_check_result(result)
         payload['requires_moderation'] = requires_moderation_queue(request)
+        resolved_species_id = result.crop_species.id if result.crop_species else crop_species_id
+        own_draft, pending_duplicates = privacy_safe_pending_preview_matches(
+            crop=crop,
+            crop_species_id=resolved_species_id,
+            publish_as_general=publish_as_general,
+            user=request.user,
+        )
+        payload['pending_draft_proposal'] = own_draft
+        payload['pending_duplicates'] = pending_duplicates
         return Response(payload)
 
     def _serialize_duplicates(self, duplicates):

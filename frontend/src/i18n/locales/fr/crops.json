@@ -1364,7 +1364,9 @@
       "entryWithdrawn": "Fiche retirée",
       "entryUnavailableTooltip": "La fiche liée ne se trouve plus dans la bibliothèque de cultures. Vous pouvez supprimer le lien ou attendre qu'elle soit restaurée.",
       "republish": "Publier à nouveau",
-      "republishTooltip": "Publier à nouveau la fiche retirée dans la bibliothèque de cultures."
+      "republishTooltip": "Publier à nouveau la fiche retirée dans la bibliothèque de cultures.",
+      "updateProposal": "Mettre à jour la proposition",
+      "updateProposalTooltip": "Vous avez de nouvelles modifications locales. Envoyez-les pour mettre à jour votre proposition en cours."
     },
     "publishSuccess": "« {{name}} » a été publiée dans la bibliothèque de cultures.",
     "publishPendingModeration": "« {{name}} » a été soumise à examen et apparaîtra dans la bibliothèque de cultures dès qu'un modérateur l'aura approuvée.",
@@ -1578,6 +1580,15 @@
           "approvePartial": "Approuver en partie",
           "partialSuccess": "La contribution a été approuvée en partie.",
           "resultInvalid": "Les valeurs approuvées ne forment pas à elles seules une fiche valide. Approuvez ou refusez ensemble les groupes liés."
+        },
+        "revisionChip": "Rév. {{revision}}",
+        "mergeCandidates": {
+          "mergeAction": "Fusionner",
+          "sameContributor": "Autre proposition en attente (#{{id}}, {{date}}) de la même personne pour cette fiche. Vous pouvez les fusionner en toute sécurité.",
+          "pendingIdentity": "Une autre proposition en attente (#{{id}}) pour « {{name}} » par {{contributor}} attend d'être examinée.",
+          "otherContributor": "Une autre proposition en attente (#{{id}}) par {{contributor}} pour cette même fiche (à examiner séparément).",
+          "mergeSuccess": "Les propositions ont été fusionnées.",
+          "mergeError": "Impossible de fusionner les propositions."
         }
       },
       "speciesAliases": {
@@ -1792,7 +1803,11 @@
         "missingCropSpecies": "Veuillez choisir une espèce cultivée officielle.",
         "cropSpeciesUnavailable": "L'espèce cultivée associée n'est plus disponible dans la bibliothèque de cultures. Veuillez choisir une espèce cultivée officielle.",
         "missingOriginalLanguage": "Veuillez choisir la langue d'origine."
-      }
+      },
+      "pendingDraftNotice": "Vous avez déjà un brouillon de publication en attente (révision {{revision}}) pour cette culture. L'envoi met à jour ce brouillon.",
+      "pendingDuplicatesNotice_one": "Il existe déjà {{count}} proposition en attente pour cette même fiche. La modération vérifiera les doublons éventuels.",
+      "pendingDuplicatesNotice_many": "Il existe déjà {{count}} propositions en attente pour cette même fiche. La modération vérifiera les doublons éventuels.",
+      "pendingDuplicatesNotice_other": "Il existe déjà {{count}} propositions en attente pour cette même fiche. La modération vérifiera les doublons éventuels."
     },
     "filters": {
       "variety": "Variété",
@@ -1937,7 +1952,12 @@
       "summaryLocal_other": "{{count}} valeurs restent uniquement locales",
       "summaryLocal_many": "{{count}} valeurs restent uniquement locales",
       "summaryThree": "{{first}}, {{second}}, {{third}}.",
-      "localInfo": "Les valeurs épinglées localement ne s’appliquent qu’à votre exploitation, par exemple parce que le climat ou l’altitude diffèrent. Elles ne sont pas partagées et ne sont pas écrasées par les mises à jour de la bibliothèque de cultures."
+      "localInfo": "Les valeurs épinglées localement ne s’appliquent qu’à votre exploitation, par exemple parce que le climat ou l’altitude diffèrent. Elles ne sont pas partagées et ne sont pas écrasées par les mises à jour de la bibliothèque de cultures.",
+      "updatingPendingProposal": "Vous avez déjà une proposition en attente pour cette fiche. L'envoi de vos modifications la met à jour.",
+      "proposalUpdated": "Votre proposition en attente a été mise à jour avec les nouvelles valeurs.",
+      "proposalUnchanged": "Votre proposition en attente contient déjà ces modifications.",
+      "proposalWithdrawn": "Votre proposition en attente a été retirée car les valeurs correspondent à nouveau à la fiche de la bibliothèque.",
+      "proposalNoOp": "Aucune modification à envoyer : les valeurs correspondent déjà à la fiche de la bibliothèque."
     },
     "unlink": {
       "menuItem": "Supprimer le lien",
@@ -2284,7 +2304,9 @@
         "rejected": "Non accepté",
         "note": "Remarque : {{note}}"
       }
-    }
+    },
+    "publishPendingDraftUpdated": "Votre brouillon en attente pour « {{name}} » a été mis à jour avec les valeurs actuelles.",
+    "publishPendingDraftUnchanged": "Votre brouillon en attente pour « {{name}} » contient déjà ces valeurs."
   },
   "commands": {
     "focusSearch": "Aller à la recherche de cultures (/)",

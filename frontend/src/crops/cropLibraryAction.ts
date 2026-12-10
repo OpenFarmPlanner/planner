@@ -11,6 +11,7 @@ export type CropLibraryActionKind =
   | 'publish'
   | 'pullUpdate'
   | 'pushUpdate'
+  | 'updateProposal'
   | 'republish'
   | 'entryWithdrawn'
   | 'entryRemoved'
@@ -75,7 +76,13 @@ export function readCropLibrarySyncFlags(crop: Crop | null | undefined): CropLib
  * `CropLibraryActionButton` and the crop list's `CropLibraryStatusIcon`, so
  * both always show the same state. Priority order (first match wins):
  *
- * 1. Not connected to any public entry -> publish.
+ * 1. Not connected to any public entry:
+ *    - If the user has an active pending new-publish draft for this crop and
+ *      local edits since submitting it (`public_change_proposal_has_updates`)
+ *      -> `updateProposal` (updates the single pending draft).
+ *    - If the user has a pending new-publish draft without newer local edits
+ *      -> `proposalPending` chip linking to My contributions.
+ *    - Otherwise -> `publish`.
  * 1b. The linked entry is withdrawn or removed (`public_publish_blocked_reason`
  *    `entry_withdrawn` / `entry_removed`; the link is kept because both are
  *    restorable) -> a status chip only. Ranked before every push and pull case:
@@ -91,9 +98,15 @@ export function readCropLibrarySyncFlags(crop: Crop | null | undefined): CropLib
  *    case sits above the push cases on purpose: pushing a declined copy would
  *    silently undo the very change the user declined.
  * 2c. The user's own contribution to the entry waits in the moderation queue
- *    (`public_change_proposal_pending`) while the crop still differs -> a
- *    neutral "Vorschlag in Prüfung" status chip. Offering the push again would
- *    only file the same values a second time.
+ *    (`public_change_proposal_pending`):
+ *    - If the crop has newer local changes beyond the pending proposal
+ *      (`public_change_proposal_has_updates`) and publishing is not blocked
+ *      -> `updateProposal` (detail view shows BOTH the update button and the
+ *      "Vorschlag in Prüfung" chip so the contributor can refine the single
+ *      pending proposal without creating a duplicate, #2416).
+ *    - Otherwise -> neutral "Vorschlag in Prüfung" chip linking to My
+ *      contributions (including when local values were reverted to match the
+ *      library, so the pending proposal stays reachable to withdraw).
  * 3./4. Connected (own entry or imported) with local changes to contribute
  *    -> push. `public_publish_blocked_reason` is `null` exactly then; the
  *    `update_pending` reason always coincides with case 2 and is handled there.
@@ -112,6 +125,28 @@ export function resolveCropLibraryAction(
   const frozenTooltipKey = speciesPending ? 'badges.speciesPendingTooltip' : null;
 
   if (!linked) {
+    if (crop?.public_change_proposal_pending) {
+      if (crop.public_change_proposal_has_updates) {
+        return {
+          kind: 'updateProposal',
+          variant: 'button',
+          labelKey: 'libraryAction.updateProposal',
+          color: 'primary',
+          disabled: speciesPending,
+          tooltipKey: frozenTooltipKey ?? 'libraryAction.updateProposalTooltip',
+          trigger: speciesPending ? null : 'publish',
+        };
+      }
+      return {
+        kind: 'proposalPending',
+        variant: 'chip',
+        labelKey: 'libraryAction.proposalPending',
+        color: 'default',
+        disabled: false,
+        tooltipKey: 'libraryAction.proposalPendingTooltip',
+        trigger: 'contributions',
+      };
+    }
     return {
       kind: 'publish',
       variant: 'button',
@@ -175,7 +210,18 @@ export function resolveCropLibraryAction(
     };
   }
 
-  if (crop?.public_publish_blocked_reason == null && crop?.public_change_proposal_pending) {
+  if (crop?.public_change_proposal_pending) {
+    if (crop.public_publish_blocked_reason == null && crop.public_change_proposal_has_updates) {
+      return {
+        kind: 'updateProposal',
+        variant: 'button',
+        labelKey: 'libraryAction.updateProposal',
+        color: 'primary',
+        disabled: speciesPending,
+        tooltipKey: frozenTooltipKey ?? 'libraryAction.updateProposalTooltip',
+        trigger: speciesPending ? null : 'publish',
+      };
+    }
     return {
       kind: 'proposalPending',
       variant: 'chip',
@@ -231,6 +277,7 @@ export function resolveCropLibraryStatusVisual(action: CropLibraryAction): CropL
     case 'pullUpdate':
       return 'pull';
     case 'pushUpdate':
+    case 'updateProposal':
       return 'push';
     case 'updateRejected':
       return 'rejected';

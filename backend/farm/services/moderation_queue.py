@@ -459,13 +459,131 @@ def possible_duplicates_for_proposal(
             'version': entry.version,
             'match_reason': 'duplicate_identity',
         })
+
+    if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+        from farm.services.public_crop_proposal_dedupe import pending_exact_identity_matches
+
+        remaining = max(_DUPLICATE_CANDIDATE_LIMIT - len(candidates), 0)
+        if remaining > 0:
+            pending_matches = pending_exact_identity_matches(
+                crop_species_id=target.crop_species_id,
+                variety=target.variety,
+                name_normalized=target.name_normalized,
+                exclude_proposal_id=proposal.pk,
+                exclude_public_crop_id=target.pk,
+                limit=remaining,
+            )
+            for other in pending_matches:
+                other_entry = other.public_crop
+                if other_entry.pk in seen_ids:
+                    continue
+                seen_ids.add(other_entry.pk)
+                candidates.append({
+                    'id': other_entry.pk,
+                    'proposal_id': other.pk,
+                    'label': format_crop_display_name(other_entry.name, other_entry.variety),
+                    'name': other_entry.name,
+                    'variety': other_entry.variety,
+                    'version': other_entry.version,
+                    'status': other_entry.status,
+                    'match_reason': 'pending_duplicate_identity',
+                })
     return candidates
 
 
+def _serialize_merge_candidate(
+    other: PublicCropChangeProposal,
+    *,
+    match_reason: str,
+    can_merge: bool,
+) -> dict[str, Any]:
+    """Return strictly privacy-safe candidate metadata (no project, crop, email, or username)."""
+    entry = other.public_crop
+    return {
+        'proposal_id': other.pk,
+        'kind': classify_contribution_kind(other),
+        'public_crop_id': other.public_crop_id,
+        'public_crop_label': format_crop_display_name(entry.name, entry.variety),
+        'contributor': serialize_contributor(other.proposed_by),
+        'revision': other.revision or 1,
+        'fields': public_crop_proposals.proposed_fields(other.proposed_data or {}),
+        'match_reason': match_reason,
+        'can_merge': can_merge,
+        'created_at': other.created_at.isoformat(),
+        'updated_at': other.updated_at.isoformat(),
+    }
+
+
 def merge_candidates_for_proposal(proposal: PublicCropChangeProposal) -> list[dict[str, Any]]:
-    """Placeholder for duplicate/merge candidates once #2416 lands."""
-    _ = proposal
-    return []
+    """Return privacy-safe pending duplicate and merge candidates for moderators (#2416).
+
+    - Same-contributor pending duplicates on the same target/identity have ``can_merge=True``.
+    - Other-contributor pending edits on the same entry or pending exact-identity drafts
+      are surfaced with ``can_merge=False`` so moderators never miss overlapping work
+      and never merge across contributors.
+    """
+    if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
+        return []
+    if public_crop_proposed_restore_version(proposal) is not None:
+        return []
+
+    candidates: list[dict[str, Any]] = []
+    if proposal.kind == PublicCropChangeProposal.KIND_EDIT:
+        others = (
+            PublicCropChangeProposal.objects
+            .filter(
+                public_crop_id=proposal.public_crop_id,
+                status=PublicCropChangeProposal.STATUS_PENDING,
+                kind=PublicCropChangeProposal.KIND_EDIT,
+            )
+            .exclude(pk=proposal.pk)
+            .exclude(proposed_data__has_key=_RESTORE_VERSION_KEY)
+            .select_related(
+                'public_crop',
+                'proposed_by__public_profile',
+                'proposed_by__trust_profile',
+            )
+            .order_by('created_at', 'id')[:10]
+        )
+        for other in others:
+            same_contributor = (
+                proposal.proposed_by_id is not None
+                and other.proposed_by_id == proposal.proposed_by_id
+            )
+            candidates.append(_serialize_merge_candidate(
+                other,
+                match_reason=(
+                    'same_contributor_duplicate'
+                    if same_contributor else 'same_entry_other_contributor'
+                ),
+                can_merge=same_contributor,
+            ))
+        return candidates
+
+    from farm.services.public_crop_proposal_dedupe import pending_exact_identity_matches
+
+    target = proposal.public_crop
+    pending_matches = pending_exact_identity_matches(
+        crop_species_id=target.crop_species_id,
+        variety=target.variety,
+        name_normalized=target.name_normalized,
+        exclude_proposal_id=proposal.pk,
+        limit=10,
+    )
+    for other in pending_matches:
+        same_contributor = (
+            proposal.proposed_by_id is not None
+            and other.proposed_by_id == proposal.proposed_by_id
+        )
+        candidates.append(_serialize_merge_candidate(
+            other,
+            match_reason=(
+                'same_contributor_duplicate'
+                if same_contributor else 'pending_exact_identity'
+            ),
+            can_merge=same_contributor,
+        ))
+    return candidates
 
 
 def curation_status_for_entry(public_crop: PublicCrop) -> str | None:

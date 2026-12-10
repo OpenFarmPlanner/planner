@@ -1133,6 +1133,8 @@ def queue_public_crop_version_restore(
     origin_declared_agent: bool,
     source_project: Project | None = None,
 ) -> PublicCrop | PublicCropChangeProposal:
+    from farm.services.public_crop_proposal_dedupe import submit_restore_proposal
+
     _validate_public_crop_edit_user(user)
     locked = _lock_public_crop_for_version_restore(public_crop, base_version)
     if version == locked.version:
@@ -1147,14 +1149,17 @@ def queue_public_crop_version_restore(
         set_crop_field_value(candidate, field, value)
     if errors := crop_specific_property_errors(candidate):
         raise ApiValidationError(errors)
-    return _queue_public_crop_edit_proposal(
+    result = submit_restore_proposal(
         public_crop=locked,
         user=user,
-        data={**changes, _RESTORE_VERSION_KEY: version, _RESTORE_BASE_VERSION_KEY: locked.version},
+        changes=changes,
+        restore_version=version,
+        restore_base_version=locked.version,
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
         source_project=source_project,
     )
+    return result.proposal if result.proposal is not None else locked
 
 
 def public_crop_proposed_restore_version(proposal: PublicCropChangeProposal) -> int | None:
@@ -1851,9 +1856,10 @@ class PublicCropSyncField:
 class PublicCropSyncResult:
     crop: Crop
     public_crop: PublicCrop
-    # 'synced' (pushed live or nothing to push) or 'pending_moderation'.
+    # 'synced' (pushed live or nothing to push), 'pending_moderation', or 'no_op'.
     operation: str
     proposal: PublicCropChangeProposal | None = None
+    proposal_outcome: str | None = None
 
 
 def _sync_comparison_crop(crop: Crop, public_crop: PublicCrop) -> Crop:
@@ -2118,26 +2124,21 @@ def _queue_public_crop_edit_proposal(
     origin_api: bool,
     origin_declared_agent: bool,
     source_project: Project | None = None,
-) -> PublicCropChangeProposal:
-    # Local imports: the moderation helpers live with the views' request
-    # logic, and the proposal review service builds on this module.
-    from farm.crops.moderation import truncate_proposal_summary
-    from farm.services.public_crop_proposals import edit_proposal_base
+    source_crop: Crop | None = None,
+) -> Any:
+    from farm.services.public_crop_proposal_dedupe import submit_edit_proposal
 
     label = format_crop_display_name(public_crop.name, public_crop.variety)
-    proposal = PublicCropChangeProposal.objects.create(
+    return submit_edit_proposal(
         public_crop=public_crop,
-        source_project=source_project,
-        kind=PublicCropChangeProposal.KIND_EDIT,
-        summary=truncate_proposal_summary(f'Update awaiting moderation: {label}'),
-        proposed_data=_json_safe(data),
-        proposed_by=user,
+        user=user,
+        data=data,
+        summary=f'Update awaiting moderation: {label}',
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
-        **edit_proposal_base(public_crop, data),
+        source_project=source_project,
+        source_crop=source_crop,
     )
-    notify_moderators_of_change_proposal(proposal)
-    return proposal
 
 
 def sync_crop_with_public_entry(
@@ -2161,15 +2162,16 @@ def sync_crop_with_public_entry(
     link's pull, :func:`_pull_public_crop_fields`); ``push_fields`` write the
     crop's effective values into the entry through the direct-edit path
     (:func:`update_public_crop_directly`), restricted to exactly those fields —
-    or, for a contributor whose edits are moderated, into one edit proposal.
-    ``pin_fields`` keep the crop's value locally (``Crop.library_pinned_fields``).
-    A pinned field the decision names under ``pull_fields`` or ``push_fields``
-    is released first: that choice is the explicit "Fixierung lösen". Pinned
-    fields the decision does not name stay pinned. Nothing to push creates no
-    public version. Afterwards the crop's baseline is the entry's resulting
-    version; a pin change is saved through :meth:`Crop.save`, so it shows in
-    the project history. ``initial_link`` also saves the caller's new link,
-    species and origin metadata when there are no pulls or changed pins.
+    or, for a contributor whose edits are moderated, into one consolidated edit
+    proposal. ``pin_fields`` keep the crop's value locally
+    (``Crop.library_pinned_fields``). A pinned field the decision names under
+    ``pull_fields`` or ``push_fields`` is released first: that choice is the
+    explicit "Fixierung lösen". Pinned fields the decision does not name stay
+    pinned. Nothing to push creates no public version. Afterwards the crop's
+    baseline is the entry's resulting version; a pin change is saved through
+    :meth:`Crop.save`, so it shows in the project history. ``initial_link`` also
+    saves the caller's new link, species and origin metadata when there are no
+    pulls or changed pins.
     """
     from farm.germination import REQUIREMENT_LEGACY_VALUES
 
@@ -2227,6 +2229,8 @@ def sync_crop_with_public_entry(
         raise PublicCropSyncFieldsError(not_pushable, code='public_crop_sync_field_not_pushable')
 
     proposal: PublicCropChangeProposal | None = None
+    proposal_outcome: str | None = None
+    pins_changed = False
     with crop_identity_write(crop.project_id), revision_actor(user):
         before = _serialize_instance(crop)
         previously_linked = before['source_public_crop_id'] == public_crop.pk
@@ -2252,14 +2256,17 @@ def sync_crop_with_public_entry(
             )
             data = {field: payload[field] for field in push_fields if field in payload}
             if require_moderation:
-                proposal = _queue_public_crop_edit_proposal(
+                submission = _queue_public_crop_edit_proposal(
                     public_crop=locked,
                     user=user,
                     data=data,
                     origin_api=origin_api,
                     origin_declared_agent=origin_declared_agent,
                     source_project=crop.project,
+                    source_crop=crop,
                 )
+                proposal = submission.proposal
+                proposal_outcome = submission.outcome
             else:
                 locked = update_public_crop_directly(
                     public_crop=locked,
@@ -2300,12 +2307,31 @@ def sync_crop_with_public_entry(
             crop.project_id, CropLibraryUsageDay.Kind.LINKED_UPDATE,
             applied=bool(previously_linked and applied and user and not initial_link),
         )
+    operation = _resolve_sync_operation(
+        proposal=proposal,
+        proposal_outcome=proposal_outcome,
+        had_local_changes=bool(pull_fields or pins_changed or initial_link),
+    )
     return PublicCropSyncResult(
         crop=crop,
         public_crop=locked,
-        operation='pending_moderation' if proposal is not None else 'synced',
+        operation=operation,
         proposal=proposal,
+        proposal_outcome=proposal_outcome,
     )
+
+
+def _resolve_sync_operation(
+    *,
+    proposal: PublicCropChangeProposal | None,
+    proposal_outcome: str | None,
+    had_local_changes: bool,
+) -> str:
+    from farm.services.public_crop_proposal_dedupe import OUTCOME_NO_OP, OUTCOME_WITHDRAWN
+
+    if proposal_outcome in (OUTCOME_NO_OP, OUTCOME_WITHDRAWN):
+        return 'synced' if had_local_changes else proposal_outcome
+    return 'pending_moderation' if proposal is not None else 'synced'
 
 
 def _owned_entry_is_locally_modified(local_crop: Crop, entry: PublicCrop) -> bool:
@@ -3768,6 +3794,9 @@ def publish_crop_to_public_library(
     require_moderation: bool = False,
     companion_note_language: str | None = None,
     parent_decision: dict[str, Any] | None = None,
+    origin_api: bool = False,
+    origin_declared_agent: bool = False,
+    pending_parent_id: int | None = None,
 ) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
     # Resolve the private group and its link after the project lock, before any
     # species change can move the variety to another group.
@@ -3831,6 +3860,9 @@ def publish_crop_to_public_library(
         crop=crop, user=user, checks=check_result, target=target,
         parent_decision=parent_decision, publish_as_general=publish_as_general,
         require_moderation=require_moderation,
+        origin_api=origin_api,
+        origin_declared_agent=origin_declared_agent,
+        pending_parent_id=pending_parent_id,
     )
 
 
@@ -3843,6 +3875,9 @@ def _publish_new_crop(
     parent_decision: dict[str, Any] | None,
     publish_as_general: bool,
     require_moderation: bool,
+    origin_api: bool = False,
+    origin_declared_agent: bool = False,
+    pending_parent_id: int | None = None,
 ) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
     public_variety = _resolve_public_variety(publish_as_general)
     before = _serialize_instance(crop)
@@ -3858,6 +3893,7 @@ def _publish_new_crop(
                 original_language_code=checks.original_language_code,
             )
             transaction.set_rollback(True)
+        crop.refresh_from_db()
     else:
         with revision_actor(user):
             _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
@@ -3890,22 +3926,26 @@ def _publish_new_crop(
             parent=target.crop if target else None,
         )
     if require_moderation:
-        # A new-account/API-token/declared-agent contributor: create the entry
-        # as an invisible draft (PublicCropViewSet.queryset already filters to
-        # status=STATUS_PUBLISHED) and let the caller wrap it in a
-        # PublicCropChangeProposal instead of publishing it live. No status
-        # event, revision, or project-crop link yet — those happen on
-        # approval, via approve_new_publish_proposal, mirroring what this
-        # function does for a normal publish.
-        draft_public_crop = PublicCrop.objects.create(
-            created_by=user,
-            status=PublicCrop.STATUS_DRAFT,
-            version=1,
+        from farm.services.public_crop_proposal_dedupe import (
+            OUTCOME_UNCHANGED,
+            submit_new_publish_proposal,
+        )
+
+        submission = submit_new_publish_proposal(
+            crop=crop,
+            user=user,
             crop_species=checks.crop_species,
             original_language_code=checks.original_language_code,
-            **crop_model_kwargs(draft_payload),
+            draft_payload=draft_payload or {},
+            publish_as_general=publish_as_general,
+            origin_api=origin_api,
+            origin_declared_agent=origin_declared_agent,
+            parent_decision=parent_decision,
+            pending_parent_id=pending_parent_id,
         )
-        if parent_decision is None:
+        draft_public_crop = submission.proposal.public_crop
+        draft_public_crop._pending_proposal_result = submission  # type: ignore[attr-defined]
+        if parent_decision is None and submission.outcome != OUTCOME_UNCHANGED:
             with revision_actor(user):
                 _record_library_crop_revision(crop, before, force=True)
         return draft_public_crop, checks.duplicates, 'pending_moderation'
@@ -4125,24 +4165,79 @@ def withdraw_new_publish_proposal(*, public_crop: PublicCrop, user: User | None)
     )
 
 
-def notify_moderators_of_change_proposal(proposal: PublicCropChangeProposal) -> None:
+def notify_moderators_of_change_proposal(
+    proposal: PublicCropChangeProposal,
+    *,
+    updated: bool = False,
+) -> None:
     """Tell every public library moderator that a change proposal is waiting for review.
 
-    Mirrors crops.services.notify_moderators_of_species_proposal; lives here
-    instead, since a PublicCropChangeProposal is a farm-owned model.
+    Aggregates updates onto each moderator's existing notification for the same
+    pending proposal instead of creating duplicate notification rows (#2416).
     """
     from notifications.models import Notification
+    from notifications.realtime import schedule_notification_update
     from notifications.services import create_notification
 
-    for recipient in public_library_moderator_users().exclude(pk=proposal.proposed_by_id):
-        create_notification(
-            recipient=recipient,
+    revision = proposal.revision or 1
+    context = {
+        'name': proposal.public_crop.name,
+        'kind': proposal.kind,
+        'revision': revision,
+        **({'updated': True} if updated or revision > 1 else {}),
+    }
+    message = (
+        f'An updated change proposal (rev. {revision}) for "{proposal.public_crop.name}" '
+        f'is waiting for review.'
+        if updated or revision > 1
+        else f'A change proposal for "{proposal.public_crop.name}" is waiting for review.'
+    )
+    existing_by_recipient = {
+        row.recipient_id: row
+        for row in Notification.objects.filter(
             notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED,
-            message=f'A change proposal for "{proposal.public_crop.name}" is waiting for review.',
-            context={'name': proposal.public_crop.name, 'kind': proposal.kind},
             target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
             target_id=proposal.id,
         )
+    }
+    now = timezone.now()
+    for recipient in public_library_moderator_users().exclude(pk=proposal.proposed_by_id):
+        existing = existing_by_recipient.get(recipient.pk)
+        if existing is not None:
+            existing.message = message
+            existing.context = context
+            existing.is_read = False
+            existing.created_at = now
+            existing.save(update_fields=['message', 'context', 'is_read', 'created_at'])
+            schedule_notification_update(recipient.pk, existing.pk)
+            continue
+        create_notification(
+            recipient=recipient,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED,
+            message=message,
+            context=context,
+            target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+            target_id=proposal.id,
+        )
+
+
+def dismiss_change_proposal_notifications(proposal: PublicCropChangeProposal) -> None:
+    """Mark pending-submission notifications for a resolved/withdrawn/merged proposal as read."""
+    from notifications.models import Notification
+    from notifications.realtime import schedule_notification_update
+
+    unread_qs = Notification.objects.filter(
+        notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED,
+        target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+        target_id=proposal.id,
+        is_read=False,
+    )
+    recipient_ids = list(unread_qs.values_list('recipient_id', flat=True).distinct())
+    if not recipient_ids:
+        return
+    unread_qs.update(is_read=True)
+    for recipient_id in recipient_ids:
+        schedule_notification_update(recipient_id, None)
 
 
 def _recipient_language(user: User) -> str:

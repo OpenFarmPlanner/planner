@@ -920,6 +920,11 @@ export function CropsPublishingWizardDialog({
                 name: selectedPublicCrop ? getPublicCropOptionLabel(selectedPublicCrop) : publicCropInput,
               })}
             </Typography>
+            {crop?.public_change_proposal_pending ? (
+              <Alert severity="info">
+                {t('library.sync.updatingPendingProposal')}
+              </Alert>
+            ) : null}
 
             {syncError ? <Alert severity="error">{syncError}</Alert> : null}
             {healthMappingPanel}
@@ -963,6 +968,9 @@ export function CropsPublishingWizardDialog({
     );
   }
 
+  const pendingDraftProposal = validationResult?.pending_draft_proposal ?? null;
+  const pendingDuplicates = validationResult?.pending_duplicates ?? [];
+
   return (
     <Dialog {...dialogProps} onClose={publishing || syncSubmitting || healthMappingBusy ? undefined : onClose}>
       <DialogTitle>{publicationTitle}</DialogTitle>
@@ -977,6 +985,20 @@ export function CropsPublishingWizardDialog({
           )}
 
           {syncError ? <Alert severity="error">{syncError}</Alert> : null}
+          {pendingDraftProposal ? (
+            <Alert severity="info">
+              {t('library.publishWizard.pendingDraftNotice', {
+                revision: pendingDraftProposal.revision,
+              })}
+            </Alert>
+          ) : null}
+          {pendingDuplicates.length > 0 ? (
+            <Alert severity="info">
+              {t('library.publishWizard.pendingDuplicatesNotice', {
+                count: pendingDuplicates.length,
+              })}
+            </Alert>
+          ) : null}
           {parentContextFailed ? <Alert severity="error" action={
             <Button color="inherit" onClick={() => setParentContextRetry(previous => previous + 1)}>
               {t('common:runtime.retryAction')}

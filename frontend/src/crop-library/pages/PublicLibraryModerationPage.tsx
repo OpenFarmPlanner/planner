@@ -100,6 +100,9 @@ const reviewedProposalState = (
 ): PublicCropChangeProposalReviewedState => ({
   expected_version: review?.current_version ?? proposal.public_crop_version ?? 0,
   expected_proposal_updated_at: review?.proposal_updated_at ?? proposal.updated_at ?? '',
+  ...(review?.proposal_revision ?? proposal.revision
+    ? { expected_proposal_revision: review?.proposal_revision ?? proposal.revision }
+    : {}),
   ...(proposal.base_status === 'unknown' ? { review_against_current: true } : {}),
 });
 
@@ -434,16 +437,22 @@ export default function PublicLibraryModerationPage() {
   ): Promise<void> => {
     setBusyAction(`proposal-${proposal.id}-${action}`);
     try {
+      const reviewed = reviewedProposalState(proposal, details.review);
       if (action === 'approve') {
         await publicCropAPI.approveChangeProposal(
           proposal.public_crop,
           proposal.id,
           reviewNote,
-          reviewedProposalState(proposal, details.review),
+          reviewed,
           details.groupDecisions,
         );
       } else {
-        await publicCropAPI.rejectChangeProposal(proposal.public_crop, proposal.id, reviewNote);
+        await publicCropAPI.rejectChangeProposal(
+          proposal.public_crop,
+          proposal.id,
+          reviewNote,
+          reviewed,
+        );
       }
       showGlobalSnackbar({
         message: t(action === 'approve' && details.groupDecisions
@@ -461,6 +470,35 @@ export default function PublicLibraryModerationPage() {
       showGlobalSnackbar({ message: t(message), severity: 'error' });
       // The queue shows the state the next review has to confirm.
       if (PROPOSAL_REVIEW_RELOAD_CODES.has(code ?? '')) await loadQueues();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const mergeChangeProposal = async (
+    proposal: PublicCropChangeProposal,
+    sourceProposalId: number,
+  ): Promise<PublicCropChangeProposal | null> => {
+    setBusyAction(`proposal-${proposal.id}-merge-${sourceProposalId}`);
+    try {
+      const { data } = await publicCropAPI.mergeChangeProposal(
+        proposal.public_crop,
+        proposal.id,
+        sourceProposalId,
+        reviewedProposalState(proposal, null),
+      );
+      showGlobalSnackbar({
+        message: t('library.moderation.contributions.mergeCandidates.mergeSuccess'),
+        severity: 'success',
+      });
+      await loadQueues();
+      return data;
+    } catch {
+      showGlobalSnackbar({
+        message: t('library.moderation.contributions.mergeCandidates.mergeError'),
+        severity: 'error',
+      });
+      return null;
     } finally {
       setBusyAction(null);
     }
@@ -599,6 +637,7 @@ export default function PublicLibraryModerationPage() {
               formatDate={formatDate}
               loadReview={loadProposalReview}
               onReview={reviewChangeProposal}
+              onMerge={mergeChangeProposal}
             />
 
             <PlantHealthCataloguePanel />

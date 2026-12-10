@@ -67,6 +67,7 @@ class ModerationQueueListSerializer(serializers.ModelSerializer):
             'public_crop',
             'base_version',
             'base_status',
+            'revision',
             'restore_version',
             'contributor',
             'reviewer',
@@ -136,6 +137,7 @@ class ModerationQueueDetailSerializer(ModerationQueueListSerializer):
             *ModerationQueueListSerializer.Meta.fields,
             'proposed_data',
             'group_decisions',
+            'consolidation_events',
             'review',
             'decision_history',
             'moderator_comments',
@@ -174,4 +176,7 @@ class ModerationQueueDetailSerializer(ModerationQueueListSerializer):
         return moderation_queue.possible_duplicates_for_proposal(obj, self._review_object(obj))
 
     def get_merge_candidates(self, obj: PublicCropChangeProposal) -> list[dict[str, Any]]:
+        review = self.context.get('review')
+        if review is not None:
+            return list(review.merge_candidates)
         return moderation_queue.merge_candidates_for_proposal(obj)

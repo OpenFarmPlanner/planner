@@ -141,6 +141,34 @@ export function CropLibraryActionButton({
     </Button>
   );
 
+  const pendingChip = action.kind === 'updateProposal' ? (() => {
+    const pendingLabel = t('library.libraryAction.proposalPending');
+    const pendingTooltip = t('library.libraryAction.proposalPendingTooltip');
+    const clickable = Boolean(onOpenContributions);
+    const chip = (
+      <Chip
+        size="small"
+        variant="outlined"
+        color="default"
+        icon={<ScheduleOutlinedIcon fontSize="small" />}
+        label={pendingLabel}
+        onClick={clickable ? onOpenContributions : undefined}
+        data-testid="crop-detail-library-status"
+        data-action-kind="proposalPending"
+        sx={clickable ? { minHeight: 32 } : undefined}
+      />
+    );
+    return clickable ? (
+      <AppTooltip title={pendingTooltip} describeChild>{chip}</AppTooltip>
+    ) : (
+      <AppTooltip title={pendingTooltip}>
+        <Box component="span" tabIndex={0} aria-label={pendingTooltip} sx={{ display: 'inline-flex' }}>
+          {chip}
+        </Box>
+      </AppTooltip>
+    );
+  })() : null;
+
   // A disabled <button> is not focusable, so its tooltip hangs off a focusable
   // wrapper that also carries it as an accessible name (hover + keyboard). An
   // enabled button is focusable itself and needs no extra wrapper.
@@ -148,26 +176,43 @@ export function CropLibraryActionButton({
   // `describeChild` keeps the button's visible label as its accessible name;
   // without it MUI turns the tooltip text into an `aria-label` that shadows the
   // label. The tooltip stays available as an `aria-describedby` description.
-  if (action.disabled) {
+  const actionControl = action.disabled ? (
+    <AppTooltip title={tooltip}>
+      <Box
+        component="span"
+        tabIndex={0}
+        aria-label={tooltip}
+        sx={{
+          display: 'inline-flex',
+          flexShrink: 0,
+          maxWidth: '100%',
+          borderRadius: 1,
+          '&:focus-visible': { outline: (theme) => `2px solid ${theme.palette.primary.main}` },
+        }}
+      >
+        {button}
+      </Box>
+    </AppTooltip>
+  ) : (
+    <AppTooltip title={tooltip} describeChild>{button}</AppTooltip>
+  );
+
+  if (pendingChip) {
     return (
-      <AppTooltip title={tooltip}>
-        <Box
-          component="span"
-          tabIndex={0}
-          aria-label={tooltip}
-          sx={{
-            display: 'inline-flex',
-            flexShrink: 0,
-            maxWidth: '100%',
-            borderRadius: 1,
-            '&:focus-visible': { outline: (theme) => `2px solid ${theme.palette.primary.main}` },
-          }}
-        >
-          {button}
-        </Box>
-      </AppTooltip>
+      <Box
+        sx={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 0.75,
+          maxWidth: '100%',
+        }}
+      >
+        {actionControl}
+        {pendingChip}
+      </Box>
     );
   }
 
-  return <AppTooltip title={tooltip} describeChild>{button}</AppTooltip>;
+  return actionControl;
 }

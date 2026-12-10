@@ -1539,7 +1539,14 @@ export default function PublicCropLibraryPage() {
         const { data } = await publicCropAPI.update(selectedCrop.id, {
           ...changes, base_version: selectedCrop.version,
         });
-        if ('proposed_data' in data) {
+        if ('outcome' in data) {
+          const outcome = (data as { outcome?: string }).outcome;
+          if (outcome === 'updated') message = t('library.sync.proposalUpdated');
+          else if (outcome === 'unchanged') message = t('library.sync.proposalUnchanged');
+          else if (outcome === 'withdrawn') message = t('library.sync.proposalWithdrawn');
+          else if (outcome === 'no_op') message = t('library.sync.proposalNoOp');
+          else message = t('library.libraryAction.proposalPendingTooltip');
+        } else if ('proposed_data' in data) {
           message = t('library.libraryAction.proposalPendingTooltip');
         } else {
           updatedCrop = data;

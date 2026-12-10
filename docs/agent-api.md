@@ -185,12 +185,15 @@ access to the crop-library moderation queue:
   - `min_age_days` / `max_age_days`: non-negative integer age bounds in days
   - `page` / `page_size`: standard pagination (default 100, max 1000)
 - `GET /api/public-crops/moderation-queue/{id}/` — full read-only detail of one
-  contribution: field-level `review` diff against the base revision (identical to
-  the moderation UI), `decision_history`, `moderator_comments`, privacy-safe
-  `contributor` (`display_name` and `trust_level` only, never email or private
-  account data), `possible_duplicates`, `merge_candidates`, `curation_status`,
-  `field_provenance`, and `available_actions` (the actions the caller could
-  perform in the web UI, e.g. `approve`, `approve_fields`, `reject`).
+  contribution: `revision`, `consolidation_events`, field-level `review` diff
+  against the base revision (identical to the moderation UI),
+  `decision_history`, `moderator_comments`, privacy-safe `contributor`
+  (`display_name` and `trust_level` only, never email or private account data),
+  `possible_duplicates`, `merge_candidates` (same-contributor duplicates with
+  `can_merge: true` and privacy-safe cross-contributor/identity overlaps with
+  `can_merge: false`), `curation_status`, `field_provenance`, and
+  `available_actions` (the actions the caller could perform in the web UI, e.g.
+  `approve`, `approve_fields`, `reject`).
 
 Guard rails: the endpoints accept only `GET`/`HEAD`/`OPTIONS`; approving,
 rejecting, or merging through the API is rejected and stays in the web UI.
@@ -214,9 +217,10 @@ project admin of the bound project, contributions submitted from that project
   `public_crop`, and `search`. When authenticated with a project API token,
   `source_project` is omitted for contributions made from other projects.
 - `GET /api/public-crops/my-contributions/{id}/` — full read-only detail of one
-  own contribution: field-group `review` diff against the base revision,
-  per-field `group_decisions`, contributor-visible `moderator_comments` /
-  `review_note`, and `merged_into` target when merged.
+  own contribution: `revision`, `consolidation_events`, field-group `review`
+  diff against the base revision, per-field `group_decisions`,
+  contributor-visible `moderator_comments` / `review_note`, and `merged_into`
+  target when merged.
 - `GET /api/public-crops/project-contributions/` and
   `GET /api/public-crops/project-contributions/{id}/` — strictly read-only
   view for live project admins of the active project (`X-Project-Id` for

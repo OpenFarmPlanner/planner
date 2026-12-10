@@ -1,5 +1,6 @@
 import json
 from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django.core.serializers.json import DjangoJSONEncoder
@@ -8,6 +9,8 @@ from crops.plant_health_values import plant_health_identities
 from farm.crop_light import normalize_crop_light
 
 LEGACY_SEED_RATE_FIELDS = frozenset({'seed_rate_value', 'seed_rate_unit'})
+_UNORDERED_STRING_LIST_FIELDS = frozenset({'cultivation_types', 'germination_types'})
+_TEXT_FIELDS = frozenset({'name', 'variety', 'notes'})
 
 
 def comparable_copy_fields(payload: dict[str, Any]) -> dict[str, Any]:
@@ -56,11 +59,47 @@ def json_safe(value: Any) -> Any:
 _EMPTY_SNAPSHOT_VALUES: tuple[Any, ...] = (None, '', [], {})
 
 
+def _is_empty_snapshot_value(value: Any) -> bool:
+    if value in _EMPTY_SNAPSHOT_VALUES:
+        return True
+    return isinstance(value, str) and not value.strip()
+
+
+def _as_decimal(value: Any) -> Decimal | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, Decimal):
+        return value
+    if isinstance(value, int):
+        return Decimal(value)
+    if isinstance(value, float):
+        return Decimal(str(value))
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            return Decimal(text)
+        except InvalidOperation:
+            return None
+    return None
+
+
+def _same_unordered_string_list(left: Any, right: Any) -> bool:
+    return (
+        isinstance(left, list)
+        and isinstance(right, list)
+        and sorted(str(item) for item in left) == sorted(str(item) for item in right)
+    )
+
+
 def same_public_field_value(field: str, value: Any, other: Any) -> bool:
     if field == 'plant_health':
         return plant_health_identities(value) == plant_health_identities(other)
     if field == 'light_requirement':
         return normalize_crop_light(value) == normalize_crop_light(other)
+    if field in _UNORDERED_STRING_LIST_FIELDS and _same_unordered_string_list(value, other):
+        return True
     return value == other
 
 
@@ -68,6 +107,22 @@ def same_snapshot_value(value: Any, snapshot_value: Any, *, field: str | None = 
     """Legacy empty spellings compare equally; health overrides preserve inheritance intent."""
     if field in {'plant_health', 'light_requirement'}:
         return same_public_field_value(field, value, snapshot_value)
-    if value in _EMPTY_SNAPSHOT_VALUES and snapshot_value in _EMPTY_SNAPSHOT_VALUES:
+    if _is_empty_snapshot_value(value) and _is_empty_snapshot_value(snapshot_value):
         return True
+    if (
+        field in _UNORDERED_STRING_LIST_FIELDS
+        and _same_unordered_string_list(value, snapshot_value)
+    ):
+        return True
+    if (
+        isinstance(value, str)
+        and isinstance(snapshot_value, str)
+        and value.strip() == snapshot_value.strip()
+    ):
+        return True
+    if field not in _TEXT_FIELDS:
+        left_dec = _as_decimal(value)
+        right_dec = _as_decimal(snapshot_value)
+        if left_dec is not None and right_dec is not None:
+            return left_dec == right_dec
     return value == snapshot_value

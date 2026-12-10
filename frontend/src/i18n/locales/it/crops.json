@@ -1364,7 +1364,9 @@
       "entryWithdrawn": "Voce ritirata",
       "entryUnavailableTooltip": "La voce collegata non è più nella biblioteca. Puoi rimuovere il collegamento o attendere il ripristino.",
       "republish": "Pubblica di nuovo",
-      "republishTooltip": "Pubblica di nuovo nella biblioteca la voce ritirata."
+      "republishTooltip": "Pubblica di nuovo nella biblioteca la voce ritirata.",
+      "updateProposal": "Aggiorna proposta",
+      "updateProposalTooltip": "Hai nuove modifiche locali. Inviale per aggiornare la tua proposta in esame."
     },
     "publishSuccess": "«{{name}}» è stata pubblicata nella biblioteca.",
     "publishPendingModeration": "«{{name}}» è stata inviata per l'esame e apparirà nella biblioteca dopo l'approvazione di un moderatore.",
@@ -1576,6 +1578,15 @@
           "approvePartial": "Approva in parte",
           "partialSuccess": "Il contributo è stato approvato in parte.",
           "resultInvalid": "I valori approvati da soli non formano una voce valida. Approva o rifiuta insieme i gruppi collegati."
+        },
+        "revisionChip": "Rev. {{revision}}",
+        "mergeCandidates": {
+          "mergeAction": "Unisci",
+          "sameContributor": "Un'altra proposta in attesa (#{{id}}, {{date}}) della stessa persona per questa voce. Puoi unirle in sicurezza.",
+          "pendingIdentity": "Un'altra proposta in attesa (#{{id}}) per «{{name}}» di {{contributor}} è in attesa di revisione.",
+          "otherContributor": "Un'altra proposta in attesa (#{{id}}) di {{contributor}} per la stessa voce (esamina separatamente).",
+          "mergeSuccess": "Le proposte sono state unite.",
+          "mergeError": "Impossibile unire le proposte."
         }
       },
       "speciesAliases": {
@@ -1790,7 +1801,11 @@
         "missingCropSpecies": "Seleziona una specie coltivata ufficiale.",
         "cropSpeciesUnavailable": "La specie coltivata assegnata non è più disponibile nella biblioteca. Seleziona una specie coltivata ufficiale.",
         "missingOriginalLanguage": "Seleziona la lingua originale."
-      }
+      },
+      "pendingDraftNotice": "Hai già una bozza di pubblicazione in attesa (revisione {{revision}}) per questa coltura. L'invio aggiornerà quella bozza.",
+      "pendingDuplicatesNotice_one": "C'è già 1 proposta in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni.",
+      "pendingDuplicatesNotice_many": "Ci sono già {{count}} proposte in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni.",
+      "pendingDuplicatesNotice_other": "Ci sono già {{count}} proposte in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni."
     },
     "filters": {
       "variety": "Varietà",
@@ -1935,7 +1950,12 @@
       "summaryPush_many": "{{count}} valori verranno aggiornati nella biblioteca",
       "summaryPropose_many": "{{count}} valori verranno inviati per l'esame",
       "summaryKeep_many": "{{count}} valori propri vengono mantenuti",
-      "summaryLocal_many": "{{count}} valori restano solo locali"
+      "summaryLocal_many": "{{count}} valori restano solo locali",
+      "updatingPendingProposal": "Hai già una proposta in attesa per questa voce. L'invio delle modifiche aggiornerà tale proposta.",
+      "proposalUpdated": "La tua proposta in attesa è stata aggiornata con i nuovi valori.",
+      "proposalUnchanged": "La tua proposta in attesa include già queste modifiche.",
+      "proposalWithdrawn": "La tua proposta in attesa è stata ritirata perché i valori corrispondono di nuovo alla voce della biblioteca.",
+      "proposalNoOp": "Nessuna modifica da inviare: i valori corrispondono già alla voce della biblioteca."
     },
     "unlink": {
       "menuItem": "Rimuovi collegamento",
@@ -2284,7 +2304,9 @@
         "rejected": "Non accettato",
         "note": "Nota: {{note}}"
       }
-    }
+    },
+    "publishPendingDraftUpdated": "La tua bozza in attesa per «{{name}}» è stata aggiornata con i valori attuali.",
+    "publishPendingDraftUnchanged": "La tua bozza in attesa per «{{name}}» contiene già questi valori."
   },
   "commands": {
     "focusSearch": "Attiva ricerca colture (/)",

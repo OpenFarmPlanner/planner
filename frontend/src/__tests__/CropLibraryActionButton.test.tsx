@@ -15,9 +15,10 @@ vi.mock('../api/api', async () => {
   };
 });
 
-function Harness({ crop, onPublish, isPublishing = false }: {
+function Harness({ crop, onPublish, onOpenContributions, isPublishing = false }: {
   crop: Crop;
   onPublish: () => void;
+  onOpenContributions?: () => void;
   isPublishing?: boolean;
 }) {
   const controller = usePublicCropUpdate(crop);
@@ -26,6 +27,7 @@ function Harness({ crop, onPublish, isPublishing = false }: {
       crop={crop}
       controller={controller}
       onPublish={onPublish}
+      onOpenContributions={onOpenContributions}
       isPublishing={isPublishing}
     />
   );
@@ -261,5 +263,37 @@ describe('CropLibraryActionButton', () => {
     const button = screen.getByRole('button', { name: 'Zur Bibliothek beitragen' });
     expect(button).toBeDisabled();
     expect(button.querySelector('.MuiCircularProgress-root')).toBeInTheDocument();
+  });
+
+  it('shows both "Vorschlag aktualisieren" and clickable "Vorschlag in Prüfung" when a pending proposal has newer local edits (#2416)', () => {
+    const onPublish = vi.fn();
+    const onOpenContributions = vi.fn();
+    render(
+      <Harness
+        crop={{
+          ...baseCrop,
+          source_public_crop: 9,
+          public_publish_blocked_reason: null,
+          public_change_proposal_pending: true,
+          public_change_proposal_has_updates: true,
+        }}
+        onPublish={onPublish}
+        onOpenContributions={onOpenContributions}
+      />,
+    );
+
+    const updateButton = screen.getByTestId('crop-detail-publish-action');
+    expect(updateButton).toHaveTextContent('Vorschlag aktualisieren');
+    expect(updateButton).toHaveAttribute('data-action-kind', 'updateProposal');
+
+    const pendingChip = screen.getByTestId('crop-detail-library-status');
+    expect(pendingChip).toHaveTextContent('Vorschlag in Prüfung');
+    expect(pendingChip).toHaveAttribute('data-action-kind', 'proposalPending');
+
+    fireEvent.click(updateButton);
+    expect(onPublish).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(pendingChip);
+    expect(onOpenContributions).toHaveBeenCalledTimes(1);
   });
 });

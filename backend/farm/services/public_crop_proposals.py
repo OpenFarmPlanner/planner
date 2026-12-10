@@ -215,6 +215,7 @@ class ProposalReview:
     base_status: str
     base_version: int | None
     current_version: int
+    proposal_revision: int = 1
     groups: tuple[FieldGroupReview, ...] = ()
     errors: Any = None
     # A new entry's values it would show from its species entry (#2415).
@@ -225,6 +226,8 @@ class ProposalReview:
     identity_conflict: dict[str, Any] | None = None
     # The recorded group decisions of a decided proposal.
     decisions: list[dict[str, Any]] = dataclass_field(default_factory=list)
+    # Related pending duplicate / merge candidates (#2416).
+    merge_candidates: tuple[dict[str, Any], ...] = ()
 
     @property
     def bulk_eligible(self) -> bool:
@@ -235,6 +238,7 @@ class ProposalReview:
         return {
             'proposal': self.proposal_id,
             'proposal_updated_at': self.proposal_updated_at,
+            'proposal_revision': self.proposal_revision,
             'kind': self.kind,
             'status': self.status,
             'base_status': self.base_status,
@@ -247,6 +251,7 @@ class ProposalReview:
             'inherits_from': self.inherits_from,
             'identity_conflict': self.identity_conflict,
             'decisions': self.decisions,
+            'merge_candidates': list(self.merge_candidates),
         }
 
 
@@ -278,9 +283,15 @@ def proposed_fields(proposed_data: Mapping[str, Any]) -> list[str]:
 def proposal_base_status(proposal: PublicCropChangeProposal) -> str:
     if proposal.kind != PublicCropChangeProposal.KIND_EDIT:
         return BASE_NOT_APPLICABLE
-    if proposal.base_state or public_crop_restore_base_version(proposal) is not None:
+    if public_crop_restore_base_version(proposal) is not None:
         return BASE_RECORDED
-    return BASE_UNKNOWN
+    recorded = (proposal.base_state or {}).get('fields') if proposal.base_state else None
+    if not isinstance(recorded, Mapping) or not recorded:
+        return BASE_UNKNOWN
+    fields = proposed_fields(proposal.proposed_data or {})
+    if any(field not in recorded for _, group in proposal_field_groups(fields) for field in group):
+        return BASE_UNKNOWN
+    return BASE_RECORDED
 
 
 def _species_entry(public_crop: PublicCrop, *, lock: bool = False) -> PublicCrop | None:
@@ -493,6 +504,7 @@ def _review(
     return ProposalReview(
         proposal_id=proposal.pk,
         proposal_updated_at=proposal.updated_at.isoformat(),
+        proposal_revision=proposal.revision or 1,
         kind=proposal.kind,
         status=status,
         base_status=proposal_base_status(proposal),
@@ -659,16 +671,30 @@ def _review_edit(
     return review, to_apply
 
 
-def review_change_proposal(proposal: PublicCropChangeProposal) -> ProposalReview:
+def review_change_proposal(
+    proposal: PublicCropChangeProposal,
+    *,
+    include_merge_candidates: bool = False,
+) -> ProposalReview:
     """Read-only group-level review of ``proposal`` against the current library."""
+    from dataclasses import replace
+
     public_crop = proposal.public_crop
     if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
         return _review(proposal, public_crop, status=REVIEW_NOT_PENDING)
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
-        return _review_new_publish(proposal, public_crop)
-    if public_crop_proposed_restore_version(proposal) is not None:
-        return _review_restore(proposal, public_crop)
-    return _review_edit(proposal, public_crop)[0]
+        review = _review_new_publish(proposal, public_crop)
+    elif public_crop_proposed_restore_version(proposal) is not None:
+        review = _review_restore(proposal, public_crop)
+    else:
+        review = _review_edit(proposal, public_crop)[0]
+    if include_merge_candidates:
+        from farm.services import moderation_queue
+
+        candidates = tuple(moderation_queue.merge_candidates_for_proposal(proposal))
+        if candidates:
+            review = replace(review, merge_candidates=candidates)
+    return review
 
 
 def _decided_new_publish_diff(
@@ -795,6 +821,7 @@ def _check_reviewed_state(
     *,
     expected_version: int | None,
     expected_proposal_updated_at: str | None,
+    expected_proposal_revision: int | None = None,
 ) -> None:
     if expected_version is None or not expected_proposal_updated_at:
         raise ChangeProposalReviewError(
@@ -812,12 +839,21 @@ def _check_reviewed_state(
             'The reviewed proposal revision is not a valid timestamp.',
             status_code=400,
         )
-    if public_crop.version != expected_version or reviewed_at != proposal.updated_at:
+    revision_mismatch = (
+        expected_proposal_revision is not None
+        and expected_proposal_revision != (proposal.revision or 1)
+    )
+    if (
+        public_crop.version != expected_version
+        or reviewed_at != proposal.updated_at
+        or revision_mismatch
+    ):
         raise ChangeProposalReviewError(
             'proposal_review_stale',
             'The entry or the proposal changed after it was reviewed.',
             current_version=public_crop.version,
             proposal_updated_at=proposal.updated_at.isoformat(),
+            proposal_revision=proposal.revision or 1,
         )
 
 
@@ -1051,12 +1087,14 @@ def _record_decision(
     save_proposed_data: bool = False,
 ) -> None:
     proposal.status = status
+    proposal.active_dedupe_key = None
     proposal.reviewed_by = user
     proposal.reviewed_at = timezone.now()
     proposal.review_note = review_note
     proposal.group_decisions = group_decisions or []
     update_fields = [
-        'status', 'reviewed_by', 'reviewed_at', 'review_note', 'group_decisions', 'updated_at',
+        'status', 'active_dedupe_key', 'reviewed_by', 'reviewed_at',
+        'review_note', 'group_decisions', 'updated_at',
     ]
     if save_proposed_data:
         update_fields.append('proposed_data')
@@ -1089,6 +1127,7 @@ def _approve_locked(
     review_note: str,
     expected_version: int | None,
     expected_proposal_updated_at: str | None,
+    expected_proposal_revision: int | None,
     review_against_current: bool,
     decisions: Mapping[str, GroupDecision] | None,
 ) -> PublicCropChangeProposal:
@@ -1098,6 +1137,7 @@ def _approve_locked(
         proposal, locked,
         expected_version=expected_version,
         expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
     )
     records: list[dict[str, Any]] = []
     save_proposed_data = False
@@ -1163,19 +1203,23 @@ def approve_change_proposal(
     review_note: Any = '',
     expected_version: int | None,
     expected_proposal_updated_at: str | None,
+    expected_proposal_revision: int | None = None,
     review_against_current: bool = False,
     group_decisions: Any = None,
 ) -> PublicCropChangeProposal:
     """Approve one proposal exactly as reviewed, or raise without writing anything.
 
-    ``expected_version`` and ``expected_proposal_updated_at`` are the entry
-    version and proposal revision the moderator reviewed.
+    ``expected_version``, ``expected_proposal_updated_at`` and
+    ``expected_proposal_revision`` identify the entry version and proposal
+    revision the moderator reviewed.
     ``review_against_current`` is the explicit confirmation an unknown-base
     proposal needs. ``group_decisions`` accepts or rejects each open field
     group (#2415); without it the proposal is approved as a whole. The
     decision, the entry's new version and its history are written in one
     transaction; the contributor is notified after it.
     """
+    from farm.services.public_crops import dismiss_change_proposal_notifications
+
     review_note = clean_review_note(review_note)
     proposal = _approve_locked(
         public_crop=public_crop,
@@ -1184,20 +1228,73 @@ def approve_change_proposal(
         review_note=review_note,
         expected_version=expected_version,
         expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
         review_against_current=review_against_current,
         decisions=clean_group_decisions(group_decisions),
     )
+    dismiss_change_proposal_notifications(proposal)
     notify_change_proposal_reviewed(proposal)
     return proposal
 
 
+def _check_optional_reject_state(
+    proposal: PublicCropChangeProposal,
+    locked: PublicCrop,
+    *,
+    expected_version: int | None,
+    expected_proposal_updated_at: str | None,
+    expected_proposal_revision: int | None,
+) -> None:
+    if (
+        expected_version is None
+        and expected_proposal_updated_at is None
+        and expected_proposal_revision is None
+    ):
+        return
+    if expected_proposal_updated_at is not None:
+        _check_reviewed_state(
+            proposal,
+            locked,
+            expected_version=expected_version if expected_version is not None else locked.version,
+            expected_proposal_updated_at=expected_proposal_updated_at,
+            expected_proposal_revision=expected_proposal_revision,
+        )
+        return
+    if (
+        expected_proposal_revision is not None
+        and expected_proposal_revision != (proposal.revision or 1)
+    ) or (expected_version is not None and locked.version != expected_version):
+        raise ChangeProposalReviewError(
+            'proposal_review_stale',
+            'The entry or the proposal changed after it was reviewed.',
+            current_version=locked.version,
+            proposal_updated_at=proposal.updated_at.isoformat(),
+            proposal_revision=proposal.revision or 1,
+        )
+
+
 @transaction.atomic
 def _reject_locked(
-    *, public_crop: PublicCrop, proposal_id: int | str, user: Any, review_note: str,
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    review_note: str,
+    expected_version: int | None = None,
+    expected_proposal_updated_at: str | None = None,
+    expected_proposal_revision: int | None = None,
 ) -> PublicCropChangeProposal:
     proposal = _lock_pending_proposal(public_crop, proposal_id)
+    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+    _check_optional_reject_state(
+        proposal,
+        locked,
+        expected_version=expected_version,
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+    )
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
-        reject_new_publish_proposal(public_crop=public_crop, user=user)
+        reject_new_publish_proposal(public_crop=locked, user=user)
     _record_decision(proposal, PublicCropChangeProposal.STATUS_REJECTED, user, review_note)
     return proposal
 
@@ -1208,54 +1305,67 @@ def reject_change_proposal(
     proposal_id: int | str,
     user: Any,
     review_note: Any = '',
+    expected_version: int | None = None,
+    expected_proposal_updated_at: str | None = None,
+    expected_proposal_revision: int | None = None,
 ) -> PublicCropChangeProposal:
     """Reject one pending proposal; the contributor is notified with the note after it."""
+    from farm.services.public_crops import dismiss_change_proposal_notifications
+
     proposal = _reject_locked(
         public_crop=public_crop,
         proposal_id=proposal_id,
         user=user,
         review_note=clean_review_note(review_note),
+        expected_version=expected_version,
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
     )
+    dismiss_change_proposal_notifications(proposal)
     notify_change_proposal_reviewed(proposal)
     return proposal
 
 
-@transaction.atomic
 def withdraw_change_proposal(
     *,
     proposal_id: int | str,
     user: Any,
 ) -> PublicCropChangeProposal:
     """Withdraw a contributor's own pending proposal from the moderation queue (#2502)."""
-    proposal = (
-        PublicCropChangeProposal.objects
-        .select_for_update(of=('self',))
-        .select_related(
-            'public_crop',
-            'public_crop__crop_species',
-            'proposed_by__public_profile',
-            'reviewed_by__public_profile',
-            'source_project',
-            'merged_into',
-            'merged_into__public_crop',
+    from farm.services.public_crops import dismiss_change_proposal_notifications
+
+    with transaction.atomic():
+        proposal = (
+            PublicCropChangeProposal.objects
+            .select_for_update(of=('self',))
+            .select_related(
+                'public_crop',
+                'public_crop__crop_species',
+                'proposed_by__public_profile',
+                'reviewed_by__public_profile',
+                'source_project',
+                'merged_into',
+                'merged_into__public_crop',
+            )
+            .filter(pk=proposal_id, proposed_by=user)
+            .first()
         )
-        .filter(pk=proposal_id, proposed_by=user)
-        .first()
-    )
-    if proposal is None:
-        raise PublicCropChangeProposal.DoesNotExist()
-    if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
-        raise ChangeProposalReviewError(
-            'proposal_not_pending',
-            'Only pending contributions can be withdrawn.',
-            status_code=400,
-        )
-    if (
-        proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH
-        and proposal.public_crop.status == PublicCrop.STATUS_DRAFT
-    ):
-        withdraw_new_publish_proposal(public_crop=proposal.public_crop, user=user)
-    proposal.status = PublicCropChangeProposal.STATUS_WITHDRAWN
-    proposal.withdrawn_at = timezone.now()
-    proposal.save(update_fields=['status', 'withdrawn_at', 'updated_at'])
+        if proposal is None:
+            raise PublicCropChangeProposal.DoesNotExist()
+        if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
+            raise ChangeProposalReviewError(
+                'proposal_not_pending',
+                'Only pending contributions can be withdrawn.',
+                status_code=400,
+            )
+        if (
+            proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH
+            and proposal.public_crop.status == PublicCrop.STATUS_DRAFT
+        ):
+            withdraw_new_publish_proposal(public_crop=proposal.public_crop, user=user)
+        proposal.status = PublicCropChangeProposal.STATUS_WITHDRAWN
+        proposal.active_dedupe_key = None
+        proposal.withdrawn_at = timezone.now()
+        proposal.save(update_fields=['status', 'active_dedupe_key', 'withdrawn_at', 'updated_at'])
+    dismiss_change_proposal_notifications(proposal)
     return proposal

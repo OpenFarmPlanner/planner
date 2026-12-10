@@ -22,10 +22,12 @@ import {
 } from '@mui/material';
 import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
+import MergeTypeOutlinedIcon from '@mui/icons-material/MergeTypeOutlined';
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
 import type {
   PublicCropChangeProposal,
   PublicCropProposalGroupDecision,
+  PublicCropProposalMergeCandidate,
   PublicCropProposalReview,
 } from '../../api/types';
 import { AppTooltip } from '../../components/AppTooltip';
@@ -70,6 +72,10 @@ export interface ChangeProposalQueueProps {
     reviewNote: string,
     details: ChangeProposalReviewDetails,
   ) => Promise<void>;
+  onMerge?: (
+    proposal: PublicCropChangeProposal,
+    sourceProposalId: number,
+  ) => Promise<PublicCropChangeProposal | null>;
 }
 
 /** Why a review cannot be approved, as the dialog states it. */
@@ -81,9 +87,18 @@ const REVIEW_STATUS_MESSAGES: Partial<Record<PublicCropProposalReview['status'],
 };
 
 function OriginChips({ proposal, t }: { proposal: PublicCropChangeProposal; t: TFunction<'crops'> }) {
-  if (!proposal.origin_api && !proposal.origin_declared_agent) return null;
+  const revision = proposal.revision ?? 1;
+  if (!proposal.origin_api && !proposal.origin_declared_agent && revision <= 1) return null;
   return (
     <>
+      {revision > 1 ? (
+        <Chip
+          size="small"
+          variant="outlined"
+          color="info"
+          label={t('library.moderation.contributions.revisionChip', { revision })}
+        />
+      ) : null}
       {proposal.origin_api ? (
         <Chip size="small" variant="outlined" label={t('library.moderation.contributions.origin.api')} />
       ) : null}
@@ -103,6 +118,7 @@ export default function ChangeProposalQueue({
   formatDate,
   loadReview,
   onReview,
+  onMerge,
 }: ChangeProposalQueueProps) {
   const { t } = useTranslation('crops');
   const titleId = useId();
@@ -111,6 +127,7 @@ export default function ChangeProposalQueue({
   const [groupReview, setGroupReview] = useState<PublicCropProposalReview | null>(null);
   const [groupReviewError, setGroupReviewError] = useState(false);
   const [decisions, setDecisions] = useState<GroupDecisionDrafts>({});
+  const [reviewReloadToken, setReviewReloadToken] = useState(0);
 
   useEffect(() => {
     if (!reviewing) return undefined;
@@ -125,7 +142,7 @@ export default function ChangeProposalQueue({
         if (!cancelled) setGroupReviewError(true);
       });
     return () => { cancelled = true; };
-  }, [reviewing, loadReview]);
+  }, [reviewing, loadReview, reviewReloadToken]);
 
   const proposedFields = useMemo(() => {
     if (!reviewing) return [];
@@ -155,6 +172,17 @@ export default function ChangeProposalQueue({
         : undefined,
     });
     setReviewing(null);
+  };
+
+  const handleMergeCandidate = async (candidate: PublicCropProposalMergeCandidate): Promise<void> => {
+    if (!reviewing || !onMerge || !candidate.can_merge) return;
+    const merged = await onMerge(reviewing, candidate.proposal_id);
+    if (merged) {
+      setReviewing(merged);
+      setGroupReview(null);
+      setGroupReviewError(false);
+      setReviewReloadToken((value) => value + 1);
+    }
   };
 
   const entryLabel = (proposal: PublicCropChangeProposal): string => (
@@ -304,6 +332,43 @@ export default function ChangeProposalQueue({
                     name: groupReview.identity_conflict.label,
                   })}
                 </Alert>
+              ) : null}
+              {groupReview?.merge_candidates && groupReview.merge_candidates.length > 0 ? (
+                <Stack spacing={1}>
+                  {groupReview.merge_candidates.map((candidate) => (
+                    <Alert
+                      key={candidate.proposal_id}
+                      severity={candidate.can_merge ? 'warning' : 'info'}
+                      action={candidate.can_merge && onMerge ? (
+                        <Button
+                          color="inherit"
+                          size="small"
+                          startIcon={<MergeTypeOutlinedIcon />}
+                          disabled={busyAction !== null}
+                          onClick={() => void handleMergeCandidate(candidate)}
+                        >
+                          {t('library.moderation.contributions.mergeCandidates.mergeAction')}
+                        </Button>
+                      ) : undefined}
+                    >
+                      {candidate.can_merge
+                        ? t('library.moderation.contributions.mergeCandidates.sameContributor', {
+                          id: candidate.proposal_id,
+                          date: formatDate(candidate.updated_at ?? candidate.created_at),
+                        })
+                        : candidate.match_reason === 'pending_exact_identity'
+                          ? t('library.moderation.contributions.mergeCandidates.pendingIdentity', {
+                            id: candidate.proposal_id,
+                            name: candidate.public_crop_label,
+                            contributor: candidate.contributor?.display_name || t('library.anonymousAuthor'),
+                          })
+                          : t('library.moderation.contributions.mergeCandidates.otherContributor', {
+                            id: candidate.proposal_id,
+                            contributor: candidate.contributor?.display_name || t('library.anonymousAuthor'),
+                          })}
+                    </Alert>
+                  ))}
+                </Stack>
               ) : null}
               {reviewStatusMessage ? (
                 <Alert severity={groupReview?.status === 'conflict' ? 'warning' : 'error'}>

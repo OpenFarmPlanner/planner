@@ -1364,7 +1364,9 @@
       "entryWithdrawn": "Registo retirado",
       "entryUnavailableTooltip": "O registo ligado já não está na biblioteca. É possível remover a ligação ou aguardar o respetivo restauro.",
       "republish": "Publicar novamente",
-      "republishTooltip": "Voltar a publicar o registo retirado na biblioteca."
+      "republishTooltip": "Voltar a publicar o registo retirado na biblioteca.",
+      "updateProposal": "Atualizar proposta",
+      "updateProposalTooltip": "Tens novas alterações locais. Envia-as para atualizar a tua proposta pendente."
     },
     "publishSuccess": "«{{name}}» foi publicada na biblioteca de culturas.",
     "publishPendingModeration": "«{{name}}» foi enviada para análise e aparecerá na biblioteca após aprovação por um moderador.",
@@ -1576,6 +1578,15 @@
           "approvePartial": "Aprovar em parte",
           "partialSuccess": "A contribuição foi aprovada em parte.",
           "resultInvalid": "Os valores aprovados não formam sozinhos um registo válido. Aprova ou rejeita em conjunto os grupos relacionados."
+        },
+        "revisionChip": "Rev. {{revision}}",
+        "mergeCandidates": {
+          "mergeAction": "Fundir",
+          "sameContributor": "Outra proposta pendente (#{{id}}, {{date}}) da mesma pessoa para esta entrada. Podes fundi-las em segurança.",
+          "pendingIdentity": "Outra proposta pendente (#{{id}}) para «{{name}}» de {{contributor}} aguarda revisão.",
+          "otherContributor": "Outra proposta pendente (#{{id}}) de {{contributor}} para a mesma entrada (rever separadamente).",
+          "mergeSuccess": "As propostas foram fundidas.",
+          "mergeError": "Não foi possível fundir as propostas."
         }
       },
       "speciesAliases": {
@@ -1790,7 +1801,11 @@
         "missingCropSpecies": "Selecione uma espécie cultivada oficial.",
         "cropSpeciesUnavailable": "A espécie cultivada atribuída já não está disponível na biblioteca. Selecione uma espécie cultivada oficial.",
         "missingOriginalLanguage": "Selecione o idioma original."
-      }
+      },
+      "pendingDraftNotice": "Já tens um rascunho de publicação pendente (revisão {{revision}}) para esta cultura. O envio atualiza esse rascunho.",
+      "pendingDuplicatesNotice_one": "Já existe 1 proposta pendente para a mesma entrada. A moderação verificará eventuais sobreposições.",
+      "pendingDuplicatesNotice_many": "Já existem {{count}} propostas pendentes para a mesma entrada. A moderação verificará eventuais sobreposições.",
+      "pendingDuplicatesNotice_other": "Já existem {{count}} propostas pendentes para a mesma entrada. A moderação verificará eventuais sobreposições."
     },
     "filters": {
       "variety": "Variedade",
@@ -1935,7 +1950,12 @@
       "summaryPush_many": "Serão atualizados {{count}} valores na biblioteca de culturas",
       "summaryPropose_many": "Serão enviados {{count}} valores para análise",
       "summaryKeep_many": "São mantidos {{count}} valores próprios",
-      "summaryLocal_many": "{{count}} valores permanecem apenas locais"
+      "summaryLocal_many": "{{count}} valores permanecem apenas locais",
+      "updatingPendingProposal": "Já tens uma proposta pendente para esta entrada. Ao enviar as alterações, essa proposta será atualizada.",
+      "proposalUpdated": "A tua proposta pendente foi atualizada com os novos valores.",
+      "proposalUnchanged": "A tua proposta pendente já inclui estas alterações.",
+      "proposalWithdrawn": "A tua proposta pendente foi retirada porque os valores voltam a coincidir com a entrada da biblioteca.",
+      "proposalNoOp": "Sem alterações para enviar — os valores já coincidem com a entrada da biblioteca."
     },
     "unlink": {
       "menuItem": "Remover ligação",
@@ -2284,7 +2304,9 @@
         "rejected": "Não aceite",
         "note": "Nota: {{note}}"
       }
-    }
+    },
+    "publishPendingDraftUpdated": "O teu rascunho pendente para «{{name}}» foi atualizado com os valores atuais.",
+    "publishPendingDraftUnchanged": "O teu rascunho pendente para «{{name}}» já contém estes valores."
   },
   "commands": {
     "focusSearch": "Focar pesquisa de culturas (/)",

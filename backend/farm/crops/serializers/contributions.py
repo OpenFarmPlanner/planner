@@ -99,6 +99,7 @@ class ContributionListSerializer(serializers.ModelSerializer):
             'source_project',
             'base_version',
             'base_status',
+            'revision',
             'restore_version',
             'contributor',
             'reviewer',
@@ -173,6 +174,7 @@ class ContributionDetailSerializer(ContributionListSerializer):
             *ContributionListSerializer.Meta.fields,
             'proposed_data',
             'group_decisions',
+            'consolidation_events',
             'review',
             'moderator_comments',
         ]

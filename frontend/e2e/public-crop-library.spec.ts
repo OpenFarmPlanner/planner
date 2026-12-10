@@ -807,3 +807,151 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     await resetE2EScenario(request, scenarioId);
   }
 });
+
+test('updating a crop with a pending proposal updates the single open proposal instead of duplicating (#2416)', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(120_000);
+  const scenarioId = `dedupe-proposal-${Date.now()}`;
+  const sourceScenarioId = `${scenarioId}-source`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+
+  try {
+    await invokeE2EAction(request, 'reset', { scenario_id: sourceScenarioId });
+    await invokeE2EAction(request, 'reset', { scenario_id: scenarioId });
+    const sourceFixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: sourceScenarioId,
+      invitation_state: 'pending',
+      library_moderator: true,
+    }) as { admin: { email: string; password: string } };
+    const contributorFixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: scenarioId,
+      invitation_state: 'pending',
+      invitee_new_trust: true,
+    }) as {
+      inviteUrl: string;
+      invitee: { email: string; password: string };
+    };
+
+    // 1. Moderator publishes a public crop in their own project.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/login');
+    await fillLoginForm(page, sourceFixture.admin);
+    await submitLoginFormAndAwaitApp(page, sourceFixture.admin);
+    const variety = `E2E Dedupe ${Date.now()}`;
+    const publicCrop = await publishUniquePublicCrop(page, variety);
+
+    // 2. Ordinary new-trust contributor imports the crop into a separate project and edits harvest_duration_days -> 72.
+    await memberPage.setViewportSize({ width: 1440, height: 900 });
+    await memberPage.goto(contributorFixture.inviteUrl);
+    await fillLoginForm(memberPage, contributorFixture.invitee);
+    await submitLoginFormAndAwaitApp(memberPage, contributorFixture.invitee);
+
+    const imported = await apiRequest<{ crop: Crop }>(
+      memberPage,
+      'POST',
+      `/public-crops/${publicCrop.id}/import/`,
+      { mode: 'new' },
+    );
+    await apiRequest(memberPage, 'PATCH', `/crops/${imported.crop.id}/`, {
+      harvest_duration_days: 72,
+    });
+
+    await memberPage.goto('/app/crops');
+    await waitForPageStable(memberPage);
+    await memberPage.getByLabel('Kulturen suchen', { exact: true }).fill(variety);
+    await memberPage.getByText(variety, { exact: true }).first().click();
+
+    await expect(memberPage.getByTestId('crop-detail-publish-action')).toHaveText('Zur Bibliothek beitragen');
+    await memberPage.getByTestId('crop-detail-publish-action').click();
+    const syncDialog1 = memberPage.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+    await expect(syncDialog1).toBeVisible();
+    await syncDialog1.getByRole('button', { name: 'Alle teilen', exact: true }).click();
+    await syncDialog1.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    // First-time contributor sees the contribution terms consent step.
+    const consentCheckbox = syncDialog1.getByRole('checkbox');
+    if (await consentCheckbox.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await consentCheckbox.first().check();
+      await syncDialog1.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    }
+    await expect(syncDialog1).toBeHidden();
+
+    // After submitting 72, only the "Vorschlag in Prüfung" chip is shown.
+    await expect(memberPage.getByTestId('crop-detail-library-status')).toHaveText('Vorschlag in Prüfung');
+    await expect(memberPage.getByTestId('crop-detail-publish-action')).toHaveCount(0);
+
+    // 3. Contributor makes another local change (72 -> 74) while proposal is still pending.
+    await apiRequest(memberPage, 'PATCH', `/crops/${imported.crop.id}/`, {
+      harvest_duration_days: 74,
+    });
+    await memberPage.reload();
+    await waitForPageStable(memberPage);
+    await memberPage.getByLabel('Kulturen suchen', { exact: true }).fill(variety);
+    await memberPage.getByText(variety, { exact: true }).first().click();
+
+    // Both "Vorschlag aktualisieren" button AND clickable "Vorschlag in Prüfung" chip are visible!
+    const updateBtn = memberPage.getByTestId('crop-detail-publish-action');
+    const pendingChip = memberPage.getByTestId('crop-detail-library-status');
+    await expect(updateBtn).toHaveText('Vorschlag aktualisieren');
+    await expect(updateBtn).toHaveAttribute('data-action-kind', 'updateProposal');
+    await expect(pendingChip).toHaveText('Vorschlag in Prüfung');
+
+    // Visual review breakpoints on the dual-control crop detail header.
+    for (const vp of [
+      { width: 1440, height: 900 },
+      { width: 1024, height: 900 },
+      { width: 768, height: 900 },
+      { width: 375, height: 800 },
+      { width: 800, height: 375 },
+    ]) {
+      await memberPage.setViewportSize(vp);
+      await waitForPageStable(memberPage);
+      await expectNoHorizontalPageOverflow(memberPage);
+      await memberPage.screenshot({
+        path: testInfo.outputPath(`dedupe-crop-detail-${vp.width}x${vp.height}.png`),
+        animations: 'disabled',
+      });
+    }
+    await memberPage.setViewportSize({ width: 1440, height: 900 });
+
+    // 4. Submit the 74 update -> updates the existing proposal instead of creating a duplicate!
+    await updateBtn.click();
+    const syncDialog2 = memberPage.getByRole('dialog', { name: 'Mit Kulturbibliothek abgleichen' });
+    await expect(syncDialog2).toBeVisible();
+    await expect(syncDialog2).toContainText('Du hast bereits einen offenen Vorschlag');
+    await syncDialog2.getByRole('button', { name: 'Alle teilen', exact: true }).click();
+    await syncDialog2.getByRole('button', { name: 'Abgleichen', exact: true }).click();
+    await expect(syncDialog2).toBeHidden();
+
+    await expect(memberPage.getByTestId('crop-detail-library-status')).toHaveText('Vorschlag in Prüfung');
+    await expect(memberPage.getByTestId('crop-detail-publish-action')).toHaveCount(0);
+
+    // 5. Moderator sees ONE consolidated pending proposal at Rev. 2 with harvest_duration_days = 74.
+    const pending = await apiRequest<{
+      results: Array<{ id: number; public_crop: number; revision?: number; proposed_data: { harvest_duration_days?: number } }>;
+    }>(page, 'GET', '/public-crops/pending-change-proposals/');
+    const forEntry = pending.results.filter((row) => row.public_crop === publicCrop.id);
+    expect(forEntry).toHaveLength(1);
+    expect(forEntry[0].revision).toBe(2);
+    expect(forEntry[0].proposed_data.harvest_duration_days).toBe(74);
+
+    await page.goto('/app/public-library-moderation');
+    await waitForPageStable(page);
+    const queueRow = page.locator('tr', { hasText: variety });
+    await expect(queueRow).toHaveCount(1);
+    await expect(queueRow).toContainText('Rev. 2');
+    await queueRow.getByRole('button', { name: 'Prüfen' }).click();
+    const reviewDialog = page.getByRole('dialog', { name: 'Beitrag prüfen' });
+    await expect(reviewDialog).toBeVisible();
+    await expect(reviewDialog).toContainText('Rev. 2');
+    await expect(reviewDialog).toContainText('74');
+    await page.screenshot({
+      path: testInfo.outputPath('dedupe-moderation-review-1440x900.png'),
+      animations: 'disabled',
+    });
+    await expectNoHorizontalPageOverflow(page);
+  } finally {
+    await memberContext.close();
+    await resetE2EScenario(request, scenarioId);
+    await resetE2EScenario(request, sourceScenarioId);
+  }
+});
