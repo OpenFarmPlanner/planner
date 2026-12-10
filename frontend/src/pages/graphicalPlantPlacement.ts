@@ -20,9 +20,11 @@ export type GraphicPlacementResolution = { error: GraphicPlacementError } | {
   local: StemCoordinates;
 };
 
+export type ExcludedPlacementRect = Rect & { name?: string };
+
 export interface PlantGenerationGeometry {
   bounds: Rect;
-  excluded: Rect[];
+  excluded: ExcludedPlacementRect[];
 }
 
 const contains = (rect: Rect, point: Position) => point.x >= rect.x && point.y >= rect.y
@@ -123,7 +125,7 @@ export function createGraphicPlacementContext(location: Location, boundary: Rect
     ];
     return { bounds: localRect(bounds), excluded: competitors.flatMap(candidate => {
       const blocked = intersection(candidate, bounds);
-      return blocked ? [localRect(blocked)] : [];
+      return blocked ? [{ ...localRect(blocked), name: candidate.name }] : [];
     }) };
   };
   const projectBetweenParents = (source: PlacementParent, target: PlacementParent, stem: StemCoordinates) => {
@@ -178,7 +180,7 @@ export function createParentLocalPlacement(parent: PlacementParent, parcels: rea
   const excluded = parcel.layout.bedRects.flatMap(other => {
     if (other.id === bed?.id) return [];
     const overlap = intersection(world, getBedWorldRect(parcel, other));
-    return overlap ? [toLocal(overlap)] : [];
+    return overlap ? [{ ...toLocal(overlap), name: other.name }] : [];
   });
   const resolveLocal = (target: PlacementParent, stem: StemCoordinates): GraphicPlacementResolution => {
     const point = { x: stem.x_m, y: stem.y_m };

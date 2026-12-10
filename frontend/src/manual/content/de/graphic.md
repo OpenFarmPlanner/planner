@@ -28,7 +28,7 @@ Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gel
 **Pflanzen hinzufügen** arbeitet in der ausgewählten Fläche:
 
 - **Einzeln** setzt eine Pflanze pro Klick, zum Beispiel einen Obstbaum.
-- **Reihe** und **Bereich** brauchen zwei Punkte: Ziehe oder klicke bzw. tippe zweimal. Ohne Auswahl zeichnen sie in die Anbaufläche, in der du beginnst; die Grafik hebt sie hervor.
+- **Reihe** und **Bereich** brauchen zwei Punkte: Ziehe oder klicke bzw. tippe zweimal. Ohne Auswahl zeichnen sie in die Anbaufläche, in der du beginnst; die Grafik hebt sie hervor und zeigt sie als Ziel. Nach dem ersten Pflanzmuster bleibt der Entwurf an diese Fläche gebunden, bis du speicherst oder abbrichst.
 - **Ganze Fläche füllen** bepflanzt die ganze Fläche.
 
 Gemüse in einem Bereich eines Beets wird ein Pflanzmuster. Bei Einzelpflanzen zeigt der Punkt die Stammposition und der durchscheinende Kreis den Pflanzendurchmesser.

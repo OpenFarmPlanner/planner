@@ -1,5 +1,8 @@
 import type { Crop, GraphicPlacementScene, PlantLayout, PlantingPlan, StemCoordinates } from '../api/types';
-import { layoutRowPattern, limitingRowClearance, preferredRowDirection, rowFootprint, rowLayoutMargins, type RowDirection } from '../planting-plans/plantLayouts';
+import {
+  layoutExceedsBed, layoutIntersectsRect, layoutRect, layoutRowPattern, limitingRowClearance, preferredRowDirection,
+  rowFootprint, rowLayoutMargins, type RowDirection,
+} from '../planting-plans/plantLayouts';
 import type { CropLayoutCreation } from './useCropLayoutEdit';
 import type { GraphicPlacementContext, GraphicPlacementError } from './graphicalPlantPlacement';
 import type { Position, Rect } from './graphicalLayoutUtils';
@@ -36,6 +39,8 @@ export interface PlantingToolInput {
   activeTool: PlantingTool | null;
 }
 
+export type LayoutPlacementProblem = 'layoutOutside' | 'layoutChildArea';
+
 export interface ToolSegment {
   tool: Exclude<PlantingTool, 'add'>;
   start: StemCoordinates;
@@ -46,6 +51,10 @@ export interface ToolSegment {
   fill: RegularPlantPreview | null;
   layout?: PlantLayout;
   count?: number;
+  /** Live placement problem while drawing a regular row or area (#2500). */
+  problem?: LayoutPlacementProblem;
+  /** Name of the excluded child area crossed by this preview, when known. */
+  intersectedAreaName?: string;
 }
 
 export interface ToolArea extends DraftArea { keys: string[] }
@@ -137,11 +146,39 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
     return local.x_m >= bounds.x - tolerance && local.y_m >= bounds.y - tolerance
       && local.x_m <= bounds.x + bounds.width + tolerance && local.y_m <= bounds.y + bounds.height + tolerance;
   };
-  // Drawn points snap to centimetres, the precision of typed positions, and stay inside the target.
-  const toTarget = (world: { x: number; y: number }) => {
+  /** Whether a start point lies inside an excluded child area (parcel or bed) of this target (#2500). */
+  const startsInExcluded = (world: { x: number; y: number }) => {
+    if (!frame || !geometry || !geometry.excluded.length) return false;
+    const local = frame.toLocal(world);
+    const tolerance = 1e-6;
+    return geometry.excluded.some(child =>
+      local.x_m > child.x + tolerance && local.x_m < child.x + child.width - tolerance
+      && local.y_m > child.y + tolerance && local.y_m < child.y + child.height - tolerance,
+    );
+  };
+  /** Validates a drawn regular layout against target bounds and excluded child areas (#2500). */
+  const layoutProblem = (layout: PlantLayout): { problem: LayoutPlacementProblem; intersectedAreaName?: string } | null => {
+    const bounds = geometry?.bounds;
+    const rect = layoutRect(layout);
+    const angle = layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);
+    const box = rowFootprint(rect, angle).bounds;
+    if (!bounds || box.x < bounds.x || box.y < bounds.y
+      || layoutExceedsBed({ ...box, x: box.x - bounds.x, y: box.y - bounds.y }, bounds)) {
+      return { problem: 'layoutOutside' };
+    }
+    const crossed = geometry.excluded.find(child => layoutIntersectsRect(rect, child, angle));
+    if (crossed) return { problem: 'layoutChildArea', intersectedAreaName: crossed.name };
+    return null;
+  };
+  // Drawn points snap to centimetres, the precision of typed positions.
+  const toLocal = (world: { x: number; y: number }) => {
     if (!frame || !geometry) return null;
     const local = frame.toLocal(world);
-    return clampToBounds({ x_m: roundMeters(local.x_m), y_m: roundMeters(local.y_m) }, geometry.bounds);
+    return { x_m: roundMeters(local.x_m), y_m: roundMeters(local.y_m) };
+  };
+  const toTarget = (world: { x: number; y: number }) => {
+    const local = toLocal(world);
+    return local && geometry ? clampToBounds(local, geometry.bounds) : null;
   };
   const occupied = (except: ReadonlySet<string> = new Set()) => [
     ...draft.stems.flatMap(stem => {
@@ -170,7 +207,8 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
   const segment = (tool: Exclude<PlantingTool, 'add'>, startWorld: { x: number; y: number },
     endWorld: { x: number; y: number }): ToolSegment | null => {
     const start = toTarget(startWorld);
-    const pointer = toTarget(endWorld);
+    // Regular layouts keep the unclamped pointer so crossing outside target bounds is flagged live (#2500).
+    const pointer = regularLayout ? toLocal(endWorld) : toTarget(endWorld);
     if (!start || !pointer || inputProblem(tool)) return null;
     const row = tool === 'row' ? snapSchematicRow(start, pointer,
       preferredRowDirection(geometry?.bounds.height ?? null, geometry?.bounds.width ?? null)) : null;
@@ -178,10 +216,14 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
     if (regularLayout) {
       const rect = areaFromCorners(start, end);
       const layout = row ? rowLayout(start, end, row.direction) : rect ? areaLayout(rect) : undefined;
+      const issue = layout ? layoutProblem(layout) : null;
       const patternSpacing = row ? singleRowSpacing : spacing;
-      const pattern = layout && patternSpacing ? layoutRowPattern(layout, patternSpacing) : null;
-      return { tool, start, end, rect: tool === 'area' ? rect : null, layout, points: [], fill: null,
-        count: pattern?.plantCount ?? 0 };
+      const pattern = !issue && layout && patternSpacing ? layoutRowPattern(layout, patternSpacing) : null;
+      return {
+        tool, start, end, rect: tool === 'area' ? rect : null, layout, points: [], fill: null,
+        count: pattern?.plantCount ?? 0,
+        ...(issue && { problem: issue.problem, intersectedAreaName: issue.intersectedAreaName }),
+      };
     }
     if (tool === 'row') {
       // A row keeps the same clearance from the target's edges as a fill.
@@ -232,7 +274,7 @@ export function createPlantingTools({ draft, context, layoutScene, crops, plans,
 
   return {
     /** The area these tools draw into. */
-    target, startsInside,
+    target, startsInside, startsInExcluded, layoutProblem,
     frame, geometry, plantSpacing, rowSpacing, marginWidth, marginLength, regularLayout, segment, resolve, areas,
     fillArea, areaLayout, layoutCreation,
     rowClearance: (rect: Rect) => singleRowSpacing ? limitingRowClearance(rect,

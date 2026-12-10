@@ -28,7 +28,7 @@ La vue graphique montre vos surfaces de culture sous forme de plan à l’échel
 **Ajouter des plants** travaille dans la surface sélectionnée :
 
 - **Une à une** place une plante par clic, par exemple un arbre fruitier.
-- **Rang** et **Zone** demandent deux points : faites glisser, ou cliquez ou touchez deux fois. Sans sélection, ils dessinent dans la surface de culture où vous commencez, que la vue graphique met en évidence.
+- **Rang** et **Zone** demandent deux points : faites glisser, ou cliquez ou touchez deux fois. Sans sélection, ils dessinent dans la surface de culture où vous commencez, que la vue graphique met en évidence et affiche comme cible. Après la première disposition, le brouillon reste lié à cette surface jusqu’à ce que vous enregistriez ou annuliez.
 - **Remplir toute la surface** plante toute la surface.
 
 Des légumes tracés en zone dans une planche deviennent une disposition de plantation. Pour les plantes individuelles, le point indique la position du tronc et le cercle translucide le diamètre de la plante.

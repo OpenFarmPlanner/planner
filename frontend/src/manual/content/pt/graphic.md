@@ -28,7 +28,7 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
 **Adicionar plantas** trabalha na área selecionada:
 
 - **Uma a uma** coloca uma planta por clique, por exemplo uma árvore de fruto.
-- **Linha** e **Zona** precisam de dois pontos: arraste, ou clique ou toque duas vezes. Sem seleção, desenham na área de cultivo onde se começa, que a vista gráfica destaca.
+- **Linha** e **Zona** precisam de dois pontos: arraste, ou clique ou toque duas vezes. Sem seleção, desenham na área de cultivo onde se começa, que a vista gráfica destaca e mostra como destino. Após a primeira disposição, o rascunho permanece associado a essa área até guardar ou cancelar.
 - **Preencher toda a área** planta a área inteira.
 
 As hortícolas desenhadas como zona num canteiro passam a ser uma disposição da plantação. Nas plantas individuais, o ponto indica a posição do caule e o círculo translúcido o diâmetro da planta.

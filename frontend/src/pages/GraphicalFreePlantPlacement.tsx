@@ -23,7 +23,7 @@ const signedArea = (points: readonly Position[]) => points.reduce((sum, point, i
  * drag sets the first point and the next one finishes. One-finger touch drags keep panning.
  */
 export function GraphicalFreePlantPlacement({
-  viewport, size, surface, preview, targetOutline, point, tool = 'add', canStart = true, anchor = null, holes, onPreview, onPlace,
+  viewport, size, surface, preview, targetOutline, point, pointInvalid = false, tool = 'add', canStart = true, anchor = null, holes, onPreview, onPlace,
   onAnchor, onSegment,
 }: {
   viewport: ViewportState;
@@ -33,6 +33,8 @@ export function GraphicalFreePlantPlacement({
   /** The area a row or area joins (#2351), outlined instead of the area under the pointer. */
   targetOutline?: CanvasRect | null;
   point: Position | null;
+  /** Whether the cursor or live gesture is currently in an invalid placement state (#2500). */
+  pointInvalid?: boolean;
   tool?: PlantingTool;
   canStart?: boolean;
   /** The first point of a row or area, in world coordinates. */
@@ -44,7 +46,7 @@ export function GraphicalFreePlantPlacement({
   holes?: readonly (readonly Position[])[];
   onPreview: (point: Position | null, bypass?: boolean) => void;
   onPlace: (point: Position, bypass?: boolean) => void;
-  onAnchor?: (point: Position | null) => void;
+  onAnchor?: (point: Position | null) => boolean | void;
   onSegment?: (start: Position, end: Position) => void;
 }) {
   const theme = useTheme();
@@ -72,8 +74,7 @@ export function GraphicalFreePlantPlacement({
       const mouseDraw = twoPoint && !('touches' in event.evt) && !drawing.current && !anchor;
       if (mouseDraw && stage) {
         const start = stage.getTransform().copy().invert().point(press.current);
-        drawing.current = start;
-        onAnchor?.(start);
+        if (onAnchor?.(start) !== false) drawing.current = start;
       }
       press.current = null;
     }
@@ -102,14 +103,16 @@ export function GraphicalFreePlantPlacement({
   const outline = targetOutline !== undefined ? targetOutline : preview && 'frame' in preview ? preview.frame.world : null;
   const target = surface ?? { x: -viewport.x / viewport.scale, y: -viewport.y / viewport.scale,
     width: size.width / viewport.scale, height: size.height / viewport.scale };
+  const invalidDot = pointInvalid || Boolean(preview && 'error' in preview);
 
   return <Group>
     {outline && <Rect {...outline} listening={false} data-testid="planting-target-outline"
       fill={alpha(theme.palette.primary.main, 0.12)} stroke={theme.palette.primary.main}
       strokeWidth={2} strokeScaleEnabled={false} />}
     {point && <Circle {...point} radius={6 / viewport.scale} listening={false}
-      fill={preview && 'error' in preview ? theme.palette.error.main : theme.palette.primary.main}
-      stroke={theme.palette.background.paper} strokeWidth={2} strokeScaleEnabled={false} />}
+      fill={invalidDot ? theme.palette.error.main : theme.palette.primary.main}
+      stroke={theme.palette.background.paper} strokeWidth={2} strokeScaleEnabled={false}
+      data-testid="planting-cursor-dot" data-invalid={invalidDot ? 'true' : undefined} />}
     <Rect {...target} hitFunc={holes?.length ? (context, shape) => {
       // Konva draws a hit region in the shape's own coordinates, which start at its corner.
       context.beginPath();

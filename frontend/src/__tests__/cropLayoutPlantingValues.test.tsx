@@ -191,4 +191,62 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
     rerender(<ExplicitEditor sticky={false} />);
     expect(screen.getByTestId('graphic-planting-properties').contains(screen.getByTestId('graphic-planting-summary'))).toBe(true);
   });
+
+  it('shows drawing rejection notices as a prominent warning in graphic-planting-status without displacing actions or live values (#2500)', () => {
+    const notice = 'Der Entwurf gehört zu Versuchsgarten. Speichere oder brich zuerst ab, um auf Salatbeet zu zeichnen.';
+    function CreationEditor({ sticky }: { sticky: boolean }) {
+      const hook = useCropLayoutEdit();
+      if (!hook.edit) {
+        hook.startCreation({
+          input: { crop: 1, planting_date: '2026-05-15', cultivation_type: 'pre_cultivation', notes: '', bed: null, site: 1, placement_mode: 'area' },
+          layout: { kind: 'rows', procedural: true, angle_deg: 0, direction: 'along_length', x_m: 1, y_m: 1, width_m: 0.3, length_m: 3 },
+          name: 'Zeilenkultur',
+          bed: { widthM: 20, lengthM: 20 },
+          spacing: { in_row_m: 0.3, row_m: 0.3 },
+        }, 1);
+        return null;
+      }
+      return (
+        <ThemeProvider theme={theme}>
+          <GraphicalCropLayoutToolbar
+            edit={hook.edit}
+            targetName="Versuchsgarten"
+            saving={false}
+            error={null}
+            problem={null}
+            onChange={hook.change}
+            onChangeDirection={hook.changeDirection}
+            onSave={vi.fn()}
+            onCancel={vi.fn()}
+            onEscape={hook.escape}
+            confirmation={null}
+            onConfirm={vi.fn()}
+            onDismissConfirmation={vi.fn()}
+            stickySummary={sticky}
+            parts={{ onSelect: hook.selectPart, onRemove: hook.removePart }}
+            drawing={{ tool: 'row', active: true, onToggle: vi.fn(), notice }}
+          />
+        </ThemeProvider>
+      );
+    }
+
+    const { rerender } = render(<CreationEditor sticky />);
+    const status = screen.getByTestId('graphic-planting-status');
+    const summary = screen.getByTestId('graphic-planting-summary');
+    const properties = screen.getByTestId('graphic-planting-properties');
+    const alert = within(status).getByRole('alert');
+    expect(alert).toHaveTextContent(notice);
+    expect(alert.className).toMatch(/MuiAlert-.*Warning/i);
+    expect(within(properties).queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByTestId('planting-target')).toHaveTextContent('Ziel: Versuchsgarten');
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
+    expect(summary.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(status.compareDocumentPosition(properties) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    rerender(<CreationEditor sticky={false} />);
+    const mobileStatus = screen.getByTestId('graphic-planting-status');
+    expect(within(mobileStatus).getByRole('alert')).toHaveTextContent(notice);
+    expect(screen.getByTestId('graphic-planting-properties').contains(mobileStatus)).toBe(false);
+  });
 });

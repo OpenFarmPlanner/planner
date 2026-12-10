@@ -947,7 +947,8 @@ test('joins further rows to the bed of the first and refuses a start outside it 
   await page.mouse.move(parcelPoint.x, parcelPoint.y);
   await expectOutlined(page, rect);
   await drag(page, parcelPoint, { x: parcelPoint.x + (rect.width > rect.height ? 80 : 0), y: parcelPoint.y + (rect.width > rect.height ? 0 : 80) });
-  await expect(toolbar).toContainText('Das Pflanzmuster muss innerhalb seiner Anbaufläche liegen.');
+  await expect(toolbar.getByTestId('graphic-planting-status').getByRole('alert'))
+    .toContainText(/Der Entwurf gehört zu Salatbeet\. Speichere oder brich zuerst ab/);
   await expect(summary).toContainText('2 Reihen');
   const saved = await saveNewLayout(page);
   expect(saved).toMatchObject({ crop: crop.id, bed: bed.id, row_count: 2 });
@@ -964,6 +965,7 @@ test('keeps an explicitly selected parcel and its bed exclusion (#2117, #2351)',
   // The selected parcel stays the target over its bed.
   await page.mouse.move(at(bedRect, 0.5, 0.5).x, at(bedRect, 0.5, 0.5).y);
   await expectOutlined(page, parcel);
+  await expect(targetName(page)).toHaveText('Ziel: Gemüsegarten');
   // A start beside the selected parcel is not clamped into it.
   const beside = parcel.x - canvas.x > 40 ? { x: parcel.x - 20, y: parcel.y + parcel.height / 2 }
     : { x: parcel.x + parcel.width + 20, y: parcel.y + parcel.height / 2 };
@@ -984,6 +986,171 @@ test('keeps an explicitly selected parcel and its bed exclusion (#2117, #2351)',
   expect(free.some(point => inside(bedRect, point))).toBe(false);
   await drag(page, free[0], free[1]);
   expect(await saveNewLayout(page)).toMatchObject({ crop: crop.id, parcel: garden.id, bed: null });
+});
+
+test('syncs hover target header for Row and Area before first layout and keeps bound target fixed afterwards (#2500)', async ({
+  page, request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { location, meadow, bed, locationName } = await nestedHierarchy(page, request, 'hover-target-header-sync');
+  const panel = await openCustomRowTool(page);
+  const { rect: locRect } = await settledTarget(page, `location-boundary-${location.id}`);
+  const meadowRect = await screenRect(page, `field-rect-${meadow.id}`);
+  const bedRect = await screenRect(page, `bed-rect-${bed.id}`);
+  const freeStart = at(locRect, 0.12, 0.78);
+  const freeMid = at(locRect, 0.32, 0.78);
+  expect(inside(meadowRect, freeStart) || inside(meadowRect, freeMid)).toBe(false);
+
+  // Before any layout is drawn, hovering syncs Target: header, outline and lower area indicator (bed > parcel > location).
+  await page.mouse.move(at(bedRect, 0.5, 0.5).x, at(bedRect, 0.5, 0.5).y);
+  await expect(targetName(page)).toHaveText('Ziel: Salatbeet');
+  await expect(panel.getByText('Anbaufläche · Salatbeet')).toBeVisible();
+  await expectOutlined(page, bedRect);
+
+  await page.mouse.move(at(meadowRect, 0.5, 0.5).x, at(meadowRect, 0.5, 0.5).y);
+  await expect(targetName(page)).toHaveText('Ziel: Obstwiese');
+  await expect(panel.getByText('Anbaufläche · Obstwiese')).toBeVisible();
+  await expectOutlined(page, meadowRect);
+
+  await page.mouse.move(freeStart.x, freeStart.y);
+  await expect(targetName(page)).toHaveText(`Ziel: ${locationName}`);
+  await expect(panel.getByText(`Anbaufläche · ${locationName}`)).toBeVisible();
+  await expectOutlined(page, locRect);
+
+  // Switching to Area also syncs Target: on hover before any layout is drawn.
+  await placementTool(panel, 'Bereich').click();
+  await page.mouse.move(at(bedRect, 0.5, 0.5).x, at(bedRect, 0.5, 0.5).y);
+  await expect(targetName(page)).toHaveText('Ziel: Salatbeet');
+  await page.mouse.move(at(meadowRect, 0.5, 0.5).x, at(meadowRect, 0.5, 0.5).y);
+  await expect(targetName(page)).toHaveText('Ziel: Obstwiese');
+  await placementTool(panel, 'Reihe').click();
+
+  // After drawing the first row in free location space, Target stays visibly fixed on the bound location.
+  await drag(page, freeStart, freeMid);
+  const toolbar = layoutToolbar(page);
+  await expect(toolbar.getByTestId('planting-target')).toHaveText(`Ziel: ${locationName}`);
+  await page.mouse.move(at(bedRect, 0.5, 0.5).x, at(bedRect, 0.5, 0.5).y);
+  await expect(toolbar.getByTestId('planting-target')).toHaveText(`Ziel: ${locationName}`);
+  await expectOutlined(page, locRect);
+  await page.mouse.move(at(meadowRect, 0.5, 0.5).x, at(meadowRect, 0.5, 0.5).y);
+  await expect(toolbar.getByTestId('planting-target')).toHaveText(`Ziel: ${locationName}`);
+  await expectOutlined(page, locRect);
+});
+
+test('rejects excluded child areas immediately, flags crossing previews live, and draws on bed/parcel after saving (#2500)', async ({
+  page, request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { location, meadow, bed, lettuce, locationName } = await nestedHierarchy(page, request, 'bound-draft-excluded-preview');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Reihe').click();
+  const { rect: locRect } = await settledTarget(page, `location-boundary-${location.id}`);
+  const meadowRect = await screenRect(page, `field-rect-${meadow.id}`);
+  const bedRect = await screenRect(page, `bed-rect-${bed.id}`);
+  const freeStart = at(locRect, 0.12, 0.78);
+  const freeMid = at(locRect, 0.35, 0.78);
+  expect(inside(meadowRect, freeStart) || inside(meadowRect, freeMid)).toBe(false);
+
+  const previewNodeState = (testId: string) => page.evaluate(id => {
+    const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages.find(item => item.container()?.isConnected);
+    const node = stage?.findOne((item: Konva.Node) => item.getAttr('data-testid') === id);
+    return node ? { present: true, invalid: node.getAttr('data-invalid') ?? null } : { present: false, invalid: null };
+  }, testId);
+
+  // 1. Draw first row in free location space: draft binds to location.
+  await drag(page, freeStart, freeMid);
+  const toolbar = layoutToolbar(page);
+  const summary = toolbar.getByTestId('crop-layout-rows');
+  const status = toolbar.getByTestId('graphic-planting-status');
+  await expect(toolbar.getByTestId('planting-target')).toHaveText(`Ziel: ${locationName}`);
+  await expect(summary).toContainText('1 Reihe');
+
+  // 2. Attempting a second row starting inside excluded child bed is rejected immediately (never a blue preview).
+  const bedStart = at(bedRect, 0.5, 0.2);
+  const bedEnd = at(bedRect, 0.5, 0.8);
+  await page.mouse.move(bedStart.x, bedStart.y);
+  await expect.poll(() => previewNodeState('planting-cursor-dot')).toEqual({ present: true, invalid: 'true' });
+  await page.mouse.down();
+  await page.mouse.move(bedEnd.x, bedEnd.y, { steps: 6 });
+  expect(await previewNodeState('planting-tool-row')).toEqual({ present: false, invalid: null });
+  expect(await toolLabel(page)).toBe('');
+  await expect(status.getByRole('alert')).toContainText(
+    `Der Entwurf gehört zu ${locationName}. Speichere oder brich zuerst ab, um auf Salatbeet zu zeichnen.`,
+  );
+  await page.mouse.up();
+  await expect(summary).toContainText('1 Reihe');
+  await expect(toolbar.getByRole('button', { name: 'Speichern', exact: true })).toBeInViewport();
+  await expect(toolbar.getByRole('button', { name: 'Abbrechen', exact: true })).toBeInViewport();
+  await expect(toolbar.getByTestId('graphic-planting-summary')).toBeInViewport();
+
+  // 3. Starting in free location space and crossing into excluded parcel marks live preview invalid before mouseup.
+  const crossStart = { x: meadowRect.x + meadowRect.width * 0.5, y: meadowRect.y + meadowRect.height + 40 };
+  const crossValid = { x: crossStart.x, y: crossStart.y - 22 };
+  const crossInside = at(meadowRect, 0.5, 0.5);
+  expect(inside(locRect, crossStart) && !inside(meadowRect, crossStart)).toBe(true);
+  await page.mouse.move(crossStart.x, crossStart.y);
+  await page.mouse.down();
+  await page.mouse.move(crossValid.x, crossValid.y, { steps: 4 });
+  await expect.poll(() => previewNodeState('planting-tool-row')).toEqual({ present: true, invalid: null });
+  await expect.poll(() => toolLabel(page)).toMatch(/[1-9]\d* Pflanzen?/);
+  await page.mouse.move(crossInside.x, crossInside.y, { steps: 6 });
+  await expect.poll(() => previewNodeState('planting-tool-row')).toEqual({ present: true, invalid: 'true' });
+  await expect.poll(() => toolLabel(page)).toBe('Überlappt untergeordnete Fläche');
+  await page.mouse.up();
+  await expect(status.getByRole('alert')).toContainText(
+    `Der Entwurf gehört zu ${locationName}. Speichere oder brich zuerst ab, um auf Obstwiese zu zeichnen.`,
+  );
+  await expect(summary).toContainText('1 Reihe');
+
+  // 4. After saving the location row, drawing directly on the bed and parcel works cleanly.
+  const savedLocation = await saveNewLayout(page);
+  expect(savedLocation).toMatchObject({ crop: lettuce.id, site: location.id, parcel: null, bed: null, row_count: 1 });
+
+  await page.keyboard.press('Escape');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Reihe').click();
+  const bedAfter = (await settledTarget(page, `bed-rect-${bed.id}`)).rect;
+  const [bedFrom, bedTo] = alongLongerSide(bedAfter, 0.2, 0.8).map(point => at(bedAfter, point.x, point.y));
+  await page.mouse.move(bedFrom.x, bedFrom.y);
+  await expect(targetName(page)).toHaveText('Ziel: Salatbeet');
+  await drag(page, bedFrom, bedTo);
+  expect(await saveNewLayout(page)).toMatchObject({ crop: lettuce.id, bed: bed.id, row_count: 1 });
+
+  await page.keyboard.press('Escape');
+  await activateCanvasTool(page, 'Alles einpassen');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  await placementTool(individualPlantsPanel(page), 'Reihe').click();
+  const parcelAfter = (await settledTarget(page, `field-rect-${meadow.id}`)).rect;
+  const [parcelFrom, parcelTo] = alongLongerSide(parcelAfter, 0.2, 0.8).map(point => at(parcelAfter, point.x, point.y));
+  await page.mouse.move(parcelFrom.x, parcelFrom.y);
+  await expect(targetName(page)).toHaveText('Ziel: Obstwiese');
+  await drag(page, parcelFrom, parcelTo);
+  expect(await saveNewLayout(page)).toMatchObject({ crop: lettuce.id, parcel: meadow.id, bed: null, row_count: 1 });
+});
+
+test('flags narrow bed edge overhang live before release (#2500)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { bed } = await nestedHierarchy(page, request, 'narrow-bed-edge-preview');
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Enter');
+  await openAddIndividualPlants(page, 'Kopfsalat');
+  const panel = individualPlantsPanel(page);
+  await placementTool(panel, 'Reihe').click();
+  const { rect } = await settledTarget(page, `bed-rect-${bed.id}`);
+  // 0.50m spacing produces a 0.50m-wide row footprint; starting 5% inside a 1.2m bed clips the edge.
+  const [edgeStart, edgeEnd] = rect.width > rect.height
+    ? [at(rect, 0.2, 0.05), at(rect, 0.8, 0.05)] : [at(rect, 0.05, 0.2), at(rect, 0.05, 0.8)];
+  await page.mouse.move(edgeStart.x, edgeStart.y);
+  await page.mouse.down();
+  await page.mouse.move(edgeEnd.x, edgeEnd.y, { steps: 6 });
+  await expect.poll(() => page.evaluate(() => {
+    const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages.find(item => item.container()?.isConnected);
+    return stage?.findOne((item: Konva.Node) => item.getAttr('data-testid') === 'planting-tool-row')?.getAttr('data-invalid') ?? null;
+  })).toBe('true');
+  await expect.poll(() => toolLabel(page)).toBe('Außerhalb der Zielfläche');
+  await page.mouse.up();
+  await expect(panel.getByTestId('graphic-planting-status').getByRole('alert'))
+    .toContainText('Das Pflanzmuster muss innerhalb seiner Anbaufläche liegen.');
+  await expect(layoutToolbar(page)).toHaveCount(0);
 });
 
 test('names overlapping parcels at the start instead of drawing into the location (#2351)', async ({ page, request }) => {

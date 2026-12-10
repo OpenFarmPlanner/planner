@@ -564,6 +564,8 @@
       "saveSingles": "Speichere oder entferne zuerst die einzelnen Pflanzen im Entwurf.",
       "layoutOutside": "Das Pflanzmuster muss innerhalb seiner Anbaufläche liegen.",
       "layoutChildArea": "Zeichne das Pflanzmuster außerhalb der untergeordneten Anbauflächen.",
+      "draftBoundOtherArea": "Der Entwurf gehört zu {{bound}}. Speichere oder brich zuerst ab, um auf {{other}} zu zeichnen.",
+      "draftBoundArea": "Der Entwurf gehört zu {{bound}}. Speichere oder brich zuerst ab, um auf einer anderen Fläche zu zeichnen.",
       "noFit": "Mit diesen Abständen ist keine weitere Platzierung möglich.",
       "cap": "Das Raster bietet {{free}} freie Positionen. Pro Plan sind höchstens {{cap}} Stämme möglich. Wähle bis zu {{max}} zusätzliche Pflanzen.",
       "notEnough": "Bei diesen Abständen sind bis zu {{max}} zusätzliche Pflanzen möglich.",
@@ -705,7 +707,9 @@
       "rowLabel_one": "{{length}} m · {{formatted}} Pflanze",
       "rowLabel_other": "{{length}} m · {{formatted}} Pflanzen",
       "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} Pflanze",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} Pflanzen"
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} Pflanzen",
+      "previewOutside": "Außerhalb der Zielfläche",
+      "previewChildArea": "Überlappt untergeordnete Fläche"
     }
   }
 }

@@ -27,6 +27,8 @@ export function GraphicalPlantingToolLayer({
 }) {
   const theme = useTheme();
   const stroke = theme.palette.primary.main;
+  const invalid = Boolean(segment?.problem);
+  const previewStroke = invalid ? theme.palette.error.main : stroke;
   const areaRef = useRef<Konva.Rect>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const editableRect = editableArea ? worldRectOf(frame, editableArea.rect) : null;
@@ -69,12 +71,14 @@ export function GraphicalPlantingToolLayer({
           anchorSize={10} borderStroke={stroke} anchorStroke={stroke} ignoreStroke />
       </>}
       {segment?.tool === 'row' && start && end && (
-        <Line points={[start.x, start.y, end.x, end.y]} listening={false} stroke={stroke} strokeWidth={2}
-          strokeScaleEnabled={false} dash={[6, 4]} data-testid="planting-tool-row" />
+        <Line points={[start.x, start.y, end.x, end.y]} listening={false} stroke={previewStroke} strokeWidth={2}
+          strokeScaleEnabled={false} dash={[6, 4]} data-testid="planting-tool-row"
+          data-invalid={invalid ? 'true' : undefined} />
       )}
       {drawnRect && (
-        <Rect {...drawnRect} listening={false} stroke={stroke} strokeWidth={2} strokeScaleEnabled={false}
-          dash={[6, 4]} fill={alpha(stroke, 0.08)} data-testid="planting-tool-rect" />
+        <Rect {...drawnRect} listening={false} stroke={previewStroke} strokeWidth={2} strokeScaleEnabled={false}
+          dash={[6, 4]} fill={alpha(previewStroke, 0.08)} data-testid="planting-tool-rect"
+          data-invalid={invalid ? 'true' : undefined} />
       )}
       {points.map((point, index) => (
         <Circle key={index} {...point} radius={4 / scale} listening={false} fill={stroke}
@@ -82,9 +86,11 @@ export function GraphicalPlantingToolLayer({
       ))}
       {label && end && (
         <Label x={end.x} y={end.y} offsetY={-8} offsetX={-8} listening={false} scaleX={1 / scale} scaleY={1 / scale}>
-          <Tag fill={theme.palette.background.paper} stroke={theme.palette.divider} cornerRadius={3} />
-          <Text text={label} padding={4} fontSize={LABEL_FONT_PX} fill={theme.palette.text.primary}
-            data-testid="planting-tool-label" />
+          <Tag fill={theme.palette.background.paper}
+            stroke={invalid ? theme.palette.error.main : theme.palette.divider} cornerRadius={3} />
+          <Text text={label} padding={4} fontSize={LABEL_FONT_PX}
+            fill={invalid ? theme.palette.error.main : theme.palette.text.primary}
+            data-testid="planting-tool-label" data-invalid={invalid ? 'true' : undefined} />
         </Label>
       )}
     </Group>

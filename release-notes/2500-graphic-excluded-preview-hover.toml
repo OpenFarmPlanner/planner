@@ -1,0 +1,25 @@
+id = "2500-graphic-excluded-preview-hover"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In der Grafik zeigt das Ziel beim Überfahren synchron die Fläche an, und gesperrte Bereiche zeigen beim Weiterzeichnen sofort klares Ungültig-Feedback."
+
+[text.en]
+summary = "In Graphic, the target label updates while hovering over areas, and blocked areas immediately show invalid feedback and next steps in open drafts."
+
+[text.fr]
+summary = "Dans le plan, la cible s’actualise au survol des surfaces et les zones bloquées signalent aussitôt l’erreur et la marche à suivre dans un brouillon."
+
+[text.es]
+summary = "En el plano, el destino se actualiza al pasar por las superficies y las áreas bloqueadas muestran de inmediato un aviso claro en borradores abiertos."
+
+[text.it]
+summary = "Nella mappa la destinazione si aggiorna al passaggio sulle superfici e le aree bloccate mostrano subito un avviso chiaro nelle bozze aperte."
+
+[text.pt]
+summary = "No esquema, o destino atualiza ao passar sobre as áreas e as zonas bloqueadas mostram logo um aviso claro e o passo seguinte em rascunhos abertos."
+
+[text.nl]
+summary = "In de tekening werkt het doellabel bij tijdens het aanwijzen en tonen geblokkeerde vlakken in open concepten direct duidelijke foutfeedback."

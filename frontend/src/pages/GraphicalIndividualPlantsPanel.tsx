@@ -392,7 +392,7 @@ export function GraphicalIndividualPlantsPanel({
       actions={finalization || <IconButton aria-label={t('common:actions.close')} onClick={closeEditor}
         disabled={saving} sx={{ width: 44, height: 44 }}><CloseIcon /></IconButton>}
       footer={Boolean(controller.failed || cropsFailed || append.failed || editor.error || conflict || invalidMetric
-        || editor.toolNotice || placing && preview && 'error' in preview || spacingDiagnostics.length) && <>
+        || editor.toolNotice || placing && preview && 'error' in preview || spacingDiagnostics.length) && <Stack spacing={0.5}>
         {controller.failed && <Alert severity="error" action={<LoadRetryButton onClick={controller.refresh} />}>{tr('loadFailed')}</Alert>}
         {cropsFailed && <Alert severity="error" action={<LoadRetryButton onClick={retryCrops} />}>{tr('cropsFailed')}</Alert>}
         {append.failed && <Alert severity="error" action={<LoadRetryButton onClick={() => {
@@ -417,11 +417,11 @@ export function GraphicalIndividualPlantsPanel({
               : editor.error && tr(editor.error)}
           </Alert>
         )}
-        {invalidMetric && <Alert severity="error">{tr('invalidMetric')}</Alert>}
-        {editor.toolNotice && <Alert severity="info">{toolNoticeMessage(t, editor.toolNotice)}</Alert>}
-        {placing && preview && 'error' in preview && <Alert severity="warning">{tr(preview.error)}</Alert>}
+        {invalidMetric && <Alert severity="error" sx={{ py: 0.25 }}>{tr('invalidMetric')}</Alert>}
+        {editor.toolNotice && <Alert severity="warning" sx={{ py: 0.25 }}>{toolNoticeMessage(t, editor.toolNotice)}</Alert>}
+        {placing && preview && 'error' in preview && <Alert severity="warning" sx={{ py: 0.25 }}>{tr(preview.error)}</Alert>}
         <GraphicalPlantingSpacingNotice comparisons={spacingDiagnostics} />
-      </>}>
+      </Stack>}>
       <Stack spacing={1.5}>
         {controller.loading && <Typography role="status" variant="body2">{t('common:messages.loading')}</Typography>}
         {draft && !placementContext && <Alert severity="info">{tr('geometryUnknown')}</Alert>}

@@ -1,4 +1,4 @@
-import { Alert, Button, IconButton, List, ListItem, ListItemButton, ListItemText, Stack, Typography } from '@mui/material';
+import { Button, IconButton, List, ListItem, ListItemButton, ListItemText, Stack, Typography } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import { useTranslation } from '../i18n';
 import { Disclosure } from '../components/Disclosure';
@@ -36,7 +36,6 @@ export function GraphicalCropLayoutParts({ parts, active, disabled, drawing, onS
       disabled={disabled} onClick={drawing.onToggle} sx={{ minHeight: 44, alignSelf: 'flex-start' }}>
       {t(drawing.tool === 'row' ? 'graphical.cropLayout.parts.drawRow' : 'graphical.cropLayout.parts.drawArea')}
     </Button>}
-    {drawing?.notice && <Alert severity="info" sx={{ py: 0 }}>{drawing.notice}</Alert>}
     {parts.length > 1 && <Disclosure label={t('graphical.cropLayout.parts.list', { count: parts.length })}
       buttonProps={{ sx: { minHeight: 44 } }}>
       <List dense disablePadding aria-label={t('graphical.cropLayout.parts.list', { count: parts.length })}>
