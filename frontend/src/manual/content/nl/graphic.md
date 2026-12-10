@@ -43,6 +43,7 @@ Versleep een opgeslagen plant om de positie te corrigeren; tik op een aanraaksch
 
 In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats je ze of wijzig je hun afmetingen. Verplaats een perceel aan de rand of, als het geselecteerd is, vanuit het midden. `Delete` controleert of de selectie kan worden verwijderd.
 
+- Tijdens het aanmaken van een perceel of bed voer je lengte en breedte in of sleep je direct een rechthoek in de vrije ruimte van het bovenliggende oppervlak (tik op een aanraakscherm twee hoeken aan). Het ontwerp blijft binnen de vrije ruimte, werkt de maten live bij in hetzelfde formulier, kan worden verplaatst of met de grepen worden aangepast en wordt pas aangemaakt na **Opslaan**; `Esc` annuleert.
 - Heeft een locatie nog geen percelen, dan biedt de kaart boven de grafiek **Perceel toevoegen** en **Naar de teeltoppervlakken**. Je kunt ook zonder percelen direct op de locatie plannen.
 - Lichtblauw toont vrije oppervlakte buiten percelen, lichtgroen vrije oppervlakte binnen percelen buiten de bedden.
 - Een indelingswaarschuwing wijst op te smalle paden, een indelingsprobleem op overlappingen of oppervlakken buiten de grens.

@@ -1,0 +1,25 @@
+id = "2486-graphic-area-creation-draw"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "Neue Parzellen und Beete in der Grafik bleiben automatisch im freien Bereich ihrer übergeordneten Fläche und lassen sich direkt beim Anlegen aufziehen."
+
+[text.en]
+summary = "New plots and beds in Graphic stay automatically inside the free space of their parent area and can be drawn directly while creating them."
+
+[text.fr]
+summary = "Les nouvelles parcelles et planches dans le graphique restent automatiquement dans l’espace libre de leur surface parente et se tracent dès la création."
+
+[text.es]
+summary = "Las nuevas parcelas y bancales en el gráfico quedan automáticamente en el espacio libre de su superficie superior y pueden dibujarse al crearlos."
+
+[text.it]
+summary = "Nuovi appezzamenti e aiuole nel grafico restano automaticamente nello spazio libero della superficie superiore e si possono tracciare in creazione."
+
+[text.pt]
+summary = "As novas parcelas e canteiros no gráfico ficam automaticamente no espaço livre da área superior e podem ser desenhados diretamente ao criá-los."
+
+[text.nl]
+summary = "Nieuwe percelen en bedden in de grafiek blijven automatisch binnen de vrije ruimte van het bovenliggende oppervlak en zijn direct bij het aanmaken te tekenen."

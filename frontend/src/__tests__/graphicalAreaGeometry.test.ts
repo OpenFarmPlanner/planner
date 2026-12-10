@@ -6,7 +6,8 @@ import { analyzeGraphicalGeometry, getGraphicalBedLayout, getSavedLocationCovera
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import { canvasToStem, stemToCanvas } from '../pages/individualPlantGeometry';
 import {
-  dimensionEditChanged, removalShownPositions, revertedDimensionEdit, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
+  dimensionEditChanged, DRAFT_AREA_ID, findFreeMetricPlacement, removalShownPositions, resolveDrawnAreaRect,
+  revertedDimensionEdit, unsavedBedPositions, unsavedFieldPositions, withBedDraft, withEditedDimensions, withFieldDraft,
   type AreaDraft, type DimensionEdit,
 } from '../pages/graphicalAreaDraft';
 
@@ -343,5 +344,113 @@ describe('previewing edited dimensions (#1636)', () => {
     const fields: Field[] = [field];
     expect(withEditedDimensions(fields, 'field', edit('field', null, 4))).toBe(fields);
     expect(withEditedDimensions(fields, 'field', null)).toBe(fields);
+  });
+});
+
+describe('in-bounds automatic placement and direct drawing (#2486)', () => {
+  it.each<GraphicalRotation>([0, 90, 180, 270])(
+    'places a new parcel inside an empty 20 × 15 m location with saved boundary at %s degrees',
+    rotation => {
+      const site20x15: Location = { id: 1, name: 'Hof', length_m: 20, width_m: 15 };
+      const boundaryOrigin = { x: 10000, y: 10000 };
+      const found = findFreeMetricPlacement({ width: 15, height: 20 }, { width: 4.5, height: 10.25 }, [], 0.75, rotation);
+      expect(found).not.toBeNull();
+      expect(found!.x).toBeGreaterThanOrEqual(0);
+      expect(found!.y).toBeGreaterThanOrEqual(0);
+      expect(found!.x + 4.5).toBeLessThanOrEqual(15 + 1e-7);
+      expect(found!.y + 10.25).toBeLessThanOrEqual(20 + 1e-7);
+      const draft: AreaDraft = {
+        kind: 'field', locationId: 1, parentId: 1, name: 'esf', lengthM: 10.25, widthM: 4.5, position: null,
+      };
+      const [fieldsWithDraft, layouts] = withFieldDraft([], {}, draft, {
+        x: boundaryOrigin.x + found!.x * 18, y: boundaryOrigin.y + found!.y * 18,
+      });
+      const scene = getSchematicLocationLayout(site20x15, fieldsWithDraft, layouts, boundaryOrigin, rotation, 1440, 900);
+      const parcels = scene.fieldViewModels.map(rect => ({
+        field: fieldsWithDraft.find(item => item.id === rect.id)!,
+        rect,
+        layout: getGraphicalBedLayout(fieldsWithDraft.find(item => item.id === rect.id)!, [], {}, rotation),
+      }));
+      const analysis = analyzeGraphicalGeometry(site20x15, scene.boundary, parcels, defaultLocationPathSpacing, rotation, null);
+      expect(analysis.locationReport.issues).toEqual([]);
+    },
+  );
+
+  it('prefers configured path spacing and falls back to tight non-overlapping space inside a parcel', () => {
+    const existing = [{ rect: { x: 0, y: 0, width: 5, height: 10 }, isSibling: true }];
+    // 10 m wide parcel with a 5 m bed on the left and 0.5 m path spacing: a 4 m bed gets the 0.5 m gap.
+    const spaced = findFreeMetricPlacement({ width: 10, height: 10 }, { width: 4, height: 10 }, existing, 0.5, 0);
+    expect(spaced).toEqual({ x: 5.5, y: 0 });
+    // A 4.8 m bed cannot keep 0.5 m path spacing, yet fits cleanly without overlap at x = 5.
+    const tight = findFreeMetricPlacement({ width: 10, height: 10 }, { width: 4.8, height: 10 }, existing, 0.5, 0);
+    expect(tight).toEqual({ x: 5, y: 0 });
+    // A 5.2 m bed cannot fit without overlapping or leaving bounds.
+    expect(findFreeMetricPlacement({ width: 10, height: 10 }, { width: 5.2, height: 10 }, existing, 0.5, 0)).toBeNull();
+  });
+
+  it('preserves orientation and refuses oversized or full parents without adding an automatic fallback', () => {
+    // 18 × 12 m fits in a 15 × 20 m parent only if rotated; orientation must be preserved.
+    expect(findFreeMetricPlacement({ width: 15, height: 20 }, { width: 18, height: 12 }, [], 0.75, 90)).toBeNull();
+    // Direct crop layouts block overlap without demanding sibling path spacing.
+    const cropOnly = [{ rect: { x: 0, y: 0, width: 5, height: 10 }, isSibling: false }];
+    expect(findFreeMetricPlacement({ width: 10, height: 10 }, { width: 5, height: 10 }, cropOnly, 0.5, 0))
+      .toEqual({ x: 5, y: 0 });
+    // Passing automaticPosition = null omits the virtual draft rectangle completely.
+    const draft: AreaDraft = {
+      kind: 'field', locationId: 1, parentId: 1, name: 'TooBig', lengthM: 25, widthM: 10, position: null,
+    };
+    const [fields, layouts] = withFieldDraft([field], {}, draft, null);
+    expect(fields.some(item => item.id === DRAFT_AREA_ID)).toBe(false);
+    expect(layouts[DRAFT_AREA_ID]).toBeUndefined();
+    const bedDraft: AreaDraft = {
+      kind: 'bed', locationId: 1, parentId: 1, name: 'TooBigBed', lengthM: 12, widthM: 2, position: null,
+    };
+    const [nextBeds, bedLayouts] = withBedDraft(beds, {}, bedDraft, null);
+    expect(nextBeds.some(item => item.id === DRAFT_AREA_ID)).toBe(false);
+    expect(bedLayouts[DRAFT_AREA_ID]).toBeUndefined();
+  });
+
+  it.each<[string, { x: number; y: number }, { x: number; y: number }, GraphicalRotation, { lengthM: number; widthM: number }]>([
+    ['down-right at 90°', { x: 100, y: 100 }, { x: 208, y: 154 }, 90, { lengthM: 6, widthM: 3 }],
+    ['up-left at 90°', { x: 208, y: 154 }, { x: 100, y: 100 }, 90, { lengthM: 6, widthM: 3 }],
+    ['up-right at 0°', { x: 100, y: 154 }, { x: 208, y: 100 }, 0, { lengthM: 3, widthM: 6 }],
+    ['down-left at 180°', { x: 208, y: 100 }, { x: 100, y: 154 }, 180, { lengthM: 3, widthM: 6 }],
+    ['up-left at 270°', { x: 208, y: 154 }, { x: 100, y: 100 }, 270, { lengthM: 6, widthM: 3 }],
+  ])('resolves live drawn rectangles dragged %s and clamps inside parent bounds', (_label, start, end, rotation, expected) => {
+    const limit = { x: 50, y: 50, width: 360, height: 270 };
+    const result = resolveDrawnAreaRect(start, end, limit, rotation);
+    expect(result).not.toBeNull();
+    expect(result!.lengthM).toBe(expected.lengthM);
+    expect(result!.widthM).toBe(expected.widthM);
+    expect(result!.rect.x).toBeGreaterThanOrEqual(limit.x);
+    expect(result!.rect.y).toBeGreaterThanOrEqual(limit.y);
+    expect(result!.rect.x + result!.rect.width).toBeLessThanOrEqual(limit.x + limit.width + 1e-7);
+    expect(result!.rect.y + result!.rect.height).toBeLessThanOrEqual(limit.y + limit.height + 1e-7);
+    // Dragging beyond the boundary clamps cleanly inside limit.
+    const clamped = resolveDrawnAreaRect({ x: 320, y: 230 }, { x: 900, y: 900 }, limit, 90);
+    expect(clamped).not.toBeNull();
+    expect(clamped!.rect.x + clamped!.rect.width).toBeLessThanOrEqual(limit.x + limit.width + 1e-7);
+    expect(clamped!.rect.y + clamped!.rect.height).toBeLessThanOrEqual(limit.y + limit.height + 1e-7);
+    // Tiny drag below 0.1 m returns null.
+    expect(resolveDrawnAreaRect({ x: 100, y: 100 }, { x: 100.5, y: 100.5 }, limit, 90)).toBeNull();
+  });
+
+  it('snaps drawn edges to sibling path spacing and bypasses snapping when disabled', () => {
+    const limit = { x: 0, y: 0, width: 540, height: 360 };
+    const neighbor = { id: 10, x: 200, y: 50, width: 90, height: 180, supportsMetricSpacing: true };
+    // 50 cm path spacing = 9 px before neighbor.x = 200 -> target x = 191. Pointer at 188 snaps to 191.
+    const snapped = resolveDrawnAreaRect({ x: 100, y: 50 }, { x: 188, y: 140 }, limit, 90, {
+      enabled: true, thresholdPx: 14, zoom: 1, neighbors: [neighbor],
+      spacing: { centimeters: 50, pixelsPerMeter: { x: 18, y: 18 } },
+    });
+    expect(snapped).not.toBeNull();
+    expect(snapped!.guides.some(guide => guide.gapCm === 50)).toBe(true);
+    expect(neighbor.x - (snapped!.rect.x + snapped!.rect.width)).toBeGreaterThanOrEqual(9 - 1e-6);
+    // With snapping disabled (Shift bypass), no guides are produced.
+    const free = resolveDrawnAreaRect({ x: 100, y: 50 }, { x: 188, y: 140 }, limit, 90, {
+      enabled: false, thresholdPx: 14, zoom: 1, neighbors: [neighbor],
+      spacing: { centimeters: 50, pixelsPerMeter: { x: 18, y: 18 } },
+    });
+    expect(free!.guides).toEqual([]);
   });
 });

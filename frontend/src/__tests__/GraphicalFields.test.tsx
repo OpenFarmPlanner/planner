@@ -1513,4 +1513,48 @@ describe("GraphicalFields", async () => {
     } finally { log.mockRestore(); }
   });
 
+  it('places a new parcel inside an empty 20 × 15 m location boundary and blocks oversized drafts without fallback (#2486)', async () => {
+    const data = mockUseHierarchyData();
+    mockUseHierarchyData.mockReturnValue({
+      ...data,
+      locations: [{ id: 1, name: 'Hof Nord', length_m: 20, width_m: 15 }],
+      fields: [],
+      beds: [],
+    });
+    listByLocationMock.mockResolvedValueOnce({
+      data: { field_layouts: [], bed_layouts: [], location_boundary: { x: 10000, y: 10000 } },
+    });
+    await renderGraphic(<GraphicalFields canEditAreas interactionMode="edit" />);
+    await screen.findByTestId('location-boundary-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Parzelle hinzufügen' }));
+    const panel = await screen.findByRole('region', { name: 'Neue Parzelle' });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Name' }), { target: { value: 'esf' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Länge (m)' }), { target: { value: '10' } });
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Breite (m)' }), { target: { value: '4,5' } });
+
+    const preview = await screen.findByTestId('field-rect--1');
+    expect(preview).not.toHaveAttribute('data-outside-location', 'true');
+    expect(screen.queryByTestId('location-boundary-overflow-hint')).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId('graphical-area-draft-no-fit')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Speichern' })).toBeEnabled();
+
+    // Oversized dimensions keep the draft open, omit any out-of-bounds automatic fallback, and disable Save.
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Länge (m)' }), { target: { value: '25' } });
+    expect(await within(panel).findByTestId('graphical-area-draft-no-fit')).toBeInTheDocument();
+    expect(screen.queryByTestId('field-rect--1')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Speichern' })).toBeDisabled();
+
+    // Revising back to a fitting length restores the in-bounds preview and Save.
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Länge (m)' }), { target: { value: '12' } });
+    expect(await screen.findByTestId('field-rect--1')).not.toHaveAttribute('data-outside-location', 'true');
+    expect(within(panel).queryByTestId('graphical-area-draft-no-fit')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Speichern' })).toBeEnabled();
+
+    // Escape closes the creation form without writing and restores normal edit mode.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Neue Parzelle' })).not.toBeInTheDocument());
+    expect(screen.queryByTestId('field-rect--1')).not.toBeInTheDocument();
+  });
+
 });

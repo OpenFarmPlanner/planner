@@ -43,6 +43,7 @@ Arraste uma planta guardada para corrigir a sua posição; nos ecrãs táteis, t
 
 No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as suas dimensões. Mova uma parcela pelo rebordo ou, depois de selecionada, a partir do interior. `Delete` verifica se a seleção pode ser removida.
 
+- Ao criar uma parcela ou um canteiro, introduza o comprimento e a largura ou desenhe um retângulo diretamente no espaço livre da área superior (nos ecrãs táteis, toque em dois cantos). O rascunho mantém-se no espaço livre, atualiza as medidas em direto no mesmo formulário, pode ser movido ou redimensionado com as pegas e só é criado ao clicar em **Guardar**; `Esc` cancela.
 - Se uma exploração ainda não tiver parcelas, o cartão acima do gráfico oferece **Adicionar parcela** e **Ir para as áreas de cultivo**. Também pode planear diretamente na exploração sem parcelas.
 - O azul-claro indica a área livre fora das parcelas e o verde-claro a área livre dentro das parcelas, fora dos canteiros.
 - Um aviso de disposição assinala caminhos demasiado estreitos; um problema de disposição, sobreposições ou áreas fora do limite.

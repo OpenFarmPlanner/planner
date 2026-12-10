@@ -5,7 +5,6 @@ import ControlPointDuplicateIcon from "@mui/icons-material/ControlPointDuplicate
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import DeleteIcon from "@mui/icons-material/Delete";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import HighlightAltIcon from "@mui/icons-material/HighlightAlt";
 import StraightenIcon from "@mui/icons-material/Straighten";
 import { HierarchyAddIcon } from "./HierarchyAddIcon";
 import { individualPlantCreationAction } from "../../planting-plans/individualPlantActions";
@@ -43,8 +42,6 @@ export interface GrowingAreaActionHandlers {
   detailsCloseSheet?: boolean;
   /** "Add parcel" on a location, "Add bed" on a parcel. */
   addChild?: () => void;
-  /** "Draw parcel" / "Draw bed": Graphic's rectangle drawing (#1635). */
-  drawChild?: () => void;
   /** Graphic's numeric length and width editor (#1636). */
   editDimensions?: () => void;
   correctMeasurements?: () => void;
@@ -90,11 +87,6 @@ export function growingAreaActions(
     <HierarchyAddIcon interactive={false} ariaHidden />, handlers.addChild,
     { emphasized: true, shortcutHint: t("actions.addShortcutHint", HIERARCHY) },
   );
-  const drawChild = kind === "bed" ? [] : action(
-    kind === "location" ? "draw-field" : "draw-bed",
-    t(kind === "location" ? "actions.drawField" : "actions.drawBed", HIERARCHY), "create",
-    <HighlightAltIcon fontSize="small" />, handlers.drawChild,
-  );
   const plants = handlers.addPlants ? action("add-plants", t("fields:individualPlants.addTitle"), "create",
     <AgricultureIcon fontSize="small" />, handlers.addPlants) : handlers.addIndividualPlants
     ? [individualPlantCreationAction(t, handlers.addIndividualPlants)] : [];
@@ -106,11 +98,10 @@ export function growingAreaActions(
   );
   let create: HierarchyRowAction[];
   if (kind === "location") {
-    create = [...addChild, ...drawChild, ...plants];
+    create = [...addChild, ...plants];
   } else if (kind === "field") {
     create = [
       ...addChild,
-      ...drawChild,
       ...action("bulk-create-beds", t("actions.bulkCreateBeds", HIERARCHY), "create",
         <PlaylistAddIcon fontSize="small" />, handlers.bulkCreateBeds),
       ...plants,
