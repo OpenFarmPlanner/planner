@@ -74,3 +74,32 @@ class PublicCropValuesTest(TestCase):
         ))
         self.assertTrue(same("plant_health", {"entries": [{"name": "Private"}]}, {"entries": []}))
         self.assertFalse(same("plant_health", {"entries": [{"name": "Private"}]}, None))
+
+    def test_skip_legacy_seed_rate_fields_only_when_structured_rates_apply(self) -> None:
+        by_cultivation = {'pre_cultivation': {'value': 1, 'unit': 'seeds_per_plant'}}
+        structured = {
+            'seed_rate_by_cultivation': by_cultivation,
+            'seed_rate_value': None,
+            'seed_rate_unit': None,
+        }
+        mirrored = {
+            'seed_rate_by_cultivation': by_cultivation,
+            'seed_rate_value': 1.0,
+            'seed_rate_unit': 'seeds_per_plant',
+        }
+        empty = {'seed_rate_by_cultivation': None, 'seed_rate_value': None, 'seed_rate_unit': None}
+        legacy_only = {
+            'seed_rate_by_cultivation': None,
+            'seed_rate_value': 5.0,
+            'seed_rate_unit': 'g_per_m2',
+        }
+
+        self.assertTrue(public_crop_values.skip_legacy_seed_rate_fields(mirrored, structured))
+        self.assertTrue(public_crop_values.skip_legacy_seed_rate_fields(structured, mirrored))
+        self.assertTrue(public_crop_values.skip_legacy_seed_rate_fields(mirrored, empty))
+        self.assertTrue(public_crop_values.skip_legacy_seed_rate_fields(empty, structured))
+        self.assertFalse(public_crop_values.skip_legacy_seed_rate_fields(empty, empty))
+        self.assertFalse(public_crop_values.skip_legacy_seed_rate_fields(empty, legacy_only))
+        self.assertFalse(public_crop_values.skip_legacy_seed_rate_fields(mirrored, legacy_only))
+        self.assertFalse(public_crop_values.skip_legacy_seed_rate_fields(legacy_only, legacy_only))
+

@@ -9934,3 +9934,203 @@ class VarietyInheritedValueContributionTest(DRFAPITestCase):
         self.assertIsNone(entry.growth_duration_days)
         sorte.refresh_from_db()
         self.assertIsNone(sorte.row_spacing_m)
+
+
+class LinkedCropSeedRateSyncRegressionTest(DRFAPITestCase):
+    """#2481: saving a linked crop keeps unchanged seed demand out of library diffs."""
+
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(
+            username='seed-sync-user', email='seed-sync@example.com', password='testpass',
+            is_active=True,
+        )
+        self.maintainer = User.objects.create_user(
+            username='seed-sync-maintainer', email='seed-sync-maint@example.com',
+            password='testpass', is_active=True,
+        )
+        self.project = Project.objects.create(name='Seed Sync Project', slug='seed-sync-project')
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        grant_established_trust(self.user)
+        record_acceptance(self.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY)
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+
+        self.species, _ = CropSpecies.objects.get_or_create(
+            name_normalized='zucchini',
+            defaults={'name': 'Zucchini'},
+        )
+        CropSpeciesTranslation.objects.get_or_create(
+            species=self.species,
+            language_code='de',
+            defaults={'common_name': 'Zucchini'},
+        )
+        self.general_entry = PublicCrop.objects.create(
+            name='Zucchini',
+            variety='',
+            crop_species=self.species,
+            cultivation_type='pre_cultivation',
+            cultivation_types=['pre_cultivation'],
+            growth_duration_days=50,
+            harvest_duration_days=70,
+            seed_rate_by_cultivation={'pre_cultivation': {'value': 1, 'unit': 'seeds_per_plant'}},
+            seed_rate_value=None,
+            seed_rate_unit=None,
+            created_by=self.maintainer,
+            status=PublicCrop.STATUS_PUBLISHED,
+        )
+        self.entry = PublicCrop.objects.create(
+            name='Zucchini',
+            variety='Costata Romanesco',
+            crop_species=self.species,
+            cultivation_type='pre_cultivation',
+            cultivation_types=['pre_cultivation'],
+            growth_duration_days=50,
+            harvest_duration_days=70,
+            seed_rate_by_cultivation={'pre_cultivation': {'value': 1, 'unit': 'seeds_per_plant'}},
+            seed_rate_value=None,
+            seed_rate_unit=None,
+            created_by=self.maintainer,
+            status=PublicCrop.STATUS_PUBLISHED,
+        )
+
+    def _import_linked_variety(self) -> Crop:
+        response = self.client.post(
+            f'/openfarmplanner/api/public-crops/{self.entry.id}/import/',
+            {'mode': 'auto', 'establish_link': True},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        return Crop.objects.get(pk=response.data['crop']['id'])
+
+    def test_editing_non_seed_field_and_opening_sync_lists_only_that_field(self) -> None:
+        crop = self._import_linked_variety()
+        self.assertIsNone(crop.seed_rate_value)
+        self.assertIsNone(crop.seed_rate_unit)
+
+        save_response = self.client.put(
+            f'/openfarmplanner/api/crops/{crop.id}/',
+            {
+                'name': crop.name,
+                'variety': crop.variety,
+                'cultivation_type': 'pre_cultivation',
+                'cultivation_types': ['pre_cultivation'],
+                'growth_duration_days': 50,
+                'harvest_duration_days': 72,
+                'seed_rate_by_cultivation': {
+                    'pre_cultivation': {'value': 1, 'unit': 'seeds_per_plant'},
+                },
+                'seed_rate_value': None,
+                'seed_rate_unit': None,
+            },
+            format='json',
+        )
+        self.assertEqual(save_response.status_code, status.HTTP_200_OK, save_response.data)
+
+        crop.refresh_from_db()
+        self.assertIsNone(crop.seed_rate_value)
+        self.assertIsNone(crop.seed_rate_unit)
+
+        sync_response = self.client.get(
+            f'/openfarmplanner/api/crops/{crop.id}/public-sync/',
+            {'public_crop_id': self.entry.id},
+        )
+        self.assertEqual(sync_response.status_code, status.HTTP_200_OK, sync_response.data)
+        fields = [change['field'] for change in sync_response.data['changes']]
+        self.assertEqual(fields, ['harvest_duration_days'])
+
+    def test_existing_mirrored_legacy_seed_rate_is_ignored_when_rates_match(self) -> None:
+        crop = self._import_linked_variety()
+        # Simulate a crop saved before the serializer fix that already wrote
+        # mirrored legacy seed_rate_value/seed_rate_unit alongside an edit.
+        Crop.objects.filter(pk=crop.pk).update(
+            harvest_duration_days=72,
+            seed_rate_value=1.0,
+            seed_rate_unit='seeds_per_plant',
+            is_modified_from_source=True,
+        )
+
+        sync_response = self.client.get(
+            f'/openfarmplanner/api/crops/{crop.id}/public-sync/',
+            {'public_crop_id': self.entry.id},
+        )
+        self.assertEqual(sync_response.status_code, status.HTTP_200_OK, sync_response.data)
+        fields = [change['field'] for change in sync_response.data['changes']]
+        self.assertEqual(fields, ['harvest_duration_days'])
+
+    def test_actually_changed_seed_demand_still_appears_and_can_be_shared(self) -> None:
+        crop = self._import_linked_variety()
+
+        save_response = self.client.put(
+            f'/openfarmplanner/api/crops/{crop.id}/',
+            {
+                'name': crop.name,
+                'variety': crop.variety,
+                'cultivation_type': 'pre_cultivation',
+                'cultivation_types': ['pre_cultivation'],
+                'growth_duration_days': 50,
+                'harvest_duration_days': 70,
+                'seed_rate_pre_cultivation_value': 2,
+                'seed_rate_pre_cultivation_unit': 'seeds_per_plant',
+                'seed_rate_by_cultivation': {
+                    'pre_cultivation': {'value': 2, 'unit': 'seeds_per_plant'},
+                },
+                'seed_rate_value': None,
+                'seed_rate_unit': None,
+            },
+            format='json',
+        )
+        self.assertEqual(save_response.status_code, status.HTTP_200_OK, save_response.data)
+
+        sync_response = self.client.get(
+            f'/openfarmplanner/api/crops/{crop.id}/public-sync/',
+            {'public_crop_id': self.entry.id},
+        )
+        self.assertEqual(sync_response.status_code, status.HTTP_200_OK, sync_response.data)
+        changes = {change['field']: change for change in sync_response.data['changes']}
+        self.assertEqual(list(changes), ['seed_rate_by_cultivation'])
+        self.assertTrue(changes['seed_rate_by_cultivation']['pushable'])
+        self.assertEqual(
+            changes['seed_rate_by_cultivation']['local_value'],
+            {'pre_cultivation': {'value': 2, 'unit': 'seeds_per_plant'}},
+        )
+
+        push_response = self.client.post(
+            f'/openfarmplanner/api/crops/{crop.id}/public-sync/',
+            {
+                'public_crop_id': self.entry.id,
+                'pull_fields': [],
+                'push_fields': ['seed_rate_by_cultivation'],
+                'base_version': self.entry.version,
+            },
+            format='json',
+        )
+        self.assertEqual(push_response.status_code, status.HTTP_200_OK, push_response.data)
+        self.entry.refresh_from_db()
+        self.assertEqual(
+            self.entry.seed_rate_by_cultivation,
+            {'pre_cultivation': {'value': 2, 'unit': 'seeds_per_plant'}},
+        )
+        self.assertIsNone(self.entry.seed_rate_value)
+        self.assertIsNone(self.entry.seed_rate_unit)
+
+        after_response = self.client.get(
+            f'/openfarmplanner/api/crops/{crop.id}/public-sync/',
+            {'public_crop_id': self.entry.id},
+        )
+        self.assertEqual(after_response.status_code, status.HTTP_200_OK, after_response.data)
+        self.assertEqual(after_response.data['changes'], [])
+
+    def test_local_only_patch_does_not_populate_legacy_seed_rate_or_flag_divergence(self) -> None:
+        crop = self._import_linked_variety()
+
+        patch_response = self.client.patch(
+            f'/openfarmplanner/api/crops/{crop.id}/',
+            {'tags': ['Sommer']},
+            format='json',
+        )
+        self.assertEqual(patch_response.status_code, status.HTTP_200_OK, patch_response.data)
+        crop.refresh_from_db()
+        self.assertIsNone(crop.seed_rate_value)
+        self.assertIsNone(crop.seed_rate_unit)
+        self.assertFalse(crop.is_modified_from_source)
+

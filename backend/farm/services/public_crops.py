@@ -111,10 +111,14 @@ from farm.services.public_crop_trade_names import (
     prune_trade_names_for_variety,
     variety_identity_query,
 )
+from farm.services.public_crop_values import LEGACY_SEED_RATE_FIELDS as _LEGACY_SEED_RATE_FIELDS
 from farm.services.public_crop_values import comparable_copy_fields as _comparable_copy_fields
 from farm.services.public_crop_values import json_safe as _json_safe
 from farm.services.public_crop_values import same_public_field_value as _same_public_field_value
 from farm.services.public_crop_values import same_snapshot_value as _same_snapshot_value
+from farm.services.public_crop_values import (
+    skip_legacy_seed_rate_fields as _skip_legacy_seed_rate_fields,
+)
 
 User = get_user_model()
 
@@ -2318,6 +2322,8 @@ def _owned_entry_is_locally_modified(local_crop: Crop, entry: PublicCrop) -> boo
         field for field in _compared_public_update_fields(local_crop)
         if field not in left_to_general
     ]
+    if _skip_legacy_seed_rate_fields(local, remote):
+        fields = [field for field in fields if field not in _LEGACY_SEED_RATE_FIELDS]
     if entry.crop_species_id is not None:
         fields = [field for field in fields if field != 'name']
     if is_species_level_entry(entry):
@@ -4551,6 +4557,12 @@ def public_crop_field_changes(
         field for field in _compared_public_update_fields(crop, include_pinned=include_pinned)
         if field not in left_to_general
     ]
+    if _skip_legacy_seed_rate_fields(local, remote):
+        explicit_pins = get_library_pinned_fields(crop) if include_pinned else set()
+        fields = [
+            field for field in fields
+            if field not in _LEGACY_SEED_RATE_FIELDS or field in explicit_pins
+        ]
     if is_species_level_entry(public_crop):
         fields = [
             field for field in fields
@@ -4700,9 +4712,12 @@ def resolve_public_publish_block(
     pinned = effective_library_pinned_fields(crop)
     local = _comparable_copy_fields(_resolved_comparison_fields(crop, index))
     remote = _comparable_copy_fields(_copy_fields(owned_public_crop))
+    skipped = (
+        _LEGACY_SEED_RATE_FIELDS if _skip_legacy_seed_rate_fields(local, remote) else frozenset()
+    )
     if all(
         _same_public_field_value(field, local[field], remote[field])
-        for field in local if field not in pinned
+        for field in local if field not in pinned and field not in skipped
     ):
         return 'no_local_changes'
     return None

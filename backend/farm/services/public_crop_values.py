@@ -1,10 +1,13 @@
 import json
+from collections.abc import Mapping
 from typing import Any
 
 from django.core.serializers.json import DjangoJSONEncoder
 
 from crops.plant_health_values import plant_health_identities
 from farm.crop_light import normalize_crop_light
+
+LEGACY_SEED_RATE_FIELDS = frozenset({'seed_rate_value', 'seed_rate_unit'})
 
 
 def comparable_copy_fields(payload: dict[str, Any]) -> dict[str, Any]:
@@ -16,6 +19,34 @@ def comparable_copy_fields(payload: dict[str, Any]) -> dict[str, Any]:
     if payload.get('seed_rate_value') is None and not payload.get('seed_rate_by_cultivation'):
         return {**payload, 'seed_rate_unit': None}
     return payload
+
+
+def _has_structured_seed_rate(payload: Mapping[str, Any]) -> bool:
+    by_cultivation = payload.get('seed_rate_by_cultivation')
+    return isinstance(by_cultivation, Mapping) and bool(by_cultivation)
+
+
+def _has_legacy_only_seed_rate(payload: Mapping[str, Any]) -> bool:
+    if _has_structured_seed_rate(payload):
+        return False
+    return payload.get('seed_rate_value') is not None or bool(payload.get('seed_rate_unit'))
+
+
+def skip_legacy_seed_rate_fields(
+    local: Mapping[str, Any], remote: Mapping[str, Any],
+) -> bool:
+    """Whether legacy ``seed_rate_value``/``seed_rate_unit`` are redundant in this comparison.
+
+    When at least one side holds ``seed_rate_by_cultivation`` and neither side
+    relies solely on the legacy pair, differences in ``seed_rate_value`` /
+    ``seed_rate_unit`` only reflect whether a compatibility mirror was written
+    on save rather than an actual seed-demand change.
+    """
+    return (
+        (_has_structured_seed_rate(local) or _has_structured_seed_rate(remote))
+        and not _has_legacy_only_seed_rate(local)
+        and not _has_legacy_only_seed_rate(remote)
+    )
 
 
 def json_safe(value: Any) -> Any:

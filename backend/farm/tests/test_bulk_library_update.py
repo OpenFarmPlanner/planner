@@ -646,3 +646,34 @@ class BulkLibraryUpdateTests(APITestCase):
         crop_b.refresh_from_db()
         self.assertEqual(crop_a.name, species_a.name)
         self.assertEqual(crop_b.growth_duration_days, 90)
+
+    def test_mirrored_legacy_seed_rate_does_not_cause_false_conflict(self) -> None:
+        pub, crop = self._make_linked_pair(
+            name='Zucchini',
+            public_fields={
+                'growth_duration_days': 50,
+                'cultivation_type': 'pre_cultivation',
+                'cultivation_types': ['pre_cultivation'],
+                'seed_rate_by_cultivation': {
+                    'pre_cultivation': {'value': 1, 'unit': 'seeds_per_plant'},
+                },
+                'seed_rate_value': None,
+                'seed_rate_unit': None,
+            },
+        )
+        # Simulate a linked crop that already wrote legacy mirror fields on save.
+        Crop.objects.filter(pk=crop.pk).update(
+            seed_rate_value=1.0,
+            seed_rate_unit='seeds_per_plant',
+            is_modified_from_source=True,
+        )
+        self._bump_public_crop(pub, growth_duration_days=55)
+
+        preview_res = self._preview([crop.pk])
+        self.assertEqual(preview_res.status_code, 200, preview_res.json())
+        preview = preview_res.json()
+        self.assertEqual(preview['summary']['safe_update_count'], 1)
+        self.assertEqual(preview['summary']['conflict_count'], 0)
+        groups = [group['group'] for group in preview['items'][0]['groups']]
+        self.assertEqual(groups, ['growth_duration_days'])
+

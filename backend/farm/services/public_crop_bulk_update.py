@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from hashlib import sha256
 from typing import Any
@@ -59,6 +59,9 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.public_crop_values import (
+    LEGACY_SEED_RATE_FIELDS as _LEGACY_SEED_RATE_FIELDS,
+)
+from farm.services.public_crop_values import (
     comparable_copy_fields as _comparable_copy_fields,
 )
 from farm.services.public_crop_values import (
@@ -69,6 +72,9 @@ from farm.services.public_crop_values import (
 )
 from farm.services.public_crop_values import (
     same_snapshot_value as _same_snapshot_value,
+)
+from farm.services.public_crop_values import (
+    skip_legacy_seed_rate_fields as _skip_legacy_seed_rate_fields,
 )
 from farm.services.public_crops import (
     COMPANIONS_FIELD,
@@ -463,12 +469,23 @@ def _pick_conflict_reason(reasons: Sequence[str | None]) -> str:
 
 
 def _group_compared_fields(
-    all_fields: Sequence[str], local: Mapping[str, Any], remote: Mapping[str, Any],
+    all_fields: Sequence[str],
+    local: Mapping[str, Any],
+    remote: Mapping[str, Any],
+    *,
+    explicit_pins: Collection[str] = (),
 ) -> list[tuple[str, list[str]]]:
     grouped: list[tuple[str, list[str]]] = []
     seen: dict[str, list[str]] = {}
+    skip_legacy_seed_rate = _skip_legacy_seed_rate_fields(local, remote)
     for field in all_fields:
         if _skip_derived_germination_types(field, local[field], remote[field]):
+            continue
+        if (
+            skip_legacy_seed_rate
+            and field in _LEGACY_SEED_RATE_FIELDS
+            and field not in explicit_pins
+        ):
             continue
         group_name = _group_name_for_field(field)
         if group_name not in seen:
@@ -627,11 +644,14 @@ def _evaluate_crop_groups(
         _add_companion_values(local, remote, crop, public_crop)
 
     pinned = effective_library_pinned_fields(crop)
+    explicit_pins = get_library_pinned_fields(crop)
     inherited = set(build_inherited_crop_values(crop, index))
     groups: list[BulkFieldGroup] = []
     has_actionable_incoming = False
 
-    for group_name, member_fields in _group_compared_fields(all_fields, local, remote):
+    for group_name, member_fields in _group_compared_fields(
+        all_fields, local, remote, explicit_pins=explicit_pins,
+    ):
         differing_fields = [
             field for field in member_fields
             if not _same_public_field_value(field, local[field], remote[field])

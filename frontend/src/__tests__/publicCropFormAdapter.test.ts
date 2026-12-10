@@ -158,6 +158,25 @@ describe('buildPublicCropUpdatePayload', () => {
     expect(payload.seed_rate_by_cultivation).toBeNull();
   });
 
+  it('keeps empty legacy seed rate fields null when editing a per-cultivation entry', () => {
+    const form = publicCropToCropFormData(buildPublicCrop({
+      cultivation_types: ['pre_cultivation'],
+      seed_rate_by_cultivation: {
+        pre_cultivation: { value: 1, unit: 'seeds_per_plant' },
+      },
+      seed_rate_value: null,
+      seed_rate_unit: null,
+    }));
+
+    const payload = buildPublicCropUpdatePayload({ ...form, harvest_duration_days: 72 }, 3);
+
+    expect(payload.seed_rate_by_cultivation).toEqual({
+      pre_cultivation: { value: 1, unit: 'seeds_per_plant' },
+    });
+    expect(payload.seed_rate_value).toBeNull();
+    expect(payload.seed_rate_unit).toBeNull();
+  });
+
   it('includes notes so public edits update the original-language description', () => {
     const payload = buildPublicCropUpdatePayload(buildCropDraft({
       notes: 'Updated original notes',

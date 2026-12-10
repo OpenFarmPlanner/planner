@@ -1880,15 +1880,25 @@ class CropSerializer(serializers.ModelSerializer):
                     break
 
         if 'seed_rate_by_cultivation' not in errors:
-            if 'pre_cultivation' in seed_rate_by_cultivation:
-                primary = seed_rate_by_cultivation['pre_cultivation']
-            elif 'direct_sowing' in seed_rate_by_cultivation:
-                primary = seed_rate_by_cultivation['direct_sowing']
-            else:
-                primary = None
-            if isinstance(primary, dict):
-                attrs['seed_rate_value'] = float(primary.get('value'))
-                attrs['seed_rate_unit'] = primary.get('unit')
+            self._mirror_primary_seed_rate_to_legacy(attrs, seed_rate_by_cultivation)
+
+    def _mirror_primary_seed_rate_to_legacy(self, attrs, seed_rate_by_cultivation):
+        """Keep populated legacy seed-rate fields synced with the primary cultivation entry."""
+        effective_legacy_value = attrs.get(
+            'seed_rate_value',
+            getattr(self.instance, 'seed_rate_value', None) if self.instance else None,
+        )
+        if effective_legacy_value is None:
+            return
+        if 'pre_cultivation' in seed_rate_by_cultivation:
+            primary = seed_rate_by_cultivation['pre_cultivation']
+        elif 'direct_sowing' in seed_rate_by_cultivation:
+            primary = seed_rate_by_cultivation['direct_sowing']
+        else:
+            primary = None
+        if isinstance(primary, dict):
+            attrs['seed_rate_value'] = float(primary.get('value'))
+            attrs['seed_rate_unit'] = primary.get('unit')
 
     def _validate_seed_rate_fields(self, attrs, errors, cultivation_types):
         """Validate the flat direct-sowing / pre-cultivation seed rate fields."""
