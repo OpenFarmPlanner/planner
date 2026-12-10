@@ -679,7 +679,10 @@
       "dependentData": "Andere Datensätze verweisen auf diesen Import. Die Rücknahme ist gesperrt, damit keine Verweise oder Daten verloren gehen.",
       "undone": "Import rückgängig gemacht",
       "alreadyUndone": "Dieser Import wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen.",
-      "unavailableState": "Der frühere Zustand ist nicht mehr vollständig verfügbar oder kollidiert mit anderen Datensätzen. Die Rücknahme ist gesperrt; es wurde nichts geändert."
+      "unavailableState": "Der frühere Zustand ist nicht mehr vollständig verfügbar oder kollidiert mit anderen Datensätzen. Die Rücknahme ist gesperrt; es wurde nichts geändert.",
+      "growingAreasSummary_one": "{{count}} Anbaufläche importiert",
+      "growingAreasSummary_other": "{{count}} Anbauflächen importiert",
+      "growingAreasUndone": "Anbauflächen-Import rückgängig gemacht"
     }
   },
   "shortcuts": {

@@ -10,6 +10,17 @@ A maioria das páginas tem um botão **Exportar tabela** junto à tabela:
 
 Pode exportar, entre outros, séries, áreas de cultivo, explorações, culturas, colheitas, tarefas, fornecedores e as necessidades de sementes e de plantas de viveiro. Os cabeçalhos das colunas e as datas seguem o idioma da aplicação. O nome do ficheiro começa pelo nome do projeto e termina com a data da exportação.
 
+## Exportar e importar áreas de cultivo
+
+Na página **Áreas de cultivo**, pode exportar explorações, parcelas e canteiros em **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, e voltar a importá-los:
+
+1. Escolha **Importar áreas de cultivo** junto à tabela (ou no menu da área de trabalho no telemóvel).
+2. Se necessário, transfira um modelo com exemplos (**ODS**, **XLSX**, **CSV** ou **JSON**) e edite-o no LibreOffice, Excel ou num editor de texto.
+3. Escolha o ficheiro. Explorações, parcelas e canteiros podem surgir em qualquer ordem; condições de local vazias mantêm-se herdadas.
+4. A pré-visualização apresenta o projeto de destino, a época efetiva, as novas áreas, os registos inalterados ignorados e eventuais conflitos ou erros. Confirme com **Importar**.
+
+As áreas existentes inalteradas são ignoradas; diferenças são apresentadas como conflitos e nunca substituídas. Uma importação concluída pode ser anulada num único passo através do **Histórico do projeto**.
+
 ## Exportar culturas
 
 Em **Culturas → Importar/Exportar** exporta a cultura atual ou todas as culturas:

@@ -10,6 +10,10 @@ from farm.structure.geometry_views import (
     GrowingAreaRemovalPreviewView,
     MixedAreaRemovalConfirmView,
 )
+from farm.structure.import_views import (
+    GrowingAreaImportApplyView,
+    GrowingAreaImportPreviewView,
+)
 from farm.structure.parcel_rotation import ParcelRotationGroupViewSet
 
 from .agent_api.views import (
@@ -216,6 +220,14 @@ urlpatterns = [
     path(
         'growing-area-removal/confirm-group/', MixedAreaRemovalConfirmView.as_view(),
         name='growing-area-removal-confirm-group',
+    ),
+    path(
+        'growing-area-imports/preview/', GrowingAreaImportPreviewView.as_view(),
+        name='growing-area-import-preview',
+    ),
+    path(
+        'growing-area-imports/apply/', GrowingAreaImportApplyView.as_view(),
+        name='growing-area-import-apply',
     ),
     path(
         'project-tabular-export/', ProjectTabularExportView.as_view(),

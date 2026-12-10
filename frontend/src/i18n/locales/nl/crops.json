@@ -679,7 +679,10 @@
       "dependentData": "Andere gegevens verwijzen naar deze import. Ongedaan maken is geblokkeerd om verwijzingen en gegevens te beschermen.",
       "undone": "Import ongedaan gemaakt",
       "alreadyUndone": "Deze import is al ongedaan gemaakt. Gebruik ‘Deze versie herstellen’ om een eerdere projecttoestand te kiezen.",
-      "unavailableState": "De eerdere toestand is niet meer volledig beschikbaar of conflicteert met andere gegevens. Ongedaan maken is geblokkeerd; er is niets gewijzigd."
+      "unavailableState": "De eerdere toestand is niet meer volledig beschikbaar of conflicteert met andere gegevens. Ongedaan maken is geblokkeerd; er is niets gewijzigd.",
+      "growingAreasSummary_one": "{{count}} teeltoppervlak geïmporteerd",
+      "growingAreasSummary_other": "{{count}} teeltoppervlakken geïmporteerd",
+      "growingAreasUndone": "Import van teeltoppervlakken ongedaan gemaakt"
     }
   },
   "shortcuts": {

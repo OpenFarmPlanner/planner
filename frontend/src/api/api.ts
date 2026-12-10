@@ -16,6 +16,9 @@ import type {
   AreaRemovalPreview,
   AreaRemovalReceipt,
   GrowingAreaKind,
+  GrowingAreaImportAreaInput,
+  GrowingAreaImportPreviewResponse,
+  GrowingAreaImportApplyResponse,
   GraphicMeasurementUpdate,
   GeometryChangePreview,
   GeometryChangeRequest,
@@ -863,9 +866,11 @@ export const seasonSetupAPI = {
 };
 
 export const layoutAPI = {
-  listByLocation: (locationId: number, signal?: AbortSignal) => {
+  listByLocation: (locationId: number, signal?: AbortSignal, expectedProjectId?: number) => {
     const path = `/locations/${locationId}/layouts/`;
-    return signal ? http.get<LocationLayoutsResponse>(path, { signal }) : http.get<LocationLayoutsResponse>(path);
+    return signal || expectedProjectId !== undefined
+      ? http.get<LocationLayoutsResponse>(path, { signal, expectedProjectId })
+      : http.get<LocationLayoutsResponse>(path);
   },
   saveByLocation: (locationId: number, payload: LocationLayoutsPayload) =>
     http.put<LocationLayoutsResponse>(`/locations/${locationId}/layouts/`, payload),
@@ -968,6 +973,40 @@ export const locationAPI = {
   updatePathSpacing: (id: number, data: LocationPathSpacing) =>
     http.patch<Location>(`/locations/${id}/`, data),
   delete: (id: number) => http.delete(`/locations/${id}/`),
+};
+
+export interface GrowingAreaImportRequestPayload {
+  areas: GrowingAreaImportAreaInput[];
+  expected_project_id?: number;
+  expected_season_id?: number | null;
+  source_project_id?: number | null;
+  request_id?: string;
+}
+
+export const growingAreaImportAPI = {
+  preview: (
+    payload: GrowingAreaImportRequestPayload,
+    options?: { expectedProjectId?: number; seasonId?: number | null; signal?: AbortSignal },
+  ) => http.post<GrowingAreaImportPreviewResponse>(
+    '/growing-area-imports/preview/',
+    payload,
+    {
+      signal: options?.signal,
+      expectedProjectId: options?.expectedProjectId,
+      ...seasonRequestConfig(options?.seasonId),
+    },
+  ),
+  apply: (
+    payload: GrowingAreaImportRequestPayload,
+    options?: { expectedProjectId?: number; seasonId?: number | null },
+  ) => http.post<GrowingAreaImportApplyResponse>(
+    '/growing-area-imports/apply/',
+    payload,
+    {
+      expectedProjectId: options?.expectedProjectId,
+      ...seasonRequestConfig(options?.seasonId),
+    },
+  ),
 };
 
 export interface ProjectPayload {

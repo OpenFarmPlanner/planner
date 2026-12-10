@@ -1,0 +1,25 @@
+id = "2125-growing-area-import"
+category = "new"
+highlight = true
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Standorte, Parzellen und Beete lassen sich aus ODS, XLSX, CSV oder JSON importieren – mit Vorlagen, Vorschau und passendem Export in allen vier Formaten."
+
+[text.en]
+summary = "Import locations, fields and beds together from ODS, XLSX, CSV or JSON, with templates, a preview and matching exports in all four formats."
+
+[text.fr]
+summary = "Importez sites, parcelles et planches ensemble depuis ODS, XLSX, CSV ou JSON, avec modèles, aperçu et exports harmonisés dans ces quatre formats."
+
+[text.es]
+summary = "Importa ubicaciones, parcelas y bancales juntos desde ODS, XLSX, CSV o JSON, con plantillas, vista previa y exportaciones alineadas en los cuatro formatos."
+
+[text.it]
+summary = "Importa siti, appezzamenti e aiuole insieme da ODS, XLSX, CSV o JSON, con modelli, anteprima ed esportazioni allineate in tutti e quattro i formati."
+
+[text.pt]
+summary = "Importe explorações, parcelas e canteiros a partir de ODS, XLSX, CSV ou JSON, com modelos, pré-visualização e exportações alinhadas nos quatro formatos."
+
+[text.nl]
+summary = "Importeer locaties, percelen en bedden samen uit ODS, XLSX, CSV of JSON, met sjablonen, voorbeeld en bijpassende exports in alle vier formaten."

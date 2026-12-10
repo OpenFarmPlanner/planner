@@ -10,6 +10,17 @@ Most pages have an **Export table** button next to the table:
 
 You can export planting plans, growing areas, locations, crops, harvests, tasks, suppliers and seed and young plant demand, among others. Column headers and dates follow the app language. The file name starts with the project name and ends with the export date.
 
+## Export and import growing areas
+
+On the **Fields & Beds** page you can export locations, fields and beds as **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** or **JSON**, and import them back:
+
+1. Choose **Import growing areas** next to the table (or in the phone workspace menu).
+2. If needed, download a template with examples (**ODS**, **XLSX**, **CSV** or **JSON**) and edit it in LibreOffice, Excel or a text editor.
+3. Choose the file. Locations, fields and beds may appear in any row order; empty site conditions stay inherited instead of becoming overrides.
+4. The preview shows the target project, effective season, new areas, unchanged skipped entries and any conflicts or errors. Confirm with **Import**.
+
+Unchanged existing areas are skipped; differing existing areas are reported as conflicts and never overwritten. A completed import can be undone as a single entry from **Project history**.
+
 ## Export crops
 
 Under **Crops → Import/Export** you export the current crop or all crops:

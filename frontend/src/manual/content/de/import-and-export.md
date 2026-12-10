@@ -10,6 +10,17 @@ Die meisten Seiten haben neben der Tabelle die Schaltfläche **Tabelle exportier
 
 Exportieren kannst du unter anderem Anbaupläne, Anbauflächen, Standorte, Kulturen, Ernten, Aufgaben, Lieferanten sowie Saatgut- und Jungpflanzenbedarf. Spaltenköpfe und Datumsangaben folgen der Sprache der App. Die Datei beginnt mit dem Projektnamen und endet mit dem Exportdatum.
 
+## Anbauflächen exportieren und importieren
+
+Auf der Seite **Anbauflächen** kannst du Standorte, Parzellen und Beete als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** oder **JSON** exportieren und auch wieder importieren:
+
+1. Wähle neben der Tabelle (oder im mobilen Arbeitsbereichsmenü) **Anbauflächen importieren**.
+2. Lade bei Bedarf eine Vorlage mit Beispielen herunter (**ODS**, **XLSX**, **CSV** oder **JSON**) und passe sie in LibreOffice, Excel oder einem Texteditor an.
+3. Wähle die Datei aus. Standorte, Parzellen und Beete dürfen in beliebiger Reihenfolge stehen; leere Standortbedingungen bleiben vererbt statt überschrieben.
+4. Die Vorschau zeigt Zielprojekt, wirksame Saison, neue Flächen, unverändert übersprungene Einträge sowie eventuelle Konflikte oder Fehler. Bestätige anschließend mit **Importieren**.
+
+Bestehende unveränderte Flächen werden übersprungen; abweichende bestehende Flächen werden als Konflikt gemeldet und nicht überschrieben. Ein abgeschlossener Import lässt sich über den **Projektverlauf** als einzelner Schritt rückgängig machen.
+
 ## Kulturen exportieren
 
 Unter **Kulturen → Import/Export** exportierst du die aktuelle Kultur oder alle Kulturen:

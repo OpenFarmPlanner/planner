@@ -40,6 +40,8 @@ import { getProjectSetupAction } from './requirementFlow';
 import type { RootLayoutOutletContext, TopbarContextAction } from '../navigation/topbarTypes';
 import { useTheme, type SxProps, type Theme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
+import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
+import { GrowingAreaImportDialog } from '../components/hierarchy/GrowingAreaImportDialog';
 import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
 import { useIsMobileHierarchyLayout } from '../components/hierarchy/hooks/useIsMobileHierarchyLayout';
 import { hasPersistedEntityId } from '../components/hierarchy/utils/hierarchyUtils';
@@ -171,6 +173,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const [globalActionSuccess, setGlobalActionSuccess] = useState<string>('');
   const [createFieldRequest, setCreateFieldRequest] = useState(0);
   const [addLocationDialogOpen, setAddLocationDialogOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [newLocationName, setNewLocationName] = useState('');
   const isTouchDevice = useMediaQuery('(pointer: coarse)');
   // Below `sm`, or in short-viewport phone landscape, the hierarchy grid is
@@ -567,13 +570,22 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
     : t('hierarchy:emptyAreas.missingLocationDescription');
   // Plots are added from the location row's add action, so the card only
   // points there; it offers a button only while no location exists.
+  const openImportDialog = useCallback(() => {
+    setImportDialogOpen(true);
+  }, []);
+  const handleAreasImported = useCallback(async () => {
+    await hierarchyData.fetchData();
+  }, [hierarchyData]);
   const emptyAreaActions = useMemo<EmptyStateAction[]>(() => (
     shouldShowMissingFieldsState
       ? []
       : canCreatePhysicalAreas
-        ? [{ label: t('hierarchy:actions.createLocation'), onClick: openAddLocationDialog, icon: <AddIcon fontSize="small" /> }]
+        ? [
+            { label: t('hierarchy:actions.createLocation'), onClick: openAddLocationDialog, icon: <AddIcon fontSize="small" /> },
+            { label: t('hierarchy:import.action'), onClick: openImportDialog, icon: <FileUploadOutlinedIcon fontSize="small" /> },
+          ]
         : []
-  ), [canCreatePhysicalAreas, openAddLocationDialog, shouldShowMissingFieldsState, t]);
+  ), [canCreatePhysicalAreas, openAddLocationDialog, openImportDialog, shouldShowMissingFieldsState, t]);
 
   const editGraphically = useCallback(() => {
     const position = listPositionRef.current?.();
@@ -883,6 +895,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
               onAddIndividualPlants={onAddIndividualPlants}
               plantingPlanHierarchy={plantingPlanHierarchy}
               plantingPlanHierarchyLoading={growingAreaPlans.loading}
+              onOpenImport={canCreatePhysicalAreas ? openImportDialog : undefined}
             />
           ) : (
             <FieldsBedsHierarchy
@@ -903,6 +916,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
               plantingPlanHierarchy={plantingPlanHierarchy}
               plantingPlanHierarchyLoading={growingAreaPlans.loading}
               activeSeasonId={activeSeason?.id}
+              onOpenImport={canCreatePhysicalAreas ? openImportDialog : undefined}
             />
           )}</PageContainer>
         ) : null}
@@ -941,6 +955,19 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
           </DialogActions>
         </Box>
       </Dialog>
+      <GrowingAreaImportDialog
+        open={importDialogOpen}
+        projectId={projectId}
+        projectName={outletContext?.activeProject?.project_name}
+        season={activeSeason ? {
+          id: activeSeason.id,
+          label: activeSeason.label,
+          start_date: activeSeason.start_date,
+          end_date: activeSeason.end_date,
+        } : null}
+        onClose={() => setImportDialogOpen(false)}
+        onImported={handleAreasImported}
+      />
       {rotationDialog}
     </ParcelRotationContext.Provider>
   );

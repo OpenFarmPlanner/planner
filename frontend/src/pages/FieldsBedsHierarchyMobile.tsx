@@ -1,5 +1,6 @@
 import { GrowingAreaExportAction } from '../components/hierarchy/GrowingAreaExportAction';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
+import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
 /**
  * Mobile (< sm) counterpart to `FieldsBedsHierarchy.tsx`: the touch-friendly
  * indented list + bottom sheet described in
@@ -62,6 +63,7 @@ interface FieldsBedsHierarchyMobileProps {
   onOpenDetails?: (path: string, position: GrowingAreaListPosition) => void;
   restoredPosition?: GrowingAreaListPosition;
   listPositionRef?: React.RefObject<(() => GrowingAreaListPosition) | null>;
+  onOpenImport?: () => void;
 }
 
 type SheetState =
@@ -83,6 +85,7 @@ function FieldsBedsHierarchyMobile({
   onOpenDetails,
   restoredPosition,
   listPositionRef,
+  onOpenImport,
 }: FieldsBedsHierarchyMobileProps) {
   const { manage: manageRotationGroups } = useContext(ParcelRotationContext);
   const { t } = useTranslation(["hierarchy", "common"]);
@@ -378,6 +381,9 @@ function FieldsBedsHierarchyMobile({
           renderTrigger={open => <GrowingAreaWorkspaceMenu>{select => [
             manageRotationGroups && <MenuItem key="rotation" aria-haspopup="dialog" onClick={() => select(manageRotationGroups)} sx={{ minHeight: 44 }}>
               <ListItemIcon><AutorenewIcon fontSize="small" /></ListItemIcon>{t('hierarchy:parcelRotation.manage')}
+            </MenuItem>,
+            onOpenImport && <MenuItem key="import" aria-haspopup="dialog" onClick={() => select(onOpenImport)} sx={{ minHeight: 44 }}>
+              <ListItemIcon><FileUploadOutlinedIcon fontSize="small" /></ListItemIcon>{t('hierarchy:import.action')}
             </MenuItem>,
             <MenuItem key="export" aria-haspopup="dialog" onClick={() => select(open)} sx={{ minHeight: 44 }}>
               <ListItemIcon><FileDownloadOutlinedIcon fontSize="small" /></ListItemIcon>{t('common:tableExport.action')}

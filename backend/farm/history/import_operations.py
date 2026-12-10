@@ -172,6 +172,15 @@ def _record_import_request(
         else:
             # Keep a replayable receipt for a no-op without showing an empty history group.
             batch.revisions.filter(entity_type="project").delete()
+    if summary.get("source") == "growing_area_import":
+        batch.context["source"] = "growing_area_import"
+        batch.context["created_count"] = summary.get("created_count", 0)
+        batch.context["updated_count"] = 0
+        batch.context["skipped_count"] = summary.get("skipped_count", 0)
+        for key in ("location_count", "field_count", "bed_count", "season_label"):
+            if summary.get(key) is not None:
+                batch.context[key] = summary[key]
+        return summary
     statuses = batch.context.setdefault("_crop_statuses", {})
     for receipt in summary.get("results", []):
         if receipt["status"] in ("created", "updated"):
@@ -239,12 +248,17 @@ def import_undo_preview(project: Project, batch: BatchOperation) -> dict[str, An
     conflicts = []
     deleting: set[tuple[type, int]] = set()
     created = updated = 0
+    counted_labels = (
+        {"location", "field", "bed"}
+        if batch.context.get("source") == "growing_area_import"
+        else {"crop"}
+    )
     for label, rows in changes.items():
         if label not in _MODELS:
             raise ImportOperationConflict("incompatible import history")
         for pk, change in rows.items():
             is_created = change["before"] is None
-            if label == "crop":
+            if label in counted_labels:
                 created += int(is_created)
                 updated += int(not is_created)
             if change.get("interleaved_edit") or not _matches_after_image(

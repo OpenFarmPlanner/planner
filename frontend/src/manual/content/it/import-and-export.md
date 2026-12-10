@@ -10,6 +10,17 @@ La maggior parte delle pagine ha il pulsante **Esporta tabella** accanto alla ta
 
 Puoi esportare, tra l’altro, il piano colturale, le superfici coltivate, i siti, le colture, le raccolte, le attività, i fornitori e i fabbisogni di sementi e di piantine. Intestazioni di colonna e date seguono la lingua dell’app. Il nome del file inizia con il nome del progetto e finisce con la data di esportazione.
 
+## Esportare e importare superfici coltivate
+
+Nella pagina **Superfici coltivate** puoi esportare siti, appezzamenti e aiuole in **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, e reimportarli:
+
+1. Scegli **Importa superfici coltivate** accanto alla tabella (o nel menu dell’area di lavoro su mobile).
+2. Se serve, scarica un modello con esempi (**ODS**, **XLSX**, **CSV** o **JSON**) e modificalo con LibreOffice, Excel o un editor di testo.
+3. Scegli il file. Siti, appezzamenti e aiuole possono comparire in qualsiasi ordine; le condizioni del sito vuote restano ereditate.
+4. L’anteprima mostra progetto di destinazione, stagione attiva, nuove superfici, voci invariate saltate ed eventuali conflitti o errori. Conferma con **Importa**.
+
+Le superfici esistenti invariate vengono saltate; eventuali differenze vengono segnalate come conflitti senza sovrascrivere i dati. Un’importazione completata può essere annullata in un solo passaggio dalla **Cronologia del progetto**.
+
 ## Esportare colture
 
 In **Colture → Importa/Esporta** esporti la coltura corrente o tutte le colture:

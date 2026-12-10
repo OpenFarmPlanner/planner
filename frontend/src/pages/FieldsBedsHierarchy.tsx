@@ -46,7 +46,9 @@ import type {
   GridRowModesModel,
   GridRowParams,
 } from "@mui/x-data-grid";
-import { Box, Alert, useMediaQuery } from "@mui/material";
+import { Box, Alert, IconButton, useMediaQuery } from "@mui/material";
+import FileUploadOutlinedIcon from "@mui/icons-material/FileUploadOutlined";
+import { AppTooltip } from "../components/AppTooltip";
 import { GridPreferencePanelsValue } from "@mui/x-data-grid";
 import { useColumnVisibility } from "../hooks/useColumnVisibility";
 import { useGrowingAreaSearch } from "../components/hierarchy/hooks/useGrowingAreaSearch";
@@ -174,6 +176,7 @@ interface FieldsBedsHierarchyProps {
   onOpenDetails?: (path: string, position: GrowingAreaListPosition) => void;
   restoredPosition?: GrowingAreaListPosition;
   listPositionRef?: React.RefObject<(() => GrowingAreaListPosition) | null>;
+  onOpenImport?: () => void;
 }
 
 const DEFAULT_HIDDEN_COLUMN_FIELDS = [PARCEL_ROTATION_COLUMN_FIELD, ...SITE_CONDITION_COLUMN_FIELDS, PLANNED_PLANT_COUNT_FIELD];
@@ -203,6 +206,7 @@ function FieldsBedsHierarchy({
   onOpenDetails,
   restoredPosition,
   listPositionRef,
+  onOpenImport,
 }: FieldsBedsHierarchyProps) {
   const LOCATION_ROW_HEIGHT = 46;
   const FIELD_ROW_HEIGHT = 42;
@@ -2079,6 +2083,18 @@ function FieldsBedsHierarchy({
             onColumnsPanelOpenChange={setIsColumnsPanelOpen}
             columnsButtonRef={setColumnsAnchorEl}
             viewControls={<>{manageRotationGroups && <ParcelRotationManageButton onClick={manageRotationGroups} />}
+              {onOpenImport ? (
+                <AppTooltip title={t('hierarchy:import.action')}>
+                  <IconButton
+                    aria-label={t('hierarchy:import.action')}
+                    aria-haspopup="dialog"
+                    onClick={onOpenImport}
+                    sx={{ width: 44, height: 44, flexShrink: 0 }}
+                  >
+                    <FileUploadOutlinedIcon />
+                  </IconButton>
+                </AppTooltip>
+              ) : null}
               <GrowingAreaExportAction projectId={projectId} sort={hierarchySortConfig} search={growingAreaSearch} /></>}
           />
         ) : null}
