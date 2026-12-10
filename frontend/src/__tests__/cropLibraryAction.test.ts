@@ -356,3 +356,71 @@ describe('canUnlinkPublicCrop', () => {
     expect(resolveCropLibraryAction(unlinked)).toMatchObject({ kind: 'publish', trigger: 'publish' });
   });
 });
+
+describe('pending proposal with newer local edits (#2416)', () => {
+  it('offers updateProposal when a linked crop has newer local changes beyond its pending proposal', () => {
+    const action = resolveCropLibraryAction(
+      crop({
+        source_public_crop: 9,
+        public_publish_blocked_reason: null,
+        public_change_proposal_pending: true,
+        public_change_proposal_has_updates: true,
+      }),
+      inSync,
+    );
+    expect(action).toMatchObject({
+      kind: 'updateProposal',
+      variant: 'button',
+      labelKey: 'libraryAction.updateProposal',
+      tooltipKey: 'libraryAction.updateProposalTooltip',
+      trigger: 'publish',
+      disabled: false,
+    });
+    expect(resolveCropLibraryStatusVisual(action)).toBe('push');
+  });
+
+  it('keeps the proposalPending chip reachable even when local values match the library again', () => {
+    const action = resolveCropLibraryAction(
+      crop({
+        source_public_crop: 9,
+        public_publish_blocked_reason: 'no_changes',
+        public_change_proposal_pending: true,
+        public_change_proposal_has_updates: false,
+      }),
+      inSync,
+    );
+    expect(action).toMatchObject({
+      kind: 'proposalPending',
+      variant: 'chip',
+      trigger: 'contributions',
+    });
+  });
+
+  it('handles unlinked crops with a pending new-publish draft', () => {
+    const unchangedDraft = resolveCropLibraryAction(
+      crop({
+        public_change_proposal_pending: true,
+        public_change_proposal_has_updates: false,
+      }),
+      inSync,
+    );
+    expect(unchangedDraft).toMatchObject({
+      kind: 'proposalPending',
+      variant: 'chip',
+      trigger: 'contributions',
+    });
+
+    const editedDraft = resolveCropLibraryAction(
+      crop({
+        public_change_proposal_pending: true,
+        public_change_proposal_has_updates: true,
+      }),
+      inSync,
+    );
+    expect(editedDraft).toMatchObject({
+      kind: 'updateProposal',
+      variant: 'button',
+      trigger: 'publish',
+    });
+  });
+});

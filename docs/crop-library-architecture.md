@@ -1230,6 +1230,40 @@ project API tokens, and remote MCP tools (`list_my_contributions`,
 `get_my_contribution`, `list_project_contributions`, `get_project_contribution`)
 with identical permission and tenancy rules.
 
+Pending contributions are deduplicated and safely consolidated in
+`farm/services/public_crop_proposal_dedupe.py` (#2416):
+- **Canonical no-op dropping**: field groups whose normalized values match the
+  entry's current/inherited baseline (including Decimal precision, whitespace,
+  unordered lists, and effective inherited values) are dropped before saving;
+  if no effective groups remain, no proposal is created and moderators are not
+  notified.
+- **Single active edit proposal per contributor and target entry**: repeated
+  `edit` / `sync_push` submissions by the same contributor on the same
+  `PublicCrop` consolidate under row locking and a partial `UniqueConstraint`
+  on `active_dedupe_key`. Identical repeats are idempotent; explicit updates
+  replace only the submitted field groups while preserving omitted groups and
+  each group's original `base_state` / `base_version`; explicitly restoring a
+  group back to its baseline cancels that group and withdraws the proposal if
+  none remain. Proposals from different contributors are never merged, and live
+  library edits never silently rebase an open proposal's baseline.
+- **Single active new-publish draft per contributor and originating project
+  crop**: re-publishing the same project crop at the same granularity
+  (`publish_as_general`) updates the single pending draft `PublicCrop` in place
+  (keeping its PK stable for co-published variety dependencies), while distinct
+  varieties, projects, and contributors stay separate.
+- **Revision bumps, stale review invalidation, and safe moderator merge**:
+  every effective update increments `PublicCropChangeProposal.revision`,
+  advances `updated_at`, appends to `consolidation_events`, and updates the
+  existing moderator notification in place. Both approve and reject reject
+  stale snapshots with `409 proposal_review_stale`. When the contributor makes
+  newer local edits while a proposal is pending, the crop detail header shows
+  both **"Update proposal"** (`updateProposal`) and the clickable
+  **"Proposal under review"** chip. Legacy or cross-contributor overlaps are
+  surfaced as privacy-safe `merge_candidates` in the moderation UI and
+  `/api/public-crops/moderation-queue/{id}/`; moderators can safely merge only
+  same-contributor pending duplicates (`POST .../merge/`), marking the absorbed
+  row `status='merged'` with `merged_into`.
+
 ### Sorte → Kultur value inheritance
 
 The crop's **Latin name** (`Crop.botanical_name`, "Lateinischer Name") is one

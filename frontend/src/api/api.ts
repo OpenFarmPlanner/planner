@@ -515,8 +515,32 @@ export const publicCropAPI = {
         ...(groupDecisions ? { group_decisions: groupDecisions } : {}),
       },
     ),
-  rejectChangeProposal: (id: number, proposalId: number, reviewNote = '') =>
-    http.post<PublicCropChangeProposal>(`/public-crops/${id}/change-proposals/${proposalId}/reject/`, { review_note: reviewNote }),
+  rejectChangeProposal: (
+    id: number,
+    proposalId: number,
+    reviewNote = '',
+    reviewed?: Pick<
+      PublicCropChangeProposalReviewedState,
+      'expected_version' | 'expected_proposal_updated_at' | 'expected_proposal_revision'
+    >,
+  ) =>
+    http.post<PublicCropChangeProposal>(
+      `/public-crops/${id}/change-proposals/${proposalId}/reject/`,
+      { review_note: reviewNote, ...(reviewed ?? {}) },
+    ),
+  mergeChangeProposal: (
+    id: number,
+    proposalId: number,
+    sourceProposalId: number,
+    reviewed: Pick<
+      PublicCropChangeProposalReviewedState,
+      'expected_version' | 'expected_proposal_updated_at' | 'expected_proposal_revision'
+    >,
+  ) =>
+    http.post<PublicCropChangeProposal>(
+      `/public-crops/${id}/change-proposals/${proposalId}/merge/`,
+      { source_proposal_id: sourceProposalId, ...reviewed },
+    ),
   myContributions: (params?: {
     status?: CropLibraryContributionStatusFilter;
     crop_species?: number;

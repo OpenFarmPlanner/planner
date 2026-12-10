@@ -292,7 +292,10 @@ describe('PublicLibraryModerationPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
     await user.click(within(dialog).getByRole('button', { name: 'Ablehnen' }));
 
-    await waitFor(() => expect(apiMocks.rejectChangeProposal).toHaveBeenCalledWith(42, 11, ''));
+    await waitFor(() => expect(apiMocks.rejectChangeProposal).toHaveBeenCalledWith(42, 11, '', {
+      expected_version: 4,
+      expected_proposal_updated_at: '2026-07-27T08:00:00.123456Z',
+    }));
     // Two calls: the initial load and the reload after the decision.
     await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(2));
   });

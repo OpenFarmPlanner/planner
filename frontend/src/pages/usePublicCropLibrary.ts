@@ -326,10 +326,25 @@ export function usePublicCropLibrary({
     try {
       setPublishingCropId(selectedCrop.id);
       const result = await pushSyncFields(selectedCrop.id, data);
-      showSnackbar(
-        t(result.operation === 'pending_moderation' ? 'library.sync.pendingModeration' : 'library.sync.success', { name }),
-        'success',
-      );
+      let syncMessageKey = 'library.sync.success';
+      let syncSeverity: 'success' | 'info' = 'success';
+      if (result.operation === 'pending_moderation') {
+        if (result.proposal_outcome === 'updated') {
+          syncMessageKey = 'library.sync.proposalUpdated';
+        } else if (result.proposal_outcome === 'unchanged') {
+          syncMessageKey = 'library.sync.proposalUnchanged';
+          syncSeverity = 'info';
+        } else if (result.proposal_outcome === 'withdrawn') {
+          syncMessageKey = 'library.sync.proposalWithdrawn';
+          syncSeverity = 'info';
+        } else if (result.proposal_outcome === 'no_op') {
+          syncMessageKey = 'library.sync.proposalNoOp';
+          syncSeverity = 'info';
+        } else {
+          syncMessageKey = 'library.sync.pendingModeration';
+        }
+      }
+      showSnackbar(t(syncMessageKey, { name }), syncSeverity);
       await refreshPublicCropStatusContext();
       return { success: true };
     } catch (error) {
@@ -387,12 +402,22 @@ export function usePublicCropLibrary({
           })) } : {}),
         } : {}),
       });
-      const publishMessageKeys = {
+      const publishMessageKeys: Record<string, string> = {
         updated: 'library.updateSuccess',
         pending_moderation: 'library.publishPendingModeration',
         created: 'library.publishSuccess',
-      } as const;
-      const messages = [t(publishMessageKeys[response.data.operation] ?? publishMessageKeys.created, {
+        withdrawn: 'library.sync.proposalWithdrawn',
+        no_op: 'library.sync.proposalNoOp',
+      };
+      let primaryKey: string = publishMessageKeys[response.data.operation] ?? publishMessageKeys.created;
+      if (response.data.operation === 'pending_moderation') {
+        if (response.data.proposal_outcome === 'updated') {
+          primaryKey = 'library.publishPendingDraftUpdated';
+        } else if (response.data.proposal_outcome === 'unchanged') {
+          primaryKey = 'library.publishPendingDraftUnchanged';
+        }
+      }
+      const messages = [t(primaryKey, {
         name: formatCropDisplayName(selectedCrop),
       })];
       const outcomes = response.data.varieties;

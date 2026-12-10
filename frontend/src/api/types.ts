@@ -154,8 +154,10 @@ export interface Crop {
   public_publish_blocked_reason?: PublicPublishBlockedReason | null;
   /** True while this crop's own library entry sits under a crop species no moderator reviewed yet. */
   public_crop_species_pending?: boolean;
-  /** True while the user's own edit proposal for the linked library entry awaits moderation. */
+  /** True while the user's own edit or new-publish proposal for this crop awaits moderation. */
   public_change_proposal_pending?: boolean;
+  /** True when the crop has newer local changes beyond its active pending proposal (#2416). */
+  public_change_proposal_has_updates?: boolean;
   /** Lifecycle status of the linked library entry; the link outlives a withdrawal or removal. */
   source_public_crop_status?: PublicCropStatus | null;
   /** Display name of the linked library entry, so the crop never needs the public endpoint for it. */
@@ -674,9 +676,17 @@ export interface CropPublicSyncRequest {
   accepted_public_library_terms?: boolean;
 }
 
+export type ProposalSubmissionOutcome =
+  | 'created'
+  | 'updated'
+  | 'unchanged'
+  | 'no_op'
+  | 'withdrawn';
+
 export interface CropPublicSyncResponse {
-  /** `pending_moderation`: the pushed values became an edit proposal. */
-  operation: 'synced' | 'pending_moderation';
+  /** `pending_moderation`: the pushed values became or updated an edit proposal. */
+  operation: 'synced' | 'pending_moderation' | 'no_op' | 'withdrawn';
+  proposal_outcome?: ProposalSubmissionOutcome | null;
   crop: Crop;
   change_proposal: PublicCropChangeProposal | null;
 }
@@ -768,6 +778,36 @@ export interface CropLibraryContributionComment {
   created_at: string | null;
 }
 
+export interface ProposalConsolidationEvent {
+  at: string;
+  action: 'updated' | 'merged' | 'withdrawn_noop';
+  revision: number;
+  updated_groups?: string[];
+  cancelled_groups?: string[];
+  source_proposal_id?: number;
+  merged_by?: string | null;
+  summary?: string;
+}
+
+export type ProposalMergeCandidateReason =
+  | 'same_contributor_duplicate'
+  | 'same_entry_other_contributor'
+  | 'pending_exact_identity';
+
+export interface PublicCropProposalMergeCandidate {
+  proposal_id: number;
+  public_crop_id: number;
+  public_crop_label: string;
+  kind: CropLibraryContributionKind;
+  revision: number;
+  contributor: CropLibraryContributionContributor;
+  fields: string[];
+  created_at: string | null;
+  updated_at: string | null;
+  match_reason: ProposalMergeCandidateReason;
+  can_merge: boolean;
+}
+
 export interface CropLibraryContribution {
   id: number;
   status: PublicCropChangeProposalStatus;
@@ -780,6 +820,7 @@ export interface CropLibraryContribution {
   source_project: CropLibraryContributionSourceProject | null;
   base_version: number | null;
   base_status: PublicCropChangeProposalBaseStatus;
+  revision?: number;
   restore_version: number | null;
   contributor: CropLibraryContributionContributor;
   reviewer: CropLibraryContributionReviewer | null;
@@ -795,6 +836,7 @@ export interface CropLibraryContribution {
 export interface CropLibraryContributionDetail extends CropLibraryContribution {
   proposed_data: Partial<PublicCrop>;
   group_decisions: PublicCropProposalGroupDecision[];
+  consolidation_events?: ProposalConsolidationEvent[];
   review: PublicCropProposalReview;
   moderator_comments: CropLibraryContributionComment[];
 }
@@ -809,10 +851,11 @@ export interface CropLibraryContributionsListResponse {
 
 export type PublicCropChangeProposalBaseStatus = 'recorded' | 'unknown' | 'not_applicable';
 
-/** The state a moderator reviewed, which an approval must still match. */
+/** The state a moderator reviewed, which an approval or rejection must still match. */
 export interface PublicCropChangeProposalReviewedState {
   expected_version: number;
   expected_proposal_updated_at: string;
+  expected_proposal_revision?: number;
   /** Explicit confirmation for a proposal without a recorded base. */
   review_against_current?: boolean;
 }
@@ -884,10 +927,11 @@ export interface PublicCropEntryReference {
   label: string;
 }
 
-/** The moderator-only field-group review of a proposal (#2414, #2415). */
+/** The moderator-only field-group review of a proposal (#2414, #2415, #2416). */
 export interface PublicCropProposalReview {
   proposal: number;
   proposal_updated_at: string;
+  proposal_revision?: number;
   kind: PublicCropChangeProposalKind;
   status: PublicCropProposalReviewStatus;
   base_status: PublicCropChangeProposalBaseStatus;
@@ -900,6 +944,7 @@ export interface PublicCropProposalReview {
   inherits_from: PublicCropEntryReference | null;
   identity_conflict: PublicCropEntryReference | null;
   decisions: PublicCropProposalGroupDecision[];
+  merge_candidates?: PublicCropProposalMergeCandidate[];
 }
 
 export interface PublicCropChangeProposal {
@@ -921,6 +966,8 @@ export interface PublicCropChangeProposal {
   base_version?: number | null;
   /** `unknown` for edit proposals submitted before their base was recorded. */
   base_status?: PublicCropChangeProposalBaseStatus;
+  revision?: number;
+  consolidation_events?: ProposalConsolidationEvent[];
   status: PublicCropChangeProposalStatus;
   proposed_by_label?: string;
   reviewed_by_label?: string;
@@ -1447,6 +1494,22 @@ export interface CoPublishedVariety {
   base_version?: number;
 }
 
+export interface PendingDraftProposalSummary {
+  id: number;
+  revision: number;
+  summary: string;
+  updated_at: string;
+}
+
+export interface PendingDuplicateCandidate {
+  proposal_id: number | null;
+  is_mine: boolean;
+  name: string;
+  variety: string;
+  crop_species_id: number | null;
+  created_at: string;
+}
+
 export interface PublishPublicCropPreview {
   crop_species: Pick<CropSpecies, 'id' | 'name'> | null;
   original_language_code: string;
@@ -1462,6 +1525,8 @@ export interface PublishPublicCropPreview {
   unpublishable_plant_health_count?: number;
   requires_moderation?: boolean;
   variety_parent?: VarietyPublicationParent | null;
+  pending_draft_proposal?: PendingDraftProposalSummary | null;
+  pending_duplicates?: PendingDuplicateCandidate[];
 }
 
 export interface PublishPublicCropResponse {
@@ -1470,9 +1535,10 @@ export interface PublishPublicCropResponse {
    * of published: the response then carries `change_proposal` and no
    * `public_crop`.
    */
-  operation: 'created' | 'updated' | 'pending_moderation';
+  operation: 'created' | 'updated' | 'pending_moderation' | 'no_op' | 'withdrawn';
+  proposal_outcome?: ProposalSubmissionOutcome | null;
   public_crop?: PublicCrop;
-  change_proposal?: PublicCropChangeProposal;
+  change_proposal?: PublicCropChangeProposal | null;
   duplicates: PublicCropDuplicateCandidate[];
   varieties?: { published: number; linked: number; pending_moderation: number };
 }

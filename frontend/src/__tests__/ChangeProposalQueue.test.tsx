@@ -50,6 +50,10 @@ interface RenderOptions {
   loading?: boolean;
   busyAction?: string | null;
   loadReview?: (item: PublicCropChangeProposal) => Promise<PublicCropProposalReview>;
+  onMerge?: (
+    item: PublicCropChangeProposal,
+    sourceProposalId: number,
+  ) => Promise<PublicCropChangeProposal | null>;
 }
 
 const renderQueue = ({
@@ -57,6 +61,7 @@ const renderQueue = ({
   loading = false,
   busyAction = null,
   loadReview = emptyReviewLoader,
+  onMerge,
 }: RenderOptions = {}) => {
   const onReview = vi.fn().mockResolvedValue(undefined);
   const formatDate = (value?: string | null) => (value ? '23.03.2026' : '');
@@ -68,6 +73,7 @@ const renderQueue = ({
       formatDate={formatDate}
       loadReview={loadReview}
       onReview={onReview}
+      onMerge={onMerge}
     />,
   );
   return { ...view, onReview };
@@ -778,5 +784,58 @@ describe('ChangeProposalQueue field-group review', () => {
     expect(within(dialog()).getByText('Vlies auflegen')).toBeVisible();
     expect(within(dialog()).getByRole('button', { name: 'Annehmen' })).toBeDisabled();
     expect(within(dialog()).getByRole('button', { name: 'Ablehnen' })).toBeEnabled();
+  });
+
+  it('shows revision chip and merge candidates, allowing merge only for same-contributor duplicates (#2416)', async () => {
+    const user = userEvent.setup();
+    const item = proposal({ id: 10, revision: 3 });
+    const onMerge = vi.fn().mockResolvedValue({ ...item, revision: 4 });
+    renderQueue({
+      proposals: [item],
+      onMerge,
+      loadReview: () => Promise.resolve(groupReview(item, {
+        proposal_revision: 3,
+        merge_candidates: [
+          {
+            proposal_id: 11,
+            public_crop_id: item.public_crop,
+            public_crop_label: 'Tomate (Matina)',
+            kind: 'edit',
+            revision: 1,
+            contributor: { display_name: 'Gärtnerin', trust_level: 'new' },
+            fields: ['notes'],
+            created_at: '2026-04-02T10:00:00Z',
+            updated_at: '2026-04-02T10:00:00Z',
+            match_reason: 'same_contributor_duplicate',
+            can_merge: true,
+          },
+          {
+            proposal_id: 12,
+            public_crop_id: item.public_crop,
+            public_crop_label: 'Tomate (Matina)',
+            kind: 'edit',
+            revision: 1,
+            contributor: { display_name: 'Anderer Betrieb', trust_level: 'new' },
+            fields: ['notes'],
+            created_at: '2026-04-02T11:00:00Z',
+            updated_at: '2026-04-02T11:00:00Z',
+            match_reason: 'same_entry_other_contributor',
+            can_merge: false,
+          },
+        ],
+      })),
+    });
+
+    expect(screen.getByText('Rev. 3')).toBeVisible();
+    await openReview(user);
+
+    const mergeButton = within(dialog()).getByRole('button', { name: 'Zusammenführen' });
+    expect(mergeButton).toBeEnabled();
+    expect(within(dialog()).getByText(/Weiterer offener Vorschlag \(#12\) von Anderer Betrieb/)).toBeVisible();
+    // Only ONE merge button exists (never for the other contributor's proposal).
+    expect(within(dialog()).getAllByRole('button', { name: 'Zusammenführen' })).toHaveLength(1);
+
+    await user.click(mergeButton);
+    expect(onMerge).toHaveBeenCalledWith(item, 11);
   });
 });

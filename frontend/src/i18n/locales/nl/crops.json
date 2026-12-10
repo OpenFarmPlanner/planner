@@ -1329,7 +1329,9 @@
       "entryWithdrawn": "Item ingetrokken",
       "entryUnavailableTooltip": "Het gekoppelde item staat niet meer in de gewassenbibliotheek. Je kunt de koppeling verwijderen of wachten tot het wordt hersteld.",
       "republish": "Opnieuw publiceren",
-      "republishTooltip": "Publiceer het ingetrokken item opnieuw in de gewassenbibliotheek."
+      "republishTooltip": "Publiceer het ingetrokken item opnieuw in de gewassenbibliotheek.",
+      "updateProposal": "Voorstel bijwerken",
+      "updateProposalTooltip": "Je hebt nieuwere lokale wijzigingen. Dien ze in om je openstaande voorstel bij te werken."
     },
     "publishSuccess": "‘{{name}}’ is in de gewassenbibliotheek gepubliceerd.",
     "publishPendingModeration": "‘{{name}}’ is ter beoordeling ingediend en verschijnt in de gewassenbibliotheek zodra een moderator het heeft goedgekeurd.",
@@ -1536,6 +1538,15 @@
           "approvePartial": "Gedeeltelijk goedkeuren",
           "partialSuccess": "De bijdrage is gedeeltelijk goedgekeurd.",
           "resultInvalid": "De goedgekeurde waarden vormen op zichzelf geen geldig item. Keur de samenhangende groepen samen goed of wijs ze samen af."
+        },
+        "revisionChip": "Rev. {{revision}}",
+        "mergeCandidates": {
+          "mergeAction": "Samenvoegen",
+          "sameContributor": "Nog een openstaand voorstel (#{{id}}, {{date}}) van dezelfde persoon voor dit item. Je kunt beide veilig samenvoegen.",
+          "pendingIdentity": "Er wacht nog een openstaand voorstel (#{{id}}) voor ‘{{name}}’ van {{contributor}} op beoordeling.",
+          "otherContributor": "Nog een openstaand voorstel (#{{id}}) van {{contributor}} voor hetzelfde item (afzonderlijk beoordelen).",
+          "mergeSuccess": "De voorstellen zijn samengevoegd.",
+          "mergeError": "De voorstellen konden niet worden samengevoegd."
         }
       },
       "speciesAliases": {
@@ -1750,7 +1761,10 @@
         "missingCropSpecies": "Kies een officiële gewassoort.",
         "cropSpeciesUnavailable": "De toegewezen gewassoort is niet meer beschikbaar in de gewassenbibliotheek. Kies een officiële gewassoort.",
         "missingOriginalLanguage": "Kies de oorspronkelijke taal."
-      }
+      },
+      "pendingDraftNotice": "Je hebt al een openstaand publicatieconcept (revisie {{revision}}) voor dit gewas. Bij indienen wordt dit concept bijgewerkt.",
+      "pendingDuplicatesNotice_one": "Er staat al 1 openstaand voorstel voor hetzelfde item. De moderatie controleert mogelijke overlap.",
+      "pendingDuplicatesNotice_other": "Er staan al {{count}} openstaande voorstellen voor hetzelfde item. De moderatie controleert mogelijke overlap."
     },
     "filters": {
       "variety": "Ras",
@@ -1890,7 +1904,12 @@
       "summaryLocal_one": "{{count}} waarde blijft uitsluitend lokaal",
       "summaryLocal_other": "{{count}} waarden blijven uitsluitend lokaal",
       "summaryThree": "{{first}}, {{second}}, {{third}}.",
-      "localInfo": "Lokaal vastgezette waarden gelden alleen voor je bedrijf, bijvoorbeeld vanwege een ander klimaat of een andere hoogteligging. Ze worden niet gedeeld of door updates uit de gewassenbibliotheek overschreven."
+      "localInfo": "Lokaal vastgezette waarden gelden alleen voor je bedrijf, bijvoorbeeld vanwege een ander klimaat of een andere hoogteligging. Ze worden niet gedeeld of door updates uit de gewassenbibliotheek overschreven.",
+      "updatingPendingProposal": "Je hebt al een openstaand voorstel voor dit bibliotheekitem. Je gewijzigde waarden werken dat voorstel bij.",
+      "proposalUpdated": "Je openstaande voorstel is bijgewerkt met de nieuwe waarden.",
+      "proposalUnchanged": "Je openstaande voorstel bevat deze wijzigingen al.",
+      "proposalWithdrawn": "Je openstaande voorstel is ingetrokken omdat de waarden weer overeenkomen met het bibliotheekitem.",
+      "proposalNoOp": "Geen wijzigingen om in te dienen — de waarden komen al overeen met het bibliotheekitem."
     },
     "unlink": {
       "menuItem": "Koppeling verwijderen",
@@ -2221,7 +2240,9 @@
         "rejected": "Niet overgenomen",
         "note": "Opmerking: {{note}}"
       }
-    }
+    },
+    "publishPendingDraftUpdated": "Je openstaande concept voor ‘{{name}}’ is bijgewerkt met de huidige waarden.",
+    "publishPendingDraftUnchanged": "Je openstaande concept voor ‘{{name}}’ bevat deze waarden al."
   },
   "commands": {
     "focusSearch": "Gewaszoekveld activeren (/)",

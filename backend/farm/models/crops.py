@@ -2166,6 +2166,16 @@ class PublicCropChangeProposal(models.Model):
             'from a project crop or project API token (#2502).'
         ),
     )
+    source_crop = models.ForeignKey(
+        Crop,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='public_crop_change_proposals',
+        help_text=(
+            'Originating project crop for a queued publication or sync contribution (#2416).'
+        ),
+    )
     kind = models.CharField(max_length=20, choices=KIND_CHOICES, default=KIND_EDIT)
     origin_api = models.BooleanField(
         default=False,
@@ -2190,6 +2200,31 @@ class PublicCropChangeProposal(models.Model):
         help_text='Canonical values of the proposed field groups at submission: the stored and '
         'the effective value of each field and the entry it was inherited from. Empty when the '
         'base is unknown. See farm/services/public_crop_proposals.py.',
+    )
+    revision = models.PositiveIntegerField(
+        default=1,
+        help_text=(
+            'Monotonically incremented whenever a pending proposal is updated or '
+            'consolidated; invalidates stale moderator reviews (#2416).'
+        ),
+    )
+    active_dedupe_key = models.CharField(
+        max_length=160,
+        null=True,
+        blank=True,
+        help_text=(
+            'Scoped deduplication key enforced while pending so concurrent submissions '
+            'consolidate into one active proposal. Cleared once decided/withdrawn/merged (#2416).'
+        ),
+    )
+    consolidation_events = models.JSONField(
+        default=list,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'Privacy-safe audit trail of creation, updates, group cancellations, and '
+            'merges on this proposal (#2416).'
+        ),
     )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
     proposed_by = models.ForeignKey(
@@ -2234,6 +2269,13 @@ class PublicCropChangeProposal(models.Model):
 
     class Meta:
         ordering = ['-created_at', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['active_dedupe_key'],
+                condition=Q(status='pending', active_dedupe_key__isnull=False),
+                name='unique_pending_crop_proposal_dedupe_key',
+            ),
+        ]
 
 
 class PublicCropRevision(models.Model):

@@ -1329,7 +1329,9 @@
       "entryWithdrawn": "Entry withdrawn",
       "entryUnavailableTooltip": "The linked entry is no longer in the crop library. You can remove the link or wait until it is restored.",
       "republish": "Publish again",
-      "republishTooltip": "Publish the withdrawn entry in the crop library again."
+      "republishTooltip": "Publish the withdrawn entry in the crop library again.",
+      "updateProposal": "Update proposal",
+      "updateProposalTooltip": "You have newer local changes. Submit them to update your pending proposal."
     },
     "publishSuccess": "\"{{name}}\" was published to the crop library.",
     "publishPendingModeration": "\"{{name}}\" was submitted for review and will appear in the crop library once a moderator has approved it.",
@@ -1536,6 +1538,15 @@
           "approvePartial": "Approve partially",
           "partialSuccess": "The contribution was partially approved.",
           "resultInvalid": "The approved values do not make a valid entry on their own. Approve or reject the related groups together."
+        },
+        "revisionChip": "Rev. {{revision}}",
+        "mergeCandidates": {
+          "mergeAction": "Merge",
+          "sameContributor": "Another pending proposal (#{{id}}, {{date}}) from the same contributor for this entry. You can safely merge both.",
+          "pendingIdentity": "Another pending proposal (#{{id}}) for “{{name}}” by {{contributor}} is awaiting review.",
+          "otherContributor": "Another pending proposal (#{{id}}) by {{contributor}} for the same entry (review separately).",
+          "mergeSuccess": "Proposals merged.",
+          "mergeError": "Could not merge the proposals."
         }
       },
       "speciesAliases": {
@@ -1750,7 +1761,10 @@
         "missingCropSpecies": "Please select an official crop species.",
         "cropSpeciesUnavailable": "The assigned crop species is no longer available in the crop library. Please select an official crop species.",
         "missingOriginalLanguage": "Please select the original language."
-      }
+      },
+      "pendingDraftNotice": "You already have a pending publication draft (revision {{revision}}) for this crop. Submitting updates that draft.",
+      "pendingDuplicatesNotice_one": "There is already 1 pending proposal for the same entry. Moderators will review any overlap.",
+      "pendingDuplicatesNotice_other": "There are already {{count}} pending proposals for the same entry. Moderators will review any overlap."
     },
     "filters": {
       "variety": "Variety",
@@ -1890,7 +1904,12 @@
       "summaryLocal_one": "{{count}} value stays local only",
       "summaryLocal_other": "{{count}} values stay local only",
       "summaryThree": "{{first}}, {{second}}, {{third}}.",
-      "localInfo": "Values pinned locally apply only to your farm, for example because the climate or altitude differs. They are not shared and are not overwritten by crop library updates."
+      "localInfo": "Values pinned locally apply only to your farm, for example because the climate or altitude differs. They are not shared and are not overwritten by crop library updates.",
+      "updatingPendingProposal": "You already have a pending proposal for this entry. Submitting your changes updates that proposal.",
+      "proposalUpdated": "Your pending proposal has been updated with the new values.",
+      "proposalUnchanged": "Your pending proposal already includes these changes.",
+      "proposalWithdrawn": "Your pending proposal was withdrawn because all proposed values now match the library entry.",
+      "proposalNoOp": "Nothing to submit — the values already match the library entry."
     },
     "unlink": {
       "menuItem": "Remove link",
@@ -2221,7 +2240,9 @@
         "rejected": "Not accepted",
         "note": "Note: {{note}}"
       }
-    }
+    },
+    "publishPendingDraftUpdated": "Your pending draft for “{{name}}” has been updated with the latest values.",
+    "publishPendingDraftUnchanged": "Your pending draft for “{{name}}” already contains these values."
   },
   "commands": {
     "focusSearch": "Focus crop search (/)",

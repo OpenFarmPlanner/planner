@@ -1,0 +1,25 @@
+id = "2416-deduplicate-crop-contributions"
+category = "improved"
+highlight = false
+link = "/app/crop-library?view=contributions"
+
+[text.de]
+summary = "Weitere Änderungen an einem offenen Bibliotheks-Vorschlag aktualisieren jetzt deinen bestehenden Beitrag, statt Duplikate anzulegen."
+
+[text.en]
+summary = "Further edits to a pending crop-library proposal now update your existing contribution instead of creating duplicates."
+
+[text.fr]
+summary = "Les modifications supplémentaires d'une proposition en attente mettent désormais à jour votre contribution au lieu de créer des doublons."
+
+[text.es]
+summary = "Los cambios adicionales en una propuesta pendiente ahora actualizan tu contribución existente en lugar de crear duplicados."
+
+[text.it]
+summary = "Le modifiche aggiuntive a una proposta in attesa ora aggiornano il tuo contributo esistente invece di creare duplicati."
+
+[text.pt]
+summary = "As alterações adicionais a uma proposta pendente agora atualizam a tua contribuição existente em vez de criarem duplicados."
+
+[text.nl]
+summary = "Verdere wijzigingen aan een openstaand bibliotheekvoorstel werken nu je bestaande bijdrage bij in plaats van duplicaten te maken."

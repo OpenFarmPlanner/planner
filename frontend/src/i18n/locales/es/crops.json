@@ -1364,7 +1364,9 @@
       "entryWithdrawn": "Ficha retirada",
       "entryUnavailableTooltip": "La ficha vinculada ya no está en la biblioteca de cultivos. Puedes quitar el vínculo o esperar a que se restaure.",
       "republish": "Volver a publicar",
-      "republishTooltip": "Volver a publicar la ficha retirada en la biblioteca de cultivos."
+      "republishTooltip": "Volver a publicar la ficha retirada en la biblioteca de cultivos.",
+      "updateProposal": "Actualizar propuesta",
+      "updateProposalTooltip": "Tienes cambios locales más recientes. Envíalos para actualizar tu propuesta pendiente."
     },
     "publishSuccess": "«{{name}}» se ha publicado en la biblioteca de cultivos.",
     "publishPendingModeration": "«{{name}}» se ha enviado a revisión y aparecerá en la biblioteca de cultivos en cuanto un moderador la apruebe.",
@@ -1578,6 +1580,15 @@
           "approvePartial": "Aprobar en parte",
           "partialSuccess": "La contribución se ha aprobado en parte.",
           "resultInvalid": "Los valores aprobados no forman por sí solos una ficha válida. Aprueba o rechaza juntos los grupos relacionados."
+        },
+        "revisionChip": "Rev. {{revision}}",
+        "mergeCandidates": {
+          "mergeAction": "Combinar",
+          "sameContributor": "Otra propuesta pendiente (#{{id}}, {{date}}) de la misma persona para esta ficha. Puedes combinarlas de forma segura.",
+          "pendingIdentity": "Otra propuesta pendiente (#{{id}}) para «{{name}}» de {{contributor}} espera revisión.",
+          "otherContributor": "Otra propuesta pendiente (#{{id}}) de {{contributor}} para la misma ficha (revisar por separado).",
+          "mergeSuccess": "Las propuestas se han combinado.",
+          "mergeError": "No se pudieron combinar las propuestas."
         }
       },
       "speciesAliases": {
@@ -1792,7 +1803,11 @@
         "missingCropSpecies": "Selecciona una especie de cultivo oficial.",
         "cropSpeciesUnavailable": "La especie de cultivo asignada ya no está disponible en la biblioteca de cultivos. Selecciona una especie de cultivo oficial.",
         "missingOriginalLanguage": "Selecciona el idioma original."
-      }
+      },
+      "pendingDraftNotice": "Ya tienes un borrador de publicación pendiente (revisión {{revision}}) para este cultivo. Al enviarlo se actualizará ese borrador.",
+      "pendingDuplicatesNotice_one": "Ya hay 1 propuesta pendiente para esta misma ficha. La moderación revisará posibles coincidencias.",
+      "pendingDuplicatesNotice_many": "Ya hay {{count}} propuestas pendientes para esta misma ficha. La moderación revisará posibles coincidencias.",
+      "pendingDuplicatesNotice_other": "Ya hay {{count}} propuestas pendientes para esta misma ficha. La moderación revisará posibles coincidencias."
     },
     "filters": {
       "variety": "Variedad",
@@ -1937,7 +1952,12 @@
       "summaryLocal_other": "{{count}} valores quedan solo en local",
       "summaryLocal_many": "{{count}} valores quedan solo en local",
       "summaryThree": "{{first}}, {{second}}, {{third}}.",
-      "localInfo": "Los valores fijados localmente solo se aplican a tu explotación, por ejemplo porque el clima o la altitud son distintos. No se comparten y las actualizaciones de la biblioteca de cultivos no los sobrescriben."
+      "localInfo": "Los valores fijados localmente solo se aplican a tu explotación, por ejemplo porque el clima o la altitud son distintos. No se comparten y las actualizaciones de la biblioteca de cultivos no los sobrescriben.",
+      "updatingPendingProposal": "Ya tienes una propuesta pendiente para esta ficha. Al enviar tus cambios se actualizará esa propuesta.",
+      "proposalUpdated": "Tu propuesta pendiente se ha actualizado con los nuevos valores.",
+      "proposalUnchanged": "Tu propuesta pendiente ya incluye estos cambios.",
+      "proposalWithdrawn": "Tu propuesta pendiente se retiró porque los valores vuelven a coincidir con la ficha de la biblioteca.",
+      "proposalNoOp": "No hay cambios para enviar: los valores ya coinciden con la ficha de la biblioteca."
     },
     "unlink": {
       "menuItem": "Quitar vínculo",
@@ -2284,7 +2304,9 @@
         "rejected": "No aceptado",
         "note": "Nota: {{note}}"
       }
-    }
+    },
+    "publishPendingDraftUpdated": "Tu borrador pendiente para «{{name}}» se ha actualizado con los valores actuales.",
+    "publishPendingDraftUnchanged": "Tu borrador pendiente para «{{name}}» ya contiene estos valores."
   },
   "commands": {
     "focusSearch": "Ir a la búsqueda de cultivos (/)",

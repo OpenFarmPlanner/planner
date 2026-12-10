@@ -507,6 +507,7 @@ class CropSerializer(serializers.ModelSerializer):
     public_publish_blocked_reason = serializers.SerializerMethodField()
     public_crop_species_pending = serializers.SerializerMethodField()
     public_change_proposal_pending = serializers.SerializerMethodField()
+    public_change_proposal_has_updates = serializers.SerializerMethodField()
     source_public_crop_status = serializers.SerializerMethodField()
     source_public_crop_title = serializers.SerializerMethodField()
     source_public_crop_original_language = serializers.SerializerMethodField()
@@ -870,41 +871,131 @@ class CropSerializer(serializers.ModelSerializer):
         species = public_crop.crop_species if public_crop else None
         return bool(species and species.is_pending)
 
-    def get_public_change_proposal_pending(self, obj: Crop) -> bool:
-        """Whether the user's own edit proposal for the linked entry awaits review.
-
-        A moderated contributor's push becomes a proposal instead of a new
-        version, so the crop still differs from the entry; without this flag
-        the badge row would offer the very same push again.
-        """
-        target_ids = {obj.source_public_crop_id}
+    def _resolve_pending_edit_target(
+        self, obj: Crop,
+    ) -> tuple[PublicCrop | None, dict[str, Any] | None]:
+        """Return (target_public_crop, merged_proposed_data) when user has a pending edit."""
+        candidates: list[tuple[int, PublicCrop]] = []
+        if obj.source_public_crop_id:
+            candidates.append((obj.source_public_crop_id, obj.source_public_crop))
         owned = self._resolve_owned_public_crop(obj)
-        if owned is not None:
-            target_ids.add(owned.id)
-        target_ids.discard(None)
-        if not target_ids:
-            return False
-        return bool(target_ids & self._pending_edit_proposal_public_crop_ids())
+        if owned is not None and owned.id != obj.source_public_crop_id:
+            candidates.append((owned.id, owned))
+        if not candidates:
+            return None, None
+        edit_by_entry, _draft_by_crop = self._pending_user_proposals()
+        for entry_id, target in candidates:
+            if entry_id in edit_by_entry:
+                return target, edit_by_entry[entry_id]
+        return None, None
 
-    def _pending_edit_proposal_public_crop_ids(self) -> set[int]:
-        """Entries with a pending edit proposal by the requesting user — one query per request."""
+    def get_public_change_proposal_pending(self, obj: Crop) -> bool:
+        """Whether the user's own edit or new-publish proposal for this crop awaits review."""
+        target, _proposed = self._resolve_pending_edit_target(obj)
+        if target is not None:
+            return True
+        if obj.source_public_crop_id or self._resolve_owned_public_crop(obj) is not None:
+            return False
+        annotated = getattr(obj, '_has_pending_new_publish', None)
+        if annotated is not None:
+            return bool(annotated)
+        _edit_by_entry, draft_by_crop = self._pending_user_proposals()
+        return obj.pk in draft_by_crop
+
+    def _has_unsubmitted_edit_changes(
+        self, obj: Crop, target: PublicCrop, proposed_data: dict[str, Any],
+    ) -> bool:
+        from farm.services.crop_inheritance import is_unset_crop_value
+        from farm.services.public_crop_values import json_safe, same_snapshot_value
+        from farm.services.public_crops import (
+            PUBLIC_CROP_EDITABLE_FIELDS,
+            VARIETY_ONLY_COPY_FIELDS,
+            is_species_level_entry,
+            public_crop_field_changes,
+        )
+
+        changes = public_crop_field_changes(
+            self._with_companion_index(obj),
+            target,
+            index=self._general_crop_index(obj),
+            include_pinned=False,
+        )
+        species_level = is_species_level_entry(target)
+        for field, local_value, _public_value in changes:
+            if field not in PUBLIC_CROP_EDITABLE_FIELDS or field in {'name', 'variety'}:
+                continue
+            if species_level and field in VARIETY_ONLY_COPY_FIELDS:
+                continue
+            if is_unset_crop_value(local_value):
+                continue
+            if field not in proposed_data or not same_snapshot_value(
+                json_safe(local_value), proposed_data.get(field), field=field,
+            ):
+                return True
+        return False
+
+    def get_public_change_proposal_has_updates(self, obj: Crop) -> bool:
+        """Whether the crop has newer local changes beyond its active pending proposal (#2416)."""
+        target, proposed_data = self._resolve_pending_edit_target(obj)
+        if target is not None and proposed_data is not None:
+            return self._has_unsubmitted_edit_changes(obj, target, proposed_data)
+        if obj.source_public_crop_id or self._resolve_owned_public_crop(obj) is not None:
+            return False
+        if getattr(obj, '_has_pending_new_publish', None) is False:
+            return False
+        _edit_by_entry, draft_by_crop = self._pending_user_proposals()
+        draft_updated_at = draft_by_crop.get(obj.pk)
+        return bool(draft_updated_at and obj.updated_at and obj.updated_at > draft_updated_at)
+
+    @staticmethod
+    def _record_pending_proposal_row(
+        row: dict[str, Any],
+        edit_by_entry: dict[int, dict[str, Any]],
+        draft_by_crop: dict[int, Any],
+    ) -> None:
+        data = row['proposed_data'] if isinstance(row['proposed_data'], dict) else {}
+        if row['kind'] == PublicCropChangeProposal.KIND_EDIT:
+            if '_restore_version' in data:
+                return
+            merged = edit_by_entry.setdefault(row['public_crop_id'], {})
+            for key, value in data.items():
+                if not str(key).startswith('_'):
+                    merged[key] = value
+            return
+        if row['kind'] == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+            crop_id = row['source_crop_id']
+            if crop_id is None:
+                raw_id = data.get('_source_crop_id')
+                if isinstance(raw_id, int) and not isinstance(raw_id, bool):
+                    crop_id = raw_id
+            if crop_id is not None:
+                draft_by_crop[crop_id] = row['updated_at']
+
+    def _pending_user_proposals(
+        self,
+    ) -> tuple[dict[int, dict[str, Any]], dict[int, Any]]:
+        """User's pending edit & new-publish proposals — one query per request."""
         request = self.context.get('request')
         user = getattr(request, 'user', None)
         if user is None or not user.is_authenticated:
-            return set()
-        cache_attribute = '_pending_edit_proposal_public_crop_ids'
+            return {}, {}
+        cache_attribute = '_pending_user_proposals'
         cached = getattr(request, cache_attribute, None)
         if cached is None:
-            cached = set(
+            edit_by_entry: dict[int, dict[str, Any]] = {}
+            draft_by_crop: dict[int, Any] = {}
+            rows = (
                 PublicCropChangeProposal.objects
                 .filter(
                     proposed_by=user,
                     status=PublicCropChangeProposal.STATUS_PENDING,
-                    kind=PublicCropChangeProposal.KIND_EDIT,
                 )
-                .order_by()
-                .values_list('public_crop_id', flat=True)
+                .order_by('created_at', 'id')
+                .values('public_crop_id', 'source_crop_id', 'kind', 'proposed_data', 'updated_at')
             )
+            for row in rows:
+                self._record_pending_proposal_row(row, edit_by_entry, draft_by_crop)
+            cached = (edit_by_entry, draft_by_crop)
             setattr(request, cache_attribute, cached)
         return cached
 
