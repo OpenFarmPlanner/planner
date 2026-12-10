@@ -8,9 +8,14 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
   label: string;
   count?: ReactNode;
   target?: string;
+  summary?: ReactNode;
+  /** Keep the summary pinned above an independently scrolling body on desktop (#2485). */
+  stickySummary?: boolean;
   summaryTestId?: string;
   actions: ReactNode;
   children: ReactNode;
+  /** Contextual actions and tasks rendered below the editing fields in embedded mode (#2485). */
+  afterFields?: ReactNode;
   footer?: ReactNode;
   collapsedFeedback?: string | null;
   disclosureRef?: RefObject<HTMLButtonElement | null>;
@@ -23,17 +28,39 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
   /** Part of the selection inspector (#2349), which already names the object and owns its actions. */
   embedded?: boolean;
 }>(function GraphicalPlantingEditor({
-  title, label, count, target, summaryTestId, actions, children, footer, collapsedFeedback, disclosureRef, individual,
-  initiallyExpanded, stableActions, primaryControl, testId, onKeyDown, embedded,
+  title, label, count, target, summary, stickySummary = false, summaryTestId, actions, children, afterFields, footer,
+  collapsedFeedback, disclosureRef, individual, initiallyExpanded, stableActions, primaryControl, testId, onKeyDown, embedded,
 }, ref) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const fieldsId = useId();
   if (embedded) {
+    if (stickySummary) {
+      return <Box ref={ref} component="section" aria-label={label} tabIndex={-1} data-testid={testId} data-planting-editor
+        onKeyDown={onKeyDown}
+        sx={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, minWidth: 0 }}>
+        {summary && <Box data-testid="graphic-planting-summary"
+          sx={{ flexShrink: 0, px: 1.5, pb: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
+          {summary}
+        </Box>}
+        <Box data-testid="graphic-planting-scroll"
+          sx={{
+            flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain',
+            px: 1.5, py: 1, display: 'flex', flexDirection: 'column', gap: 1,
+          }}>
+          {footer && <Box sx={{ overflowWrap: 'anywhere' }} data-testid="graphic-planting-status">{footer}</Box>}
+          {primaryControl && <Box>{primaryControl(() => undefined)}</Box>}
+          <Box data-testid="graphic-planting-properties" sx={{ minWidth: 0 }}>{children}</Box>
+          {afterFields}
+        </Box>
+      </Box>;
+    }
     return <Box ref={ref} component="section" aria-label={label} tabIndex={-1} data-testid={testId} data-planting-editor
-      onKeyDown={onKeyDown} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0 }}>
+      onKeyDown={onKeyDown} sx={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+      {summary && <Box data-testid="graphic-planting-summary">{summary}</Box>}
       {footer && <Box sx={{ overflowWrap: 'anywhere' }} data-testid="graphic-planting-status">{footer}</Box>}
       {primaryControl && <Box>{primaryControl(() => undefined)}</Box>}
       <Box data-testid="graphic-planting-properties" sx={{ minWidth: 0 }}>{children}</Box>
+      {afterFields}
     </Box>;
   }
   return <Box ref={ref} component="section" aria-label={label} tabIndex={-1}
@@ -72,6 +99,10 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
         ...(stableActions && { order: { xs: 1, md: 0 }, flexShrink: 0 }),
         '& .MuiButton-root': { minHeight: 44, minWidth: { xs: 44, md: undefined }, px: { xs: 1, md: undefined } } }}>{actions}</Stack>
     </Stack>
+    {stickySummary && summary && <Box data-testid="graphic-planting-summary"
+      sx={{ flexShrink: 0, pb: 0.75, borderBottom: '1px solid', borderColor: 'divider' }}>
+      {summary}
+    </Box>}
     {primaryControl && <Box sx={{ flexShrink: 0 }}>{primaryControl(() => setExpanded(true))}</Box>}
     {footer && <Box sx={{ flexShrink: 0, overflowWrap: 'anywhere', maxHeight: { xs: '25dvh', md: '30%' },
       overflowY: 'auto' }} data-testid="graphic-planting-status">{footer}</Box>}
@@ -80,6 +111,7 @@ export const GraphicalPlantingEditor = forwardRef<HTMLElement, {
     <Box id={fieldsId} data-testid="graphic-planting-properties"
       sx={{ display: { xs: expanded ? 'block' : 'none', md: 'block' }, overflowY: 'auto',
         overscrollBehavior: 'contain', minHeight: 0, minWidth: 0, flex: '0 1 auto', pt: 1 }}>
+      {!stickySummary && summary && <Box data-testid="graphic-planting-summary" sx={{ mb: 1 }}>{summary}</Box>}
       {children}
     </Box>
   </Box>;

@@ -363,6 +363,15 @@
       "place": "Posicionar na vista gráfica",
       "confirmAllocation": "Confirmar alterações ao plano de cultivo",
       "values": "Valores do cultivo",
+      "valueSummary": {
+        "area": "Área",
+        "rowCount": "Linhas",
+        "rowLength": "Comprimento por linha",
+        "rowMetres": "Comprimento total das linhas",
+        "plants": "Plantas previstas",
+        "areaValue": "{{value}} m²",
+        "metresValue": "{{value}} m"
+      },
       "allocationArea": "Área: {{value}} m²",
       "allocationRows": "Linhas: {{count}} ({{metres}} m no total)",
       "allocationPlants": "Plantas usadas para calcular a necessidade: {{value}}",

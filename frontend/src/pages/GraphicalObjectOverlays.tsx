@@ -92,12 +92,19 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
     formatted: plan.plant_count_method === 'area'
       ? t('plantingPlans:rows.estimate', { value: format(plan.plants_count, 0) }) : format(plan.plants_count, 0),
   });
+  const dimensions = width !== null && length !== null
+    && t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) });
+  if (editable) {
+    return <SelectionLines lines={[
+      joinFacts(crop.proposed ? t('graphical.cropLayout.automatic') : t('graphical.objects.layoutType'), bed, dimensions),
+      joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) })),
+    ]} />;
+  }
   return <SelectionLines lines={[
     joinFacts(crop.proposed ? t('graphical.cropLayout.automatic') : t('graphical.objects.layoutType'), bed),
-    joinFacts(width !== null && length !== null
-      && t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) }),
-    !editable && plan.area_usage_sqm != null && `${format(plan.area_usage_sqm, 2)} ${t('common:units.squareMeters')}`),
-    !editable && joinFacts(plan.row_count != null && plan.planned_row_metres != null
+    joinFacts(dimensions,
+      plan.area_usage_sqm != null && `${format(plan.area_usage_sqm, 2)} ${t('common:units.squareMeters')}`),
+    joinFacts(plan.row_count != null && plan.planned_row_metres != null
       && t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), metres: format(plan.planned_row_metres) }),
     plants),
     joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) })),
@@ -183,10 +190,11 @@ interface OverlayProps {
   plantingLabels?: ReadonlyMap<number, PlantingLabel>;
   cropLayout?: CropLayoutEntry;
   cropLayoutMenu?: { name: string; actions: HierarchyRowAction[] };
-  /** The selected saved layout's direct editor (#2349), between its actions and its tasks. */
-  cropLayoutEditor?: ReactNode;
+  /** The selected saved layout's direct editor (#2349, #2485), immediately below the heading and facts. */
+  cropLayoutEditor?: (slots: { afterFields: ReactNode; sticky: boolean }) => ReactNode;
+  /** Pin the selected layout's heading and live planting values above scrolling controls on desktop (#2485). */
+  stickyCropLayoutInspector?: boolean;
   onEditCropLayout?: () => void;
-  onConvertCropLayout?: () => void;
   onOpenCropLayoutPlan?: (id: number) => void;
   cropReference?: CropReference;
   /** Warnings of genuinely over-allocated beds, announced with the bed target (#2313). */
@@ -233,7 +241,8 @@ export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
   canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
-  canComplete, showLocationLabel, cropLayout, cropLayoutMenu, cropLayoutEditor, onEditCropLayout, onConvertCropLayout, onOpenCropLayoutPlan, plantingLabels,
+  canComplete, showLocationLabel, cropLayout, cropLayoutMenu, cropLayoutEditor, stickyCropLayoutInspector = false,
+  onEditCropLayout, onOpenCropLayoutPlan, plantingLabels,
   selectedEditPlant, inspectorTarget, bedCapacityWarnings, onDismiss,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
@@ -442,6 +451,117 @@ export function GraphicalObjectOverlays({
       : noPlantTasks);
     return [id, description] as const;
   }) : []), [includeTaskDescriptions, noPlantTasks, plantSummaries, plantsByPlan, t, taskLoadDescription]);
+  const directLayout = Boolean(selection && cropLayout && cropLayoutEditor);
+  const stickyDirect = directLayout && stickyCropLayoutInspector;
+  const inspectorHeader = selection ? (
+    <Box sx={stickyDirect ? { flexShrink: 0, px: 1.5, pt: 1.25, pb: 0.75 } : undefined}>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <Typography id={titleId} component="h2" variant="subtitle1" sx={{ overflowWrap: 'anywhere', flex: 1 }}>
+          {cropLayout ? formatCropDisplayName(cropLayout.plan) : selection.name}
+        </Typography>
+        {selection.type === 'plant' && onRemovePlant && canEditPlant(selection) && (
+          <AppTooltip title={t('individualPlants.removal.title')}>
+            <IconButton size="small" color="error" aria-label={t('individualPlants.removal.title')} aria-keyshortcuts="Delete"
+              onClick={() => onRemovePlant(selection)} sx={{ width: 36, height: 36 }}>
+              <DeleteOutlineIcon fontSize="small" />
+            </IconButton>
+          </AppTooltip>
+        )}
+        {selection.type !== 'plant' && !(editingAreas && selection.type === 'location') && (
+          <AppTooltip title={t('common:actions.moreActions')}>
+            <IconButton size="small" aria-label={t('common:actions.moreActions')} aria-haspopup="menu"
+              aria-expanded={menuObject?.key === selection.key}
+              onClick={event => openMenuFromTarget(event.currentTarget, selection.key, cropLayout?.plan.id)}
+              sx={{ width: 36, height: 36 }}>
+              <MoreVertIcon fontSize="small" />
+            </IconButton>
+          </AppTooltip>
+        )}
+        <IconButton size="small" aria-label={t('common:actions.close')} onClick={() => {
+          dismiss();
+          (keyboardPreview.current ?? targets.current.get(selection.key))?.focus({ preventScroll: true });
+          keyboardPreview.current = null;
+        }} sx={{ width: 36, height: 36 }}><CloseIcon fontSize="small" /></IconButton>
+      </Stack>
+      {cropLayout ? <CropLayoutFacts crop={cropLayout} bed={selection.name} phase={layoutPhase}
+        editable={Boolean(cropLayoutEditor)} />
+        : selection.type === 'plant' ? plantFacts(selection) : <ObjectFacts object={selection} />}
+    </Box>
+  ) : null;
+  const cropLayoutTasks = cropLayout && seasonId !== undefined ? (
+    <BedTaskList key={`crop:${cropLayout.plan.id}:${seasonId}`}
+      tasks={plantTasks.tasksByPlan.get(cropLayout.plan.id) ?? []} loading={plantTasks.planTasksLoading}
+      failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
+      noOpenTasksLabel={noPlantTasks} compact />
+  ) : null;
+  const cropLayoutActions = cropLayout && (onEditCropLayout || onOpenCropLayoutPlan) ? (
+    <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
+      {onEditCropLayout && <Button onClick={onEditCropLayout} size="small" variant="outlined"
+        sx={{ minHeight: 44 }}>{t('graphical.cropLayout.editAction')}</Button>}
+      {onOpenCropLayoutPlan && <Button size="small" onClick={() => onOpenCropLayoutPlan(cropLayout.plan.id)}
+        sx={{ minHeight: 44 }}>{t('graphical.objects.openDetails.plan')}</Button>}
+    </Stack>
+  ) : null;
+  const inspectorContent = !selection ? null : directLayout && cropLayoutEditor ? (
+    <Box ref={preview} tabIndex={-1} role="region" aria-labelledby={titleId} data-testid="graphical-object-preview"
+      sx={stickyDirect
+        ? { display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, outline: 'none' }
+        : { p: 1.5, outline: 'none' }}>
+      {stickyDirect ? (
+        <>
+          {inspectorHeader}
+          {cropLayoutEditor({ afterFields: <>{cropLayoutActions}{cropLayoutTasks}</>, sticky: true })}
+        </>
+      ) : (
+        <Stack spacing={1}>
+          {inspectorHeader}
+          {cropLayoutEditor({ afterFields: <>{cropLayoutActions}{cropLayoutTasks}</>, sticky: false })}
+        </Stack>
+      )}
+    </Box>
+  ) : (
+    <Box ref={preview} tabIndex={-1} role="region" aria-labelledby={titleId} data-testid="graphical-object-preview"
+      onKeyDown={event => {
+        if (selection.type === 'plant') removeWithDeleteKey(event, selection);
+      }}
+      sx={{ p: 1.5, outline: 'none' }}>
+      <Stack spacing={1}>
+        {inspectorHeader}
+        {/* One action per purpose (#2124): the edit command, then the specific detail navigation. */}
+        {cropLayout ? cropLayoutActions : (
+          <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
+            {selection.type === 'plant' && canEditPlant(selection) && <>
+              <Button size="small" variant="outlined" onClick={() => onEditPlant(selection, 'edit')}
+                sx={{ minHeight: 44 }}>{t('individualPlants.edit')}</Button>
+              {(selection.plan.pending_plants_count ?? 0) > 0 && (
+                <Button size="small" onClick={() => onEditPlant(selection, 'add')} sx={{ minHeight: 44 }}>
+                  {t('individualPlants.placePending')}</Button>
+              )}
+            </>}
+            <Button size="small" onClick={() => openDetails(selection)} sx={{ minHeight: 44 }}>
+              {t(`graphical.objects.openDetails.${selection.type === 'plant' ? 'plan' : selection.type}`)}
+            </Button>
+          </Stack>
+        )}
+        {selection.type === 'bed' && !cropLayout && cropPreview && <GraphicalCropPreview {...cropPreview} />}
+        {selection.type === 'bed' && !cropLayout && seasonId !== undefined && (
+          <Box>
+            {cropDateDiffers && <Typography variant="caption" component="p" color="text.secondary" sx={{ mb: 0.5 }}>
+              {t('graphical.display.taskDateNote')}
+            </Typography>}
+            <BedTaskList key={`${selection.id}:${seasonId}`} tasks={bedTasks.tasksByBed.get(selection.id) ?? []}
+              loading={bedTasks.loading} failed={bedTasks.failed} refresh={bedTasks.refresh}
+              canComplete={canComplete} compact renderContext={bedTaskContext} />
+          </Box>
+        )}
+        {selection.type === 'plant' && seasonId !== undefined && <BedTaskList key={`plant:${selection.id}:${seasonId}`}
+          tasks={plantTasks.tasksByPlan.get(selection.id) ?? []} loading={plantTasks.planTasksLoading}
+          failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
+          noOpenTasksLabel={noPlantTasks} compact />}
+        {cropLayoutTasks}
+      </Stack>
+    </Box>
+  );
   return (
     <>
       <Box sx={objectTargetsSx}>{[...objects.values()].map(object => {
@@ -539,93 +659,7 @@ export function GraphicalObjectOverlays({
           </button>
         );
       })}</Box>
-      {selection && inspectorTarget && createPortal(
-        <Box ref={preview} tabIndex={-1} role="region" aria-labelledby={titleId} data-testid="graphical-object-preview"
-          onKeyDown={event => {
-            if (selection.type === 'plant') removeWithDeleteKey(event, selection);
-          }}
-          sx={{ p: 1.5, outline: 'none' }}>
-          <Stack spacing={1}>
-            <Box>
-              <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                <Typography id={titleId} component="h2" variant="subtitle1" sx={{ overflowWrap: 'anywhere', flex: 1 }}>
-                  {cropLayout ? formatCropDisplayName(cropLayout.plan) : selection.name}
-                </Typography>
-                {selection.type === 'plant' && onRemovePlant && canEditPlant(selection) && (
-                  <AppTooltip title={t('individualPlants.removal.title')}>
-                    <IconButton size="small" color="error" aria-label={t('individualPlants.removal.title')} aria-keyshortcuts="Delete"
-                      onClick={() => onRemovePlant(selection)} sx={{ width: 36, height: 36 }}>
-                      <DeleteOutlineIcon fontSize="small" />
-                    </IconButton>
-                  </AppTooltip>
-                )}
-                {selection.type !== 'plant' && !(editingAreas && selection.type === 'location') && (
-                  <AppTooltip title={t('common:actions.moreActions')}>
-                    <IconButton size="small" aria-label={t('common:actions.moreActions')} aria-haspopup="menu"
-                      aria-expanded={menuObject?.key === selection.key}
-                      onClick={event => openMenuFromTarget(event.currentTarget, selection.key, cropLayout?.plan.id)}
-                      sx={{ width: 36, height: 36 }}>
-                      <MoreVertIcon fontSize="small" />
-                    </IconButton>
-                  </AppTooltip>
-                )}
-                <IconButton size="small" aria-label={t('common:actions.close')} onClick={() => {
-                  dismiss();
-                  (keyboardPreview.current ?? targets.current.get(selection.key))?.focus({ preventScroll: true });
-                  keyboardPreview.current = null;
-                }} sx={{ width: 36, height: 36 }}><CloseIcon fontSize="small" /></IconButton>
-              </Stack>
-              {cropLayout ? <CropLayoutFacts crop={cropLayout} bed={selection.name} phase={layoutPhase}
-                editable={Boolean(cropLayoutEditor)} />
-                : selection.type === 'plant' ? plantFacts(selection) : <ObjectFacts object={selection} />}
-            </Box>
-            {/* One action per purpose (#2124): the edit command, then the specific detail navigation. */}
-            <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
-              {cropLayout ? <>
-                {onEditCropLayout && <Button onClick={onEditCropLayout} size="small" variant="outlined"
-                  sx={{ minHeight: 44 }}>{t('graphical.cropLayout.editAction')}</Button>}
-                {onOpenCropLayoutPlan && <Button size="small" onClick={() => onOpenCropLayoutPlan(cropLayout.plan.id)}
-                  sx={{ minHeight: 44 }}>{t('graphical.objects.openDetails.plan')}</Button>}
-                {onConvertCropLayout && <Button size="small" onClick={onConvertCropLayout}
-                  sx={{ minHeight: 44 }}>{t('graphical.cropLayout.conversion.title')}</Button>}
-              </> : <>
-                {selection.type === 'plant' && canEditPlant(selection) && <>
-                  <Button size="small" variant="outlined" onClick={() => onEditPlant(selection, 'edit')}
-                    sx={{ minHeight: 44 }}>{t('individualPlants.edit')}</Button>
-                  {(selection.plan.pending_plants_count ?? 0) > 0 && (
-                    <Button size="small" onClick={() => onEditPlant(selection, 'add')} sx={{ minHeight: 44 }}>
-                      {t('individualPlants.placePending')}</Button>
-                  )}
-                </>}
-                <Button size="small" onClick={() => openDetails(selection)} sx={{ minHeight: 44 }}>
-                  {t(`graphical.objects.openDetails.${selection.type === 'plant' ? 'plan' : selection.type}`)}
-                </Button>
-              </>}
-            </Stack>
-            {cropLayout && cropLayoutEditor}
-            {selection.type === 'bed' && !cropLayout && cropPreview && <GraphicalCropPreview {...cropPreview} />}
-            {selection.type === 'bed' && !cropLayout && seasonId !== undefined && (
-              <Box>
-                {cropDateDiffers && <Typography variant="caption" component="p" color="text.secondary" sx={{ mb: 0.5 }}>
-                  {t('graphical.display.taskDateNote')}
-                </Typography>}
-                <BedTaskList key={`${selection.id}:${seasonId}`} tasks={bedTasks.tasksByBed.get(selection.id) ?? []}
-                  loading={bedTasks.loading} failed={bedTasks.failed} refresh={bedTasks.refresh}
-                  canComplete={canComplete} compact renderContext={bedTaskContext} />
-              </Box>
-            )}
-            {selection.type === 'plant' && seasonId !== undefined && <BedTaskList key={`plant:${selection.id}:${seasonId}`}
-              tasks={plantTasks.tasksByPlan.get(selection.id) ?? []} loading={plantTasks.planTasksLoading}
-              failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
-              noOpenTasksLabel={noPlantTasks} compact />}
-            {cropLayout && seasonId !== undefined && <BedTaskList key={`crop:${cropLayout.plan.id}:${seasonId}`}
-              tasks={plantTasks.tasksByPlan.get(cropLayout.plan.id) ?? []} loading={plantTasks.planTasksLoading}
-              failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
-              noOpenTasksLabel={noPlantTasks} compact />}
-          </Stack>
-        </Box>,
-        inspectorTarget,
-      )}
+      {inspectorContent && inspectorTarget && createPortal(inspectorContent, inspectorTarget)}
       <CustomContextMenu open={Boolean(menuObject)} mouseX={menu?.point.x} mouseY={menu?.point.y}
         keyboardNavigation onClose={closeMenu} container={getGraphicalPortalContainer()} disableRestoreFocus
         onTransitionExited={() => {

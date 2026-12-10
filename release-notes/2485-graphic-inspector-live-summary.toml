@@ -1,0 +1,25 @@
+id = "2485-graphic-inspector-live-summary"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In der Grafik bleiben die Anbauwerte beim Bearbeiten eines Pflanzmusters oben in der Seitenleiste sichtbar, und die Reihenfelder sitzen kompakter darunter."
+
+[text.en]
+summary = "In Graphic, planting values stay visible at the top of the sidebar while editing a layout, with row controls grouped compactly below."
+
+[text.fr]
+summary = "Dans le plan, les valeurs de plantation restent visibles en haut du panneau latéral pendant l’édition d’une disposition, avec des champs plus compacts."
+
+[text.es]
+summary = "En el plano, los valores de cultivo permanecen visibles arriba en el panel lateral al editar una disposición, con controles de filas más compactos debajo."
+
+[text.it]
+summary = "Nella mappa i valori colturali restano visibili in alto nel pannello laterale mentre modifichi una disposizione, con i campi delle file più compatti sotto."
+
+[text.pt]
+summary = "No esquema, os valores do cultivo mantêm-se visíveis no topo do painel lateral ao editar uma disposição, com os campos das linhas agrupados abaixo."
+
+[text.nl]
+summary = "In de tekening blijven de teeltwaarden bij het bewerken van een plantpatroon bovenaan de zijbalk zichtbaar, met compactere rijvelden eronder."

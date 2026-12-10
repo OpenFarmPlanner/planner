@@ -33,7 +33,7 @@ De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoal
 
 Groenten die je als vlak in een bed tekent, worden een plantpatroon. Bij losse planten toont de stip de stamplaats en de doorschijnende cirkel de plantdiameter.
 
-Selecteer een opgeslagen plantpatroon om het direct te wijzigen: sleep het om het te verplaatsen, sleep aan de grepen om het formaat te wijzigen of voer exacte waarden in de zijbalk in. De grafische weergave slaat op bij loslaten, met `Enter` of wanneer je de velden verlaat; `Esc` verwerpt ingevoerde waarden en `Ctrl` + `Z` (`⌘` + `Z` op een Mac) maakt een opgeslagen wijziging ongedaan. **Teeltwaarden** toont hoe oppervlakte, rijen, totale rijlengte en aantal planten veranderen (huidig → nieuw); de grafische weergave vraagt alleen eerst als er al werk is geregistreerd.
+Selecteer een opgeslagen plantpatroon om het direct te wijzigen: sleep het om het te verplaatsen, sleep aan de grepen om het formaat te wijzigen of voer exacte waarden in de zijbalk in. De grafische weergave slaat op bij loslaten, met `Enter` of wanneer je de velden verlaat; `Esc` verwerpt ingevoerde waarden en `Ctrl` + `Z` (`⌘` + `Z` op een Mac) maakt een opgeslagen wijziging ongedaan. **Teeltwaarden** blijft bovenaan de zijbalk zichtbaar en toont hoe oppervlakte, rijen, totale rijlengte en aantal planten veranderen (huidig → nieuw); de grafische weergave vraagt alleen eerst als er al werk is geregistreerd. Via **Meer acties** bij het geselecteerde patroon zet je een rijenpatroon zo nodig om met **Omzetten naar losse planten**.
 
 ## Opgeslagen planten verplaatsen
 

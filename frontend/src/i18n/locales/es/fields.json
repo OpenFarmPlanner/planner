@@ -363,6 +363,15 @@
       "place": "Colocar en el gráfico",
       "confirmAllocation": "Confirmar los cambios del plan de cultivo",
       "values": "Valores de cultivo",
+      "valueSummary": {
+        "area": "Superficie",
+        "rowCount": "Filas",
+        "rowLength": "Longitud por fila",
+        "rowMetres": "Longitud total de filas",
+        "plants": "Plantas planificadas",
+        "areaValue": "{{value}} m²",
+        "metresValue": "{{value}} m"
+      },
       "allocationArea": "Superficie: {{value}} m²",
       "allocationRows": "Filas: {{count}} ({{metres}} m en total)",
       "allocationPlants": "Plantas para calcular la demanda: {{value}}",

@@ -33,7 +33,7 @@ La vista gráfica muestra tus superficies de cultivo como plano a escala, tal co
 
 Las hortalizas dibujadas como zona en un bancal se convierten en una disposición de la plantación. En las plantas individuales, el punto marca la posición del tronco y el círculo translúcido el diámetro de la planta.
 
-Selecciona una disposición de la plantación guardada para cambiarla directamente: arrástrala para moverla, arrastra sus tiradores para cambiar su tamaño o introduce valores exactos en el panel lateral. La vista gráfica guarda al soltar, al pulsar `Intro` o al salir de los campos; `Esc` descarta los valores escritos y `Ctrl` + `Z` (`⌘` + `Z` en Mac) deshace un cambio guardado. **Valores de cultivo** muestra cómo cambian la superficie, las filas, la longitud total de las filas y el número de plantas (actual → nuevo); la vista gráfica solo pregunta antes si ya hay trabajos registrados.
+Selecciona una disposición de la plantación guardada para cambiarla directamente: arrástrala para moverla, arrastra sus tiradores para cambiar su tamaño o introduce valores exactos en el panel lateral. La vista gráfica guarda al soltar, al pulsar `Intro` o al salir de los campos; `Esc` descarta los valores escritos y `Ctrl` + `Z` (`⌘` + `Z` en Mac) deshace un cambio guardado. **Valores de cultivo** permanece visible en la parte superior del panel lateral y muestra cómo cambian la superficie, las filas, la longitud total de las filas y el número de plantas (actual → nuevo); la vista gráfica solo pregunta antes si ya hay trabajos registrados. En **Más acciones** de la disposición seleccionada, **Convertir en plantas individuales** convierte una disposición en filas cuando lo necesites.
 
 ## Mover plantas guardadas
 
