@@ -236,6 +236,8 @@
     "cropFamily": "Crop family",
     "cropFamilyPlaceholder": "e.g. Cabbage family",
     "cropFamilyNoOptions": "No matching plant family",
+    "cropFamilyGroupCommon": "Common plant families",
+    "cropFamilyGroupAll": "More plant families",
     "cropFamilyLegacyHint": "Previous free text: “{{value}}” – please choose a plant family.",
     "nutrientDemand": "Nutrient demand",
     "nutrientDemandLow": "Light feeder",

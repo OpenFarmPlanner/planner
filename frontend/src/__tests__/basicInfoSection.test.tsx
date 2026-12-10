@@ -15,18 +15,42 @@ const PLANT_FAMILIES: PlantFamily[] = [
     display_name: 'Doldenblütler',
     translations: { de: 'Doldenblütler', en: 'Doldenblütler' },
     default_rotation_break_years: 3,
+    is_common: true,
   },
   {
     botanical_name: 'Asteraceae',
     display_name: 'Korbblütler',
     translations: { de: 'Korbblütler', en: 'Korbblütler' },
     default_rotation_break_years: 2,
+    is_common: true,
   },
   {
     botanical_name: 'Poaceae',
     display_name: 'Süßgräser',
     translations: { de: 'Süßgräser', en: 'Süßgräser' },
     default_rotation_break_years: null,
+    is_common: true,
+  },
+  {
+    botanical_name: 'Aizoaceae',
+    display_name: 'Mittagsblumengewächse',
+    translations: { de: 'Mittagsblumengewächse', en: 'Ice plant family', nl: 'IJskruidfamilie' },
+    default_rotation_break_years: null,
+    is_common: true,
+  },
+  {
+    botanical_name: 'Acanthaceae',
+    display_name: 'Acanthaceae',
+    translations: {},
+    default_rotation_break_years: null,
+    is_common: false,
+  },
+  {
+    botanical_name: 'Polypodiaceae',
+    display_name: 'Tüpfelfarngewächse',
+    translations: { de: 'Tüpfelfarngewächse', en: 'Polypody family' },
+    default_rotation_break_years: null,
+    is_common: false,
   },
 ];
 
@@ -141,6 +165,67 @@ describe('BasicInfoSection', () => {
     await user.click(option);
 
     expect(onChange).toHaveBeenCalledWith('crop_family', 'Asteraceae');
+  });
+
+  it('groups common families ahead of other vascular families and shows scientific-only families cleanly once', async () => {
+    const onChange = vi.fn();
+    render(
+      <Section
+        formData={{ crop_family: null }}
+        errors={{}}
+        onChange={onChange}
+        t={t}
+      />,
+    );
+
+    const familyInput = screen.getByPlaceholderText('form.cropFamilyPlaceholder');
+    const user = userEvent.setup();
+    await user.click(familyInput);
+
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getByText('form.cropFamilyGroupCommon')).toBeInTheDocument();
+    expect(within(listbox).getByText('form.cropFamilyGroupAll')).toBeInTheDocument();
+
+    // Scientific-only family renders its botanical name once without redundant subtitle.
+    const acanthOption = within(listbox).getByRole('option', { name: 'Acanthaceae' });
+    expect(within(acanthOption).getAllByText('Acanthaceae')).toHaveLength(1);
+
+    // Search finds Aizoaceae by scientific name or Dutch vernacular name and Polypodiaceae by scientific name.
+    await user.type(familyInput, 'ijskruid');
+    const aizoOption = await screen.findByRole('option', { name: /Aizoaceae/ });
+    await user.click(aizoOption);
+    expect(onChange).toHaveBeenCalledWith('crop_family', 'Aizoaceae');
+
+    await user.clear(familyInput);
+    await user.type(familyInput, 'Polypodi');
+    const fernOption = await screen.findByRole('option', { name: /Polypodiaceae/ });
+    await user.click(fernOption);
+    expect(onChange).toHaveBeenCalledWith('crop_family', 'Polypodiaceae');
+  });
+
+  it('does not show a fabricated 0-year placeholder for a new family with unknown rotation default, while preserving explicit 0', async () => {
+    const { rerender } = render(
+      <Section
+        formData={{ crop_family: 'Aizoaceae', rotation_break_years: null }}
+        errors={{}}
+        onChange={vi.fn()}
+        t={t}
+      />,
+    );
+    await screen.findByDisplayValue(/Mittagsblumengewächse|Ice plant family/);
+    const input = screen.getByRole('textbox', { name: 'form.rotationBreakYears' });
+    expect(input).toHaveValue('');
+    expect(input).not.toHaveAttribute('placeholder');
+
+    rerender(
+      <Section
+        formData={{ crop_family: 'Aizoaceae', rotation_break_years: 0 }}
+        errors={{}}
+        onChange={vi.fn()}
+        t={t}
+      />,
+    );
+    expect(screen.getByRole('textbox', { name: 'form.rotationBreakYears' })).toHaveValue('0');
   });
 
   it('moves the break definition and the family default into the label info tooltip', async () => {

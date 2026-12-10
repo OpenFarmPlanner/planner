@@ -17,7 +17,7 @@ Os períodos de **viveiro**, **sementeira direta** e **transplantação** indica
 
 ## Rotação de culturas e consociação
 
-Em **Propriedades da rotação de culturas** define a **família botânica** e o **intervalo de rotação**. O intervalo de rotação é o número de anos sem essa família botânica no mesmo canteiro. Sem valor próprio, aplica-se o valor predefinido da família botânica.
+Em **Propriedades da rotação de culturas** define a **família botânica** e o **intervalo de rotação**. O seletor abrange todas as famílias aceites de plantas vasculares: as famílias comuns aparecem primeiro e é possível pesquisar pelo nome local ou científico. O intervalo de rotação é o número de anos sem essa família botânica no mesmo canteiro. Sem valor próprio, aplica-se o valor predefinido da família botânica; se uma família não tiver valor predefinido, o intervalo de rotação permanece sem valor até ser indicado um valor próprio.
 
 O planeamento usa os bons e maus vizinhos de uma cultura para verificar a consociação no mesmo canteiro.
 

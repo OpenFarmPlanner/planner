@@ -678,3 +678,40 @@ class CropRotationApiTest(ProjectApiTestCase):
         )
 
         self.assertEqual(PlantingPlan.objects.get(season=target).bed_id, self.bed.id)
+
+    def test_new_family_unknown_break_is_not_zero_and_respects_crop_override(self):
+        nz_spinach = Crop.objects.create(
+            project=self.project,
+            name='Neuseeländer Spinat',
+            crop_family_id='Aizoaceae',
+            rotation_break_years=None,
+            growth_duration_days=60,
+            harvest_duration_days=30,
+        )
+        self.plan(nz_spinach, self.bed, date(2025, 5, 1), self.season_2025)
+        check_url = '/openfarmplanner/api/planting-plans/rotation-check/'
+        params = {
+            'crop_id': nz_spinach.id,
+            'bed_id': self.bed.id,
+            'planting_date': '2026-05-01',
+        }
+
+        unknown_resp = self.client.get(check_url, params)
+        self.assertEqual(unknown_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(unknown_resp.data['status'], STATUS_INFO)
+        self.assertEqual([f['kind'] for f in unknown_resp.data['findings']], [KIND_NO_BREAK])
+
+        nz_spinach.rotation_break_years = 0
+        nz_spinach.save(update_fields=['rotation_break_years'])
+        zero_resp = self.client.get(check_url, params)
+        self.assertEqual(zero_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(zero_resp.data['status'], STATUS_OK)
+
+        nz_spinach.rotation_break_years = 3
+        nz_spinach.save(update_fields=['rotation_break_years'])
+        override_resp = self.client.get(check_url, params)
+        self.assertEqual(override_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(override_resp.data['status'], STATUS_CONFLICT)
+        self.assertEqual(override_resp.data['findings'][0]['break_years'], 3)
+        self.assertEqual(override_resp.data['findings'][0]['break_source'], BREAK_SOURCE_CROP)
+

@@ -1072,7 +1072,7 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(response.data['effective_rotation_break_years'], 2)
 
     def test_unknown_crop_family_is_rejected_with_a_clear_error(self):
-        for value in ('Kreuzblütler', 'Rosaceae'):
+        for value in ('Kreuzblütler', 'Notafamilyaceae'):
             response = self.client.patch(
                 f'/openfarmplanner/api/crops/{self.crop.id}/', {'crop_family': value}, format='json',
             )
@@ -1080,6 +1080,45 @@ class CropApiTest(ProjectApiTestCase):
             message = str(response.data['crop_family'][0])
             self.assertIn(f'Unknown plant family "{value}"', message)
             self.assertIn('/api/plant-families/', message)
+
+    def test_vascular_families_save_and_distinguish_unknown_from_explicit_zero_break(self):
+        for family_key, locale, expected_label in (
+            ('Aizoaceae', 'nl', 'IJskruidfamilie'),
+            ('Portulacaceae', 'nl', 'Posteleinfamilie'),
+            ('Rosaceae', 'de', 'Rosengewächse'),
+            ('Polypodiaceae', 'de', 'Tüpfelfarngewächse'),
+            ('Acanthaceae', 'nl', 'Acanthaceae'),
+        ):
+            with self.subTest(family=family_key, locale=locale):
+                patch = self.client.patch(
+                    f'/openfarmplanner/api/crops/{self.crop.id}/?language={locale}',
+                    {'crop_family': family_key, 'rotation_break_years': None},
+                    format='json',
+                )
+                self.assertEqual(patch.status_code, status.HTTP_200_OK, patch.data)
+                self.assertEqual(patch.data['crop_family'], family_key)
+                self.assertEqual(patch.data['crop_family_display_name'], expected_label)
+                self.assertIsNone(patch.data['rotation_break_years'])
+                self.assertIsNone(patch.data['effective_rotation_break_years'])
+
+        # Explicit 0 stays 0 and explicit override stays intact on a family with unknown default.
+        zero_resp = self.client.patch(
+            f'/openfarmplanner/api/crops/{self.crop.id}/',
+            {'crop_family': 'Aizoaceae', 'rotation_break_years': 0},
+            format='json',
+        )
+        self.assertEqual(zero_resp.status_code, status.HTTP_200_OK, zero_resp.data)
+        self.assertEqual(zero_resp.data['rotation_break_years'], 0)
+        self.assertEqual(zero_resp.data['effective_rotation_break_years'], 0)
+
+        override_resp = self.client.patch(
+            f'/openfarmplanner/api/crops/{self.crop.id}/',
+            {'crop_family': 'Aizoaceae', 'rotation_break_years': 3},
+            format='json',
+        )
+        self.assertEqual(override_resp.status_code, status.HTTP_200_OK, override_resp.data)
+        self.assertEqual(override_resp.data['rotation_break_years'], 3)
+        self.assertEqual(override_resp.data['effective_rotation_break_years'], 3)
 
     def test_blank_crop_family_clears_the_reference(self):
         Crop.objects.filter(pk=self.crop.pk).update(crop_family_id='Apiaceae')
@@ -1097,20 +1136,26 @@ class CropApiTest(ProjectApiTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         families = {item['botanical_name']: item for item in response.data}
-        self.assertEqual(len(families), 16)
+        self.assertEqual(len(families), 496)
         self.assertEqual(families['Brassicaceae']['display_name'], 'Kreuzblütler')
         self.assertEqual(families['Brassicaceae']['default_rotation_break_years'], 4)
+        self.assertTrue(families['Brassicaceae']['is_common'])
         self.assertEqual(families['Brassicaceae']['translations']['en'], 'Cabbage family')
         self.assertIsNone(families['Poaceae']['default_rotation_break_years'])
         self.assertEqual(
             families['Caprifoliaceae']['display_name'], 'Geißblattgewächse (Feldsalat)',
         )
+        self.assertEqual(families['Aizoaceae']['display_name'], 'Mittagsblumengewächse')
+        self.assertIsNone(families['Aizoaceae']['default_rotation_break_years'])
+        self.assertTrue(families['Aizoaceae']['is_common'])
+        self.assertEqual(families['Acanthaceae']['display_name'], 'Acanthaceae')
+        self.assertFalse(families['Acanthaceae']['is_common'])
 
     def test_plant_family_list_query_count_does_not_scale_with_family_count(self):
         with CaptureQueriesContext(connection) as first_queries:
             first = self.client.get('/openfarmplanner/api/plant-families/')
-        PlantFamily.objects.create(botanical_name='Rosaceae')
-        PlantFamily.objects.create(botanical_name='Juglandaceae')
+        PlantFamily.objects.create(botanical_name='Testoneaceae')
+        PlantFamily.objects.create(botanical_name='Testtwoaceae')
         with CaptureQueriesContext(connection) as second_queries:
             second = self.client.get('/openfarmplanner/api/plant-families/')
         self.assertEqual(len(second.data), len(first.data) + 2)
@@ -1121,7 +1166,9 @@ class CropApiTest(ProjectApiTestCase):
 
     def test_plant_family_list_is_read_only(self):
         response = self.client.post(
-            '/openfarmplanner/api/plant-families/', {'botanical_name': 'Rosaceae'}, format='json',
+            '/openfarmplanner/api/plant-families/',
+            {'botanical_name': 'Testoneaceae'},
+            format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 

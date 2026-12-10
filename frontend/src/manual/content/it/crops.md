@@ -17,7 +17,7 @@ I periodi di **vivaio**, **semina diretta** e **trapianto** indicano le decadi d
 
 ## Rotazione colturale e consociazione
 
-In **Proprietà della rotazione colturale** imposti la **famiglia botanica** e l’**intervallo di rotazione**. L’intervallo di rotazione è il numero di anni senza quella famiglia botanica sulla stessa aiuola. Senza un valore proprio vale quello predefinito della famiglia botanica.
+In **Proprietà della rotazione colturale** imposti la **famiglia botanica** e l’**intervallo di rotazione**. Il selettore comprende tutte le famiglie accettate di piante vascolari: le famiglie comuni appaiono per prime e puoi cercare per nome locale o scientifico. L’intervallo di rotazione è il numero di anni senza quella famiglia botanica sulla stessa aiuola. Senza un valore proprio vale quello predefinito della famiglia botanica; se una famiglia non ha un valore predefinito, l’intervallo resta non definito finché non inserisci un valore tuo.
 
 La pianificazione usa i buoni e cattivi vicini di una coltura per verificare la consociazione sulla stessa aiuola.
 

@@ -1410,19 +1410,30 @@ germination, site and plant health, companion planting, display colour, notes
 ### Plant families (Pflanzenfamilien)
 
 `crop_family` on `Crop` and `PublicCrop` is a foreign key to
-`crops.PlantFamily`, a curated, **global** list (no project FK) shared by
-private crops and the public library. The botanical name is the primary key,
-so the stored reference *is* the stable name (`"Brassicaceae"`). Display
-names live in `PlantFamilyTranslation` (one row per language, same pattern as
-`CropSpeciesTranslation`; `PlantFamily.localized_name()` uses the standard
-fallback chain). The list is seeded by migration `crops.0019_plant_family`
-from `backend/crops/plant_families.py` and is **not user-editable**: structural
-changes go through the Django admin, where the botanical name is read-only once
-created because every crop references it. Platform admins can maintain only
-language labels through `PATCH /api/plant-families/<botanical_name>/translations/`
-with a session or write-scoped crop-library token. Omitted languages are kept;
-the complete request is validated before an atomic upsert. See
+`crops.PlantFamily`, a curated, **global** catalogue (no project FK) shared by
+private crops and the public library. The accepted botanical name is the
+primary key, so the stored reference *is* the stable name (`"Brassicaceae"`,
+`"Aizoaceae"`, `"Polypodiaceae"`). Display names live in
+`PlantFamilyTranslation` (one row per language); unlike editorial crop-species
+copy, `PlantFamily.localized_name()` falls back directly to `botanical_name`
+when no attested translation exists in the requested language (never to English
+or another locale). The starter 16 families were seeded by
+`crops.0019_plant_family` and expanded in `crops.0023_expand_vascular_plant_families`
+(and the idempotent `sync_plant_families` command) to all **496 accepted
+vascular plant families** from the pinned CC0 World Flora Online Plant List
+June 2026 (`2026-06`, DOI `10.5281/zenodo.20782718`). See
+[`plant-families.md`](./plant-families.md) for source metadata, filtering rules,
+and validation. The catalogue is **not user-editable**: structural changes go
+through the Django admin, where the botanical name is read-only once created
+because every crop references it. Platform admins can maintain only language
+labels through `PATCH /api/plant-families/<botanical_name>/translations/` with
+a session or write-scoped crop-library token. Omitted languages are kept; the
+complete request is validated before an atomic upsert. See
 [`crop-library-api-tokens.md`](crop-library-api-tokens.md#plant-family-translations).
+
+Initial reference `default_rotation_break_years` values remain on the original
+16 families below; all 480 newly imported vascular families keep `NULL`
+(unknown, never `0`) unless agronomically justified:
 
 | Botanical name | German name | `default_rotation_break_years` |
 |---|---|---|
@@ -1446,7 +1457,7 @@ the complete request is validated before an atomic upsert. See
 **The default breaks are initial reference values, not verified data.** They
 still have to be checked against LfL Bayern and Bio Austria through the
 `crop-data` workflow (see [rfc-crop-taxonomy-admin-api.md](./rfc-crop-taxonomy-admin-api.md))
-before a rotation check relies on them. `NULL` means "no default".
+before a rotation check relies on them. `NULL` means "no default" (unknown).
 
 **Definition of `rotation_break_years`** (same on `Crop.rotation_break_years`
 and `PlantFamily.default_rotation_break_years`): the number of **calendar
@@ -1472,14 +1483,15 @@ it.
 other unknown value is a `400` naming `/api/plant-families/`). Responses add
 `crop_family_display_name` (the row's own family in the request language).
 `GET /api/plant-families/` lists every family with `display_name`,
-`translations` and `default_rotation_break_years`; the list remains read-only,
-unpaginated, and on both API-token allowlists. The separate translation action
-does not accept project tokens or non-admin accounts. The crop serializers load the
-list once per response (`get_plant_families_by_key`), so the list endpoints
-pay two constant queries for it. Imports are more lenient than the plain API:
-the agent import (`crop_import/analysis.py`) and the crops-page spreadsheet
-import map German/English names and synonyms ("Kreuzblütler", "Cruciferae")
-to the botanical name with the same rule as the data migration.
+`translations`, `default_rotation_break_years` and `is_common`; the list
+remains read-only, unpaginated, and on both API-token allowlists. The separate
+translation action does not accept project tokens or non-admin accounts. The
+crop serializers load the list once per response (`get_plant_families_by_key`),
+so the list endpoints pay two constant queries for it. Imports are more lenient
+than the plain API: the agent import (`crop_import/analysis.py`) and the
+crops-page spreadsheet import map attested vernacular names and unambiguous
+synonyms ("Kreuzblütler", "Cruciferae", "IJskruidfamilie") to the botanical
+name with the same rule as `coerce_plant_family_key()`.
 
 **Generic copy/compare code.** Publishing, pulling, syncing, revisions and the
 inheritance service move field values around by name. They read and write

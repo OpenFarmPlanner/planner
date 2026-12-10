@@ -4904,6 +4904,40 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('Unknown plant family', str(rejected.data['crop_family'][0]))
 
+    def test_public_library_round_trip_preserves_new_vascular_plant_family(self):
+        grant_public_library_moderator_access(self.user)
+        species = CropSpecies.objects.create(
+            name='New Zealand spinach',
+            scientific_name='Tetragonia tetragonioides',
+            status=CropSpecies.STATUS_PUBLISHED,
+        )
+        public_crop = PublicCrop.objects.create(
+            name='New Zealand spinach',
+            variety='',
+            crop_species=species,
+            status='published',
+            created_by=self.user,
+            version=1,
+        )
+        edited = self.client.patch(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/?language=nl',
+            {'base_version': 1, 'crop_family': 'Aizoaceae'},
+            format='json',
+        )
+        self.assertEqual(edited.status_code, status.HTTP_200_OK, edited.data)
+        self.assertEqual(edited.data['crop_family'], 'Aizoaceae')
+        self.assertEqual(edited.data['crop_family_display_name'], 'IJskruidfamilie')
+
+        imported = self.client.post(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/import/?language=nl',
+            {'mode': 'copy'},
+            format='json',
+        )
+        self.assertEqual(imported.status_code, status.HTTP_201_CREATED, imported.data)
+        self.assertEqual(imported.data['crop']['crop_family'], 'Aizoaceae')
+        self.assertEqual(imported.data['crop']['crop_family_display_name'], 'IJskruidfamilie')
+        self.assertIsNone(imported.data['crop']['effective_rotation_break_years'])
+
     def test_non_admin_cannot_restore_a_different_variety_identity(self):
         public_crop = PublicCrop.objects.create(
             name='Tomato', variety='Roma VF', status='published', created_by=self.user, version=2,

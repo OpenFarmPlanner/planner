@@ -1,0 +1,4830 @@
+{
+  "source": {
+    "name": "World Flora Online Plant List June 2026",
+    "version": "2026-06",
+    "publication_date": "2026-06-21",
+    "doi": "10.5281/zenodo.20782718",
+    "concept_doi": "10.5281/zenodo.7460141",
+    "url": "https://zenodo.org/records/20782718",
+    "archive_filename": "wfo_plantlist_2026-06.zip",
+    "archive_md5": "02f989b01b8eb142ec5934bd634b3876",
+    "license": "CC0-1.0",
+    "filter_rule": "Accepted taxa in taxon.tsv joined with name.tsv where rank == \"family\" and ancestor chain includes subkingdom == \"Pteridobiotina\" (vascular plants: Angiosperms, Cycadophyta, Ginkgophyta, Lycopodiophyta, Pinophyta, Polypodiophyta). Excludes synonym.tsv and subkingdom Bryobiotina (Anthocerotophyta, Bryophyta, Marchantiophyta).",
+    "counts_by_phylum": {
+      "Angiosperms": 430,
+      "Cycadophyta": 2,
+      "Ginkgophyta": 1,
+      "Lycopodiophyta": 3,
+      "Pinophyta": 10,
+      "Polypodiophyta": 50
+    },
+    "total_families": 496
+  },
+  "families": [
+    {
+      "botanical_name": "Acanthaceae",
+      "wfo_id": "wfo-7000000001",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Achariaceae",
+      "wfo_id": "wfo-7000000002",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Achatocarpaceae",
+      "wfo_id": "wfo-7000000003",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Acoraceae",
+      "wfo_id": "wfo-7000000004",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Actinidiaceae",
+      "wfo_id": "wfo-7000000006",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Strahlengriffelgewächse",
+        "en": "Kiwifruit family",
+        "fr": "Actinidiacées",
+        "es": "Actinidiáceas",
+        "it": "Actinidiacee",
+        "pt": "Actinidiáceas"
+      }
+    },
+    {
+      "botanical_name": "Aextoxicaceae",
+      "wfo_id": "wfo-7000000009",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Agdestidaceae",
+      "wfo_id": "wfo-7000000656",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Aizoaceae",
+      "wfo_id": "wfo-7000000010",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Mittagsblumengewächse",
+        "en": "Ice plant family",
+        "fr": "Aizoacées",
+        "es": "Aizoáceas",
+        "it": "Aizoacee",
+        "pt": "Aizoáceas",
+        "nl": "IJskruidfamilie"
+      },
+      "aliases": [
+        "Tetragoniaceae",
+        "Eiskrautgewächse",
+        "Fig-marigold family"
+      ]
+    },
+    {
+      "botanical_name": "Akaniaceae",
+      "wfo_id": "wfo-7000000011",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Alismataceae",
+      "wfo_id": "wfo-7000000012",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Alseuosmiaceae",
+      "wfo_id": "wfo-7000000014",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Alstroemeriaceae",
+      "wfo_id": "wfo-7000000015",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Altingiaceae",
+      "wfo_id": "wfo-7000000016",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Alzateaceae",
+      "wfo_id": "wfo-7000000658",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Amaranthaceae",
+      "wfo_id": "wfo-7000000017",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": 3,
+      "translations": {
+        "de": "Fuchsschwanzgewächse",
+        "en": "Amaranth family",
+        "fr": "Amarantacées",
+        "es": "Amarantáceas",
+        "it": "Amarantacee",
+        "pt": "Amarantáceas",
+        "nl": "Amarantenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Amaryllidaceae",
+      "wfo_id": "wfo-7000000018",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": 3,
+      "translations": {
+        "de": "Lauchgewächse",
+        "en": "Onion family",
+        "fr": "Amaryllidacées",
+        "es": "Amarilidáceas",
+        "it": "Amarillidacee",
+        "pt": "Amarilidáceas",
+        "nl": "Narcisfamilie"
+      },
+      "aliases": [
+        "Alliaceae",
+        "Zwiebelgewächse",
+        "Amaryllisgewächse",
+        "Allium",
+        "Alliums",
+        "Allium family",
+        "Amaryllis family"
+      ]
+    },
+    {
+      "botanical_name": "Amborellaceae",
+      "wfo_id": "wfo-7000000020",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Anacampserotaceae",
+      "wfo_id": "wfo-7000000021",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Anacardiaceae",
+      "wfo_id": "wfo-7000000022",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Sumachgewächse",
+        "en": "Cashew family",
+        "fr": "Anacardiacées",
+        "es": "Anacardiáceas",
+        "it": "Anacardiacee",
+        "pt": "Anacardiáceas",
+        "nl": "Pruikenboomfamilie"
+      }
+    },
+    {
+      "botanical_name": "Ancistrocladaceae",
+      "wfo_id": "wfo-7000000025",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Anemiaceae",
+      "wfo_id": "wfo-7000000028",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Anisophylleaceae",
+      "wfo_id": "wfo-7000000030",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Annonaceae",
+      "wfo_id": "wfo-7000000031",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Aphanopetalaceae",
+      "wfo_id": "wfo-7000000034",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Aphloiaceae",
+      "wfo_id": "wfo-7000000035",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Apiaceae",
+      "wfo_id": "wfo-7000000036",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": 3,
+      "translations": {
+        "de": "Doldenblütler",
+        "en": "Carrot family",
+        "fr": "Ombellifères",
+        "es": "Umbelíferas",
+        "it": "Apiacee",
+        "pt": "Apiáceas",
+        "nl": "Schermbloemenfamilie"
+      },
+      "aliases": [
+        "Umbelliferae",
+        "Doldengewächse",
+        "Doldenblütengewächse",
+        "Umbellifers",
+        "Parsley family",
+        "Celery family"
+      ]
+    },
+    {
+      "botanical_name": "Apocynaceae",
+      "wfo_id": "wfo-7000000038",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Hundsgiftgewächse",
+        "en": "Dogbane family",
+        "fr": "Apocynacées",
+        "es": "Apocináceas",
+        "it": "Apocinacee",
+        "pt": "Apocináceas",
+        "nl": "Maagdenpalmfamilie"
+      }
+    },
+    {
+      "botanical_name": "Apodanthaceae",
+      "wfo_id": "wfo-7000000039",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Aponogetonaceae",
+      "wfo_id": "wfo-7000000040",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Aquifoliaceae",
+      "wfo_id": "wfo-7000000041",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Araceae",
+      "wfo_id": "wfo-7000000042",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Aronstabgewächse",
+        "en": "Arum family",
+        "fr": "Aracées",
+        "es": "Aráceas",
+        "it": "Aracee",
+        "pt": "Aráceas",
+        "nl": "Aronskelkfamilie"
+      }
+    },
+    {
+      "botanical_name": "Araliaceae",
+      "wfo_id": "wfo-7000000043",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Araliengewächse",
+        "en": "Ivy family",
+        "fr": "Araliacées",
+        "es": "Araliáceas",
+        "it": "Araliacee",
+        "pt": "Araliáceas",
+        "nl": "Klimopfamilie"
+      }
+    },
+    {
+      "botanical_name": "Araucariaceae",
+      "wfo_id": "wfo-7000000044",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Arecaceae",
+      "wfo_id": "wfo-7000000046",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Palmengewächse",
+        "en": "Palm family",
+        "fr": "Arécacées",
+        "es": "Arecáceas",
+        "it": "Arecacee",
+        "pt": "Arecáceas",
+        "nl": "Palmenfamilie"
+      },
+      "aliases": [
+        "Palmae"
+      ]
+    },
+    {
+      "botanical_name": "Argophyllaceae",
+      "wfo_id": "wfo-7000000047",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Aristolochiaceae",
+      "wfo_id": "wfo-7000000048",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Arthropteridaceae",
+      "wfo_id": "wfo-7000000917",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Asparagaceae",
+      "wfo_id": "wfo-7000000050",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Spargelgewächse",
+        "en": "Asparagus family",
+        "fr": "Asparagacées",
+        "es": "Asparagáceas",
+        "it": "Asparagacee",
+        "pt": "Asparagáceas",
+        "nl": "Aspergefamilie"
+      }
+    },
+    {
+      "botanical_name": "Asphodelaceae",
+      "wfo_id": "wfo-7000000659",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Aspleniaceae",
+      "wfo_id": "wfo-7000000051",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Streifenfarngewächse",
+        "en": "Spleenwort family",
+        "fr": "Aspléniacées",
+        "es": "Aspleniáceas",
+        "it": "Aspleniacee",
+        "pt": "Aspleniáceas",
+        "nl": "Streepvarenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Asteliaceae",
+      "wfo_id": "wfo-7000000052",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Asteraceae",
+      "wfo_id": "wfo-7000000146",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": 2,
+      "translations": {
+        "de": "Korbblütler",
+        "en": "Daisy family",
+        "fr": "Composées",
+        "es": "Compuestas",
+        "it": "Asteracee",
+        "pt": "Asteráceas",
+        "nl": "Asterfamilie"
+      },
+      "aliases": [
+        "Compositae",
+        "Korbblütengewächse",
+        "Composites",
+        "Aster family",
+        "Sunflower family"
+      ]
+    },
+    {
+      "botanical_name": "Asteropeiaceae",
+      "wfo_id": "wfo-7000000053",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Atherospermataceae",
+      "wfo_id": "wfo-7000000054",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Athyriaceae",
+      "wfo_id": "wfo-7000000055",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Austrobaileyaceae",
+      "wfo_id": "wfo-7000000057",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Balanopaceae",
+      "wfo_id": "wfo-7000000059",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Balanophoraceae",
+      "wfo_id": "wfo-7000000060",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Balsaminaceae",
+      "wfo_id": "wfo-7000000062",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Barbeuiaceae",
+      "wfo_id": "wfo-7000000063",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Barbeyaceae",
+      "wfo_id": "wfo-7000000064",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Basellaceae",
+      "wfo_id": "wfo-7000000066",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Basellgewächse",
+        "en": "Basella family",
+        "fr": "Basellacées",
+        "es": "Baseláceas",
+        "it": "Basellacee",
+        "pt": "Baseláceas"
+      }
+    },
+    {
+      "botanical_name": "Bataceae",
+      "wfo_id": "wfo-7000000067",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Begoniaceae",
+      "wfo_id": "wfo-7000000068",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Berberidaceae",
+      "wfo_id": "wfo-7000000069",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Berberitzengewächse",
+        "en": "Barberry family",
+        "fr": "Berbéridacées",
+        "es": "Berberidáceas",
+        "it": "Berberidacee",
+        "pt": "Berberidáceas",
+        "nl": "Zuurbesfamilie"
+      }
+    },
+    {
+      "botanical_name": "Berberidopsidaceae",
+      "wfo_id": "wfo-7000000070",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Betulaceae",
+      "wfo_id": "wfo-7000000071",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Birkengewächse",
+        "en": "Birch family",
+        "fr": "Bétulacées",
+        "es": "Betuláceas",
+        "it": "Betulacee",
+        "pt": "Betuláceas",
+        "nl": "Berkenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Biebersteiniaceae",
+      "wfo_id": "wfo-7000000072",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Bignoniaceae",
+      "wfo_id": "wfo-7000000073",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Bixaceae",
+      "wfo_id": "wfo-7000000074",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Blandfordiaceae",
+      "wfo_id": "wfo-7000000075",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Blechnaceae",
+      "wfo_id": "wfo-7000000077",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Bonnetiaceae",
+      "wfo_id": "wfo-7000000078",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Boraginaceae",
+      "wfo_id": "wfo-7000000079",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Raublattgewächse",
+        "en": "Borage family",
+        "fr": "Borraginacées",
+        "es": "Boragináceas",
+        "it": "Boraginacee",
+        "pt": "Boragináceas",
+        "nl": "Ruwbladigenfamilie"
+      },
+      "aliases": [
+        "Borretschgewächse"
+      ]
+    },
+    {
+      "botanical_name": "Boryaceae",
+      "wfo_id": "wfo-7000000080",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Brassicaceae",
+      "wfo_id": "wfo-7000000082",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": 4,
+      "translations": {
+        "de": "Kreuzblütler",
+        "en": "Cabbage family",
+        "fr": "Crucifères",
+        "es": "Crucíferas",
+        "it": "Brassicacee",
+        "pt": "Brassicáceas",
+        "nl": "Kruisbloemenfamilie"
+      },
+      "aliases": [
+        "Cruciferae",
+        "Kreuzblütengewächse",
+        "Kreuzblütlergewächse",
+        "Kohlgewächse",
+        "Kreuzblüter",
+        "Brassicas",
+        "Brassica family",
+        "Crucifers",
+        "Mustard family"
+      ]
+    },
+    {
+      "botanical_name": "Bromeliaceae",
+      "wfo_id": "wfo-7000000084",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Bromeliengewächse",
+        "en": "Bromeliad family",
+        "fr": "Broméliacées",
+        "es": "Bromeliáceas",
+        "it": "Bromeliacee",
+        "pt": "Bromeliáceas",
+        "nl": "Bromeliafamilie"
+      }
+    },
+    {
+      "botanical_name": "Brunelliaceae",
+      "wfo_id": "wfo-7000000086",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Bruniaceae",
+      "wfo_id": "wfo-7000000087",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Burmanniaceae",
+      "wfo_id": "wfo-7000000091",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Burseraceae",
+      "wfo_id": "wfo-7000000092",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Butomaceae",
+      "wfo_id": "wfo-7000000093",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Buxaceae",
+      "wfo_id": "wfo-7000000094",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Byblidaceae",
+      "wfo_id": "wfo-7000000096",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cabombaceae",
+      "wfo_id": "wfo-7000000097",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cactaceae",
+      "wfo_id": "wfo-7000000098",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Kakteengewächse",
+        "en": "Cactus family",
+        "fr": "Cactacées",
+        "es": "Cactáceas",
+        "it": "Cactacee",
+        "pt": "Cactáceas",
+        "nl": "Cactusfamilie"
+      }
+    },
+    {
+      "botanical_name": "Calceolariaceae",
+      "wfo_id": "wfo-7000000099",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Calophyllaceae",
+      "wfo_id": "wfo-7000000101",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Calycanthaceae",
+      "wfo_id": "wfo-7000000102",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Calyceraceae",
+      "wfo_id": "wfo-7000000103",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Campanulaceae",
+      "wfo_id": "wfo-7000000106",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Campynemataceae",
+      "wfo_id": "wfo-7000000107",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Canellaceae",
+      "wfo_id": "wfo-7000000108",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cannabaceae",
+      "wfo_id": "wfo-7000000109",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Hanfgewächse",
+        "en": "Hemp family",
+        "fr": "Cannabacées",
+        "es": "Cannabáceas",
+        "it": "Cannabacee",
+        "pt": "Canabáceas",
+        "nl": "Hennepfamilie"
+      }
+    },
+    {
+      "botanical_name": "Cannaceae",
+      "wfo_id": "wfo-7000000110",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Capparaceae",
+      "wfo_id": "wfo-7000000111",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Caprifoliaceae",
+      "wfo_id": "wfo-7000000112",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Geißblattgewächse (Feldsalat)",
+        "en": "Honeysuckle family (lamb's lettuce)",
+        "fr": "Caprifoliacées",
+        "es": "Caprifoliáceas",
+        "it": "Caprifogliacee",
+        "pt": "Caprifoliáceas",
+        "nl": "Kamperfoeliefamilie"
+      },
+      "aliases": [
+        "Valerianaceae",
+        "Geißblattgewächse",
+        "Baldriangewächse",
+        "Honeysuckle family",
+        "Valerian family"
+      ]
+    },
+    {
+      "botanical_name": "Cardiopteridaceae",
+      "wfo_id": "wfo-7000000113",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Caricaceae",
+      "wfo_id": "wfo-7000000114",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Carlemanniaceae",
+      "wfo_id": "wfo-7000000115",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Caryocaraceae",
+      "wfo_id": "wfo-7000000116",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Caryophyllaceae",
+      "wfo_id": "wfo-7000000117",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Nelkengewächse",
+        "en": "Pink family",
+        "fr": "Caryophyllacées",
+        "es": "Cariofiláceas",
+        "it": "Cariofillacee",
+        "pt": "Cariofiláceas",
+        "nl": "Anjerfamilie"
+      }
+    },
+    {
+      "botanical_name": "Casuarinaceae",
+      "wfo_id": "wfo-7000000118",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Celastraceae",
+      "wfo_id": "wfo-7000000121",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Centroplacaceae",
+      "wfo_id": "wfo-7000000123",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cephalotaceae",
+      "wfo_id": "wfo-7000000124",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cephalotaxaceae",
+      "wfo_id": "wfo-1200027367",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ceratophyllaceae",
+      "wfo_id": "wfo-7000000127",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cercidiphyllaceae",
+      "wfo_id": "wfo-7000000128",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Chenopodiaceae",
+      "wfo_id": "wfo-7000000655",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Gänsefußgewächse",
+        "en": "Goosefoot family",
+        "fr": "Chénopodiacées",
+        "es": "Quenopodiáceas",
+        "it": "Chenopodiacee",
+        "pt": "Quenopodiáceas",
+        "nl": "Ganzenvoetfamilie"
+      },
+      "aliases": [
+        "Chenopods"
+      ]
+    },
+    {
+      "botanical_name": "Chloranthaceae",
+      "wfo_id": "wfo-7000000130",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Chrysobalanaceae",
+      "wfo_id": "wfo-7000000132",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cibotiaceae",
+      "wfo_id": "wfo-7000000133",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Circaeasteraceae",
+      "wfo_id": "wfo-7000000135",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cistaceae",
+      "wfo_id": "wfo-7000000136",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Zistrosengewächse",
+        "en": "Rockrose family",
+        "fr": "Cistacées",
+        "es": "Cistáceas",
+        "it": "Cistacee",
+        "pt": "Cistáceas",
+        "nl": "Zonneroosjesfamilie"
+      }
+    },
+    {
+      "botanical_name": "Cleomaceae",
+      "wfo_id": "wfo-7000000137",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Clethraceae",
+      "wfo_id": "wfo-7000000138",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Clusiaceae",
+      "wfo_id": "wfo-7000000141",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Codonaceae",
+      "wfo_id": "wfo-7000000914",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Colchicaceae",
+      "wfo_id": "wfo-7000000142",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Coldeniaceae",
+      "wfo_id": "wfo-4100005358",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Columelliaceae",
+      "wfo_id": "wfo-7000000143",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Combretaceae",
+      "wfo_id": "wfo-7000000144",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Commelinaceae",
+      "wfo_id": "wfo-7000000145",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Connaraceae",
+      "wfo_id": "wfo-7000000147",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Convolvulaceae",
+      "wfo_id": "wfo-7000000149",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Windengewächse",
+        "en": "Bindweed family",
+        "fr": "Convolvulacées",
+        "es": "Convolvuláceas",
+        "it": "Convolvulacee",
+        "pt": "Convolvuláceas",
+        "nl": "Windefamilie"
+      },
+      "aliases": [
+        "Morning glory family"
+      ]
+    },
+    {
+      "botanical_name": "Corbichoniaceae",
+      "wfo_id": "wfo-7000000657",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cordiaceae",
+      "wfo_id": "wfo-7000001124",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Coriariaceae",
+      "wfo_id": "wfo-7000000150",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cornaceae",
+      "wfo_id": "wfo-7000000151",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Hartriegelgewächse",
+        "en": "Dogwood family",
+        "fr": "Cornacées",
+        "es": "Cornáceas",
+        "it": "Cornacee",
+        "pt": "Cornáceas",
+        "nl": "Kornoeljefamilie"
+      }
+    },
+    {
+      "botanical_name": "Corsiaceae",
+      "wfo_id": "wfo-7000000152",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Corynocarpaceae",
+      "wfo_id": "wfo-7000000154",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Costaceae",
+      "wfo_id": "wfo-7000000155",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Crassulaceae",
+      "wfo_id": "wfo-7000000156",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Dickblattgewächse",
+        "en": "Stonecrop family",
+        "fr": "Crassulacées",
+        "es": "Crasuláceas",
+        "it": "Crassulacee",
+        "pt": "Crassuláceas",
+        "nl": "Vetplantenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Crossosomataceae",
+      "wfo_id": "wfo-7000000157",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Crypteroniaceae",
+      "wfo_id": "wfo-7000000660",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ctenolophonaceae",
+      "wfo_id": "wfo-7000000159",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cucurbitaceae",
+      "wfo_id": "wfo-7000000160",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": 2,
+      "translations": {
+        "de": "Kürbisgewächse",
+        "en": "Gourd family",
+        "fr": "Cucurbitacées",
+        "es": "Cucurbitáceas",
+        "it": "Cucurbitacee",
+        "pt": "Cucurbitáceas",
+        "nl": "Komkommerfamilie"
+      },
+      "aliases": [
+        "Cucurbits",
+        "Cucumber family",
+        "Squash family",
+        "Pumpkin family"
+      ]
+    },
+    {
+      "botanical_name": "Culcitaceae",
+      "wfo_id": "wfo-7000000161",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cunoniaceae",
+      "wfo_id": "wfo-7000000162",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cupressaceae",
+      "wfo_id": "wfo-7000000163",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Zypressengewächse",
+        "en": "Cypress family",
+        "fr": "Cupressacées",
+        "es": "Cupresáceas",
+        "it": "Cupressacee",
+        "pt": "Cupressáceas",
+        "nl": "Cipresfamilie"
+      }
+    },
+    {
+      "botanical_name": "Curtisiaceae",
+      "wfo_id": "wfo-7000000164",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cyatheaceae",
+      "wfo_id": "wfo-7000000165",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cycadaceae",
+      "wfo_id": "wfo-7000000166",
+      "phylum": "Cycadophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cyclanthaceae",
+      "wfo_id": "wfo-7000000167",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cymodoceaceae",
+      "wfo_id": "wfo-7000000168",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cynomoriaceae",
+      "wfo_id": "wfo-7000000169",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cyperaceae",
+      "wfo_id": "wfo-7000000170",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Sauergrasgewächse",
+        "en": "Sedge family",
+        "fr": "Cypéracées",
+        "es": "Ciperáceas",
+        "it": "Ciperacee",
+        "pt": "Ciperáceas",
+        "nl": "Cypergrassenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Cyrillaceae",
+      "wfo_id": "wfo-7000000171",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cystodiaceae",
+      "wfo_id": "wfo-7000000173",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cystopteridaceae",
+      "wfo_id": "wfo-7000000174",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Cytinaceae",
+      "wfo_id": "wfo-7000000175",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Daphniphyllaceae",
+      "wfo_id": "wfo-7000000177",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dasypogonaceae",
+      "wfo_id": "wfo-7000000178",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Datiscaceae",
+      "wfo_id": "wfo-7000000179",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Davalliaceae",
+      "wfo_id": "wfo-7000000180",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Degeneriaceae",
+      "wfo_id": "wfo-7000000181",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dennstaedtiaceae",
+      "wfo_id": "wfo-7000000183",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Desmophlebiaceae",
+      "wfo_id": "wfo-7000000790",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Diapensiaceae",
+      "wfo_id": "wfo-7000000184",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dichapetalaceae",
+      "wfo_id": "wfo-7000000185",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dicksoniaceae",
+      "wfo_id": "wfo-7000000186",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Didiereaceae",
+      "wfo_id": "wfo-7000000189",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Didymochlaenaceae",
+      "wfo_id": "wfo-7000000792",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dilleniaceae",
+      "wfo_id": "wfo-7000000190",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dioncophyllaceae",
+      "wfo_id": "wfo-7000000191",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dioscoreaceae",
+      "wfo_id": "wfo-7000000192",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Yamswurzelgewächse",
+        "en": "Yam family",
+        "fr": "Dioscoréacées",
+        "es": "Dioscoreáceas",
+        "it": "Dioscoreacee",
+        "pt": "Dioscoreáceas",
+        "nl": "Yamfamilie"
+      }
+    },
+    {
+      "botanical_name": "Dipentodontaceae",
+      "wfo_id": "wfo-7000000193",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Diplaziopsidaceae",
+      "wfo_id": "wfo-7000000195",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dipteridaceae",
+      "wfo_id": "wfo-7000000196",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dipterocarpaceae",
+      "wfo_id": "wfo-7000000197",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dirachmaceae",
+      "wfo_id": "wfo-7000000198",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Doryanthaceae",
+      "wfo_id": "wfo-7000000201",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Droseraceae",
+      "wfo_id": "wfo-7000000202",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Drosophyllaceae",
+      "wfo_id": "wfo-7000000203",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Dryopteridaceae",
+      "wfo_id": "wfo-7000000205",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Wurmfarngewächse",
+        "en": "Wood fern family",
+        "fr": "Dryoptéridacées",
+        "es": "Driopteridáceas",
+        "it": "Driopteridacee",
+        "pt": "Driopteridáceas",
+        "nl": "Niervarenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Ebenaceae",
+      "wfo_id": "wfo-7000000206",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Ebenholzgewächse",
+        "en": "Ebony family",
+        "fr": "Ébénacées",
+        "es": "Ebenáceas",
+        "it": "Ebenacee",
+        "pt": "Ebenáceas"
+      }
+    },
+    {
+      "botanical_name": "Ecdeiocoleaceae",
+      "wfo_id": "wfo-7000000207",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ehretiaceae",
+      "wfo_id": "wfo-4100002125",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Elaeagnaceae",
+      "wfo_id": "wfo-7000000209",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Ölweidengewächse",
+        "en": "Oleaster family",
+        "fr": "Éléagnacées",
+        "es": "Eleagnáceas",
+        "it": "Eleagnacee",
+        "pt": "Eleagnáceas",
+        "nl": "Duindoornfamilie"
+      }
+    },
+    {
+      "botanical_name": "Elaeocarpaceae",
+      "wfo_id": "wfo-7000000210",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Elatinaceae",
+      "wfo_id": "wfo-7000000211",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Emblingiaceae",
+      "wfo_id": "wfo-7000001189",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ephedraceae",
+      "wfo_id": "wfo-7000000215",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Equisetaceae",
+      "wfo_id": "wfo-7000000217",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Schachtelhalmgewächse",
+        "en": "Horsetail family",
+        "fr": "Équisétacées",
+        "es": "Equisetáceas",
+        "it": "Equisetacee",
+        "pt": "Equisetáceas",
+        "nl": "Paardenstaartfamilie"
+      }
+    },
+    {
+      "botanical_name": "Ericaceae",
+      "wfo_id": "wfo-7000000218",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Heidekrautgewächse",
+        "en": "Heath family",
+        "fr": "Éricacées",
+        "es": "Ericáceas",
+        "it": "Ericacee",
+        "pt": "Ericáceas",
+        "nl": "Heidefamilie"
+      }
+    },
+    {
+      "botanical_name": "Eriocaulaceae",
+      "wfo_id": "wfo-7000000219",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Erythroxylaceae",
+      "wfo_id": "wfo-7000000221",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Escalloniaceae",
+      "wfo_id": "wfo-7000000222",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Eucommiaceae",
+      "wfo_id": "wfo-7000000223",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Euphorbiaceae",
+      "wfo_id": "wfo-7000000224",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Wolfsmilchgewächse",
+        "en": "Spurge family",
+        "fr": "Euphorbiacées",
+        "es": "Euforbiáceas",
+        "it": "Euforbiacee",
+        "pt": "Euforbiáceas",
+        "nl": "Wolfsmelkfamilie"
+      }
+    },
+    {
+      "botanical_name": "Euphroniaceae",
+      "wfo_id": "wfo-7000000225",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Eupomatiaceae",
+      "wfo_id": "wfo-7000000226",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Eupteleaceae",
+      "wfo_id": "wfo-7000000227",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Fabaceae",
+      "wfo_id": "wfo-7000000323",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": 3,
+      "translations": {
+        "de": "Hülsenfrüchtler",
+        "en": "Legume family",
+        "fr": "Légumineuses",
+        "es": "Leguminosas",
+        "it": "Fabacee",
+        "pt": "Leguminosas",
+        "nl": "Vlinderbloemenfamilie"
+      },
+      "aliases": [
+        "Leguminosae",
+        "Papilionaceae",
+        "Leguminosen",
+        "Hülsenfrüchte",
+        "Schmetterlingsblütler",
+        "Schmetterlingsblütengewächse",
+        "Legumes",
+        "Pea family",
+        "Bean family"
+      ]
+    },
+    {
+      "botanical_name": "Fagaceae",
+      "wfo_id": "wfo-7000000231",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Buchengewächse",
+        "en": "Beech family",
+        "fr": "Fagacées",
+        "es": "Fagáceas",
+        "it": "Fagacee",
+        "pt": "Fagáceas",
+        "nl": "Napjesdragersfamilie"
+      }
+    },
+    {
+      "botanical_name": "Flagellariaceae",
+      "wfo_id": "wfo-7000000234",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Fouquieriaceae",
+      "wfo_id": "wfo-7000000237",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Francoaceae",
+      "wfo_id": "wfo-7000000661",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Frankeniaceae",
+      "wfo_id": "wfo-7000000238",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Garryaceae",
+      "wfo_id": "wfo-7000000240",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Geissolomataceae",
+      "wfo_id": "wfo-7000000241",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Gelsemiaceae",
+      "wfo_id": "wfo-7000000242",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Gentianaceae",
+      "wfo_id": "wfo-7000000243",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Enziangewächse",
+        "en": "Gentian family",
+        "fr": "Gentianacées",
+        "es": "Gencianáceas",
+        "it": "Genzianacee",
+        "pt": "Gencianáceas",
+        "nl": "Gentiaanfamilie"
+      }
+    },
+    {
+      "botanical_name": "Geraniaceae",
+      "wfo_id": "wfo-7000000245",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Storchschnabelgewächse",
+        "en": "Geranium family",
+        "fr": "Géraniacées",
+        "es": "Geraniáceas",
+        "it": "Geraniacee",
+        "pt": "Geraniáceas",
+        "nl": "Ooievaarsbekfamilie"
+      }
+    },
+    {
+      "botanical_name": "Gerrardinaceae",
+      "wfo_id": "wfo-7000000246",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Gesneriaceae",
+      "wfo_id": "wfo-7000000247",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ginkgoaceae",
+      "wfo_id": "wfo-7000000249",
+      "phylum": "Ginkgophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Ginkgogewächse",
+        "en": "Ginkgo family",
+        "fr": "Ginkgoacées",
+        "es": "Ginkgoáceas",
+        "it": "Ginkgoacee",
+        "pt": "Ginkgoáceas",
+        "nl": "Ginkgofamilie"
+      }
+    },
+    {
+      "botanical_name": "Gisekiaceae",
+      "wfo_id": "wfo-7000000250",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Gleicheniaceae",
+      "wfo_id": "wfo-7000000251",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Gnetaceae",
+      "wfo_id": "wfo-7000000252",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Gomortegaceae",
+      "wfo_id": "wfo-7000000254",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Goodeniaceae",
+      "wfo_id": "wfo-7000000255",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Goupiaceae",
+      "wfo_id": "wfo-7000000256",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Griseliniaceae",
+      "wfo_id": "wfo-7000000258",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Grossulariaceae",
+      "wfo_id": "wfo-7000000259",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Stachelbeergewächse",
+        "en": "Gooseberry family",
+        "fr": "Grossulariacées",
+        "es": "Grosulariáceas",
+        "it": "Grossulariacee",
+        "pt": "Grossulariáceas",
+        "nl": "Ribesfamilie"
+      }
+    },
+    {
+      "botanical_name": "Grubbiaceae",
+      "wfo_id": "wfo-7000000260",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Guamatelaceae",
+      "wfo_id": "wfo-7000000261",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Gunneraceae",
+      "wfo_id": "wfo-7000000262",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Gyrostemonaceae",
+      "wfo_id": "wfo-7000000264",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Haemodoraceae",
+      "wfo_id": "wfo-7000000266",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Halophytaceae",
+      "wfo_id": "wfo-7000000267",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Haloragaceae",
+      "wfo_id": "wfo-7000000268",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hamamelidaceae",
+      "wfo_id": "wfo-7000000269",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hanguanaceae",
+      "wfo_id": "wfo-7000000270",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Heliconiaceae",
+      "wfo_id": "wfo-7000000274",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Heliotropiaceae",
+      "wfo_id": "wfo-4100001212",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Helwingiaceae",
+      "wfo_id": "wfo-7000000276",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hemidictyaceae",
+      "wfo_id": "wfo-7000000799",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hernandiaceae",
+      "wfo_id": "wfo-7000000278",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Himantandraceae",
+      "wfo_id": "wfo-7000000279",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hoplestigmataceae",
+      "wfo_id": "wfo-7000001127",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Huaceae",
+      "wfo_id": "wfo-7000000281",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Humiriaceae",
+      "wfo_id": "wfo-7000000282",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hydatellaceae",
+      "wfo_id": "wfo-7000000283",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hydrangeaceae",
+      "wfo_id": "wfo-7000000285",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hydrocharitaceae",
+      "wfo_id": "wfo-7000000286",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hydroleaceae",
+      "wfo_id": "wfo-7000000287",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hydrophyllaceae",
+      "wfo_id": "wfo-7000001199",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hydrostachyaceae",
+      "wfo_id": "wfo-7000000288",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hymenophyllaceae",
+      "wfo_id": "wfo-7000000290",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hypericaceae",
+      "wfo_id": "wfo-7000000292",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Johanniskrautgewächse",
+        "en": "St John's wort family",
+        "fr": "Hypéricacées",
+        "es": "Hipericáceas",
+        "it": "Ipericacee",
+        "pt": "Hipericáceas",
+        "nl": "Hertshooifamilie"
+      }
+    },
+    {
+      "botanical_name": "Hypodematiaceae",
+      "wfo_id": "wfo-7000000295",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Hypoxidaceae",
+      "wfo_id": "wfo-7000000297",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Icacinaceae",
+      "wfo_id": "wfo-7000000298",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Iridaceae",
+      "wfo_id": "wfo-7000000299",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Schwertliliengewächse",
+        "en": "Iris family",
+        "fr": "Iridacées",
+        "es": "Iridáceas",
+        "it": "Iridacee",
+        "pt": "Iridáceas",
+        "nl": "Lissenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Irvingiaceae",
+      "wfo_id": "wfo-7000000300",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Isoetaceae",
+      "wfo_id": "wfo-7000000301",
+      "phylum": "Lycopodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Iteaceae",
+      "wfo_id": "wfo-7000000302",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ixioliriaceae",
+      "wfo_id": "wfo-7000000303",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ixonanthaceae",
+      "wfo_id": "wfo-7000000304",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Joinvilleaceae",
+      "wfo_id": "wfo-7000000306",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Juglandaceae",
+      "wfo_id": "wfo-7000000309",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Walnussgewächse",
+        "en": "Walnut family",
+        "fr": "Juglandacées",
+        "es": "Juglandáceas",
+        "it": "Juglandacee",
+        "pt": "Juglandáceas",
+        "nl": "Okkernootfamilie"
+      }
+    },
+    {
+      "botanical_name": "Juncaceae",
+      "wfo_id": "wfo-7000000310",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Juncaginaceae",
+      "wfo_id": "wfo-7000000311",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Kewaceae",
+      "wfo_id": "wfo-7000000662",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Kirkiaceae",
+      "wfo_id": "wfo-7000000313",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Koeberliniaceae",
+      "wfo_id": "wfo-7000000314",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Krameriaceae",
+      "wfo_id": "wfo-7000000315",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lacistemataceae",
+      "wfo_id": "wfo-7000000316",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lamiaceae",
+      "wfo_id": "wfo-7000000318",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Lippenblütler",
+        "en": "Mint family",
+        "fr": "Labiatacées",
+        "es": "Labiadas",
+        "it": "Labiate",
+        "pt": "Lamiáceas",
+        "nl": "Lipbloemenfamilie"
+      },
+      "aliases": [
+        "Labiatae",
+        "Lippenblütengewächse"
+      ]
+    },
+    {
+      "botanical_name": "Lanariaceae",
+      "wfo_id": "wfo-7000000319",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lardizabalaceae",
+      "wfo_id": "wfo-7000000320",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lauraceae",
+      "wfo_id": "wfo-7000000321",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Lorbeergewächse",
+        "en": "Laurel family",
+        "fr": "Lauracées",
+        "es": "Lauráceas",
+        "it": "Lauracee",
+        "pt": "Lauráceas",
+        "nl": "Laurierfamilie"
+      }
+    },
+    {
+      "botanical_name": "Lecythidaceae",
+      "wfo_id": "wfo-7000000322",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lennoaceae",
+      "wfo_id": "wfo-7000000861",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lentibulariaceae",
+      "wfo_id": "wfo-7000000326",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lepidobotryaceae",
+      "wfo_id": "wfo-7000000328",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Liliaceae",
+      "wfo_id": "wfo-7000000336",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Liliengewächse",
+        "en": "Lily family",
+        "fr": "Liliacées",
+        "es": "Liliáceas",
+        "it": "Liliacee",
+        "pt": "Liliáceas",
+        "nl": "Leliefamilie"
+      }
+    },
+    {
+      "botanical_name": "Limeaceae",
+      "wfo_id": "wfo-7000000337",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Limnanthaceae",
+      "wfo_id": "wfo-7000000338",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Linaceae",
+      "wfo_id": "wfo-7000000339",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Leingewächse",
+        "en": "Flax family",
+        "fr": "Linacées",
+        "es": "Lináceas",
+        "it": "Linacee",
+        "pt": "Lináceas",
+        "nl": "Vlasfamilie"
+      }
+    },
+    {
+      "botanical_name": "Linderniaceae",
+      "wfo_id": "wfo-7000000340",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lindsaeaceae",
+      "wfo_id": "wfo-7000000341",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Loasaceae",
+      "wfo_id": "wfo-7000000342",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Loganiaceae",
+      "wfo_id": "wfo-7000000343",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lomariopsidaceae",
+      "wfo_id": "wfo-7000000344",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lonchitidaceae",
+      "wfo_id": "wfo-7000000345",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lophiocarpaceae",
+      "wfo_id": "wfo-7000000346",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lophopyxidaceae",
+      "wfo_id": "wfo-7000000348",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Loranthaceae",
+      "wfo_id": "wfo-7000000350",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lowiaceae",
+      "wfo_id": "wfo-7000000351",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Loxsomataceae",
+      "wfo_id": "wfo-7000000352",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lycopodiaceae",
+      "wfo_id": "wfo-7000000354",
+      "phylum": "Lycopodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Bärlappgewächse",
+        "en": "Clubmoss family",
+        "fr": "Lycopodiacées",
+        "es": "Licopodiáceas",
+        "it": "Licopodiacee",
+        "pt": "Licopodiáceas",
+        "nl": "Wolfsklauwfamilie"
+      }
+    },
+    {
+      "botanical_name": "Lygodiaceae",
+      "wfo_id": "wfo-7000000355",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Lythraceae",
+      "wfo_id": "wfo-7000000356",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Weiderichgewächse",
+        "en": "Loosestrife family",
+        "fr": "Lythracées",
+        "es": "Litráceas",
+        "it": "Litracee",
+        "pt": "Litráceas",
+        "nl": "Kattenstaartfamilie"
+      }
+    },
+    {
+      "botanical_name": "Macarthuriaceae",
+      "wfo_id": "wfo-7000000663",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Magnoliaceae",
+      "wfo_id": "wfo-7000000357",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Malpighiaceae",
+      "wfo_id": "wfo-7000000359",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Malvaceae",
+      "wfo_id": "wfo-7000000360",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Malvengewächse",
+        "en": "Mallow family",
+        "fr": "Malvacées",
+        "es": "Malváceas",
+        "it": "Malvacee",
+        "pt": "Malváceas",
+        "nl": "Kaasjeskruidfamilie"
+      }
+    },
+    {
+      "botanical_name": "Marantaceae",
+      "wfo_id": "wfo-7000000361",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Marattiaceae",
+      "wfo_id": "wfo-7000000362",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Marcgraviaceae",
+      "wfo_id": "wfo-7000000363",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Marsileaceae",
+      "wfo_id": "wfo-7000000365",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Martyniaceae",
+      "wfo_id": "wfo-7000000366",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Matoniaceae",
+      "wfo_id": "wfo-7000000368",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Maundiaceae",
+      "wfo_id": "wfo-7000000664",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Mayacaceae",
+      "wfo_id": "wfo-7000000369",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Mazaceae",
+      "wfo_id": "wfo-7000000665",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Melanthiaceae",
+      "wfo_id": "wfo-7000000371",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Melastomataceae",
+      "wfo_id": "wfo-7000000372",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Meliaceae",
+      "wfo_id": "wfo-7000000373",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Menispermaceae",
+      "wfo_id": "wfo-7000000375",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Menyanthaceae",
+      "wfo_id": "wfo-7000000376",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Metaxyaceae",
+      "wfo_id": "wfo-7000000378",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Metteniusaceae",
+      "wfo_id": "wfo-7000000380",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Microteaceae",
+      "wfo_id": "wfo-7000000666",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Misodendraceae",
+      "wfo_id": "wfo-7000000383",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Mitrastemonaceae",
+      "wfo_id": "wfo-7000000384",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Molluginaceae",
+      "wfo_id": "wfo-7000000388",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Monimiaceae",
+      "wfo_id": "wfo-7000000389",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Montiaceae",
+      "wfo_id": "wfo-7000000393",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Quellkrautgewächse",
+        "en": "Miner's lettuce family",
+        "fr": "Montiacées",
+        "es": "Montiáceas",
+        "it": "Montiacee",
+        "nl": "Bronkruidfamilie"
+      },
+      "aliases": [
+        "Montia family"
+      ]
+    },
+    {
+      "botanical_name": "Montiniaceae",
+      "wfo_id": "wfo-7000000394",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Moraceae",
+      "wfo_id": "wfo-7000000395",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Maulbeergewächse",
+        "en": "Mulberry family",
+        "fr": "Moracées",
+        "es": "Moráceas",
+        "it": "Moracee",
+        "pt": "Moráceas",
+        "nl": "Moerbeifamilie"
+      }
+    },
+    {
+      "botanical_name": "Moringaceae",
+      "wfo_id": "wfo-7000000396",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Muntingiaceae",
+      "wfo_id": "wfo-7000000397",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Musaceae",
+      "wfo_id": "wfo-7000000398",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Bananengewächse",
+        "en": "Banana family",
+        "fr": "Musacées",
+        "es": "Musáceas",
+        "it": "Musacee",
+        "pt": "Musáceas",
+        "nl": "Bananenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Myodocarpaceae",
+      "wfo_id": "wfo-7000000399",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Myricaceae",
+      "wfo_id": "wfo-7000000400",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Myristicaceae",
+      "wfo_id": "wfo-7000000402",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Myrothamnaceae",
+      "wfo_id": "wfo-7000000403",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Myrtaceae",
+      "wfo_id": "wfo-7000000404",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Myrtengewächse",
+        "en": "Myrtle family",
+        "fr": "Myrtacées",
+        "es": "Mirtáceas",
+        "it": "Mirtacee",
+        "pt": "Mirtáceas",
+        "nl": "Mirtefamilie"
+      }
+    },
+    {
+      "botanical_name": "Namaceae",
+      "wfo_id": "wfo-7000000901",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Nartheciaceae",
+      "wfo_id": "wfo-7000000406",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Nelumbonaceae",
+      "wfo_id": "wfo-7000000408",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Nepenthaceae",
+      "wfo_id": "wfo-7000000410",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Nephrolepidaceae",
+      "wfo_id": "wfo-7000000411",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Neuradaceae",
+      "wfo_id": "wfo-7000000412",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Nitrariaceae",
+      "wfo_id": "wfo-7000000413",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Nothofagaceae",
+      "wfo_id": "wfo-7000000414",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Nyctaginaceae",
+      "wfo_id": "wfo-7000000416",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Nymphaeaceae",
+      "wfo_id": "wfo-7000000417",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Nyssaceae",
+      "wfo_id": "wfo-7000000667",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ochnaceae",
+      "wfo_id": "wfo-7000000418",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Olacaceae",
+      "wfo_id": "wfo-7000000421",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Oleaceae",
+      "wfo_id": "wfo-7000000422",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Ölbaumgewächse",
+        "en": "Olive family",
+        "fr": "Oléacées",
+        "es": "Oleáceas",
+        "it": "Oleacee",
+        "pt": "Oleáceas",
+        "nl": "Olijffamilie"
+      }
+    },
+    {
+      "botanical_name": "Oleandraceae",
+      "wfo_id": "wfo-7000000423",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Onagraceae",
+      "wfo_id": "wfo-7000000424",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Nachtkerzengewächse",
+        "en": "Evening primrose family",
+        "fr": "Onagracées",
+        "es": "Onagráceas",
+        "it": "Onagracee",
+        "pt": "Onagráceas",
+        "nl": "Teunisbloemfamilie"
+      }
+    },
+    {
+      "botanical_name": "Oncothecaceae",
+      "wfo_id": "wfo-7000000425",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Onocleaceae",
+      "wfo_id": "wfo-7000000426",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ophioglossaceae",
+      "wfo_id": "wfo-7000000427",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Opiliaceae",
+      "wfo_id": "wfo-7000000428",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Orchidaceae",
+      "wfo_id": "wfo-7000000429",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Orchideen",
+        "en": "Orchid family",
+        "fr": "Orchidacées",
+        "es": "Orquidáceas",
+        "it": "Orchidacee",
+        "pt": "Orquidáceas",
+        "nl": "Orchideeënfamilie"
+      }
+    },
+    {
+      "botanical_name": "Orobanchaceae",
+      "wfo_id": "wfo-7000000430",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Osmundaceae",
+      "wfo_id": "wfo-7000000433",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Königsfarngewächse",
+        "en": "Royal fern family",
+        "fr": "Osmondacées",
+        "es": "Osmundáceas",
+        "it": "Osmundacee",
+        "pt": "Osmundáceas",
+        "nl": "Koningsvarenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Oxalidaceae",
+      "wfo_id": "wfo-7000000434",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Sauerkleegewächse",
+        "en": "Wood sorrel family",
+        "fr": "Oxalidacées",
+        "es": "Oxalidáceas",
+        "it": "Ossalidacee",
+        "pt": "Oxalidáceas",
+        "nl": "Klaverzuringfamilie"
+      }
+    },
+    {
+      "botanical_name": "Paeoniaceae",
+      "wfo_id": "wfo-7000000436",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pandaceae",
+      "wfo_id": "wfo-7000000438",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pandanaceae",
+      "wfo_id": "wfo-7000000439",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Papaveraceae",
+      "wfo_id": "wfo-7000000440",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Mohngewächse",
+        "en": "Poppy family",
+        "fr": "Papavéracées",
+        "es": "Papaveráceas",
+        "it": "Papaveracee",
+        "pt": "Papaveráceas",
+        "nl": "Papaverfamilie"
+      }
+    },
+    {
+      "botanical_name": "Paracryphiaceae",
+      "wfo_id": "wfo-7000000441",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Passifloraceae",
+      "wfo_id": "wfo-7000000442",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Passionsblumengewächse",
+        "en": "Passionflower family",
+        "fr": "Passifloracées",
+        "es": "Pasifloráceas",
+        "it": "Passifloracee",
+        "pt": "Passifloráceas",
+        "nl": "Passiebloemfamilie"
+      }
+    },
+    {
+      "botanical_name": "Paulowniaceae",
+      "wfo_id": "wfo-7000000443",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pedaliaceae",
+      "wfo_id": "wfo-7000000444",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Sesamgewächse",
+        "en": "Sesame family",
+        "fr": "Pédaliacées",
+        "es": "Pedaliáceas",
+        "it": "Pedaliacee",
+        "pt": "Pedaliáceas",
+        "nl": "Sesamfamilie"
+      }
+    },
+    {
+      "botanical_name": "Penaeaceae",
+      "wfo_id": "wfo-7000000446",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pennantiaceae",
+      "wfo_id": "wfo-7000000447",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pentadiplandraceae",
+      "wfo_id": "wfo-7000000448",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pentaphragmataceae",
+      "wfo_id": "wfo-7000000449",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pentaphylacaceae",
+      "wfo_id": "wfo-7000000450",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Penthoraceae",
+      "wfo_id": "wfo-7000000451",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Peraceae",
+      "wfo_id": "wfo-7000000452",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Peridiscaceae",
+      "wfo_id": "wfo-7000000453",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Petenaeaceae",
+      "wfo_id": "wfo-7000000454",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Petermanniaceae",
+      "wfo_id": "wfo-7000000455",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Petiveriaceae",
+      "wfo_id": "wfo-7000000668",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Petrosaviaceae",
+      "wfo_id": "wfo-7000000456",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Phellinaceae",
+      "wfo_id": "wfo-7000000457",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Philesiaceae",
+      "wfo_id": "wfo-7000000458",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Philydraceae",
+      "wfo_id": "wfo-7000000459",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Phrymaceae",
+      "wfo_id": "wfo-7000000460",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Phyllanthaceae",
+      "wfo_id": "wfo-7000000461",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Phyllonomaceae",
+      "wfo_id": "wfo-7000000464",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Physenaceae",
+      "wfo_id": "wfo-7000000465",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Phytolaccaceae",
+      "wfo_id": "wfo-7000000466",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Picramniaceae",
+      "wfo_id": "wfo-7000000467",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Picrodendraceae",
+      "wfo_id": "wfo-7000000468",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pinaceae",
+      "wfo_id": "wfo-7000000470",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Kieferngewächse",
+        "en": "Pine family",
+        "fr": "Pinacées",
+        "es": "Pináceas",
+        "it": "Pinacee",
+        "pt": "Pináceas",
+        "nl": "Dennenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Piperaceae",
+      "wfo_id": "wfo-7000000471",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pittosporaceae",
+      "wfo_id": "wfo-7000000472",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Plagiogyriaceae",
+      "wfo_id": "wfo-7000000474",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Plantaginaceae",
+      "wfo_id": "wfo-7000000476",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Wegerichgewächse",
+        "en": "Plantain family",
+        "fr": "Plantaginacées",
+        "es": "Plantagináceas",
+        "it": "Plantaginacee",
+        "pt": "Plantagináceas",
+        "nl": "Weegbreefamilie"
+      }
+    },
+    {
+      "botanical_name": "Platanaceae",
+      "wfo_id": "wfo-7000000477",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Plocospermataceae",
+      "wfo_id": "wfo-7000000481",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Plumbaginaceae",
+      "wfo_id": "wfo-7000000482",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Poaceae",
+      "wfo_id": "wfo-7000000483",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Süßgräser",
+        "en": "Grass family",
+        "fr": "Graminées",
+        "es": "Gramíneas",
+        "it": "Graminacee",
+        "pt": "Poáceas",
+        "nl": "Grassenfamilie"
+      },
+      "aliases": [
+        "Gramineae",
+        "Gräser",
+        "Grasses"
+      ]
+    },
+    {
+      "botanical_name": "Podocarpaceae",
+      "wfo_id": "wfo-7000000484",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Podostemaceae",
+      "wfo_id": "wfo-7000000485",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Polemoniaceae",
+      "wfo_id": "wfo-7000000486",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Polygalaceae",
+      "wfo_id": "wfo-7000000487",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Polygonaceae",
+      "wfo_id": "wfo-7000000488",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Knöterichgewächse",
+        "en": "Knotweed family",
+        "fr": "Polygonacées",
+        "es": "Poligonáceas",
+        "it": "Poligonacee",
+        "pt": "Poligonáceas",
+        "nl": "Duizendknoopfamilie"
+      },
+      "aliases": [
+        "Buckwheat family"
+      ]
+    },
+    {
+      "botanical_name": "Polypodiaceae",
+      "wfo_id": "wfo-7000000489",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Tüpfelfarngewächse",
+        "en": "Polypody family",
+        "fr": "Polypodiacées",
+        "es": "Polipodiáceas",
+        "it": "Polipodiacee",
+        "pt": "Polipodiáceas",
+        "nl": "Eikvarenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Pontederiaceae",
+      "wfo_id": "wfo-7000000491",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Portulacaceae",
+      "wfo_id": "wfo-7000000493",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Portulakgewächse",
+        "en": "Purslane family",
+        "fr": "Portulacacées",
+        "es": "Portulacáceas",
+        "it": "Portulacacee",
+        "pt": "Portulacáceas",
+        "nl": "Posteleinfamilie"
+      }
+    },
+    {
+      "botanical_name": "Posidoniaceae",
+      "wfo_id": "wfo-7000000494",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Potamogetonaceae",
+      "wfo_id": "wfo-7000000495",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Primulaceae",
+      "wfo_id": "wfo-7000000497",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Primelgewächse",
+        "en": "Primrose family",
+        "fr": "Primulacées",
+        "es": "Primuláceas",
+        "it": "Primulacee",
+        "pt": "Primuláceas",
+        "nl": "Sleutelbloemfamilie"
+      }
+    },
+    {
+      "botanical_name": "Proteaceae",
+      "wfo_id": "wfo-7000000499",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Psilotaceae",
+      "wfo_id": "wfo-7000000502",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Pteridaceae",
+      "wfo_id": "wfo-7000000503",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Saumfarngewächse",
+        "en": "Brake fern family",
+        "fr": "Ptéridacées",
+        "es": "Pteridáceas",
+        "it": "Pteridacee",
+        "pt": "Pteridáceas",
+        "nl": "Lintvarenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Pteridryaceae",
+      "wfo_id": "wfo-4100000410",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Putranjivaceae",
+      "wfo_id": "wfo-7000000509",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Quillajaceae",
+      "wfo_id": "wfo-7000000510",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Rafflesiaceae",
+      "wfo_id": "wfo-7000000513",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ranunculaceae",
+      "wfo_id": "wfo-7000000514",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Hahnenfußgewächse",
+        "en": "Buttercup family",
+        "fr": "Renonculacées",
+        "es": "Ranunculáceas",
+        "it": "Ranuncolacee",
+        "pt": "Ranunculáceas",
+        "nl": "Ranonkelfamilie"
+      }
+    },
+    {
+      "botanical_name": "Rapateaceae",
+      "wfo_id": "wfo-7000000515",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Resedaceae",
+      "wfo_id": "wfo-7000000517",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Restionaceae",
+      "wfo_id": "wfo-7000000518",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Rhabdodendraceae",
+      "wfo_id": "wfo-7000000519",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Rhachidosoraceae",
+      "wfo_id": "wfo-7000000521",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Rhamnaceae",
+      "wfo_id": "wfo-7000000524",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Kreuzdorngewächse",
+        "en": "Buckthorn family",
+        "fr": "Rhamnacées",
+        "es": "Ramnáceas",
+        "it": "Ramnacee",
+        "pt": "Ramnáceas",
+        "nl": "Wegedoornfamilie"
+      }
+    },
+    {
+      "botanical_name": "Rhizophoraceae",
+      "wfo_id": "wfo-7000000527",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ripogonaceae",
+      "wfo_id": "wfo-7000000669",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Roridulaceae",
+      "wfo_id": "wfo-7000000531",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Rosaceae",
+      "wfo_id": "wfo-7000000532",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Rosengewächse",
+        "en": "Rose family",
+        "fr": "Rosacées",
+        "es": "Rosáceas",
+        "it": "Rosacee",
+        "pt": "Rosáceas",
+        "nl": "Rozenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Rousseaceae",
+      "wfo_id": "wfo-7000000533",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Rubiaceae",
+      "wfo_id": "wfo-7000000534",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Rötegewächse",
+        "en": "Madder family",
+        "fr": "Rubiacées",
+        "es": "Rubiáceas",
+        "it": "Rubiacee",
+        "pt": "Rubiáceas",
+        "nl": "Sterbladigenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Ruppiaceae",
+      "wfo_id": "wfo-7000000535",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Rutaceae",
+      "wfo_id": "wfo-7000000536",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Rautengewächse",
+        "en": "Citrus family",
+        "fr": "Rutacées",
+        "es": "Rutáceas",
+        "it": "Rutacee",
+        "pt": "Rutáceas",
+        "nl": "Wijnruitfamilie"
+      }
+    },
+    {
+      "botanical_name": "Sabiaceae",
+      "wfo_id": "wfo-7000000538",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Saccolomataceae",
+      "wfo_id": "wfo-7000000539",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Salicaceae",
+      "wfo_id": "wfo-7000000540",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Weidengewächse",
+        "en": "Willow family",
+        "fr": "Salicacées",
+        "es": "Salicáceas",
+        "it": "Salicacee",
+        "pt": "Salicáceas",
+        "nl": "Wilgenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Salvadoraceae",
+      "wfo_id": "wfo-7000000541",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Salviniaceae",
+      "wfo_id": "wfo-7000000542",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Santalaceae",
+      "wfo_id": "wfo-7000000543",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Sapindaceae",
+      "wfo_id": "wfo-7000000544",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Seifenbaumgewächse",
+        "en": "Soapberry family",
+        "fr": "Sapindacées",
+        "es": "Sapindáceas",
+        "it": "Sapindacee",
+        "pt": "Sapindáceas",
+        "nl": "Zeepboomfamilie"
+      }
+    },
+    {
+      "botanical_name": "Sapotaceae",
+      "wfo_id": "wfo-7000000545",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Sarcobataceae",
+      "wfo_id": "wfo-7000000546",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Sarcolaenaceae",
+      "wfo_id": "wfo-7000000547",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Sarraceniaceae",
+      "wfo_id": "wfo-7000000548",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Saururaceae",
+      "wfo_id": "wfo-7000000549",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Saxifragaceae",
+      "wfo_id": "wfo-7000000550",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Steinbrechgewächse",
+        "en": "Saxifrage family",
+        "fr": "Saxifragacées",
+        "es": "Saxifragáceas",
+        "it": "Sassifragacee",
+        "pt": "Saxifragáceas",
+        "nl": "Steenbreekfamilie"
+      }
+    },
+    {
+      "botanical_name": "Scheuchzeriaceae",
+      "wfo_id": "wfo-7000000552",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Schisandraceae",
+      "wfo_id": "wfo-7000000553",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Schizaeaceae",
+      "wfo_id": "wfo-7000000556",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Schlegeliaceae",
+      "wfo_id": "wfo-7000000557",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Schoepfiaceae",
+      "wfo_id": "wfo-7000000558",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Sciadopityaceae",
+      "wfo_id": "wfo-7000000559",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Scrophulariaceae",
+      "wfo_id": "wfo-7000000561",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Selaginellaceae",
+      "wfo_id": "wfo-7000000562",
+      "phylum": "Lycopodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Setchellanthaceae",
+      "wfo_id": "wfo-7000000566",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Simaroubaceae",
+      "wfo_id": "wfo-7000000567",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Simmondsiaceae",
+      "wfo_id": "wfo-7000000568",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Siparunaceae",
+      "wfo_id": "wfo-7000000569",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Sladeniaceae",
+      "wfo_id": "wfo-7000000570",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Smilacaceae",
+      "wfo_id": "wfo-7000000571",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Solanaceae",
+      "wfo_id": "wfo-7000000654",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": 3,
+      "translations": {
+        "de": "Nachtschattengewächse",
+        "en": "Nightshade family",
+        "fr": "Solanacées",
+        "es": "Solanáceas",
+        "it": "Solanacee",
+        "pt": "Solanáceas",
+        "nl": "Nachtschadefamilie"
+      },
+      "aliases": [
+        "Nachtschatten",
+        "Nightshades",
+        "Potato family"
+      ]
+    },
+    {
+      "botanical_name": "Sphaerosepalaceae",
+      "wfo_id": "wfo-7000000575",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Sphenocleaceae",
+      "wfo_id": "wfo-7000000577",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Stachyuraceae",
+      "wfo_id": "wfo-7000000581",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Staphyleaceae",
+      "wfo_id": "wfo-7000000582",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Stegnospermataceae",
+      "wfo_id": "wfo-7000000583",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Stemonaceae",
+      "wfo_id": "wfo-7000000584",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Stemonuraceae",
+      "wfo_id": "wfo-7000000585",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Stilbaceae",
+      "wfo_id": "wfo-7000000587",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Strasburgeriaceae",
+      "wfo_id": "wfo-7000000588",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Strelitziaceae",
+      "wfo_id": "wfo-7000000589",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Stylidiaceae",
+      "wfo_id": "wfo-7000000590",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Styracaceae",
+      "wfo_id": "wfo-7000000591",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Surianaceae",
+      "wfo_id": "wfo-7000000592",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Symplocaceae",
+      "wfo_id": "wfo-7000000593",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Talinaceae",
+      "wfo_id": "wfo-7000000595",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tamaricaceae",
+      "wfo_id": "wfo-7000000596",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tapisciaceae",
+      "wfo_id": "wfo-7000000597",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Taxaceae",
+      "wfo_id": "wfo-7000000599",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Eibengewächse",
+        "en": "Yew family",
+        "fr": "Taxacées",
+        "es": "Taxáceas",
+        "it": "Taxacee",
+        "pt": "Taxáceas",
+        "nl": "Taxusfamilie"
+      }
+    },
+    {
+      "botanical_name": "Tecophilaeaceae",
+      "wfo_id": "wfo-7000000600",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tectariaceae",
+      "wfo_id": "wfo-7000000601",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tetracarpaeaceae",
+      "wfo_id": "wfo-7000000670",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tetrachondraceae",
+      "wfo_id": "wfo-7000000602",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tetramelaceae",
+      "wfo_id": "wfo-7000000603",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tetrameristaceae",
+      "wfo_id": "wfo-7000000604",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Theaceae",
+      "wfo_id": "wfo-7000000607",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Teestrauchgewächse",
+        "en": "Tea family",
+        "fr": "Théacées",
+        "es": "Teáceas",
+        "it": "Teacee",
+        "pt": "Teáceas"
+      }
+    },
+    {
+      "botanical_name": "Thelypteridaceae",
+      "wfo_id": "wfo-7000000609",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Thomandersiaceae",
+      "wfo_id": "wfo-7000000610",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Thurniaceae",
+      "wfo_id": "wfo-7000000612",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Thymelaeaceae",
+      "wfo_id": "wfo-7000000613",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Thyrsopteridaceae",
+      "wfo_id": "wfo-7000000614",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ticodendraceae",
+      "wfo_id": "wfo-7000000615",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tiganophytaceae",
+      "wfo_id": "wfo-4100000882",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tofieldiaceae",
+      "wfo_id": "wfo-7000000617",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Torricelliaceae",
+      "wfo_id": "wfo-7000000618",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tovariaceae",
+      "wfo_id": "wfo-7000000619",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Trigoniaceae",
+      "wfo_id": "wfo-7000000624",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Trimeniaceae",
+      "wfo_id": "wfo-7000000625",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Triuridaceae",
+      "wfo_id": "wfo-7000000626",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Trochodendraceae",
+      "wfo_id": "wfo-7000000627",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Tropaeolaceae",
+      "wfo_id": "wfo-7000000628",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Kapuzinerkressengewächse",
+        "en": "Nasturtium family",
+        "fr": "Tropaeolacées",
+        "es": "Tropeoláceas",
+        "it": "Tropeolacee",
+        "pt": "Tropeoláceas",
+        "nl": "Klimkersfamilie"
+      }
+    },
+    {
+      "botanical_name": "Typhaceae",
+      "wfo_id": "wfo-7000000629",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Ulmaceae",
+      "wfo_id": "wfo-7000000630",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Ulmengewächse",
+        "en": "Elm family",
+        "fr": "Ulmacées",
+        "es": "Ulmáceas",
+        "it": "Ulmacee",
+        "pt": "Ulmáceas",
+        "nl": "Iepenfamilie"
+      }
+    },
+    {
+      "botanical_name": "Urticaceae",
+      "wfo_id": "wfo-7000000631",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Brennnesselgewächse",
+        "en": "Nettle family",
+        "fr": "Urticacées",
+        "es": "Urticáceas",
+        "it": "Urticacee",
+        "pt": "Urticáceas",
+        "nl": "Brandnetelfamilie"
+      }
+    },
+    {
+      "botanical_name": "Vahliaceae",
+      "wfo_id": "wfo-7000000632",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Velloziaceae",
+      "wfo_id": "wfo-7000000634",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Verbenaceae",
+      "wfo_id": "wfo-7000000635",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Eisenkrautgewächse",
+        "en": "Verbena family",
+        "fr": "Verbénacées",
+        "es": "Verbenáceas",
+        "it": "Verbenacee",
+        "pt": "Verbenáceas",
+        "nl": "IJzerhardfamilie"
+      }
+    },
+    {
+      "botanical_name": "Viburnaceae",
+      "wfo_id": "wfo-7000000671",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Moschuskrautgewächse",
+        "en": "Moschatel family",
+        "fr": "Viburnacées",
+        "es": "Viburnáceas",
+        "it": "Viburnacee",
+        "nl": "Muskuskruidfamilie"
+      },
+      "aliases": [
+        "Adoxaceae"
+      ]
+    },
+    {
+      "botanical_name": "Violaceae",
+      "wfo_id": "wfo-7000000637",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Veilchengewächse",
+        "en": "Violet family",
+        "fr": "Violacées",
+        "es": "Violáceas",
+        "it": "Violacee",
+        "pt": "Violáceas",
+        "nl": "Viooltjesfamilie"
+      }
+    },
+    {
+      "botanical_name": "Vitaceae",
+      "wfo_id": "wfo-7000000639",
+      "phylum": "Angiosperms",
+      "common": true,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Weinrebengewächse",
+        "en": "Grape family",
+        "fr": "Vitacées",
+        "es": "Vitáceas",
+        "it": "Vitacee",
+        "pt": "Vitáceas",
+        "nl": "Wijnstokfamilie"
+      }
+    },
+    {
+      "botanical_name": "Vochysiaceae",
+      "wfo_id": "wfo-7000000641",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Wellstediaceae",
+      "wfo_id": "wfo-4100005776",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Welwitschiaceae",
+      "wfo_id": "wfo-7000000643",
+      "phylum": "Pinophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Winteraceae",
+      "wfo_id": "wfo-7000000645",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Woodsiaceae",
+      "wfo_id": "wfo-7000000646",
+      "phylum": "Polypodiophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Xeronemataceae",
+      "wfo_id": "wfo-7000000648",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Xyridaceae",
+      "wfo_id": "wfo-7000000649",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Zamiaceae",
+      "wfo_id": "wfo-7000000650",
+      "phylum": "Cycadophyta",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Zingiberaceae",
+      "wfo_id": "wfo-7000000651",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {
+        "de": "Ingwergewächse",
+        "en": "Ginger family",
+        "fr": "Zingibéracées",
+        "es": "Zingiberáceas",
+        "it": "Zingiberacee",
+        "pt": "Zingiberáceas",
+        "nl": "Gemberfamilie"
+      }
+    },
+    {
+      "botanical_name": "Zosteraceae",
+      "wfo_id": "wfo-7000000652",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    },
+    {
+      "botanical_name": "Zygophyllaceae",
+      "wfo_id": "wfo-7000000653",
+      "phylum": "Angiosperms",
+      "common": false,
+      "default_rotation_break_years": null,
+      "translations": {}
+    }
+  ]
+}

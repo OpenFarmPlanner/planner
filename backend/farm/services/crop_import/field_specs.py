@@ -21,7 +21,6 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from crops.plant_families import PLANT_FAMILY_BOTANICAL_NAMES
 from crops.specific_properties import PROPERTY_DEFINITIONS
 from farm.models import Crop
 from farm.models.harvests import HarvestUnit
@@ -274,12 +273,13 @@ CROP_FIELD_SPECS: tuple[FieldSpec, ...] = (
         name='crop_family',
         kind=KIND_ENUM,
         description=(
-            'Plant family used for rotation planning, as its botanical name '
-            '(see /api/plant-families/). Common German/English names and older '
-            'botanical synonyms (e.g. "Kreuzblütler", "Cruciferae") are converted.'
+            'Accepted vascular plant family used for rotation planning, as its '
+            'botanical name (see /api/plant-families/). Attested vernacular names '
+            'and unambiguous historical synonyms (e.g. "Kreuzblütler", "Cruciferae", '
+            '"IJskruidfamilie") are converted.'
         ),
         example='Brassicaceae',
-        enum_values=PLANT_FAMILY_BOTANICAL_NAMES,
+        enum_values=None,
         input_aliases={'crop_family': None},
     ),
     FieldSpec(

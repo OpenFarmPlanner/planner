@@ -17,7 +17,7 @@ The time windows for **propagation**, **direct sowing** and **transplanting** gi
 
 ## Crop rotation and companion planting
 
-Under **Crop rotation properties** you set the **crop family** and the **rotation break**. The rotation break is the number of years without that crop family on the same bed. Without a value of its own, the crop family's default applies.
+Under **Crop rotation properties** you set the **crop family** and the **rotation break**. The selector covers all accepted vascular plant families: common families appear first, and you can search by local or scientific name. The rotation break is the number of years without that crop family on the same bed. Without a value of its own, the crop family's default applies; if a family has no default, the rotation break stays unspecified until you enter your own value.
 
 Planning uses a crop's good and bad neighbours to check companion planting on the same bed.
 

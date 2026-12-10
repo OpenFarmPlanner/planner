@@ -381,20 +381,24 @@ class PlantFamily(models.Model):
         super().save(*args, **kwargs)
 
     def localized_name(self, language_code: str | None) -> tuple[str, str]:
-        """Best available display name plus the language it came from.
+        """Display name in ``language_code``, falling back directly to ``botanical_name``.
 
-        Same fallback chain as :meth:`CropSpecies.localized_name`; the
-        botanical name stands in (with language ``''``) when no translation
-        exists. Uses ``self.translations.all()`` so a prefetch is reused.
+        Unlike editorial crop-species copy, plant families use their scientific
+        name when no attested translation exists in the requested language
+        instead of falling back to English or another locale. Uses
+        ``self.translations.all()`` so a prefetch is reused.
         """
-        from config.languages import resolve_translation
+        from config.languages import normalize_language_tag
 
-        values_by_language = {
-            translation.language_code: translation.name
-            for translation in self.translations.all()
-            if translation.name
-        }
-        return resolve_translation(values_by_language, language_code, fallback=self.botanical_name)
+        requested = normalize_language_tag(language_code)
+        if requested:
+            for translation in self.translations.all():
+                if translation.language_code == requested:
+                    text = (translation.name or '').strip()
+                    if text:
+                        return text, requested
+                    break
+        return self.botanical_name, ''
 
     def __str__(self) -> str:
         return self.botanical_name

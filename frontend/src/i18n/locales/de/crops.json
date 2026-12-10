@@ -236,6 +236,8 @@
     "cropFamily": "Pflanzenfamilie",
     "cropFamilyPlaceholder": "z. B. Kreuzblütler",
     "cropFamilyNoOptions": "Keine passende Pflanzenfamilie",
+    "cropFamilyGroupCommon": "Häufige Pflanzenfamilien",
+    "cropFamilyGroupAll": "Weitere Pflanzenfamilien",
     "cropFamilyLegacyHint": "Bisheriger Freitext: „{{value}}“ – bitte eine Pflanzenfamilie auswählen.",
     "nutrientDemand": "Nährstoffbedarf",
     "nutrientDemandLow": "Schwachzehrer",

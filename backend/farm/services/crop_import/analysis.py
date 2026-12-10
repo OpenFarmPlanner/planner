@@ -178,7 +178,10 @@ def _analyze_plant_family(spec: FieldSpec, analysis: FieldAnalysis, raw_value: A
     canonical = coerce_plant_family_key(str(raw_value).strip())
     if canonical is None:
         analysis.errors.append(
-            _issue('enum_unknown', f'Allowed: {", ".join(spec.enum_values or ())}.')
+            _issue(
+                'enum_unknown',
+                'Unknown plant family. Use a botanical family name listed by /api/plant-families/.',
+            )
         )
         analysis.confidence = CONFIDENCE_INVALID
         return

@@ -1,0 +1,39 @@
+id = "2359-vascular-plant-families"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Auswahl der Pflanzenfamilien umfasst jetzt alle anerkannten Gefäßpflanzenfamilien mit Suche nach wissenschaftlichem und lokalem Namen."
+details = """
+Für Kulturen wie Neuseeländer Spinat (Aizoaceae), Portulak (Portulacaceae), Obst- und Beerenarten (Rosaceae) oder Farne stehen jetzt alle anerkannten Gefäßpflanzenfamilien zur Verfügung. Häufige Familien erscheinen weiterhin zuerst; neue Familien ohne hinterlegte Standard-Anbaupause bleiben offen, bis du bei Bedarf einen eigenen Wert einträgst."""
+
+[text.en]
+summary = "The crop family selector now includes all accepted vascular plant families, searchable by scientific and local names."
+details = """
+Crops such as New Zealand spinach (Aizoaceae), purslane (Portulacaceae), fruit and berry crops (Rosaceae), and ferns can now be assigned to their canonical vascular plant family. Familiar families stay at the top of the list, and newly added families without a default rotation break remain unspecified until you enter your own value."""
+
+[text.fr]
+summary = "Le sélecteur de familles botaniques couvre désormais toutes les familles de plantes vasculaires reconnues, avec recherche par nom scientifique ou local."
+details = """
+Des cultures comme la tétragone (Aizoaceae), le pourpier (Portulacaceae), les fruitiers et petits fruits (Rosaceae) ou les fougères peuvent désormais recevoir leur famille botanique exacte. Les familles courantes restent en tête de liste, et les nouvelles familles sans délai de retour par défaut restent sans valeur tant que vous n’en saisissez pas une."""
+
+[text.es]
+summary = "El selector de familias botánicas ahora incluye todas las familias aceptadas de plantas vasculares, con búsqueda por nombre científico o local."
+details = """
+Cultivos como la espinaca de Nueva Zelanda (Aizoaceae), la verdolaga (Portulacaceae), frutales y frutos rojos (Rosaceae) o helechos ahora pueden asignarse a su familia botánica exacta. Las familias frecuentes siguen apareciendo primero y las nuevas familias sin pausa de rotación predeterminada quedan sin definir hasta que indiques un valor propio."""
+
+[text.it]
+summary = "Il selettore delle famiglie botaniche ora include tutte le famiglie accettate di piante vascolari, ricercabili per nome scientifico o locale."
+details = """
+Colture come la tetragonia (Aizoaceae), la portulaca (Portulacaceae), fruttiferi e piccoli frutti (Rosaceae) o le felci possono ora essere assegnate alla loro famiglia botanica esatta. Le famiglie comuni restano in cima all’elenco e le nuove famiglie senza intervallo di rotazione predefinito restano non definite finché non inserisci un valore tuo."""
+
+[text.pt]
+summary = "O seletor de famílias botânicas inclui agora todas as famílias aceites de plantas vasculares, pesquisáveis por nome científico ou local."
+details = """
+Culturas como o espinafre-da-nova-zelândia (Aizoaceae), a beldroega (Portulacaceae), fruteiras e pequenos frutos (Rosaceae) ou fetos podem agora receber a sua família botânica exata. As famílias comuns mantêm-se no topo da lista e as novas famílias sem intervalo de rotação predefinido permanecem sem valor até ser indicado um valor próprio."""
+
+[text.nl]
+summary = "De keuze voor plantenfamilies omvat nu alle erkende vaatplantenfamilies, doorzoekbaar op wetenschappelijke en lokale naam."
+details = """
+Gewassen zoals Nieuw-Zeelandse spinazie (Aizoaceae), postelein (Portulacaceae), fruit- en kleinfruitgewassen (Rosaceae) of varens kunnen nu aan hun juiste plantenfamilie worden gekoppeld. Veelvoorkomende families blijven bovenaan staan en nieuwe families zonder standaard rotatiepauze blijven leeg tot je zelf een waarde invult."""
