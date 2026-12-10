@@ -271,6 +271,28 @@ describe('Crops save payload', () => {
     expect(payload.seed_rate_unit).toBe('g_per_m2');
   });
 
+  it('keeps empty legacy seed rate fields null when only method-specific rates are set (#2481)', () => {
+    const payload = buildCropSavePayload({
+      id: 1,
+      name: 'Zucchini',
+      variety: 'Costata Romanesco',
+      cultivation_types: ['pre_cultivation'],
+      seed_rate_pre_cultivation_value: 1,
+      seed_rate_pre_cultivation_unit: 'seeds_per_plant',
+      seed_rate_value: null,
+      seed_rate_unit: null,
+      seed_rate_by_cultivation: {
+        pre_cultivation: { value: 1, unit: 'seeds_per_plant' },
+      },
+    } as Crop);
+
+    expect(payload.seed_rate_by_cultivation).toEqual({
+      pre_cultivation: { value: 1, unit: 'seeds_per_plant' },
+    });
+    expect(payload.seed_rate_value).toBeNull();
+    expect(payload.seed_rate_unit).toBeNull();
+  });
+
   it('includes supplier_data row ids so nested records update instead of duplicate create', async () => {
     saveCropMock.mockReturnValue({
       id: 1,

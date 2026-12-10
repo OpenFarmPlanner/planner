@@ -69,7 +69,13 @@ export const buildSeedRateByCultivation = (
     };
   }
 
-  const primarySeedRate = seedRateByCultivation.pre_cultivation ?? seedRateByCultivation.direct_sowing ?? null;
+  // Only keep legacy fallback fields in sync when the record already carries
+  // one; populating them from scratch creates spurious library-sync diffs on
+  // entries that store only seed_rate_by_cultivation.
+  const hasLegacySeedRate = isSetSeedRateValue(crop.seed_rate_value);
+  const primarySeedRate = hasLegacySeedRate
+    ? (seedRateByCultivation.pre_cultivation ?? seedRateByCultivation.direct_sowing ?? null)
+    : null;
 
   return {
     seed_rate_by_cultivation: Object.keys(seedRateByCultivation).length > 0 ? seedRateByCultivation : null,

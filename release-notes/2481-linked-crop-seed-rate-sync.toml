@@ -1,0 +1,25 @@
+id = "2481-linked-crop-seed-rate-sync"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Speicherst du eine verknüpfte Kultur, taucht ihr unveränderter Saatgutbedarf unter „Zur Bibliothek beitragen“ nicht mehr als Änderung auf."
+
+[text.en]
+summary = "Saving a linked crop no longer lists its unchanged seed demand as a difference under “Contribute to library”."
+
+[text.fr]
+summary = "Lorsque vous enregistrez une culture liée, son besoin en semences inchangé n'apparaît plus comme différence sous «\u202fContribuer à la bibliothèque\u202f»."
+
+[text.es]
+summary = "Al guardar un cultivo vinculado, su necesidad de semillas sin cambios ya no aparece como diferencia en «Contribuir a la biblioteca»."
+
+[text.it]
+summary = "Quando salvi una coltura collegata, il suo fabbisogno di sementi invariato non compare più come differenza in «Contribuisci alla biblioteca»."
+
+[text.pt]
+summary = "Ao guardar uma cultura associada, as necessidades de sementes inalteradas deixam de surgir como diferença em «Contribuir para a biblioteca»."
+
+[text.nl]
+summary = "Sla je een gekoppeld gewas op, dan verschijnt een ongewijzigde zaadbehoefte niet meer als verschil onder ‘Bijdragen aan bibliotheek’."
