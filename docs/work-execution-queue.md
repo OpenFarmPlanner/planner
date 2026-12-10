@@ -19,12 +19,20 @@ duplicates and malformed rows also fail before labels change.
 The live #1058 execution mode and standing authorization determine the active
 worker route and commissioned scope. Queue entries and labels alone do not start
 a session. For coordinated subscription execution, the currently commissioned
-session (any approved coding agent) is the single coordinator and may assign
-at most **four active implementation work items** across all workers and
-sessions, subject to any stricter owner-approved session limits in #1058. It
-need not fill every slot and counts as an implementer when writing a task's
-changes. Without explicit parallel authorization, continue sequentially. Do
-not start a competing coordinator or interrupt active work.
+session (any approved coding agent) is the single coordinator and uses
+**adaptive parallelism** across all workers and sessions, subject to any
+stricter owner-approved session limits in #1058. The goal is the fastest flow
+of merged work per token rather than the largest number of open PRs: start with
+three active implementation items, reduce by one after a PR needs a
+conflict-resolving rebase or a merge breaks another open PR, and increase by one
+after several conflict-free merges in a row, recording the current target and
+reason in **Active assignments** whenever it changes. Do not start new work
+while two or more PRs are ready and only waiting for rebase, Release E2E or
+merge; drain the pipeline first. Every item being implemented must be a recorded
+claim — do not prepare further items locally beyond recorded claims. The
+coordinator need not fill every active slot and counts as an implementer when
+writing a task's changes. Without explicit parallel authorization, continue
+sequentially. Do not start a competing coordinator or interrupt active work.
 
 The coordinator alone selects and assigns work, maintains queue state and
 discovers authorized automatic maintenance. At each assignment boundary, refresh
@@ -72,11 +80,13 @@ coding. The coordinator maintains `queue:active` for these assignments; the
 label remains a compatibility hint and is not an atomic lock.
 Workers never self-select from `queue:next` or edit #1058 independently.
 
-The four-slot limit includes implementation, repair, CI/review waits, paused work,
-authorized maintenance and cross-repository tasks. Read-only independent review
-services are separate from implementation capacity; this creates no new review
-authority. A cross-repository assignment retains its slot until its full scope
-is complete, not merely its first sub-PR. Keep both linked issues and branches
+Active implementation capacity includes implementation, repair, CI/review waits,
+authorized maintenance and cross-repository tasks; parked owner-deferred items
+(for example #2012 and #2211) remain recorded in **Active assignments** without
+counting against active capacity. Read-only independent review services are
+separate from implementation capacity; this creates no new review authority. A
+cross-repository assignment retains its active slot until its full scope is
+complete, not merely its first sub-PR. Keep both linked issues and branches
 visible when a paused task is handed off.
 
 No elapsed-time timeout transfers ownership. An explicit owner instruction to
@@ -103,13 +113,14 @@ changes.
 Give each implementer its own branch and checkout/worktree, isolated test
 database, media/output directories and development-server ports. Start from
 fresh trusted main. Share no writable checkout or test data with another
-worker. Select by behavior as well as file paths: shared mutation rules,
-API/data contracts, migration chains, history/restore and central form/error
-handling can conflict even when files differ. Small independent translation or
-route additions are not automatically conflicts. Serialize uncertain overlaps;
-a dependent task starts only after its prerequisite PR is merged and its worker
-has refreshed main. Do not silently introduce stacked branches or partial
-completion of a prerequisite.
+worker. Run items in parallel only when independent by behavior as well as file
+paths: no shared files or modules, no two migrations in the same Django app,
+no overlapping hotspots (the same Graphic, planting-plan grid or crop-sync code,
+the same locale namespace, API schema snapshots, or the same manual chapter),
+and no explicit `after` or `serialize` note in the row. Serialize uncertain
+overlaps; a dependent task starts only after its prerequisite PR is merged and
+its worker has refreshed main. Do not silently introduce stacked branches or
+partial completion of a prerequisite.
 
 ### Serialized integration and adoption
 
@@ -471,7 +482,7 @@ a separate per-item owner instruction or insertion into the ordered list. It
 alone checks at assignment boundaries, including when the ordered list is
 exhausted, and deduplicates runs, issues and PRs. Follow the live category priority
 before new assignments, never preempt active work, and count maintenance within
-the same four implementation slots. A delegated worker repairs only its assigned
+the same active implementation capacity. A delegated worker repairs only its assigned
 maintenance item; it does not start another maintenance loop. The coordinator
 retains serialized integration and the exact-candidate full-release-E2E gates
 below. Stop if the live authorization no longer covers the work.
@@ -498,7 +509,8 @@ below. Stop if the live authorization no longer covers the work.
 
 This is the optional API-backed mode. The controller remains disabled for the
 current subscription workflow. It remains a sequential controller and does not
-implement the coordinated subscription assignment record or four-slot policy.
+implement the coordinated subscription assignment record or adaptive-parallelism
+policy.
 Start it only if the owner expressly selects
 and authorizes that mode in the live queue and its documented limitations are
 resolved; subscription execution does not enable it.
