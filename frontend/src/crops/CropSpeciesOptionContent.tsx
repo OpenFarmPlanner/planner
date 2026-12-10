@@ -44,6 +44,7 @@ export interface CropSpeciesOptionContentProps {
   /** The name the species is listed under — never with a matched alias appended. */
   officialName: string;
   scientificName?: string;
+  eppoCode?: string;
   /** Why the species matched the typed value; null when nothing was typed. */
   match: CropSpeciesSearchMatch | null;
   /** The raw typed search value, for the bold match highlight. */
@@ -54,13 +55,14 @@ export interface CropSpeciesOptionContentProps {
 
 /**
  * One "Offizielle Kulturart" option: the official name on the first line and,
- * on a second, smaller line, the matched synonym (when applicable) and
- * the botanical name. Both lines are plain text content of the
- * option, so they are part of its accessible name.
+ * on a second, smaller line, the matched synonym (when applicable), the
+ * botanical name, and the optional EPPO code. Both lines are plain text
+ * content of the option, so they are part of its accessible name.
  */
 export function CropSpeciesOptionContent({
   officialName,
   scientificName,
+  eppoCode,
   match,
   query,
   pending = false,
@@ -92,6 +94,15 @@ export function CropSpeciesOptionContent({
           {match?.source === 'botanical' ? <MatchHighlight text={botanicalName} query={query} /> : botanicalName}
         </Box>
       ),
+    });
+  }
+  const normalizedEppo = eppoCode?.trim().toUpperCase();
+  if (normalizedEppo) {
+    secondaryParts.push({
+      key: 'eppo',
+      content: match?.source === 'eppo'
+        ? <MatchHighlight text={normalizedEppo} query={query} />
+        : normalizedEppo,
     });
   }
 

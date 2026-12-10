@@ -52,8 +52,11 @@ import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
 import ChangeProposalQueue, { type ChangeProposalReviewDetails } from '../components/ChangeProposalQueue';
 import { PlantHealthCataloguePanel } from '../plant-health/PlantHealthCataloguePanel';
+import { EppoCodeLink } from '../components/EppoCodeLink';
 import { SpeciesApprovalFields } from '../components/SpeciesApprovalFields';
+import { SpeciesEppoFields } from '../components/SpeciesEppoFields';
 import { SpeciesTranslationCell } from '../components/SpeciesTranslationPreview';
+import { normalizeEppoCode, validateEppoInputs, type EppoValidationErrorKey } from '../../crops/eppoCode';
 import {
   buildSpeciesApprovalPayload,
   createEmptySpeciesApprovalTranslations,
@@ -178,6 +181,12 @@ export default function PublicLibraryModerationPage() {
     createEmptySpeciesApprovalTranslations,
   );
   const [approvalScientificName, setApprovalScientificName] = useState('');
+  const [approvalEppoCode, setApprovalEppoCode] = useState('');
+  const [approvalEppoSourceUrl, setApprovalEppoSourceUrl] = useState('');
+  const [approvalEppoError, setApprovalEppoError] = useState<{
+    field: 'eppo_code' | 'eppo_source_url';
+    errorKey: EppoValidationErrorKey;
+  } | null>(null);
   // Published species sharing the entered Latin name; set, the next approval confirms it.
   const [sharedScientificNameSpecies, setSharedScientificNameSpecies] = useState<{ id: number; name: string }[] | null>(null);
   const sharedScientificNameAlertRef = useRef<HTMLDivElement | null>(null);
@@ -187,6 +196,12 @@ export default function PublicLibraryModerationPage() {
   const [aliasError, setAliasError] = useState('');
   const [aliasSpeciesEdit, setAliasSpeciesEdit] = useState<CropSpecies | null>(null);
   const [aliasDraft, setAliasDraft] = useState<Record<string, string>>({});
+  const [aliasEppoCode, setAliasEppoCode] = useState('');
+  const [aliasEppoSourceUrl, setAliasEppoSourceUrl] = useState('');
+  const [aliasEppoError, setAliasEppoError] = useState<{
+    field: 'eppo_code' | 'eppo_source_url';
+    errorKey: EppoValidationErrorKey;
+  } | null>(null);
 
   const canModerate = Boolean(user?.is_public_library_moderator || user?.is_staff || user?.is_superuser);
   const canManageRequests = Boolean(user?.is_staff || user?.is_superuser);
@@ -248,6 +263,9 @@ export default function PublicLibraryModerationPage() {
   const openSpeciesApproval = (proposal: CropSpecies): void => {
     setApprovalProposal(proposal);
     setApprovalScientificName(proposal.scientific_name ?? '');
+    setApprovalEppoCode(proposal.eppo_code ?? '');
+    setApprovalEppoSourceUrl(proposal.eppo_source_url ?? '');
+    setApprovalEppoError(null);
     setSharedScientificNameSpecies(null);
     setApprovalTranslations(getInitialSpeciesApprovalTranslations(
       proposal, proposal.name, i18n.resolvedLanguage ?? i18n.language,
@@ -261,6 +279,16 @@ export default function PublicLibraryModerationPage() {
 
   const approveSpecies = async (): Promise<void> => {
     if (!approvalProposal) return;
+    const eppoValidationError = validateEppoInputs(approvalEppoCode, approvalEppoSourceUrl);
+    if (eppoValidationError) {
+      setApprovalEppoError(eppoValidationError);
+      return;
+    }
+    setApprovalEppoError(null);
+    const normalizedEppoCode = normalizeEppoCode(approvalEppoCode);
+    const trimmedEppoSourceUrl = approvalEppoSourceUrl.trim();
+    const eppoChanged = normalizedEppoCode !== normalizeEppoCode(approvalProposal.eppo_code)
+      || trimmedEppoSourceUrl !== (approvalProposal.eppo_source_url ?? '').trim();
     setBusyAction(`species-${approvalProposal.id}-approve`);
     try {
       await cropSpeciesAPI.approve(
@@ -270,6 +298,7 @@ export default function PublicLibraryModerationPage() {
         {
           scientificName: approvalScientificName.trim(),
           confirmSharedScientificName: sharedScientificNameSpecies !== null,
+          ...(eppoChanged ? { eppoCode: normalizedEppoCode, eppoSourceUrl: trimmedEppoSourceUrl } : {}),
         },
       );
       showGlobalSnackbar({ message: t('library.moderation.species.approveSuccess'), severity: 'success' });
@@ -485,6 +514,9 @@ export default function PublicLibraryModerationPage() {
         (translation.synonyms ?? []).join(', '),
       ]),
     ));
+    setAliasEppoCode(species.eppo_code ?? '');
+    setAliasEppoSourceUrl(species.eppo_source_url ?? '');
+    setAliasEppoError(null);
   };
 
   const closeAliasEditor = (): void => {
@@ -494,6 +526,12 @@ export default function PublicLibraryModerationPage() {
 
   const saveAliases = async (): Promise<void> => {
     if (!aliasSpeciesEdit) return;
+    const eppoValidationError = validateEppoInputs(aliasEppoCode, aliasEppoSourceUrl);
+    if (eppoValidationError) {
+      setAliasEppoError(eppoValidationError);
+      return;
+    }
+    setAliasEppoError(null);
     // Every stored language is sent back: the API upserts translations, so a
     // language left out would keep its old aliases rather than be cleared.
     const translations: CropSpeciesTranslation[] = (aliasSpeciesEdit.translations ?? []).map(
@@ -504,9 +542,18 @@ export default function PublicLibraryModerationPage() {
         regional_names: translation.regional_names ?? {},
       }),
     );
+    const normalizedEppoCode = normalizeEppoCode(aliasEppoCode);
+    const trimmedEppoSourceUrl = aliasEppoSourceUrl.trim();
+    const eppoChanged = normalizedEppoCode !== normalizeEppoCode(aliasSpeciesEdit.eppo_code)
+      || trimmedEppoSourceUrl !== (aliasSpeciesEdit.eppo_source_url ?? '').trim();
     setBusyAction(`alias-${aliasSpeciesEdit.id}-save`);
     try {
-      const response = await cropSpeciesAPI.updateTranslations(aliasSpeciesEdit.id, translations);
+      const response = eppoChanged
+        ? await cropSpeciesAPI.updateTranslations(aliasSpeciesEdit.id, translations, {
+          eppoCode: normalizedEppoCode,
+          eppoSourceUrl: trimmedEppoSourceUrl,
+        })
+        : await cropSpeciesAPI.updateTranslations(aliasSpeciesEdit.id, translations);
       setAliasSpecies((previous) => previous.map(
         (item) => (item.id === response.data.id ? response.data : item),
       ));
@@ -675,6 +722,9 @@ export default function PublicLibraryModerationPage() {
                                 {proposal.scientific_name}
                               </Typography>
                             ) : null}
+                            {proposal.eppo_code ? (
+                              <EppoCodeLink code={proposal.eppo_code} variant="caption" sx={{ display: 'block' }} />
+                            ) : null}
                             <AppTooltip title={completeness}>
                               <Typography component="span" tabIndex={0} variant="caption" color="text.secondary"
                                 aria-label={completeness} sx={{ display: 'block' }}>
@@ -763,7 +813,17 @@ export default function PublicLibraryModerationPage() {
                         );
                         return (
                           <TableRow key={species.id}>
-                            <TableCell>{species.display_name || species.name}</TableCell>
+                            <TableCell>
+                              {species.display_name || species.name}
+                              {species.scientific_name ? (
+                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontStyle: 'italic' }}>
+                                  {species.scientific_name}
+                                </Typography>
+                              ) : null}
+                              {species.eppo_code ? (
+                                <EppoCodeLink code={species.eppo_code} variant="caption" sx={{ display: 'block' }} />
+                              ) : null}
+                            </TableCell>
                             <TableCell>
                               {aliases.length > 0
                                 ? aliases.map((alias) => (
@@ -955,6 +1015,20 @@ export default function PublicLibraryModerationPage() {
                 })}
               </Alert>
             ) : null}
+            <SpeciesEppoFields
+              eppoCode={approvalEppoCode}
+              eppoSourceUrl={approvalEppoSourceUrl}
+              onEppoCodeChange={(value) => {
+                setApprovalEppoCode(value);
+                setApprovalEppoError(null);
+              }}
+              onEppoSourceUrlChange={(value) => {
+                setApprovalEppoSourceUrl(value);
+                setApprovalEppoError(null);
+              }}
+              error={approvalEppoError}
+              disabled={busyAction !== null}
+            />
             <SpeciesApprovalFields
               translations={approvalTranslations}
               onChange={changeApprovalTranslation}
@@ -994,6 +1068,20 @@ export default function PublicLibraryModerationPage() {
                 name: aliasSpeciesEdit?.display_name || aliasSpeciesEdit?.name || '',
               })}
             </Typography>
+            <SpeciesEppoFields
+              eppoCode={aliasEppoCode}
+              eppoSourceUrl={aliasEppoSourceUrl}
+              onEppoCodeChange={(value) => {
+                setAliasEppoCode(value);
+                setAliasEppoError(null);
+              }}
+              onEppoSourceUrlChange={(value) => {
+                setAliasEppoSourceUrl(value);
+                setAliasEppoError(null);
+              }}
+              error={aliasEppoError}
+              disabled={busyAction !== null}
+            />
             {(aliasSpeciesEdit?.translations ?? []).map((translation) => (
               <TextField
                 key={translation.language_code}

@@ -867,6 +867,19 @@ against that profile. Values do not implicitly inherit between species and
 variety records. See [Crop-specific properties](./crop-specific-properties.md)
 for ownership, replacement semantics, migration and exchange details.
 
+## Crop species EPPO codes
+
+`CropSpecies.eppo_code` (optional, 5–6 uppercase alphanumeric characters,
+indexed, non-unique) and `CropSpecies.eppo_source_url` (matching
+`https://gd.eppo.int/taxon/<CODE>`, structure-validated without external
+requests) live on `CropSpecies` next to `scientific_name` (schema-only
+migration `crops.0022_crop_species_eppo_code`, #2467). Because crop species
+model use forms rather than strict botanical taxa, multiple species may share
+one EPPO code and the code is never an identity or merge key. Only moderators
+and the `CropSpecies` API may edit it; project crops inherit it read-only
+through `crop_species` for library display, search and exports, while crop
+import ignores the exported column.
+
 ## Germination data
 
 `Crop` and `PublicCrop` store optional germination temperatures (°C), day

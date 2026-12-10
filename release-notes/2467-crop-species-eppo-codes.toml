@@ -1,0 +1,25 @@
+id = "2467-crop-species-eppo-codes"
+category = "new"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Kulturarten in der Kulturbibliothek können jetzt einen optionalen EPPO-Code tragen, nach dem du suchen und der beim Kulturexport ausgegeben wird."
+
+[text.en]
+summary = "Crop species in the crop library can now carry an optional EPPO code that you can search for and that is included in crop exports."
+
+[text.fr]
+summary = "Les espèces de la bibliothèque de cultures peuvent désormais porter un code OEPP facultatif, recherchable et inclus dans les exports de cultures."
+
+[text.es]
+summary = "Las especies de la biblioteca de cultivos ahora pueden incluir un código EPPO opcional que puedes buscar y que se incluye al exportar cultivos."
+
+[text.it]
+summary = "Le specie della biblioteca delle colture possono ora includere un codice EPPO facoltativo, ricercabile e presente nell'esportazione delle colture."
+
+[text.pt]
+summary = "As espécies da biblioteca de culturas podem agora incluir um código EPPO opcional, pesquisável e incluído na exportação de culturas."
+
+[text.nl]
+summary = "Gewassoorten in de gewassenbibliotheek kunnen nu een optionele EPPO-code krijgen waarop je kunt zoeken en die wordt meegeëxporteerd."

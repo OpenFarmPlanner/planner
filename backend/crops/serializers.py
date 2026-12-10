@@ -189,6 +189,8 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
             'id',
             'name',
             'scientific_name',
+            'eppo_code',
+            'eppo_source_url',
             'specific_property_profile',
             'family',
             'categories',
@@ -398,6 +400,45 @@ class CropSpeciesSerializer(serializers.ModelSerializer):
             )
         return trimmed
 
+    def validate_eppo_code(self, value: str) -> str:
+        from .eppo import is_valid_eppo_code, normalize_eppo_code
+
+        normalized = normalize_eppo_code(value)
+        if normalized and not is_valid_eppo_code(normalized):
+            raise serializers.ValidationError(
+                'An EPPO code must have five or six letters or digits.',
+            )
+        return normalized
+
+    def validate_eppo_source_url(self, value: str) -> str:
+        from .eppo import normalize_eppo_source_url
+
+        return normalize_eppo_source_url(value)
+
+    def validate(self, attrs: dict) -> dict:
+        from .eppo import collect_eppo_validation_errors
+
+        attrs = super().validate(attrs)
+        if 'eppo_code' in attrs and not attrs['eppo_code'] and 'eppo_source_url' not in attrs:
+            attrs['eppo_source_url'] = ''
+
+        effective_code = attrs.get(
+            'eppo_code',
+            self.instance.eppo_code if self.instance is not None else '',
+        )
+        effective_url = attrs.get(
+            'eppo_source_url',
+            self.instance.eppo_source_url if self.instance is not None else '',
+        )
+        code, url, errors = collect_eppo_validation_errors(effective_code, effective_url)
+        if errors:
+            raise serializers.ValidationError(errors)
+        if 'eppo_code' in attrs:
+            attrs['eppo_code'] = code
+        if 'eppo_source_url' in attrs:
+            attrs['eppo_source_url'] = url
+        return attrs
+
 
 class PublicLibraryModeratorRequestSerializer(serializers.ModelSerializer):
     user_label = serializers.SerializerMethodField()
@@ -495,6 +536,7 @@ class CropSerializer(serializers.ModelSerializer):
         read_only=True,
         default='',
     )
+    eppo_code = serializers.SerializerMethodField()
 
     class Meta:
         model = PublicCrop
@@ -510,6 +552,7 @@ class CropSerializer(serializers.ModelSerializer):
             'crop_species',
             'crop_species_name',
             'crop_species_status',
+            'eppo_code',
             'original_language_code',
             'botanical_name',
             'seed_type',
@@ -577,6 +620,9 @@ class CropSerializer(serializers.ModelSerializer):
         read_only=True,
         default='',
     )
+
+    def get_eppo_code(self, obj: PublicCrop) -> str:
+        return obj.crop_species.eppo_code if obj.crop_species_id else ''
 
     def get_created_by_label(self, obj: PublicCrop) -> str:
         return obj.created_by_label

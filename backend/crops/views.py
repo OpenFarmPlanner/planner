@@ -132,6 +132,12 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         if is_active_guest_demo_user(request.user):
             return guest_demo_forbidden_response()
+        is_moderator = is_public_library_moderator(request.user)
+        if not is_moderator and (
+            bool(str(request.data.get('eppo_code') or '').strip())
+            or bool(str(request.data.get('eppo_source_url') or '').strip())
+        ):
+            return self._moderator_required_response()
         revivable = self._revivable_rejected_species(request.data.get('name'))
         serializer = (
             self.get_serializer(revivable, data=request.data)
@@ -142,6 +148,8 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         save_kwargs = {'status': CropSpecies.STATUS_PROPOSED, 'proposed_by': request.user}
         if revivable is not None:
             save_kwargs.update(reviewed_by=None, reviewed_at=None, review_note='')
+            if not is_moderator:
+                save_kwargs.update(eppo_code='', eppo_source_url='')
         species = serializer.save(**save_kwargs)
         services.notify_moderators_of_species_proposal(species)
         response_status = status.HTTP_200_OK if revivable is not None else status.HTTP_201_CREATED
@@ -257,6 +265,47 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
         return None
 
     @staticmethod
+    def _apply_approval_eppo_fields(species: CropSpecies, data: Any) -> Response | None:
+        """Apply optional moderator-edited EPPO code and matching source URL on approval."""
+        from .eppo import collect_eppo_validation_errors
+
+        if 'eppo_code' not in data and 'eppo_source_url' not in data:
+            return None
+
+        raw_code = data.get('eppo_code', species.eppo_code)
+        raw_url = data.get('eppo_source_url', species.eppo_source_url)
+        if raw_code is None:
+            raw_code = ''
+        if raw_url is None:
+            raw_url = ''
+        if not isinstance(raw_code, str):
+            return api_error_response(
+                code='invalid_eppo_code',
+                detail='The EPPO code must be text.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        if not isinstance(raw_url, str):
+            return api_error_response(
+                code='invalid_eppo_source_url',
+                detail='The EPPO source URL must be text.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        if 'eppo_code' in data and not raw_code.strip() and 'eppo_source_url' not in data:
+            raw_url = ''
+
+        code, url, errors = collect_eppo_validation_errors(raw_code, raw_url)
+        if errors:
+            error_code = 'invalid_eppo_code' if 'eppo_code' in errors else 'invalid_eppo_source_url'
+            return api_error_response(
+                code=error_code,
+                detail=next(iter(errors.values())),
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        species.eppo_code = code
+        species.eppo_source_url = url
+        return None
+
+    @staticmethod
     def _shared_scientific_name_conflict(species: CropSpecies, data: Any) -> Response | None:
         """Asks for confirmation when an edited scientific name is already in use.
 
@@ -307,6 +356,9 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             scientific_name_error = self._apply_approval_scientific_name(species, request.data)
             if scientific_name_error is not None:
                 return scientific_name_error
+            eppo_error = self._apply_approval_eppo_fields(species, request.data)
+            if eppo_error is not None:
+                return eppo_error
             translation_payload = _translation_payload_by_language(request.data.get('translations'))
             existing_translations = {
                 translation.language_code: {
@@ -377,8 +429,8 @@ class CropSpeciesViewSet(viewsets.ModelViewSet):
             species.reviewed_at = timezone.now()
             species.review_note = review_note
             species.save(update_fields=[
-                'name', 'name_normalized', 'scientific_name', 'status',
-                'reviewed_by', 'reviewed_at', 'review_note',
+                'name', 'name_normalized', 'scientific_name', 'eppo_code', 'eppo_source_url',
+                'status', 'reviewed_by', 'reviewed_at', 'review_note',
             ])
             services.sync_public_crop_names_for_species(species, user=request.user)
         services.apply_public_crop_species_relinks_for_approved_species(species, request.user)

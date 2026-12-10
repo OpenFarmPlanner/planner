@@ -128,6 +128,7 @@ import {
 import { buildLibraryCompanionRows, formRowsToLibraryItems, type CompanionFormRow } from '../../crops/companions';
 import { LibraryCompanionsSection } from '../components/publicCropLibrary/LibraryCompanionsSection';
 import { DetailGrid, DetailRow, DetailSection } from '../../components/layout/DetailPrimitives';
+import { EppoCodeLink } from '../components/EppoCodeLink';
 import { VersionCard } from '../components/publicCropLibrary/VersionCard';
 import { CommentForm } from '../components/publicCropLibrary/CommentForm';
 import { AnonymousPostingNotice } from '../components/publicCropLibrary/AnonymousPostingNotice';
@@ -2177,6 +2178,12 @@ export default function PublicCropLibraryPage() {
                                   label={t('form.botanicalName')}
                                   value={getPublicFieldValue('botanical_name', selectedCrop.botanical_name) ?? ''}
                                   source={getPublicFieldSource('botanical_name')}
+                                />
+                              ) : null}
+                              {hasDetailValue(getPublicFieldValue('eppo_code', selectedCrop.eppo_code)) ? (
+                                <DetailRow
+                                  label={t('library.eppoCode')}
+                                  value={<EppoCodeLink code={getPublicFieldValue('eppo_code', selectedCrop.eppo_code)} />}
                                 />
                               ) : null}
                               {publicLifeCycleRows.map(({ field, value }) => (

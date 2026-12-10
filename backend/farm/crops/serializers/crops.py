@@ -206,6 +206,10 @@ class CropSerializer(serializers.ModelSerializer):
     specific_property_profile = serializers.CharField(
         source='crop_species.specific_property_profile', read_only=True, default='',
     )
+    eppo_code = serializers.SerializerMethodField(
+        read_only=True,
+        help_text='Read-only EPPO code of the linked crop species, or empty string.',
+    )
     crop_species_translations = serializers.SerializerMethodField(read_only=True)
     crop_species_search_names = serializers.SerializerMethodField(
         read_only=True,
@@ -581,6 +585,10 @@ class CropSerializer(serializers.ModelSerializer):
         ):
             return None
         return obj.derived_from_public_crop.original_language_code or None
+
+    def get_eppo_code(self, obj: Crop) -> str:
+        species = self._get_crop_species(obj)
+        return species.eppo_code if species is not None else ''
 
     def get_crop_species_translations(self, obj: Crop) -> dict[str, str]:
         species = self._get_crop_species(obj)

@@ -715,6 +715,7 @@
       "safetyPercentDirect": "Direktsaat: Sicherheitszuschlag für Saatgut (%)",
       "safetyPercentPreCultivation": "Pflanzung: Sicherheitszuschlag für Saatgut (%)",
       "cropKey": "Kulturschlüssel",
+      "eppoCode": "EPPO-Code",
       "crop": "Kultur",
       "supplier": "Lieferant",
       "currency": "Währung",
@@ -1372,6 +1373,8 @@
     "versionLabel": "Version",
     "createdByLabel": "Von",
     "anonymousAuthor": "Anonym",
+    "eppoCode": "EPPO-Code",
+    "eppoLinkAriaLabel": "EPPO-Code {{code}} in der EPPO Global Database öffnen",
     "moderation": {
       "title": "Kulturbibliothek moderieren",
       "forbidden": "Du hast keine Berechtigung für die Moderation der Kulturbibliothek.",
@@ -1402,6 +1405,16 @@
         "scientificNameFamily": "Pflanzenfamilie: {{family}}",
         "sharedScientificName": "Diesen lateinischen Namen tragen bereits: {{names}}. Mehrere Kulturarten können zur selben Art gehören (etwa Kohlrabi und Grünkohl). Prüfe die Angabe und nimm die Kulturart dann an.",
         "approveAnyway": "Trotzdem annehmen",
+        "eppoCodeLabel": "EPPO-Code (optional)",
+        "eppoCodeHint": "5–6 Zeichen (Großbuchstaben oder Ziffern).",
+        "eppoSourceUrlLabel": "EPPO-Quellen-URL",
+        "eppoSourceUrlHint": "Passende EPPO-Taxonseite, z. B. {{exampleUrl}}",
+        "eppoErrors": {
+          "invalidCode": "Ein EPPO-Code besteht aus 5 oder 6 Buchstaben oder Ziffern.",
+          "sourceUrlRequired": "Gib die passende EPPO-Taxonseite an ({{exampleUrl}}).",
+          "sourceUrlMismatch": "Die Quellen-URL muss zu {{exampleUrl}} passen.",
+          "codeRequiredForSourceUrl": "Eine EPPO-Quellen-URL setzt einen EPPO-Code voraus."
+        },
         "commonNameLabel": "Name ({{language}})",
         "regionalName": {
           "austria": "Name in Österreich",

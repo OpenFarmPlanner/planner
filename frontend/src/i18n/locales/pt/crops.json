@@ -734,6 +734,7 @@
       "safetyPercentDirect": "Sementeira direta: margem de segurança de sementes (%)",
       "safetyPercentPreCultivation": "Transplantação: margem de segurança de sementes (%)",
       "cropKey": "Chave da cultura",
+      "eppoCode": "Código EPPO",
       "crop": "Cultura",
       "supplier": "Fornecedor",
       "currency": "Moeda",
@@ -1406,6 +1407,8 @@
     "versionLabel": "Versão",
     "createdByLabel": "Por",
     "anonymousAuthor": "Anónimo",
+    "eppoCode": "Código EPPO",
+    "eppoLinkAriaLabel": "Abrir o código EPPO {{code}} na base de dados global da EPPO",
     "moderation": {
       "title": "Moderar biblioteca de culturas",
       "forbidden": "Não tem permissão para moderar a biblioteca de culturas.",
@@ -1436,6 +1439,16 @@
         "scientificNameFamily": "Família botânica: {{family}}",
         "sharedScientificName": "Este nome latino já é utilizado por: {{names}}. Várias espécies cultivadas podem pertencer à mesma espécie botânica, como a couve-rábano e a couve-galega. Verifique o nome e aprove a espécie cultivada.",
         "approveAnyway": "Aprovar mesmo assim",
+        "eppoCodeLabel": "Código EPPO (opcional)",
+        "eppoCodeHint": "5 ou 6 carateres (letras maiúsculas ou algarismos).",
+        "eppoSourceUrlLabel": "URL da fonte EPPO",
+        "eppoSourceUrlHint": "Página do táxon EPPO correspondente, p. ex. {{exampleUrl}}",
+        "eppoErrors": {
+          "invalidCode": "Um código EPPO deve ter 5 ou 6 letras ou algarismos.",
+          "sourceUrlRequired": "Inclua a página do táxon EPPO correspondente ({{exampleUrl}}).",
+          "sourceUrlMismatch": "O URL da fonte deve corresponder a {{exampleUrl}}.",
+          "codeRequiredForSourceUrl": "Um URL da fonte EPPO requer um código EPPO."
+        },
         "commonNameLabel": "Nome ({{language}})",
         "regionalName": {
           "austria": "Nome na Áustria",

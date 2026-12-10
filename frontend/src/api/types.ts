@@ -204,6 +204,8 @@ export interface Crop {
   crop_species_translations?: Record<string, string>;
   /** Every linked species name (translations, synonyms, regional names) — page search matches crops under these. */
   crop_species_search_names?: string[];
+  /** Read-only EPPO code of the linked crop species (used for exports; not shown in project crop details). */
+  eppo_code?: string;
   variety?: string;
   seed_supplier?: string;
   supplier?: Supplier | null;
@@ -485,6 +487,8 @@ export interface PublicCrop {
   crop_species_search_names?: string[];
   /** Moderation state of the linked species; 'proposed' means still awaiting review. */
   crop_species_status?: CropSpecies['status'] | '';
+  /** Read-only EPPO code of the linked crop species. */
+  eppo_code?: string;
   /** Species name in the request language, after the fallback chain. */
   display_name?: string;
   /** Language `display_name` actually came from; '' when no translation exists. */
@@ -1215,7 +1219,7 @@ export interface CropSpeciesTranslation {
 }
 
 /** Why a species matched a `?q=` search: see `crops.services.CropSpeciesSearchHit`. */
-export type CropSpeciesMatchSource = 'name' | 'synonym' | 'botanical' | 'fuzzy';
+export type CropSpeciesMatchSource = 'name' | 'synonym' | 'botanical' | 'eppo' | 'fuzzy';
 
 export interface CropSpeciesSearchMatch {
   source: CropSpeciesMatchSource;
@@ -1240,6 +1244,8 @@ export interface CropSpecies {
   name: string;
   specific_property_profile?: string;
   scientific_name?: string;
+  eppo_code?: string;
+  eppo_source_url?: string;
   family?: string;
   categories?: string[];
   display_name?: string;

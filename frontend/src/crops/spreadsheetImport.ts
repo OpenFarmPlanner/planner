@@ -191,7 +191,7 @@ const parseCultureRows = (
       const key = columnMap[i];
       if (!key) continue;
       const colDef = keyToColDef.get(key);
-      if (!colDef) continue;
+      if (!colDef || colDef.exportOnly) continue;
       const raw = i < row.length ? row[i] : null;
       // Rows are linked by these values, so a portable export takes literals only; flat sheets keep their behaviour.
       if (portable && !PLANT_HEALTH_CELL_KEYS.has(key) && isFormulaCell(table, dataIndex + 1, i)) {

@@ -29,6 +29,7 @@ import { usePlantFamilies } from '../../crops/plantFamilies';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
 import { formatAnnualHarvestWindow } from '../../crops/annualHarvestWindow';
 import { findSpeciesCrop } from '../../crops/cropHierarchy';
+import { normalizeSearchText } from '../../search/searchText';
 import { getPublicCropDescription, getPublicCropTitle } from '../publicCropDisplay';
 import { DetailSection } from '../../components/layout/DetailPrimitives';
 import { LocalizedMarkdownNotes } from './LocalizedMarkdownNotes';
@@ -215,6 +216,7 @@ export function PublicCropLibraryDialog({
   }, [open]);
 
   const normalizedQuery = query.trim().toLowerCase();
+  const foldedQuery = normalizeSearchText(query);
   const filterOptions = useMemo(() => getPublicCropFilterOptions(crops), [crops]);
 
   const filteredCrops = useMemo(() => crops.filter((entry) => {
@@ -223,12 +225,18 @@ export function PublicCropLibraryDialog({
       entry.name,
       entry.variety || '',
       entry.crop_species_name || '',
+      entry.eppo_code || '',
       entry.crop_family || '',
       plantFamilies.getName(entry.crop_family),
     ].join(' ').toLowerCase();
-    const matchesQuery = normalizedQuery.length === 0 || label.includes(normalizedQuery);
+    const foldedEppo = normalizeSearchText(entry.eppo_code ?? '');
+    const matchesEppo = Boolean(foldedQuery && foldedEppo && (
+      foldedEppo.includes(foldedQuery)
+      || foldedQuery.split(' ').some((token) => Boolean(token) && foldedEppo.includes(token))
+    ));
+    const matchesQuery = normalizedQuery.length === 0 || label.includes(normalizedQuery) || matchesEppo;
     return matchesQuery && matchesPublicCropFilters(entry, filters, filterOptions.plantHealthValues);
-  }), [crops, filters, filterOptions.plantHealthValues, language, normalizedQuery, plantFamilies, t]);
+  }), [crops, filters, filterOptions.plantHealthValues, foldedQuery, language, normalizedQuery, plantFamilies, t]);
 
   const batch = usePublicCropBatchSelection(onBatchComplete ? activeProjectId : null, filteredCrops);
   const clearBatchSelection = batch.clear;

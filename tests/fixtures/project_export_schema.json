@@ -197,6 +197,7 @@
     {"key": "seeding_requirement_type", "type": "string", "target": null},
     {"key": "display_color", "type": "string", "target": null},
     {"key": "general_crop_id", "type": "id", "target": "crop"},
+    {"key": "eppo_code", "type": "string", "target": null},
     {"key": "origin_attribution", "type": "json", "target": null},
     {"key": "linked_source_attribution", "type": "json", "target": null}
   ],

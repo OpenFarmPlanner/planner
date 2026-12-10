@@ -1,4 +1,5 @@
 import type { PublicCrop } from '../api/types';
+import { normalizeSearchText } from '../search/searchText';
 import { normalizeCropGroupSearchQuery } from './cropGroupSearch';
 import { getCropSpeciesLabel } from './cropHierarchy';
 
@@ -26,7 +27,16 @@ function publicCropSpeciesMatchesSearchQuery(
     ...Object.values(crop.crop_species_translations ?? {}),
     ...(crop.crop_species_search_names ?? []),
   ];
-  return speciesNames.some((name) => (name ?? '').toLowerCase().includes(normalizedQuery));
+  if (speciesNames.some((name) => (name ?? '').toLowerCase().includes(normalizedQuery))) {
+    return true;
+  }
+  const foldedQuery = normalizeSearchText(normalizedQuery);
+  const foldedEppo = normalizeSearchText(crop.eppo_code ?? '');
+  if (!foldedQuery || !foldedEppo) {
+    return false;
+  }
+  return foldedEppo.includes(foldedQuery)
+    || foldedQuery.split(' ').some((token) => Boolean(token) && foldedEppo === token);
 }
 
 function publicCropVarietyMatchesSearchQuery(

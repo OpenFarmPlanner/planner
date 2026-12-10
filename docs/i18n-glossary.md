@@ -146,6 +146,7 @@ FR/ES/IT: `_one`, `_many`, `_other`. French treats **0 as singular**
 | Kulturbibliothek | Crop library | Bibliothèque de cultures | Biblioteca de cultivos | biblioteca delle colture | biblioteca de culturas | gewassenbibliotheek |
 | Pflanzenfamilie | Crop family | Famille botanique | Familia botánica | famiglia botanica | família botânica | plantenfamilie |
 | Lateinischer Name | Latin name | Nom latin | Nombre latino | nome latino | nome latino | Latijnse naam |
+| EPPO-Code | EPPO code | Code OEPP | Código EPPO | codice EPPO | código EPPO | EPPO-code |
 | Tag (eigenes Tag einer Kultur, code: tag) | Tag | Étiquette | Etiqueta | etichetta | etiqueta | tag |
 | Lieferant | Supplier | Fournisseur | Proveedor | fornitore | fornecedor | leverancier |
 | Anbauart | Cultivation type | Mode de culture | Tipo de cultivo | tipo di coltivazione | tipo de cultivo | teeltwijze |

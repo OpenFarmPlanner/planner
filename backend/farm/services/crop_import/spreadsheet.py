@@ -406,7 +406,11 @@ _LEGACY_SUPPLIER_INPUTS = ('supplier_name', 'supplier_id')
 # The selection's database id never comes from a file: a portable file names
 # the supplier in `selected_supplier_name` (#2000), older files leave the
 # selection alone. See docs/crop-spreadsheet-import.md.
-_SELECTION_INPUTS = ('selected_seed_demand_supplier', 'selected_seed_demand_supplier_id')
+_SELECTION_INPUTS = (
+    'selected_seed_demand_supplier',
+    'selected_seed_demand_supplier_id',
+    'eppo_code',
+)
 
 
 def _strip_selection_inputs(crop_data: dict) -> None:

@@ -45,10 +45,16 @@ class CropSpeciesProfileAdmin(admin.ModelAdmin):
     """Maintain structural profiles here; names and translations stay in the API."""
 
     form = CropSpeciesProfileForm
-    list_display = ('name', 'scientific_name', 'specific_property_profile')
-    search_fields = ('name', 'scientific_name')
-    readonly_fields = ('name', 'scientific_name')
-    fields = ('name', 'scientific_name', 'specific_property_profile')
+    list_display = ('name', 'scientific_name', 'eppo_code', 'specific_property_profile')
+    search_fields = ('name', 'scientific_name', 'eppo_code')
+    readonly_fields = ('name', 'scientific_name', 'eppo_code', 'eppo_source_url')
+    fields = (
+        'name',
+        'scientific_name',
+        'eppo_code',
+        'eppo_source_url',
+        'specific_property_profile',
+    )
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False

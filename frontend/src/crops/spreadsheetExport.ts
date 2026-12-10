@@ -30,9 +30,10 @@ const formatWindowCell = (crop: Crop, columnKey: string, t: SheetT): string | nu
  * names-only supplier column is left out, because the supplier data table lists
  * every supplier.
  */
-const cultureColumns = (crops: readonly Crop[], t: SheetT, portable: boolean) => {
+const cultureColumns = (crops: readonly Crop[], t: SheetT, portable: boolean, includeExportOnly = true) => {
   const relevantProperties = new Set(crops.flatMap((crop) => Object.keys(specificPropertyDefinitions(crop.specific_property_profile))));
   return getLocalizedCropColumns(t).filter((column) => !column.importOnly
+    && (includeExportOnly || !column.exportOnly)
     && (!column.key.startsWith(SPECIFIC_PROPERTY_PREFIX) || relevantProperties.has(column.key.slice(SPECIFIC_PROPERTY_PREFIX.length)))
     && !(portable && column.key === 'supplier_names'));
 };
@@ -42,10 +43,14 @@ const cultureColumns = (crops: readonly Crop[], t: SheetT, portable: boolean) =>
  * cultures table, the export-local key first; the Supplier column reads as
  * the seed-demand selection there.
  */
-const portableCultureColumns = (crops: readonly Crop[], t: SheetT): { key: string; heading: string }[] => {
+const portableCultureColumns = (
+  crops: readonly Crop[],
+  t: SheetT,
+  includeExportOnly = true,
+): { key: string; heading: string }[] => {
   const columns = [
     { key: CROP_REF_KEY, header: t('export.columns.cropKey') },
-    ...cultureColumns(crops, t, true).map(column => ({
+    ...cultureColumns(crops, t, true, includeExportOnly).map(column => ({
       key: column.key, header: column.portableHeaderKey ? t(column.portableHeaderKey) : column.header,
     })),
   ];
@@ -54,8 +59,8 @@ const portableCultureColumns = (crops: readonly Crop[], t: SheetT): { key: strin
 };
 
 /** The localized labels of the cultures table's coded values, for the manifest. */
-const cultureValueLabels = (crops: readonly Crop[], t: SheetT): [ExchangeTableKey, string, string, string][] => (
-  cultureColumns(crops, t, true).flatMap(column => Object.entries(column.enumExport ?? {})
+const cultureValueLabels = (crops: readonly Crop[], t: SheetT, includeExportOnly = true): [ExchangeTableKey, string, string, string][] => (
+  cultureColumns(crops, t, true, includeExportOnly).flatMap(column => Object.entries(column.enumExport ?? {})
     .map(([code, label]): [ExchangeTableKey, string, string, string] => ['cultures', column.key, code, label]))
 );
 
@@ -66,9 +71,12 @@ function* cropSheetRows(
   companionsByCrop?: ReadonlyMap<number, CompanionItemsByKind>,
   companionNoteLanguage = 'de',
   cropRefs?: readonly string[],
+  includeExportOnly = true,
 ): Generator<(string | number | null)[]> {
-  const cropColumns = cultureColumns(crops, t, Boolean(cropRefs));
-  yield cropRefs ? portableCultureColumns(crops, t).map(column => column.heading) : cropColumns.map(col => col.header);
+  const cropColumns = cultureColumns(crops, t, Boolean(cropRefs), includeExportOnly);
+  yield cropRefs
+    ? portableCultureColumns(crops, t, includeExportOnly).map(column => column.heading)
+    : cropColumns.map(col => col.header);
   for (const [index, crop] of crops.entries()) {
     const portableCrop = toPortableCrop(crop, crop.id === undefined ? undefined : companionsByCrop?.get(crop.id));
     // The JSON format names the supplier `supplierName`; the sheet column is `supplier_name`.
@@ -120,12 +128,12 @@ export const buildEditableCropWorkbook = (
   crops: Crop[], t: SheetT, exampleCells: readonly Readonly<Record<string, TabularCell>>[],
 ): TabularSheet[] => {
   const refs = buildCropRefs(crops);
-  const columns = portableCultureColumns(crops, t).slice(1);
-  const [, ...samples] = buildSheetData(crops, t, undefined, undefined, refs);
+  const columns = portableCultureColumns(crops, t, false).slice(1);
+  const [, ...samples] = buildSheetData(crops, t, undefined, undefined, refs, false);
   const rows = [columns.map(column => column.heading), ...samples.map((row, index) => (
     columns.map((column, columnIndex) => exampleCells[index]?.[column.key] ?? row[columnIndex + 1])
   ))];
-  const culture = { columns, rows, values: cultureValueLabels(crops, t) };
+  const culture = { columns, rows, values: cultureValueLabels(crops, t, false) };
   return exchangeSheets(crops, refs, culture, t, new Date(), cropEditingGuide(exchangeSheetNames(t), t, true));
 };
 

@@ -829,11 +829,35 @@ Approving a proposal promotes that same `CropSpecies` row to `published`;
 rejecting it keeps an auditable rejected proposal.
 
 `CropSpecies` also carries optional reference metadata for the official
-suggestion list: `scientific_name`, botanical `family`, and a list of broad
-`categories` such as `vegetable`. These fields belong to the moderated species
-identity. They are not copied into every variety row. `CropSpecies.family` is
-still free text (a botanical name), not a reference to the plant-family list
-below; the crop's own `crop_family` reference is what rotation reads.
+suggestion list: `scientific_name`, optional `eppo_code` + `eppo_source_url`,
+botanical `family`, and a list of broad `categories` such as `vegetable`. These
+fields belong to the moderated species identity. They are not copied into every
+variety row. `CropSpecies.family` is still free text (a botanical name), not a
+reference to the plant-family list below; the crop's own `crop_family`
+reference is what rotation reads.
+
+`CropSpecies.eppo_code` (#2467, schema-only migration `crops.0022_crop_species_eppo_code`)
+stores an optional 5–6 character uppercase alphanumeric EPPO taxon code
+(indexed, **not unique**: crop species represent use forms while EPPO codes are
+taxonomic, so e.g. `Schlangengurke` and `Einlegegurke` may share `CUMSA`, and
+the code is never used as an identity or merge key). Setting an `eppo_code`
+requires a structurally valid matching `https://gd.eppo.int/taxon/<CODE>`
+`eppo_source_url`; the server validates structure only and never fetches
+external URLs. Clearing `eppo_code` clears or allows a blank `eppo_source_url`.
+EPPO fields are editable only through public-library moderation
+(`/app/public-library-moderation`) and the `CropSpecies` API (including
+`CropLibraryApiToken` bound to a moderator/admin), never by ordinary users.
+The code is exposed read-only on `PublicCropSerializer`,
+`crops.serializers.CropSerializer`, and project `CropSerializer` (for exports),
+rendered read-only in public crop library details next to the scientific name
+with a canonical `https://gd.eppo.int/taxon/<CODE>` link and in
+`CropSpeciesPicker` / moderation tables, and intentionally omitted from project
+crop details ("Meine Kulturen"). Both public crop library search and species
+search match `eppo_code` using the same search-folding rules as the plant-health
+catalogue (`normalize_search_text`). Crop spreadsheet exports (CSV/XLSX/ODS),
+JSON exports, and project tabular exports include a read-only EPPO code column
+derived from `crop.crop_species.eppo_code` (blank when unlinked or unset), and
+crop import cleanly ignores that column without errors or warnings.
 
 Crop species display names are language- and region-aware at the API boundary.
 The canonical German translation is standard Germany terminology; Austria and

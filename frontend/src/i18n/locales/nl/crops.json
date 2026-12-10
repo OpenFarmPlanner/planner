@@ -715,6 +715,7 @@
       "safetyPercentDirect": "Directe zaai: veiligheidstoeslag voor zaad (%)",
       "safetyPercentPreCultivation": "Uitplanten: veiligheidstoeslag voor zaad (%)",
       "cropKey": "Gewassleutel",
+      "eppoCode": "EPPO-code",
       "crop": "Gewas",
       "supplier": "Leverancier",
       "currency": "Valuta",
@@ -1372,6 +1373,8 @@
     "versionLabel": "Versie",
     "createdByLabel": "Door",
     "anonymousAuthor": "Anoniem",
+    "eppoCode": "EPPO-code",
+    "eppoLinkAriaLabel": "EPPO-code {{code}} openen in de EPPO Global Database",
     "moderation": {
       "title": "Gewassenbibliotheek modereren",
       "forbidden": "Je hebt geen toestemming om de gewassenbibliotheek te modereren.",
@@ -1402,6 +1405,16 @@
         "scientificNameFamily": "Plantenfamilie: {{family}}",
         "sharedScientificName": "Deze Latijnse naam wordt al gebruikt door: {{names}}. Meerdere gewassoorten kunnen tot dezelfde botanische soort behoren, zoals koolrabi en boerenkool. Controleer de naam en keur daarna de gewassoort goed.",
         "approveAnyway": "Toch goedkeuren",
+        "eppoCodeLabel": "EPPO-code (optioneel)",
+        "eppoCodeHint": "5 of 6 tekens (hoofdletters of cijfers).",
+        "eppoSourceUrlLabel": "EPPO-bron-URL",
+        "eppoSourceUrlHint": "Bijbehorende EPPO-taxonpagina, bijv. {{exampleUrl}}",
+        "eppoErrors": {
+          "invalidCode": "Een EPPO-code bestaat uit 5 of 6 letters of cijfers.",
+          "sourceUrlRequired": "Vul de bijbehorende EPPO-taxonpagina in ({{exampleUrl}}).",
+          "sourceUrlMismatch": "De bron-URL moet overeenkomen met {{exampleUrl}}.",
+          "codeRequiredForSourceUrl": "Voor een EPPO-bron-URL is een EPPO-code vereist."
+        },
         "commonNameLabel": "Naam ({{language}})",
         "regionalName": {
           "austria": "Naam in Oostenrijk",

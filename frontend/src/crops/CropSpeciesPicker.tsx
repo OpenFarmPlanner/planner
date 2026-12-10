@@ -233,6 +233,7 @@ export function CropSpeciesPicker({
             <CropSpeciesOptionContent
               officialName={officialName}
               scientificName={option.scientific_name}
+              eppoCode={option.eppo_code}
               match={match}
               query={inputValue}
               pending={option.status === 'proposed'}

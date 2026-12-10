@@ -40,7 +40,7 @@ from django.db.models.functions import Coalesce, Greatest
 
 from farm.models import PublicCrop
 from farm.services.public_crop_trade_names import variety_identity_query, variety_search_query
-from farm.utils import normalize_text
+from farm.utils import normalize_search_text, normalize_text
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractBaseUser
@@ -77,11 +77,11 @@ MIN_SPECIES_SEARCH_FUZZY_QUERY_LENGTH = 4
 SPECIES_SEARCH_RANK_EXACT = 2
 SPECIES_SEARCH_RANK_PREFIX = 1
 
-SpeciesMatchSource = Literal['name', 'synonym', 'botanical', 'fuzzy']
+SpeciesMatchSource = Literal['name', 'synonym', 'botanical', 'eppo', 'fuzzy']
 # Default result order of `search_crop_species`. Exact identities take priority
 # if the result limit would otherwise hide one.
 SPECIES_MATCH_SOURCE_ORDER: tuple[SpeciesMatchSource, ...] = (
-    'name', 'synonym', 'botanical', 'fuzzy',
+    'name', 'synonym', 'botanical', 'eppo', 'fuzzy',
 )
 
 
@@ -113,7 +113,7 @@ def build_crop_search_terms(value: str) -> set[str]:
 
 
 def build_public_crop_search_query(value: str, *, include_variety: bool = True) -> Q:
-    """Build a search query spanning crop names, species names, and translations.
+    """Build a search query spanning crop names, species names, EPPO codes, and translations.
 
     The variety part covers the original name and every trade name in every
     language, so ``Poire jaune`` finds ``Gelbe Birne`` from any UI language.
@@ -122,6 +122,11 @@ def build_public_crop_search_query(value: str, *, include_variety: bool = True) 
     stripped_value = value.strip()
     if stripped_value and include_variety:
         query |= variety_search_query(stripped_value)
+    folded_query = normalize_search_text(value)
+    if folded_query:
+        query |= Q(crop_species__eppo_code__icontains=folded_query)
+        for token in dict.fromkeys(folded_query.split()):
+            query |= Q(crop_species__eppo_code__iexact=token)
     for term in build_crop_search_terms(value):
         query |= (
             Q(name_normalized__icontains=term)
@@ -160,7 +165,7 @@ class _WordSimilarity(Func):
 
 
 def _score_crop_species(value: str, queryset: QuerySet[CropSpecies]) -> list[tuple[CropSpecies, int, float]]:
-    """Rank ``queryset`` against ``value`` by name/translation/synonym match.
+    """Rank ``queryset`` against ``value`` by name/translation/synonym/EPPO match.
 
     Returns unsorted ``(species, rank, similarity)`` triples, ``rank`` being
     `SPECIES_SEARCH_RANK_EXACT` / `_PREFIX` / 0 (fuzzy-only). "Prefix" here
@@ -174,15 +179,16 @@ def _score_crop_species(value: str, queryset: QuerySet[CropSpecies]) -> list[tup
     normalized = normalize_text(value) or ''
     if not normalized:
         return []
+    folded = normalize_search_text(value)
     search_terms = build_crop_search_terms(value)
     base = queryset.prefetch_related('translations')
     if connection.vendor == 'postgresql':
-        return _score_crop_species_postgres(base, normalized, search_terms)
-    return _score_crop_species_fallback(base, normalized, search_terms)
+        return _score_crop_species_postgres(base, normalized, folded, search_terms)
+    return _score_crop_species_fallback(base, normalized, folded, search_terms)
 
 
 def _score_crop_species_postgres(
-    base: QuerySet[CropSpecies], normalized: str, search_terms: set[str],
+    base: QuerySet[CropSpecies], normalized: str, folded: str, search_terms: set[str],
 ) -> list[tuple[CropSpecies, int, float]]:
     from .models import CropSpeciesTranslation
 
@@ -203,7 +209,11 @@ def _score_crop_species_postgres(
             species=OuterRef('pk'), search_text_normalized__icontains=f'\n{normalized}\n',
         ),
     )
+    exact_query = Q(name_normalized=normalized) | Q(has_translation_exact=True)
     substring_query = Q(name_normalized__icontains=normalized) | Q(scientific_name__icontains=normalized)
+    if folded:
+        exact_query |= ~Q(eppo_code='') & Q(eppo_code__iexact=folded)
+        substring_query |= ~Q(eppo_code='') & Q(eppo_code__icontains=folded)
     translation_substring_query = Q(search_text_normalized__icontains=normalized)
     for term in search_terms:
         substring_query |= Q(name_normalized__icontains=term)
@@ -219,7 +229,7 @@ def _score_crop_species_postgres(
     ).annotate(
         similarity=Greatest('name_similarity', 'translation_similarity'),
         rank=Case(
-            When(Q(name_normalized=normalized) | Q(has_translation_exact=True), then=Value(SPECIES_SEARCH_RANK_EXACT)),
+            When(exact_query, then=Value(SPECIES_SEARCH_RANK_EXACT)),
             When(
                 substring_query | Q(has_translation_substring=True),
                 then=Value(SPECIES_SEARCH_RANK_PREFIX),
@@ -232,7 +242,7 @@ def _score_crop_species_postgres(
 
 
 def _score_crop_species_fallback(
-    base: QuerySet[CropSpecies], normalized: str, search_terms: set[str],
+    base: QuerySet[CropSpecies], normalized: str, folded: str, search_terms: set[str],
 ) -> list[tuple[CropSpecies, int, float]]:
     """Functionally equivalent scoring for backends without ``pg_trgm`` (SQLite in tests/dev).
 
@@ -251,7 +261,10 @@ def _score_crop_species_fallback(
             terms.extend(term for term in translation.search_text_normalized.split('\n') if term)
         if not terms:
             continue
-        exact = any(term == normalized for term in terms)
+        eppo_folded = normalize_search_text(species.eppo_code)
+        exact = any(term == normalized for term in terms) or (
+            bool(eppo_folded) and bool(folded) and eppo_folded == folded
+        )
         substring = not exact and (
             any(
                 needle in term
@@ -259,6 +272,7 @@ def _score_crop_species_fallback(
                 for needle in (normalized, *search_terms)
             )
             or normalized in (species.scientific_name or '').lower()
+            or (bool(eppo_folded) and bool(folded) and folded in eppo_folded)
         )
         similarity = max(SequenceMatcher(None, normalized, term).ratio() for term in terms)
         rank = SPECIES_SEARCH_RANK_EXACT if exact else SPECIES_SEARCH_RANK_PREFIX if substring else 0
@@ -274,7 +288,7 @@ class CropSpeciesSearchHit:
     ``synonym`` (any other name of the species: synonym, regional name,
     another language's common name or the canonical name when it is not
     the displayed one — ``matched_synonym`` names it), ``botanical`` (the
-    scientific name) or ``fuzzy`` (similarity only).
+    scientific name), ``eppo`` (the EPPO code) or ``fuzzy`` (similarity only).
     """
 
     species: CropSpecies
@@ -300,7 +314,11 @@ def official_species_name(
 
 
 def _classify_species_match(
-    species: CropSpecies, normalized: str, search_terms: set[str], official_name: str,
+    species: CropSpecies,
+    normalized: str,
+    folded: str,
+    search_terms: set[str],
+    official_name: str,
 ) -> tuple[SpeciesMatchSource, str, bool]:
     """``(source, matched_synonym, exact)`` for a species that had a substring hit.
 
@@ -310,6 +328,7 @@ def _classify_species_match(
     """
     official_key = normalize_text(official_name) or ''
     scientific_key = normalize_text(species.scientific_name) or ''
+    eppo_key = normalize_search_text(species.eppo_code)
     synonyms = [
         (name, key)
         for name in species.search_names()
@@ -320,6 +339,8 @@ def _classify_species_match(
     exact_synonym = next((name for name, key in synonyms if key == normalized), None)
     if exact_synonym is not None:
         return 'synonym', exact_synonym, True
+    if eppo_key and folded and eppo_key == folded:
+        return 'eppo', '', True
     for needles in ((normalized,), tuple(search_terms)):
         if any(needle in official_key for needle in needles):
             return 'name', '', False
@@ -330,6 +351,8 @@ def _classify_species_match(
             return 'synonym', matched, False
     if scientific_key and normalized in scientific_key:
         return 'botanical', '', scientific_key == normalized
+    if eppo_key and folded and folded in eppo_key:
+        return 'eppo', '', False
     return 'fuzzy', '', False
 
 
@@ -341,13 +364,14 @@ def search_crop_species(
     language_code: str | None = None,
     region: str | None = None,
 ) -> list[CropSpeciesSearchHit]:
-    """Typo-tolerant search over official species names, synonyms, and translations.
+    """Typo-tolerant search over official species names, synonyms, EPPO codes, and translations.
 
     Results are grouped by match source (see `SPECIES_MATCH_SOURCE_ORDER`):
     hits on the official name in ``language_code`` first, then synonym hits,
-    then scientific-name hits, then similarity-only hits; within a group
-    exact matches lead, then higher similarity. When this order would cut off
-    an exact name or synonym, keep exact identities before partial matches.
+    then scientific-name hits, then EPPO-code hits, then similarity-only hits;
+    within a group exact matches lead, then higher similarity. When this order
+    would cut off an exact name, synonym, or EPPO code, keep exact identities
+    before partial matches.
     Results with neither a
     substring hit nor at least `MIN_SPECIES_SEARCH_SIMILARITY` are dropped as
     irrelevant. Backs the publishing wizard's "Offizielle Kulturart" field
@@ -359,6 +383,7 @@ def search_crop_species(
     base = queryset if queryset is not None else CropSpecies.objects.filter(status=CropSpecies.STATUS_PUBLISHED)
     scored = _score_crop_species(value, base)
     normalized = normalize_text(value) or ''
+    folded = normalize_search_text(value)
     search_terms = build_crop_search_terms(value)
     fuzzy_allowed = len(normalized) >= MIN_SPECIES_SEARCH_FUZZY_QUERY_LENGTH
     ranked: list[tuple[tuple[int, int, float, str], bool, CropSpeciesSearchHit]] = []
@@ -366,7 +391,7 @@ def search_crop_species(
         if rank > 0:
             official_name = official_species_name(species, language_code, region)
             source, synonym, exact = _classify_species_match(
-                species, normalized, search_terms, official_name,
+                species, normalized, folded, search_terms, official_name,
             )
         elif fuzzy_allowed and similarity >= MIN_SPECIES_SEARCH_SIMILARITY:
             source, synonym, exact = 'fuzzy', '', False
@@ -374,7 +399,7 @@ def search_crop_species(
             continue
         source_index = SPECIES_MATCH_SOURCE_ORDER.index(source)
         sort_key = (source_index, 0 if exact else 1, -similarity, species.name)
-        exact_identity = exact and source in {'name', 'synonym'}
+        exact_identity = exact and source in {'name', 'synonym', 'eppo'}
         ranked.append((sort_key, exact_identity, CropSpeciesSearchHit(species, source, synonym)))
     ranked.sort(key=lambda item: item[0])
     if any(exact_identity for _key, exact_identity, _hit in ranked[limit:]):

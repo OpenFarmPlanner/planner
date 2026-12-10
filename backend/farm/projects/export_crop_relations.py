@@ -11,6 +11,7 @@ from farm.services.crop_inheritance import GENERAL_CROP_ROW_Q
 
 CROP_RELATION_COLUMNS = (
     {"key": "general_crop_id", "type": "id", "target": "crop"},
+    {"key": "eppo_code", "type": "string", "target": None},
     {"key": "origin_attribution", "type": "json", "target": None},
     {"key": "linked_source_attribution", "type": "json", "target": None},
 )
@@ -44,6 +45,7 @@ def with_crop_export_relations(queryset):
             models.When(~GENERAL_CROP_ROW_Q, then=Subquery(general.values("pk")[:1])),
             default=None,
         ),
+        eppo_code=Coalesce(F("crop_species__eppo_code"), Value("")),
         origin_attribution=attribution("derived_from_public_crop_id"),
         linked_source_attribution=attribution("source_public_crop_id"),
     )

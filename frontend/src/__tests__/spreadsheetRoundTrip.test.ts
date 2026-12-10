@@ -306,6 +306,7 @@ describe('crop spreadsheet export → import round trip', () => {
     supplier_data: [{ supplier_name: 'Bingenheimer Saatgut' }, { supplier_name: 'Graines, semences' }],
     seed_supplier: 'Bingenheimer Saatgut',
     botanical_name: 'Solanum lycopersicum var. cerasiforme',
+    eppo_code: 'SOLLC',
     tags: ['Gemüse', 'Mehrjährig'],
     crop_family: 'Solanaceae',
     nutrient_demand: 'high',
@@ -412,8 +413,10 @@ describe('crop spreadsheet export → import round trip', () => {
     bad_companions: cellItems(COMPANIONS.bad),
   };
 
+  const ROUND_TRIP_COLUMNS = EXPORTED_CROP_COLUMNS.filter((column) => !column.exportOnly);
+
   it('has a test value for every exported column', () => {
-    const missing = EXPORTED_CROP_COLUMNS.map((column) => column.key).filter((key) => EXPECTED_IMPORT[key] === undefined);
+    const missing = ROUND_TRIP_COLUMNS.map((column) => column.key).filter((key) => EXPECTED_IMPORT[key] === undefined);
     expect(missing).toEqual([]);
   });
   // The entry key each column imports to.
@@ -422,15 +425,18 @@ describe('crop spreadsheet export → import round trip', () => {
   it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))('reads back every column unchanged (%s)', async (language) => {
     await i18n.changeLanguage(language);
     const sheet = buildSheetData([FULL_CROP], i18n.getFixedT(language, 'crops'), COMPANIONS_BY_CROP);
+    const eppoIndex = EXPORTED_CROP_COLUMNS.findIndex((column) => column.key === 'eppo_code');
+    expect(sheet[1][eppoIndex]).toBe('SOLLC');
     const csv = buildSpreadsheetFile(sheet, 'csv') as string;
 
     const result = await parseSpreadsheetFile(csvFile(csv));
 
     expect(result.warnings).toEqual([]);
     const [entry] = result.entries;
-    const roundTripped = Object.fromEntries(EXPORTED_CROP_COLUMNS.map(({ key }) => [key, entry?.[importKey(key)]]));
+    expect(entry).not.toHaveProperty('eppo_code');
+    const roundTripped = Object.fromEntries(ROUND_TRIP_COLUMNS.map(({ key }) => [key, entry?.[importKey(key)]]));
     const expectedImport = { ...EXPECTED_IMPORT, ...windowCells(i18n.getFixedT(language, 'crops')) };
-    const expected = Object.fromEntries(EXPORTED_CROP_COLUMNS.map(({ key }) => [key, expectedImport[key]]));
+    const expected = Object.fromEntries(ROUND_TRIP_COLUMNS.map(({ key }) => [key, expectedImport[key]]));
     expect(roundTripped).toEqual(expected);
   });
 
@@ -449,7 +455,7 @@ describe('crop spreadsheet export → import round trip', () => {
     expect(sheets.map(sheet => sheet.name)).toEqual([cultures, offers, packages, plantHealth, guide, info]);
     expect(sheets.at(-1)?.layout?.hidden).toBe(true);
     const expectedTabularColumns = [
-      EXPORTED_CROP_COLUMNS.filter(column => column.key !== 'supplier_names'),
+      ROUND_TRIP_COLUMNS.filter(column => column.key !== 'supplier_names'),
       ...Object.values(EXCHANGE_TABLE_COLUMNS).map(columns => columns.filter(column => !column.hidden)),
     ];
     const navigation = Object.values(NAVIGATION_HEADER_KEYS).map(key => t(key));
