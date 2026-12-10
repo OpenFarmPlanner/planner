@@ -25,6 +25,8 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, NamedTuple
 
+from django.db.models import Q
+
 if TYPE_CHECKING:
     from farm.models import PlantingPlan
     from farm.services.crop_inheritance import GeneralCropIndex
@@ -43,6 +45,20 @@ _SOURCE_DATE_FIELDS = (
     'planting_date', 'harvest_date', 'harvest_end_date', 'actual_sowing_date',
     'actual_transplanting_date', 'actual_harvest_start_date', 'recorded_harvest_end_date',
 )
+
+
+def actual_only_history_q() -> Q:
+    """Plans recorded solely via actual dates (history/onboarding, #1641/#2497).
+
+    Such plans carry no prospective planned baseline and must not generate
+    open tasks or new seed/young-plant purchase demand.
+    """
+    return Q(planting_date__isnull=True) & (
+        Q(actual_sowing_date__isnull=False)
+        | Q(actual_transplanting_date__isnull=False)
+        | Q(actual_harvest_start_date__isnull=False)
+        | Q(recorded_harvest_end_date__isnull=False)
+    )
 
 
 class OperationalDates(NamedTuple):
@@ -75,7 +91,7 @@ def recorded_field_start(
         return plan.actual_sowing_date
     if cultivation in TRANSPLANTED_CULTIVATION_TYPES:
         return plan.actual_transplanting_date
-    return None
+    return plan.actual_sowing_date or plan.actual_transplanting_date
 
 
 def _has_recurring_harvest(plan: PlantingPlan, crop_index: GeneralCropIndex | None) -> bool:

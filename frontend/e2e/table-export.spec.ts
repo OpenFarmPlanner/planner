@@ -34,9 +34,10 @@ test('exports every matching planting plan across server pages and preserves the
   const dialog = await openExport(page);
   await expect(dialog.getByRole('radio', { name: crops.export.formatOds })).toBeChecked();
   const formats = dialog.getByRole('radiogroup', { name: crops.export.formatLabel }).getByRole('radio');
-  await expect(formats).toHaveCount(3);
+  await expect(formats).toHaveCount(4);
   await expect(formats.nth(1)).toHaveValue('xlsx');
   await expect(formats.nth(2)).toHaveValue('csv');
+  await expect(formats.nth(3)).toHaveValue('json');
   await page.screenshot({ path: info.outputPath('desktop-plan-dialog.png') });
 
   // Exercise the real paginator and its next links with this small fixture.

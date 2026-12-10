@@ -1,0 +1,25 @@
+id = "2497-planting-plan-import"
+category = "new"
+highlight = true
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Anbaupläne lassen sich saisonübergreifend aus ODS, XLSX, CSV oder JSON importieren – mit Vorlagen, Konfliktauflösung, Historien-Regeln und passendem Export."
+
+[text.en]
+summary = "Import planting plans across seasons from ODS, XLSX, CSV or JSON, with templates, reference resolution, history rules and matching exports in all four formats."
+
+[text.fr]
+summary = "Importez des plans de culture sur plusieurs saisons depuis ODS, XLSX, CSV ou JSON, avec modèles, résolution des références, historique et exports harmonisés."
+
+[text.es]
+summary = "Importa planes de cultivo de varias temporadas desde ODS, XLSX, CSV o JSON, con plantillas, resolución de referencias, historial y exportaciones alineadas."
+
+[text.it]
+summary = "Importa piani di coltivazione su più stagioni da ODS, XLSX, CSV o JSON, con modelli, risoluzione dei riferimenti, storico ed esportazioni allineate."
+
+[text.pt]
+summary = "Importe planos de cultivo de várias épocas a partir de ODS, XLSX, CSV ou JSON, com modelos, resolução de referências, histórico e exportações alinhadas."
+
+[text.nl]
+summary = "Importeer teeltplannen over seizoenen uit ODS, XLSX, CSV of JSON, met sjablonen, referentiekeuze, historieregels en bijpassende exports in vier formaten."

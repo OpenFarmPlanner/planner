@@ -40,6 +40,7 @@ from farm.services.crop_inheritance import (
     is_unset_crop_value,
     resolve_crop_field,
 )
+from farm.services.operational_dates import actual_only_history_q
 from farm.services.plant_count import (
     PLANT_COUNT_METHOD_ROWS,
     compute_plan_plant_count,
@@ -497,6 +498,8 @@ def _aggregate_requirements_by_crop(
         # Bought-in young plants need no seed of our own; they are listed in
         # the young-plant demand instead (farm.services.young_plant_demand).
         .exclude(cultivation_type=PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT)
+        # History / actual-only plantings generate no new purchase demand (#1641/#2497).
+        .exclude(actual_only_history_q())
         .select_related(
             'crop',
             'crop__crop_species',

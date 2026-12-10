@@ -1891,6 +1891,155 @@ export interface GrowingAreaImportApplyResponse {
   season: { id: number; label: string; start_date: string; end_date: string } | null;
 }
 
+export interface PlantingPlanImportIssue {
+  code: string;
+  severity: 'error' | 'warning' | 'info';
+  field?: string;
+  detail: string;
+  params?: Record<string, unknown>;
+}
+
+export interface PlantingPlanImportRowInput {
+  season?: string | null;
+  location?: string | null;
+  parcel?: string | null;
+  bed?: string | null;
+  bed_id?: number | null;
+  crop?: string | null;
+  variety?: string | null;
+  crop_id?: number | null;
+  cultivation_type?: string | null;
+  planned_planting_date?: string | null;
+  planned_harvest_start?: string | null;
+  planned_harvest_end?: string | null;
+  area_usage_sqm?: number | string | null;
+  bed_share?: number | string | null;
+  actual_planting_date?: string | null;
+  actual_sowing_date?: string | null;
+  actual_transplanting_date?: string | null;
+  actual_harvest_start?: string | null;
+  actual_harvest_end?: string | null;
+  notes?: string | null;
+  source_sheet?: string | null;
+  source_row?: number | null;
+}
+
+export interface PlantingPlanImportResolutions {
+  crops?: Record<string, number | 'skip'>;
+  beds?: Record<string, number | 'skip'>;
+}
+
+export interface PlantingPlanImportReferenceOption {
+  id: number;
+  label: string;
+  name?: string;
+  variety?: string;
+  location?: string;
+  parcel?: string;
+  bed?: string;
+}
+
+export interface PlantingPlanImportUnresolvedReference {
+  kind: 'unknown' | 'ambiguous';
+  entity_type: 'crop' | 'bed';
+  source_key: string;
+  source_label: string;
+  row_count: number;
+  row_indices: number[];
+  candidates: PlantingPlanImportReferenceOption[];
+}
+
+export interface PlantingPlanImportSeasonSummary {
+  key: string;
+  label: string;
+  season_id: number | null;
+  start_date: string;
+  end_date: string;
+  exists: boolean;
+  is_past: boolean;
+  total_rows: number;
+  create_count: number;
+  duplicate_count: number;
+  skipped_count: number;
+  error_count: number;
+  warning_count: number;
+  history_count: number;
+}
+
+export interface PlantingPlanImportMissingSeason {
+  key: string;
+  label: string;
+  season_id: null;
+  start_date: string;
+  end_date: string;
+  exists: false;
+  is_past: boolean;
+  row_count: number;
+}
+
+export interface PlantingPlanImportPreviewItem {
+  index: number;
+  status: 'create' | 'duplicate' | 'skipped' | 'error';
+  source_sheet: string | null;
+  source_row: number | null;
+  season: string | null;
+  season_key: string | null;
+  crop_id: number | null;
+  crop: string | null;
+  variety: string | null;
+  bed_id: number | null;
+  bed: string | null;
+  cultivation_type: string | null;
+  area_usage_sqm: number | null;
+  planting_date: string | null;
+  is_history: boolean;
+  errors: PlantingPlanImportIssue[];
+  warnings: PlantingPlanImportIssue[];
+}
+
+export interface PlantingPlanImportPreviewResponse {
+  project: { id: number; name: string };
+  active_season: { id: number; label: string; start_date: string; end_date: string } | null;
+  summary: {
+    total: number;
+    create: number;
+    duplicate: number;
+    skipped: number;
+    error: number;
+    warning_rows: number;
+    history_rows: number;
+    missing_seasons: number;
+  };
+  can_apply: boolean;
+  seasons: PlantingPlanImportSeasonSummary[];
+  missing_seasons: PlantingPlanImportMissingSeason[];
+  unresolved_references: {
+    crops: PlantingPlanImportUnresolvedReference[];
+    beds: PlantingPlanImportUnresolvedReference[];
+  };
+  items: PlantingPlanImportPreviewItem[];
+}
+
+export interface PlantingPlanImportApplyResponse {
+  source: 'planting_plan_import';
+  batch_id: number | null;
+  created_count: number;
+  season_count: number;
+  created_seasons: Array<{
+    id: number;
+    label: string;
+    start_date: string;
+    end_date: string;
+  }>;
+  duplicate_count: number;
+  skipped_count: number;
+  error_count: number;
+  history_count: number;
+  task_count: number;
+  season_labels: string[];
+  project: { id: number; name: string };
+}
+
 export interface Field extends SiteConditionFields {
   geometry?: GrowingAreaGeometry;
   id?: number;

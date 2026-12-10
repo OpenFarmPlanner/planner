@@ -702,7 +702,11 @@
       "growingAreasSummary_one": "{{count}} superficie coltivata importata",
       "growingAreasSummary_many": "{{count}} superfici coltivate importate",
       "growingAreasSummary_other": "{{count}} superfici coltivate importate",
-      "growingAreasUndone": "Importazione delle superfici coltivate annullata"
+      "growingAreasUndone": "Importazione delle superfici coltivate annullata",
+      "plantingPlansSummary_one": "{{count}} piano colturale importato",
+      "plantingPlansSummary_many": "{{count}} piani colturali importati",
+      "plantingPlansSummary_other": "{{count}} piani colturali importati",
+      "plantingPlansUndone": "Importazione dei piani colturali annullata"
     }
   },
   "shortcuts": {

@@ -351,6 +351,9 @@ function batchBaseText(
     if (context.source === 'growing_area_import') {
       return t('history.import.growingAreasSummary', { count: Number(context.created_count ?? 0) });
     }
+    if (context.source === 'planting_plan_import') {
+      return t('history.import.plantingPlansSummary', { count: Number(context.created_count ?? 0) });
+    }
     return t('history.import.summary', { count: Number(context.created_count ?? 0) + Number(context.updated_count ?? 0) });
   }
   if (operationType === 'crop_bulk_delete') {
@@ -392,6 +395,9 @@ export function getBatchSummary(entry: CropHistoryEntry, t: TFunction<'crops'>):
       }
       if (context.source === 'growing_area_import') {
         return t('history.import.growingAreasUndone');
+      }
+      if (context.source === 'planting_plan_import') {
+        return t('history.import.plantingPlansUndone');
       }
       return t('history.import.undone');
     }

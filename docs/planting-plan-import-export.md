@@ -1,0 +1,140 @@
+# Planting-plan import and export
+
+Issue [#2497](https://github.com/OpenFarmPlanner/planner/issues/2497) (epic #956).
+This document defines the unified interchange schema for planting plans across
+**ODS**, **XLSX**, **CSV** and **JSON**, and specifies how export, template
+generation, project-scoped reference matching, multi-season creation, history
+rows, validation, atomic import and history undo work.
+
+## Supported formats
+
+The Planting Plans page (`/app/planting-plans`) offers both export and import
+in the same four formats, with **ODS first**:
+
+1. **OpenDocument (.ods)** — tabular workbook with localized headers and values
+2. **Excel (.xlsx)** — tabular workbook with localized headers and values
+3. **CSV (.csv)** — UTF-8 single table (comma- or semicolon-delimited on import)
+4. **JSON (.json)** — project-scoped interchange document
+   (`openfarmplanner.planting_plans`, `schema_version: 1`)
+
+Export supports three scopes:
+
+- **Current view (filtered)** — currently visible rows in the active season
+- **All records in this season** — all planting plans of the active season
+- **All seasons in this project** — every planting plan across all project seasons
+
+Export and templates use the active UI language (`de`, `en`, `fr`, `es`, `it`,
+`pt`, `nl`). Import recognizes canonical English keys as well as localized
+headers and cultivation-type labels from all supported UI languages.
+
+## Interchange schema
+
+### Supported stored columns
+
+| Canonical key | Required | Type / values | Semantics |
+| --- | --- | --- | --- |
+| `season` | optional | Season label (`2025`, `2025/26`, `2025-2026`, `25/26`) | When omitted, all rows target the active season (or the workbook sheet name when a multi-sheet workbook names sheets by season). |
+| `location` | optional when unique | string (max 200) | Location name. If omitted and the target project has exactly one location, that location is used automatically. |
+| `parcel` | optional | string (max 200) | Parcel/field name inside the location. Distinguishes beds with identical names across parcels. Blank parcel resolves a direct/unique bed under the location. |
+| `bed` | yes (unless `bed_id` resolves) | string (max 200) | Bed name inside `location / parcel`. |
+| `bed_id` | optional | integer | Internal bed ID emitted by exports. Used only when `source_project_id` matches the target project AND the bed belongs to that project. |
+| `crop` | yes (unless `crop_id` resolves) | string (max 200) | Visible crop name (localized/common name or crop synonym, case-insensitive). |
+| `variety` | optional | string (max 200) | Optional cultivar/variety name, matched case-insensitively together with `crop`. |
+| `crop_id` | optional | integer | Internal crop ID emitted by exports. Strictly project-scoped (`source_project_id == target_project.id`). |
+| `cultivation_type` | optional | `direct_sowing`, `transplant`, `purchased_transplants` (or localized label) | Defaults to the matched crop's default cultivation type when blank. |
+| `planned_planting_date` | conditional | ISO `YYYY-MM-DD`, `DD.MM.YYYY`, or spreadsheet date | Planned sowing/planting date. At least one of `planned_planting_date` or `actual_planting_date` is required. |
+| `planned_harvest_start` | optional | date | Planned harvest start date. |
+| `planned_harvest_end` | optional | date | Planned harvest end date (`>= planned_harvest_start`). |
+| `area_sqm` | optional | positive decimal (`m²`) | Allocated bed area. Defaults to the bed's full area when neither `area_sqm` nor `bed_share_percent` is provided. |
+| `bed_share_percent` | optional | decimal (`0 < x <= 100`) | Percentage of bed area. Used to compute `area_sqm` when `area_sqm` is absent; if both are provided they are checked for consistency against the bed area. |
+| `actual_planting_date` | conditional | date | Actual recorded sowing/planting date. |
+| `actual_harvest_start` | optional | date | Actual harvest start date. |
+| `actual_harvest_end` | optional | date | Actual harvest end date (`>= actual_harvest_start`). |
+| `notes` | optional | free text (multiline preserved) | Plan notes. Formula-like spreadsheet cells starting with `=`, `+`, `-`, `@` are rejected on import. |
+
+Derived values (such as propagation sowing date, estimated yield, plant count,
+or harvest forecast) are not imported; the backend recomputes them from crop
+parameters and dates.
+
+## Project-scoped reference matching and resolution
+
+All lookups are strictly scoped to the active target project (`request.user`
+must hold write access to that project):
+
+- **Crop matching:** matches visible crop name + optional variety
+  case-insensitively, then crop synonyms (`CropSpecies.search_names()`).
+  Internal `crop_id` is honored only for same-project roundtrips and never
+  attaches to another project's crop.
+- **Bed matching:** resolves the hierarchy path `location / parcel / bed`,
+  keeping identical bed names under different parcels distinct. When `location`
+  is blank and the project has exactly one location, that sole location is used
+  as fallback.
+- **No silent first-match:** when a crop or bed reference is unknown or
+  matches multiple candidates, the preview lists the reference with the affected
+  row numbers so the user explicitly chooses a target in the preview or skips
+  those rows. Each choice is keyed by source value and reused across every row
+  sharing that source value.
+
+## Multiple seasons
+
+- When no `season` column is supplied, all rows belong to the active season.
+- When `season` values are present, rows are grouped per season in chronological
+  (oldest-first) order in the preview.
+- Missing seasons are computed from the project's `SeasonPattern` and listed in
+  the preview. They are created **only** when the user explicitly confirms
+  season creation (`confirm_create_seasons: true`). Without confirmation,
+  `apply` refuses with HTTP 409 (`missing_seasons_unconfirmed`).
+- The import dialog recommends importing **oldest season first** so crop
+  rotation and bed occupancy checks see earlier seasons.
+
+## History rows vs. current/future plans
+
+A row is classified as a **history row** when any of the following holds:
+
+1. Its target season has already ended (`season.end_date < today`), or
+2. All dates on the row lie in the past (`< today`), or
+3. The row carries only actual dates (`actual_planting_date` set,
+   `planned_planting_date` empty).
+
+History rows follow the same operational contract agreed for perennial
+onboarding (#1641):
+
+- Stored as actual-only records (`planting_date = None`, actual date fields
+  populated) with `operational_start_date` and `operational_harvest_*`
+  computed so rotation, bed occupancy, and Gantt views include them.
+- Generate **zero open tasks**.
+- Generate **zero seed demand** and **zero young-plant demand**
+  (`actual_only_history_q()` exclusion in `seed_demand.py` and
+  `young_plant_demand.py`).
+- Crop rotation and bed capacity findings are shown as non-blocking
+  **information** (`infos`) in the preview and never block importing past
+  seasons.
+
+For current and future seasons, normal save checks apply: bed capacity
+overflows and out-of-season dates block only their own row (leaving valid rows
+importable), while rotation conflicts surface as non-blocking warnings.
+
+## Create-only duplicate handling
+
+Import is create-only. A row is considered a duplicate when an existing plan
+(or an earlier row in the same file) in the same season already has the same
+`(season, crop, bed, planting_date)` where `planting_date` is the planned or
+actual planting date. Duplicates are skipped and reported in the preview.
+
+## Atomic execution, scale, and history undo
+
+- Endpoints are **session-only** (`POST /api/planting-plan-imports/preview/`
+  and `POST /api/planting-plan-imports/apply/`) and intentionally excluded from
+  external API token / MCP write actions.
+- The backend revalidates the payload immediately before committing inside a
+  single atomic transaction (`execute_import_request`,
+  `source="planting_plan_import"`).
+- One import counts as **one write request** against user write throttles and
+  uses bulk prefetching and `bulk_create` (plans, tasks, and `EntityRevision`
+  records) so onboarding files of up to 2,000+ rows across four seasons import
+  in a single request.
+- Every confirmed import creates a single `BatchOperation` in the project
+  version history. Reverting that batch removes **all imported planting plans,
+  their generated tasks, and any seasons created by the import** in one step,
+  while guarding against deleting a created season if external plans or edits
+  were added to it afterwards.

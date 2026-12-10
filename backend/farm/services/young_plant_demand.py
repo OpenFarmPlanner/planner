@@ -18,6 +18,7 @@ from decimal import ROUND_CEILING, Decimal
 from farm.models import PlantingPlan, Project
 from farm.services.crop_display import resolve_crop_display_name
 from farm.services.crop_inheritance import build_general_crop_index
+from farm.services.operational_dates import actual_only_history_q
 from farm.services.plant_count import compute_plan_plant_count
 
 MAX_RESERVE_PERCENT = Decimal('100')
@@ -85,6 +86,8 @@ def _group_plans(project: Project, language_code: str, season_id: int | None) ->
             crop__isnull=False,
             cultivation_type=PlantingPlan.CULTIVATION_TYPE_PURCHASED_TRANSPLANT,
         )
+        # History / actual-only plantings generate no new purchase demand (#1641/#2497).
+        .exclude(actual_only_history_q())
         .select_related(
             'crop', 'crop__crop_species', 'bed__field__location', 'parcel__location', 'site',
         )

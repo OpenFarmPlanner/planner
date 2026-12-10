@@ -1,5 +1,6 @@
-import { parseIsoDate } from '../utils/isoDate';
-import { TableExportAction } from '../export/TableExportAction';
+import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
+import { PlantingPlanExportAction } from '../planting-plans/PlantingPlanExportAction';
+import { PlantingPlanImportDialog } from '../planting-plans/PlantingPlanImportDialog';
 /**
  * Planting Plans (Anbaupläne) page component.
  *
@@ -2119,34 +2120,31 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       note_attachment_count: plan.note_attachment_count ?? 0,
     };
   };
-  const exportAction = <TableExportAction projectId={activeProjectId} title={t('plantingPlans:title')}
-    load={async ({ scope, list }) => {
-      const plans = (await list<PlantingPlan>('/planting-plans/')).map(mapPlanToRow);
-      const displayedOrder = isMobile ? search.sortedRows : desktopOrder.current;
-      const order = new Map(displayedOrder.map((row, index) => [row.id, index]));
-      const rows = plans.filter(row => scope === 'all' || !search.isRowVisible || search.isRowVisible(row));
-      rows.sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || a.id - b.id);
-      return [[...clipboardColumns.map(column => column.headerName), t('seasonStatus.column'), tHarvest('tableColumn'), t('cropLosses.title')],
-        ...rows.map(row => {
-          const start = row.seasonal_harvest?.occupancy_start_date ?? toPlanIsoDate(row.planting_date);
-          const end = row.occupancy_end_date ?? getPlanOccupancyEndIso(row) ?? start;
-          const status = seasonBounds && (row.bed || row.parcel || row.site) && start && end
-            ? getSeasonOccupancyStatus(start, end, seasonBounds) : null;
-          return [...clipboardColumns.map(column => {
-            if (column.field === 'notes') return row.notes || null;
-            if (column.field === 'area_m2') return row.area_m2 ?? null;
-            if (column.field === 'plants_count') return row.plants_count ?? null;
-            const dateField = PLANTING_PLAN_DATE_COLUMNS.find(field => field === column.field);
-            if (dateField) {
-              const dates = displayedPlanDates(getColumnDates(row, dateField), displayDateMode);
-              return dates.length > 1 ? dates.join(' · ') : parseIsoDate(dates[0]);
-            }
-            return column.getValue(row);
-          }), status ? t(`seasonStatus.labels.${status}`) : null,
-          row.actual_harvest ? formatHarvestTotals(row.actual_harvest.quantities, numberLocale, tHarvest) : null,
-          row.crop_loss_count ?? 0];
-        })];
-    }} />;
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const openImportDialog = () => setImportDialogOpen(true);
+  const importActionLabel = t('plantingPlans:import.action');
+  const importAction = (
+    <AppTooltip title={importActionLabel}>
+      <IconButton
+        aria-label={importActionLabel}
+        aria-haspopup="dialog"
+        onClick={openImportDialog}
+        sx={{ width: 44, height: 44, flexShrink: 0 }}
+      >
+        <FileUploadOutlinedIcon />
+      </IconButton>
+    </AppTooltip>
+  );
+  const exportAction = (
+    <>
+      {importAction}
+      <PlantingPlanExportAction
+        projectId={activeProjectId}
+        filterVisible={(plan) => !search.isRowVisible || search.isRowVisible(mapPlanToRow(plan))}
+        sortOrderIds={() => (isMobile ? search.sortedRows : desktopOrder.current).map(row => row.id)}
+      />
+    </>
+  );
   const sizingContents = useMemo<GridSizingContents<PlantingPlanRow>>(() => {
     const measurements: Record<string, ColumnMeasurement<PlantingPlanRow>> = Object.fromEntries(clipboardColumns.map(column => [
       column.field, { cell: (row: PlantingPlanRow) => ({ text: column.getValue(row) }) },
@@ -2888,6 +2886,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                 label: t("plantingPlans:emptyStates.actions.createSeason"),
                 onClick: outletContext?.requestSeasonCreation,
               },
+              {
+                label: importActionLabel,
+                onClick: openImportDialog,
+                icon: <FileUploadOutlinedIcon fontSize="small" />,
+              },
             ]}
           />
         ) : shouldShowPrerequisiteState ? (
@@ -2900,7 +2903,14 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           <EmptyStateCard
             title={t("plantingPlans:emptyStates.states.plans.title")}
             description={t("plantingPlans:emptyStates.states.plans.description")}
-            actions={[{ label: createPlanAction.label, onClick: handleCreatePlan }]}
+            actions={[
+              { label: createPlanAction.label, onClick: handleCreatePlan },
+              {
+                label: importActionLabel,
+                onClick: openImportDialog,
+                icon: <FileUploadOutlinedIcon fontSize="small" />,
+              },
+            ]}
           />
         ) : null}
 
@@ -3589,6 +3599,17 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           search={search}
         />
       ) : null}
+      <PlantingPlanImportDialog
+        open={importDialogOpen}
+        projectId={activeProjectId}
+        projectName={outletContext?.activeProject?.project_name}
+        season={activeSeason}
+        onClose={() => setImportDialogOpen(false)}
+        onImported={async () => {
+          outletContext?.reloadActiveSeason();
+          await gridCommandApiRef.current?.reload();
+        }}
+      />
     </PageContainer>
     </PlantingPlanSearchMatchContext.Provider>
     </SearchHighlightContext.Provider>

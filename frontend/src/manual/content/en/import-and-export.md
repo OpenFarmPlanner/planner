@@ -21,6 +21,17 @@ On the **Fields & Beds** page you can export locations, fields and beds as **Ope
 
 Unchanged existing areas are skipped; differing existing areas are reported as conflicts and never overwritten. A completed import can be undone as a single entry from **Project history**.
 
+## Export and import planting plans
+
+On the **Planting Plans** page you can export the current view, the active season or all seasons as **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** or **JSON**, and import them back:
+
+1. Choose **Import planting plans** next to the table (or directly from the empty-state view).
+2. If needed, download a template with examples (**ODS**, **XLSX**, **CSV** or **JSON**) and edit it in LibreOffice, Excel or a text editor. Column headers are recognized in any supported UI language.
+3. Choose the file. Without a season column, all rows go to the active season; with a season column, rows are grouped per season. Missing seasons are created only after your explicit confirmation.
+4. Resolve any unknown or ambiguous crops or beds directly in the preview (pick a target or skip those rows); each choice applies to all rows with the same source value. Row errors block only their own row.
+
+Historical rows (past seasons or actual-only dates) are imported as history: they generate **no open tasks** and **no seed or young plant demand**, and crop rotation or capacity notices stay informational only. Duplicate rows (same season, crop, bed and planting date) are skipped. A confirmed import can be undone as a single entry from **Project history**, including any seasons it created.
+
 ## Export crops
 
 Under **Crops → Import/Export** you export the current crop or all crops:

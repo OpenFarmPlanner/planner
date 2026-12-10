@@ -32,6 +32,10 @@ Choose the app language in the **Account settings**. Without a choice, it follow
 
 The demo without registration is deleted again automatically. For real data, register and create your own project. A sample project created with **Load demo project** stays in your account until you delete it.
 
+## How do I move from spreadsheets to OpenFarmPlanner?
+
+The cleanest onboarding order is: import your **growing areas** (locations, fields, beds) first, then your **crops**, and finally your **planting plans** — ideally **oldest season first**. That way crop rotation and bed occupancy checks see earlier seasons right away. Past seasons are imported as history without open tasks or seed demand. See [Import and export](manual:import-and-export) for details.
+
 ## How do I get my data out?
 
 **Export table** downloads almost every table. A complete copy of your data is in the account settings, see [Import and export](manual:import-and-export#download-all-your-data).

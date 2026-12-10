@@ -682,7 +682,10 @@
       "unavailableState": "Der frühere Zustand ist nicht mehr vollständig verfügbar oder kollidiert mit anderen Datensätzen. Die Rücknahme ist gesperrt; es wurde nichts geändert.",
       "growingAreasSummary_one": "{{count}} Anbaufläche importiert",
       "growingAreasSummary_other": "{{count}} Anbauflächen importiert",
-      "growingAreasUndone": "Anbauflächen-Import rückgängig gemacht"
+      "growingAreasUndone": "Anbauflächen-Import rückgängig gemacht",
+      "plantingPlansSummary_one": "{{count}} Anbauplan importiert",
+      "plantingPlansSummary_other": "{{count}} Anbaupläne importiert",
+      "plantingPlansUndone": "Anbauplan-Import rückgängig gemacht"
     }
   },
   "shortcuts": {

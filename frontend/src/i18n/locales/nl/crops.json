@@ -682,7 +682,10 @@
       "unavailableState": "De eerdere toestand is niet meer volledig beschikbaar of conflicteert met andere gegevens. Ongedaan maken is geblokkeerd; er is niets gewijzigd.",
       "growingAreasSummary_one": "{{count}} teeltoppervlak geïmporteerd",
       "growingAreasSummary_other": "{{count}} teeltoppervlakken geïmporteerd",
-      "growingAreasUndone": "Import van teeltoppervlakken ongedaan gemaakt"
+      "growingAreasUndone": "Import van teeltoppervlakken ongedaan gemaakt",
+      "plantingPlansSummary_one": "{{count}} teeltplan geïmporteerd",
+      "plantingPlansSummary_other": "{{count}} teeltplannen geïmporteerd",
+      "plantingPlansUndone": "Import van teeltplannen ongedaan gemaakt"
     }
   },
   "shortcuts": {

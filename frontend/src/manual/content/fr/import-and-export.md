@@ -21,6 +21,17 @@ Sur la page **Surfaces de culture**, vous pouvez exporter les sites, parcelles e
 
 Les surfaces existantes identiques sont ignorées ; les écarts sont signalés comme conflits sans écraser vos données. Un import terminé peut être annulé en une seule étape depuis l’**Historique du projet**.
 
+## Exporter et importer des plans de culture
+
+Sur la page **Plans de culture**, vous pouvez exporter la vue actuelle, la saison active ou toutes les saisons au format **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, puis les réimporter :
+
+1. Choisissez **Importer des plans de culture** à côté du tableau (ou directement depuis l’état vide).
+2. Si besoin, téléchargez un modèle avec exemples (**ODS**, **XLSX**, **CSV** ou **JSON**) et modifiez-le dans LibreOffice, Excel ou un éditeur de texte. Les en-têtes sont reconnus dans toutes les langues prises en charge.
+3. Choisissez le fichier. Sans colonne de saison, toutes les lignes vont dans la saison active ; avec une colonne de saison, elles sont regroupées par saison. Les saisons manquantes ne sont créées qu’après confirmation explicite.
+4. Résolvez les cultures ou planches inconnues ou ambiguës directement dans l’aperçu (choisir une cible ou ignorer ces lignes) ; chaque choix s’applique à toutes les lignes ayant la même valeur source. Les erreurs ne bloquent que leur propre ligne.
+
+Les lignes historiques (saisons passées ou dates réelles uniquement) sont importées comme historique : elles ne génèrent **aucune tâche ouverte** et **aucun besoin en semences ou plants**, et les remarques de rotation ou de capacité restent purement informatives. Les doublons (même saison, culture, planche et date de plantation) sont ignorés. Un import confirmé peut être annulé en une seule étape depuis l’**Historique du projet**, y compris les saisons créées.
+
 ## Exporter des cultures
 
 Sous **Cultures → Import/Export**, vous exportez la culture actuelle ou toutes les cultures :

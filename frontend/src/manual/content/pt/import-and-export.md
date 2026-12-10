@@ -21,6 +21,17 @@ Na página **Áreas de cultivo**, pode exportar explorações, parcelas e cantei
 
 As áreas existentes inalteradas são ignoradas; diferenças são apresentadas como conflitos e nunca substituídas. Uma importação concluída pode ser anulada num único passo através do **Histórico do projeto**.
 
+## Exportar e importar planos de cultivo
+
+Na página **Planos de cultivo** pode exportar a vista atual, a época ativa ou todas as épocas em **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, e voltar a importá-las:
+
+1. Escolha **Importar planos de cultivo** junto à tabela (ou diretamente no estado vazio).
+2. Se precisar, transfira um modelo com exemplos (**ODS**, **XLSX**, **CSV** ou **JSON**) e edite-o no LibreOffice, Excel ou num editor de texto. Os cabeçalhos são reconhecidos em todos os idiomas suportados.
+3. Selecione o ficheiro. Sem coluna de época, todas as linhas vão para a época ativa; com coluna de época, são agrupadas por época. As épocas em falta só são criadas após confirmação explícita.
+4. Resolva culturas ou canteiros desconhecidos ou ambíguos diretamente na pré-visualização (escolher destino ou ignorar linhas); cada escolha aplica-se a todas as linhas com o mesmo valor de origem. Os erros bloqueiam apenas a respetiva linha.
+
+As linhas históricas (épocas passadas ou apenas datas reais) são importadas como histórico: não geram **tarefas em aberto** nem **necessidades de sementes ou plantas jovens**, e os avisos de rotação ou capacidade ficam apenas como informação. Os duplicados (mesma época, cultura, canteiro e data de plantação) são ignorados. Uma importação confirmada pode ser anulada num único passo no **Histórico do projeto**, incluindo as épocas criadas.
+
 ## Exportar culturas
 
 Em **Culturas → Importar/Exportar** exporta a cultura atual ou todas as culturas:
