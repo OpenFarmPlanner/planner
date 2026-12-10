@@ -1,0 +1,20 @@
+import type { PublicCropChangeProposalStatus } from '../../api/types';
+
+export function contributionStatusColor(
+  status: PublicCropChangeProposalStatus,
+): 'warning' | 'success' | 'info' | 'error' | 'default' {
+  switch (status) {
+    case 'pending':
+      return 'warning';
+    case 'approved':
+      return 'success';
+    case 'partially_approved':
+      return 'info';
+    case 'rejected':
+      return 'error';
+    case 'merged':
+      return 'info';
+    case 'withdrawn':
+      return 'default';
+  }
+}

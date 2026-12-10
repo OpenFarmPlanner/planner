@@ -48,8 +48,8 @@ export interface CropLibraryAction {
   trigger: CropLibraryTrigger | null;
 }
 
-/** The dialog a library action opens: the publishing wizard or the pull diff. */
-export type CropLibraryTrigger = 'publish' | 'diff';
+/** The destination a library action opens: publishing wizard, pull diff, or My contributions. */
+export type CropLibraryTrigger = 'publish' | 'diff' | 'contributions';
 
 export interface CropLibrarySyncFlags {
   /** An undecided library update exists. */
@@ -183,7 +183,7 @@ export function resolveCropLibraryAction(
       color: 'default',
       disabled: false,
       tooltipKey: 'libraryAction.proposalPendingTooltip',
-      trigger: null,
+      trigger: 'contributions',
     };
   }
 

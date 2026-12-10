@@ -1,0 +1,274 @@
+import { useId } from 'react';
+import { Link as RouterLink } from 'react-router';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  IconButton,
+  Paper,
+  Stack,
+  Typography,
+  useMediaQuery,
+} from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import CloseIcon from '@mui/icons-material/Close';
+import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
+import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined';
+import type { CropLibraryContributionDetail } from '../../api/types';
+import { useTranslation } from '../../i18n';
+import ChangeProposalGroupReview from './ChangeProposalGroupReview';
+import { contributionStatusColor } from './contributionStatus';
+
+export interface ContributionDetailDialogProps {
+  open: boolean;
+  detail: CropLibraryContributionDetail | null;
+  loading: boolean;
+  error: boolean;
+  isProjectView: boolean;
+  withdrawing: boolean;
+  formatDate: (value?: string | null) => string;
+  onClose: () => void;
+  onRetry: () => void;
+  onRequestWithdraw: (contribution: CropLibraryContributionDetail) => void;
+  onOpenContribution?: (contributionId: number) => void;
+}
+
+export function ContributionDetailDialog({
+  open,
+  detail,
+  loading,
+  error,
+  isProjectView,
+  withdrawing,
+  formatDate,
+  onClose,
+  onRetry,
+  onRequestWithdraw,
+  onOpenContribution,
+}: ContributionDetailDialogProps) {
+  const { t } = useTranslation('crops');
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const titleId = useId();
+
+  const canOpenLibraryEntry = detail?.public_crop.status === 'published';
+  const showWithdrawButton = Boolean(detail && !isProjectView && detail.can_withdraw);
+
+  return (
+    <Dialog
+      open={open}
+      onClose={withdrawing ? undefined : onClose}
+      fullWidth
+      maxWidth="md"
+      fullScreen={isMobile}
+      aria-labelledby={titleId}
+      data-testid="contribution-detail-dialog"
+    >
+      <DialogTitle id={titleId} sx={{ pr: 6 }}>
+        {detail
+          ? detail.public_crop.label || t('library.contributions.detailTitle')
+          : t('library.contributions.detailTitle')}
+        <IconButton
+          aria-label={t('common:actions.close')}
+          onClick={onClose}
+          disabled={withdrawing}
+          sx={{ position: 'absolute', right: 8, top: 8 }}
+        >
+          <CloseIcon />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent dividers>
+        {loading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : error || !detail ? (
+          <Alert
+            severity="error"
+            action={(
+              <Button color="inherit" size="small" onClick={onRetry}>
+                {t('common:actions.retry')}
+              </Button>
+            )}
+          >
+            {t('library.contributions.detailLoadError')}
+          </Alert>
+        ) : (
+          <Stack spacing={2}>
+            <Stack
+              direction="row"
+              useFlexGap
+              spacing={0.75}
+              sx={{ flexWrap: 'wrap', alignItems: 'center' }}
+            >
+              <Chip
+                size="small"
+                color={contributionStatusColor(detail.status)}
+                label={t(`library.contributions.status.${detail.status}`)}
+                data-testid="contribution-detail-status"
+              />
+              <Chip
+                size="small"
+                variant="outlined"
+                label={t(`library.contributions.kind.${detail.kind}`)}
+              />
+              {detail.origin_api ? (
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={t('library.moderation.contributions.origin.api')}
+                />
+              ) : null}
+              {detail.source_project ? (
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={detail.source_project.name}
+                />
+              ) : null}
+            </Stack>
+
+            <Stack spacing={0.5}>
+              <Typography variant="body2" color="text.secondary">
+                {t('library.contributions.submittedAt', {
+                  date: formatDate(detail.created_at),
+                })}
+              </Typography>
+              {isProjectView ? (
+                <Typography variant="body2" color="text.secondary">
+                  {t('library.contributions.submittedBy', {
+                    name: detail.contributor.display_name || t('library.anonymousAuthor'),
+                  })}
+                </Typography>
+              ) : null}
+              {detail.reviewed_at ? (
+                <Typography variant="body2" color="text.secondary">
+                  {detail.reviewer?.display_name
+                    ? t('library.contributions.reviewedAtBy', {
+                      date: formatDate(detail.reviewed_at),
+                      name: detail.reviewer.display_name,
+                    })
+                    : t('library.contributions.reviewedAt', {
+                      date: formatDate(detail.reviewed_at),
+                    })}
+                </Typography>
+              ) : null}
+              {detail.withdrawn_at ? (
+                <Typography variant="body2" color="text.secondary">
+                  {t('library.contributions.withdrawnAt', {
+                    date: formatDate(detail.withdrawn_at),
+                  })}
+                </Typography>
+              ) : null}
+              {detail.restore_version ? (
+                <Typography variant="body2" color="text.secondary">
+                  {t('library.moderation.contributions.dialogIntroRestore', {
+                    name: detail.public_crop.label,
+                    version: detail.restore_version,
+                  })}
+                </Typography>
+              ) : null}
+            </Stack>
+
+            {detail.status === 'merged' && detail.merged_into ? (
+              <Alert
+                severity="info"
+                data-testid="contribution-merged-notice"
+                action={onOpenContribution ? (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => onOpenContribution(detail.merged_into!.id)}
+                  >
+                    {t('library.contributions.openMergedTarget')}
+                  </Button>
+                ) : undefined}
+              >
+                {t('library.contributions.mergedIntoMessage', {
+                  id: detail.merged_into.id,
+                  entry: detail.merged_into.public_crop_label,
+                })}
+              </Alert>
+            ) : null}
+
+            {detail.review_note ? (
+              <Paper
+                variant="outlined"
+                sx={{ p: 1.5, borderRadius: 1, bgcolor: 'action.hover' }}
+                data-testid="contribution-moderator-comment"
+              >
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+                  {t('library.contributions.moderatorCommentLabel')}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                >
+                  {detail.review_note}
+                </Typography>
+              </Paper>
+            ) : null}
+
+            <Divider />
+
+            <Stack spacing={1}>
+              <Typography component="h3" variant="subtitle2">
+                {t('library.contributions.diffHeading')}
+              </Typography>
+              {detail.review && detail.review.groups.length > 0 ? (
+                <ChangeProposalGroupReview
+                  review={detail.review}
+                  readOnly
+                  proposalStatus={detail.status}
+                />
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  {t('library.moderation.contributions.noFieldChanges')}
+                </Typography>
+              )}
+            </Stack>
+          </Stack>
+        )}
+      </DialogContent>
+      <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: 2, py: 1.5 }}>
+        {canOpenLibraryEntry && detail ? (
+          <Button
+            component={RouterLink}
+            to={`/app/crop-library?cropId=${detail.public_crop.id}`}
+            onClick={onClose}
+            size="small"
+            variant="outlined"
+            startIcon={<OpenInNewOutlinedIcon fontSize="small" />}
+            data-testid="contribution-open-library-entry"
+          >
+            {t('library.contributions.openLibraryEntry')}
+          </Button>
+        ) : null}
+        <Box sx={{ flex: 1 }} />
+        {showWithdrawButton && detail ? (
+          <Button
+            color="warning"
+            variant="outlined"
+            size="small"
+            startIcon={<UndoOutlinedIcon fontSize="small" />}
+            disabled={withdrawing}
+            onClick={() => onRequestWithdraw(detail)}
+            data-testid="contribution-detail-withdraw"
+          >
+            {t('library.contributions.withdrawAction')}
+          </Button>
+        ) : null}
+        <Button onClick={onClose} disabled={withdrawing} size="small">
+          {t('common:actions.close')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}

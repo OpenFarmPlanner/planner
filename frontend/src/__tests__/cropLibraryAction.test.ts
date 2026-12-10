@@ -34,7 +34,7 @@ describe('resolveCropLibraryAction', () => {
       labelKey: 'libraryAction.proposalPending',
       tooltipKey: 'libraryAction.proposalPendingTooltip',
       disabled: false,
-      trigger: null,
+      trigger: 'contributions',
     });
     expect(resolveCropLibraryStatusVisual(action)).toBe('pending');
   });

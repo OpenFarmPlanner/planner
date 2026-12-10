@@ -2146,6 +2146,81 @@
         "seed_rate": "Seed quantity",
         "seeding_requirement": "Seed requirement"
       }
+    },
+    "contributions": {
+      "tabs": {
+        "ariaLabel": "Crop library views",
+        "library": "Crop library",
+        "myContributions": "My contributions"
+      },
+      "myHeading": "My contributions",
+      "projectHeading": "Contributions from this project",
+      "readOnlyBadge": "Read-only",
+      "scopeAriaLabel": "Contributions scope",
+      "scope": {
+        "mine": "My contributions",
+        "project": "Contributions from this project",
+        "projectWithName": "Contributions from project {{project}}"
+      },
+      "statusFilterLabel": "Filter by status",
+      "statusChipWithCount": "{{status}} ({{number}})",
+      "status": {
+        "all": "All",
+        "pending": "Pending review",
+        "approved": "Approved",
+        "partially_approved": "Partially approved",
+        "rejected": "Rejected",
+        "withdrawn": "Withdrawn",
+        "merged": "Merged"
+      },
+      "kind": {
+        "new_publish": "New entry",
+        "edit": "Edit proposal",
+        "sync_push": "Sync push",
+        "restore": "Version restore"
+      },
+      "cropFilterPlaceholder": "Filter by crop or variety…",
+      "cropFilterLabel": "Filter contributions by crop or variety",
+      "filteredByCropChip": "Filtered by entry",
+      "loadError": "Could not load contributions.",
+      "emptyFiltered": "No contributions match the selected filters.",
+      "emptyProject": "No crop-library contributions have been submitted from this project yet.",
+      "emptyMine": "You have not submitted any crop-library contributions yet.",
+      "resetFilters": "Reset filters",
+      "tableAriaLabel": "Crop library contributions",
+      "columns": {
+        "crop": "Crop / variety",
+        "kind": "Kind",
+        "contributor": "Member",
+        "submittedAt": "Submitted",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "viewDetails": "Details",
+      "withdrawAction": "Withdraw",
+      "withdrawConfirmTitle": "Withdraw contribution?",
+      "withdrawConfirmMessage": "The pending contribution to “{{name}}” will be removed from the moderation queue and recorded as withdrawn in your history.",
+      "withdrawConfirmAction": "Withdraw contribution",
+      "withdrawSuccess": "Your contribution to “{{name}}” was withdrawn.",
+      "withdrawError": "Could not withdraw the contribution.",
+      "detailTitle": "Contribution details",
+      "detailLoadError": "Could not load contribution details.",
+      "submittedAt": "Submitted on {{date}}",
+      "submittedBy": "Submitted by {{name}}",
+      "reviewedAt": "Decided on {{date}}",
+      "reviewedAtBy": "Decided on {{date}} by {{name}}",
+      "withdrawnAt": "Withdrawn on {{date}}",
+      "mergedShort": "Merged into proposal #{{id}}",
+      "mergedIntoMessage": "This contribution was merged into proposal #{{id}} ({{entry}}).",
+      "openMergedTarget": "Open target proposal",
+      "moderatorCommentLabel": "Moderator feedback",
+      "diffHeading": "Proposed values",
+      "openLibraryEntry": "Open in crop library",
+      "fieldDecision": {
+        "accepted": "Accepted",
+        "rejected": "Not accepted",
+        "note": "Note: {{note}}"
+      }
     }
   },
   "commands": {

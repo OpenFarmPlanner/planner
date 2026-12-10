@@ -75,6 +75,9 @@ import type {
   ImportPublicCropResponse,
   MediaFileRef,
   PublicCrop,
+  CropLibraryContributionDetail,
+  CropLibraryContributionsListResponse,
+  CropLibraryContributionStatusFilter,
   PublicCropChangeProposal,
   PublicCropChangeProposalReviewedState,
   PublicCropProposalGroupDecision,
@@ -514,6 +517,28 @@ export const publicCropAPI = {
     ),
   rejectChangeProposal: (id: number, proposalId: number, reviewNote = '') =>
     http.post<PublicCropChangeProposal>(`/public-crops/${id}/change-proposals/${proposalId}/reject/`, { review_note: reviewNote }),
+  myContributions: (params?: {
+    status?: CropLibraryContributionStatusFilter;
+    crop_species?: number;
+    public_crop?: number;
+    search?: string;
+    page?: number;
+    page_size?: number;
+  }) => http.get<CropLibraryContributionsListResponse>('/public-crops/my-contributions/', { params }),
+  myContribution: (id: number) =>
+    http.get<CropLibraryContributionDetail>(`/public-crops/my-contributions/${id}/`),
+  withdrawContribution: (id: number) =>
+    http.post<CropLibraryContributionDetail>(`/public-crops/my-contributions/${id}/withdraw/`, {}),
+  projectContributions: (params?: {
+    status?: CropLibraryContributionStatusFilter;
+    crop_species?: number;
+    public_crop?: number;
+    search?: string;
+    page?: number;
+    page_size?: number;
+  }) => http.get<CropLibraryContributionsListResponse>('/public-crops/project-contributions/', { params }),
+  projectContribution: (id: number) =>
+    http.get<CropLibraryContributionDetail>(`/public-crops/project-contributions/${id}/`),
 };
 
 export const supplierAPI = {

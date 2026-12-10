@@ -107,7 +107,7 @@ describe('crop library review decision notification (#2422)', () => {
 
     expect(screen.getByTestId('notification-review-note').textContent).toBe('Gibt es schon.');
     expect(screen.getByText(/^Neuer Eintrag #13 · /)).toBeInTheDocument();
-    expect(getNotificationLink(rejectedDraft)).toBeNull();
+    expect(getNotificationLink(rejectedDraft)).toBe('/app/crop-library?view=contributions&contributionId=13');
   });
 
   it('keeps an approval without a note and an older notification as before', () => {
@@ -169,7 +169,7 @@ describe('partial review decision notification (#2415)', () => {
       'Nicht übernommen: Abstand in der Reihe (cm) – Bewährter Abstand',
     ].join('\n'));
     expect(screen.getByTestId('notification-review-note')).toHaveTextContent('Danke für den Namen.');
-    expect(getNotificationLink(PARTIAL)).toBe('/app/crop-library?cropId=7');
+    expect(getNotificationLink(PARTIAL)).toBe('/app/crop-library?view=contributions&contributionId=128');
   });
 
   it('clamps the outcomes in the compact dropdowns', () => {

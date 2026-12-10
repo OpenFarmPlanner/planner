@@ -1496,6 +1496,7 @@ class PublicCrop(TimestampedModel):
     REMOVAL_REASON_UNLAWFUL_CONTENT = 'unlawful_content'
     REMOVAL_REASON_SPECIES_REJECTED = 'species_rejected'
     REMOVAL_REASON_PROPOSAL_REJECTED = 'proposal_rejected'
+    REMOVAL_REASON_PROPOSAL_WITHDRAWN = 'proposal_withdrawn'
     REMOVAL_REASON_OTHER = 'other'
     REMOVAL_REASON_CHOICES = [
         (REMOVAL_REASON_ACCIDENTAL, 'Accidental publication'),
@@ -1511,6 +1512,9 @@ class PublicCrop(TimestampedModel):
         # new-publish PublicCropChangeProposal (never any other entry's
         # status), see farm.services.public_crops.reject_new_publish_proposal.
         (REMOVAL_REASON_PROPOSAL_REJECTED, 'New-publish proposal rejected'),
+        # System-applied only: set when a contributor withdraws their own
+        # still-draft new-publish PublicCropChangeProposal (#2502).
+        (REMOVAL_REASON_PROPOSAL_WITHDRAWN, 'New-publish proposal withdrawn'),
         (REMOVAL_REASON_OTHER, 'Other'),
     ]
 
@@ -2130,11 +2134,17 @@ class PublicCropChangeProposal(models.Model):
     # Some field groups accepted, the others rejected (#2415).
     STATUS_PARTIALLY_APPROVED = 'partially_approved'
     STATUS_REJECTED = 'rejected'
+    # Withdrawn by the contributor while still pending review (#2502).
+    STATUS_WITHDRAWN = 'withdrawn'
+    # Merged into another proposal (#2416, displayed by #2502).
+    STATUS_MERGED = 'merged'
     STATUS_CHOICES = [
         (STATUS_PENDING, 'Pending'),
         (STATUS_APPROVED, 'Approved'),
         (STATUS_PARTIALLY_APPROVED, 'Partially approved'),
         (STATUS_REJECTED, 'Rejected'),
+        (STATUS_WITHDRAWN, 'Withdrawn'),
+        (STATUS_MERGED, 'Merged'),
     ]
 
     KIND_EDIT = 'edit'
@@ -2145,6 +2155,17 @@ class PublicCropChangeProposal(models.Model):
     ]
 
     public_crop = models.ForeignKey(PublicCrop, on_delete=models.CASCADE, related_name='change_proposals')
+    source_project = models.ForeignKey(
+        Project,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='public_crop_change_proposals',
+        help_text=(
+            'Farm project from which this contribution was submitted, when originating '
+            'from a project crop or project API token (#2502).'
+        ),
+    )
     kind = models.CharField(max_length=20, choices=KIND_CHOICES, default=KIND_EDIT)
     origin_api = models.BooleanField(
         default=False,
@@ -2186,6 +2207,19 @@ class PublicCropChangeProposal(models.Model):
         related_name='reviewed_public_crop_change_proposals',
     )
     reviewed_at = models.DateTimeField(null=True, blank=True)
+    withdrawn_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Timestamp when the contributor withdrew a pending contribution (#2502).',
+    )
+    merged_into = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='merged_proposals',
+        help_text='Target proposal this contribution was merged into (#2416).',
+    )
     review_note = models.TextField(blank=True)
     group_decisions = models.JSONField(
         default=list,

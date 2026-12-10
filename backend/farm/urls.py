@@ -44,6 +44,10 @@ from .crops.views.bulk_library_update import (
     BulkCropLibraryUpdateApplyView,
     BulkCropLibraryUpdatePreviewView,
 )
+from .crops.views.contributions import (
+    MyContributionsViewSet,
+    ProjectContributionsViewSet,
+)
 from .crops.views.moderation_queue import PublicCropModerationQueueViewSet
 from .crops.views.task_templates import CropTaskTemplateViewSet
 from .feedback.views import FeedbackView
@@ -166,6 +170,31 @@ urlpatterns = [
         'public-crops/moderation-queue/<int:pk>/',
         PublicCropModerationQueueViewSet.as_view({'get': 'retrieve'}),
         name='public-crop-moderation-queue-detail',
+    ),
+    path(
+        'public-crops/my-contributions/',
+        MyContributionsViewSet.as_view({'get': 'list'}),
+        name='public-crop-my-contributions-list',
+    ),
+    path(
+        'public-crops/my-contributions/<int:pk>/',
+        MyContributionsViewSet.as_view({'get': 'retrieve'}),
+        name='public-crop-my-contributions-detail',
+    ),
+    path(
+        'public-crops/my-contributions/<int:pk>/withdraw/',
+        MyContributionsViewSet.as_view({'post': 'withdraw'}),
+        name='public-crop-my-contributions-withdraw',
+    ),
+    path(
+        'public-crops/project-contributions/',
+        ProjectContributionsViewSet.as_view({'get': 'list'}),
+        name='public-crop-project-contributions-list',
+    ),
+    path(
+        'public-crops/project-contributions/<int:pk>/',
+        ProjectContributionsViewSet.as_view({'get': 'retrieve'}),
+        name='public-crop-project-contributions-detail',
     ),
     # Agent API: OpenAPI description plus the two-step crop import.
     # Registered before the router so the fixed `preview/` segment is not

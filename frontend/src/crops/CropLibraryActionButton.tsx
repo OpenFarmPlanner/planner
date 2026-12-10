@@ -24,6 +24,8 @@ interface CropLibraryActionButtonProps {
   controller: PublicCropUpdateController;
   /** Opens the publishing wizard (also the entry point for updating an owned entry). */
   onPublish: () => void;
+  /** Opens "My contributions" when clicking a pending-proposal status chip (#2502). */
+  onOpenContributions?: () => void;
   /** True while a publish/push request the wizard started is in flight. */
   isPublishing: boolean;
 }
@@ -40,6 +42,7 @@ export function CropLibraryActionButton({
   crop,
   controller,
   onPublish,
+  onOpenContributions,
   isPublishing,
 }: CropLibraryActionButtonProps) {
   const { t } = useTranslation('crops');
@@ -57,6 +60,8 @@ export function CropLibraryActionButton({
       onPublish();
     } else if (action.trigger === 'diff' && !controller.isLoading) {
       controller.openDiff();
+    } else if (action.trigger === 'contributions') {
+      onOpenContributions?.();
     }
   };
 
@@ -67,7 +72,8 @@ export function CropLibraryActionButton({
     // leave the tooltip open, since the unmounted chip never fires its
     // mouse-leave). The in-flight request is handled inside `handleClick`
     // instead, and shows as a spinner in the chip's icon slot.
-    const interactive = action.trigger !== null && !action.disabled;
+    const hasHandler = action.trigger !== 'contributions' || Boolean(onOpenContributions);
+    const interactive = action.trigger !== null && !action.disabled && hasHandler;
     const chip = (
       <Chip
         size="small"

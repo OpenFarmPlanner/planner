@@ -74,6 +74,7 @@ from farm.services.public_crops import (
     public_crop_revision_values,
     reject_new_publish_proposal,
     update_public_crop_directly,
+    withdraw_new_publish_proposal,
 )
 
 # Values that are only meaningful together. Every other editable field is a
@@ -670,6 +671,124 @@ def review_change_proposal(proposal: PublicCropChangeProposal) -> ProposalReview
     return _review_edit(proposal, public_crop)[0]
 
 
+def _decided_new_publish_diff(
+    proposal: PublicCropChangeProposal,
+    public_crop: PublicCrop,
+) -> ProposalReview:
+    """Reconstruct field-group diff for a decided/withdrawn new-publish contribution."""
+    species_entry = _species_entry(public_crop)
+    species_snapshot = build_public_crop_snapshot(species_entry) if species_entry else {}
+    snapshot = dict(build_public_crop_snapshot(public_crop))
+    rejected_values = (proposal.proposed_data or {}).get('_rejected_new_entry_values')
+    if isinstance(rejected_values, Mapping):
+        for field, value in rejected_values.items():
+            if field in PUBLIC_CROP_EDITABLE_FIELDS:
+                snapshot[field] = value
+    own = [
+        field for field in PUBLIC_CROP_EDITABLE_FIELDS
+        if not is_unset_crop_value(snapshot.get(field))
+    ]
+    groups = []
+    for key, fields in proposal_field_groups(own):
+        without = _field_states({}, fields, species_entry, species_snapshot)
+        proposed = {field: snapshot.get(field) for field in fields if field in own}
+        groups.append(FieldGroupReview(
+            key=key,
+            fields=fields,
+            status=GROUP_NEW,
+            base=None,
+            current=without,
+            proposed=proposed,
+            changes={
+                field: _field_change(
+                    field, without[field], value,
+                    _fallback_value(field, species_entry, species_snapshot),
+                )
+                for field, value in proposed.items()
+            },
+            rejectable=key not in IDENTITY_GROUPS,
+        ))
+    inherited = {
+        field: _field_states({}, (field,), species_entry, species_snapshot)[field]
+        for field in PUBLIC_CROP_EDITABLE_FIELDS
+        if field not in own
+        and not is_unset_crop_value(_fallback_value(field, species_entry, species_snapshot))
+    }
+    return _review(
+        proposal,
+        public_crop,
+        status=REVIEW_NOT_PENDING,
+        groups=tuple(groups),
+        inherited=inherited,
+        inherits_from=_entry_reference(species_entry),
+    )
+
+
+def _decided_edit_diff(
+    proposal: PublicCropChangeProposal,
+    public_crop: PublicCrop,
+) -> ProposalReview:
+    """Build field-group diff against recorded base and current entry for a decided edit."""
+    proposed_data = proposal.proposed_data or {}
+    fields = proposed_fields(proposed_data)
+    proposed_values = {field: json_safe(proposed_data[field]) for field in fields}
+    snapshot = build_public_crop_snapshot(public_crop)
+    species_entry = _species_entry(public_crop)
+    species_snapshot = build_public_crop_snapshot(species_entry) if species_entry else {}
+    recorded = (proposal.base_state or {}).get('fields') or None
+    groups = []
+    for key, group_fields in proposal_field_groups(fields):
+        current = _field_states(snapshot, group_fields, species_entry, species_snapshot)
+        proposed = {
+            field: proposed_values[field]
+            for field in group_fields
+            if field in proposed_values
+        }
+        base = (
+            {field: recorded[field] for field in group_fields if field in recorded}
+            if recorded else None
+        )
+        # Compare proposed values against the recorded base (falling back to current
+        # when the proposal predates base_state), so approved edits still display
+        # what changed rather than showing "unchanged" against the updated entry.
+        reference = base if base and all(field in base for field in proposed) else current
+        groups.append(FieldGroupReview(
+            key=key,
+            fields=group_fields,
+            status=GROUP_APPLY if base is not None else GROUP_UNKNOWN_BASE,
+            base=base,
+            current=current,
+            proposed=proposed,
+            changes={
+                field: _field_change(
+                    field, reference[field], value,
+                    _fallback_value(field, species_entry, species_snapshot),
+                )
+                for field, value in proposed.items()
+            },
+        ))
+    return _review(
+        proposal,
+        public_crop,
+        status=REVIEW_NOT_PENDING,
+        groups=tuple(groups),
+        inherits_from=_entry_reference(species_entry),
+    )
+
+
+def build_contribution_diff(proposal: PublicCropChangeProposal) -> ProposalReview:
+    """Return the field-group diff for a contribution in any status (pending or decided, #2502)."""
+    if proposal.status == PublicCropChangeProposal.STATUS_PENDING:
+        return review_change_proposal(proposal)
+    public_crop = proposal.public_crop
+    if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+        return _decided_new_publish_diff(proposal, public_crop)
+    if public_crop_proposed_restore_version(proposal) is not None:
+        restore = _review_restore(proposal, public_crop)
+        return _review(proposal, public_crop, status=REVIEW_NOT_PENDING, groups=restore.groups)
+    return _decided_edit_diff(proposal, public_crop)
+
+
 def _check_reviewed_state(
     proposal: PublicCropChangeProposal,
     public_crop: PublicCrop,
@@ -928,15 +1047,37 @@ def _record_decision(
     user: Any,
     review_note: str,
     group_decisions: list[dict[str, Any]] | None = None,
+    *,
+    save_proposed_data: bool = False,
 ) -> None:
     proposal.status = status
     proposal.reviewed_by = user
     proposal.reviewed_at = timezone.now()
     proposal.review_note = review_note
     proposal.group_decisions = group_decisions or []
-    proposal.save(update_fields=[
+    update_fields = [
         'status', 'reviewed_by', 'reviewed_at', 'review_note', 'group_decisions', 'updated_at',
-    ])
+    ]
+    if save_proposed_data:
+        update_fields.append('proposed_data')
+    proposal.save(update_fields=update_fields)
+
+
+def _snapshot_omitted_new_entry_values(
+    proposal: PublicCropChangeProposal,
+    draft: PublicCrop,
+    rejected_fields: list[str],
+) -> bool:
+    """Capture submitted values of rejected new-entry fields before they are cleared."""
+    if not rejected_fields:
+        return False
+    snapshot = build_public_crop_snapshot(draft)
+    omitted = {field: json_safe(snapshot.get(field)) for field in rejected_fields}
+    proposal.proposed_data = {
+        **(proposal.proposed_data or {}),
+        '_rejected_new_entry_values': omitted,
+    }
+    return True
 
 
 @transaction.atomic
@@ -959,6 +1100,7 @@ def _approve_locked(
         expected_proposal_updated_at=expected_proposal_updated_at,
     )
     records: list[dict[str, Any]] = []
+    save_proposed_data = False
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         review = _review_new_publish(proposal, locked)
         if review.status == REVIEW_DEPENDENCY_PENDING:
@@ -970,7 +1112,11 @@ def _approve_locked(
             records = _resolve_group_decisions(
                 review, decisions, review_against_current=review_against_current,
             )
-            _omit_new_entry_values(locked, _decided_fields(records, DECISION_REJECT))
+            rejected_fields = _decided_fields(records, DECISION_REJECT)
+            save_proposed_data = _snapshot_omitted_new_entry_values(
+                proposal, locked, rejected_fields,
+            )
+            _omit_new_entry_values(locked, rejected_fields)
         source_crop_id = proposal.proposed_data.get('_source_crop_id')
         approve_new_publish_proposal(
             public_crop=locked,
@@ -1004,6 +1150,7 @@ def _approve_locked(
         PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED
         if partial else PublicCropChangeProposal.STATUS_APPROVED,
         user, review_note, records,
+        save_proposed_data=save_proposed_data,
     )
     return proposal
 
@@ -1070,4 +1217,45 @@ def reject_change_proposal(
         review_note=clean_review_note(review_note),
     )
     notify_change_proposal_reviewed(proposal)
+    return proposal
+
+
+@transaction.atomic
+def withdraw_change_proposal(
+    *,
+    proposal_id: int | str,
+    user: Any,
+) -> PublicCropChangeProposal:
+    """Withdraw a contributor's own pending proposal from the moderation queue (#2502)."""
+    proposal = (
+        PublicCropChangeProposal.objects
+        .select_for_update(of=('self',))
+        .select_related(
+            'public_crop',
+            'public_crop__crop_species',
+            'proposed_by__public_profile',
+            'reviewed_by__public_profile',
+            'source_project',
+            'merged_into',
+            'merged_into__public_crop',
+        )
+        .filter(pk=proposal_id, proposed_by=user)
+        .first()
+    )
+    if proposal is None:
+        raise PublicCropChangeProposal.DoesNotExist()
+    if proposal.status != PublicCropChangeProposal.STATUS_PENDING:
+        raise ChangeProposalReviewError(
+            'proposal_not_pending',
+            'Only pending contributions can be withdrawn.',
+            status_code=400,
+        )
+    if (
+        proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH
+        and proposal.public_crop.status == PublicCrop.STATUS_DRAFT
+    ):
+        withdraw_new_publish_proposal(public_crop=proposal.public_crop, user=user)
+    proposal.status = PublicCropChangeProposal.STATUS_WITHDRAWN
+    proposal.withdrawn_at = timezone.now()
+    proposal.save(update_fields=['status', 'withdrawn_at', 'updated_at'])
     return proposal

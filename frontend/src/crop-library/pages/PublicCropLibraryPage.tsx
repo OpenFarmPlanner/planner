@@ -139,6 +139,7 @@ import { PublicCropSpeciesRelinkDialog } from '../components/PublicCropSpeciesRe
 import { usePlantFamilies } from '../../crops/plantFamilies';
 import { detailHeaderRowSx, detailHeaderTitleColumnSx, detailHeaderTitleTextSx } from '../../components/layout/detailHeaderStyles';
 import { PublicCropTranslationDialog } from '../components/PublicCropTranslationDialog';
+import { MyContributionsView, type ContributionsScope } from '../components/MyContributionsView';
 import {
   PUBLIC_CROP_TAB_BY_INDEX,
   PUBLIC_CROP_TAB_INDEX_BY_PARAM,
@@ -212,10 +213,19 @@ export default function PublicCropLibraryPage() {
   const setTopbarContextActions = outletContext?.setTopbarContextActions;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const isContributionsView = searchParams.get('view') === 'contributions';
+  const contributionsScopeFromUrl: ContributionsScope = searchParams.get('scope') === 'project' ? 'project' : 'mine';
+  const contributionIdFromUrl = parsePublicCropId(searchParams.get('contributionId'));
+  const contributionsPublicCropIdFromUrl = parsePublicCropId(searchParams.get('publicCropId'));
   const selectedCropParam = readCropIdParam(searchParams);
   const selectedCropIdFromUrl = parsePublicCropId(selectedCropParam);
   const selectedTopicIdFromUrl = parsePublicCropId(searchParams.get('discussionId'));
-  const hasExplicitLibraryState = hasCropIdParam(searchParams) || searchParams.has('tab') || searchParams.has('discussionId');
+  const hasExplicitLibraryState = (
+    isContributionsView
+    || hasCropIdParam(searchParams)
+    || searchParams.has('tab')
+    || searchParams.has('discussionId')
+  );
   const storedViewState = hasExplicitLibraryState ? null : getStoredPublicCropLibraryViewState();
   const activeTab = getPublicCropTabIndex(searchParams.get('tab'), selectedTopicIdFromUrl);
   const activeTabRef = useRef<number>(activeTab);
@@ -305,11 +315,13 @@ export default function PublicCropLibraryPage() {
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<number | null>(null);
   const isCropLoading = loadStatus === 'loading';
   const hasUnavailableNotice = Boolean(unavailableEntry);
+  const isContributionsViewRef = useRef<boolean>(isContributionsView);
   useLayoutEffect(() => {
     activeTabRef.current = activeTab;
-  }, [activeTab]);
+    isContributionsViewRef.current = isContributionsView;
+  }, [activeTab, isContributionsView]);
   useLayoutEffect(() => {
-    if (useCompactLibraryLayout) {
+    if (useCompactLibraryLayout || isContributionsView) {
       return undefined;
     }
     const element = libraryAreaRef.current;
@@ -329,7 +341,7 @@ export default function PublicCropLibraryPage() {
       window.removeEventListener('resize', updateMaxHeight);
       resizeObserver?.disconnect();
     };
-  }, [useCompactLibraryLayout, loadError, isCropLoading, hasUnavailableNotice]);
+  }, [useCompactLibraryLayout, isContributionsView, loadError, isCropLoading, hasUnavailableNotice]);
   // The guest demo may read and import, but every write to the shared library is rejected.
   const canEditPublicCrop = Boolean(user) && !isGuestDemo;
   const guestDemoEditReason = isGuestDemo ? restrictionMessage('cropLibraryEdit') : undefined;
@@ -421,8 +433,50 @@ export default function PublicCropLibraryPage() {
       }
     }
 
+    if (isContributionsViewRef.current) {
+      return;
+    }
     const nextSearch = nextParams.toString();
     navigate({ search: nextSearch ? `?${nextSearch}` : '' }, { replace });
+  }, [navigate]);
+
+  const navigateToContributionsState = useCallback((options: {
+    scope?: ContributionsScope;
+    contributionId?: number | null;
+    publicCropId?: number | null;
+    replace?: boolean;
+  } = {}): void => {
+    const nextParams = new URLSearchParams({ view: 'contributions' });
+    const nextScope = options.scope ?? contributionsScopeFromUrl;
+    if (nextScope === 'project') {
+      nextParams.set('scope', 'project');
+    }
+    const nextContributionId = options.contributionId !== undefined
+      ? options.contributionId
+      : contributionIdFromUrl;
+    if (nextContributionId !== null) {
+      nextParams.set('contributionId', String(nextContributionId));
+    }
+    const nextPublicCropId = options.publicCropId !== undefined
+      ? options.publicCropId
+      : contributionsPublicCropIdFromUrl;
+    if (nextPublicCropId !== null) {
+      nextParams.set('publicCropId', String(nextPublicCropId));
+    }
+    navigate({ search: `?${nextParams.toString()}` }, { replace: options.replace ?? false });
+  }, [contributionIdFromUrl, contributionsPublicCropIdFromUrl, contributionsScopeFromUrl, navigate]);
+
+  const handleLibraryViewTabChange = useCallback((_: unknown, nextView: 'library' | 'contributions'): void => {
+    if (nextView === 'contributions') {
+      navigate({ search: '?view=contributions' }, { replace: false });
+      return;
+    }
+    const nextParams = new URLSearchParams();
+    if (selectedCropIdRef.current !== null) {
+      nextParams.set('cropId', String(selectedCropIdRef.current));
+    }
+    const nextSearch = nextParams.toString();
+    navigate({ search: nextSearch ? `?${nextSearch}` : '' }, { replace: false });
   }, [navigate]);
 
   const updateSelectedCropId = useCallback((
@@ -1772,8 +1826,46 @@ export default function PublicCropLibraryPage() {
   return (
     <PageContainer variant="xwide">
       <Box sx={{ width: '100%' }}>
-        <Stack spacing={2}>
+        <Stack spacing={1.5}>
           <GuestDemoNotice messageKey="cropLibraryNotice" />
+          {user && !isGuestDemo ? (
+            <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+              <Tabs
+                value={isContributionsView ? 'contributions' : 'library'}
+                onChange={handleLibraryViewTabChange}
+                aria-label={t('library.contributions.tabs.ariaLabel')}
+                variant="scrollable"
+                scrollButtons="auto"
+                sx={{
+                  minHeight: 38,
+                  '& .MuiTab-root': { minHeight: 38, py: 0.75, textTransform: 'none' },
+                }}
+              >
+                <Tab
+                  value="library"
+                  label={t('library.contributions.tabs.library')}
+                  data-testid="crop-library-tab-library"
+                />
+                <Tab
+                  value="contributions"
+                  label={t('library.contributions.tabs.myContributions')}
+                  data-testid="crop-library-tab-contributions"
+                />
+              </Tabs>
+            </Box>
+          ) : null}
+
+          {isContributionsView && user && !isGuestDemo ? (
+            <MyContributionsView
+              initialScope={contributionsScopeFromUrl}
+              initialContributionId={contributionIdFromUrl}
+              initialPublicCropId={contributionsPublicCropIdFromUrl}
+              onScopeChange={(nextScope) => navigateToContributionsState({ scope: nextScope, contributionId: null, replace: true })}
+              onContributionSelect={(nextId) => navigateToContributionsState({ contributionId: nextId, replace: true })}
+              onClearPublicCropFilter={() => navigateToContributionsState({ publicCropId: null, replace: true })}
+            />
+          ) : (
+          <>
           {loadError ? <Alert severity="error" sx={loadRetryAlertSx} action={<LoadRetryButton disabled={isCropLoading} onClick={() => { void loadCrops({ preserveExisting: crops.length > 0 }); }} />}>{loadError}</Alert> : null}
           {unavailableEntry ? (
             <Alert
@@ -2598,6 +2690,8 @@ export default function PublicCropLibraryPage() {
               </Card>
             </Box>
           </Box> : null}
+          </>
+          )}
         </Stack>
       </Box>
       <PublicCropFiltersPopover

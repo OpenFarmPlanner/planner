@@ -12,7 +12,9 @@ import {
 } from '@mui/material';
 import type { TFunction } from 'i18next';
 import type {
+  PublicCropChangeProposalStatus,
   PublicCropProposalFieldState,
+  PublicCropProposalGroupDecision,
   PublicCropProposalGroupDecisionValue,
   PublicCropProposalGroupReview,
   PublicCropProposalReview,
@@ -75,17 +77,19 @@ function GroupFieldValues({
   field,
   isNewEntry,
   showLabel,
+  readOnly = false,
   t,
 }: {
   group: PublicCropProposalGroupReview;
   field: string;
   isNewEntry: boolean;
   showLabel: boolean;
+  readOnly?: boolean;
   t: Translate;
 }) {
   const current = group.current[field];
   const base = group.base?.[field];
-  const showBase = group.status === 'conflict' && base !== undefined;
+  const showBase = (readOnly || group.status === 'conflict') && base !== undefined;
   const fallback = isNewEntry && current?.inherited_from !== null ? current : undefined;
   return (
     <Box>
@@ -96,12 +100,6 @@ function GroupFieldValues({
         </Stack>
       ) : null}
       <Box component="dl" sx={VALUE_GRID_SX}>
-        {isNewEntry ? null : (
-          <>
-            <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.current')}</Typography>
-            <Typography component="dd" variant="body2">{formatState(field, current, t)}</Typography>
-          </>
-        )}
         {showBase ? (
           <>
             <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.base')}</Typography>
@@ -110,6 +108,12 @@ function GroupFieldValues({
         ) : null}
         <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.proposed')}</Typography>
         <Typography component="dd" variant="body2">{formatHistoryChangeValue(group.proposed[field], field, t)}</Typography>
+        {isNewEntry ? null : (
+          <>
+            <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.current')}</Typography>
+            <Typography component="dd" variant="body2">{formatState(field, current, t)}</Typography>
+          </>
+        )}
         {fallback ? (
           <>
             <Typography component="dt" variant="body2">{t('library.moderation.contributions.groups.withoutValue')}</Typography>
@@ -121,18 +125,34 @@ function GroupFieldValues({
   );
 }
 
+function resolveReadOnlyDecision(
+  recordedDecision: PublicCropProposalGroupDecision | undefined,
+  proposalStatus: PublicCropChangeProposalStatus | undefined,
+): PublicCropProposalGroupDecisionValue | null {
+  if (recordedDecision) return recordedDecision.decision;
+  if (proposalStatus === 'approved') return 'accept';
+  if (proposalStatus === 'rejected') return 'reject';
+  return null;
+}
+
 function GroupDecisionCard({
   group,
   decision,
+  recordedDecision,
+  proposalStatus,
+  readOnly = false,
   isNewEntry,
   disabled,
   onChange,
 }: {
   group: PublicCropProposalGroupReview;
-  decision: GroupDecisionDraft | undefined;
+  decision?: GroupDecisionDraft;
+  recordedDecision?: PublicCropProposalGroupDecision;
+  proposalStatus?: PublicCropChangeProposalStatus;
+  readOnly?: boolean;
   isNewEntry: boolean;
   disabled: boolean;
-  onChange: (decision: GroupDecisionDraft) => void;
+  onChange?: (decision: GroupDecisionDraft) => void;
 }) {
   const { t } = useTranslation('crops');
   const headingId = useId();
@@ -140,20 +160,24 @@ function GroupDecisionCard({
   const label = groupLabel(fields, t);
   const value = decision?.decision ?? 'accept';
   const singleField = fields.length === 1 ? fields[0] : null;
-  const hint = !canAcceptGroup(group)
-    ? t('library.moderation.contributions.groups.conflictHint')
-    : !canRejectGroup(group)
-      ? t(isNewEntry
-        ? 'library.moderation.contributions.groups.identityHint'
-        : 'library.moderation.contributions.groups.wholeHint')
-      : null;
+  const readOnlyDecision = readOnly ? resolveReadOnlyDecision(recordedDecision, proposalStatus) : null;
+  const recordedNote = recordedDecision?.note?.trim() ?? '';
+  const hint = readOnly
+    ? null
+    : !canAcceptGroup(group)
+      ? t('library.moderation.contributions.groups.conflictHint')
+      : !canRejectGroup(group)
+        ? t(isNewEntry
+          ? 'library.moderation.contributions.groups.identityHint'
+          : 'library.moderation.contributions.groups.wholeHint')
+        : null;
   return (
     <Paper
       component="section"
       aria-labelledby={headingId}
       variant="outlined"
       data-testid="proposal-group"
-      sx={{ p: 1.5, borderRadius: 1, borderColor: group.status === 'conflict' ? 'warning.main' : undefined }}
+      sx={{ p: 1.5, borderRadius: 1, borderColor: !readOnly && group.status === 'conflict' ? 'warning.main' : undefined }}
     >
       <Stack spacing={1}>
         <Stack
@@ -164,7 +188,7 @@ function GroupDecisionCard({
           <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
             <Typography id={headingId} component="h3" variant="subtitle2">{label}</Typography>
             {singleField ? <ChangeChip change={group.changes[singleField]} t={t} /> : null}
-            {group.status === 'conflict' || group.status === 'unknown_base' ? (
+            {(!readOnly || proposalStatus === 'pending') && (group.status === 'conflict' || group.status === 'unknown_base') ? (
               <Chip
                 size="small"
                 color={group.status === 'conflict' ? 'warning' : 'default'}
@@ -172,26 +196,41 @@ function GroupDecisionCard({
               />
             ) : null}
           </Stack>
-          <Box sx={DECISION_TOGGLE_SX}>
-            <ToggleButtonGroup
-              value={value}
-              exclusive
-              size="small"
-              color="primary"
-              aria-label={t('library.moderation.contributions.groups.decisionLabel', { group: label })}
-              sx={segmentedToggleButtonGroupSx}
-              onChange={(_, next: PublicCropProposalGroupDecisionValue | null) => {
-                if (next !== null) onChange({ decision: next, note: decision?.note ?? '' });
-              }}
-            >
-              <ToggleButton value="accept" disabled={disabled || !canAcceptGroup(group)} sx={segmentedToggleButtonSx}>
-                {t('library.moderation.contributions.groups.accept')}
-              </ToggleButton>
-              <ToggleButton value="reject" disabled={disabled || !canRejectGroup(group)} sx={segmentedToggleButtonSx}>
-                {t('library.moderation.contributions.groups.reject')}
-              </ToggleButton>
-            </ToggleButtonGroup>
-          </Box>
+          {readOnly ? (
+            readOnlyDecision ? (
+              <Chip
+                size="small"
+                color={readOnlyDecision === 'accept' ? 'success' : 'error'}
+                label={t(
+                  readOnlyDecision === 'accept'
+                    ? 'library.contributions.fieldDecision.accepted'
+                    : 'library.contributions.fieldDecision.rejected',
+                )}
+                data-testid={`proposal-group-decision-${group.key}`}
+              />
+            ) : null
+          ) : (
+            <Box sx={DECISION_TOGGLE_SX}>
+              <ToggleButtonGroup
+                value={value}
+                exclusive
+                size="small"
+                color="primary"
+                aria-label={t('library.moderation.contributions.groups.decisionLabel', { group: label })}
+                sx={segmentedToggleButtonGroupSx}
+                onChange={(_, next: PublicCropProposalGroupDecisionValue | null) => {
+                  if (next !== null) onChange?.({ decision: next, note: decision?.note ?? '' });
+                }}
+              >
+                <ToggleButton value="accept" disabled={disabled || !canAcceptGroup(group)} sx={segmentedToggleButtonSx}>
+                  {t('library.moderation.contributions.groups.accept')}
+                </ToggleButton>
+                <ToggleButton value="reject" disabled={disabled || !canRejectGroup(group)} sx={segmentedToggleButtonSx}>
+                  {t('library.moderation.contributions.groups.reject')}
+                </ToggleButton>
+              </ToggleButtonGroup>
+            </Box>
+          )}
         </Stack>
         {hint ? <Typography variant="caption" color="text.secondary">{hint}</Typography> : null}
         {fields.map((field) => (
@@ -201,14 +240,25 @@ function GroupDecisionCard({
             field={field}
             isNewEntry={isNewEntry}
             showLabel={singleField === null}
+            readOnly={readOnly}
             t={t}
           />
         ))}
-        {value === 'reject' ? (
+        {readOnly && recordedNote ? (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+            data-testid={`proposal-group-note-${group.key}`}
+          >
+            {t('library.contributions.fieldDecision.note', { note: recordedNote })}
+          </Typography>
+        ) : null}
+        {!readOnly && value === 'reject' ? (
           <TextField
             label={t('library.moderation.contributions.groups.note')}
             value={decision?.note ?? ''}
-            onChange={(event) => onChange({ decision: 'reject', note: event.target.value })}
+            onChange={(event) => onChange?.({ decision: 'reject', note: event.target.value })}
             size="small"
             multiline
             minRows={1}
@@ -254,20 +304,25 @@ function InheritedValues({ review, t }: { review: PublicCropProposalReview; t: T
 
 export interface ChangeProposalGroupReviewProps {
   review: PublicCropProposalReview;
-  decisions: GroupDecisionDrafts;
-  disabled: boolean;
-  onDecisionChange: (group: string, decision: GroupDecisionDraft) => void;
+  decisions?: GroupDecisionDrafts;
+  disabled?: boolean;
+  readOnly?: boolean;
+  proposalStatus?: PublicCropChangeProposalStatus;
+  onDecisionChange?: (group: string, decision: GroupDecisionDraft) => void;
 }
 
 /**
  * The field groups of one proposal with the moderator's decision on each
- * (#2415): current, submitted and proposed values side by side, no-op groups
- * and a new entry's inherited values folded away.
+ * (#2415): base, proposed and current values side by side, no-op groups
+ * and a new entry's inherited values folded away. In `readOnly` mode (#2502)
+ * displays recorded per-group decisions and notes for contributors.
  */
 export default function ChangeProposalGroupReview({
   review,
-  decisions,
-  disabled,
+  decisions = {},
+  disabled = false,
+  readOnly = false,
+  proposalStatus,
   onDecisionChange,
 }: ChangeProposalGroupReviewProps) {
   const { t } = useTranslation('crops');
@@ -278,6 +333,7 @@ export default function ChangeProposalGroupReview({
   const counts = countGroupDecisions(review, decisions);
   const inheritedCount = Object.keys(review.inherited).length;
   const isNewEntry = review.kind === 'new_publish';
+  const recordedByGroup = new Map(review.decisions.map((item) => [item.group, item]));
   return (
     <Stack spacing={1.5}>
       {review.inherits_from ? (
@@ -285,7 +341,7 @@ export default function ChangeProposalGroupReview({
           {t('library.moderation.contributions.groups.inheritsFrom', { name: review.inherits_from.label })}
         </Typography>
       ) : null}
-      {open.length > 0 ? (
+      {!readOnly && open.length > 0 ? (
         <Stack
           direction="row"
           useFlexGap
@@ -310,9 +366,12 @@ export default function ChangeProposalGroupReview({
           key={group.key}
           group={group}
           decision={decisions[group.key]}
+          recordedDecision={recordedByGroup.get(group.key)}
+          proposalStatus={proposalStatus}
+          readOnly={readOnly}
           isNewEntry={isNewEntry}
           disabled={disabled}
-          onChange={(decision) => onDecisionChange(group.key, decision)}
+          onChange={onDecisionChange ? (decision) => onDecisionChange(group.key, decision) : undefined}
         />
       ))}
       {noOps.length > 0 ? (

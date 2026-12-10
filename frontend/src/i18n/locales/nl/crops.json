@@ -2146,6 +2146,81 @@
         "seed_rate": "Zaadhoeveelheid",
         "seeding_requirement": "Zaadbehoefte"
       }
+    },
+    "contributions": {
+      "tabs": {
+        "ariaLabel": "Weergaven van de gewassenbibliotheek",
+        "library": "Gewassenbibliotheek",
+        "myContributions": "Mijn bijdragen"
+      },
+      "myHeading": "Mijn bijdragen",
+      "projectHeading": "Bijdragen uit dit project",
+      "readOnlyBadge": "Alleen-lezen",
+      "scopeAriaLabel": "Bereik van bijdragen",
+      "scope": {
+        "mine": "Mijn bijdragen",
+        "project": "Bijdragen uit dit project",
+        "projectWithName": "Bijdragen uit project {{project}}"
+      },
+      "statusFilterLabel": "Filteren op status",
+      "statusChipWithCount": "{{status}} ({{number}})",
+      "status": {
+        "all": "Alle",
+        "pending": "In beoordeling",
+        "approved": "Goedgekeurd",
+        "partially_approved": "Deels goedgekeurd",
+        "rejected": "Afgewezen",
+        "withdrawn": "Ingetrokken",
+        "merged": "Samengevoegd"
+      },
+      "kind": {
+        "new_publish": "Nieuw item",
+        "edit": "Wijzigingsvoorstel",
+        "sync_push": "Synchronisatie",
+        "restore": "Herstel"
+      },
+      "cropFilterPlaceholder": "Filteren op gewas of ras…",
+      "cropFilterLabel": "Bijdragen filteren op gewas of ras",
+      "filteredByCropChip": "Gefilterd op item",
+      "loadError": "Bijdragen konden niet worden geladen.",
+      "emptyFiltered": "Geen bijdragen komen overeen met de gekozen filters.",
+      "emptyProject": "Uit dit project zijn nog geen bijdragen aan de gewassenbibliotheek ingediend.",
+      "emptyMine": "Je hebt nog geen bijdragen aan de gewassenbibliotheek ingediend.",
+      "resetFilters": "Filters resetten",
+      "tableAriaLabel": "Bijdragen aan de gewassenbibliotheek",
+      "columns": {
+        "crop": "Gewas / ras",
+        "kind": "Type",
+        "contributor": "Lid",
+        "submittedAt": "Ingediend",
+        "status": "Status",
+        "actions": "Acties"
+      },
+      "viewDetails": "Details",
+      "withdrawAction": "Intrekken",
+      "withdrawConfirmTitle": "Bijdrage intrekken?",
+      "withdrawConfirmMessage": "De openstaande bijdrage voor ‘{{name}}’ wordt uit de moderatiewachtrij verwijderd en als ingetrokken opgeslagen in je overzicht.",
+      "withdrawConfirmAction": "Bijdrage intrekken",
+      "withdrawSuccess": "Je bijdrage voor ‘{{name}}’ is ingetrokken.",
+      "withdrawError": "De bijdrage kon niet worden ingetrokken.",
+      "detailTitle": "Details van bijdrage",
+      "detailLoadError": "Details van de bijdrage konden niet worden geladen.",
+      "submittedAt": "Ingediend op {{date}}",
+      "submittedBy": "Ingediend door {{name}}",
+      "reviewedAt": "Beoordeeld op {{date}}",
+      "reviewedAtBy": "Beoordeeld op {{date}} door {{name}}",
+      "withdrawnAt": "Ingetrokken op {{date}}",
+      "mergedShort": "Samengevoegd met voorstel #{{id}}",
+      "mergedIntoMessage": "Deze bijdrage is samengevoegd met voorstel #{{id}} ({{entry}}).",
+      "openMergedTarget": "Doelvoorstel openen",
+      "moderatorCommentLabel": "Feedback van moderatie",
+      "diffHeading": "Voorgestelde waarden",
+      "openLibraryEntry": "Openen in gewassenbibliotheek",
+      "fieldDecision": {
+        "accepted": "Overgenomen",
+        "rejected": "Niet overgenomen",
+        "note": "Opmerking: {{note}}"
+      }
     }
   },
   "commands": {

@@ -1076,6 +1076,7 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 proposed_data['_batch_public_parent_id'] = pending_parent_id
         proposal = PublicCropChangeProposal.objects.create(
             public_crop=public_crop,
+            source_project=crop.project,
             kind=(
                 PublicCropChangeProposal.KIND_EDIT if is_edit
                 else PublicCropChangeProposal.KIND_NEW_PUBLISH

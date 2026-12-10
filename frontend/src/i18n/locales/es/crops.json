@@ -2209,6 +2209,81 @@
         "seed_rate": "Cantidad de semillas",
         "seeding_requirement": "Necesidad de semillas"
       }
+    },
+    "contributions": {
+      "tabs": {
+        "ariaLabel": "Vistas de la biblioteca de cultivos",
+        "library": "Biblioteca de cultivos",
+        "myContributions": "Mis contribuciones"
+      },
+      "myHeading": "Mis contribuciones",
+      "projectHeading": "Contribuciones de este proyecto",
+      "readOnlyBadge": "Solo lectura",
+      "scopeAriaLabel": "Ámbito de las contribuciones",
+      "scope": {
+        "mine": "Mis contribuciones",
+        "project": "Contribuciones de este proyecto",
+        "projectWithName": "Contribuciones del proyecto {{project}}"
+      },
+      "statusFilterLabel": "Filtrar por estado",
+      "statusChipWithCount": "{{status}} ({{number}})",
+      "status": {
+        "all": "Todas",
+        "pending": "En revisión",
+        "approved": "Aprobada",
+        "partially_approved": "Aprobada parcialmente",
+        "rejected": "Rechazada",
+        "withdrawn": "Retirada",
+        "merged": "Fusionada"
+      },
+      "kind": {
+        "new_publish": "Nueva ficha",
+        "edit": "Propuesta de cambio",
+        "sync_push": "Sincronización",
+        "restore": "Restauración"
+      },
+      "cropFilterPlaceholder": "Filtrar por cultivo o variedad…",
+      "cropFilterLabel": "Filtrar contribuciones por cultivo o variedad",
+      "filteredByCropChip": "Filtrado por ficha",
+      "loadError": "No se pudieron cargar las contribuciones.",
+      "emptyFiltered": "Ninguna contribución coincide con los filtros seleccionados.",
+      "emptyProject": "Todavía no se han enviado contribuciones a la biblioteca de cultivos desde este proyecto.",
+      "emptyMine": "Todavía no has enviado ninguna contribución a la biblioteca de cultivos.",
+      "resetFilters": "Restablecer filtros",
+      "tableAriaLabel": "Contribuciones a la biblioteca de cultivos",
+      "columns": {
+        "crop": "Cultivo / variedad",
+        "kind": "Tipo",
+        "contributor": "Miembro",
+        "submittedAt": "Enviada",
+        "status": "Estado",
+        "actions": "Acciones"
+      },
+      "viewDetails": "Detalles",
+      "withdrawAction": "Retirar",
+      "withdrawConfirmTitle": "¿Retirar contribución?",
+      "withdrawConfirmMessage": "La contribución pendiente para «{{name}}» se eliminará de la cola de moderación y quedará registrada como retirada en tu historial.",
+      "withdrawConfirmAction": "Retirar contribución",
+      "withdrawSuccess": "Se ha retirado tu contribución para «{{name}}».",
+      "withdrawError": "No se pudo retirar la contribución.",
+      "detailTitle": "Detalles de la contribución",
+      "detailLoadError": "No se pudieron cargar los detalles de la contribución.",
+      "submittedAt": "Enviada el {{date}}",
+      "submittedBy": "Enviada por {{name}}",
+      "reviewedAt": "Decidida el {{date}}",
+      "reviewedAtBy": "Decidida el {{date}} por {{name}}",
+      "withdrawnAt": "Retirada el {{date}}",
+      "mergedShort": "Fusionada con la propuesta #{{id}}",
+      "mergedIntoMessage": "Esta contribución se fusionó con la propuesta #{{id}} ({{entry}}).",
+      "openMergedTarget": "Abrir propuesta de destino",
+      "moderatorCommentLabel": "Comentario de moderación",
+      "diffHeading": "Valores propuestos",
+      "openLibraryEntry": "Abrir en la biblioteca de cultivos",
+      "fieldDecision": {
+        "accepted": "Aceptado",
+        "rejected": "No aceptado",
+        "note": "Nota: {{note}}"
+      }
     }
   },
   "commands": {
