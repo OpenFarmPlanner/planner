@@ -226,5 +226,35 @@
     "openHistory": "Alle Neuigkeiten anzeigen",
     "saved": "Gespeichert.",
     "saveFailed": "Die Einstellung konnte nicht gespeichert werden. Versuche es erneut."
+  },
+  "mcpOAuth": {
+    "authorize": {
+      "title": "MCP-Verbindung autorisieren",
+      "subtitle": "{{clientName}} ({{host}}) möchte über MCP auf ein OpenFarmPlanner-Projekt zugreifen.",
+      "loading": "Verbindungsanfrage wird geprüft…",
+      "invalidRequest": "Die OAuth-Verbindungsanfrage ist ungültig oder abgelaufen.",
+      "submitFailed": "Die Entscheidung konnte nicht übermittelt werden.",
+      "dataTransferNotice": "Wenn du zustimmst, werden Daten des ausgewählten Projekts im Rahmen der gewählten Berechtigungen an diesen externen KI-Client übertragen. Du kannst den Zugriff jederzeit in den Kontoeinstellungen widerrufen.",
+      "noProjects": "Du bist derzeit keinem aktiven Projekt zugeordnet.",
+      "projectHelper": "Die Verbindung gilt ausschließlich für dieses Projekt.",
+      "deny": "Ablehnen",
+      "approve": "Zugriff erlauben"
+    },
+    "connections": {
+      "title": "MCP-Verbindungen (OAuth)",
+      "description": "Verbinde kompatible externe KI-Clients (z. B. ChatGPT oder Claude) per OAuth 2.1 mit einem einzelnen Projekt. Alternativ funktionieren auch Projekt-API-Tokens oben.",
+      "docsLink": "MCP-Dokumentation öffnen",
+      "endpointLabel": "MCP-Server-URL:",
+      "loading": "MCP-Verbindungen werden geladen…",
+      "loadFailed": "MCP-Verbindungen konnten nicht geladen werden.",
+      "empty": "Es gibt derzeit keine aktiven MCP-Verbindungen.",
+      "revoked": "Die Verbindung für „{{clientName}}“ ({{projectName}}) wurde widerrufen.",
+      "revokeFailed": "Die Verbindung konnte nicht widerrufen werden.",
+      "inactiveToggle": "Widerrufene Verbindungen anzeigen ({{count}})",
+      "columns": {
+        "client": "Client",
+        "connected": "Verbunden"
+      }
+    }
   }
 }

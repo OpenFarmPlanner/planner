@@ -18,10 +18,14 @@ import json
 
 from django.http import HttpResponse
 
-from .authentication import header_carries_api_token
+from .authentication import header_carries_api_token, header_carries_mcp_token
 
 _DENIED_BODY = json.dumps(
     {'detail': 'This endpoint is not available for API tokens.'}
+).encode('utf-8')
+
+_MCP_DENIED_BODY = json.dumps(
+    {'detail': 'This endpoint is not available for MCP OAuth tokens.'}
 ).encode('utf-8')
 
 
@@ -36,16 +40,32 @@ def _carries_api_token(request) -> bool:
     return header_carries_api_token(request.META.get('HTTP_AUTHORIZATION', ''))
 
 
+def _carries_mcp_token(request) -> bool:
+    """Return True when the request presents an MCP OAuth access token."""
+    return header_carries_mcp_token(request.META.get('HTTP_AUTHORIZATION', ''))
+
+
+def _resolve_view_class(view_func):
+    """Return the class backing a DRF or Django CBV, or None for plain functions."""
+    return getattr(view_func, 'cls', None) or getattr(view_func, 'view_class', None)
+
+
+def _view_is_mcp_endpoint(view_func) -> bool:
+    """Return True when the resolved view is the remote MCP transport endpoint."""
+    view_class = _resolve_view_class(view_func)
+    return bool(getattr(view_class, 'mcp_endpoint', False))
+
+
 def _view_opted_in(view_func) -> bool:
-    """Return True when the resolved view declares an API-token allowlist."""
-    # DRF's as_view() attaches the originating class as `cls`; plain Django
-    # views (admin, redirects) have neither, and are therefore never reachable.
-    view_class = getattr(view_func, 'cls', None) or getattr(view_func, 'view_class', None)
-    return bool(getattr(view_class, 'api_token_actions', None))
+    """Return True when the resolved view declares an API-token allowlist or MCP endpoint."""
+    view_class = _resolve_view_class(view_func)
+    return bool(getattr(view_class, 'api_token_actions', None)) or bool(
+        getattr(view_class, 'mcp_endpoint', False)
+    )
 
 
 class ApiTokenSurfaceMiddleware:
-    """Refuse API-token requests to views that have not opted into the agent API."""
+    """Refuse API-token and MCP-token requests aimed at non-allowlisted views."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -56,6 +76,10 @@ class ApiTokenSurfaceMiddleware:
 
     def process_view(self, request, view_func, view_args, view_kwargs):
         """Return 403 for token requests aimed at a non-allowlisted view."""
+        if _carries_mcp_token(request):
+            if _view_is_mcp_endpoint(view_func):
+                return None
+            return HttpResponse(_MCP_DENIED_BODY, content_type='application/json', status=403)
         if not _carries_api_token(request):
             return None
         if _view_opted_in(view_func):

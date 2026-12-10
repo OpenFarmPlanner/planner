@@ -1808,6 +1808,30 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data), ROW_COUNT)
 
+    def test_mcp_oauth_connections_list_query_count(self):
+        """`/mcp/oauth/connections/` is unpaginated; `select_related('client', 'project')`
+        must keep query count constant as grants grow."""
+        from farm.models import McpOAuthClient, McpOAuthGrant
+
+        client_app = McpOAuthClient.objects.create(
+            client_id=McpOAuthClient.generate_client_id(),
+            client_name='Query Count Client',
+            redirect_uris=['https://claude.ai/api/mcp/auth_callback'],
+        )
+        for _ in range(ROW_COUNT):
+            McpOAuthGrant.objects.create(
+                client=client_app,
+                user=self.user,
+                project=self.project,
+                scope=ProjectApiToken.SCOPE_READ,
+                resource='http://testserver/api/mcp',
+            )
+
+        with self.assertNumQueries(3):
+            response = self.client.get('/openfarmplanner/api/mcp/oauth/connections/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), ROW_COUNT)
+
     def test_project_history_list_query_count(self):
         """`/history/project/` groups revisions by `batch_operation`; the FK is
         loaded once in bulk, so the cost stays constant no matter how many batches

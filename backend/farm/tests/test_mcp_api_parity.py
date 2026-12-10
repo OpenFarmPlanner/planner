@@ -1,0 +1,127 @@
+"""CI drift contract tests pinning 100% API-to-MCP coverage parity (#952).
+
+This test fails whenever an externally accessible API operation (ordinary
+``api_token_actions`` or superuser ``api_token_library_admin_actions``) is
+added, renamed, or removed without updating ``farm.mcp.registry``.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from rest_framework.test import APITestCase
+
+from farm.mcp.registry import (
+    MCP_EXCLUDED_OPERATIONS,
+    MCP_INVENTORY_VERSION,
+    MCP_TOOL_SPECS,
+    collect_live_api_operations,
+    get_compiled_tool_schemas,
+)
+from farm.models import ProjectApiToken
+
+
+def _contains_unresolved_ref(node: Any) -> bool:
+    if isinstance(node, dict):
+        if '$ref' in node:
+            return True
+        return any(_contains_unresolved_ref(value) for value in node.values())
+    if isinstance(node, list):
+        return any(_contains_unresolved_ref(item) for item in node)
+    return False
+
+
+class McpApiParityContractTests(APITestCase):
+    """Ensure every allowlisted API operation has a typed MCP tool or explicit exclusion."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.live_ordinary, cls.live_library_admin = collect_live_api_operations()
+        cls.compiled_schemas = get_compiled_tool_schemas()
+
+    def test_inventory_version_is_non_empty(self) -> None:
+        self.assertTrue(MCP_INVENTORY_VERSION.strip())
+
+    def test_ordinary_public_api_operations_have_exact_mcp_parity(self) -> None:
+        ordinary_specs = [
+            spec for spec in MCP_TOOL_SPECS if not spec.requires_library_direct_edit
+        ]
+        mapped_ops = {spec.operation_key for spec in ordinary_specs}
+        excluded_ops = set(MCP_EXCLUDED_OPERATIONS)
+
+        self.assertEqual(
+            mapped_ops & excluded_ops,
+            set(),
+            'An operation cannot be both mapped and excluded.',
+        )
+        self.assertEqual(
+            mapped_ops | excluded_ops,
+            self.live_ordinary,
+            'Ordinary public/agent API surface drifted from farm.mcp.registry.',
+        )
+
+    def test_library_admin_operations_have_exact_mcp_parity(self) -> None:
+        admin_specs = [spec for spec in MCP_TOOL_SPECS if spec.requires_library_direct_edit]
+        mapped_admin_ops = {spec.operation_key for spec in admin_specs}
+
+        self.assertEqual(
+            mapped_admin_ops,
+            self.live_library_admin,
+            'Superuser library_direct_edit API surface drifted from farm.mcp.registry.',
+        )
+
+    def test_tool_names_and_operation_keys_are_unique(self) -> None:
+        names = [spec.name for spec in MCP_TOOL_SPECS]
+        op_keys = [spec.operation_key for spec in MCP_TOOL_SPECS]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(len(op_keys), len(set(op_keys)))
+
+    def test_excluded_operations_carry_documented_reasons(self) -> None:
+        for op_key, reason in MCP_EXCLUDED_OPERATIONS.items():
+            self.assertTrue(reason.strip(), f'Missing exclusion reason for {op_key}')
+
+    def test_every_tool_has_valid_standalone_json_schema_and_annotations(self) -> None:
+        for spec in MCP_TOOL_SPECS:
+            with self.subTest(tool=spec.name):
+                self.assertIn(spec.required_scope, ProjectApiToken.SCOPE_VALUES)
+                self.assertTrue(spec.title.strip())
+                self.assertTrue(spec.description.strip())
+
+                schema = self.compiled_schemas[spec.name]
+                self.assertEqual(schema.get('type'), 'object')
+                self.assertIsInstance(schema.get('properties'), dict)
+                self.assertFalse(
+                    _contains_unresolved_ref(schema),
+                    f'Tool {spec.name} schema contains unresolved $ref',
+                )
+                for path_param in spec.path_params:
+                    self.assertIn(path_param, schema['properties'])
+                self.assertNotIn('X-Project-Id', schema['properties'])
+
+                annotations = spec.annotations()
+                for key in ('readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'):
+                    self.assertIsInstance(annotations[key], bool)
+                if spec.method == 'delete':
+                    self.assertTrue(annotations['destructiveHint'])
+                    self.assertEqual(spec.required_scope, ProjectApiToken.SCOPE_DELETE)
+                if spec.method == 'get':
+                    self.assertTrue(annotations['readOnlyHint'])
+
+    def test_forbidden_session_and_credential_endpoints_are_never_registered(self) -> None:
+        forbidden_prefixes = (
+            '/api/auth/',
+            '/api/api-tokens/',
+            '/api/projects/',
+            '/api/projects-switch/',
+            '/api/history/',
+            '/api/mcp/',
+            '/admin/',
+            '/agent-login/',
+        )
+        for spec in MCP_TOOL_SPECS:
+            for prefix in forbidden_prefixes:
+                self.assertFalse(
+                    spec.path.startswith(prefix),
+                    f'Forbidden internal endpoint registered as MCP tool: {spec.path}',
+                )

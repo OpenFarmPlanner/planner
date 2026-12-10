@@ -1,0 +1,582 @@
+"""Tests for MCP OAuth 2.1 metadata, registration, PKCE consent, rotation, and revocation (#952)."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+from datetime import timedelta
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from rest_framework.test import APIClient, APITestCase
+
+from farm.models import (
+    MCP_OAUTH_ACCESS_TOKEN_PREFIX,
+    MCP_OAUTH_REFRESH_TOKEN_PREFIX,
+    McpOAuthAccessToken,
+    McpOAuthAuthorizationCode,
+    McpOAuthClient,
+    McpOAuthGrant,
+    McpOAuthRefreshToken,
+    Project,
+    ProjectApiToken,
+    ProjectMembership,
+)
+
+User = get_user_model()
+
+
+def _pkce_pair(verifier: str = 'a' * 64) -> tuple[str, str]:
+    digest = hashlib.sha256(verifier.encode('ascii')).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b'=').decode('ascii')
+    return verifier, challenge
+
+
+class McpOAuthTestBase(APITestCase):
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(
+            username='mcp-grower',
+            email='mcp-grower@example.com',
+            password='pw',
+            is_active=True,
+        )
+        self.other_user = User.objects.create_user(
+            username='mcp-outsider',
+            email='mcp-outsider@example.com',
+            password='pw',
+            is_active=True,
+        )
+        self.project = Project.objects.create(name='Market Garden', slug='market-garden')
+        self.other_project = Project.objects.create(name='Other Farm', slug='other-farm')
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        ProjectMembership.objects.create(
+            user=self.other_user, project=self.other_project, role='admin',
+        )
+        self.redirect_uri = 'https://claude.ai/api/mcp/auth_callback'
+        self.resource_uri = 'http://testserver/api/mcp'
+
+    def register_client(self, *, redirect_uris: list[str] | None = None, name: str = 'Claude'):
+        response = self.client.post(
+            '/api/mcp/oauth/register/',
+            {
+                'client_name': name,
+                'redirect_uris': redirect_uris or [self.redirect_uri],
+                'client_uri': 'https://claude.ai',
+                'token_endpoint_auth_method': 'none',
+            },
+            format='json',
+        )
+        return response
+
+    def _post_form(self, path: str, data: dict):
+        return self.client.post(
+            path,
+            data=urlencode(data),
+            content_type='application/x-www-form-urlencoded',
+        )
+
+    def complete_oauth_flow(
+        self,
+        *,
+        scope: str = 'write',
+        requested_scope: str = 'read write',
+        verifier: str = 'v' * 64,
+        state: str = 'state-123',
+        user=None,
+        project=None,
+    ) -> dict:
+        reg = self.register_client()
+        self.assertEqual(reg.status_code, 201, reg.data)
+        client_id = reg.data['client_id']
+        _v, challenge = _pkce_pair(verifier)
+
+        session_client = APIClient()
+        session_client.force_authenticate(user=user or self.user)
+        decision = session_client.post(
+            '/api/mcp/oauth/authorize/decision/',
+            {
+                'client_id': client_id,
+                'redirect_uri': self.redirect_uri,
+                'response_type': 'code',
+                'code_challenge': challenge,
+                'code_challenge_method': 'S256',
+                'scope': requested_scope,
+                'state': state,
+                'resource': self.resource_uri,
+                'decision': 'approve',
+                'project_id': (project or self.project).id,
+                'granted_scope': scope,
+            },
+            format='json',
+        )
+        self.assertEqual(decision.status_code, 200, decision.data)
+        query = parse_qs(urlsplit(decision.data['redirect_url']).query)
+        code = query['code'][0]
+
+        token_resp = self._post_form(
+            '/api/mcp/oauth/token/',
+            {
+                'grant_type': 'authorization_code',
+                'client_id': client_id,
+                'code': code,
+                'redirect_uri': self.redirect_uri,
+                'code_verifier': verifier,
+                'resource': self.resource_uri,
+            },
+        )
+        self.assertEqual(token_resp.status_code, 200, token_resp.data)
+        return {
+            'client_id': client_id,
+            'code': code,
+            'verifier': verifier,
+            'access_token': token_resp.data['access_token'],
+            'refresh_token': token_resp.data['refresh_token'],
+            'scope': token_resp.data['scope'],
+        }
+
+
+class McpOAuthMetadataTests(McpOAuthTestBase):
+    def test_protected_resource_and_auth_server_metadata_endpoints(self) -> None:
+        for url in (
+            '/api/mcp/.well-known/oauth-protected-resource',
+            '/.well-known/oauth-protected-resource',
+            '/.well-known/oauth-protected-resource/api/mcp',
+        ):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            self.assertEqual(response.data['resource'], 'http://testserver/api/mcp')
+            self.assertEqual(
+                response.data['authorization_servers'], ['http://testserver/api/mcp'],
+            )
+            self.assertEqual(response.data['scopes_supported'], ['read', 'write', 'delete'])
+
+        for url in (
+            '/api/mcp/.well-known/oauth-authorization-server',
+            '/api/mcp/.well-known/openid-configuration',
+            '/.well-known/oauth-authorization-server',
+            '/.well-known/oauth-authorization-server/api/mcp',
+        ):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            self.assertEqual(response.data['issuer'], 'http://testserver/api/mcp')
+            self.assertEqual(response.data['code_challenge_methods_supported'], ['S256'])
+            self.assertEqual(response.data['token_endpoint_auth_methods_supported'], ['none'])
+            self.assertIn('/api/mcp/oauth/authorize/', response.data['authorization_endpoint'])
+            self.assertIn('/api/mcp/oauth/token/', response.data['token_endpoint'])
+            self.assertIn('/api/mcp/oauth/register/', response.data['registration_endpoint'])
+
+    def test_unauthenticated_mcp_request_returns_401_with_rfc9728_header(self) -> None:
+        for path in ('/api/mcp/', '/api/mcp'):
+            response = self.client.post(
+                path, {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, format='json',
+            )
+            self.assertEqual(response.status_code, 401, path)
+            www_auth = response['WWW-Authenticate']
+            self.assertIn(
+                'resource_metadata="http://testserver/api/mcp/.well-known/oauth-protected-resource"',
+                www_auth,
+            )
+
+
+class McpOAuthRegistrationAndAuthorizeTests(McpOAuthTestBase):
+    def test_dynamic_registration_accepts_https_and_loopback_http(self) -> None:
+        response = self.register_client(
+            redirect_uris=[
+                'https://chatgpt.com/connector_platform_oauth_redirect',
+                'http://127.0.0.1:6274/oauth/callback',
+                'http://localhost:8080/callback',
+            ],
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.data['client_id'].startswith('ofp_mcp_cli_'))
+        self.assertEqual(len(response.data['redirect_uris']), 3)
+
+    def test_dynamic_registration_rejects_unsafe_redirect_uris_and_auth_methods(self) -> None:
+        bad_payloads = [
+            {'client_name': 'Bad', 'redirect_uris': ['http://evil.example/cb']},
+            {'client_name': 'Bad', 'redirect_uris': ['javascript:alert(1)']},
+            {'client_name': 'Bad', 'redirect_uris': ['https://ok.example/cb#frag']},
+            {'client_name': 'Bad', 'redirect_uris': ['https://user:pass@ok.example/cb']},
+            {
+                'client_name': 'Bad',
+                'redirect_uris': ['https://ok.example/cb'],
+                'token_endpoint_auth_method': 'client_secret_post',
+            },
+            {'client_name': '', 'redirect_uris': ['https://ok.example/cb']},
+            {'client_name': 'Bad', 'redirect_uris': []},
+        ]
+        for payload in bad_payloads:
+            with self.subTest(payload=payload):
+                response = self.client.post('/api/mcp/oauth/register/', payload, format='json')
+                self.assertEqual(response.status_code, 400)
+        self.assertFalse(McpOAuthClient.objects.exists())
+
+    def test_registration_rejects_malformed_ipv6_urls_without_server_error(self) -> None:
+        bad_redirect = self.register_client(redirect_uris=['https://[abc/callback'])
+        self.assertEqual(bad_redirect.status_code, 400)
+        self.assertEqual(bad_redirect.data['error'], 'invalid_redirect_uri')
+
+        bad_client_uri = self.client.post(
+            '/api/mcp/oauth/register/',
+            {
+                'client_name': 'Claude',
+                'redirect_uris': [self.redirect_uri],
+                'client_uri': 'https://[abc',
+            },
+            format='json',
+        )
+        self.assertEqual(bad_client_uri.status_code, 400)
+        self.assertEqual(bad_client_uri.data['error'], 'invalid_client_metadata')
+
+    def test_authorize_validates_client_redirect_and_pkce_s256_before_redirecting(self) -> None:
+        client_id = self.register_client().data['client_id']
+        _v, challenge = _pkce_pair()
+
+        # Unregistered redirect URI must NEVER produce a 302 open redirect.
+        bad_redirect = self.client.get(
+            '/api/mcp/oauth/authorize/',
+            {
+                'client_id': client_id,
+                'redirect_uri': 'https://evil.example/steal',
+                'response_type': 'code',
+                'code_challenge': challenge,
+                'code_challenge_method': 'S256',
+            },
+        )
+        self.assertEqual(bad_redirect.status_code, 400)
+        self.assertEqual(bad_redirect.data['error'], 'invalid_redirect_uri')
+
+        # PKCE plain is forbidden in OAuth 2.1.
+        plain_pkce = self.client.get(
+            '/api/mcp/oauth/authorize/',
+            {
+                'client_id': client_id,
+                'redirect_uri': self.redirect_uri,
+                'response_type': 'code',
+                'code_challenge': challenge,
+                'code_challenge_method': 'plain',
+            },
+        )
+        self.assertEqual(plain_pkce.status_code, 400)
+
+        # Mismatched resource is refused.
+        bad_resource = self.client.get(
+            '/api/mcp/oauth/authorize/',
+            {
+                'client_id': client_id,
+                'redirect_uri': self.redirect_uri,
+                'response_type': 'code',
+                'code_challenge': challenge,
+                'code_challenge_method': 'S256',
+                'resource': 'https://other.example/api/mcp',
+            },
+        )
+        self.assertEqual(bad_resource.status_code, 400)
+        self.assertEqual(bad_resource.data['error'], 'invalid_target')
+
+        # Valid request redirects to the frontend consent page.
+        valid = self.client.get(
+            '/api/mcp/oauth/authorize/',
+            {
+                'client_id': client_id,
+                'redirect_uri': self.redirect_uri,
+                'response_type': 'code',
+                'code_challenge': challenge,
+                'code_challenge_method': 'S256',
+                'scope': 'read write',
+                'state': 'xyz',
+            },
+        )
+        self.assertEqual(valid.status_code, 302)
+        self.assertTrue(valid['Location'].startswith('/app/mcp/authorize?'))
+
+    def test_consent_denial_and_cross_project_refusal(self) -> None:
+        client_id = self.register_client().data['client_id']
+        _v, challenge = _pkce_pair()
+        session = APIClient()
+        session.force_authenticate(user=self.user)
+
+        base = {
+            'client_id': client_id,
+            'redirect_uri': self.redirect_uri,
+            'response_type': 'code',
+            'code_challenge': challenge,
+            'code_challenge_method': 'S256',
+            'scope': 'read',
+            'state': 'deny-me',
+            'resource': self.resource_uri,
+        }
+        denied = session.post(
+            '/api/mcp/oauth/authorize/decision/', {**base, 'decision': 'deny'}, format='json',
+        )
+        self.assertEqual(denied.status_code, 200)
+        query = parse_qs(urlsplit(denied.data['redirect_url']).query)
+        self.assertEqual(query['error'], ['access_denied'])
+        self.assertEqual(query['state'], ['deny-me'])
+
+        # Cannot approve for a project the user does not belong to.
+        foreign = session.post(
+            '/api/mcp/oauth/authorize/decision/',
+            {**base, 'decision': 'approve', 'project_id': self.other_project.id, 'scope': 'read'},
+            format='json',
+        )
+        self.assertEqual(foreign.status_code, 400)
+        self.assertEqual(foreign.data['error'], 'access_denied')
+
+        # Cannot widen scope beyond requested scope.
+        widened = session.post(
+            '/api/mcp/oauth/authorize/decision/',
+            {
+                **base,
+                'decision': 'approve',
+                'project_id': self.project.id,
+                'granted_scope': 'delete',
+            },
+            format='json',
+        )
+        self.assertEqual(widened.status_code, 400)
+        self.assertEqual(widened.data['error'], 'invalid_scope')
+
+
+class McpOAuthTokenLifecycleAndSecurityTests(McpOAuthTestBase):
+    def test_tokens_are_hashed_at_rest_and_never_stored_plaintext(self) -> None:
+        flow = self.complete_oauth_flow()
+        access_raw = flow['access_token']
+        refresh_raw = flow['refresh_token']
+        code_raw = flow['code']
+
+        self.assertTrue(access_raw.startswith(MCP_OAUTH_ACCESS_TOKEN_PREFIX))
+        self.assertTrue(refresh_raw.startswith(MCP_OAUTH_REFRESH_TOKEN_PREFIX))
+
+        for queryset, secret in (
+            (McpOAuthAccessToken.objects.values(), access_raw),
+            (McpOAuthRefreshToken.objects.values(), refresh_raw),
+            (McpOAuthAuthorizationCode.objects.values(), code_raw),
+        ):
+            self.assertNotIn(secret, str(list(queryset)))
+
+    def test_code_replay_revokes_the_entire_grant_and_pkce_mismatch_is_rejected(self) -> None:
+        reg = self.register_client()
+        client_id = reg.data['client_id']
+        verifier, challenge = _pkce_pair('w' * 64)
+
+        session = APIClient()
+        session.force_authenticate(user=self.user)
+        decision = session.post(
+            '/api/mcp/oauth/authorize/decision/',
+            {
+                'client_id': client_id,
+                'redirect_uri': self.redirect_uri,
+                'response_type': 'code',
+                'code_challenge': challenge,
+                'code_challenge_method': 'S256',
+                'scope': 'read',
+                'resource': self.resource_uri,
+                'decision': 'approve',
+                'project_id': self.project.id,
+            },
+            format='json',
+        )
+        code = parse_qs(urlsplit(decision.data['redirect_url']).query)['code'][0]
+
+        # Wrong PKCE verifier fails without issuing a token.
+        bad_pkce = self._post_form(
+            '/api/mcp/oauth/token/',
+            {
+                'grant_type': 'authorization_code',
+                'client_id': client_id,
+                'code': code,
+                'redirect_uri': self.redirect_uri,
+                'code_verifier': 'x' * 64,
+                'resource': self.resource_uri,
+            },
+        )
+        self.assertEqual(bad_pkce.status_code, 400)
+
+        # Correct verifier succeeds once.
+        first = self._post_form(
+            '/api/mcp/oauth/token/',
+            {
+                'grant_type': 'authorization_code',
+                'client_id': client_id,
+                'code': code,
+                'redirect_uri': self.redirect_uri,
+                'code_verifier': verifier,
+                'resource': self.resource_uri,
+            },
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first['Cache-Control'], 'no-store')
+        access_token = first.data['access_token']
+
+        # Replaying the single-use code fails AND revokes the issued access token.
+        replay = self._post_form(
+            '/api/mcp/oauth/token/',
+            {
+                'grant_type': 'authorization_code',
+                'client_id': client_id,
+                'code': code,
+                'redirect_uri': self.redirect_uri,
+                'code_verifier': verifier,
+                'resource': self.resource_uri,
+            },
+        )
+        self.assertEqual(replay.status_code, 400)
+
+        mcp_client = APIClient()
+        mcp_client.credentials(HTTP_AUTHORIZATION=f'Bearer {access_token}')
+        after_replay = mcp_client.post(
+            '/api/mcp/', {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, format='json',
+        )
+        self.assertEqual(after_replay.status_code, 401)
+
+    def test_refresh_token_rotates_and_replay_revokes_entire_grant(self) -> None:
+        flow = self.complete_oauth_flow()
+        old_refresh = flow['refresh_token']
+
+        rotated = self._post_form(
+            '/api/mcp/oauth/token/',
+            {
+                'grant_type': 'refresh_token',
+                'client_id': flow['client_id'],
+                'refresh_token': old_refresh,
+                'resource': self.resource_uri,
+            },
+        )
+        self.assertEqual(rotated.status_code, 200, rotated.data)
+        new_access = rotated.data['access_token']
+        new_refresh = rotated.data['refresh_token']
+        self.assertNotEqual(new_refresh, old_refresh)
+
+        # Replaying the rotated old refresh token kills the whole grant (including new_access).
+        replay = self._post_form(
+            '/api/mcp/oauth/token/',
+            {
+                'grant_type': 'refresh_token',
+                'client_id': flow['client_id'],
+                'refresh_token': old_refresh,
+                'resource': self.resource_uri,
+            },
+        )
+        self.assertEqual(replay.status_code, 400)
+
+        mcp_client = APIClient()
+        mcp_client.credentials(HTTP_AUTHORIZATION=f'Bearer {new_access}')
+        self.assertEqual(
+            mcp_client.post(
+                '/api/mcp/', {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, format='json',
+            ).status_code,
+            401,
+        )
+
+    def test_expiry_membership_removal_and_revocation_immediately_deny_access(self) -> None:
+        flow = self.complete_oauth_flow()
+        mcp_client = APIClient()
+        mcp_client.credentials(HTTP_AUTHORIZATION=f'Bearer {flow["access_token"]}')
+        self.assertEqual(
+            mcp_client.post(
+                '/api/mcp/', {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, format='json',
+            ).status_code,
+            200,
+        )
+
+        # Removing project membership kills access and refresh immediately.
+        ProjectMembership.objects.filter(user=self.user, project=self.project).delete()
+        self.assertEqual(
+            mcp_client.post(
+                '/api/mcp/', {'jsonrpc': '2.0', 'id': 2, 'method': 'ping'}, format='json',
+            ).status_code,
+            401,
+        )
+        refresh_after_removal = self._post_form(
+            '/api/mcp/oauth/token/',
+            {
+                'grant_type': 'refresh_token',
+                'client_id': flow['client_id'],
+                'refresh_token': flow['refresh_token'],
+                'resource': self.resource_uri,
+            },
+        )
+        self.assertEqual(refresh_after_removal.status_code, 400)
+
+        # Restore membership and test expiry + self-service revocation.
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        token_obj = McpOAuthAccessToken.objects.latest('id')
+        token_obj.expires_at = timezone.now() - timedelta(seconds=1)
+        token_obj.save(update_fields=['expires_at'])
+        self.assertEqual(
+            mcp_client.post(
+                '/api/mcp/', {'jsonrpc': '2.0', 'id': 3, 'method': 'ping'}, format='json',
+            ).status_code,
+            401,
+        )
+
+        # Fresh flow revoked through user connections endpoint.
+        flow2 = self.complete_oauth_flow()
+        grant = McpOAuthGrant.objects.latest('id')
+
+        # Another user cannot revoke this connection.
+        outsider = APIClient()
+        outsider.force_authenticate(user=self.other_user)
+        self.assertEqual(
+            outsider.delete(f'/api/mcp/oauth/connections/{grant.id}/').status_code, 404,
+        )
+
+        owner = APIClient()
+        owner.force_authenticate(user=self.user)
+        listed = owner.get('/api/mcp/oauth/connections/')
+        self.assertEqual(listed.status_code, 200)
+        self.assertTrue(any(row['id'] == grant.id for row in listed.data))
+        self.assertEqual(owner.get('/api/mcp/oauth/connections/?project=abc').status_code, 400)
+        filtered = owner.get(f'/api/mcp/oauth/connections/?project={self.project.id}')
+        self.assertEqual(filtered.status_code, 200)
+
+        revoked = owner.delete(f'/api/mcp/oauth/connections/{grant.id}/')
+        self.assertEqual(revoked.status_code, 200)
+        self.assertEqual(revoked.data['status'], 'revoked')
+
+        mcp_client2 = APIClient()
+        mcp_client2.credentials(HTTP_AUTHORIZATION=f'Bearer {flow2["access_token"]}')
+        self.assertEqual(
+            mcp_client2.post(
+                '/api/mcp/', {'jsonrpc': '2.0', 'id': 4, 'method': 'ping'}, format='json',
+            ).status_code,
+            401,
+        )
+
+    def test_mcp_oauth_token_is_refused_outside_mcp_endpoint_and_api_token_cannot_manage_oauth(
+        self,
+    ) -> None:
+        flow = self.complete_oauth_flow()
+        for spelling in (f'Bearer {flow["access_token"]}', f'bearer {flow["access_token"]}'):
+            client = APIClient()
+            client.credentials(HTTP_AUTHORIZATION=spelling)
+            self.assertEqual(client.get('/api/crops/').status_code, 403)
+            self.assertEqual(client.get('/api/auth/me/').status_code, 403)
+            self.assertEqual(client.get('/api/mcp/oauth/connections/').status_code, 403)
+
+        _, raw_pat = ProjectApiToken.create_token(
+            user=self.user, project=self.project, name='PAT', scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        pat_client = APIClient()
+        pat_client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw_pat}')
+        self.assertEqual(pat_client.get('/api/mcp/oauth/connections/').status_code, 403)
+        self.assertEqual(pat_client.get('/api/mcp/oauth/authorize/context/').status_code, 403)
+
+    def test_rfc7009_revoke_endpoint_revokes_access_and_refresh_tokens(self) -> None:
+        flow = self.complete_oauth_flow()
+        response = self._post_form(
+            '/api/mcp/oauth/revoke/',
+            {'client_id': flow['client_id'], 'token': flow['refresh_token']},
+        )
+        self.assertEqual(response.status_code, 200)
+
+        mcp_client = APIClient()
+        mcp_client.credentials(HTTP_AUTHORIZATION=f'Bearer {flow["access_token"]}')
+        self.assertEqual(
+            mcp_client.post(
+                '/api/mcp/', {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}, format='json',
+            ).status_code,
+            401,
+        )

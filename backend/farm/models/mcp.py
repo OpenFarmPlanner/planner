@@ -1,0 +1,356 @@
+"""OAuth 2.1 models for the remote Model Context Protocol (MCP) server (#952).
+
+Every bearer credential and authorization code is stored solely as a keyed
+HMAC-SHA256 digest (``django.utils.crypto.salted_hmac``). Grants bind one
+OAuth client to one user and one project with one of the existing
+``ProjectApiToken`` scopes (``read``, ``write``, or ``delete``), and never
+grant ``library_direct_edit``.
+"""
+
+from __future__ import annotations
+
+import secrets
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import models, transaction
+from django.utils import timezone
+from django.utils.crypto import salted_hmac
+
+from .agent_api import ProjectApiToken
+from .base import TimestampedModel
+from .projects import Project
+
+MCP_OAUTH_CLIENT_ID_PREFIX = 'ofp_mcp_cli_'
+MCP_OAUTH_AUTH_CODE_PREFIX = 'ofp_mcp_code_'
+MCP_OAUTH_ACCESS_TOKEN_PREFIX = 'ofp_mcp_at_'
+MCP_OAUTH_REFRESH_TOKEN_PREFIX = 'ofp_mcp_rt_'
+
+MCP_TOKEN_ENTROPY_BYTES = 32
+MCP_DISPLAY_PREFIX_LENGTH = 8
+MCP_AUTH_CODE_TTL_SECONDS = 60
+MCP_ACCESS_TOKEN_TTL_SECONDS = 60 * 60
+MCP_REFRESH_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60
+
+
+def hash_mcp_token(raw_token: str) -> str:
+    """Return a keyed HMAC-SHA256 hex digest for a 256-bit random MCP OAuth token or code."""
+    return salted_hmac('farm.mcp.token', raw_token, algorithm='sha256').hexdigest()
+
+
+class McpOAuthClient(TimestampedModel):
+    """Public OAuth 2.1 client registered for remote MCP connections."""
+
+    client_id = models.CharField(max_length=64, unique=True, db_index=True)
+    client_name = models.CharField(max_length=120)
+    redirect_uris = models.JSONField(
+        default=list,
+        help_text='Exact registered OAuth redirect URIs (HTTPS or loopback HTTP only).',
+    )
+    client_uri = models.URLField(max_length=512, blank=True)
+    token_endpoint_auth_method = models.CharField(max_length=32, default='none')
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self) -> str:
+        return f'{self.client_name} ({self.client_id})'
+
+    @classmethod
+    def generate_client_id(cls) -> str:
+        """Return a fresh prefixed OAuth client identifier."""
+        return f'{MCP_OAUTH_CLIENT_ID_PREFIX}{secrets.token_urlsafe(18)}'
+
+    def allows_redirect_uri(self, uri: str) -> bool:
+        """Return True only when ``uri`` matches a registered redirect URI verbatim."""
+        return isinstance(self.redirect_uris, list) and uri in self.redirect_uris
+
+
+class McpOAuthGrant(TimestampedModel):
+    """A user-approved, project-bound OAuth 2.1 delegation for an MCP client."""
+
+    client = models.ForeignKey(
+        McpOAuthClient,
+        on_delete=models.CASCADE,
+        related_name='grants',
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='mcp_oauth_grants',
+    )
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.CASCADE,
+        related_name='mcp_oauth_grants',
+    )
+    scope = models.CharField(
+        max_length=20,
+        choices=ProjectApiToken.SCOPE_CHOICES,
+        default=ProjectApiToken.SCOPE_READ,
+    )
+    resource = models.CharField(
+        max_length=512,
+        help_text='Normalized canonical MCP resource URI this grant is audience-bound to.',
+    )
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'project']),
+            models.Index(fields=['user', 'revoked_at']),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.client.client_name} → {self.project.name} ({self.scope})'
+
+    @property
+    def is_revoked(self) -> bool:
+        """Return True when this grant has been revoked."""
+        return self.revoked_at is not None
+
+    @property
+    def status(self) -> str:
+        """Return the resolved lifecycle status for API output."""
+        return 'revoked' if self.is_revoked else 'active'
+
+    def revoke(self) -> None:
+        """Revoke this grant and all tokens issued under it atomically."""
+        now = timezone.now()
+        with transaction.atomic():
+            if self.revoked_at is None:
+                self.revoked_at = now
+                self.save(update_fields=['revoked_at', 'updated_at'])
+            self.access_tokens.filter(revoked_at__isnull=True).update(revoked_at=now)
+            self.refresh_tokens.filter(revoked_at__isnull=True).update(revoked_at=now)
+            self.authorization_codes.filter(used_at__isnull=True).update(used_at=now)
+
+    def touch_last_used(self, *, now=None, min_interval_seconds: int = 60) -> None:
+        """Coalesced last-used bookkeeping without bumping ``updated_at``."""
+        moment = now or timezone.now()
+        if (
+            self.last_used_at is not None
+            and (moment - self.last_used_at).total_seconds() < min_interval_seconds
+        ):
+            return
+        self.last_used_at = moment
+        type(self).objects.filter(pk=self.pk).update(last_used_at=moment)
+
+
+class McpOAuthAuthorizationCode(models.Model):
+    """Short-lived, single-use PKCE S256 authorization code."""
+
+    grant = models.ForeignKey(
+        McpOAuthGrant,
+        on_delete=models.CASCADE,
+        related_name='authorization_codes',
+    )
+    code_hash = models.CharField(max_length=64, unique=True, db_index=True, editable=False)
+    redirect_uri = models.CharField(max_length=512)
+    code_challenge = models.CharField(max_length=128)
+    code_challenge_method = models.CharField(max_length=16, default='S256')
+    resource = models.CharField(max_length=512)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    @classmethod
+    def create_code(
+        cls,
+        *,
+        grant: McpOAuthGrant,
+        redirect_uri: str,
+        code_challenge: str,
+        resource: str,
+        ttl_seconds: int = MCP_AUTH_CODE_TTL_SECONDS,
+    ) -> tuple[McpOAuthAuthorizationCode, str]:
+        """Create an authorization code and return ``(instance, raw_code)``."""
+        raw_code = f'{MCP_OAUTH_AUTH_CODE_PREFIX}{secrets.token_urlsafe(MCP_TOKEN_ENTROPY_BYTES)}'
+        code = cls.objects.create(
+            grant=grant,
+            code_hash=hash_mcp_token(raw_code),
+            redirect_uri=redirect_uri,
+            code_challenge=code_challenge,
+            code_challenge_method='S256',
+            resource=resource,
+            expires_at=timezone.now() + timedelta(seconds=ttl_seconds),
+        )
+        return code, raw_code
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True when the authorization code has passed its expiry."""
+        return timezone.now() >= self.expires_at
+
+
+class McpOAuthAccessToken(models.Model):
+    """Short-lived, audience-bound OAuth 2.1 access token for ``/api/mcp/``.
+
+    Implements the same credential interface as :class:`ProjectApiToken` so
+    reused DRF permissions, project context checks, throttles, and moderation
+    rules behave identically across REST and MCP, while never permitting
+    ``library_direct_edit``.
+    """
+
+    grant = models.ForeignKey(
+        McpOAuthGrant,
+        on_delete=models.CASCADE,
+        related_name='access_tokens',
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='mcp_oauth_access_tokens',
+    )
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.CASCADE,
+        related_name='mcp_oauth_access_tokens',
+    )
+    scope = models.CharField(
+        max_length=20,
+        choices=ProjectApiToken.SCOPE_CHOICES,
+        default=ProjectApiToken.SCOPE_READ,
+    )
+    resource = models.CharField(max_length=512)
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True, editable=False)
+    token_prefix = models.CharField(max_length=16, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['grant', 'revoked_at']),
+        ]
+
+    def __str__(self) -> str:
+        return f'MCP access token ({self.token_prefix}…)'
+
+    @classmethod
+    def create_token(
+        cls,
+        *,
+        grant: McpOAuthGrant,
+        ttl_seconds: int = MCP_ACCESS_TOKEN_TTL_SECONDS,
+    ) -> tuple[McpOAuthAccessToken, str]:
+        """Issue a fresh hashed access token bound to ``grant``."""
+        raw_token = (
+            f'{MCP_OAUTH_ACCESS_TOKEN_PREFIX}{secrets.token_urlsafe(MCP_TOKEN_ENTROPY_BYTES)}'
+        )
+        random_part = raw_token[len(MCP_OAUTH_ACCESS_TOKEN_PREFIX):]
+        token = cls.objects.create(
+            grant=grant,
+            user=grant.user,
+            project=grant.project,
+            scope=grant.scope,
+            resource=grant.resource,
+            token_hash=hash_mcp_token(raw_token),
+            token_prefix=random_part[:MCP_DISPLAY_PREFIX_LENGTH],
+            expires_at=timezone.now() + timedelta(seconds=ttl_seconds),
+        )
+        return token, raw_token
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True when the token has passed its expiry."""
+        return timezone.now() >= self.expires_at
+
+    @property
+    def is_revoked(self) -> bool:
+        """Return True when the token or its parent grant is revoked."""
+        return self.revoked_at is not None or self.grant.revoked_at is not None
+
+    @property
+    def read_throttle_ident(self) -> str:
+        """Stable per-grant identifier so token refresh cannot reset read limits."""
+        return f'mcp_grant_{self.grant_id}'
+
+    def can_write(self) -> bool:
+        """Return True when the granted scope permits mutating operations."""
+        return self.scope in {ProjectApiToken.SCOPE_WRITE, ProjectApiToken.SCOPE_DELETE}
+
+    def can_delete(self) -> bool:
+        """Return True when the granted scope permits destructive operations."""
+        return self.scope == ProjectApiToken.SCOPE_DELETE
+
+    def edits_library_directly(self) -> bool:
+        """OAuth 2.1 grants never bypass crop-library moderation (#952, #1650)."""
+        return False
+
+    def touch_last_used(self, *, now=None, min_interval_seconds: int = 60) -> None:
+        """Coalesced usage timestamp update on both access token and parent grant."""
+        moment = now or timezone.now()
+        if (
+            self.last_used_at is None
+            or (moment - self.last_used_at).total_seconds() >= min_interval_seconds
+        ):
+            self.last_used_at = moment
+            type(self).objects.filter(pk=self.pk).update(last_used_at=moment)
+        self.grant.touch_last_used(now=moment, min_interval_seconds=min_interval_seconds)
+
+
+class McpOAuthRefreshToken(models.Model):
+    """Rotating OAuth 2.1 refresh token with reuse detection."""
+
+    grant = models.ForeignKey(
+        McpOAuthGrant,
+        on_delete=models.CASCADE,
+        related_name='refresh_tokens',
+    )
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True, editable=False)
+    token_prefix = models.CharField(max_length=16, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    replaced_by = models.OneToOneField(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='replaces',
+    )
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self) -> str:
+        return f'MCP refresh token ({self.token_prefix}…)'
+
+    @classmethod
+    def create_token(
+        cls,
+        *,
+        grant: McpOAuthGrant,
+        ttl_seconds: int = MCP_REFRESH_TOKEN_TTL_SECONDS,
+    ) -> tuple[McpOAuthRefreshToken, str]:
+        """Issue a fresh hashed refresh token bound to ``grant``."""
+        raw_token = (
+            f'{MCP_OAUTH_REFRESH_TOKEN_PREFIX}{secrets.token_urlsafe(MCP_TOKEN_ENTROPY_BYTES)}'
+        )
+        random_part = raw_token[len(MCP_OAUTH_REFRESH_TOKEN_PREFIX):]
+        token = cls.objects.create(
+            grant=grant,
+            token_hash=hash_mcp_token(raw_token),
+            token_prefix=random_part[:MCP_DISPLAY_PREFIX_LENGTH],
+            expires_at=timezone.now() + timedelta(seconds=ttl_seconds),
+        )
+        return token, raw_token
+
+    @property
+    def is_expired(self) -> bool:
+        """Return True when the refresh token has passed its expiry."""
+        return timezone.now() >= self.expires_at
+
+    @property
+    def is_revoked(self) -> bool:
+        """Return True when the token or its parent grant is revoked."""
+        return self.revoked_at is not None or self.grant.revoked_at is not None

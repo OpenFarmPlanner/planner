@@ -56,6 +56,10 @@ vi.mock('../api/api', () => ({
     create: vi.fn(),
     revoke: vi.fn(),
   },
+  mcpOAuthAPI: {
+    listConnections: vi.fn(async () => ({ data: [] })),
+    revokeConnection: vi.fn(),
+  },
 }));
 
 vi.mock('../auth/socialAuth', async () => {

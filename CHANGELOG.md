@@ -6,6 +6,18 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Remote Model Context Protocol (MCP) Streamable HTTP server (`/api/mcp` /
+  `/api/mcp/`) with OAuth 2.1 + PKCE S256 (RFC 9728/8414 metadata, RFC 7591
+  dynamic client registration, `/app/mcp/authorize` project/scope consent UI,
+  single-use codes, rotating refresh tokens with replay revocation, RFC 7009
+  revocation, Account settings connection management) and `ProjectApiToken`
+  Bearer compatibility (#952). Dispatches all 50 externally accessible public
+  and superuser opt-in API operations directly through existing DRF views with
+  versioned inventory (`farm/mcp/registry.py`) and CI drift detection
+  (`farm/tests/test_mcp_api_parity.py`). Schema-only migration
+  `0198_mcp_oauth_models` adds `McpOAuthClient`, `McpOAuthGrant`,
+  `McpOAuthAuthorizationCode`, `McpOAuthAccessToken`, and
+  `McpOAuthRefreshToken`.
 - Add bulk updating of selected project crops from linked public crop-library
   entries (`POST /api/crops/bulk-library-update/preview/` and
   `POST /api/crops/bulk-library-update/`, session-only, #2466): classifies

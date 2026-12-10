@@ -3206,6 +3206,58 @@ export interface ApiTokenCreatePayload {
   library_direct_edit?: boolean;
 }
 
+export type McpOAuthConnectionStatus = 'active' | 'revoked';
+
+export interface McpOAuthConnection {
+  id: number;
+  client_id: string;
+  client_name: string;
+  client_uri: string;
+  project: number;
+  project_name: string;
+  scope: ApiTokenScope;
+  status: McpOAuthConnectionStatus;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface McpOAuthAuthorizeProject {
+  id: number;
+  name: string;
+}
+
+export interface McpOAuthAuthorizeContext {
+  client_id: string;
+  client_name: string;
+  client_uri: string;
+  redirect_uri: string;
+  redirect_host: string;
+  requested_scope: ApiTokenScope;
+  allowed_scopes: ApiTokenScope[];
+  resource: string;
+  state: string;
+  projects: McpOAuthAuthorizeProject[];
+}
+
+export interface McpOAuthAuthorizeDecisionPayload {
+  client_id: string;
+  redirect_uri: string;
+  response_type: string;
+  code_challenge: string;
+  code_challenge_method: string;
+  scope: string;
+  state: string;
+  resource: string;
+  decision: 'approve' | 'deny';
+  project_id?: number;
+  granted_scope?: ApiTokenScope;
+}
+
+export interface McpOAuthAuthorizeDecisionResponse {
+  redirect_url: string;
+}
+
 /**
  * Scope for the platform-scoped crop library token — see
  * docs/crop-library-api-tokens.md. Narrower than `ApiTokenScope`: no

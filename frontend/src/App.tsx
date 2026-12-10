@@ -49,6 +49,7 @@ const ResetPasswordPage = React.lazy(() => import('./pages/auth/ResetPasswordPag
 const ConfirmEmailChangePage = React.lazy(() => import('./pages/auth/ConfirmEmailChangePage'));
 const ProjectSelectionPage = React.lazy(() => import('./pages/ProjectSelectionPage'));
 const AccountSettingsPage = React.lazy(() => import('./pages/AccountSettingsPage'));
+const McpOAuthAuthorizePage = React.lazy(() => import('./pages/McpOAuthAuthorizePage'));
 const ProjectSettingsPage = React.lazy(() => import('./pages/ProjectSettingsPage'));
 const InvitationAcceptPage = React.lazy(() => import('./pages/InvitationAcceptPage'));
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
@@ -196,6 +197,10 @@ function createAppRouter(basename: string) {
           path: 'app',
           element: <ProtectedRoute />,
           children: [
+            {
+              path: 'mcp/authorize',
+              element: withLazyFallback(<McpOAuthAuthorizePage />),
+            },
             {
               path: '',
               element: <RootLayout />,

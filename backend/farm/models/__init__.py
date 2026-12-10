@@ -61,6 +61,18 @@ from .history import (  # noqa: E402
     EntityRevision,
     ProjectRevision,
 )
+from .mcp import (  # noqa: E402
+    MCP_OAUTH_ACCESS_TOKEN_PREFIX,
+    MCP_OAUTH_AUTH_CODE_PREFIX,
+    MCP_OAUTH_CLIENT_ID_PREFIX,
+    MCP_OAUTH_REFRESH_TOKEN_PREFIX,
+    McpOAuthAccessToken,
+    McpOAuthAuthorizationCode,
+    McpOAuthClient,
+    McpOAuthGrant,
+    McpOAuthRefreshToken,
+    hash_mcp_token,
+)
 from .notes import NoteAttachment  # noqa: E402
 from .planning import CropTaskTemplate, PlantingPlan, Task  # noqa: E402
 from .projects import (  # noqa: E402
@@ -115,6 +127,15 @@ __all__ = [
     'HarvestAllocation',
     'HarvestRecord',
     'Location',
+    'MCP_OAUTH_ACCESS_TOKEN_PREFIX',
+    'MCP_OAUTH_AUTH_CODE_PREFIX',
+    'MCP_OAUTH_CLIENT_ID_PREFIX',
+    'MCP_OAUTH_REFRESH_TOKEN_PREFIX',
+    'McpOAuthAccessToken',
+    'McpOAuthAuthorizationCode',
+    'McpOAuthClient',
+    'McpOAuthGrant',
+    'McpOAuthRefreshToken',
     'MediaFile',
     'NoteAttachment',
     'ParcelRotationGroup',
@@ -148,6 +169,7 @@ __all__ = [
     'TimestampedModel',
     'crop_media_upload_path',
     'format_crop_display_name',
+    'hash_mcp_token',
     'is_supplier_domain',
     'note_attachment_upload_path',
 ]

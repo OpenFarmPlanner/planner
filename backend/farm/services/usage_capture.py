@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from accounts.demo_access import is_active_guest_demo_user
 from crops.agent_api.authentication import header_carries_crop_library_token
-from farm.agent_api.authentication import header_carries_api_token
+from farm.agent_api.authentication import header_carries_api_token, header_carries_mcp_token
 from farm.models import (
     CountedActionOperation,
     EntityRevision,
@@ -315,6 +315,7 @@ class ProjectUsageMiddleware:
         if (
             request.session.get('agent_mode')
             or header_carries_api_token(authorization)
+            or header_carries_mcp_token(authorization)
             or header_carries_crop_library_token(authorization)
         ):
             return False

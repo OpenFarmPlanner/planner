@@ -21,22 +21,28 @@ from __future__ import annotations
 
 from rest_framework import permissions
 
-from farm.models import ProjectApiToken
+from farm.models import McpOAuthAccessToken, ProjectApiToken
 
 # Verbs that never change data. Anything outside this set requires a `write`
 # token; DELETE and marked restorative actions additionally require the
 # dedicated delete scope.
 SAFE_METHODS = frozenset(permissions.SAFE_METHODS)
 
+ProjectScopedCredential = ProjectApiToken | McpOAuthAccessToken
 
-def get_request_api_token(request) -> ProjectApiToken | None:
-    """Return the API token backing this request, or None for other auth types.
+
+def get_request_api_token(request) -> ProjectScopedCredential | None:
+    """Return the project-scoped token backing this request, or None.
+
+    Accepts both :class:`ProjectApiToken` and :class:`McpOAuthAccessToken` so
+    permissions, project binding, rate limits, and crop-library moderation
+    behave identically across REST and internal MCP dispatch.
 
     :param request: DRF request.
-    :return: The authenticating :class:`ProjectApiToken`, or None.
+    :return: The authenticating project-scoped credential, or None.
     """
     auth = getattr(request, 'auth', None)
-    return auth if isinstance(auth, ProjectApiToken) else None
+    return auth if isinstance(auth, ProjectApiToken | McpOAuthAccessToken) else None
 
 
 DECLARED_CLIENT_TYPE_HEADER = 'HTTP_X_CLIENT_DECLARED_TYPE'

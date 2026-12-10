@@ -33,3 +33,9 @@ Onder **Accountinstellingen → Privacy en gegevensexport** downloadt **Mijn geg
 ## Programmeerinterface
 
 OpenFarmPlanner heeft een gedocumenteerde API. Maak onder **Accountinstellingen → API-toegang** je eigen toegangssleutel voor scripts, automatisering en AI-agents.
+
+### Externe AI-clients verbinden via MCP
+
+Je kunt compatibele externe AI-clients (zoals ChatGPT, Claude of andere MCP-clients) via het remote MCP-eindpunt (`/api/mcp`) met één project verbinden. Aanmelden gebeurt met OAuth 2.1 en expliciete toestemming voor één project en rechtenniveau (**Lezen**, **Lezen en schrijven** of **Lezen, schrijven en verwijderen**); compatibele clients kunnen ook een project-API-token gebruiken.
+
+Gegevens uit het gekozen project worden binnen de verleende rechten doorgestuurd naar de verbonden externe AI-client. Je kunt elke MCP-verbinding of elk API-token direct intrekken onder **Accountinstellingen → API-toegang** via **Intrekken**.

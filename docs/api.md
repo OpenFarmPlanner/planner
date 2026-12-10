@@ -11,14 +11,16 @@ here. They are in the generated reference:
 | Interactive reference (Swagger UI, "Try it out") | [`/api/docs/swagger/`](/api/docs/swagger/) |
 | OpenAPI 3.1 document | [`/api/schema/`](/api/schema/) (YAML; `?format=json` for JSON) |
 | Agent-specific crop schema | [`/api/agent/openapi.json`](/api/agent/openapi.json) (token required) |
+| Remote MCP server (Streamable HTTP) | `/api/mcp` ([MCP Guide](https://github.com/OpenFarmPlanner/planner/blob/main/docs/mcp.md)) |
 
-All four are generated from the running server. The reference is public, but
-every documented operation requires a token. The agent-specific schema is
+All four schema endpoints are generated from the running server. The reference is public, but
+every documented operation requires a token (or an OAuth 2.1 grant through `/api/mcp`). The agent-specific schema is
 generated from the same field specifications the crop validator enforces. It
 adds units, plausible ranges and accepted input spellings (`x-unit`,
 `x-plausible-minimum`, …) and is the better source when importing crop data.
 See [External Tool API Tokens](https://github.com/OpenFarmPlanner/planner/blob/main/docs/agent-api.md)
-for the full import workflow.
+for the full import workflow and [Remote MCP Server Integration](https://github.com/OpenFarmPlanner/planner/blob/main/docs/mcp.md)
+for connecting ChatGPT, Claude and other external MCP clients via OAuth 2.1 or project API tokens.
 
 The reference lists **exactly the operations an API token can reach**. Other
 endpoints of the web app (admin, moderation, account management and

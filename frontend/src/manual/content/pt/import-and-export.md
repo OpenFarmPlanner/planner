@@ -33,3 +33,9 @@ Em **Definições da conta → Privacidade e exportação de dados**, **Transfer
 ## Interface de programação
 
 O OpenFarmPlanner tem uma API documentada. Crie uma chave de acesso própria para scripts, automatizações e agentes de IA em **Definições da conta → Acesso à API**.
+
+### Ligar clientes de IA externos através de MCP
+
+É possível ligar clientes de IA externos compatíveis (como ChatGPT, Claude ou outros clientes MCP) a um único projeto através do ponto de acesso MCP remoto (`/api/mcp`). A autenticação utiliza OAuth 2.1 com consentimento explícito para um projeto e nível de permissões (**Leitura**, **Leitura e escrita** ou **Leitura, escrita e eliminação**); os clientes compatíveis também podem autenticar-se com um token de API de projeto.
+
+Os dados do projeto selecionado são transferidos para o cliente de IA externo dentro das permissões concedidas. Qualquer ligação MCP ou token de API pode ser terminado de imediato em **Definições da conta → Acesso à API** com **Revogar**.
