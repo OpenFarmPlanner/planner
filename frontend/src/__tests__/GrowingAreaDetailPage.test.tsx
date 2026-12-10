@@ -322,12 +322,44 @@ describe('GrowingAreaDetailPage', () => {
     }
   });
 
-  it('shows the parcel environment and its beds', async () => {
+  it('shows the parcel environment under Site conditions and its beds (#2504)', async () => {
     renderDetail('/app/fields-beds/fields/10');
 
-    expect(await screen.findByTestId('detail-cultivation_environment')).toHaveTextContent('Folientunnel');
+    const siteConditions = await screen.findByTestId('detail-section-site-conditions');
+    expect(within(siteConditions).getByTestId('detail-cultivation_environment')).toHaveTextContent('Folientunnel');
+    expect(within(siteConditions).getByTestId('detail-cultivation_environment')).not.toHaveTextContent('Übernommen');
+    expect(screen.queryByTestId('detail-section-site-details')).not.toBeInTheDocument();
     const children = screen.getByTestId('detail-section-children');
     expect(within(children).getByRole('link', { name: 'Tomate 1' })).toHaveAttribute('href', '/app/fields-beds/beds/100');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    const editSection = screen.getByRole('heading', { level: 2, name: 'Standortbedingungen' }).closest('section');
+    expect(editSection).not.toBeNull();
+    expect(within(editSection!).getByTestId('detail-input-cultivation_environment')).toBeInTheDocument();
+  });
+
+  it('shows the bed effective environment and parcel source read-only under Site conditions without override (#2504)', async () => {
+    renderDetail('/app/fields-beds/beds/100');
+
+    const siteConditions = await screen.findByTestId('detail-section-site-conditions');
+    const envRow = within(siteConditions).getByTestId('detail-cultivation_environment');
+    expect(envRow).toHaveTextContent('Anbauumgebung');
+    expect(envRow).toHaveTextContent('Folientunnel');
+    expect(envRow).toHaveTextContent('Übernommen von der Parzelle „Tunnel“');
+
+    // Editing a bed must not offer a cultivation-environment override.
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
+    expect(screen.queryByTestId('detail-input-cultivation_environment')).not.toBeInTheDocument();
+  });
+
+  it('hides cultivation environment on parcel and bed read views when unspecified even if named Polytunnel (#2504)', async () => {
+    apiMocks.fields.mockResolvedValue(page([
+      { id: 10, name: 'Polytunnel', location: 1, soil_moisture: 'dry', cultivation_environment: null },
+    ]).data);
+    renderDetail('/app/fields-beds/beds/100');
+
+    await screen.findByTestId('detail-section-site-conditions');
+    expect(screen.queryByTestId('detail-cultivation_environment')).not.toBeInTheDocument();
   });
 
   it('shows the parcel rotation group and position and opens the shared group dialog (#1576)', async () => {

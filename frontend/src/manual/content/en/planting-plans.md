@@ -16,6 +16,7 @@ Right-click to duplicate a planting plan, for example for a succession sowing. T
 - For your own transplants, an explicitly planned propagation start takes precedence. Otherwise the sowing date follows from the planting date and propagation duration.
 - For direct sowing, the planting date is also the sowing date.
 - Planting dates fall within the active season.
+- If a sowing or planting date falls outside the crop's applicable seasonal time windows (for the parcel's cultivation environment, otherwise general), an orange warning shows the recommended window. Saving remains possible without extra confirmation.
 
 ## Area and plant count
 

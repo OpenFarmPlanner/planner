@@ -1,8 +1,18 @@
-import type { Bed, EffectiveSiteConditions, Field, Location, PlantingPlan, Task } from '../../../api/types';
+import type {
+  Bed,
+  CultivationEnvironment,
+  EffectiveSiteCondition,
+  EffectiveSiteConditions,
+  Field,
+  Location,
+  PlantingPlan,
+  Task,
+} from '../../../api/types';
 import { planPlacementParent, type PlacementParent } from '../../../pages/individualPlantGeometry';
 import {
   buildSiteConditionChain,
   resolveEffectiveConditions,
+  resolveEffectiveCultivationEnvironment,
   type SiteConditionChainNode,
 } from '../utils/siteConditions';
 import type { HierarchyEntityType } from './hierarchyDetailRoutes';
@@ -24,6 +34,7 @@ export interface ResolvedGrowingAreaEntity {
   chain: SiteConditionChainNode[];
   effective: EffectiveSiteConditions;
   inherited: EffectiveSiteConditions;
+  effectiveCultivationEnvironment: EffectiveSiteCondition<CultivationEnvironment>;
   /** Direct children: a location's fields or a field's beds. */
   children: Array<Field | Bed>;
   /** Every bed the entity covers, for its planting plans. */
@@ -82,6 +93,7 @@ export function resolveGrowingAreaEntity(
     chain,
     effective: resolveEffectiveConditions(chain),
     inherited: resolveEffectiveConditions(chain.slice(1)),
+    effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(type === 'location' ? undefined : field),
     children,
     bedIds,
     fieldIds,

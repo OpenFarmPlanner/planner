@@ -119,13 +119,18 @@ logic stays separate: `components/hierarchy/utils/growingAreaSearch.ts` here,
   zero results. Desktop keeps Search, Filter, Columns, rotation management
   and the total count above the grid. Compact actions have localized names
   and 44 px targets.
-- Light, Moisture and Irrigation available are optional grid columns,
-  hidden by default (`useColumnVisibility`'s `defaultHiddenFields`, persisted
-  under `tableColumns.fieldsBedsHierarchy`). They show the effective value;
-  an inherited value is grey with an "Inherited from …" tooltip. They edit
-  inline like the other cells; the first option, "Inherit (…)", is the inline
-  reset. New, unsaved rows get their conditions after the first save. Soil type
-  and the texts are edited on the detail page only.
+- Cultivation environment, Light, Moisture and Irrigation available are
+  optional grid columns, hidden by default (`useColumnVisibility`'s
+  `defaultHiddenFields`, persisted under `tableColumns.fieldsBedsHierarchy`).
+  Light, Moisture and Irrigation show the effective value (inherited values are
+  grey with an "Inherited from …" tooltip) and edit inline with "Inherit (…)"
+  as the reset option. Cultivation environment is stored on parcels only:
+  location rows show `—` (read-only), parcel rows edit inline with
+  Not specified / Open field / Polytunnel / Greenhouse, and bed rows display
+  their parcel's effective environment in the same read-only inherited
+  presentation without bed overrides. New, unsaved rows get their conditions
+  after the first save. Soil type and the texts are edited on the detail page
+  only.
 
 ## Graphic workspace toolbar
 
@@ -182,16 +187,18 @@ click, double click or keyboard action in the grid does not navigate.
   single location of a project keeps its row and its Details action.
 - Read mode shows sections only when they have content: general (parent,
   description, address), dimensions (#1190's location dimensions included),
-  site conditions with their source, soil and site texts, the direct children,
+  site conditions (including parcel cultivation environment, shown read-only
+  with its parcel source on beds) with their source, soil and site texts, the direct children,
   the planting plans of the active season on the covered beds (linking to
   `/app/planting-plans?planId=`, to be pointed at the #1043 detail page once
   it exists), and notes. There is no "show all fields" toggle.
 - The planting-plan section indicates loading and offers Retry if the request
   fails. A successful empty result hides the section. Retry stays available
   while editing and preserves the draft and the selected area.
-- Edit mode shows every optional field, including empty ones, with "Reset to
-  inherited" next to an own value of a field or bed. Leaving with unsaved
-  changes is guarded by `useNavigationBlocker`.
+- Edit mode shows every optional field, including empty ones, with parcel
+  cultivation environment under Site conditions (without offering bed overrides)
+  and "Reset to inherited" next to an own value of a field or bed. Leaving with
+  unsaved changes is guarded by `useNavigationBlocker`.
 - Unknown or foreign ids show a not-found state with a way back (the API is
   project-scoped, so another project's entity is never loaded).
 - The section primitives (`components/layout/DetailPrimitives.tsx`) are shared

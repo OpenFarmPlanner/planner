@@ -58,7 +58,10 @@ import {
   GrowingAreaSearchToolbar,
 } from "../components/hierarchy/search/GrowingAreaSearchToolbar";
 import { createSiteConditionColumns } from "../components/hierarchy/SiteConditionColumns";
-import { INLINE_SITE_CONDITION_FIELDS as SITE_CONDITION_COLUMN_FIELDS } from "../components/hierarchy/utils/siteConditions";
+import {
+  CULTIVATION_ENVIRONMENT_COLUMN_FIELD,
+  INLINE_SITE_CONDITION_FIELDS as SITE_CONDITION_COLUMN_FIELDS,
+} from "../components/hierarchy/utils/siteConditions";
 import { getHierarchyDetailPath } from "../components/hierarchy/details/hierarchyDetailRoutes";
 import type { GrowingAreaListPosition } from "../components/hierarchy/details/growingAreaWorkspaceNavigation";
 import { ContextMenuActionItem } from "../components/contextMenu/ContextMenuActionItem";
@@ -171,6 +174,7 @@ interface FieldsBedsHierarchyProps {
   /** Scopes the session-kept search and filters; null keeps them in memory only. */
   projectId?: number | null;
   userId?: number | null;
+  canEdit?: boolean;
   bedDefaults?: BedDimensions;
   graphicalRotation?: GraphicalRotation;
   graphicalRotations?: Readonly<Record<number, GraphicalRotation>>;
@@ -184,7 +188,12 @@ interface FieldsBedsHierarchyProps {
   onOpenImport?: () => void;
 }
 
-const DEFAULT_HIDDEN_COLUMN_FIELDS = [PARCEL_ROTATION_COLUMN_FIELD, ...SITE_CONDITION_COLUMN_FIELDS, PLANNED_PLANT_COUNT_FIELD];
+const DEFAULT_HIDDEN_COLUMN_FIELDS = [
+  PARCEL_ROTATION_COLUMN_FIELD,
+  CULTIVATION_ENVIRONMENT_COLUMN_FIELD,
+  ...SITE_CONDITION_COLUMN_FIELDS,
+  PLANNED_PLANT_COUNT_FIELD,
+];
 
 const hierarchyGridSlots = {
   cell: GridCellWithEditError,
@@ -202,6 +211,7 @@ function FieldsBedsHierarchy({
   suppressContextMenuHint = false,
   projectId = null,
   userId,
+  canEdit = true,
   bedDefaults,
   graphicalRotation,
   graphicalRotations,
@@ -1092,7 +1102,10 @@ function FieldsBedsHierarchy({
   ), []);
 
   const isCellEditable = useCallback((params: { row: HierarchyRow; field: string }) => {
-    if (params.row.type === 'plantingPlan') return false;
+    if (!canEdit || params.row.type === 'plantingPlan') return false;
+    if (params.field === CULTIVATION_ENVIRONMENT_COLUMN_FIELD) {
+      return params.row.type === "field" && !params.row.isNew;
+    }
     if ((SITE_CONDITION_COLUMN_FIELDS as readonly string[]).includes(params.field)) {
       return !params.row.isNew;
     }
@@ -1111,7 +1124,7 @@ function FieldsBedsHierarchy({
       );
     }
     return false;
-  }, []);
+  }, [canEdit]);
 
   const isHierarchyCellFocusable = useCallback((row: HierarchyRow, field: string): boolean => (
     row.type === 'plantingPlan' ? field === 'name' : field === 'notes' || isCellEditable({ row, field })
@@ -1132,14 +1145,19 @@ function FieldsBedsHierarchy({
     }
     if (row.type === 'plantingPlan') return 'name';
 
-    const visibleConditionFields = row.isNew
+    const visibleConditionFields = row.isNew || !canEdit
       ? []
-      : SITE_CONDITION_COLUMN_FIELDS.filter((field) => columnVisibilityModelRef.current[field] !== false);
-    const focusableFields = row.type === "location"
-      ? ["name", ...visibleConditionFields, "notes"]
-      : ["name", "length_m", "width_m", ...visibleConditionFields, "notes"];
+      : [
+        ...(row.type === "field" ? [CULTIVATION_ENVIRONMENT_COLUMN_FIELD] : []),
+        ...SITE_CONDITION_COLUMN_FIELDS,
+      ].filter((field) => columnVisibilityModelRef.current[field] !== false);
+    const focusableFields = !canEdit
+      ? ["notes"]
+      : row.type === "location"
+        ? ["name", ...visibleConditionFields, "notes"]
+        : ["name", "length_m", "width_m", ...visibleConditionFields, "notes"];
     return focusableFields.includes(preferredField) ? preferredField : focusableFields[0] ?? null;
-  }, []);
+  }, [canEdit]);
 
   const {
     applyOrReapplyPostEditFocus,

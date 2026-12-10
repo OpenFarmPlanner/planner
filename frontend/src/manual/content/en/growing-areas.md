@@ -29,6 +29,6 @@ If you farm several sites, add more under **Locations** with address, coordinate
 
 ## Cultivation environment and crop rotation
 
-Set the cultivation environment of a field: **open field**, **polytunnel** or **greenhouse**. Crops can have their own time windows for it, see [Crops](manual:crops#seasonal-time-windows).
+Set the cultivation environment of a field: **open field**, **polytunnel** or **greenhouse**. Enable the optional **Cultivation environment** column via **Columns** in the table or change it under **Site conditions** in field details. Beds display their field's cultivation environment read-only. Crops can have their own time windows for it, see [Crops](manual:crops#seasonal-time-windows).
 
 Crop rotation is checked per bed as soon as you assign a bed to a planting plan. See [Planting plans](manual:planting-plans#crop-rotation-and-suitable-beds).

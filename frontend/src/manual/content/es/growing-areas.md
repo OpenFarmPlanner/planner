@@ -29,6 +29,6 @@ Si cultivas en varios lugares, añádelos en **Ubicaciones** con dirección, coo
 
 ## Entorno de cultivo y rotación
 
-Define el entorno de cultivo de una parcela: **campo abierto**, **túnel** o **invernadero**. Los cultivos pueden tener periodos propios para ese entorno, consulta [Cultivos](manual:crops#periodos-estacionales).
+Define el entorno de cultivo de una parcela: **campo abierto**, **túnel** o **invernadero**. Activa la columna opcional **Entorno de cultivo** desde **Columnas** en la tabla o cámbialo en **Condiciones del lugar** en los detalles de la parcela. Los bancales muestran el entorno de cultivo de su parcela en solo lectura. Los cultivos pueden tener periodos propios para ese entorno, consulta [Cultivos](manual:crops#periodos-estacionales).
 
 La rotación de cultivos se comprueba por bancal en cuanto asignas un bancal a una serie. Consulta [Plan de cultivos](manual:planting-plans#rotacion-de-cultivos-y-bancales-adecuados).

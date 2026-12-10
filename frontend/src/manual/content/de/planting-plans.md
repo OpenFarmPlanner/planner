@@ -16,6 +16,7 @@ Per Rechtsklick duplizierst du einen Anbauplan, zum Beispiel für eine Folgesaat
 - Bei eigener Anzucht hat ein ausdrücklich geplanter Anzuchtbeginn Vorrang. Sonst ergibt sich der Aussaattermin aus Pflanztermin und Anzuchtdauer.
 - Bei Direktsaat ist der Pflanztermin zugleich der Aussaattermin.
 - Pflanztermine liegen innerhalb der aktiven Saison.
+- Liegt ein Aussaat- oder Pflanztermin außerhalb der passenden saisonalen Zeiträume der Kultur (für die Anbauumgebung der Parzelle, sonst allgemein), erscheint eine orange Warnung mit dem empfohlenen Zeitraum. Speichern bleibt ohne zusätzliche Bestätigung möglich.
 
 ## Fläche und Pflanzenanzahl
 

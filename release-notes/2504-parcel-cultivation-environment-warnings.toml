@@ -1,0 +1,32 @@
+id = "2504-parcel-cultivation-environment-warnings"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Anbauumgebungen von Parzellen lassen sich optional direkt in den Anbauflächen pflegen; Termine außerhalb der Zeiträume erscheinen als orange Warnung."
+details = "Blende in den Anbauflächen die Spalte „Anbauumgebung“ ein oder ändere sie in den Parzellendetails unter „Standortbedingungen“. Beete zeigen den Wert ihrer Parzelle schreibgeschützt an. Abweichungen von den saisonalen Zeiträumen werden in Tabelle, Dialog und mobilen Karten orange hervorgehoben, ohne das Speichern zu blockieren."
+
+[text.en]
+summary = "Parcel cultivation environments can now be edited via an optional Growing Areas column, and out-of-window dates show as orange advisory warnings."
+details = "Enable the “Cultivation environment” column in Growing Areas or edit it under “Site conditions” in parcel details; beds show their parcel's setting read-only. Dates outside the applicable seasonal time windows appear as orange advisory warnings across the table, dialog and mobile cards without blocking saving."
+
+[text.fr]
+summary = "L’environnement de culture des parcelles se modifie dans une colonne optionnelle des surfaces, et les dates hors période s’affichent en avertissement orange."
+details = "Affichez la colonne « Environnement de culture » dans les surfaces de culture ou modifiez-le sous « Conditions du site » dans les détails de la parcelle ; les planches affichent la valeur de leur parcelle en lecture seule. Les dates hors périodes saisonnières apparaissent en avertissement orange dans le tableau, le dialogue et les cartes mobiles, sans bloquer l’enregistrement."
+
+[text.es]
+summary = "El entorno de cultivo de parcelas se edita en una columna opcional de Superficies y las fechas fuera de periodo aparecen como advertencia naranja."
+details = "Muestra la columna «Entorno de cultivo» en Superficies de cultivo o cámbialo en «Condiciones del lugar» en los detalles de la parcela; los bancales muestran el valor de su parcela en solo lectura. Las fechas fuera de los periodos estacionales aplicables se muestran como advertencia naranja en la tabla, el diálogo y las tarjetas móviles sin impedir guardar."
+
+[text.it]
+summary = "L’ambiente di coltivazione degli appezzamenti si modifica in una colonna opzionale delle Superfici e le date fuori periodo appaiono come avviso arancione."
+details = "Mostra la colonna «Ambiente di coltivazione» nelle Superfici coltivate o modificalo in «Condizioni del sito» nei dettagli dell’appezzamento; le aiuole mostrano il valore del proprio appezzamento in sola lettura. Le date fuori dai periodi stagionali compaiono come avviso arancione in tabella, finestra e schede mobili senza bloccare il salvataggio."
+
+[text.pt]
+summary = "O ambiente de cultivo das parcelas edita-se numa coluna opcional em Áreas de cultivo e as datas fora do período surgem como aviso cor de laranja."
+details = "Mostre a coluna «Ambiente de cultivo» em Áreas de cultivo ou altere-o em «Condições do local» nos detalhes da parcela; os canteiros apresentam o valor da respetiva parcela apenas para leitura. As datas fora dos períodos sazonais aplicáveis surgem como aviso cor de laranja na tabela, no diálogo e nos cartões móveis, sem impedir a gravação."
+
+[text.nl]
+summary = "De teeltomgeving van percelen is via een optionele kolom in Teeltoppervlakken te bewerken en datums buiten de perioden verschijnen als oranje waarschuwing."
+details = "Schakel in Teeltoppervlakken de kolom ‘Teeltomgeving’ in of wijzig deze onder ‘Standplaatsomstandigheden’ in de perceeldetails; bedden tonen de waarde van hun perceel alleen-lezen. Datums buiten de geldende seizoensperioden verschijnen als oranje waarschuwing in tabel, dialoogvenster en mobiele kaarten zonder het opslaan te blokkeren."

@@ -120,7 +120,7 @@ describe('germination plan information', () => {
     expect(screen.queryByText(/Keimlinge/)).not.toBeInTheDocument();
   });
 
-  it('shows germination findings on the sowing date hint, not as a separate icon', async () => {
+  it('shows germination findings on the sowing date hint as info, not as a warning icon', async () => {
     const { TimingWindowDateCell, TimingWindowIcon } = await import('../components/planting-plans/TimingWindowInfo');
     const { unmount } = render(
       <TimingWindowDateCell findings={[]} kinds={['pre_cultivation', 'direct_sowing']} cellHasFocus={false} germinationFindings={[{ code: 'propagation_shorter_than_germination' }]}>
@@ -128,23 +128,71 @@ describe('germination plan information', () => {
       </TimingWindowDateCell>,
     );
     expect(screen.getByTestId('timing-window-date')).toHaveTextContent('22.01.2026');
+    expect(screen.getByTestId('timing-window-date')).toHaveAttribute('data-severity', 'info');
+    expect(screen.queryByTestId('timing-window-warning-icon')).not.toBeInTheDocument();
     unmount();
     render(<TimingWindowDateCell findings={[]} kinds={['pre_cultivation']} cellHasFocus={false} germinationFindings={[]}>22.01.2026</TimingWindowDateCell>);
     expect(screen.queryByTestId('timing-window-date')).not.toBeInTheDocument();
     render(<TimingWindowIcon findings={[]} germinationFindings={[{ code: 'cold_period_required' }]} />);
-    expect(screen.getByTestId('timing-window-icon')).toBeInTheDocument();
+    const icon = screen.getByTestId('timing-window-icon');
+    expect(icon).toBeInTheDocument();
+    expect(icon).toHaveAttribute('data-severity', 'info');
+    expect(icon).toHaveClass('MuiSvgIcon-colorInfo');
   });
 
-  it('names the growing environment of the windows a timing hint uses', async () => {
-    const { TimingWindowAlert } = await import('../components/planting-plans/TimingWindowInfo');
-    render(<TimingWindowAlert findings={[{
-      kind: 'direct_sowing', date: '2026-04-15', environment: 'polytunnel',
+  it('presents outside-window findings as orange warnings across alert, table cell, and mobile icon (#2504)', async () => {
+    const { TimingWindowAlert, TimingWindowDateCell, TimingWindowIcon } = await import('../components/planting-plans/TimingWindowInfo');
+    const tunnelFinding = {
+      kind: 'direct_sowing' as const,
+      date: '2026-04-15',
+      environment: 'polytunnel' as const,
       windows: [{
-        kind: 'direct_sowing', unit: 'decade', start_month: 2, start_decade: 'early', end_month: 3, end_decade: 'late',
-        start_week: null, end_week: null, environment: 'polytunnel',
+        kind: 'direct_sowing' as const, unit: 'decade' as const, start_month: 2, start_decade: 'early' as const, end_month: 3, end_decade: 'late' as const,
+        start_week: null, end_week: null, environment: 'polytunnel' as const,
       }],
-    }]} />);
-    expect(screen.getByText('Aussaattermin liegt außerhalb der Direktsaatfenster (Folientunnel: Februar bis März).'))
-      .toBeInTheDocument();
+    };
+    const generalFinding = {
+      kind: 'planting' as const,
+      date: '2026-02-15',
+      environment: null,
+      windows: [{
+        kind: 'planting' as const, unit: 'decade' as const, start_month: 4, start_decade: 'early' as const, end_month: 5, end_decade: 'late' as const,
+        start_week: null, end_week: null, environment: null,
+      }],
+    };
+
+    const alertView = render(<TimingWindowAlert findings={[tunnelFinding, generalFinding]} />);
+    const alert = screen.getByTestId('timing-window-alert');
+    expect(alert).toHaveClass('MuiAlert-colorWarning');
+    expect(alert).not.toHaveClass('MuiAlert-colorInfo');
+    expect(alert).toHaveTextContent('Aussaattermin liegt außerhalb der Direktsaatfenster (Folientunnel: Februar bis März).');
+    expect(alert).toHaveTextContent('Pflanztermin liegt außerhalb der Pflanzfenster (April bis Mai).');
+    alertView.unmount();
+
+    const cellView = render(
+      <TimingWindowDateCell findings={[tunnelFinding]} kinds={['pre_cultivation', 'direct_sowing']} cellHasFocus={false}>
+        15.04.2026
+      </TimingWindowDateCell>,
+    );
+    expect(screen.getByTestId('timing-window-date')).toHaveTextContent('15.04.2026');
+    expect(screen.getByTestId('timing-window-date')).toHaveAttribute('data-severity', 'warning');
+    expect(screen.getByTestId('timing-window-warning-icon')).toHaveClass('MuiSvgIcon-colorWarning');
+    cellView.unmount();
+
+    // Neutral comparison tooltip without outside-window findings stays neutral cell-hint.
+    const neutralView = render(
+      <TimingWindowDateCell findings={[]} kinds={['planting']} cellHasFocus={false} tooltipContent="Geplant: 01.05.2026" markTooltipContent>
+        02.05.2026
+      </TimingWindowDateCell>,
+    );
+    expect(screen.getByTestId('cell-hint')).toHaveTextContent('02.05.2026');
+    expect(screen.queryByTestId('timing-window-warning-icon')).not.toBeInTheDocument();
+    neutralView.unmount();
+
+    const iconView = render(<TimingWindowIcon findings={[tunnelFinding]} />);
+    const icon = screen.getByTestId('timing-window-icon');
+    expect(icon).toHaveAttribute('data-severity', 'warning');
+    expect(icon).toHaveClass('MuiSvgIcon-colorWarning');
+    iconView.unmount();
   });
 });

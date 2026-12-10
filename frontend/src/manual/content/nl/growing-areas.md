@@ -29,6 +29,6 @@ Teel je op meerdere plekken, voeg dan meer toe onder **Locaties**, met adres, co
 
 ## Teeltomgeving en vruchtwisseling
 
-Stel de teeltomgeving van een perceel in: **Vollegrond**, **Foliekas** of **Kas**. Gewassen kunnen daarvoor eigen perioden hebben, zie [Gewassen](manual:crops#seizoensperioden).
+Stel de teeltomgeving van een perceel in: **Vollegrond**, **Foliekas** of **Kas**. Schakel hiervoor via **Kolommen** de optionele kolom **Teeltomgeving** in de tabel in of wijzig de waarde in de perceeldetails onder **Standplaatsomstandigheden**. Bedden tonen de teeltomgeving van hun perceel alleen-lezen. Gewassen kunnen daarvoor eigen perioden hebben, zie [Gewassen](manual:crops#seizoensperioden).
 
 De vruchtwisseling wordt per bed gecontroleerd zodra je een bed aan een teelt toewijst. Zie [Teeltplan](manual:planting-plans#vruchtwisseling-en-geschikte-bedden).

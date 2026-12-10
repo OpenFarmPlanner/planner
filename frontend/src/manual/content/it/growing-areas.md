@@ -29,6 +29,6 @@ Se coltivi in più luoghi, aggiungili in **Siti** con indirizzo, coordinate, tip
 
 ## Ambiente di coltivazione e rotazione
 
-Imposta l’ambiente di coltivazione di un appezzamento: **pieno campo**, **tunnel** o **serra**. Le colture possono avere periodi propri per quell’ambiente, vedi [Colture](manual:crops#periodi-stagionali).
+Imposta l’ambiente di coltivazione di un appezzamento: **pieno campo**, **tunnel** o **serra**. Mostra la colonna opzionale **Ambiente di coltivazione** da **Colonne** nella tabella oppure modificalo in **Condizioni del sito** nei dettagli dell’appezzamento. Le aiuole mostrano l’ambiente di coltivazione del proprio appezzamento in sola lettura. Le colture possono avere periodi propri per quell’ambiente, vedi [Colture](manual:crops#periodi-stagionali).
 
 La rotazione colturale viene verificata per aiuola appena assegni un’aiuola a una serie. Vedi [Piano colturale](manual:planting-plans#rotazione-colturale-e-aiuole-adatte).

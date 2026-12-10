@@ -907,6 +907,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
               hierarchyData={hierarchyData}
               suppressContextMenuHint={shouldShowMissingBedsHint}
               projectId={projectId}
+              canEdit={Boolean(activeProjectMembership)}
               bedDefaults={bedDefaults}
               graphicalRotation={selectedLocation?.id ? cameraState.rotations[selectedLocation.id] : undefined}
               graphicalRotations={cameraState.rotations}

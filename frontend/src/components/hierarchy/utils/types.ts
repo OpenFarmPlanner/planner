@@ -2,6 +2,8 @@
  * Type definitions for hierarchical data grid
  */
 import type {
+  CultivationEnvironment,
+  EffectiveSiteCondition,
   EffectiveSiteConditions,
   GrowingAreaGeometryStatus,
   IrrigationAvailability,
@@ -36,6 +38,9 @@ export interface HierarchyRow {
   /** Recorded status at the selected season's view date (#1634). */
   geometryStatus?: GrowingAreaGeometryStatus;
   notes?: string;
+  // Parcel-only cultivation environment; beds read `effectiveCultivationEnvironment` from their parcel.
+  cultivation_environment?: CultivationEnvironment | null;
+  effectiveCultivationEnvironment?: EffectiveSiteCondition<CultivationEnvironment>;
   // The row's own (explicit) site conditions; null/undefined inherits.
   light_condition?: LightCondition | null;
   soil_moisture?: SoilMoisture | null;

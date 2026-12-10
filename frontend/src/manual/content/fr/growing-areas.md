@@ -29,6 +29,6 @@ Si vous cultivez sur plusieurs lieux, ajoutez-les sous **Sites** avec adresse, c
 
 ## Environnement de culture et rotation
 
-Définissez l’environnement de culture d’une parcelle : **plein champ**, **tunnel** ou **serre**. Les cultures peuvent avoir leurs propres périodes pour cet environnement, voir [Cultures](manual:crops#periodes-saisonnieres).
+Définissez l’environnement de culture d’une parcelle : **plein champ**, **tunnel** ou **serre**. Affichez la colonne optionnelle **Environnement de culture** via **Colonnes** dans le tableau ou modifiez-le sous **Conditions du site** dans les détails de la parcelle. Les planches affichent l’environnement de culture de leur parcelle en lecture seule. Les cultures peuvent avoir leurs propres périodes pour cet environnement, voir [Cultures](manual:crops#periodes-saisonnieres).
 
 La rotation des cultures est vérifiée par planche dès que vous affectez une planche à une série. Voir [Plan de culture](manual:planting-plans#rotation-des-cultures-et-planches-adaptees).

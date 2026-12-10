@@ -127,6 +127,8 @@ vi.mock('@mui/x-data-grid', async () => {
   const DataGrid = ({
     apiRef,
     columns,
+    columnVisibilityModel,
+    onColumnVisibilityModelChange,
     isCellEditable,
     onCellClick,
     onCellDoubleClick,
@@ -146,6 +148,8 @@ vi.mock('@mui/x-data-grid', async () => {
       };
     };
     columns: GridColDef[];
+    columnVisibilityModel?: Record<string, boolean>;
+    onColumnVisibilityModelChange?: (model: Record<string, boolean>) => void;
     isCellEditable?: (params: { row: Record<string, unknown>; field: string }) => boolean;
     onCellClick?: (params: { id: string | number; field: string; isEditable: boolean; row: Record<string, unknown> }) => void;
     onCellDoubleClick?: (
@@ -197,6 +201,16 @@ vi.mock('@mui/x-data-grid', async () => {
     return (
       <div data-testid="hierarchy-grid">
         <div data-testid="row-count">{rows.length}</div>
+        <div data-testid="column-visibility">{JSON.stringify(columnVisibilityModel ?? {})}</div>
+        <button
+          type="button"
+          onClick={() => onColumnVisibilityModelChange?.({
+            ...(columnVisibilityModel ?? {}),
+            cultivation_environment: !(columnVisibilityModel?.cultivation_environment ?? true),
+          })}
+        >
+          Toggle cultivation_environment
+        </button>
         {rows.map((row) => {
           const rowMode = rowModesModel[row.id] ?? rowModesModel[String(row.id)];
           const mode = rowMode?.mode ?? GridRowModes.View;
@@ -292,6 +306,34 @@ vi.mock('@mui/x-data-grid', async () => {
               </button>
               <button
                 type="button"
+                onClick={(event) => {
+                  const envColumn = columns.find((column) => column.field === 'cultivation_environment');
+                  const envEditable = Boolean(envColumn?.editable) && (isCellEditable?.({ row, field: 'cultivation_environment' }) ?? true);
+                  const params = { id: row.id, field: 'cultivation_environment', isEditable: envEditable, row };
+                  onCellClick?.(params);
+                  onCellDoubleClick?.(params, event);
+                }}
+              >
+                {`Edit env ${row.id}`}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  mockDrafts.set(String(row.id), { ...row, cultivation_environment: 'polytunnel' });
+                }}
+              >
+                {`Set polytunnel ${row.id}`}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  mockDrafts.set(String(row.id), { ...row, cultivation_environment: '' });
+                }}
+              >
+                {`Clear env ${row.id}`}
+              </button>
+              <button
+                type="button"
                 onClick={() =>
                   onCellKeyDown?.(
                     { id: row.id, field: 'name', isEditable: true, row },
@@ -330,10 +372,10 @@ function LocationProbe() {
   return <span data-testid="location-probe">{currentLocation.pathname}</span>;
 }
 
-const renderHierarchy = (initialPath = '/app/fields-beds') => (
+const renderHierarchy = (initialPath = '/app/fields-beds', extraProps: { canEdit?: boolean } = {}) => (
   render(
     <MemoryRouter initialEntries={[initialPath]}>
-      <FieldsBedsHierarchy showTitle={false} />
+      <FieldsBedsHierarchy showTitle={false} {...extraProps} />
       <LocationProbe />
     </MemoryRouter>,
   )
@@ -1368,5 +1410,98 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
     await waitFor(() => expect(screen.getByTestId('mode-22')).toHaveTextContent('view'));
     expect(screen.queryByText('Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.')).not.toBeInTheDocument();
     expect(bedUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps cultivation_environment hidden by default even with saved column preferences and persists toggling (#2504)', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem('tableColumns.fieldsBedsHierarchy', JSON.stringify({
+      light_condition: true,
+      notes: false,
+    }));
+    renderHierarchy();
+
+    await screen.findByTestId('row-field-10');
+    const initialModel = JSON.parse(screen.getByTestId('column-visibility').textContent ?? '{}');
+    expect(initialModel.cultivation_environment).toBe(false);
+    expect(initialModel.light_condition).toBe(true);
+    expect(initialModel.notes).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Toggle cultivation_environment' }));
+    const updatedModel = JSON.parse(screen.getByTestId('column-visibility').textContent ?? '{}');
+    expect(updatedModel.cultivation_environment).toBe(true);
+    expect(updatedModel.light_condition).toBe(true);
+    expect(updatedModel.notes).toBe(false);
+    expect(JSON.parse(window.localStorage.getItem('tableColumns.fieldsBedsHierarchy') ?? '{}')).toMatchObject({
+      cultivation_environment: true,
+      light_condition: true,
+      notes: false,
+    });
+  });
+
+  it('edits and clears parcel cultivation_environment inline, updates beds read-only, and enforces read-only permissions (#2504)', async () => {
+    const user = userEvent.setup();
+    fieldListMock.mockResolvedValue({
+      data: {
+        results: [{ id: 10, name: 'Polytunnel', location: 1, area_sqm: 50, cultivation_environment: null }],
+      },
+    });
+    bedListMock.mockResolvedValue({
+      data: {
+        results: [{ id: 21, name: 'Beet 1', field: 10, area_sqm: 10 }],
+      },
+    });
+    fieldUpdateMock.mockImplementation(async (id: number, payload: Record<string, unknown>) => ({
+      data: { id, ...payload },
+    }));
+
+    const view = renderHierarchy();
+    const locationRow = await screen.findByTestId('row-location-1');
+    const fieldRow = screen.getByTestId('row-field-10');
+    const bedRow = screen.getByTestId('row-21');
+
+    // A parcel named "Polytunnel" with null value stays unspecified ("—"), never inferred.
+    expect(within(locationRow).getByTestId('site-condition-cultivation_environment')).toHaveTextContent('—');
+    expect(within(fieldRow).getByTestId('site-condition-cultivation_environment')).toHaveTextContent('—');
+    expect(within(bedRow).getByTestId('site-condition-cultivation_environment')).toHaveTextContent('—');
+
+    // Location and bed cells are read-only in cultivation_environment.
+    await user.click(screen.getByRole('button', { name: 'Edit env location-1' }));
+    expect(screen.getByTestId('mode-location-1')).toHaveTextContent('view');
+    await user.click(screen.getByRole('button', { name: 'Edit env 21' }));
+    expect(screen.getByTestId('mode-21')).toHaveTextContent('view');
+
+    // Parcel cell is editable: set to polytunnel -> saves and updates bed as inherited.
+    await user.click(screen.getByRole('button', { name: 'Edit env field-10' }));
+    expect(screen.getByTestId('mode-field-10')).toHaveTextContent('edit');
+    await user.click(screen.getByRole('button', { name: 'Set polytunnel field-10' }));
+    await user.click(screen.getByRole('button', { name: 'Blur field-10' }));
+
+    await waitFor(() => expect(fieldUpdateMock).toHaveBeenCalledWith(10, expect.objectContaining({
+      cultivation_environment: 'polytunnel',
+    })));
+    await waitFor(() => expect(within(fieldRow).getByTestId('site-condition-cultivation_environment'))
+      .toHaveTextContent(mockT('hierarchy:siteConditions.values.cultivation_environment.polytunnel')));
+    expect(within(bedRow).getByTestId('site-condition-cultivation_environment'))
+      .toHaveTextContent(mockT('hierarchy:siteConditions.values.cultivation_environment.polytunnel'));
+    expect(within(bedRow).getByTestId('site-condition-cultivation_environment')).toHaveAttribute('data-inherited', 'true');
+
+    // Clear parcel environment -> sends null and resets both parcel and bed to "—".
+    await user.click(screen.getByRole('button', { name: 'Edit env field-10' }));
+    await user.click(screen.getByRole('button', { name: 'Clear env field-10' }));
+    await user.click(screen.getByRole('button', { name: 'Blur field-10' }));
+
+    await waitFor(() => expect(fieldUpdateMock).toHaveBeenCalledWith(10, expect.objectContaining({
+      cultivation_environment: null,
+    })));
+    await waitFor(() => expect(within(fieldRow).getByTestId('site-condition-cultivation_environment')).toHaveTextContent('—'));
+    expect(within(bedRow).getByTestId('site-condition-cultivation_environment')).toHaveTextContent('—');
+    expect(within(bedRow).getByTestId('site-condition-cultivation_environment')).not.toHaveAttribute('data-inherited');
+
+    // Read-only permission blocks parcel editing too.
+    view.unmount();
+    renderHierarchy('/app/fields-beds', { canEdit: false });
+    await screen.findByTestId('row-field-10');
+    await user.click(screen.getByRole('button', { name: 'Edit env field-10' }));
+    expect(screen.getByTestId('mode-field-10')).toHaveTextContent('view');
   });
 });
