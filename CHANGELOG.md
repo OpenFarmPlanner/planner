@@ -38,6 +38,16 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
   `frontend/src/i18n/languages.ts`, currently `de`); non-regional languages omit
   the control and search entry cleanly without resetting or sending
   `Project.region` on unrelated saves (#2461).
+- `PublicCropLibraryPage` now deselects withdrawn, removed, or missing entries
+  once (dropping `cropId`, `tab`, and `discussionId` via `replace` and clearing
+  both `selectedPublicCropId` / legacy `selectedPublicCultureId` and
+  `publicCropLibraryViewState`) instead of looping between the spinner and empty
+  view, and shows a localized notice with a contributor republish link or
+  moderator restore action. `PublicCropSerializer` exposes `is_contributor` so
+  own entries open a withdrawal dialog without requiring a moderation reason,
+  and `PublicCropViewSet.retrieve` returns structured 404 metadata
+  (`public_crop_withdrawn` / `public_crop_removed`) only for the entry's
+  contributor or a moderator (#2463).
 - The token import (`/api/crop-imports/`) accepts `supplier_offers`,
   `selected_supplier_name`, `supplier_names`, the `*_windows` cells,
   `timing_windows` and `seed_requirements` through the spreadsheet import's

@@ -1075,6 +1075,12 @@
       "notSpecified": "Não especificado",
       "noNotes": "Ainda não existem notas.",
       "collaborationLoadError": "Não foi possível carregar a discussão e o histórico de versões.",
+      "entryUnavailable": {
+        "generic": "Este registo já não está na biblioteca de culturas.",
+        "withdrawn": "Este registo foi retirado e já não está na biblioteca de culturas.",
+        "removed": "Este registo foi removido e já não está na biblioteca de culturas.",
+        "openCropToRepublish": "Abrir cultura para publicar novamente"
+      },
       "sections": {
         "general": "Informações gerais",
         "metadata": "Dados da biblioteca",
@@ -1365,6 +1371,9 @@
     "removeAction": "Remover da biblioteca",
     "removeSuccess": "«{{name}}» foi removida da biblioteca.",
     "removeError": "Não foi possível remover a cultura da biblioteca.",
+    "withdrawAction": "Retirar da biblioteca",
+    "withdrawSuccess": "«{{name}}» foi retirada da biblioteca de culturas.",
+    "withdrawError": "Não foi possível retirar o registo da biblioteca de culturas.",
     "hardDeleteAction": "Eliminar definitivamente",
     "hardDeleteSuccess": "«{{name}}» foi eliminada definitivamente.",
     "hardDeleteError": "Não foi possível eliminar definitivamente a cultura. É provável que ainda existam referências ou dados de proveniência.",
@@ -1373,6 +1382,11 @@
       "message": "«{{name}}» deixa de aparecer na biblioteca. As culturas já importadas para projetos são totalmente preservadas. É possível voltar a publicar a cultura mais tarde.",
       "moderationMessage": "Pretende remover «{{name}}» da biblioteca de culturas? Será removida para todos os utilizadores. As culturas já importadas para projetos permanecem inalteradas. Selecione o motivo de moderação.",
       "reasonLabel": "Motivo"
+    },
+    "withdrawDialog": {
+      "title": "Retirar da biblioteca?",
+      "message": "«{{name}}» será retirada da biblioteca de culturas. As culturas já importadas para projetos permanecem inalteradas. É possível anular esta ação a qualquer momento publicando novamente a cultura.",
+      "confirm": "Retirar"
     },
     "hardDeleteDialog": {
       "title": "Eliminar definitivamente?",

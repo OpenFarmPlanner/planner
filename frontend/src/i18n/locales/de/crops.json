@@ -1046,6 +1046,12 @@
       "notSpecified": "Keine Angabe",
       "noNotes": "Keine Notizen vorhanden.",
       "collaborationLoadError": "Diskussion und Versionsverlauf konnten nicht geladen werden.",
+      "entryUnavailable": {
+        "generic": "Dieser Eintrag ist nicht mehr in der Kulturbibliothek.",
+        "withdrawn": "Dieser Eintrag wurde zurückgezogen und ist nicht mehr in der Kulturbibliothek.",
+        "removed": "Dieser Eintrag wurde entfernt und ist nicht mehr in der Kulturbibliothek.",
+        "openCropToRepublish": "Kultur zum Wiederveröffentlichen öffnen"
+      },
       "sections": {
         "general": "Allgemeine Informationen",
         "metadata": "Bibliotheksdaten",
@@ -1331,6 +1337,9 @@
     "removeAction": "Aus Bibliothek entfernen",
     "removeSuccess": "„{{name}}“ wurde aus der Kulturbibliothek entfernt.",
     "removeError": "Die Kultur konnte nicht aus der Bibliothek entfernt werden.",
+    "withdrawAction": "Aus Bibliothek zurückziehen",
+    "withdrawSuccess": "„{{name}}“ wurde aus der Kulturbibliothek zurückgezogen.",
+    "withdrawError": "Der Eintrag konnte nicht aus der Kulturbibliothek zurückgezogen werden.",
     "hardDeleteAction": "Endgültig löschen",
     "hardDeleteSuccess": "„{{name}}“ wurde endgültig gelöscht.",
     "hardDeleteError": "Die Kultur konnte nicht endgültig gelöscht werden. Wahrscheinlich existieren noch Referenzen oder Herkunftsdaten.",
@@ -1339,6 +1348,11 @@
       "message": "„{{name}}“ verschwindet aus der Kulturbibliothek. Bereits importierte Kulturen in Projekten bleiben vollständig erhalten. Du kannst die Kultur später erneut veröffentlichen.",
       "moderationMessage": "Bist du sicher, dass du „{{name}}“ aus der Kulturbibliothek entfernen möchtest? Der Eintrag wird für alle Nutzer entfernt. Bereits importierte Projektkulturen bleiben unverändert. Bitte wähle den Moderationsgrund.",
       "reasonLabel": "Grund"
+    },
+    "withdrawDialog": {
+      "title": "Aus Bibliothek zurückziehen?",
+      "message": "„{{name}}“ wird aus der Kulturbibliothek zurückgezogen. Bereits importierte Kulturen in Projekten bleiben unverändert. Du kannst das jederzeit rückgängig machen, indem du deine Kultur wieder veröffentlichst.",
+      "confirm": "Zurückziehen"
     },
     "hardDeleteDialog": {
       "title": "Endgültig löschen?",

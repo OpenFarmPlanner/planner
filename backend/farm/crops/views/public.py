@@ -79,6 +79,7 @@ from farm.services.public_crops import (
     UnsupportedPublicCropFieldsError,
     hard_delete_public_crop,
     import_public_crop_into_project,
+    is_public_crop_contributor,
     notify_moderators_of_change_proposal,
     public_crop_import_candidates,
     queue_public_crop_version_restore,
@@ -296,6 +297,65 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         if self.action in {'update', 'partial_update'}:
             return PublicCropUpdateSerializer
         return super().get_serializer_class()
+
+    def retrieve(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        try:
+            return super().retrieve(request, *args, **kwargs)
+        except Http404:
+            unavailable = self._unavailable_entry_response(request)
+            if unavailable is not None:
+                return unavailable
+            raise
+
+    def _unavailable_entry_response(self, request: Request) -> Response | None:
+        """Give the entry's contributor or a moderator structured 404 context.
+
+        Everyone else — and requests for drafts or unknown ids — still receive
+        the plain 404 so unpublished entries cannot be probed across users.
+        """
+        pk = _optional_int(self.kwargs.get(self.lookup_url_kwarg or self.lookup_field))
+        if pk is None:
+            return None
+        unpublished = (
+            PublicCrop.objects
+            .filter(pk=pk, status__in=(PublicCrop.STATUS_WITHDRAWN, PublicCrop.STATUS_REMOVED))
+            .only('id', 'status', 'created_by_id', 'source_project_crop_id')
+            .first()
+        )
+        if unpublished is None:
+            return None
+        is_contributor = is_public_crop_contributor(public_crop=unpublished, user=request.user)
+        is_moderator = self._is_moderator(request.user)
+        if not is_contributor and not is_moderator:
+            return None
+        source_crop_id: int | None = None
+        if is_contributor and unpublished.status == PublicCrop.STATUS_WITHDRAWN:
+            active_project = get_active_project_optional(request)
+            if active_project is not None:
+                crop_query = Q(source_public_crop_id=unpublished.id)
+                if unpublished.source_project_crop_id is not None:
+                    crop_query |= Q(pk=unpublished.source_project_crop_id)
+                source_crop_id = (
+                    Crop.objects
+                    .filter(crop_query, project=active_project, deleted_at__isnull=True)
+                    .order_by('-id')
+                    .values_list('id', flat=True)
+                    .first()
+                )
+        code = (
+            'public_crop_withdrawn'
+            if unpublished.status == PublicCrop.STATUS_WITHDRAWN
+            else 'public_crop_removed'
+        )
+        return api_error_response(
+            code=code,
+            detail='This crop library entry is no longer published.',
+            status_code=status.HTTP_404_NOT_FOUND,
+            public_crop_id=unpublished.id,
+            entry_status=unpublished.status,
+            can_restore=is_moderator and not is_active_guest_demo_user(request.user),
+            source_crop_id=source_crop_id,
+        )
 
     def _get_public_crop_for_status_action(self) -> PublicCrop:
         return get_object_or_404(

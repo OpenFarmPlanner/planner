@@ -1046,6 +1046,12 @@
       "notSpecified": "Niet opgegeven",
       "noNotes": "Nog geen notities.",
       "collaborationLoadError": "De discussie en versiegeschiedenis konden niet worden geladen.",
+      "entryUnavailable": {
+        "generic": "Dit item staat niet meer in de gewassenbibliotheek.",
+        "withdrawn": "Dit item is ingetrokken en staat niet meer in de gewassenbibliotheek.",
+        "removed": "Dit item is verwijderd en staat niet meer in de gewassenbibliotheek.",
+        "openCropToRepublish": "Gewas openen om opnieuw te publiceren"
+      },
       "sections": {
         "general": "Algemene informatie",
         "metadata": "Bibliotheekgegevens",
@@ -1331,6 +1337,9 @@
     "removeAction": "Uit bibliotheek verwijderen",
     "removeSuccess": "‘{{name}}’ is uit de gewassenbibliotheek verwijderd.",
     "removeError": "Het gewas kon niet uit de bibliotheek worden verwijderd.",
+    "withdrawAction": "Uit bibliotheek intrekken",
+    "withdrawSuccess": "‘{{name}}’ is uit de gewassenbibliotheek ingetrokken.",
+    "withdrawError": "Het item kon niet uit de gewassenbibliotheek worden ingetrokken.",
     "hardDeleteAction": "Definitief verwijderen",
     "hardDeleteSuccess": "‘{{name}}’ is definitief verwijderd.",
     "hardDeleteError": "Het gewas kon niet definitief worden verwijderd. Waarschijnlijk zijn er nog verwijzingen of herkomstgegevens.",
@@ -1339,6 +1348,11 @@
       "message": "‘{{name}}’ verdwijnt uit de gewassenbibliotheek. Gewassen die al in projecten zijn geïmporteerd, blijven volledig behouden. Je kunt het gewas later opnieuw publiceren.",
       "moderationMessage": "Wil je ‘{{name}}’ echt uit de gewassenbibliotheek verwijderen? Het wordt voor alle gebruikers verwijderd. Al geïmporteerde projectgewassen blijven ongewijzigd. Kies de moderatiereden.",
       "reasonLabel": "Reden"
+    },
+    "withdrawDialog": {
+      "title": "Uit bibliotheek intrekken?",
+      "message": "‘{{name}}’ wordt uit de gewassenbibliotheek ingetrokken. Al geïmporteerde projectgewassen blijven ongewijzigd. Je kunt dit op elk moment ongedaan maken door je gewas opnieuw te publiceren.",
+      "confirm": "Intrekken"
     },
     "hardDeleteDialog": {
       "title": "Definitief verwijderen?",

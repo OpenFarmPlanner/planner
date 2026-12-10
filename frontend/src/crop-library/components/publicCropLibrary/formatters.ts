@@ -112,6 +112,12 @@ export function storePublicCropLibraryViewState(viewState: PublicCropLibraryView
   window.localStorage.setItem(PUBLIC_CROP_LIBRARY_VIEW_STATE_STORAGE_KEY, JSON.stringify(viewState));
 }
 
+export function clearStoredPublicCropSelection(): void {
+  window.localStorage.removeItem(SELECTED_PUBLIC_CROP_STORAGE_KEY);
+  window.localStorage.removeItem(LEGACY_SELECTED_PUBLIC_CROP_STORAGE_KEY);
+  window.localStorage.removeItem(PUBLIC_CROP_LIBRARY_VIEW_STATE_STORAGE_KEY);
+}
+
 /**
  * Entry title in the active UI language.
  *

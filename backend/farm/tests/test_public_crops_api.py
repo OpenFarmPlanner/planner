@@ -5773,6 +5773,155 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             created_by=moderator,
         ).exists())
 
+    def test_public_crop_serializer_exposes_is_contributor_only_for_author(self):
+        moderator = User.objects.create_user(
+            username='contrib-flag-mod',
+            email='contrib-flag-mod@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(moderator)
+        public_crop = PublicCrop.objects.create(
+            name='Buckwheat',
+            variety='BIO',
+            status=PublicCrop.STATUS_PUBLISHED,
+            created_by=self.user,
+        )
+
+        author_response = self.client.get(f'/openfarmplanner/api/public-crops/{public_crop.id}/')
+        self.assertEqual(author_response.status_code, status.HTTP_200_OK)
+        self.assertTrue(author_response.data['is_contributor'])
+
+        self.client.force_authenticate(user=moderator)
+        mod_response = self.client.get(f'/openfarmplanner/api/public-crops/{public_crop.id}/')
+        self.assertEqual(mod_response.status_code, status.HTTP_200_OK)
+        self.assertFalse(mod_response.data['is_contributor'])
+
+    def test_retrieve_withdrawn_entry_returns_context_only_for_contributor_or_moderator(self):
+        other_user = User.objects.create_user(
+            username='unrelated-reader',
+            email='unrelated-reader@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        moderator = User.objects.create_user(
+            username='withdrawn-reader-mod',
+            email='withdrawn-reader-mod@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(moderator)
+        other_project = Project.objects.create(name='Other Farm', slug='other-farm-2463')
+        ProjectMembership.objects.create(
+            project=other_project,
+            user=self.user,
+            role=ProjectMembership.ROLE_ADMIN,
+        )
+
+        public_crop = PublicCrop.objects.create(
+            name='Buckwheat',
+            variety='BIO',
+            status=PublicCrop.STATUS_WITHDRAWN,
+            created_by=self.user,
+            source_project=self.project,
+            source_project_crop=self.crop,
+        )
+        Crop.objects.filter(pk=self.crop.pk).update(source_public_crop=public_crop)
+
+        # Contributor with active project matching the source crop gets republish crop link.
+        contrib_response = self.client.get(f'/openfarmplanner/api/public-crops/{public_crop.id}/')
+        self.assertEqual(contrib_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(contrib_response.data['code'], 'public_crop_withdrawn')
+        self.assertEqual(contrib_response.data['entry_status'], PublicCrop.STATUS_WITHDRAWN)
+        self.assertEqual(contrib_response.data['public_crop_id'], public_crop.id)
+        self.assertEqual(contrib_response.data['source_crop_id'], self.crop.id)
+        self.assertFalse(contrib_response.data['can_restore'])
+
+        # Switching to another project hides the crop id from the first project.
+        other_project_response = self.client.get(
+            f'/openfarmplanner/api/public-crops/{public_crop.id}/',
+            HTTP_X_PROJECT_ID=str(other_project.id),
+        )
+        self.assertEqual(other_project_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(other_project_response.data['code'], 'public_crop_withdrawn')
+        self.assertIsNone(other_project_response.data['source_crop_id'])
+
+        # Moderator (not the contributor) can restore, without receiving private crop ids.
+        self.client.force_authenticate(user=moderator)
+        mod_response = self.client.get(f'/openfarmplanner/api/public-crops/{public_crop.id}/')
+        self.assertEqual(mod_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(mod_response.data['code'], 'public_crop_withdrawn')
+        self.assertEqual(mod_response.data['entry_status'], PublicCrop.STATUS_WITHDRAWN)
+        self.assertTrue(mod_response.data['can_restore'])
+        self.assertIsNone(mod_response.data['source_crop_id'])
+
+        # Unrelated users receive a plain 404 with no unpublished metadata.
+        self.client.force_authenticate(user=other_user)
+        other_response = self.client.get(f'/openfarmplanner/api/public-crops/{public_crop.id}/')
+        self.assertEqual(other_response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn('code', other_response.data)
+        self.assertNotIn('entry_status', other_response.data)
+
+    def test_retrieve_removed_and_draft_entries_respect_visibility(self):
+        other_user = User.objects.create_user(
+            username='removed-unrelated-reader',
+            email='removed-unrelated-reader@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        moderator = User.objects.create_user(
+            username='removed-reader-mod',
+            email='removed-reader-mod@example.com',
+            password='testpass',
+            is_active=True,
+        )
+        grant_public_library_moderator_access(moderator)
+
+        removed = PublicCrop.objects.create(
+            name='Tomato',
+            variety='Removed Variety',
+            status=PublicCrop.STATUS_REMOVED,
+            removal_reason=PublicCrop.REMOVAL_REASON_DUPLICATE,
+            created_by=self.user,
+            source_project=self.project,
+            source_project_crop=self.crop,
+        )
+        draft = PublicCrop.objects.create(
+            name='Tomato',
+            variety='Draft Variety',
+            status=PublicCrop.STATUS_DRAFT,
+            created_by=self.user,
+        )
+
+        # Contributor sees removed status, but cannot self-republish or restore.
+        contrib_removed = self.client.get(f'/openfarmplanner/api/public-crops/{removed.id}/')
+        self.assertEqual(contrib_removed.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(contrib_removed.data['code'], 'public_crop_removed')
+        self.assertEqual(contrib_removed.data['entry_status'], PublicCrop.STATUS_REMOVED)
+        self.assertFalse(contrib_removed.data['can_restore'])
+        self.assertIsNone(contrib_removed.data['source_crop_id'])
+
+        # Drafts never expose structured unavailable metadata.
+        contrib_draft = self.client.get(f'/openfarmplanner/api/public-crops/{draft.id}/')
+        self.assertEqual(contrib_draft.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn('code', contrib_draft.data)
+
+        # Moderator sees removed status with restore capability, and plain 404 for draft.
+        self.client.force_authenticate(user=moderator)
+        mod_removed = self.client.get(f'/openfarmplanner/api/public-crops/{removed.id}/')
+        self.assertEqual(mod_removed.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(mod_removed.data['code'], 'public_crop_removed')
+        self.assertTrue(mod_removed.data['can_restore'])
+        mod_draft = self.client.get(f'/openfarmplanner/api/public-crops/{draft.id}/')
+        self.assertEqual(mod_draft.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn('code', mod_draft.data)
+
+        # Unrelated user receives a plain 404.
+        self.client.force_authenticate(user=other_user)
+        other_removed = self.client.get(f'/openfarmplanner/api/public-crops/{removed.id}/')
+        self.assertEqual(other_removed.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertNotIn('code', other_removed.data)
+
     def test_moderator_can_restore_a_removed_public_crop(self):
         moderator = User.objects.create_user(
             username='restore-moderator',

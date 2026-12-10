@@ -28,6 +28,7 @@ const publicCropApiMocks = vi.hoisted(() => ({
   getTranslations: vi.fn(),
   updateTranslations: vi.fn(),
   remove: vi.fn(),
+  restore: vi.fn(),
 }));
 
 const authMocks = vi.hoisted(() => ({
@@ -105,6 +106,7 @@ vi.mock('../api/api', async () => {
       getTranslations: publicCropApiMocks.getTranslations,
       updateTranslations: publicCropApiMocks.updateTranslations,
       remove: publicCropApiMocks.remove,
+      restore: publicCropApiMocks.restore,
     },
   };
 });
@@ -253,6 +255,7 @@ function renderPage(initialEntries: string[] = ['/app/crop-library']): ReturnTyp
             <Routes>
               <Route path="/app" element={<TestAppShell />}>
                 <Route path="crop-library" element={<PublicCropLibraryPage />} />
+                <Route path="crops" element={<h1>Kulturen</h1>} />
                 <Route path="public-library-moderation" element={<h1>Moderation</h1>} />
                 <Route path="dashboard" element={<h1>Hauptseite</h1>} />
               </Route>
@@ -2775,6 +2778,219 @@ describe('PublicCropLibraryPage', () => {
 
       expect(within(cropDetailHeader).queryByText('Vorschlag in Prüfung')).not.toBeInTheDocument();
       expect(within(cropDetailHeader).getByRole('button', { name: 'Importieren und verknüpfen' })).toBeEnabled();
+    });
+  });
+
+  describe('withdrawn, removed, and stale selected entries (#2463)', () => {
+    it('deselects a stale discussion deep link once without looping and clears URL and storage', async () => {
+      window.localStorage.setItem('selectedPublicCropId', '21');
+      window.localStorage.setItem('selectedPublicCultureId', '21');
+      window.localStorage.setItem('publicCropLibraryViewState', JSON.stringify({
+        cropId: 21,
+        tab: 'discussion',
+        discussionId: 5,
+        query: '',
+        listScrollTop: 0,
+      }));
+      publicCropApiMocks.get.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+
+      renderPage(['/app/crop-library?cropId=21&tab=discussion&discussionId=5']);
+
+      expect(await screen.findByText('Dieser Eintrag ist nicht mehr in der Kulturbibliothek.')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Die Kulturbibliothek wächst mit der Community' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crop-library');
+      });
+      expect(window.localStorage.getItem('selectedPublicCropId')).toBeNull();
+      expect(window.localStorage.getItem('selectedPublicCultureId')).toBeNull();
+      expect(window.localStorage.getItem('publicCropLibraryViewState')).toBeNull();
+      expect(publicCropApiMocks.list).toHaveBeenCalledTimes(1);
+      expect(publicCropApiMocks.get).toHaveBeenCalledTimes(1);
+      expect(publicCropApiMocks.get).toHaveBeenCalledWith(21);
+      expect(publicCropApiMocks.discussionTopics).not.toHaveBeenCalled();
+      expect(publicCropApiMocks.versions).not.toHaveBeenCalled();
+    });
+
+    it('clears stale stored view state on /app/crop-library without looping', async () => {
+      window.localStorage.setItem('selectedPublicCropId', '21');
+      window.localStorage.setItem('publicCropLibraryViewState', JSON.stringify({
+        cropId: 21,
+        tab: 'discussion',
+        discussionId: 9,
+        query: '',
+        listScrollTop: 0,
+      }));
+      publicCropApiMocks.get.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+
+      renderPage(['/app/crop-library']);
+
+      expect(await screen.findByText('Dieser Eintrag ist nicht mehr in der Kulturbibliothek.')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crop-library');
+      });
+      expect(window.localStorage.getItem('selectedPublicCropId')).toBeNull();
+      expect(window.localStorage.getItem('publicCropLibraryViewState')).toBeNull();
+      expect(publicCropApiMocks.list).toHaveBeenCalledTimes(1);
+      expect(publicCropApiMocks.get).toHaveBeenCalledTimes(1);
+    });
+
+    it('links the entry contributor to their own crop to republish a withdrawn entry', async () => {
+      const user = userEvent.setup();
+      publicCropApiMocks.get.mockRejectedValue({
+        isAxiosError: true,
+        response: {
+          status: 404,
+          data: {
+            code: 'public_crop_withdrawn',
+            entry_status: 'withdrawn',
+            public_crop_id: 21,
+            source_crop_id: 77,
+            can_restore: false,
+          },
+        },
+      });
+
+      renderPage(['/app/crop-library?cropId=21&tab=discussion']);
+
+      expect(await screen.findByText('Dieser Eintrag wurde zurückgezogen und ist nicht mehr in der Kulturbibliothek.')).toBeInTheDocument();
+      const republishLink = screen.getByRole('link', { name: 'Kultur zum Wiederveröffentlichen öffnen' });
+      expect(republishLink).toHaveAttribute('href', '/app/crops?cropId=77');
+      expect(screen.queryByRole('button', { name: 'Wiederherstellen' })).not.toBeInTheDocument();
+
+      await user.click(republishLink);
+      expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crops?cropId=77');
+      expect(screen.getByRole('heading', { name: 'Kulturen' })).toBeInTheDocument();
+    });
+
+    it('lets a moderator restore a withdrawn or removed entry directly from the notice', async () => {
+      const user = userEvent.setup();
+      authMocks.user.is_public_library_moderator = true;
+      const restoredEntry: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Buchweizen',
+        variety: 'Buchweizen BIO',
+        crop_species_name: 'Buchweizen',
+        status: 'published',
+      };
+      publicCropApiMocks.get.mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 404,
+          data: {
+            code: 'public_crop_removed',
+            entry_status: 'removed',
+            public_crop_id: 21,
+            source_crop_id: null,
+            can_restore: true,
+          },
+        },
+      });
+      publicCropApiMocks.restore.mockResolvedValueOnce({ data: restoredEntry });
+      publicCropApiMocks.list
+        .mockResolvedValueOnce(paginated(publicCrops))
+        .mockResolvedValueOnce(paginated([restoredEntry, ...publicCrops]));
+
+      renderPage(['/app/crop-library?cropId=21&tab=discussion']);
+
+      expect(await screen.findByText('Dieser Eintrag wurde entfernt und ist nicht mehr in der Kulturbibliothek.')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Kulturbibliothek moderieren' })).toHaveAttribute('href', '/app/public-library-moderation');
+
+      await user.click(screen.getByRole('button', { name: 'Wiederherstellen' }));
+
+      await waitFor(() => {
+        expect(publicCropApiMocks.restore).toHaveBeenCalledWith(21);
+      });
+      expect(await screen.findByRole('heading', { level: 2, name: 'Buchweizen' })).toBeInTheDocument();
+      expect(screen.queryByText('Dieser Eintrag wurde entfernt und ist nicht mehr in der Kulturbibliothek.')).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crop-library?cropId=21');
+      });
+    });
+
+    it('frames removing your own entry as reversible withdrawal without a moderation reason and settles without looping', async () => {
+      const user = userEvent.setup();
+      const snackbarSpy = vi.fn<(event: Event) => void>();
+      window.addEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+      authMocks.user.is_public_library_moderator = true;
+      const ownCrop: PublicCrop = {
+        ...publicCrops[0],
+        id: 21,
+        name: 'Buchweizen',
+        variety: 'Buchweizen BIO',
+        crop_species_name: 'Buchweizen',
+        is_contributor: true,
+      };
+      publicCropApiMocks.list
+        .mockResolvedValueOnce(paginated([ownCrop, publicCrops[1]]))
+        .mockResolvedValue(paginated([publicCrops[1]]));
+      publicCropApiMocks.remove.mockResolvedValueOnce({ data: { ...ownCrop, status: 'withdrawn' } });
+      publicCropApiMocks.get.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+
+      renderPage(['/app/crop-library?cropId=21&tab=discussion']);
+
+      await screen.findByRole('heading', { level: 2, name: 'Buchweizen' });
+      await user.click(screen.getByRole('button', { name: 'Moderation' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Aus Bibliothek zurückziehen' }));
+
+      const withdrawDialog = await screen.findByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' });
+      expect(within(withdrawDialog).getByText(/rückgängig machen, indem du deine Kultur wieder veröffentlichst/i)).toBeInTheDocument();
+      expect(within(withdrawDialog).queryByLabelText('Grund')).not.toBeInTheDocument();
+
+      const confirmButton = within(withdrawDialog).getByRole('button', { name: 'Zurückziehen' });
+      expect(confirmButton).toBeEnabled();
+      await user.click(confirmButton);
+
+      await waitFor(() => {
+        expect(publicCropApiMocks.remove).toHaveBeenCalledWith(21, undefined);
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Aus Bibliothek zurückziehen?' })).not.toBeInTheDocument();
+      });
+      await waitFor(() => {
+        expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crop-library');
+      });
+      expect(window.localStorage.getItem('selectedPublicCropId')).toBeNull();
+      expect(window.localStorage.getItem('publicCropLibraryViewState')).toBeNull();
+      expect(await screen.findByRole('heading', { name: 'Die Kulturbibliothek wächst mit der Community' })).toBeInTheDocument();
+      // Initial load + post-withdraw reload only (no loop, no stale get(21)).
+      expect(publicCropApiMocks.list).toHaveBeenCalledTimes(2);
+      expect(publicCropApiMocks.get).not.toHaveBeenCalled();
+      const event = snackbarSpy.mock.calls.at(-1)?.[0] as CustomEvent<GlobalSnackbarDetail>;
+      expect(event.detail.message).toBe('„Buchweizen (Buchweizen BIO)“ wurde aus der Kulturbibliothek zurückgezogen.');
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, snackbarSpy);
+    });
+
+    it('deselects once when Browser Back lands on a crop that became unavailable while mounted', async () => {
+      const user = userEvent.setup();
+      publicCropApiMocks.get.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+
+      renderPage(['/app/crop-library?cropId=21&tab=discussion', '/app/crop-library?cropId=1']);
+
+      await screen.findByRole('heading', { level: 2, name: 'Tomate' });
+      await user.click(screen.getByRole('button', { name: 'Browser zurück' }));
+
+      expect(await screen.findByText('Dieser Eintrag ist nicht mehr in der Kulturbibliothek.')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crop-library');
+      });
+      expect(publicCropApiMocks.get).toHaveBeenCalledTimes(1);
+      expect(publicCropApiMocks.get).toHaveBeenCalledWith(21);
+      expect(publicCropApiMocks.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('settles cleanly on mobile viewports for a withdrawn deep link', async () => {
+      mockMobileViewport();
+      publicCropApiMocks.get.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+
+      renderPage(['/app/crop-library?cropId=21&tab=discussion']);
+
+      expect(await screen.findByText('Dieser Eintrag ist nicht mehr in der Kulturbibliothek.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Kultur auswählen' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crop-library');
+      });
+      expect(publicCropApiMocks.list).toHaveBeenCalledTimes(1);
     });
   });
 });

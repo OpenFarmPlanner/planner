@@ -1046,6 +1046,12 @@
       "notSpecified": "Not specified",
       "noNotes": "No notes yet.",
       "collaborationLoadError": "Discussion and version history could not be loaded.",
+      "entryUnavailable": {
+        "generic": "This entry is no longer in the crop library.",
+        "withdrawn": "This entry was withdrawn and is no longer in the crop library.",
+        "removed": "This entry was removed and is no longer in the crop library.",
+        "openCropToRepublish": "Open crop to publish again"
+      },
       "sections": {
         "general": "General information",
         "metadata": "Library data",
@@ -1331,6 +1337,9 @@
     "removeAction": "Remove from library",
     "removeSuccess": "\"{{name}}\" was removed from the crop library.",
     "removeError": "The crop could not be removed from the library.",
+    "withdrawAction": "Withdraw from library",
+    "withdrawSuccess": "\"{{name}}\" was withdrawn from the crop library.",
+    "withdrawError": "The entry could not be withdrawn from the crop library.",
     "hardDeleteAction": "Permanently delete",
     "hardDeleteSuccess": "\"{{name}}\" was permanently deleted.",
     "hardDeleteError": "The crop could not be permanently deleted. There are probably still references or provenance data.",
@@ -1339,6 +1348,11 @@
       "message": "\"{{name}}\" disappears from the crop library. Crops already imported into projects remain fully intact. You can publish the crop again later.",
       "moderationMessage": "Are you sure you want to remove \"{{name}}\" from the crop library? It will be removed for all users. Already imported project crops remain unchanged. Please select the moderation reason.",
       "reasonLabel": "Reason"
+    },
+    "withdrawDialog": {
+      "title": "Withdraw from library?",
+      "message": "\"{{name}}\" will be withdrawn from the crop library. Already imported project crops remain unchanged. You can undo this at any time by publishing your crop again.",
+      "confirm": "Withdraw"
     },
     "hardDeleteDialog": {
       "title": "Permanently delete?",

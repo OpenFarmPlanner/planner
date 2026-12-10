@@ -11,6 +11,7 @@ import {
   arePublicValuesEqual,
   buildPublicCropDescriptionDrafts,
   buildThreadCommentTree,
+  clearStoredPublicCropSelection,
   compareComments,
   formatDays,
   formatDiscussionPreview,
@@ -110,6 +111,24 @@ describe('getStoredPublicCropId', () => {
 
   it('has no id when neither key is set', () => {
     expect(getStoredPublicCropId()).toBeNull();
+  });
+
+  it('clears the current key, legacy key, and stored library view state together', () => {
+    window.localStorage.setItem(SELECTED_PUBLIC_CROP_STORAGE_KEY, '21');
+    window.localStorage.setItem(LEGACY_SELECTED_PUBLIC_CROP_STORAGE_KEY, '21');
+    window.localStorage.setItem(PUBLIC_CROP_LIBRARY_VIEW_STATE_STORAGE_KEY, JSON.stringify({
+      cropId: 21,
+      tab: 'discussion',
+      discussionId: 5,
+      query: '',
+      listScrollTop: 0,
+    }));
+
+    clearStoredPublicCropSelection();
+
+    expect(window.localStorage.getItem(SELECTED_PUBLIC_CROP_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(LEGACY_SELECTED_PUBLIC_CROP_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(PUBLIC_CROP_LIBRARY_VIEW_STATE_STORAGE_KEY)).toBeNull();
   });
 });
 

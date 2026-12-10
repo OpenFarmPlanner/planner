@@ -1075,6 +1075,12 @@
       "notSpecified": "Non specificato",
       "noNotes": "Nessuna nota ancora presente.",
       "collaborationLoadError": "Impossibile caricare discussione e cronologia delle versioni.",
+      "entryUnavailable": {
+        "generic": "Questa voce non è più nella biblioteca delle colture.",
+        "withdrawn": "Questa voce è stata ritirata e non è più nella biblioteca delle colture.",
+        "removed": "Questa voce è stata rimossa e non è più nella biblioteca delle colture.",
+        "openCropToRepublish": "Apri coltura per pubblicare di nuovo"
+      },
       "sections": {
         "general": "Informazioni generali",
         "metadata": "Dati della biblioteca",
@@ -1365,6 +1371,9 @@
     "removeAction": "Rimuovi dalla biblioteca",
     "removeSuccess": "«{{name}}» è stata rimossa dalla biblioteca.",
     "removeError": "Impossibile rimuovere la coltura dalla biblioteca.",
+    "withdrawAction": "Ritira dalla biblioteca",
+    "withdrawSuccess": "«{{name}}» è stata ritirata dalla biblioteca delle colture.",
+    "withdrawError": "Impossibile ritirare la voce dalla biblioteca delle colture.",
     "hardDeleteAction": "Elimina definitivamente",
     "hardDeleteSuccess": "«{{name}}» è stata eliminata definitivamente.",
     "hardDeleteError": "Impossibile eliminare definitivamente la coltura. Probabilmente esistono ancora riferimenti o dati di provenienza.",
@@ -1373,6 +1382,11 @@
       "message": "«{{name}}» scompare dalla biblioteca. Le colture già importate nei progetti restano completamente intatte. Potrai pubblicare di nuovo la coltura in seguito.",
       "moderationMessage": "Vuoi davvero rimuovere «{{name}}» dalla biblioteca delle colture? Verrà rimossa per tutti gli utenti. Le colture già importate nei progetti rimangono invariate. Seleziona il motivo della moderazione.",
       "reasonLabel": "Motivo"
+    },
+    "withdrawDialog": {
+      "title": "Ritirare dalla biblioteca?",
+      "message": "«{{name}}» verrà ritirata dalla biblioteca delle colture. Le colture già importate nei progetti rimangono invariate. Puoi annullare l'operazione in qualsiasi momento pubblicando di nuovo la tua coltura.",
+      "confirm": "Ritira"
     },
     "hardDeleteDialog": {
       "title": "Eliminare definitivamente?",
