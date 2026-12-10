@@ -1,0 +1,32 @@
+id = "2503-moderation-queue-api-mcp"
+category = "new"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "Moderatoren der Kulturbibliothek können die Moderationswarteschlange jetzt über API und MCP lesend abrufen."
+details = "Unter Kontoeinstellungen → API-Zugriff lässt sich für ein Projekt-API-Token der Lesezugriff auf die Moderationswarteschlange freischalten. Einträge zeigen Diffs, Verlauf, Kommentare und mögliche Aktionen ohne E-Mail-Adressen; Entscheidungen bleiben der Weboberfläche vorbehalten."
+
+[text.en]
+summary = "Crop library moderators can now read the moderation queue via the API and remote MCP."
+details = "Under Account settings → API access, moderators can opt a project API token into read-only moderation queue access. Items include diffs, decision history, comments and available UI actions without email addresses; decisions remain in the web interface."
+
+[text.fr]
+summary = "Les modérateurs de la bibliothèque de cultures peuvent désormais consulter la file de modération en lecture seule via l'API et MCP."
+details = "Dans Paramètres du compte → Accès à l'API, un modérateur peut activer la lecture de la file de modération sur un jeton d'API de projet. Les entrées affichent les différences, l'historique, les commentaires et les actions possibles sans adresse e-mail ; les décisions restent dans l'interface web."
+
+[text.es]
+summary = "Los moderadores de la biblioteca de cultivos ya pueden consultar la cola de moderación en modo de solo lectura mediante la API y MCP."
+details = "En Ajustes de la cuenta → Acceso a la API, un moderador puede activar el acceso de lectura a la cola de moderación en un token de API de proyecto. Cada propuesta muestra diferencias, historial, comentarios y acciones disponibles sin direcciones de correo; las decisiones siguen en la interfaz web."
+
+[text.it]
+summary = "I moderatori della biblioteca delle colture possono ora consultare la coda di moderazione in sola lettura tramite API e MCP."
+details = "In Impostazioni account → Accesso API un moderatore può attivare la lettura della coda di moderazione su un token API di progetto. Ogni proposta mostra differenze, cronologia, commenti e azioni disponibili senza indirizzi e-mail; le decisioni restano nell'interfaccia web."
+
+[text.pt]
+summary = "Os moderadores da biblioteca de culturas já podem consultar a fila de moderação apenas em leitura através da API e de MCP."
+details = "Em Definições da conta → Acesso à API, é possível ativar a leitura da fila de moderação num token de API de projeto. Os itens incluem diferenças, histórico, comentários e ações disponíveis sem endereços de e-mail; as decisões mantêm-se na interface web."
+
+[text.nl]
+summary = "Moderatoren van de gewassenbibliotheek kunnen de moderatiewachtrij nu alleen-lezen opvragen via de API en MCP."
+details = "Onder Accountinstellingen → API-toegang kunnen moderatoren voor een project-API-token alleen-lezen toegang tot de moderatiewachtrij inschakelen. Items tonen diffs, beslisgeschiedenis, opmerkingen en beschikbare acties zonder e-mailadressen; beslissingen blijven in de webinterface."

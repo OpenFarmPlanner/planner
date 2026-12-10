@@ -6,9 +6,13 @@ import type { ApiToken, ApiTokenCreated } from '../api/types';
 
 const authUser: {
   is_superuser: boolean;
+  is_staff: boolean;
+  is_public_library_moderator: boolean;
   memberships: { project_id: number; project_name: string; role: 'admin' | 'member' }[];
 } = {
   is_superuser: false,
+  is_staff: false,
+  is_public_library_moderator: false,
   memberships: [
     { project_id: 1, project_name: 'Hof Nord', role: 'admin' as const },
     { project_id: 2, project_name: 'Hof Süd', role: 'member' as const },
@@ -39,6 +43,7 @@ function token(overrides: Partial<ApiToken> = {}): ApiToken {
     project_name: 'Hof Nord',
     scope: 'read',
     library_direct_edit: false,
+    library_moderation_read: false,
     token_prefix: 'abcd1234',
     status: 'active',
     created_at: '2026-07-01T10:00:00Z',
@@ -59,6 +64,8 @@ describe('AccountSettingsApiTokensCard', () => {
     createMock.mockReset();
     revokeMock.mockReset();
     authUser.is_superuser = false;
+    authUser.is_staff = false;
+    authUser.is_public_library_moderator = false;
   });
 
   it('shows the short scope intro without a lead-in before the docs link', async () => {
@@ -285,6 +292,49 @@ describe('AccountSettingsApiTokensCard', () => {
     render(<AccountSettingsApiTokensCard />);
 
     expect(await screen.findByText('Bibliothek direkt')).toBeInTheDocument();
+  });
+
+  it('offers moderation queue read access only to moderators, including read tokens (#2503)', async () => {
+    const user = userEvent.setup();
+    listMock.mockResolvedValue({ data: [] });
+    createMock.mockResolvedValue({
+      data: createdToken({ scope: 'read', library_moderation_read: true }),
+    });
+
+    const { unmount } = render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    expect(screen.queryByRole('switch', { name: 'Moderationswarteschlange lesen' })).not.toBeInTheDocument();
+    unmount();
+
+    authUser.is_public_library_moderator = true;
+    render(<AccountSettingsApiTokensCard />);
+    await screen.findByText('Du hast noch keine API-Tokens erstellt.');
+    await user.click(screen.getByRole('button', { name: 'Token erstellen' }));
+    await user.type(screen.getByLabelText('Name'), 'Moderation triage');
+    const modRead = screen.getByRole('switch', { name: 'Moderationswarteschlange lesen' });
+    expect(modRead).toHaveAccessibleDescription(
+      'Dieses Token darf die Moderationswarteschlange der Kulturbibliothek nur lesend abrufen (ohne Entscheidungen).',
+    );
+    await user.click(modRead);
+    await user.click(screen.getAllByRole('button', { name: 'Token erstellen' })[0]);
+
+    await waitFor(() => expect(createMock).toHaveBeenCalledTimes(1));
+    expect(createMock).toHaveBeenCalledWith({
+      name: 'Moderation triage',
+      project: 1,
+      scope: 'read',
+      expires_at: null,
+      library_moderation_read: true,
+    });
+  });
+
+  it('marks a token with moderation queue read access', async () => {
+    listMock.mockResolvedValue({ data: [token({ scope: 'read', library_moderation_read: true })] });
+
+    render(<AccountSettingsApiTokensCard />);
+
+    expect(await screen.findByText('Moderation (lesen)')).toBeInTheDocument();
   });
 
   it('shows the plaintext token once, with an explicit one-time warning', async () => {

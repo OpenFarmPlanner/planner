@@ -166,6 +166,40 @@ request: once the owner is no longer an active superuser, the token behaves
 like any other token. Approving or rejecting proposals, deleting entries and
 species approval stay session-only.
 
+### Moderation queue read access (moderator opt-in)
+
+A crop-library moderator can create a project API token (of any scope, including
+`read`) with `library_moderation_read: true` — account settings show the switch
+only to public-library moderators (#2503). Such a token gains **read-only**
+access to the crop-library moderation queue:
+
+- `GET /api/public-crops/moderation-queue/` — paginated list of queued
+  contributions (`pending` by default). Supported query parameters:
+  - `status`: `pending` (default), `decided`, `approved`, `partially_approved`,
+    `rejected`, or `all`
+  - `kind`: `new_publish` (new entry), `edit` (direct edit / proposal),
+    `sync_push` (project-crop sync push / update), or `restore` (version restore)
+  - `crop_species`: integer `CropSpecies` ID
+  - `contributor`: case-insensitive substring match against the contributor's
+    public display name only (never email, username, or legal name)
+  - `min_age_days` / `max_age_days`: non-negative integer age bounds in days
+  - `page` / `page_size`: standard pagination (default 100, max 1000)
+- `GET /api/public-crops/moderation-queue/{id}/` — full read-only detail of one
+  contribution: field-level `review` diff against the base revision (identical to
+  the moderation UI), `decision_history`, `moderator_comments`, privacy-safe
+  `contributor` (`display_name` and `trust_level` only, never email or private
+  account data), `possible_duplicates`, `merge_candidates`, `curation_status`,
+  `field_provenance`, and `available_actions` (the actions the caller could
+  perform in the web UI, e.g. `approve`, `approve_fields`, `reject`).
+
+Guard rails: the endpoints accept only `GET`/`HEAD`/`OPTIONS`; approving,
+rejecting, or merging through the API is rejected and stays in the web UI.
+Normal read throttles (`api_token_read`) apply, reads made with a moderator
+token are logged to the application audit log without secrets or emails, and
+moderator status is re-checked on every request (losing moderator access revokes
+queue reads immediately). The same two read operations are exposed over MCP as
+`list_moderation_queue` and `get_moderation_queue_item` ([mcp.md](./mcp.md)).
+
 Explicitly **not** reachable with any token, in this version:
 
 - every `DELETE` except crop soft-delete with a `delete` token
@@ -174,7 +208,7 @@ Explicitly **not** reachable with any token, in this version:
 - API-token management itself — a token cannot mint another token
 - Django admin
 - history restore endpoints
-- public crop-library moderation
+- public crop-library moderation **decisions** (approve, reject, remove, restore)
 
 Opting a new endpoint in is a deliberate one-line change: add
 `api_token_actions = {...}` to the view. It also **publishes** the operation in

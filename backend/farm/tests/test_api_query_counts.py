@@ -1670,6 +1670,40 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/public-crops/pending-change-proposals/', 6,
         )
 
+    def test_public_crop_moderation_queue_list_query_count(self):
+        """Read-only moderation queue list (#2503) resolves entry, species,
+        contributor public profile + trust profile, reviewer profile, and
+        `available_actions` in a constant number of queries per page."""
+        grant_public_library_moderator_access(self.user)
+        species = CropSpecies.objects.create(
+            name='ModQueue species', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        for index in range(ROW_COUNT):
+            entry = PublicCrop.objects.create(
+                name=f'ModQueue crop {index}',
+                variety=f'Sorte {index}',
+                status='published',
+                crop_species=species,
+                created_by=self.user,
+                version=1,
+            )
+            proposer = User.objects.create_user(
+                username=f'modqueue-proposer-{index}',
+                email=f'modqueue-proposer-{index}@example.com',
+                password='pw',
+            )
+            PublicCropChangeProposal.objects.create(
+                public_crop=entry,
+                proposed_by=proposer,
+                summary=f'ModQueue proposal {index}',
+                proposed_data={'notes': f'note {index}'},
+                **edit_proposal_base(entry, ['notes']),
+            )
+
+        self.assert_list_query_count(
+            '/openfarmplanner/api/public-crops/moderation-queue/', 7,
+        )
+
     def test_public_crop_reports_list_query_count(self):
         """Each open report resolves its entry, the reporter's public profile
         and the entry's current trade names (`current_name`): the first two are

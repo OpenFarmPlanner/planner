@@ -14,7 +14,10 @@ Three independent checks apply to every token-authenticated request:
 
 A view may additionally list ``api_token_library_admin_actions``: crop-library
 reads and syncs reachable only by a token whose superuser owner opted it into
-direct library edits (``ProjectApiToken.edits_library_directly``, #1650).
+direct library edits (``ProjectApiToken.edits_library_directly``, #1650), or
+``api_token_moderation_read_actions``: strictly read-only moderation-queue
+endpoints reachable only by a token whose moderator owner opted it into
+moderation queue reads (``ProjectApiToken.reads_library_moderation``, #2503).
 """
 
 from __future__ import annotations
@@ -88,11 +91,13 @@ class ApiTokenAccessPermission(permissions.BasePermission):
             return True
 
         allowed_actions = set(getattr(view, 'api_token_actions', None) or ())
+        if token.edits_library_directly():
+            allowed_actions |= set(getattr(view, 'api_token_library_admin_actions', ()))
+        if token.reads_library_moderation():
+            allowed_actions |= set(getattr(view, 'api_token_moderation_read_actions', ()))
         if not allowed_actions:
             self.message = 'This endpoint is not available for API tokens.'
             return False
-        if token.edits_library_directly():
-            allowed_actions |= set(getattr(view, 'api_token_library_admin_actions', ()))
 
         action = _resolve_action(request, view)
         if action not in allowed_actions:

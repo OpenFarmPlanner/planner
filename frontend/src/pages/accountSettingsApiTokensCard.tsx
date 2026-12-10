@@ -113,6 +113,9 @@ function ApiTokenTable({ tokens, onRevoke, showActions = true }: ApiTokenTablePr
               {params.row.library_direct_edit ? (
                 <Chip size="small" color="warning" variant="outlined" label={t('apiTokens.libraryDirectEdit')} />
               ) : null}
+              {params.row.library_moderation_read ? (
+                <Chip size="small" color="info" variant="outlined" label={t('apiTokens.libraryModerationRead')} />
+              ) : null}
             </Stack>
           ),
         },
@@ -226,10 +229,15 @@ export default function AccountSettingsApiTokensCard() {
   const [scope, setScope] = useState<ApiTokenScope>('read');
   const [expiresAt, setExpiresAt] = useState('');
   const [libraryDirectEdit, setLibraryDirectEdit] = useState(false);
+  const [libraryModerationRead, setLibraryModerationRead] = useState(false);
 
   const memberships = useMemo(() => user?.memberships ?? [], [user?.memberships]);
   // Only a superuser may opt their own writing token into live library edits (#1650).
   const canEditLibraryDirectly = Boolean(user?.is_superuser) && scope !== 'read';
+  // Only a public-library moderator may opt a token into read-only moderation queue access (#2503).
+  const canReadLibraryModeration = Boolean(
+    user?.is_public_library_moderator || user?.is_staff || user?.is_superuser,
+  );
 
   const loadTokens = useCallback(async () => {
     setLoading(true);
@@ -274,6 +282,7 @@ export default function AccountSettingsApiTokensCard() {
     setScope('read');
     setExpiresAt('');
     setLibraryDirectEdit(false);
+    setLibraryModerationRead(false);
     setFormError(null);
   };
 
@@ -298,6 +307,9 @@ export default function AccountSettingsApiTokensCard() {
         // end-of-day keeps the token usable for the whole chosen day.
         expires_at: expiresAt ? new Date(`${expiresAt}T23:59:59`).toISOString() : null,
         ...(canEditLibraryDirectly && libraryDirectEdit ? { library_direct_edit: true } : {}),
+        ...(canReadLibraryModeration && libraryModerationRead
+          ? { library_moderation_read: true }
+          : {}),
       });
       setCreatedToken(response.data);
       closeForm();
@@ -444,6 +456,23 @@ export default function AccountSettingsApiTokensCard() {
               />
               <FormHelperText id="api-token-library-direct-edit-helper" sx={{ mt: 0 }}>
                 {t('apiTokens.form.libraryDirectEditHelper')}
+              </FormHelperText>
+            </Box>
+          ) : null}
+          {canReadLibraryModeration ? (
+            <Box>
+              <FormControlLabel
+                control={(
+                  <Switch
+                    checked={libraryModerationRead}
+                    onChange={(_, checked) => setLibraryModerationRead(checked)}
+                    slotProps={{ input: { 'aria-describedby': 'api-token-library-moderation-read-helper' } }}
+                  />
+                )}
+                label={t('apiTokens.form.libraryModerationRead')}
+              />
+              <FormHelperText id="api-token-library-moderation-read-helper" sx={{ mt: 0 }}>
+                {t('apiTokens.form.libraryModerationReadHelper')}
               </FormHelperText>
             </Box>
           ) : null}

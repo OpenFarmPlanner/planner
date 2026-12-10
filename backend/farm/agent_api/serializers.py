@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.utils import timezone
 from rest_framework import serializers
 
+from crops.permissions import is_public_library_moderator
 from farm.models import ProjectApiToken, ProjectMembership
 
 # Upper bound on how far into the future a token may be valid. An unbounded
@@ -27,6 +28,7 @@ class ProjectApiTokenSerializer(serializers.ModelSerializer):
             'project_name',
             'scope',
             'library_direct_edit',
+            'library_moderation_read',
             'token_prefix',
             'status',
             'created_at',
@@ -48,6 +50,7 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
     )
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
     library_direct_edit = serializers.BooleanField(default=False)
+    library_moderation_read = serializers.BooleanField(default=False)
 
     def validate_name(self, value: str) -> str:
         """Require a non-empty label so tokens stay distinguishable in the UI."""
@@ -84,11 +87,11 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
             )
         return value
 
-
     def validate(self, attrs: dict) -> dict:
-        """Only a superuser opts their own write token into direct library edits (#1650)."""
+        """Validate superuser direct-edit (#1650) and moderator queue read (#2503) opt-ins."""
+        user = self.context['request'].user
         if attrs.get('library_direct_edit'):
-            if not self.context['request'].user.is_superuser:
+            if not user.is_superuser:
                 raise serializers.ValidationError({
                     'library_direct_edit': (
                         'Only platform administrators can enable direct library edits.'
@@ -97,6 +100,13 @@ class ProjectApiTokenCreateSerializer(serializers.Serializer):
             if attrs.get('scope') == ProjectApiToken.SCOPE_READ:
                 raise serializers.ValidationError({
                     'library_direct_edit': 'Direct library edits need a token that can write.',
+                })
+        if attrs.get('library_moderation_read'):
+            if not is_public_library_moderator(user):
+                raise serializers.ValidationError({
+                    'library_moderation_read': (
+                        'Only crop-library moderators can enable moderation queue read access.'
+                    ),
                 })
         return attrs
 

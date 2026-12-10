@@ -159,7 +159,9 @@
       "expiresAt": "Data di scadenza (facoltativa)",
       "expiresAtHelper": "Lascia vuoto per un token senza scadenza. Al massimo un anno da oggi.",
       "libraryDirectEdit": "Modificare direttamente la biblioteca delle colture",
-      "libraryDirectEditHelper": "Le modifiche alla biblioteca delle colture fatte con questo token vengono pubblicate subito, senza moderazione."
+      "libraryDirectEditHelper": "Le modifiche alla biblioteca delle colture fatte con questo token vengono pubblicate subito, senza moderazione.",
+      "libraryModerationRead": "Leggere la coda di moderazione",
+      "libraryModerationReadHelper": "Questo token può consultare la coda di moderazione della biblioteca delle colture in sola lettura (senza decisioni)."
     },
     "created": {
       "title": "Il tuo nuovo token API",
@@ -169,7 +171,8 @@
       "usageHint": "Usalo come intestazione HTTP: Authorization: Bearer <token>",
       "confirm": "Ho conservato il token"
     },
-    "libraryDirectEdit": "Biblioteca diretta"
+    "libraryDirectEdit": "Biblioteca diretta",
+    "libraryModerationRead": "Moderazione (lettura)"
   },
   "cropLibraryToken": {
     "title": "Token API della biblioteca delle colture",

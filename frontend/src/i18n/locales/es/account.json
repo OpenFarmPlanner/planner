@@ -159,7 +159,9 @@
       "expiresAt": "Fecha de caducidad (opcional)",
       "expiresAtHelper": "Déjalo vacío para un token sin fecha de caducidad. Como máximo, un año en el futuro.",
       "libraryDirectEdit": "Editar directamente la biblioteca de cultivos",
-      "libraryDirectEditHelper": "Los cambios en la biblioteca de cultivos hechos con este token se publican al instante, sin moderación."
+      "libraryDirectEditHelper": "Los cambios en la biblioteca de cultivos hechos con este token se publican al instante, sin moderación.",
+      "libraryModerationRead": "Leer la cola de moderación",
+      "libraryModerationReadHelper": "Este token puede consultar la cola de moderación de la biblioteca de cultivos en modo de solo lectura (sin decisiones)."
     },
     "created": {
       "title": "Tu nuevo token de API",
@@ -169,7 +171,8 @@
       "usageHint": "Úsalo como cabecera HTTP: Authorization: Bearer <token>",
       "confirm": "He guardado el token"
     },
-    "libraryDirectEdit": "Biblioteca directa"
+    "libraryDirectEdit": "Biblioteca directa",
+    "libraryModerationRead": "Moderación (lectura)"
   },
   "cropLibraryToken": {
     "title": "Token de API de la biblioteca de cultivos",

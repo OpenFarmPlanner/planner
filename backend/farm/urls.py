@@ -44,6 +44,7 @@ from .crops.views.bulk_library_update import (
     BulkCropLibraryUpdateApplyView,
     BulkCropLibraryUpdatePreviewView,
 )
+from .crops.views.moderation_queue import PublicCropModerationQueueViewSet
 from .crops.views.task_templates import CropTaskTemplateViewSet
 from .feedback.views import FeedbackView
 from .history.views import (
@@ -155,6 +156,16 @@ urlpatterns = [
         'crops/bulk-library-update/preview/',
         BulkCropLibraryUpdatePreviewView.as_view(),
         name='crop-bulk-library-update-preview',
+    ),
+    path(
+        'public-crops/moderation-queue/',
+        PublicCropModerationQueueViewSet.as_view({'get': 'list'}),
+        name='public-crop-moderation-queue-list',
+    ),
+    path(
+        'public-crops/moderation-queue/<int:pk>/',
+        PublicCropModerationQueueViewSet.as_view({'get': 'retrieve'}),
+        name='public-crop-moderation-queue-detail',
     ),
     # Agent API: OpenAPI description plus the two-step crop import.
     # Registered before the router so the fixed `preview/` segment is not
