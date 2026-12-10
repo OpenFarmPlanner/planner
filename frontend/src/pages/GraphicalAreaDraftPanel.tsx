@@ -33,7 +33,7 @@ export interface AreaMeasurements {
  * stays visible and reports null.
  */
 export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact = false, disabled = false,
-  readOnly = false, allowPartial = false, requireComplete = false, lengthInputRef, onChange }: {
+  readOnly = false, allowPartial = false, requireComplete = false, emptyHint, lengthInputRef, onChange }: {
   lengthM: number | null;
   widthM: number | null;
   autoFocus?: boolean;
@@ -42,6 +42,7 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
   lengthInputRef?: Ref<HTMLInputElement>;
   allowPartial?: boolean;
   requireComplete?: boolean;
+  emptyHint?: string;
   /** Narrow inputs for a toolbar row. */
   compact?: boolean;
   onChange: (lengthM: number | null, widthM: number | null, valid: boolean) => void;
@@ -83,19 +84,21 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
       <Typography variant="body2" role="status">
         {parsedLength !== null && parsedWidth !== null ? t('graphical.draft.area', {
           area: formatLocalizedNumber(parsedLength * parsedWidth, locale, { maximumFractionDigits: 2 }),
-        }) : allowPartial ? null : t('graphical.draft.enterDimensions')}
+        }) : allowPartial ? null : (emptyHint ?? t('graphical.draft.enterDimensions'))}
       </Typography>
     </>
   );
 }
 
 /**
- * The form of a parcel or bed being created in Graphic (#1635): name, length
- * and width. The rectangle on the canvas follows the values before anything is
- * saved, and can be dragged or moved with the arrow keys.
+ * The form of a parcel or bed being created in Graphic (#1635, #2486): name,
+ * length and width. The rectangle on the canvas can be drawn directly on free
+ * parent space or placed automatically from typed dimensions before saving,
+ * and can be dragged, resized or moved with the arrow keys.
  */
 export function GraphicalAreaDraftPanel({
-  title, values, blockedReason, saving, error, onChange, onNudge, onSave, onCancel, inline = false,
+  title, values, blockedReason, placementIssue = null, hasPreview, canDraw = false, saving, error,
+  onChange, onNudge, onSave, onCancel, inline = false,
 }: {
   title: string;
   /** In the sidebar (#1993) instead of floating over the canvas. */
@@ -103,6 +106,12 @@ export function GraphicalAreaDraftPanel({
   values: AreaMeasurements;
   /** Why the area cannot be placed (an unmeasured parcel), or null. */
   blockedReason: string | null;
+  /** Why the entered dimensions cannot be placed in free parent space, or null. */
+  placementIssue?: string | null;
+  /** Whether a preview rectangle is currently shown on the canvas. */
+  hasPreview?: boolean;
+  /** Whether direct drawing on free parent space is available. */
+  canDraw?: boolean;
   saving: boolean;
   error: string | null;
   onChange: (values: AreaMeasurements) => void;
@@ -114,7 +123,8 @@ export function GraphicalAreaDraftPanel({
   const { t } = useTranslation(['fields', 'hierarchy', 'common']);
   const { lengthM, widthM } = values;
   const measured = lengthM !== null && widthM !== null;
-  const canSave = values.name.trim() !== '' && measured && !blockedReason && !saving;
+  const movable = measured && (hasPreview ?? !placementIssue);
+  const canSave = values.name.trim() !== '' && measured && !blockedReason && !placementIssue && !saving;
 
   const update = (changed: Partial<AreaMeasurements>) => onChange({ name: values.name, lengthM, widthM, ...changed });
   const nudge = (event: KeyboardEvent<HTMLElement>) => {
@@ -147,18 +157,22 @@ export function GraphicalAreaDraftPanel({
         <TextField size="small" required autoFocus label={t('graphical.draft.name')} value={values.name}
           onChange={event => update({ name: event.target.value })} />
         <MeasurementFields lengthM={lengthM} widthM={widthM}
+          emptyHint={canDraw && !blockedReason ? t('graphical.draft.enterOrDraw') : undefined}
           onChange={(nextLength, nextWidth) => update({ lengthM: nextLength, widthM: nextWidth })} />
         {blockedReason ? <Alert severity="info">{blockedReason}</Alert> : (
-          <Box>
-            <Button size="small" variant="outlined" startIcon={<OpenWithIcon fontSize="small" />} disabled={!measured}
-              onKeyDown={nudge} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft"
-              aria-description={t('graphical.draft.moveHint')} sx={{ minHeight: 44 }}>
-              {t('graphical.draft.move')}
-            </Button>
-            <Typography variant="caption" color="text.secondary" component="p" sx={{
-              mt: 0.5, display: { xs: 'none', sm: 'block' }, '@media (max-height: 500px)': { display: 'none' },
-            }}>{t('graphical.draft.moveHint')}</Typography>
-          </Box>
+          <>
+            {placementIssue && <Alert severity="warning" role="status" data-testid="graphical-area-draft-no-fit">{placementIssue}</Alert>}
+            <Box>
+              <Button size="small" variant="outlined" startIcon={<OpenWithIcon fontSize="small" />} disabled={!movable}
+                onKeyDown={nudge} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft"
+                aria-description={t('graphical.draft.moveHint')} sx={{ minHeight: 44 }}>
+                {t('graphical.draft.move')}
+              </Button>
+              <Typography variant="caption" color="text.secondary" component="p" sx={{
+                mt: 0.5, display: { xs: 'none', sm: 'block' }, '@media (max-height: 500px)': { display: 'none' },
+              }}>{t('graphical.draft.moveHint')}</Typography>
+            </Box>
+          </>
         )}
         {error && <Alert severity="error">{error}</Alert>}
         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
@@ -293,33 +307,3 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
     </GraphicalContextToolbar>
   );
 });
-
-/**
- * The instruction shown while a parcel or bed is drawn on the canvas (#1635),
- * with the live metric size of the rectangle and a way out.
- */
-export function GraphicalDrawingBanner({ title, sizeLabel, onCancel }: {
-  title: string;
-  /** The live length, width and area of the rectangle, once drawing has started. */
-  sizeLabel: string | null;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation(['fields', 'common']);
-  return (
-    <Paper component="section" aria-label={title} data-graphical-annotation-obstacle data-testid="graphical-draw-banner"
-      elevation={4}
-      sx={{ position: 'absolute', zIndex: 3, top: 12, left: 12, width: 'min(340px, calc(100% - 88px))', px: 1.5, py: 1 }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 0.5, sm: 1 }} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography component="h2" variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>{title}</Typography>
-          {/* Short phone landscape keeps the canvas free: the hint is also in the action name. */}
-          <Typography variant="body2" color="text.secondary"
-            sx={{ '@media (max-height: 500px)': { display: 'none' } }}>{t('graphical.draw.hint')}</Typography>
-          <Typography variant="body2" role="status" aria-live="polite" sx={{ minHeight: '1.5em' }}>{sizeLabel}</Typography>
-        </Box>
-        <Button autoFocus onClick={onCancel} sx={{ minHeight: 44, flexShrink: 0, alignSelf: { xs: 'flex-end', sm: 'center' } }}>
-          {t('common:actions.cancel')}</Button>
-      </Stack>
-    </Paper>
-  );
-}

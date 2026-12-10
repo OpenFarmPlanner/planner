@@ -47,7 +47,7 @@ const stageFrame = (page: Page) => page.evaluate(() => {
   return { left: box.left, top: box.top, meter: 18 * stage!.scaleX() };
 });
 
-test('draws a parcel and a bed as measured rectangles, refined before saving', async ({ page, request }) => {
+test('draws a parcel and a bed directly inside the creation form, refined before saving', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-area-drawing', { loginAsAdmin: true });
   const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
@@ -63,23 +63,28 @@ test('draws a parcel and a bed as measured rectangles, refined before saving', a
 
   // Default view: the length runs across the screen, so a 12 × 6 m drag is 12 m long.
   await page.locator(`[data-graphical-object-target="location:${location.id}"]`).press('Shift+F10');
-  await page.getByRole('menu', { name: LOCATION }).getByRole('menuitem', { name: 'Parzelle zeichnen' }).click();
-  const banner = page.getByRole('region', { name: `Parzelle in „${LOCATION}“ aufziehen` });
-  await expect(banner).toBeVisible();
+  const locationMenu = page.getByRole('menu', { name: LOCATION });
+  await expect(locationMenu.getByRole('menuitem', { name: 'Parzelle zeichnen' })).toHaveCount(0);
+  await locationMenu.getByRole('menuitem', { name: /^Parzelle hinzufügen/ }).click();
+  const panel = page.getByRole('region', { name: 'Neue Parzelle' });
+  await expect(panel).toBeVisible();
   const parcel = (await canvasRect(page, `field-rect-${existing.id}`))!;
   let frame = await stageFrame(page);
   const start = { x: frame.left + parcel.x + parcel.width + 2 * frame.meter, y: frame.top + parcel.y + frame.meter };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 6 * frame.meter, start.y + 3 * frame.meter, { steps: 4 });
-  await expect(banner.getByRole('status')).toHaveText('6 × 3 m (18 m²)');
+  await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('6');
+  await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('3');
+  await expect(panel.getByRole('status')).toHaveText('Fläche: 18 m²');
   await page.mouse.move(start.x + 12 * frame.meter, start.y + 6 * frame.meter, { steps: 4 });
-  await expect(banner.getByRole('status')).toHaveText('12 × 6 m (72 m²)');
-  await page.mouse.up();
-  await expect(banner).toBeHidden();
-  const panel = page.getByRole('region', { name: 'Neue Parzelle' });
   await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('12');
   await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('6');
+  await expect(panel.getByRole('status')).toHaveText('Fläche: 72 m²');
+  await page.mouse.up();
+  await expect(panel).toBeVisible();
+  // Pointer release retains the draft without writing anything yet.
+  expect((await apiRequest<{ results: unknown[] }>(page, 'GET', `/fields/?location=${location.id}`)).results).toHaveLength(1);
   // Refining the measurements resizes the rectangle without moving it.
   await expect.poll(() => canvasRect(page, 'field-rect--1')).not.toBeNull();
   const drawn = (await canvasRect(page, 'field-rect--1'))!;
@@ -105,22 +110,22 @@ test('draws a parcel and a bed as measured rectangles, refined before saving', a
   // After a quarter turn the length runs down the screen; two corner clicks draw a 3 × 1 m bed.
   await activateCanvasTool(page, 'Ansicht um 90° nach rechts drehen');
   await page.locator(`[data-graphical-object-target="field:${existing.id}"]`).press('Shift+F10');
-  await page.getByRole('menu', { name: 'Bestandsparzelle' }).getByRole('menuitem', { name: 'Beet zeichnen' }).click();
-  const bedBanner = page.getByRole('region', { name: 'Beet in „Bestandsparzelle“ aufziehen' });
-  await expect(bedBanner).toBeVisible();
+  const parcelMenu = page.getByRole('menu', { name: 'Bestandsparzelle' });
+  await expect(parcelMenu.getByRole('menuitem', { name: 'Beet zeichnen' })).toHaveCount(0);
+  await parcelMenu.getByRole('menuitem', { name: /^Beet hinzufügen/ }).click();
+  const bedPanel = page.getByRole('region', { name: 'Neues Beet' });
+  await expect(bedPanel).toBeVisible();
   const rotated = (await canvasRect(page, `field-rect-${existing.id}`))!;
   frame = await stageFrame(page);
-  // The lower right of the parcel stays clear of the instruction in the upper left.
   const corner = {
     x: frame.left + rotated.x + rotated.width - 3 * frame.meter, y: frame.top + rotated.y + rotated.height - 5 * frame.meter,
   };
   await page.mouse.click(corner.x, corner.y);
   await page.mouse.move(corner.x + frame.meter, corner.y + 3 * frame.meter, { steps: 3 });
-  await expect(bedBanner.getByRole('status')).toHaveText('3 × 1 m (3 m²)');
-  await page.mouse.click(corner.x + frame.meter, corner.y + 3 * frame.meter);
-  const bedPanel = page.getByRole('region', { name: 'Neues Beet' });
   await expect(bedPanel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('3');
   await expect(bedPanel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('1');
+  await expect(bedPanel.getByRole('status')).toHaveText('Fläche: 3 m²');
+  await page.mouse.click(corner.x + frame.meter, corner.y + 3 * frame.meter);
   await bedPanel.getByRole('textbox', { name: 'Name' }).fill('Gezeichnetes Beet');
   const bedCreated = page.waitForResponse(response => new URL(response.url()).pathname === '/api/beds/'
     && response.request().method() === 'POST');
@@ -134,12 +139,12 @@ test('draws a parcel and a bed as measured rectangles, refined before saving', a
   frame = await stageFrame(page);
   expectNear(savedBed.height - savedBed.width, 2 * frame.meter);
 
-  // Escape leaves drawing without a write and returns focus to the parent.
+  // Escape leaves creation without a write and returns focus to the parent.
   await page.locator(`[data-graphical-object-target="field:${existing.id}"]`).press('Shift+F10');
-  await page.getByRole('menu', { name: 'Bestandsparzelle' }).getByRole('menuitem', { name: 'Beet zeichnen' }).click();
-  await expect(bedBanner).toBeVisible();
+  await page.getByRole('menu', { name: 'Bestandsparzelle' }).getByRole('menuitem', { name: /^Beet hinzufügen/ }).click();
+  await expect(bedPanel).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(bedBanner).toHaveCount(0);
+  await expect(bedPanel).toHaveCount(0);
   await expect(page.locator(`[data-graphical-object-target="field:${existing.id}"]`)).toBeFocused();
   const beds = await apiRequest<{ results: Array<{ field: number }> }>(page, 'GET', `/beds/?field=${existing.id}`);
   expect(beds.results.filter(item => item.field === existing.id)).toHaveLength(1);
@@ -148,7 +153,7 @@ test('draws a parcel and a bed as measured rectangles, refined before saving', a
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test('two corner taps draw a parcel without opening anything else', async ({ page, request }) => {
+  test('two corner taps draw a parcel inside the creation form without opening previews', async ({ page, request }) => {
     await loginWithDeterministicProject(page, request, 'graphic-area-drawing-touch', { loginAsAdmin: true });
     const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: LOCATION });
     const existing = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
@@ -156,17 +161,20 @@ test.describe('on a touch screen', () => {
     });
     await openGraphic(page, location.id);
     await page.locator(`[data-graphical-object-target="location:${location.id}"]`).press('Shift+F10');
-    await page.getByRole('menu', { name: LOCATION }).getByRole('menuitem', { name: 'Parzelle zeichnen' }).click();
-    const banner = page.getByRole('region', { name: `Parzelle in „${LOCATION}“ aufziehen` });
-    await expect(banner).toBeVisible();
-    // Below the existing parcel, clear of the instruction at the top.
-    const parcel = (await canvasRect(page, `field-rect-${existing.id}`))!;
-    const frame = await stageFrame(page);
-    const corner = { x: frame.left + parcel.x, y: frame.top + parcel.y + parcel.height + 2 * frame.meter };
-    await page.touchscreen.tap(corner.x, corner.y);
-    await expect(banner).toBeVisible();
-    await page.touchscreen.tap(corner.x + 5 * frame.meter, corner.y + 2 * frame.meter);
+    await page.getByRole('menu', { name: LOCATION }).getByRole('menuitem', { name: /^Parzelle hinzufügen/ }).click();
     const panel = page.getByRole('region', { name: 'Neue Parzelle' });
+    await expect(panel).toBeVisible();
+    // Below the existing parcel, clear of the floating form at the top.
+    const parcel = (await canvasRect(page, `field-rect-${existing.id}`))!;
+    const panelBox = (await panel.boundingBox())!;
+    const frame = await stageFrame(page);
+    const corner = {
+      x: frame.left + parcel.x,
+      y: Math.max(panelBox.y + panelBox.height + 24, frame.top + parcel.y + parcel.height + 2 * frame.meter),
+    };
+    await page.touchscreen.tap(corner.x, corner.y);
+    await expect(panel).toBeVisible();
+    await page.touchscreen.tap(corner.x + 5 * frame.meter, corner.y + 2 * frame.meter);
     await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('5');
     await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('2');
     await expect(page.getByTestId('graphical-object-preview')).toHaveCount(0);
@@ -289,4 +297,136 @@ test('guides an empty location to a parcel draft in Edit areas and to its row in
   await expect(card).toHaveCount(0);
   const { results: fields } = await apiRequest<{ results: Array<{ location: number; name: string }> }>(page, 'GET', '/fields/');
   expect(fields.filter(field => field.location === location.id).map(field => field.name)).toEqual(['Erste Parzelle']);
+});
+
+test('keeps new areas within a measured 20 × 15 m parent, handles no-fit, and draws/pans cleanly (#2486)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'graphic-area-inbounds-2486', { loginAsAdmin: true });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', {
+    name: LOCATION, length_m: 20, width_m: 15,
+  });
+  // Persist a fixed boundary origin on the empty location (the exact case that previously placed drafts outside).
+  await apiRequest(page, 'PUT', `/locations/${location.id}/layouts/`, {
+    location_boundary: { x: 10000, y: 10000 }, field_layouts: [], bed_layouts: [],
+  });
+  await openGraphic(page, location.id);
+
+  const expectInside = (inner: { x: number; y: number; width: number; height: number },
+    outer: { x: number; y: number; width: number; height: number }) => {
+    expect(inner.x).toBeGreaterThanOrEqual(outer.x - PIXEL_TOLERANCE);
+    expect(inner.y).toBeGreaterThanOrEqual(outer.y - PIXEL_TOLERANCE);
+    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + PIXEL_TOLERANCE);
+    expect(inner.y + inner.height).toBeLessThanOrEqual(outer.y + outer.height + PIXEL_TOLERANCE);
+  };
+
+  // 1. Empty 20 × 15 m location: numeric creation places "esf" strictly inside the location boundary.
+  await page.getByTestId('graphical-sidebar').getByRole('button', { name: 'Parzelle hinzufügen' }).click();
+  const panel = page.getByRole('region', { name: 'Neue Parzelle' });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('textbox', { name: 'Name' }).fill('esf');
+  await panel.getByRole('textbox', { name: 'Länge (m)' }).fill('8,5');
+  await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('4,2');
+  await expect.poll(() => canvasRect(page, 'field-rect--1')).not.toBeNull();
+  const boundaryBox = (await canvasRect(page, `location-boundary-${location.id}`))!;
+  const draftBox = (await canvasRect(page, 'field-rect--1'))!;
+  expectInside(draftBox, boundaryBox);
+  await expect(page.getByTestId('location-boundary-overflow-hint')).toHaveCount(0);
+
+  const firstCreated = page.waitForResponse(response => new URL(response.url()).pathname === '/api/fields/'
+    && response.request().method() === 'POST');
+  await panel.getByRole('button', { name: 'Speichern' }).click();
+  const firstParcel = await (await firstCreated).json() as { id: number };
+  await expect(revealed(page)).toHaveText('esf');
+  await expect(page.getByTestId('location-boundary-overflow-hint')).toHaveCount(0);
+  const firstSavedBox = (await canvasRect(page, `field-rect-${firstParcel.id}`))!;
+  expectInside(firstSavedBox, (await canvasRect(page, `location-boundary-${location.id}`))!);
+
+  // 2. Oversized draft shows no-fit without placing an out-of-bounds fallback; reverse drag in free space recovers.
+  await page.getByTestId('graphical-sidebar').getByRole('button', { name: 'Parzelle hinzufügen' }).click();
+  await expect(panel).toBeVisible();
+  await panel.getByRole('textbox', { name: 'Name' }).fill('Gezeichnete Parzelle 2');
+  await panel.getByRole('textbox', { name: 'Länge (m)' }).fill('25');
+  await panel.getByRole('textbox', { name: 'Breite (m)' }).fill('5');
+  await expect(panel.getByTestId('graphical-area-draft-no-fit')).toBeVisible();
+  await expect.poll(() => canvasRect(page, 'field-rect--1')).toBeNull();
+  await expect(panel.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+
+  // Reverse drag (bottom-right -> top-left) in free space inside the location boundary.
+  const bound = (await canvasRect(page, `location-boundary-${location.id}`))!;
+  const frame = await stageFrame(page);
+  const endCorner = { x: frame.left + bound.x + bound.width - frame.meter, y: frame.top + bound.y + bound.height - frame.meter };
+  await page.mouse.move(endCorner.x, endCorner.y);
+  await page.mouse.down();
+  await page.mouse.move(endCorner.x - 6 * frame.meter, endCorner.y - 4 * frame.meter, { steps: 5 });
+  await expect(panel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('6');
+  await expect(panel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('4');
+  await expect(panel.getByTestId('graphical-area-draft-no-fit')).toHaveCount(0);
+  await page.mouse.up();
+  // Name entered before drawing is preserved, and Save creates the parcel inside bounds.
+  await expect(panel.getByRole('textbox', { name: 'Name' })).toHaveValue('Gezeichnete Parzelle 2');
+  const secondCreated = page.waitForResponse(response => new URL(response.url()).pathname === '/api/fields/'
+    && response.request().method() === 'POST');
+  await panel.getByRole('button', { name: 'Speichern' }).click();
+  const secondParcel = await (await secondCreated).json() as { id: number };
+  await expect(revealed(page)).toHaveText('Gezeichnete Parzelle 2');
+  await expect(page.getByTestId('location-boundary-overflow-hint')).toHaveCount(0);
+  expectInside((await canvasRect(page, `field-rect-${secondParcel.id}`))!, (await canvasRect(page, `location-boundary-${location.id}`))!);
+  // First parcel stays untouched.
+  const firstAfterSecond = (await canvasRect(page, `field-rect-${firstParcel.id}`))!;
+  expectNear(firstAfterSecond.x, firstSavedBox.x);
+  expectNear(firstAfterSecond.y, firstSavedBox.y);
+
+  // 3. Nested bed inside "esf" (8.5 × 4.2 m): oversized bed shows no-fit, middle-button pan works, direct draw works.
+  await page.locator(`[data-graphical-object-target="field:${firstParcel.id}"]`).press('Shift+F10');
+  await page.getByRole('menu', { name: 'esf' }).getByRole('menuitem', { name: /^Beet hinzufügen/ }).click();
+  const bedPanel = page.getByRole('region', { name: 'Neues Beet' });
+  await expect(bedPanel).toBeVisible();
+  await bedPanel.getByRole('textbox', { name: 'Länge (m)' }).fill('12');
+  await bedPanel.getByRole('textbox', { name: 'Breite (m)' }).fill('1,2');
+  await expect(bedPanel.getByTestId('graphical-area-draft-no-fit')).toBeVisible();
+  await expect(bedPanel.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+
+  // Zoom in so panning has slack, then middle-button pan over the parcel without dismissing the draft.
+  await activateCanvasTool(page, 'Hineinzoomen');
+  await activateCanvasTool(page, 'Hineinzoomen');
+  const beforePan = (await canvasRect(page, `field-rect-${firstParcel.id}`))!;
+  const panFrame = await stageFrame(page);
+  const panOrigin = { x: panFrame.left + beforePan.x + beforePan.width / 2, y: panFrame.top + beforePan.y + beforePan.height / 2 };
+  await page.mouse.move(panOrigin.x, panOrigin.y);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(panOrigin.x - 40, panOrigin.y - 25, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  await expect(bedPanel).toBeVisible();
+  await expect.poll(async () => (await canvasRect(page, `field-rect-${firstParcel.id}`))!.x).toBeLessThan(beforePan.x - 20);
+
+  // Draw a 4 × 1.2 m bed directly inside "esf" at non-default zoom and pan, refine width to 1,5, name and save.
+  const esfRect = (await canvasRect(page, `field-rect-${firstParcel.id}`))!;
+  const afterPanFrame = await stageFrame(page);
+  const bedStart = {
+    x: afterPanFrame.left + Math.max(16, esfRect.x + 0.5 * afterPanFrame.meter),
+    y: afterPanFrame.top + Math.max(16, esfRect.y + 0.5 * afterPanFrame.meter),
+  };
+  await page.mouse.move(bedStart.x, bedStart.y);
+  await page.mouse.down();
+  await page.mouse.move(bedStart.x + 4 * afterPanFrame.meter, bedStart.y + 1.2 * afterPanFrame.meter, { steps: 4 });
+  await expect(bedPanel.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('4');
+  await expect(bedPanel.getByRole('textbox', { name: 'Breite (m)' })).toHaveValue('1,2');
+  await page.mouse.up();
+  await bedPanel.getByRole('textbox', { name: 'Breite (m)' }).fill('1,5');
+  await bedPanel.getByRole('textbox', { name: 'Name' }).fill('Beet 1');
+  const bedCreated = page.waitForResponse(response => new URL(response.url()).pathname === '/api/beds/'
+    && response.request().method() === 'POST');
+  await bedPanel.getByRole('button', { name: 'Speichern' }).click();
+  const createdBed = await (await bedCreated).json() as { id: number };
+  await expect(revealed(page)).toHaveText('Beet 1');
+  expect(await apiRequest(page, 'GET', `/beds/${createdBed.id}/`)).toMatchObject({ length_m: 4, width_m: 1.5 });
+  expectInside((await canvasRect(page, `bed-rect-${createdBed.id}`))!, (await canvasRect(page, `field-rect-${firstParcel.id}`))!);
+
+  // 4. Reload keeps both parcels and the nested bed in bounds and synchronized.
+  await page.reload();
+  await expect(page.locator(`[data-graphical-object-target="bed:${createdBed.id}"]`)).toBeAttached();
+  await expect(page.getByTestId('location-boundary-overflow-hint')).toHaveCount(0);
+  expectInside((await canvasRect(page, `field-rect-${firstParcel.id}`))!, (await canvasRect(page, `location-boundary-${location.id}`))!);
+  expectInside((await canvasRect(page, `field-rect-${secondParcel.id}`))!, (await canvasRect(page, `location-boundary-${location.id}`))!);
+  expectInside((await canvasRect(page, `bed-rect-${createdBed.id}`))!, (await canvasRect(page, `field-rect-${firstParcel.id}`))!);
 });
