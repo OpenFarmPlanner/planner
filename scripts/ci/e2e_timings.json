@@ -275,6 +275,10 @@
       "tests": 2,
       "duration_ms": 14667
     },
+    "e2e/growing-area-import.spec.ts": {
+      "tests": 5,
+      "duration_ms": 35000
+    },
     "e2e/growing-area-rotation-list.spec.ts": {
       "tests": 2,
       "duration_ms": 15634
