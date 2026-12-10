@@ -10,6 +10,7 @@
   "quantity": "Geoogste hoeveelheid",
   "unit": "Eenheid",
   "note": "Notitie",
+  "noteOptional": "Notitie (optioneel)",
   "addDetails": "Optionele gegevens toevoegen",
   "defaultUnit": "Standaard oogsteenheid",
   "pieceWeight": "Gemiddeld gewicht (g per stuk)",

@@ -10,6 +10,7 @@
   "quantity": "Erntemenge",
   "unit": "Einheit",
   "note": "Notiz",
+  "noteOptional": "Notiz (optional)",
   "addDetails": "Optionale Angaben ergänzen",
   "defaultUnit": "Standard-Ernteeinheit",
   "pieceWeight": "Durchschnittsgewicht (g je Stück)",

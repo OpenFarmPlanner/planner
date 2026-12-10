@@ -114,3 +114,141 @@ test('opens the shared harvest form from readonly carried plan details', async (
   await expect(page.getByText('In dieser Saison zugeordnet · 2 kg')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Räumungsdatum ändern' })).toHaveCount(0);
 });
+
+test('shows compact auto-growing harvest notes directly across overview, plan details, and phone viewports', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'harvest-notes-direct-1461', { loginAsAdmin: true });
+  const season = await create(page, '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const location = await create(page, '/locations/', { name: 'Notizhof' });
+  const field = await create(page, '/fields/', { name: 'Notizfeld', location: location.id });
+  const bed = await create(page, '/beds/', { name: 'Notizbeet', field: field.id, area_sqm: 10 });
+  const crop = await create(page, '/crops/', {
+    name: 'Test-Karotte', default_harvest_unit: 'kg',
+    growth_duration_days: 70, harvest_duration_days: 30, expected_yield: 3, harvest_method: 'per_sqm',
+  });
+  const plan = await create(page, '/planting-plans/', {
+    crop: crop.id, bed: bed.id, season: season.id, planting_date: '2026-04-01', area_usage_sqm: 8,
+  });
+
+  // 1. Harvests overview: direct single-line Note (optional), no notes-only toggle, empty save works
+  await page.goto('/app/harvests');
+  await page.getByRole('button', { name: 'Ernte hinzufügen' }).click();
+  const addDialog = page.getByRole('dialog', { name: 'Ernte hinzufügen' });
+  const noteInput = addDialog.getByRole('textbox', { name: 'Notiz (optional)' });
+  await expect(noteInput).toBeVisible();
+  await expect(noteInput).toHaveValue('');
+  await expect(addDialog.getByRole('button', { name: 'Optionale Angaben ergänzen' })).toHaveCount(0);
+
+  const quantityRootBox = await addDialog.getByRole('textbox', { name: 'Erntemenge' }).locator('..').boundingBox();
+  const noteRootBox = await noteInput.locator('..').boundingBox();
+  const singleLineNoteBox = await noteInput.boundingBox();
+  expect(quantityRootBox).not.toBeNull();
+  expect(noteRootBox).not.toBeNull();
+  expect(singleLineNoteBox).not.toBeNull();
+  expect(Math.abs(noteRootBox!.height - quantityRootBox!.height)).toBeLessThanOrEqual(4);
+  expect(singleLineNoteBox!.height).toBeLessThanOrEqual(28);
+
+  await addDialog.getByRole('combobox', { name: 'Kultur', exact: true }).fill('Test-Karotte');
+  await page.getByRole('option', { name: 'Test-Karotte', exact: true }).click();
+  await addDialog.getByLabel('Erntedatum', { exact: true }).fill('2026-07-01');
+  await addDialog.getByRole('textbox', { name: 'Erntemenge' }).fill('3,5');
+  await addDialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(addDialog).toBeHidden();
+  await expect(page.getByText('3,5 kg', { exact: true })).toBeVisible();
+
+  // 2. Harvests overview: multiline note auto-grows without obscuring Save, persists on Edit reopen
+  await page.getByRole('button', { name: 'Ernte hinzufügen' }).click();
+  const multiDialog = page.getByRole('dialog', { name: 'Ernte hinzufügen' });
+  const multiNote = multiDialog.getByRole('textbox', { name: 'Notiz (optional)' });
+  await multiDialog.getByRole('combobox', { name: 'Kultur', exact: true }).fill('Test-Karotte');
+  await page.getByRole('option', { name: 'Test-Karotte', exact: true }).click();
+  await multiDialog.getByLabel('Erntedatum', { exact: true }).fill('2026-07-02');
+  await multiDialog.getByRole('textbox', { name: 'Erntemenge' }).fill('4');
+  const beforeGrow = await multiNote.boundingBox();
+  await multiNote.click();
+  await page.keyboard.type('Morgenernte');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Gute Größe');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Direkt gewaschen');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Kühl gelagert');
+  await expect(multiDialog).toBeVisible();
+  const afterGrow = await multiNote.boundingBox();
+  expect(afterGrow!.height).toBeGreaterThan(beforeGrow!.height + 40);
+
+  const saveButton = multiDialog.getByRole('button', { name: 'Speichern' });
+  const saveBox = await saveButton.boundingBox();
+  expect(saveBox).not.toBeNull();
+  expect(saveBox!.y + saveBox!.height).toBeLessThanOrEqual(900);
+  await saveButton.click();
+  await expect(multiDialog).toBeHidden();
+  await expect(page.getByText('Morgenernte')).toBeVisible();
+
+  await page.getByRole('button', { name: /Ernteaktionen für Test-Karotte am 0?2\.0?7\.2026/ }).click();
+  await page.getByRole('menuitem', { name: 'Ernte bearbeiten' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Ernte bearbeiten' });
+  const editNote = editDialog.getByRole('textbox', { name: 'Notiz (optional)' });
+  await expect(editNote).toBeVisible();
+  await expect(editNote).toHaveValue('Morgenernte\nGute Größe\nDirekt gewaschen\nKühl gelagert');
+  await expect(editDialog.getByRole('button', { name: 'Optionale Angaben ergänzen' })).toHaveCount(0);
+  await editNote.fill('Morgenernte\nAktualisiert');
+  await editDialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(editDialog).toBeHidden();
+  await expect(page.getByText('Aktualisiert')).toBeVisible();
+
+  // 3. Planting-plan details entry point: Note (optional) visible directly while harvested area remains reachable
+  await page.goto(`/app/planting-plans/${plan.id}`);
+  await waitForPageStable(page);
+  await page.getByRole('button', { name: 'Ernte hinzufügen' }).click();
+  const planDialog = page.getByRole('dialog', { name: 'Ernte hinzufügen' });
+  const planNote = planDialog.getByRole('textbox', { name: 'Notiz (optional)' });
+  await expect(planNote).toBeVisible();
+  await expect(planDialog.getByRole('button', { name: 'Optionale Angaben ergänzen' })).toBeVisible();
+  await planDialog.getByLabel('Erntedatum', { exact: true }).fill('2026-07-03');
+  await planDialog.getByRole('textbox', { name: 'Erntemenge' }).fill('2');
+  await planDialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(planDialog).toBeHidden();
+  await expect(page.getByText('2 kg von 2 kg zugeordnet')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ernte hinzufügen' }).click();
+  const planNoteDialog = page.getByRole('dialog', { name: 'Ernte hinzufügen' });
+  await planNoteDialog.getByLabel('Erntedatum', { exact: true }).fill('2026-07-04');
+  await planNoteDialog.getByRole('textbox', { name: 'Erntemenge' }).fill('1,5');
+  await planNoteDialog.getByRole('textbox', { name: 'Notiz (optional)' }).fill('Plan-Notiz\nZweite Zeile');
+  await planNoteDialog.getByRole('button', { name: 'Speichern' }).click();
+  await expect(planNoteDialog).toBeHidden();
+
+  await page.getByRole('button', { name: /Ernteaktionen für Test-Karotte am 0?4\.0?7\.2026/ }).click();
+  await page.getByRole('menuitem', { name: 'Ernte bearbeiten' }).click();
+  const planEditDialog = page.getByRole('dialog', { name: 'Ernte bearbeiten' });
+  await expect(planEditDialog.getByRole('textbox', { name: 'Notiz (optional)' })).toHaveValue('Plan-Notiz\nZweite Zeile');
+  await planEditDialog.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(planEditDialog).toBeHidden();
+
+  // 4. Phone portrait (375x800) and landscape (800x375): compact default, auto-grow, Save stays reachable
+  for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/app/harvests');
+    await page.getByRole('button', { name: 'Ernte hinzufügen' }).click();
+    const mobileDialog = page.getByRole('dialog', { name: 'Ernte hinzufügen' });
+    const mobileNote = mobileDialog.getByRole('textbox', { name: 'Notiz (optional)' });
+    await expect(mobileNote).toBeVisible();
+    await expect(mobileDialog.getByRole('button', { name: 'Optionale Angaben ergänzen' })).toHaveCount(0);
+    const mobileBefore = await mobileNote.boundingBox();
+    await mobileNote.fill('Zeile 1\nZeile 2\nZeile 3\nZeile 4\nZeile 5\nZeile 6');
+    const mobileAfter = await mobileNote.boundingBox();
+    expect(mobileAfter!.height).toBeGreaterThan(mobileBefore!.height + 40);
+
+    const mobileSave = mobileDialog.getByRole('button', { name: 'Speichern' });
+    await expect(mobileSave).toBeVisible();
+    const mobileSaveBox = await mobileSave.boundingBox();
+    expect(mobileSaveBox).not.toBeNull();
+    expect(mobileSaveBox!.y).toBeGreaterThanOrEqual(0);
+    expect(mobileSaveBox!.y + mobileSaveBox!.height).toBeLessThanOrEqual(viewport.height);
+    expect(mobileSaveBox!.x + mobileSaveBox!.width).toBeLessThanOrEqual(viewport.width);
+    await mobileDialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(mobileDialog).toBeHidden();
+  }
+});
+

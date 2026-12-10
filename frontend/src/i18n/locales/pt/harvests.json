@@ -10,6 +10,7 @@
   "quantity": "Quantidade colhida",
   "unit": "Unidade",
   "note": "Nota",
+  "noteOptional": "Nota (opcional)",
   "addDetails": "Adicionar dados opcionais",
   "defaultUnit": "Unidade de colheita predefinida",
   "pieceWeight": "Peso médio (g por unidade)",
