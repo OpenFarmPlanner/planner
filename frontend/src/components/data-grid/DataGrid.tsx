@@ -21,7 +21,7 @@
  * DataGrid with its own parallel implementation of several of these patterns).
  */
 
-import { useState, useEffect, useCallback, useRef, useMemo, forwardRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useId, useRef, useMemo, forwardRef, type KeyboardEvent, type ReactNode } from 'react';
 import {
   DataGrid,
   GridCell,
@@ -37,15 +37,23 @@ import { gridEditRowsStateSelector } from '@mui/x-data-grid/internals';
 import { ResizableGridColumnMenu, ResizableGridColumnsManagement } from './ResizableGridColumnControls';
 import { columnAutosizeOptions, resizableGridHeaderSx } from './useGridColumnSizing';
 import { GridColumnAutoFitContext, useGridColumnAutoFit } from './gridColumnAutoFit';
-import { dataGridSx, dataGridFooterSx, dataGridAddRowButtonSx, deleteIconButtonSx, EDITABLE_CELL_CLASS } from './styles';
+import {
+  dataGridSx,
+  dataGridFooterSx,
+  dataGridAddRowButtonSx,
+  deleteIconButtonSx,
+  EDITABLE_CELL_CLASS,
+  SAVE_ERROR_CELL_CLASS,
+} from './styles';
 import { handleRowEditStop } from './handlers';
 import {
   editModeEditorArrowKeys,
   getRowIdFromElement,
+  GRID_VIEW_CONTROL_AND_PORTAL_SELECTOR,
   isEnterSaveInputTarget,
 } from './domEventTargets';
 import type { GridCellProps, GridValidRowModel, GridColDef, GridRowsProp, GridRowModesModel, GridRowId, GridSortModel, GridFilterModel, GridCellParams, GridRenderCellParams, GridRowParams, GridPaginationModel, GridEventListener } from '@mui/x-data-grid';
-import { Box, Alert, IconButton, Chip, Button, Divider, useMediaQuery } from '@mui/material';
+import { Box, IconButton, Chip, Button, Divider, useMediaQuery } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
@@ -125,7 +133,7 @@ import {
   SaveBlockedError,
 } from './dataGridUtils';
 import { toGridDateValue } from './dateEditCellUtils';
-import { mergeVisibleDateEditInputValues, readDraftRow } from './draftRowReaders';
+import { areEditableRowFieldsUnchanged, mergeVisibleDateEditInputValues, readDraftRow } from './draftRowReaders';
 import {
   collectRowValidationErrors,
   hasInvalidRowInEditMode as hasInvalidRowInEditModeState,
@@ -180,6 +188,8 @@ import {
   isSelectEditMenuInternalCloseTarget,
 } from './selectEditMenuClose';
 import LoadRetryButton from '../LoadRetryButton';
+import { GridEditErrorAlert } from './GridEditErrorAlert';
+import { GridEditErrorContext, useGridEditCellError } from './GridEditErrorContext';
 
 type DataGridKeyboardEvent = (KeyboardEvent | EditCellKeyboardEvent) & {
   defaultMuiPrevented?: boolean;
@@ -237,8 +247,13 @@ const GridCellWithReadOnlyReason = forwardRef<HTMLDivElement, GridCellProps & {
   const field = props.column.field;
   const row = editingRow ? api.current.getRowWithUpdatedValues(props.rowId, field) : props.row;
   const reason = resolveReadOnlyReason?.(row, field);
-  return <GridCell {...props} ref={ref} aria-readonly={reason === undefined ? undefined : Boolean(reason)}
-    aria-description={reason ?? undefined} />;
+  const cellError = useGridEditCellError(props.rowId, field);
+  const hasEditError = Boolean(editingRow && cellError.errorMessage);
+  return <GridCell {...props} ref={ref}
+    aria-readonly={reason === undefined ? undefined : Boolean(reason)}
+    aria-description={reason ?? undefined}
+    aria-invalid={hasEditError ? true : undefined}
+    aria-describedby={hasEditError ? cellError.alertId : undefined} />;
 });
 
 export function EditableDataGrid<T extends EditableRow>({
@@ -288,6 +303,7 @@ export function EditableDataGrid<T extends EditableRow>({
   isNewRowEmpty = isEmptyNewDraftRow,
   isSaveErrorHandled,
   getSaveErrorAction,
+  resolveSaveErrorFields,
   surfaceSizing,
   paginationPageSizeOptions,
   initialPageSize = 25,
@@ -303,6 +319,7 @@ export function EditableDataGrid<T extends EditableRow>({
   pinCreatedRowsToTop = false,
 }: EditableDataGridProps<T>) {
   const gridApiRef = useGridApiRef();
+  const errorAlertId = useId();
   useGridColumnAutoFit(gridApiRef, columnSizing?.autoFit);
   const createdRowPinning = useCreatedRowPinning();
   const { pinnedRowKeys: createdRowKeys } = createdRowPinning;
@@ -361,10 +378,20 @@ export function EditableDataGrid<T extends EditableRow>({
   const {
     dirtyRowIds,
     activeValidationErrors,
+    saveErrorFields,
     markRowDirty,
     forgetRows,
     setRowFieldErrors,
+    setRowSaveErrorFields,
   } = useRowEditTracking();
+  const identifiableErrorColumnFields = useMemo(
+    () => new Set(
+      columns
+        .filter((column) => column.editable !== false || dialogEditFields?.includes(column.field))
+        .map((column) => column.field),
+    ),
+    [columns, dialogEditFields],
+  );
   const rowSnapshotRef = useRef<Map<string, T>>(new Map());
   // Rows whose draft was copied into `rows` (Tab into a cell with its own
   // editor, a dialog edit), mapped to the row as last loaded or saved, so the
@@ -1011,18 +1038,21 @@ export function EditableDataGrid<T extends EditableRow>({
 
   const handleDiscardRowChanges = useCallback((rowId: GridRowId): void => {
     const rowKey = String(rowId);
+    const snapshot = rowSnapshotRef.current.get(rowKey);
+    const currentRow = rowsById.get(rowKey) ?? snapshot;
+    const resolvedRowId = currentRow?.id ?? rowId;
     canceledRowIdsRef.current.add(rowKey);
     setError('');
+    setSaveErrorAction(null);
     // Escape's default MUI behavior (which normally restores keyboard focus
     // to the cell) is intentionally suppressed above so Escape can cancel
     // instead of just exiting edit mode — so focus has to be restored here,
     // or it's left stranded outside the grid entirely once the edit input
     // unmounts.
-    const currentRowMode = rowModesModel[rowId];
+    const currentRowMode = rowModesModel[resolvedRowId] ?? rowModesModel[rowKey];
     const fieldToRestoreFocus = (currentRowMode?.mode === GridRowModes.Edit ? currentRowMode.fieldToFocus : undefined)
+      ?? (activeEditCellRef.current && String(activeEditCellRef.current.id) === rowKey ? activeEditCellRef.current.field : undefined)
       ?? columns.find((column) => column.editable !== false)?.field;
-    const snapshot = rowSnapshotRef.current.get(rowKey);
-    const currentRow = rowsById.get(rowKey) ?? snapshot;
     const rowWasRemoved = Boolean(currentRow && isUnsavedDraftRow(currentRow));
 
     if (rowWasRemoved) {
@@ -1034,20 +1064,34 @@ export function EditableDataGrid<T extends EditableRow>({
     }
 
     forgetRows(rowKey);
-    setRowModesModel((oldModel) => ({
-      ...oldModel,
-      [rowId]: { mode: GridRowModes.View, ignoreModifications: true },
-    }));
-    clearSavedRowInteractionState(rowId, rowId, { preserveFocus: false });
+    setRowModesModel((oldModel) => {
+      const nextModel = { ...oldModel };
+      if (rowKey !== String(resolvedRowId)) {
+        delete nextModel[rowKey];
+      }
+      nextModel[resolvedRowId] = { mode: GridRowModes.View, ignoreModifications: true };
+      return nextModel;
+    });
+    clearSavedRowInteractionState(resolvedRowId, resolvedRowId, { preserveFocus: false });
     window.setTimeout(() => {
       canceledRowIdsRef.current.delete(rowKey);
     }, 0);
     if (fieldToRestoreFocus && !rowWasRemoved) {
       requestAnimationFrame(() => {
-        gridApiRef.current?.setCellFocus(rowId, fieldToRestoreFocus);
+        gridApiRef.current?.setCellFocus(resolvedRowId, fieldToRestoreFocus);
+        gridApiRef.current?.getCellElement?.(resolvedRowId, fieldToRestoreFocus)?.focus({ preventScroll: true });
       });
     }
   }, [clearSavedRowInteractionState, columns, forgetRows, gridApiRef, rowModesModel, rowsById]);
+
+  const handleDiscardActiveRowEdits = useCallback((): void => {
+    const editIds = Object.entries(rowModesModel)
+      .filter(([, mode]) => mode.mode === GridRowModes.Edit)
+      .map(([id]) => id);
+    for (const id of editIds) {
+      handleDiscardRowChanges(id);
+    }
+  }, [handleDiscardRowChanges, rowModesModel]);
 
   const getDraftRow = useCallback((rowId: GridRowId): T | null => {
     const api = gridApiRef.current;
@@ -1366,6 +1410,16 @@ export function EditableDataGrid<T extends EditableRow>({
     }, 0);
   }, [gridApiRef, isContinuousScroll, scrollDrivenRowWindow]);
 
+  const pickIdentifiableFieldErrors = useCallback(
+    (fieldErrors: Record<string, string>, row: T): Record<string, string> => {
+      const mapped = resolveSaveErrorFields ? resolveSaveErrorFields(fieldErrors, row) : fieldErrors;
+      return Object.fromEntries(
+        Object.entries(mapped).filter(([field, message]) => Boolean(message) && identifiableErrorColumnFields.has(field)),
+      );
+    },
+    [identifiableErrorColumnFields, resolveSaveErrorFields],
+  );
+
   const saveResolvedRow = useCallback(async (rowAfterSaveGate: T): Promise<T> => {
     const rowKey = String(rowAfterSaveGate.id);
     // Validate required fields
@@ -1373,6 +1427,7 @@ export function EditableDataGrid<T extends EditableRow>({
     const fieldErrors = getRowValidationErrors?.(rowAfterSaveGate) ?? {};
     setRowFieldErrors(rowKey, fieldErrors);
     if (validationError) {
+      setRowSaveErrorFields(rowKey, pickIdentifiableFieldErrors(fieldErrors, rowAfterSaveGate));
       if (rowAfterSaveGate.isNew) {
         throw new Error(validationError);
       }
@@ -1433,8 +1488,12 @@ export function EditableDataGrid<T extends EditableRow>({
       if (isSaveErrorHandled?.(err)) {
         throw err;
       }
-      // Extract user-friendly error message
-      const errorMessage = extractApiErrorMessage(err, t, saveErrorMessage, 'grid_save');
+      // Extract user-friendly error message and any identifiable field errors
+      let apiFieldErrors: Record<string, string> = {};
+      const errorMessage = extractApiErrorMessage(err, t, saveErrorMessage, 'grid_save', (fields) => {
+        apiFieldErrors = fields;
+      });
+      setRowSaveErrorFields(rowKey, pickIdentifiableFieldErrors(apiFieldErrors, rowAfterSaveGate));
       setError(errorMessage);
       setSaveErrorAction({ message: errorMessage, action: getSaveErrorAction?.(err, rowAfterSaveGate) ?? null });
       console.error('Error saving data:', err);
@@ -1449,10 +1508,12 @@ export function EditableDataGrid<T extends EditableRow>({
     isSaveErrorHandled,
     mapToApiData,
     mapToRow,
+    pickIdentifiableFieldErrors,
     pinCreatedRowsToTop,
     saveErrorMessage,
     scrollToTopUnlessEditingElsewhere,
     setRowFieldErrors,
+    setRowSaveErrorFields,
     t,
     validateRow,
   ]);
@@ -1476,6 +1537,7 @@ export function EditableDataGrid<T extends EditableRow>({
     // Clear previous error before validating
     // This ensures dropdown selections and other changes trigger fresh validation
     setError('');
+    setRowSaveErrorFields(rowKey, {});
     if (showPendingRowSaves) saveStatus.setSaving(rowKey, true);
 
     const savePromise = (async (): Promise<T> => {
@@ -1517,6 +1579,7 @@ export function EditableDataGrid<T extends EditableRow>({
     runBeforeSaveGate,
     saveResolvedRow,
     saveStatus,
+    setRowSaveErrorFields,
     showPendingRowSaves,
   ]);
 
@@ -1653,7 +1716,24 @@ export function EditableDataGrid<T extends EditableRow>({
     }
 
     if (isSelectEditMenuEscapeClose(event)) {
-      handleDiscardRowChanges(rowId);
+      const currentRow = getCurrentEditableRow(rowId);
+      const originalRow = rowBeforeDraftSyncRef.current.get(String(rowId)) ?? rowsById.get(String(rowId));
+      const hasRowSaveError = Boolean(error) || Object.keys(saveErrorFields[String(rowId)] ?? {}).length > 0;
+      const isUntouchedNewRow = Boolean(
+        currentRow
+        && isUnsavedDraftRow(currentRow)
+        && isNewRowEmpty(currentRow)
+        && !hasVisibleEditInputValue(rowId),
+      );
+      const isUnchangedExistingRow = Boolean(
+        currentRow
+        && originalRow
+        && !isUnsavedDraftRow(currentRow)
+        && areEditableRowFieldsUnchanged(columns, currentRow, originalRow as T, gridApiRef),
+      );
+      if (!hasRowSaveError && (isUntouchedNewRow || isUnchangedExistingRow)) {
+        handleDiscardRowChanges(rowId);
+      }
       return;
     }
 
@@ -1665,7 +1745,19 @@ export function EditableDataGrid<T extends EditableRow>({
     }
 
     void handleSaveRow(rowId);
-  }, [gridApiRef, handleDiscardRowChanges, handleSaveRow, rowModesModel]);
+  }, [
+    columns,
+    error,
+    getCurrentEditableRow,
+    gridApiRef,
+    handleDiscardRowChanges,
+    handleSaveRow,
+    hasVisibleEditInputValue,
+    isNewRowEmpty,
+    rowModesModel,
+    rowsById,
+    saveErrorFields,
+  ]);
 
   const selectEditCellContextValue = useMemo<SelectEditCellContextValue>(() => ({
     request: selectEditOpenRequest,
@@ -1895,7 +1987,7 @@ export function EditableDataGrid<T extends EditableRow>({
         return;
       }
       if (
-        target.closest('[data-grid-view-control], [role="listbox"], .MuiAutocomplete-popper, .MuiPopover-root, .MuiPickersPopper-root, .MuiDialog-root, .MuiModal-root')
+        target.closest(GRID_VIEW_CONTROL_AND_PORTAL_SELECTOR)
         || target.closest('a[href]')
       ) {
         return;
@@ -1956,6 +2048,8 @@ export function EditableDataGrid<T extends EditableRow>({
     },
     onBeforeEdit: handleBeforeCellEdit,
     onReplaceValue: (params) => markRowDirty(String(params.id)),
+    onCancelRowEdit: handleDiscardRowChanges,
+    gridContainerRef: gridSurfaceRef,
   });
 
   const hasContextualRowActions = true;
@@ -2330,19 +2424,14 @@ export function EditableDataGrid<T extends EditableRow>({
   const hasExternalFilter = Boolean(externalFilter);
   const hasColumnSizing = Boolean(columnSizing);
   const gridSlots = useMemo(
-    () => {
-      if (!shouldRenderGridFooter && !hasExternalFilter && !hasColumnSizing && !getCellReadOnlyReason && !showPendingRowSaves) {
-        return undefined;
-      }
-      return {
-        ...(getCellReadOnlyReason ? { cell: GridCellWithReadOnlyReason } : {}),
-        ...(showPendingRowSaves ? { row: GridRowWithSaveStatus } : {}),
-        ...(shouldRenderGridFooter ? { footer: CustomFooter } : {}),
-        ...(hasColumnSizing ? { columnsManagement: ResizableGridColumnsManagement, columnMenu: ResizableGridColumnMenu } : {}),
-        ...(hasExternalFilter ? { columnMenu: ExternalFilterColumnMenu } : {}),
-      };
-    },
-    [CustomFooter, getCellReadOnlyReason, hasColumnSizing, hasExternalFilter, shouldRenderGridFooter, showPendingRowSaves],
+    () => ({
+      cell: GridCellWithReadOnlyReason,
+      ...(showPendingRowSaves ? { row: GridRowWithSaveStatus } : {}),
+      ...(shouldRenderGridFooter ? { footer: CustomFooter } : {}),
+      ...(hasColumnSizing ? { columnsManagement: ResizableGridColumnsManagement, columnMenu: ResizableGridColumnMenu } : {}),
+      ...(hasExternalFilter ? { columnMenu: ExternalFilterColumnMenu } : {}),
+    }),
+    [CustomFooter, hasColumnSizing, hasExternalFilter, shouldRenderGridFooter, showPendingRowSaves],
   );
   const externalFilterOpenPanel = externalFilter?.onOpenFilterPanel;
   const externalFilterNoteRowIds = externalFilter?.highlightedNoteRowIds;
@@ -2811,19 +2900,25 @@ export function EditableDataGrid<T extends EditableRow>({
   }, [onSelectedRowChange, selectedRowIds, rows]);
 
   const showsLoadError = loadFailed && error === loadErrorMessage;
+  const gridEditErrorContextValue = useMemo(
+    () => ({
+      alertId: error ? errorAlertId : undefined,
+      fieldErrorsByRow: saveErrorFields,
+    }),
+    [error, errorAlertId, saveErrorFields],
+  );
 
   return (
     <GridTooltipScope editing={hasRowsInEditMode}>
       {error && (
-        <Alert
-          severity="error"
-          sx={{ mb: 2 }}
+        <GridEditErrorAlert
+          id={errorAlertId}
+          message={error}
           action={showsLoadError
             ? <LoadRetryButton disabled={loading} onClick={() => void fetchData()} />
             : saveErrorAction?.message === error ? saveErrorAction.action : undefined}
-        >
-          {error}
-        </Alert>
+          onDiscard={hasRowsInEditMode && !showsLoadError ? handleDiscardActiveRowEdits : undefined}
+        />
       )}
       {showContextMenuHint ? (
         <ContextMenuHint
@@ -2909,6 +3004,7 @@ export function EditableDataGrid<T extends EditableRow>({
               <DialogEditCellContext.Provider value={dialogEditCellContextValue}>
               <GridRowSaveStatusContext.Provider value={showPendingRowSaves ? saveStatus : null}>
               <GridColumnAutoFitContext.Provider value={columnSizing?.autoFit}>
+              <GridEditErrorContext.Provider value={gridEditErrorContextValue}>
               <DataGrid
           rows={rowsForGrid}
           columns={columnsWithActions}
@@ -2981,13 +3077,15 @@ export function EditableDataGrid<T extends EditableRow>({
           }}
           getCellClassName={(params) => {
             const rowKey = String(params.id);
+            const isRowEditing = rowModesModel[params.id]?.mode === GridRowModes.Edit;
+            const hasSaveError = isRowEditing && Boolean(saveErrorFields[rowKey]?.[params.field]);
             const errorText = activeValidationErrors[rowKey]?.[params.field] ?? rowValidationErrors[rowKey]?.[params.field];
             const stateClassName = errorText
               ? 'ofp-cell-error'
               : dirtyRowIds.has(rowKey) ? 'ofp-cell-dirty' : '';
             const editableClassName = isStandaloneEditCell?.(getRowForCellEditability(params.row, params.field), params.field)
               ? EDITABLE_CELL_CLASS : cellEditing.getEditableCellClassName(params);
-            return [stateClassName, editableClassName].filter(Boolean).join(' ');
+            return [stateClassName, hasSaveError ? SAVE_ERROR_CELL_CLASS : '', editableClassName].filter(Boolean).join(' ');
           }}
           onCellClick={(params, event) => {
             if (isAnyContextMenuOpen() || isContextMenuDismissGestureInProgress()) {
@@ -3169,6 +3267,7 @@ export function EditableDataGrid<T extends EditableRow>({
           localeText={gridLocaleText}
           apiRef={gridApiRef}
               />
+              </GridEditErrorContext.Provider>
               </GridColumnAutoFitContext.Provider>
               </GridRowSaveStatusContext.Provider>
               </DialogEditCellContext.Provider>

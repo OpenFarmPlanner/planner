@@ -15,6 +15,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -82,6 +83,10 @@ import { useAvailableTableHeight } from "./useAvailableTableHeight";
 import {
   EditHintPopper,
   ContextMenuHint,
+  GridCellWithEditError,
+  GridEditErrorAlert,
+  GridEditErrorContext,
+  SAVE_ERROR_CELL_CLASS,
   TableCopyMenuItems,
   useNotesEditor,
   NotesDrawer,
@@ -182,6 +187,7 @@ interface FieldsBedsHierarchyProps {
 const DEFAULT_HIDDEN_COLUMN_FIELDS = [PARCEL_ROTATION_COLUMN_FIELD, ...SITE_CONDITION_COLUMN_FIELDS, PLANNED_PLANT_COUNT_FIELD];
 
 const hierarchyGridSlots = {
+  cell: GridCellWithEditError,
   row: GridRowWithSaveStatus,
   columnsManagement: ResizableGridColumnsManagement,
   columnMenu: ResizableGridColumnMenu,
@@ -621,8 +627,48 @@ function FieldsBedsHierarchy({
     return draftRow ?? rowsById.get(String(rowId)) ?? null;
   }, [gridApiRef, rowsById]);
 
+  const errorAlertId = useId();
+  const [saveErrorFields, setSaveErrorFields] = useState<Record<string, Record<string, string>>>({});
+  const setRowSaveErrorFields = useCallback((rowId: GridRowId, fieldErrors: Record<string, string>): void => {
+    const key = String(rowId);
+    setSaveErrorFields((previous) => {
+      if (Object.keys(fieldErrors).length === 0) {
+        if (!(key in previous)) return previous;
+        const next = { ...previous };
+        delete next[key];
+        return next;
+      }
+      return { ...previous, [key]: fieldErrors };
+    });
+  }, []);
+  const clearRowSaveErrorFields = useCallback((rowId: GridRowId): void => {
+    const key = String(rowId);
+    setSaveErrorFields((previous) => {
+      if (!(key in previous)) return previous;
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+  }, []);
+  const activeSaveErrorFields = useMemo(() => {
+    const keys = Object.keys(saveErrorFields);
+    if (keys.length === 0) return saveErrorFields;
+    const editingKeys = new Set(
+      Object.entries(rowModesModel)
+        .filter(([, mode]) => mode.mode === GridRowModes.Edit)
+        .map(([id]) => String(id)),
+    );
+    if (keys.every((key) => editingKeys.has(key))) return saveErrorFields;
+    const next: Record<string, Record<string, string>> = {};
+    keys.forEach((key) => {
+      if (editingKeys.has(key)) next[key] = saveErrorFields[key];
+    });
+    return next;
+  }, [rowModesModel, saveErrorFields]);
+
   const {
     discardRowEdit,
+    discardActiveRowEdit,
     exitToViewPreservingDraft,
     processRowUpdate,
     handleProcessRowUpdateError,
@@ -642,6 +688,8 @@ function FieldsBedsHierarchy({
     onUnsavedMissingName: openUnsavedRowDialog,
     setError,
     setDraftValidationWarning,
+    setRowSaveErrorFields,
+    clearRowSaveErrorFields,
     saveBed,
     isUntouchedPrefilledDraft,
     t,
@@ -1138,12 +1186,9 @@ function FieldsBedsHierarchy({
       params.reason === GridRowEditStopReasons.tabKeyDown ||
       params.reason === GridRowEditStopReasons.shiftTabKeyDown
     ) {
-      if (params.reason === GridRowEditStopReasons.enterKeyDown) {
-        queuePostEditFocus(getPostEnterSaveFocusTarget(params.id), undefined, params.id);
-      }
       preFocusEditCell(params.id);
     }
-  }, [discardRowEdit, getPostEnterSaveFocusTarget, preFocusEditCell, queuePostEditFocus]);
+  }, [discardRowEdit, preFocusEditCell]);
 
   const activateFirstRowForKeyboard = useCallback((rowId: GridRowId): void => {
     selectedRowIdRef.current = rowId;
@@ -1280,7 +1325,6 @@ function FieldsBedsHierarchy({
       if (preferredField) {
         rememberFocusedField(preferredField);
       }
-      queuePostEditFocus(getPostEnterSaveFocusTarget(newRow.id), preferredField, newRow.id);
 
       let savedRow: HierarchyRow;
       const rowKey = String(newRow.id);
@@ -1292,6 +1336,7 @@ function FieldsBedsHierarchy({
       } finally {
         saveStatus.setSaving(rowKey, false);
       }
+      queuePostEditFocus(getPostEnterSaveFocusTarget(newRow.id), preferredField, newRow.id);
       // The rows prop projects conditions from the latest hierarchy. MUI merges
       // this result into its current row, so keep the edit snapshot's derived
       // conditions out of that merge even if the rows prop has already updated.
@@ -1809,8 +1854,25 @@ function FieldsBedsHierarchy({
     setTreeActive,
     spreadsheetMode: !isMobileViewport && !isTouchLikePointer,
     stopEditingRow: stopRowEditModeSafely,
+    tableWrapperRef,
     toggleExpand,
   });
+
+  const getHierarchyCellClassName = useCallback((params: GridCellParams<HierarchyRow>): string => {
+    const classes = [hierarchyCellEditing.getEditableCellClassName(params)];
+    if (activeSaveErrorFields[String(params.id)]?.[params.field]) {
+      classes.push(SAVE_ERROR_CELL_CLASS);
+    }
+    return classes.filter(Boolean).join(" ");
+  }, [activeSaveErrorFields, hierarchyCellEditing]);
+
+  const gridEditErrorContextValue = useMemo(
+    () => ({
+      alertId: error ? errorAlertId : undefined,
+      fieldErrorsByRow: activeSaveErrorFields,
+    }),
+    [activeSaveErrorFields, error, errorAlertId],
+  );
 
   const rowHeightForType = useCallback((row: HierarchyRow) => {
     if (row.type === "location") {
@@ -2031,9 +2093,11 @@ function FieldsBedsHierarchy({
         {showTitle && <h1>{t("title")}</h1>}
 
         {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
+          <GridEditErrorAlert
+            id={errorAlertId}
+            message={error}
+            onDiscard={isAnyRowInEditMode ? discardActiveRowEdit : undefined}
+          />
         )}
 
         {draftValidationWarning && (
@@ -2127,6 +2191,7 @@ function FieldsBedsHierarchy({
             onTouchEnd={handleGridTouchEnd}
             onTouchCancel={handleGridTouchMove}
           >
+            <GridEditErrorContext.Provider value={gridEditErrorContextValue}>
             <GridRowSaveStatusContext.Provider value={saveStatus}>
             <GridColumnAutoFitContext.Provider value={columnSizing.autoFit}>
             <DataGrid
@@ -2172,13 +2237,14 @@ function FieldsBedsHierarchy({
               disableRowSelectionOnClick
               onCellClick={handleHierarchyCellClick}
               onCellDoubleClick={hierarchyCellEditing.handleCellDoubleClick}
-              getCellClassName={hierarchyCellEditing.getEditableCellClassName}
+              getCellClassName={getHierarchyCellClassName}
               onCellKeyDown={handleHierarchyCellKeyDown}
               localeText={gridLocaleText}
               apiRef={gridApiRef}
             />
             </GridColumnAutoFitContext.Provider>
             </GridRowSaveStatusContext.Provider>
+            </GridEditErrorContext.Provider>
             {!isMobileViewport && (
               <StableScrollbarTrack
                 trackRef={stableScrollbarTrackRef}

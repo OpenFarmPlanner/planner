@@ -9,7 +9,7 @@
 
 import type { GridApi, GridColDef, GridRowId } from '@mui/x-data-grid';
 import { cssEscape } from './continuousScrollLayout';
-import { parseGermanDateText } from './dateEditCellUtils';
+import { parseGermanDateText, toIsoDateString } from './dateEditCellUtils';
 import type { EditableRow } from './types';
 
 /**
@@ -80,4 +80,64 @@ export function mergeVisibleDateEditInputValues<T extends EditableRow>(
     nextDraft[column.field] = parseGermanDateText(inputValue) ?? inputValue;
   }
   return nextDraft as T;
+}
+
+const normalizeEditableFieldValue = (column: GridColDef, value: unknown): string => {
+  if (value === null || value === undefined || value === '') {
+    return '';
+  }
+  if (column.type === 'date' || column.type === 'dateTime') {
+    return toIsoDateString(value) ?? String(value).trim();
+  }
+  if (typeof value === 'number') {
+    return Number.isNaN(value) ? '' : String(value);
+  }
+  return String(value).trim();
+};
+
+const getEditableFieldValue = <T extends EditableRow>(
+  column: GridColDef,
+  row: T,
+  apiRef: { current: GridApi | null } | undefined,
+  preferDirectValue: boolean,
+): unknown => {
+  const record = row as Record<string, unknown>;
+  const rawValue = record[column.field];
+  if (preferDirectValue && rawValue !== undefined) {
+    return rawValue;
+  }
+  if (typeof column.valueGetter === 'function') {
+    return column.valueGetter(
+      rawValue as never,
+      row,
+      column as never,
+      (apiRef ?? { current: null }) as never,
+    );
+  }
+  return rawValue;
+};
+
+/**
+ * Whether every editable column on `draftRow` still matches `originalRow`.
+ * Used when closing an auto-opened select/autocomplete popup via Escape so
+ * backing out of an untouched existing row exits edit mode in one press,
+ * while a row with unsaved edits keeps its draft when closing the popup.
+ */
+export function areEditableRowFieldsUnchanged<T extends EditableRow>(
+  columns: readonly GridColDef[],
+  draftRow: T,
+  originalRow: T,
+  apiRef?: { current: GridApi | null },
+): boolean {
+  return columns.every((column) => {
+    if (column.editable === false) {
+      return true;
+    }
+    const draftValue = getEditableFieldValue(column, draftRow, apiRef, true);
+    const originalValue = getEditableFieldValue(column, originalRow, apiRef, false);
+    return (
+      normalizeEditableFieldValue(column, draftValue)
+      === normalizeEditableFieldValue(column, originalValue)
+    );
+  });
 }

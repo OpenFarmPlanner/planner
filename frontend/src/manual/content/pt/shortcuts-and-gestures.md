@@ -15,7 +15,7 @@ No Mac, use `⌘` em vez de `Ctrl`.
 
 ## Tabelas
 
-- Faça duplo clique numa célula, prima `Enter` ou comece simplesmente a escrever para a editar. `Esc` descarta a introdução.
+- Faça duplo clique numa célula, prima `Enter` ou comece simplesmente a escrever para a editar. `Esc` descarta a introdução mesmo depois de clicar fora da linha; quando surge uma mensagem de erro, **Descartar alterações** também fica disponível ao lado.
 - O clique com o botão direito abre o menu de contexto de uma linha.
 - Nos dispositivos táteis, basta tocar numa célula para a editar.
 

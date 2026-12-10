@@ -1,0 +1,25 @@
+id = "2499-table-edit-escape-cancel"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Abgelehnte Änderungen in Tabellen lassen sich jetzt auch nach einem Klick neben die Zeile per Escape oder über „Änderungen verwerfen“ direkt zurücknehmen."
+
+[text.en]
+summary = "Rejected table edits can now be cancelled with Escape even after clicking outside the row, or via the Discard changes button beside the error."
+
+[text.fr]
+summary = "Les modifications refusées dans les tableaux s’annulent désormais avec Échap même après un clic hors de la ligne, ou via « Abandonner les modifications »."
+
+[text.es]
+summary = "Los cambios rechazados en las tablas ahora pueden cancelarse con Esc incluso tras hacer clic fuera de la fila, o mediante «Descartar cambios» junto al error."
+
+[text.it]
+summary = "Le modifiche rifiutate nelle tabelle si annullano ora con Esc anche dopo un clic fuori dalla riga, oppure con «Scarta modifiche» accanto all’errore."
+
+[text.pt]
+summary = "As alterações recusadas nas tabelas podem agora ser canceladas com Esc mesmo depois de clicar fora da linha, ou através de «Descartar alterações» junto ao erro."
+
+[text.nl]
+summary = "Geweigerde tabelwijzigingen kunnen nu ook na een klik buiten de rij met Escape worden geannuleerd, of via ‘Wijzigingen verwerpen’ naast de foutmelding."

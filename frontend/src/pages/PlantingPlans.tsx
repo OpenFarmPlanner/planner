@@ -577,6 +577,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
   // Track which field was last edited (for determining API payload)
   const lastEditedFieldRef = useRef<"area_m2" | "plants_count" | null>(null);
+  const lastSubmittedAreaFieldRef = useRef<"area_m2" | "plants_count">("area_m2");
   // Same idea for the Aussaattermin/Pflanztermin pair: only planting_date is
   // persisted, so mapToApiData recomputes it from sowing_date itself rather
   // than trusting the grid's own row assembly for the edited field — MUI's
@@ -3182,6 +3183,21 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               isNew: true,
             })}
           getSaveErrorAction={getGridSaveErrorAction}
+          resolveSaveErrorFields={(fieldErrors) => {
+            const resolved: Record<string, string> = {};
+            const areaField = lastSubmittedAreaFieldRef.current;
+            for (const [field, message] of Object.entries(fieldErrors)) {
+              if (!message) continue;
+              if (field === "area_input_value" || field === "area_usage_sqm" || field === "area_input_unit") {
+                resolved[areaField] = message;
+              } else if (field === "quantity") {
+                resolved.plants_count = message;
+              } else {
+                resolved[field] = message;
+              }
+            }
+            return resolved;
+          }}
           isSaveErrorHandled={isRecordedStartSeasonCanceled}
           isNewRowEmpty={isEmptyNewPlantingPlanRow}
           isReadOnlyRow={isCarriedOverPlan}
@@ -3276,6 +3292,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             }
             // Determine which field to send based on last edit
             const source = lastEditedFieldRef.current || "area_m2";
+            lastSubmittedAreaFieldRef.current = source;
             const autoAreaDraft = source === "area_m2" && isAutoAreaRequest(row.area_m2, t("plantingPlans:placeholders.maxKeyword"))
               ? await buildAvailableAreaDraft(row)
               : null;

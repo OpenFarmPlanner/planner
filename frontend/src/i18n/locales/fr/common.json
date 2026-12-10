@@ -26,6 +26,7 @@
     "save": "Enregistrer",
     "saveRow": "Enregistrer la ligne",
     "cancelRowEdit": "Annuler la modification",
+    "discardChanges": "Abandonner les modifications",
     "deleteRow": "Supprimer la ligne",
     "cancel": "Annuler",
     "reset": "Réinitialiser",

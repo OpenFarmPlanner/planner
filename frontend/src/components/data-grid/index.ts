@@ -76,4 +76,10 @@ export type { SpreadsheetCellEditing } from './useSpreadsheetCellEditing';
 export { StableScrollbarTrack } from './StableScrollbarTrack';
 export type { StableScrollbarTrackProps } from './StableScrollbarTrack';
 
-export { dataGridSx, dataGridFooterSx, deleteIconButtonSx, EDITABLE_CELL_CLASS } from './styles';
+export { GridEditErrorAlert } from './GridEditErrorAlert';
+export type { GridEditErrorAlertProps } from './GridEditErrorAlert';
+export { GridEditErrorContext, useGridEditCellError } from './GridEditErrorContext';
+export type { GridEditErrorContextValue, GridEditCellError } from './GridEditErrorContext';
+export { GridCellWithEditError } from './GridCellWithEditError';
+
+export { dataGridSx, dataGridFooterSx, deleteIconButtonSx, EDITABLE_CELL_CLASS, SAVE_ERROR_CELL_CLASS } from './styles';

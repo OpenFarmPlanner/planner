@@ -3,6 +3,7 @@ import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import { Box, MenuItem, TextField } from '@mui/material';
 import type { SearchableSelectOption } from './SearchableSelectEditCell';
 import { useSingleSelectEditCell } from './useSingleSelectEditCell';
+import { useGridEditCellError } from './GridEditErrorContext';
 
 interface StandardSingleSelectEditCellProps extends GridRenderEditCellParams {
   options: SearchableSelectOption[];
@@ -18,6 +19,7 @@ export const StandardSingleSelectEditCell = memo(function StandardSingleSelectEd
   options,
   placeholder,
 }: StandardSingleSelectEditCellProps) {
+  const cellError = useGridEditCellError(id, field);
   const selectedOption = options.find((option) => option.value === value);
   const { open, handleOpen, handleClose, handleSelectKeyDown, handleMenuKeyDown } =
     useSingleSelectEditCell<number>({
@@ -33,6 +35,7 @@ export const StandardSingleSelectEditCell = memo(function StandardSingleSelectEd
       select
       fullWidth
       size="small"
+      error={Boolean(cellError.errorMessage)}
       autoFocus={hasFocus}
       value={value ?? ''}
       slotProps={{
@@ -45,6 +48,8 @@ export const StandardSingleSelectEditCell = memo(function StandardSingleSelectEd
           onClose: handleClose,
           onOpen: handleOpen,
           onKeyDown: handleSelectKeyDown,
+          'aria-invalid': cellError.errorMessage ? true : undefined,
+          'aria-describedby': cellError.alertId,
           MenuProps: {
             slotProps: {
               list: {

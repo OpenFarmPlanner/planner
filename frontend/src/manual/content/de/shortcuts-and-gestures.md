@@ -15,7 +15,7 @@ Am Mac verwendest du `⌘` statt `Strg`.
 
 ## Tabellen
 
-- Doppelklicke auf eine Zelle, drücke `Enter` oder tippe einfach los, um sie zu bearbeiten. `Esc` verwirft die Eingabe.
+- Doppelklicke auf eine Zelle, drücke `Enter` oder tippe einfach los, um sie zu bearbeiten. `Esc` verwirft die Eingabe auch nach einem Klick neben die Zeile; bei einer Fehlermeldung steht dafür zusätzlich **Änderungen verwerfen** bereit.
 - Rechtsklick öffnet das Kontextmenü einer Zeile.
 - Auf Touchgeräten genügt Antippen, um eine Zelle zu bearbeiten.
 

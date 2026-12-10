@@ -54,6 +54,8 @@ export interface SearchableSelectProps<T = unknown> {
   open?: boolean;
   onOpen?: () => void;
   onClose?: (event: unknown) => void;
+  error?: boolean;
+  ariaDescribedBy?: string;
   /**
    * Optional grouped presentation. `groupBy` must return the same key for
    * consecutive options that belong together (MUI groups adjacent options
@@ -115,6 +117,8 @@ export function SearchableSelect<T = unknown>({
   open,
   onOpen,
   onClose,
+  error,
+  ariaDescribedBy,
   groupBy,
   renderGroup,
   renderOption,
@@ -177,6 +181,7 @@ export function SearchableSelect<T = unknown>({
       renderInput={(params) => (
         <TextField
           {...params}
+          error={error}
           label={label}
           placeholder={placeholder}
           autoFocus={autoFocus}
@@ -188,6 +193,8 @@ export function SearchableSelect<T = unknown>({
               ...params.slotProps.htmlInput,
               ref: mergeRefs(params.slotProps.htmlInput.ref, inputRef),
               tabIndex: inputTabIndex,
+              'aria-invalid': error ? true : undefined,
+              'aria-describedby': ariaDescribedBy,
             },
 
             input: {

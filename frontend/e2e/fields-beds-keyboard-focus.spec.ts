@@ -387,4 +387,83 @@ test.describe('fields-beds fast bed creation', () => {
       await expect(page.locator('[role="row"][data-id]').filter({ hasText: name })).toHaveCount(1);
     }
   });
+
+  test('cancels rejected hierarchy bed edits with Escape after blur or Discard changes (#2499)', async ({ page, request }) => {
+    const errors = trackConsoleErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithFreshProject(page, request, 'fields-rejected-escape-2499');
+    const fixture = await createFieldsBedsFixture(page);
+
+    let bedPutCount = 0;
+    page.on('request', (sent) => {
+      if (new URL(sent.url()).pathname === `/api/beds/${fixture.bedB.id}/` && sent.method() === 'PUT') {
+        bedPutCount += 1;
+      }
+    });
+
+    await page.goto('/app/fields-beds');
+    const bedRow = page.locator(`[role="row"][data-id="${fixture.bedB.id}"]`);
+    const nameCell = bedRow.locator('[data-field="name"]');
+    const heading = page.getByRole('heading', { level: 1 });
+    const duplicateAlert = page.getByRole('alert').filter({
+      hasText: 'Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.',
+    });
+    const discardButton = page.getByTestId('grid-edit-discard-changes');
+
+    // 1. Duplicate bed name rejection -> click blank space -> Escape cancels and clears error.
+    await nameCell.dblclick();
+    const nameInput = nameCell.locator('input');
+    await expect(nameInput).toBeFocused();
+    await nameInput.fill('Keyboard Focus Beet A');
+    await nameInput.press('Enter');
+
+    await expect(duplicateAlert).toBeVisible();
+    await expect(discardButton).toBeVisible();
+    await expect(nameCell).toHaveClass(/ofp-cell-save-error/);
+    await expect(nameCell).toHaveAttribute('aria-invalid', 'true');
+    await expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+
+    // Click outside the table: draft and error stay visible so the user can fix or discard.
+    await heading.click();
+    await expect(bedRow).toHaveClass(/MuiDataGrid-row--editing/);
+    await expect(nameCell.locator('input')).toHaveValue('Keyboard Focus Beet A');
+    await expect(duplicateAlert).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(bedRow).not.toHaveClass(/MuiDataGrid-row--editing/);
+    await expect(nameCell).toContainText('Keyboard Focus Beet B');
+    await expect(duplicateAlert).toHaveCount(0);
+    await expect(discardButton).toHaveCount(0);
+    expect(bedPutCount).toBe(0);
+
+    // 2. Discard changes button cancels without triggering a save.
+    await nameCell.dblclick();
+    await nameCell.locator('input').fill('Keyboard Focus Beet A');
+    await nameCell.locator('input').press('Enter');
+    await expect(discardButton).toBeVisible();
+
+    await discardButton.click();
+    await expect(bedRow).not.toHaveClass(/MuiDataGrid-row--editing/);
+    await expect(nameCell).toContainText('Keyboard Focus Beet B');
+    await expect(duplicateAlert).toHaveCount(0);
+    expect(bedPutCount).toBe(0);
+
+    // 3. Correcting the rejected name and clicking outside commits cleanly.
+    await nameCell.dblclick();
+    await nameCell.locator('input').fill('Keyboard Focus Beet A');
+    await nameCell.locator('input').press('Enter');
+    await expect(duplicateAlert).toBeVisible();
+
+    await nameCell.locator('input').fill('Keyboard Focus Beet B korrigiert');
+    const validSave = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === `/api/beds/${fixture.bedB.id}/` && response.request().method() === 'PUT',
+    );
+    await heading.click();
+    expect((await validSave).status()).toBe(200);
+
+    await expect(bedRow).not.toHaveClass(/MuiDataGrid-row--editing/);
+    await expect(duplicateAlert).toHaveCount(0);
+    await expect(nameCell).toContainText('Keyboard Focus Beet B korrigiert');
+    expect(errors.filter((message) => !message.includes('Row update error:'))).toEqual([]);
+  });
 });

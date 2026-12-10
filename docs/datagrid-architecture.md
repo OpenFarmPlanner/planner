@@ -62,7 +62,19 @@ frontend/src/components/data-grid/
                            double click
   useSpreadsheetCellEditing.ts  the desktop spreadsheet edit model shared by
                            EditableDataGrid and the Anbauflächen hierarchy
-                           (see "Spreadsheet edit model")
+                           (see "Spreadsheet edit model"); also attaches a
+                           bubble-phase Escape listener while a row is editing
+                           so Escape cancels an active row edit even after
+                           focus left the row (yielding first to open popups,
+                           dialogs, context menus and unrelated editors via
+                           shouldCancelActiveRowEditOnEscape in
+                           domEventTargets.ts)
+  GridEditErrorAlert.tsx   shared error banner with the localized Discard
+                           changes action (marked data-grid-view-control so
+                           pointer-down does not trigger a competing blur save)
+  GridEditErrorContext.tsx,
+  GridCellWithEditError.tsx  per-cell save-error state (aria-invalid,
+                           aria-describedby and .ofp-cell-save-error styling)
   useEditHint.ts, EditHintPopper.tsx  the shared "double-click, Enter or
                            just start typing" hint and its server-side state
   keyboardNavigation.ts    Tab/Arrow cell navigation rules, grid-API-agnostic

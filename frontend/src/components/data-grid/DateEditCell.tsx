@@ -20,6 +20,7 @@ import { useTranslation } from '../../i18n';
 import { formatDateAsGerman, parseGermanDateText, toGridDateValue, toIsoDateString } from './dateEditCellUtils';
 import { useEditCellNavigation } from './EditCellNavigationContext';
 import { useEditCellTabNavigation } from './useEditCellTabNavigation';
+import { useGridEditCellError } from './GridEditErrorContext';
 
 type DateSegment = 'day' | 'month' | 'year';
 
@@ -96,6 +97,7 @@ export interface DateEditCellBoundsProps {
 function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBoundsProps) {
   const { t } = useTranslation(['plantingPlans', 'common']);
   const editCellNavigation = useEditCellNavigation();
+  const cellError = useGridEditCellError(params.id, params.field);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pickerInputRef = useRef<HTMLInputElement | null>(null);
   const isProgrammaticFocusRef = useRef(false);
@@ -253,7 +255,7 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
         fullWidth
         size="small"
         inputRef={inputRef}
-        error={Boolean(params.standalone?.errorId)}
+        error={Boolean(params.standalone?.errorId || cellError.errorMessage)}
         value={displayedText}
         placeholder={t('common:dateFormatPlaceholder')}
         sx={{
@@ -270,7 +272,8 @@ function DateEditCellComponent(params: GridRenderEditCellParams & DateEditCellBo
         slotProps={{
           htmlInput: {
             'aria-label': params.ariaLabel,
-            'aria-describedby': params.standalone?.errorId,
+            'aria-invalid': Boolean(params.standalone?.errorId || cellError.errorMessage) || undefined,
+            'aria-describedby': params.standalone?.errorId ?? cellError.alertId,
             tabIndex: params.hasFocus ? 0 : -1,
             inputMode: 'numeric',
             enterKeyHint: params.standalone ? 'done' : undefined,

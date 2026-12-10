@@ -3,8 +3,159 @@
 // they hold no grid state.
 import type { GridRowId } from '@mui/x-data-grid';
 import { closestContextMenuElement } from '../../utils/contextMenu';
+import { isAnyContextMenuOpen } from '../contextMenu/contextMenuOpenState';
 
 export const editModeEditorArrowKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
+
+/**
+ * Controls and editor-owned portal surfaces that should not count as an outside
+ * click committing/exiting an active inline row edit.
+ */
+export const GRID_VIEW_CONTROL_AND_PORTAL_SELECTOR = [
+  '[data-grid-view-control]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '.MuiAutocomplete-popper',
+  '.MuiPopover-root',
+  '.MuiPickersPopper-root',
+  '.MuiDialog-root',
+  '.MuiModal-root',
+  '.MuiDataGrid-panel',
+  '.MuiDataGrid-menu',
+].join(', ');
+
+const BLOCKING_ESCAPE_OVERLAY_SELECTOR = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  'dialog[open]',
+  '[role="menu"]',
+  '[role="listbox"]',
+  '.MuiModal-root:not(.MuiModal-hidden)',
+  '.MuiAutocomplete-popper',
+  '.MuiPickersPopper-root',
+  '.MuiDataGrid-panel',
+  '.MuiDataGrid-menu',
+].join(', ');
+
+const EDITABLE_CONTROL_SELECTOR = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable="true"]',
+  '[role="textbox"]',
+  '[role="searchbox"]',
+  '[role="combobox"]',
+  '[role="spinbutton"]',
+].join(', ');
+
+const isVisibleElement = (element: Element): boolean => {
+  if (
+    element.classList.contains('MuiModal-hidden')
+    || element.getAttribute('aria-hidden') === 'true'
+    || element.hasAttribute('hidden')
+    || element.closest('[aria-hidden="true"], [hidden], [inert]') !== null
+  ) {
+    return false;
+  }
+  if (element instanceof HTMLElement) {
+    if (element.style.display === 'none' || element.style.visibility === 'hidden') {
+      return false;
+    }
+  }
+  return true;
+};
+
+const hasOpenEscapeBlockingOverlay = (
+  doc: Document,
+  gridContainer: HTMLElement | null | undefined,
+  activeTarget: Element | null,
+): boolean => {
+  if (isAnyContextMenuOpen()) {
+    return true;
+  }
+  if (gridContainer?.closest('[aria-hidden="true"], [hidden], [inert]')) {
+    return true;
+  }
+  if (activeTarget?.closest('[role="listbox"], [role="menu"], [aria-expanded="true"]')) {
+    return true;
+  }
+  const overlays = doc.querySelectorAll(BLOCKING_ESCAPE_OVERLAY_SELECTOR);
+  for (const overlay of overlays) {
+    if (isVisibleElement(overlay)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const isInUnrelatedEditor = (
+  element: Element | null,
+  gridContainer: HTMLElement | null | undefined,
+  editingRowKeys: ReadonlySet<string>,
+): boolean => {
+  if (!element) {
+    return false;
+  }
+  if (element.closest('[data-grid-dedicated-editor]')) {
+    return true;
+  }
+  const editable = element.closest(EDITABLE_CONTROL_SELECTOR);
+  if (!editable) {
+    return false;
+  }
+  if (!gridContainer || !gridContainer.contains(editable)) {
+    return true;
+  }
+  const rowId = getRowIdFromElement(editable);
+  return rowId === null || !editingRowKeys.has(String(rowId));
+};
+
+export interface ActiveRowEditEscapeContext {
+  editingRowIds: readonly GridRowId[];
+  gridContainer?: HTMLElement | null;
+}
+
+/**
+ * Decides whether a bubbled `Escape` keydown should cancel the grid's active
+ * row edit after focus has left the row (for example, after clicking blank
+ * space). Yields first to any open menu, select, autocomplete/date-picker
+ * popup, dialog, modal, or unrelated focused editor.
+ */
+export const shouldCancelActiveRowEditOnEscape = (
+  event: KeyboardEvent,
+  { editingRowIds, gridContainer }: ActiveRowEditEscapeContext,
+): boolean => {
+  if (
+    editingRowIds.length === 0
+    || event.defaultPrevented
+    || event.key !== 'Escape'
+    || event.altKey
+    || event.ctrlKey
+    || event.metaKey
+    || event.shiftKey
+    || event.isComposing
+  ) {
+    return false;
+  }
+
+  const doc = gridContainer?.ownerDocument ?? document;
+  const targetElement = event.target instanceof Element ? event.target : null;
+  const activeElement = doc.activeElement instanceof Element ? doc.activeElement : null;
+  const focusElement = targetElement && targetElement !== doc.body && targetElement !== doc.documentElement
+    ? targetElement
+    : activeElement;
+
+  if (hasOpenEscapeBlockingOverlay(doc, gridContainer, focusElement)) {
+    return false;
+  }
+
+  const editingRowKeys = new Set(editingRowIds.map(String));
+  if (isInUnrelatedEditor(focusElement, gridContainer, editingRowKeys)) {
+    return false;
+  }
+
+  return true;
+};
 
 export const isComboboxInteractionTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) {

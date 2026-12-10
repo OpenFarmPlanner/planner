@@ -732,6 +732,18 @@ describe('pointer outside the table', () => {
     expect(discardActiveRowEdit).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores pointer down on grid view controls such as the edit error discard action (#2499)', () => {
+    const { discardActiveRowEdit } = setup();
+    const control = document.createElement('button');
+    control.setAttribute('data-grid-view-control', '');
+    document.body.append(control);
+
+    pointerDown(control, 'mousedown', 400, 120);
+    pointerDown(control, 'touchstart', 400, 120);
+
+    expect(discardActiveRowEdit).not.toHaveBeenCalled();
+  });
+
   it('treats a pointer down with no mounted wrapper as outside', () => {
     const { discardActiveRowEdit } = setup();
 

@@ -170,6 +170,11 @@ export interface EditableDataGridProps<T extends EditableRow> {
    * error alert for a rejected save of `row`.
    */
   getSaveErrorAction?: (error: unknown, row: T) => ReactNode;
+  /**
+   * Maps backend validation field keys to editable/interactive column fields on
+   * this grid so rejected saves highlight the exact cell when identifiable.
+   */
+  resolveSaveErrorFields?: (fieldErrors: Record<string, string>, row: T) => Record<string, string>;
   surfaceSizing?: 'contentFit' | 'fullWorkspace' | 'compact';
   paginationPageSizeOptions?: number[];
   initialPageSize?: number;

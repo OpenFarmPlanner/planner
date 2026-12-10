@@ -1311,4 +1311,62 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
       unregister();
     }
   });
+
+  it('cancels a rejected bed edit with Escape after focus leaves the row and clears the error (#2499)', async () => {
+    const user = userEvent.setup();
+    bedListMock.mockResolvedValue({
+      data: {
+        results: [
+          { id: 21, name: 'Teilweise gefuellt', field: 10, area_sqm: 5 },
+          { id: 22, name: 'Beet B', field: 10, area_sqm: 5 },
+        ],
+      },
+    });
+    renderHierarchy();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit 22' }));
+    await user.click(screen.getByRole('button', { name: 'Partial name 22' }));
+    await user.click(screen.getByRole('button', { name: 'Enter 22' }));
+
+    expect(await screen.findByText('Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.')).toBeInTheDocument();
+    expect(screen.getByTestId('mode-22')).toHaveTextContent('edit');
+    expect(screen.getByRole('button', { name: 'Änderungen verwerfen' })).toBeInTheDocument();
+
+    // Simulate clicking blank space outside the table: draft and error stay until explicitly discarded or corrected.
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => expect(screen.getByTestId('mode-22')).toHaveTextContent('edit'));
+    expect(screen.getByText('Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.')).toBeInTheDocument();
+
+    // Focus is now on document.body (outside the row): pressing Escape cancels the active edit.
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+
+    await waitFor(() => expect(screen.getByTestId('mode-22')).toHaveTextContent('view'));
+    expect(screen.queryByText('Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Änderungen verwerfen' })).not.toBeInTheDocument();
+    expect(bedUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it('cancels a rejected bed edit via the Discard changes button without triggering another save (#2499)', async () => {
+    const user = userEvent.setup();
+    bedListMock.mockResolvedValue({
+      data: {
+        results: [
+          { id: 21, name: 'Teilweise gefuellt', field: 10, area_sqm: 5 },
+          { id: 22, name: 'Beet B', field: 10, area_sqm: 5 },
+        ],
+      },
+    });
+    renderHierarchy();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit 22' }));
+    await user.click(screen.getByRole('button', { name: 'Partial name 22' }));
+    await user.click(screen.getByRole('button', { name: 'Enter 22' }));
+
+    const discardButton = await screen.findByRole('button', { name: 'Änderungen verwerfen' });
+    await user.click(discardButton);
+
+    await waitFor(() => expect(screen.getByTestId('mode-22')).toHaveTextContent('view'));
+    expect(screen.queryByText('Ein Beet mit diesem Namen existiert in dieser Parzelle bereits.')).not.toBeInTheDocument();
+    expect(bedUpdateMock).not.toHaveBeenCalled();
+  });
 });

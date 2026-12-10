@@ -12,6 +12,7 @@ import { getInitialInputValue } from './areaM2EditCellValue';
 import { useEditCellNavigation } from './EditCellNavigationContext';
 import { useEditCellAutoFocus } from './useEditCellAutoFocus';
 import { forwardEditCellTabNavigation, useEditCellTabNavigation } from './useEditCellTabNavigation';
+import { useGridEditCellError } from './GridEditErrorContext';
 
 export interface AreaM2EditCellProps extends GridRenderEditCellParams {
   onLastEditedFieldChange: (field: 'area_m2', value: string) => void;
@@ -34,6 +35,7 @@ function AreaM2EditCellComponent(props: AreaM2EditCellProps) {
   } = props;
   const apiRef = useGridApiContext();
   const editCellNavigation = useEditCellNavigation();
+  const cellError = useGridEditCellError(id, field);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [inputValue, setInputValue] = useState<string>(
     () => getInitialInputValue(value, fallbackValue, locale)
@@ -78,6 +80,7 @@ function AreaM2EditCellComponent(props: AreaM2EditCellProps) {
       type="text"
       inputMode="decimal"
       inputRef={inputRef}
+      error={Boolean(cellError.errorMessage)}
       value={displayedInputValue}
       onChange={handleChange}
       onKeyDown={handleKeyDown}
@@ -89,6 +92,8 @@ function AreaM2EditCellComponent(props: AreaM2EditCellProps) {
           min: 0,
           step: 0.01,
           tabIndex: 0,
+          'aria-invalid': cellError.errorMessage ? true : undefined,
+          'aria-describedby': cellError.alertId,
         },
       }}
       sx={{

@@ -3,14 +3,15 @@
 // typing, and a single click on an editable cell brings up the edit hint
 // until the user once started an edit. Touch and narrow layouts keep tap-to-edit. See
 // docs/datagrid-architecture.md ("Spreadsheet edit model").
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type React from 'react';
 import { GridRowModes } from '@mui/x-data-grid';
-import type { GridCellParams, GridValidRowModel } from '@mui/x-data-grid';
+import type { GridCellParams, GridRowId, GridValidRowModel } from '@mui/x-data-grid';
 import { useSpreadsheetEditStarter, type SpreadsheetEditTrigger } from './keyboardEditing';
 import { handleEditableCellClick } from './handlers';
 import { EDITABLE_CELL_CLASS } from './styles';
 import { useEditHint, type EditHintControls } from './useEditHint';
+import { shouldCancelActiveRowEditOnEscape } from './domEventTargets';
 
 type SpreadsheetEditStarterParams<Row extends GridValidRowModel> = Parameters<typeof useSpreadsheetEditStarter<Row>>[0];
 
@@ -23,6 +24,14 @@ interface UseSpreadsheetCellEditingParams<Row extends GridValidRowModel>
   spreadsheetMode: boolean;
   /** Cells in rows like hierarchy groups never trigger the edit hint. */
   isHintEligible?: (params: GridCellParams<Row>) => boolean;
+  /**
+   * Cancels an active row edit when Escape is pressed after focus has left the
+   * edited row (for example, after clicking blank space following a rejected
+   * save). The listener is attached only while at least one row is in edit mode.
+   */
+  onCancelRowEdit?: (rowId: GridRowId) => void;
+  /** Container wrapping this grid, used to distinguish in-row editors from unrelated ones. */
+  gridContainerRef?: React.RefObject<HTMLElement | null>;
 }
 
 export interface SpreadsheetCellEditing<Row extends GridValidRowModel> {
@@ -65,12 +74,46 @@ export function useSpreadsheetCellEditing<Row extends GridValidRowModel>({
   spreadsheetMode,
   isHintEligible,
   onEditStarted,
+  onCancelRowEdit,
+  gridContainerRef,
   ...starterParams
 }: UseSpreadsheetCellEditingParams<Row>): SpreadsheetCellEditing<Row> {
   const editHint = useEditHint();
   const { markEdited, requestHint } = editHint;
   const pendingHintTimerRef = useRef<number | null>(null);
   const { rowModesModel, setRowModesModel, isCellEditable } = starterParams;
+
+  const editingRowIds = useMemo<GridRowId[]>(
+    () => Object.entries(rowModesModel)
+      .filter(([, mode]) => mode.mode === GridRowModes.Edit)
+      .map(([rowId]) => rowId),
+    [rowModesModel],
+  );
+
+  useEffect(() => {
+    if (!onCancelRowEdit || editingRowIds.length === 0) {
+      return undefined;
+    }
+
+    const handleEscape = (event: KeyboardEvent): void => {
+      if (!shouldCancelActiveRowEditOnEscape(event, {
+        editingRowIds,
+        gridContainer: gridContainerRef?.current,
+      })) {
+        return;
+      }
+
+      event.preventDefault();
+      for (const rowId of editingRowIds) {
+        onCancelRowEdit(rowId);
+      }
+    };
+
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [editingRowIds, gridContainerRef, onCancelRowEdit]);
 
   const cancelPendingHint = useCallback((): void => {
     if (pendingHintTimerRef.current !== null) {

@@ -12,6 +12,7 @@ import type { Crop } from '../../api/types';
 import { useEditCellNavigation } from './EditCellNavigationContext';
 import { useEditCellAutoFocus } from './useEditCellAutoFocus';
 import { forwardEditCellTabNavigation, useEditCellTabNavigation } from './useEditCellTabNavigation';
+import { useGridEditCellError } from './GridEditErrorContext';
 
 export interface PlantsCountEditCellProps extends GridRenderEditCellParams {
   crops: Crop[];
@@ -24,6 +25,7 @@ export function PlantsCountEditCell(props: PlantsCountEditCellProps) {
   const { id, value, field, hasFocus, onLastEditedFieldChange, placeholder, allowText } = props;
   const apiRef = useGridApiContext();
   const editCellNavigation = useEditCellNavigation();
+  const cellError = useGridEditCellError(id, field);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [inputValue, setInputValue] = useState<string>(
     typeof value === 'string' ? value : typeof value === 'number' && !isNaN(value) ? value.toString() : ''
@@ -65,6 +67,7 @@ export function PlantsCountEditCell(props: PlantsCountEditCellProps) {
       type="text"
       inputMode={allowText ? 'text' : 'numeric'}
       inputRef={inputRef}
+      error={Boolean(cellError.errorMessage)}
       value={displayedInputValue}
       onChange={handleChange}
       onKeyDown={handleKeyDown}
@@ -74,6 +77,8 @@ export function PlantsCountEditCell(props: PlantsCountEditCellProps) {
           min: 0,
           step: 1,
           tabIndex: 0,
+          'aria-invalid': cellError.errorMessage ? true : undefined,
+          'aria-describedby': cellError.alertId,
         },
       }}
       size="small"

@@ -26,6 +26,7 @@
     "save": "Guardar",
     "saveRow": "Guardar fila",
     "cancelRowEdit": "Cancelar edición",
+    "discardChanges": "Descartar cambios",
     "deleteRow": "Eliminar fila",
     "cancel": "Cancelar",
     "reset": "Restablecer",
