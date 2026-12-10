@@ -10,5 +10,6 @@ export function toolNoticeMessage(t: TFunction, notice: ToolNotice): string {
     extent: number(notice.clearance.extent, 3), required: number(notice.clearance.required, 3),
   }) : t(`fields:individualPlants.generation.${notice.problem}`, {
     max: number(notice.max, 0), cap: number(notice.cap, 0), free: number(notice.free, 0),
+    bound: notice.bound, other: notice.other,
   });
 }

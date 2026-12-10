@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { resolveDrawingTarget } from '../pages/graphicalPlantingTools';
+import type { Crop } from '../api/types';
+import i18n from '../i18n';
+import { createPlantingTools, resolveDrawingTarget } from '../pages/graphicalPlantingTools';
 import type { GraphicPlacementContext } from '../pages/graphicalPlantPlacement';
 import type { PlacementParent } from '../pages/individualPlantGeometry';
+import { toolNoticeMessage } from '../pages/toolNoticeMessage';
 import type { DraftStem } from '../pages/useIndividualPlants';
 import { areaFromCorners, areaPlants, clampToBounds, createTargetFrame, insetRect, rowPoints, worldRectOf } from '../pages/individualPlantTools';
 import { schematicDirectionOfAngle, snapSchematicRow, turnSchematicRow } from '../pages/schematicRowDirection';
@@ -146,5 +149,90 @@ describe('drawing target of a new row or area (#2351)', () => {
     expect(resolveDrawingTarget({ parent: location, planId: 9, stems: [] }, context, start)).toEqual({ parent: location });
     expect(resolveDrawingTarget({ parent: location, stems: [{ key: 'a' } as DraftStem] }, context, start)).toEqual({ parent: location });
     expect(context.resolveWorld).not.toHaveBeenCalled();
+  });
+});
+
+describe('live placement validation and excluded child areas (#2500)', () => {
+  const location = { kind: 'location', id: 1 } as const;
+  const bed = { kind: 'bed', id: 3 } as const;
+  const crop = {
+    id: 10, name: 'Kopfsalat', distance_within_row_cm: 50, row_spacing_cm: 50,
+  } as unknown as Crop;
+  const makeTools = (parent: PlacementParent, bounds: { width: number; height: number },
+    excluded: { x: number; y: number; width: number; height: number; name?: string }[] = [],
+    activeTool: 'row' | 'area' = 'row') => {
+    const context = {
+      projectToWorld: (_target: PlacementParent, point: { x_m: number; y_m: number }) => ({ x: point.x_m * 10, y: point.y_m * 10 }),
+      generationGeometry: () => ({ bounds: { x: 0, y: 0, ...bounds }, excluded }),
+      projectBetweenParents: () => null,
+      resolveLocal: () => ({ error: 'geometryUnknown' as const }),
+      resolveWorld: () => ({ error: 'geometryUnknown' as const }),
+      resolveMetric: () => ({ error: 'geometryUnknown' as const }),
+      targetFrame: () => null,
+      scene: undefined,
+    } as unknown as GraphicPlacementContext;
+    return createPlantingTools({
+      draft: { parent, crop: crop.id, date: '2026-05-15', cultivation: 'pre_cultivation', stems: [] },
+      context, crops: [crop], plans: [], period: null,
+      settings: { along: 'length' }, activeTool,
+    });
+  };
+
+  it('detects starts inside excluded child areas while allowing free space and outer edges', () => {
+    const tools = makeTools(location, { width: 20, height: 20 }, [
+      { x: 4, y: 4, width: 6, height: 8, name: 'Parzelle' },
+    ]);
+    expect(tools.startsInExcluded({ x: 50, y: 60 })).toBe(true);
+    expect(tools.startsInExcluded({ x: 20, y: 60 })).toBe(false);
+    expect(tools.startsInExcluded({ x: 40, y: 60 })).toBe(false);
+  });
+
+  it('flags live row and area previews crossing into an excluded child area with zero count', () => {
+    const tools = makeTools(location, { width: 20, height: 20 }, [
+      { x: 4, y: 4, width: 6, height: 8, name: 'Parzelle' },
+    ]);
+    const validRow = tools.segment('row', { x: 10, y: 10 }, { x: 10, y: 40 });
+    expect(validRow?.problem).toBeUndefined();
+    expect(validRow?.count).toBeGreaterThan(0);
+
+    const crossingRow = tools.segment('row', { x: 20, y: 60 }, { x: 80, y: 60 });
+    expect(crossingRow?.problem).toBe('layoutChildArea');
+    expect(crossingRow?.intersectedAreaName).toBe('Parzelle');
+    expect(crossingRow?.count).toBe(0);
+
+    const areaTools = makeTools(location, { width: 20, height: 20 }, [
+      { x: 4, y: 4, width: 6, height: 8, name: 'Parzelle' },
+    ], 'area');
+    const crossingArea = areaTools.segment('area', { x: 10, y: 10 }, { x: 70, y: 70 });
+    expect(crossingArea?.problem).toBe('layoutChildArea');
+    expect(crossingArea?.intersectedAreaName).toBe('Parzelle');
+    expect(crossingArea?.count).toBe(0);
+  });
+
+  it('flags live row and area previews exceeding target bounds, including near narrow bed edges', () => {
+    const tools = makeTools(bed, { width: 1.2, height: 6 });
+    // Row centred at x=0.1m with 0.5m width protrudes past x=0m.
+    const edgeRow = tools.segment('row', { x: 1, y: 10 }, { x: 1, y: 40 });
+    expect(edgeRow?.problem).toBe('layoutOutside');
+    expect(edgeRow?.count).toBe(0);
+
+    // Row extending past the bottom edge of the 6m bed is flagged live instead of clamped valid.
+    const outRow = tools.segment('row', { x: 6, y: 10 }, { x: 6, y: 75 });
+    expect(outRow?.problem).toBe('layoutOutside');
+    expect(outRow?.count).toBe(0);
+
+    // Valid centred row inside the bed stays valid with its plant count.
+    const goodRow = tools.segment('row', { x: 6, y: 10 }, { x: 6, y: 40 });
+    expect(goodRow?.problem).toBeUndefined();
+    expect(goodRow?.count).toBeGreaterThan(0);
+  });
+
+  it('formats actionable bound-draft tool notices naming bound and target areas', () => {
+    expect(toolNoticeMessage(i18n.t.bind(i18n), {
+      problem: 'draftBoundOtherArea', bound: 'Versuchsgarten', other: 'Salatbeet', max: 0, free: 0, cap: 0,
+    })).toBe('Der Entwurf gehört zu Versuchsgarten. Speichere oder brich zuerst ab, um auf Salatbeet zu zeichnen.');
+    expect(toolNoticeMessage(i18n.t.bind(i18n), {
+      problem: 'draftBoundArea', bound: 'Versuchsgarten', max: 0, free: 0, cap: 0,
+    })).toBe('Der Entwurf gehört zu Versuchsgarten. Speichere oder brich zuerst ab, um auf einer anderen Fläche zu zeichnen.');
   });
 });

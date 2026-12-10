@@ -28,7 +28,7 @@ De grafische weergave toont je teeltoppervlakken als plattegrond op schaal, zoal
 **Planten toevoegen** werkt in het geselecteerde oppervlak:
 
 - **Los** zet één plant per klik, bijvoorbeeld een fruitboom.
-- **Rij** en **Vlak** hebben twee punten nodig: slepen, of twee keer klikken of tikken. Zonder selectie tekenen ze in het teeltoppervlak waar je begint; de grafische weergave markeert het.
+- **Rij** en **Vlak** hebben twee punten nodig: slepen, of twee keer klikken of tikken. Zonder selectie tekenen ze in het teeltoppervlak waar je begint; de grafische weergave markeert het en toont het als doel. Na het eerste plantpatroon blijft het concept aan dat oppervlak gekoppeld tot je opslaat of annuleert.
 - **Hele oppervlak vullen** beplant het hele oppervlak.
 
 Groenten die je als vlak in een bed tekent, worden een plantpatroon. Bij losse planten toont de stip de stamplaats en de doorschijnende cirkel de plantdiameter.

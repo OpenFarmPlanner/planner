@@ -5511,6 +5511,9 @@ export default function GraphicalFields({
           }) : null;
           // Further rows or areas of a drawn plan join its area (#2299); a new one joins the area it starts in (#2351).
           const creationParent = cropLayout.edit?.creation ? cropLayoutParent(cropLayout.edit.plan) : null;
+          const boundTargetName = creationParent
+            ? areaObjects.get(graphicalObjectKey(creationParent.kind, creationParent.id))?.name ?? location.name
+            : null;
           const drawingTarget = (start: Point) => !stemDraft || !draftPlacement ? null
             : creationParent ? { parent: creationParent } : resolveDrawingTarget(stemDraft, draftPlacement, start);
           const anchor = plantingAnchor?.location === locationId && plantingAnchor.requestId === stemDraft?.requestId
@@ -5519,9 +5522,31 @@ export default function GraphicalFields({
           const toolParent = anchorTarget && 'parent' in anchorTarget ? anchorTarget.parent
             : creationParent ?? stemDraft?.parent;
           const plantingTools = toolParent ? toolsFor(toolParent) : null;
+          const otherAreaAt = (point: Point, bound: PlacementParent): string | undefined => {
+            const resolved = draftPlacement?.resolveWorld(point);
+            return resolved && 'frame' in resolved && !matchesPlacementParent(resolved.frame.parent, bound)
+              ? resolved.frame.name : undefined;
+          };
+          const placementRejectionNotice = (
+            problem: 'layoutOutside' | 'layoutChildArea',
+            point?: Point,
+            fallbackOther?: string,
+          ): ToolNotice => {
+            if (creationParent && boundTargetName) {
+              const other = (point ? otherAreaAt(point, creationParent) : undefined) ?? fallbackOther;
+              if (other) {
+                return { problem: 'draftBoundOtherArea', bound: boundTargetName, other, max: 0, free: 0, cap: 0 };
+              }
+              if (problem === 'layoutChildArea') {
+                return { problem: 'draftBoundArea', bound: boundTargetName, max: 0, free: 0, cap: 0 };
+              }
+            }
+            return { problem, max: 0, free: 0, cap: 0 };
+          };
           /**
            * The tools of the area a row or area starting here joins, or false after naming why it cannot start:
-           * an unmeasured or overlapping area, or a start outside a chosen area, is never drawn into a parent.
+           * an unmeasured or overlapping area, an excluded child area, or a start outside a chosen or bound area
+           * is never drawn into a parent (#2351, #2500).
            */
           const toolsAt = (start: Point): PlantingTools | null | false => {
             const target = drawingTarget(start);
@@ -5532,8 +5557,12 @@ export default function GraphicalFields({
             }
             const tools = plantingTools && matchesPlacementParent(target.parent, plantingTools.target)
               ? plantingTools : toolsFor(target.parent);
-            if (tools && target.parent.kind !== 'location' && !tools.startsInside(start)) {
-              individualPlants.update({ error: null, toolNotice: { problem: 'layoutOutside', max: 0, free: 0, cap: 0 } });
+            if (tools && (creationParent || target.parent.kind !== 'location') && !tools.startsInside(start)) {
+              individualPlants.update({ error: null, toolNotice: placementRejectionNotice('layoutOutside', start) });
+              return false;
+            }
+            if (tools && tools.startsInExcluded(start)) {
+              individualPlants.update({ error: null, toolNotice: placementRejectionNotice('layoutChildArea', start) });
               return false;
             }
             return tools;
@@ -5541,30 +5570,39 @@ export default function GraphicalFields({
           const setAnchor = (point: Point | null) => {
             if (point && regularTool && toolsAt(point) === false) {
               setPlantingAnchor(null);
-              return;
+              return false;
             }
-            setPlantingAnchor(point && stemDraft && placingTool
-              && (placingTool === 'add' || !plantingTools?.inputProblem(placingTool))
+            const canAnchor = Boolean(point && stemDraft && placingTool
+              && (placingTool === 'add' || !plantingTools?.inputProblem(placingTool)));
+            if (canAnchor && regularTool) individualPlants.update({ error: null, toolNotice: null });
+            setPlantingAnchor(canAnchor && point && stemDraft && placingTool
               ? { location: locationId, requestId: stemDraft.requestId, tool: placingTool, point } : null);
+            return canAnchor;
           };
           /** The outline of the area a row or area joins, at the hovered start or while it is drawn. */
           const hoveredTarget = regularTool && !anchor && cursorPoint ? drawingTarget(cursorPoint) : null;
           const outlinedParent = anchor ? toolParent : hoveredTarget && 'parent' in hoveredTarget ? hoveredTarget.parent : null;
           const targetOutline = !regularTool ? undefined
             : outlinedParent ? draftPlacement?.targetFrame(outlinedParent)?.world ?? null : null;
+          const boundTargetActive = Boolean(creationParent || (stemDraft && stemDraft.parent.kind !== 'location'));
+          const cursorStartBlocked = Boolean(regularTool && !anchor && cursorPoint && boundTargetActive && plantingTools
+            && (!plantingTools.startsInside(cursorPoint) || plantingTools.startsInExcluded(cursorPoint)));
           const toolSegment = placingStems && plantingTools && anchor && cursorPoint
             && (placingTool === 'row' || placingTool === 'area') ? plantingTools.segment(placingTool, anchor, cursorPoint) : null;
           const meters = (value: number) => formatLocalizedNumber(value, getActiveFormattingLocale(), { maximumFractionDigits: 2 });
           const toolCount = toolSegment?.count ?? toolSegment?.points.length ?? 0;
-          const toolLabel = toolSegment && (toolSegment.tool === 'row'
-            ? t('fields:individualPlants.tools.rowLabel', {
-              length: meters(Math.hypot(toolSegment.end.x_m - toolSegment.start.x_m, toolSegment.end.y_m - toolSegment.start.y_m)),
-              count: toolCount, formatted: meters(toolCount) })
-            : toolSegment.rect && (toolSegment.layout?.kind === 'area'
-              ? t('fields:individualPlants.tools.areaSize', { width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height) })
-              : t('fields:individualPlants.tools.areaLabel', {
-                width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height),
-                count: toolCount, formatted: meters(toolCount) })));
+          const toolLabel = toolSegment && (toolSegment.problem
+            ? t(toolSegment.problem === 'layoutChildArea'
+              ? 'fields:individualPlants.tools.previewChildArea' : 'fields:individualPlants.tools.previewOutside')
+            : toolSegment.tool === 'row'
+              ? t('fields:individualPlants.tools.rowLabel', {
+                length: meters(Math.hypot(toolSegment.end.x_m - toolSegment.start.x_m, toolSegment.end.y_m - toolSegment.start.y_m)),
+                count: toolCount, formatted: meters(toolCount) })
+              : toolSegment.rect && (toolSegment.layout?.kind === 'area'
+                ? t('fields:individualPlants.tools.areaSize', { width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height) })
+                : t('fields:individualPlants.tools.areaLabel', {
+                  width: meters(toolSegment.rect.width), length: meters(toolSegment.rect.height),
+                  count: toolCount, formatted: meters(toolCount) })));
           const toolProblem = (fill: { problem?: string; maxAdditional: number; freeSlots: bigint } | null, cap: number,
             clearance?: ToolNotice['clearance']) => {
             individualPlants.update({ toolNotice: { problem: fill?.problem ?? 'noFit', max: fill?.maxAdditional ?? 0,
@@ -5581,7 +5619,7 @@ export default function GraphicalFields({
             if (replacing) individualPlants.replaceStems(new Set(replacing.keys), stems);
             else individualPlants.addStems(stems);
           };
-          const startRegularLayout = (layout: PlantLayout, tools = plantingTools) => {
+          const startRegularLayout = (layout: PlantLayout, tools = plantingTools, endPoint?: Point) => {
             if (!tools || !stemDraft) return;
             const continuing = Boolean(cropLayout.edit?.creation);
             if (stemDraft.stems.length && !continuing) {
@@ -5594,18 +5632,17 @@ export default function GraphicalFields({
               return;
             }
             const parent = tools.target;
-            const rect = layoutRect(layout);
-            const angle = layout.angle_deg === undefined ? undefined : Number(layout.angle_deg);
-            const box = rowFootprint(rect, angle).bounds;
             const localGeometry = tools.geometry;
-            const bounds = localGeometry?.bounds;
-            if (!bounds || box.x < bounds.x || box.y < bounds.y
-              || layoutExceedsBed({ ...box, x: box.x - bounds.x, y: box.y - bounds.y }, bounds)) {
-              toolProblem({ problem: 'layoutOutside', maxAdditional: 0, freeSlots: 0n }, 0);
-              return;
-            }
-            if (localGeometry.excluded.some(child => layoutIntersectsRect(rect, child, angle))) {
-              toolProblem({ problem: 'layoutChildArea', maxAdditional: 0, freeSlots: 0n }, 0);
+            const placementIssue = tools.layoutProblem(layout);
+            if (!localGeometry || placementIssue) {
+              individualPlants.update({
+                error: null,
+                toolNotice: placementRejectionNotice(
+                  placementIssue?.problem ?? 'layoutOutside',
+                  endPoint,
+                  placementIssue?.intersectedAreaName,
+                ),
+              });
               return;
             }
             setPlantingAnchor(null);
@@ -5655,10 +5692,10 @@ export default function GraphicalFields({
             const segment = tools.segment(placingTool, start, end);
             if (!segment) return;
             if (tools.regularLayout) {
-              if (segment.tool === 'row' && !segment.count) {
+              if (!segment.problem && segment.tool === 'row' && !segment.count) {
                 const clearance = segment.layout && tools.rowClearance(layoutRect(segment.layout));
                 toolProblem(null, 0, clearance);
-              } else if (segment.layout) startRegularLayout(segment.layout, tools);
+              } else if (segment.layout) startRegularLayout(segment.layout, tools, end);
               return;
             }
             if (segment.tool === 'area') {
@@ -6264,7 +6301,7 @@ export default function GraphicalFields({
                         ? { onSelect: cropLayout.selectPart, onRemove: cropLayout.removePart } : undefined}
                       drawing={drawingTool && plantingTools ? {
                         tool: drawingTool, active: placingTool === drawingTool,
-                        onToggle: () => individualPlants.update({ placing: placingTool === drawingTool ? null : drawingTool }),
+                        onToggle: () => individualPlants.update({ placing: placingTool === drawingTool ? null : drawingTool, toolNotice: null }),
                         notice: individualPlants.editor.toolNotice && toolNoticeMessage(t, individualPlants.editor.toolNotice),
                       } : undefined} />
                   );
@@ -6365,9 +6402,9 @@ export default function GraphicalFields({
                     onClose={() => canvasToolsRefs.current[locationId]?.focus({ preventScroll: true })}
                     onFocusParent={focusIndividualParent}
                     tools={plantingTools ? {
-                      previewCount: toolSegment?.count, plantSpacing: plantingTools.plantSpacing, rowSpacing: plantingTools.rowSpacing,
+                      previewCount: toolSegment?.problem ? 0 : toolSegment?.count, plantSpacing: plantingTools.plantSpacing, rowSpacing: plantingTools.rowSpacing,
                       marginWidth: plantingTools.marginWidth, marginLength: plantingTools.marginLength,
-                      onFill: fillTarget, drawingTarget: anchor ? toolParent : null,
+                      onFill: fillTarget, drawingTarget: outlinedParent,
                       area: editableArea ? { rect: editableArea.rect, count: editableArea.keys.length } : null,
                       onAreaRect: rect => { if (editableArea) fillToolArea(rect, editableArea); },
                     } : undefined} />
@@ -6695,7 +6732,8 @@ export default function GraphicalFields({
                       })}
                       {boundary && renderPlacement({ kind: 'location', id: locationId }, location, boundary, rotation)}
                       {placingStems && <GraphicalFreePlantPlacement viewport={viewport} size={{ width: stageWidth, height: drawingHeight }}
-                        surface={localPlacement?.surface} point={cursorPoint} preview={placementPreview} targetOutline={targetOutline}
+                        surface={localPlacement?.surface} point={cursorPoint} pointInvalid={Boolean(toolSegment?.problem || cursorStartBlocked)}
+                        preview={placementPreview} targetOutline={targetOutline}
                         tool={placingTool ?? 'add'} canStart={!placingTool || placingTool === 'add' || !plantingTools?.inputProblem(placingTool)}
                         anchor={anchor} onAnchor={setAnchor} holes={placementHoles}
                         onSegment={(start, end) => { if (!activePinches.current.has(locationId)) finishSegment(start, end); }}

@@ -227,13 +227,24 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
       count={count} label={edit.proposed ? t('fields:graphical.cropLayout.automatic') : placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
       title={rowSettingsOnly ? t('plantingPlans:rows.title') : edit.name} testId={direct ? 'graphical-crop-layout-inspector' : 'graphical-crop-layout'} embedded={direct}
-      footer={error || problem ? <Alert severity="error" sx={{ py: 0 }} action={recovery && (
-        <Button color="inherit" size="small" onClick={recovery.onReload} disabled={saving}>
-          {t(recovery.draft ? 'fields:graphicConflict.discardDraft' : 'fields:graphicConflict.refresh')}
-        </Button>
-      )}>{error ?? problem}</Alert> : hasInvalidMetric
-        ? <Alert severity="error" sx={{ py: 0 }}>{t('fields:individualPlants.invalidMetric')}</Alert> : spacingDiagnostics.length > 0 &&
-        <GraphicalPlantingSpacingNotice comparisons={spacingDiagnostics} />}
+      footer={(error || problem || hasInvalidMetric || drawing?.notice || spacingDiagnostics.length > 0) && (
+        <Stack spacing={0.5}>
+          {(error || problem) && <Alert severity="error" sx={{ py: 0.25 }} action={recovery && (
+            <Button color="inherit" size="small" onClick={recovery.onReload} disabled={saving}>
+              {t(recovery.draft ? 'fields:graphicConflict.discardDraft' : 'fields:graphicConflict.refresh')}
+            </Button>
+          )}>{error ?? problem}</Alert>}
+          {!error && !problem && hasInvalidMetric && (
+            <Alert severity="error" sx={{ py: 0.25 }}>{t('fields:individualPlants.invalidMetric')}</Alert>
+          )}
+          {drawing?.notice && (
+            <Alert severity="warning" sx={{ py: 0.25 }} data-testid="crop-layout-drawing-notice">{drawing.notice}</Alert>
+          )}
+          {!error && !problem && !hasInvalidMetric && spacingDiagnostics.length > 0 && (
+            <GraphicalPlantingSpacingNotice comparisons={spacingDiagnostics} />
+          )}
+        </Stack>
+      )}
       onKeyDown={event => {
         if (event.key !== 'Escape' || spacingAnchor || (direct && !cropLayoutChanged(edit))) return;
         event.preventDefault();

@@ -564,6 +564,8 @@
       "saveSingles": "Sla eerst de losse planten in het concept op of verwijder ze.",
       "layoutOutside": "De indeling moet binnen het teeltgebied blijven.",
       "layoutChildArea": "Teken de indeling buiten de teeltgebieden die hierin liggen.",
+      "draftBoundOtherArea": "Dit concept hoort bij {{bound}}. Sla eerst op of annuleer om op {{other}} te tekenen.",
+      "draftBoundArea": "Dit concept hoort bij {{bound}}. Sla eerst op of annuleer om op een ander teeltgebied te tekenen.",
       "noFit": "Met deze afstanden passen er geen extra planten.",
       "cap": "Het raster heeft {{free}} vrije posities. Elk plan kan maximaal {{cap}} stengels bevatten. Kies maximaal {{max}} extra planten.",
       "notEnough": "Met deze afstanden passen er maximaal {{max}} extra planten.",
@@ -705,7 +707,9 @@
       "rowLabel_one": "{{length}} m · {{formatted}} plant",
       "rowLabel_other": "{{length}} m · {{formatted}} planten",
       "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} plant",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} planten"
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} planten",
+      "previewOutside": "Buiten het doelgebied",
+      "previewChildArea": "Overlapt onderliggend gebied"
     }
   }
 }

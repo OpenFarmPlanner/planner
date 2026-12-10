@@ -584,6 +584,8 @@
       "saveSingles": "Guarda o elimina primero las plantas individuales del borrador.",
       "layoutOutside": "La distribución debe quedar dentro de su superficie de cultivo.",
       "layoutChildArea": "Dibuja la distribución fuera de las superficies de cultivo que contiene.",
+      "draftBoundOtherArea": "Este borrador pertenece a {{bound}}. Guarda o cancela primero para dibujar en {{other}}.",
+      "draftBoundArea": "Este borrador pertenece a {{bound}}. Guarda o cancela primero para dibujar en otra superficie.",
       "noFit": "Estas distancias no dejan espacio para más plantas.",
       "cap": "La cuadrícula tiene {{free}} posiciones libres. Cada plan admite hasta {{cap}} tallos. Elige hasta {{max}} plantas adicionales.",
       "notEnough": "Con estas distancias caben hasta {{max}} plantas adicionales.",
@@ -731,7 +733,9 @@
       "rowLabel_other": "{{length}} m · {{formatted}} plantas",
       "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} planta",
       "areaLabel_many": "{{width}} × {{length}} m · {{formatted}} plantas",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantas"
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantas",
+      "previewOutside": "Fuera de la superficie de destino",
+      "previewChildArea": "Solapa una superficie interior"
     }
   }
 }

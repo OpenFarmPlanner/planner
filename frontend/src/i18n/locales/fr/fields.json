@@ -584,6 +584,8 @@
       "saveSingles": "Enregistrez ou retirez d’abord les plants individuels du brouillon.",
       "layoutOutside": "La disposition doit rester dans sa zone de culture.",
       "layoutChildArea": "Tracez la disposition en dehors des zones de culture qu’elle contient.",
+      "draftBoundOtherArea": "Ce brouillon appartient à {{bound}}. Enregistrez ou annulez d’abord pour tracer sur {{other}}.",
+      "draftBoundArea": "Ce brouillon appartient à {{bound}}. Enregistrez ou annulez d’abord pour tracer sur une autre zone.",
       "noFit": "Ces espacements ne permettent pas d’ajouter de plants.",
       "cap": "La grille offre {{free}} positions libres. Chaque plan accepte jusqu’à {{cap}} tiges. Choisissez jusqu’à {{max}} plants supplémentaires.",
       "notEnough": "Ces espacements permettent d’ajouter jusqu’à {{max}} plants.",
@@ -731,7 +733,9 @@
       "rowLabel_other": "{{length}} m · {{formatted}} plantes",
       "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} plante",
       "areaLabel_many": "{{width}} × {{length}} m · {{formatted}} plantes",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantes"
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantes",
+      "previewOutside": "Hors de la zone cible",
+      "previewChildArea": "Chevauche une zone imbriquée"
     }
   }
 }

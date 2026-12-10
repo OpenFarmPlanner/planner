@@ -584,6 +584,8 @@
       "saveSingles": "Guarda ou retira primeiro as plantas individuais do rascunho.",
       "layoutOutside": "A disposição tem de ficar dentro da sua área de cultivo.",
       "layoutChildArea": "Desenha a disposição fora das áreas de cultivo que esta contém.",
+      "draftBoundOtherArea": "Este rascunho pertence a {{bound}}. Guarde ou cancele primeiro para desenhar em {{other}}.",
+      "draftBoundArea": "Este rascunho pertence a {{bound}}. Guarde ou cancele primeiro para desenhar noutra área.",
       "noFit": "Estes espaçamentos não deixam espaço para mais plantas.",
       "cap": "A grelha tem {{free}} posições livres. Cada plano admite até {{cap}} caules. Escolha até {{max}} plantas adicionais.",
       "notEnough": "Com estes espaçamentos cabem até {{max}} plantas adicionais.",
@@ -731,7 +733,9 @@
       "rowLabel_other": "{{length}} m · {{formatted}} plantas",
       "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} planta",
       "areaLabel_many": "{{width}} × {{length}} m · {{formatted}} plantas",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantas"
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantas",
+      "previewOutside": "Fora da área de destino",
+      "previewChildArea": "Sobrepõe uma área interna"
     }
   }
 }

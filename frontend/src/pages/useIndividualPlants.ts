@@ -92,7 +92,15 @@ export interface PlantingToolSettings {
   limit?: number | null;
 }
 
-export interface ToolNotice { problem: string; max: number; free: number; cap: number; clearance?: PlantingClearance }
+export interface ToolNotice {
+  problem: string;
+  max: number;
+  free: number;
+  cap: number;
+  clearance?: PlantingClearance;
+  bound?: string;
+  other?: string;
+}
 
 export const DEFAULT_TOOL_SETTINGS: PlantingToolSettings = {
   along: 'length',

@@ -584,6 +584,8 @@
       "saveSingles": "Salva o rimuovi prima le piante singole nella bozza.",
       "layoutOutside": "La disposizione deve rimanere nella propria area di coltivazione.",
       "layoutChildArea": "Disegna la disposizione fuori dalle aree di coltivazione che contiene.",
+      "draftBoundOtherArea": "Questa bozza appartiene a {{bound}}. Salva o annulla prima per disegnare su {{other}}.",
+      "draftBoundArea": "Questa bozza appartiene a {{bound}}. Salva o annulla prima per disegnare su un’altra area.",
       "noFit": "Queste distanze non lasciano spazio per altre piante.",
       "cap": "La griglia ha {{free}} posizioni libere. Ogni piano ammette fino a {{cap}} fusti. Scegli fino a {{max}} piante aggiuntive.",
       "notEnough": "Con queste distanze entrano fino a {{max}} piante aggiuntive.",
@@ -731,7 +733,9 @@
       "rowLabel_other": "{{length}} m · {{formatted}} piante",
       "areaLabel_one": "{{width}} × {{length}} m · {{formatted}} pianta",
       "areaLabel_many": "{{width}} × {{length}} m · {{formatted}} piante",
-      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} piante"
+      "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} piante",
+      "previewOutside": "Fuori dall’area di destinazione",
+      "previewChildArea": "Sovrappone un’area interna"
     }
   }
 }
