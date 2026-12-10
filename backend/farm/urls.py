@@ -63,6 +63,10 @@ from .notes.views import (
 )
 from .planning.crop_loss_views import CropLossViewSet
 from .planning.harvest_views import HarvestRecordViewSet
+from .planning.import_views import (
+    PlantingPlanImportApplyView,
+    PlantingPlanImportPreviewView,
+)
 from .planning.views import (
     PlantingPlanViewSet,
     TaskViewSet,
@@ -228,6 +232,14 @@ urlpatterns = [
     path(
         'growing-area-imports/apply/', GrowingAreaImportApplyView.as_view(),
         name='growing-area-import-apply',
+    ),
+    path(
+        'planting-plan-imports/preview/', PlantingPlanImportPreviewView.as_view(),
+        name='planting-plan-import-preview',
+    ),
+    path(
+        'planting-plan-imports/apply/', PlantingPlanImportApplyView.as_view(),
+        name='planting-plan-import-apply',
     ),
     path(
         'project-tabular-export/', ProjectTabularExportView.as_view(),

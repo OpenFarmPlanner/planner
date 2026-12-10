@@ -32,6 +32,10 @@ Kies de taal van de app in de **Accountinstellingen**. Zonder keuze volgt de app
 
 De demo zonder registratie wordt automatisch weer verwijderd. Registreer je voor echte gegevens en maak een eigen project. Een voorbeeldproject dat je met **Demoproject laden** maakt, blijft in je account tot je het verwijdert.
 
+## Hoe stap ik over van spreadsheets naar OpenFarmPlanner?
+
+De schoonste volgorde is: importeer eerst je **teeltoppervlakken** (locaties, percelen, bedden), daarna je **gewassen** en als laatste je **teeltplannen** — bij voorkeur **oudste seizoen eerst**. Zo zien vruchtwisselings- en bedbezettingscontroles direct de voorgaande jaren. Afgelopen seizoenen worden als historie geïmporteerd zonder open taken of zaaizaadbehoefte. Zie [Import en export](manual:import-and-export).
+
 ## Hoe krijg ik mijn gegevens eruit?
 
 **Tabel exporteren** downloadt bijna elke tabel. Een volledige kopie van je gegevens vind je in de accountinstellingen, zie [Import en export](manual:import-and-export#al-je-gegevens-downloaden).

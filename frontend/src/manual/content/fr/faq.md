@@ -32,6 +32,10 @@ Choisissez la langue de l’application dans les **Paramètres du compte**. Sans
 
 La démo sans inscription est supprimée automatiquement. Pour de vraies données, inscrivez-vous et créez votre propre projet. Un projet d’exemple créé avec **Charger le projet de démonstration** reste dans votre compte jusqu’à ce que vous le supprimiez.
 
+## Comment migrer mes tableurs vers OpenFarmPlanner ?
+
+L’ordre le plus propre consiste à importer d’abord vos **surfaces de culture** (sites, parcelles, planches), puis vos **cultures**, et enfin vos **plans de culture** — de préférence **de la saison la plus ancienne à la plus récente**. Les contrôles de rotation et d’occupation des planches voient ainsi immédiatement les années précédentes. Les saisons passées sont importées comme historique sans tâches ni besoins en semences ouverts. Voir [Import et export](manual:import-and-export).
+
 ## Comment récupérer mes données ?
 
 **Exporter le tableau** télécharge presque chaque tableau. Une copie complète de vos données se trouve dans les paramètres du compte, voir [Import et export](manual:import-and-export#telecharger-toutes-vos-donnees).

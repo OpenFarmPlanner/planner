@@ -32,6 +32,10 @@ Elige el idioma de la aplicación en los **Ajustes de la cuenta**. Si no eliges 
 
 La demo sin registro se elimina automáticamente. Para datos reales, regístrate y crea tu propio proyecto. Un proyecto de ejemplo creado con **Cargar proyecto de demostración** se queda en tu cuenta hasta que lo elimines.
 
+## ¿Cómo paso mis hojas de cálculo a OpenFarmPlanner?
+
+El orden más limpio para empezar es: importa primero tus **superficies de cultivo** (ubicaciones, parcelas, bancales), después tus **cultivos** y por último tus **planes de cultivo**, preferiblemente **empezando por la temporada más antigua**. Así los avisos de rotación y ocupación de bancales tienen en cuenta los años anteriores desde el principio. Las temporadas pasadas se importan como historial sin tareas abiertas ni demanda de semillas. Consulta [Importación y exportación](manual:import-and-export).
+
 ## ¿Cómo saco mis datos?
 
 **Exportar tabla** descarga casi cualquier tabla. Una copia completa de tus datos está en los ajustes de la cuenta, consulta [Importación y exportación](manual:import-and-export#descargar-todos-tus-datos).

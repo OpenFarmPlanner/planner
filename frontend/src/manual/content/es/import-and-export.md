@@ -21,6 +21,17 @@ En la página **Superficies de cultivo** puedes exportar ubicaciones, parcelas y
 
 Las superficies existentes sin cambios se omiten; las diferencias se muestran como conflictos y nunca se sobrescriben. Una importación completada puede deshacerse en un solo paso desde el **Historial del proyecto**.
 
+## Exportar e importar planes de cultivo
+
+En la página **Planes de cultivo** puedes exportar la vista actual, la temporada activa o todas las temporadas en **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, y volver a importarlas:
+
+1. Elige **Importar planes de cultivo** junto a la tabla (o directamente desde el estado vacío).
+2. Si lo necesitas, descarga una plantilla con ejemplos (**ODS**, **XLSX**, **CSV** o **JSON**) y edítala en LibreOffice, Excel o un editor de texto. Los encabezados se reconocen en todos los idiomas compatibles.
+3. Selecciona el archivo. Sin columna de temporada, todas las filas van a la temporada activa; con columna de temporada, se agrupan por temporada. Las temporadas faltantes solo se crean tras tu confirmación explícita.
+4. Resuelve los cultivos o bancales desconocidos o ambiguos directamente en la vista previa (elige un destino u omite esas filas); cada elección se reutiliza en todas las filas con el mismo valor de origen. Los errores solo bloquean su propia fila.
+
+Las filas históricas (temporadas pasadas o solo fechas reales) se importan como historial: no generan **tareas abiertas** ni **demanda de semillas o plantones**, y los avisos de rotación o capacidad son solo informativos. Los duplicados (misma temporada, cultivo, bancal y fecha de plantación) se omiten. Una importación confirmada se puede deshacer en un solo paso desde el **Historial del proyecto**, incluidas las temporadas creadas.
+
 ## Exportar cultivos
 
 En **Cultivos → Importación/Exportación** exportas el cultivo actual o todos los cultivos:

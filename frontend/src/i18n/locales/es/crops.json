@@ -702,7 +702,11 @@
       "growingAreasSummary_one": "{{count}} superficie de cultivo importada",
       "growingAreasSummary_many": "{{count}} superficies de cultivo importadas",
       "growingAreasSummary_other": "{{count}} superficies de cultivo importadas",
-      "growingAreasUndone": "Importación de superficies de cultivo deshecha"
+      "growingAreasUndone": "Importación de superficies de cultivo deshecha",
+      "plantingPlansSummary_one": "{{count}} plan de cultivo importado",
+      "plantingPlansSummary_many": "{{count}} planes de cultivo importados",
+      "plantingPlansSummary_other": "{{count}} planes de cultivo importados",
+      "plantingPlansUndone": "Importación de planes de cultivo deshecha"
     }
   },
   "shortcuts": {

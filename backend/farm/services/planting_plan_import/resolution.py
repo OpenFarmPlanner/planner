@@ -1,0 +1,593 @@
+"""Multi-season validation, duplicate detection, rotation and capacity preview (#2497)."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
+
+from farm.models import Bed, Crop, Project, Season
+from farm.services.bed_capacity import BedOccupancy, _peak_area, build_occupancy
+from farm.services.crop_inheritance import resolve_crop_field
+from farm.services.crop_rotation import STATUS_CONFLICT, STATUS_HINT
+
+from .limits import (
+    ImportIssue,
+    ParsedPlanRow,
+    ReferenceOption,
+    ResolvedPlanRow,
+    ResolvedSeasonInfo,
+    UnresolvedReference,
+)
+from .matching import (
+    TargetIndex,
+    bed_area_on_date,
+    format_bed_path,
+    load_target_index,
+    resolve_bed,
+    resolve_crop,
+    resolve_season,
+)
+from .validation import parse_plan_row
+
+_AREA_MATCH_TOLERANCE = Decimal('0.05')
+
+
+@dataclass
+class PreviewPlan:
+    """Complete resolved plan produced by preview and revalidated under lock by apply."""
+
+    project: Project
+    target: TargetIndex
+    items: list[ResolvedPlanRow]
+    unresolved_crops: list[UnresolvedReference]
+    unresolved_beds: list[UnresolvedReference]
+
+    def missing_seasons_for_valid_rows(self) -> list[ResolvedSeasonInfo]:
+        needed: dict[str, ResolvedSeasonInfo] = {}
+        for item in self.items:
+            if item.status == 'create' and item.season_info and not item.season_info.exists:
+                needed[item.season_info.key] = item.season_info
+        return sorted(needed.values(), key=lambda info: info.start_date)
+
+    def season_summaries(self) -> list[dict[str, Any]]:
+        buckets: dict[str, dict[str, Any]] = {}
+        for item in self.items:
+            info = item.season_info
+            if info is None:
+                continue
+            bucket = buckets.get(info.key)
+            if bucket is None:
+                bucket = {
+                    **info.as_dict(),
+                    'total_rows': 0,
+                    'create_count': 0,
+                    'duplicate_count': 0,
+                    'skipped_count': 0,
+                    'error_count': 0,
+                    'warning_count': 0,
+                    'history_count': 0,
+                }
+                buckets[info.key] = bucket
+            bucket['total_rows'] += 1
+            bucket[f'{item.status}_count'] += 1
+            if item.warnings:
+                bucket['warning_count'] += 1
+            if item.is_history and item.status == 'create':
+                bucket['history_count'] += 1
+        return sorted(buckets.values(), key=lambda b: b['start_date'])
+
+    def summary(self) -> dict[str, int]:
+        counts = {'create': 0, 'duplicate': 0, 'skipped': 0, 'error': 0}
+        warning_rows = 0
+        history_rows = 0
+        for item in self.items:
+            counts[item.status] += 1
+            if item.warnings:
+                warning_rows += 1
+            if item.is_history and item.status == 'create':
+                history_rows += 1
+        return {
+            'total': len(self.items),
+            **counts,
+            'warning_rows': warning_rows,
+            'history_rows': history_rows,
+            'missing_seasons': len(self.missing_seasons_for_valid_rows()),
+        }
+
+    @property
+    def can_apply(self) -> bool:
+        return self.summary()['create'] > 0
+
+    def as_dict(self) -> dict[str, Any]:
+        active = self.target.active_season
+        active_info = (
+            {
+                'id': active.pk,
+                'label': active.label,
+                'start_date': active.start_date.isoformat(),
+                'end_date': active.end_date.isoformat(),
+            }
+            if active is not None else None
+        )
+        missing_with_counts = []
+        season_list = self.season_summaries()
+        counts_by_key = {entry['key']: entry['create_count'] for entry in season_list}
+        for info in self.missing_seasons_for_valid_rows():
+            missing_with_counts.append({
+                **info.as_dict(),
+                'row_count': counts_by_key.get(info.key, 0),
+            })
+        return {
+            'project': {'id': self.project.pk, 'name': self.project.name},
+            'active_season': active_info,
+            'summary': self.summary(),
+            'can_apply': self.can_apply,
+            'seasons': season_list,
+            'missing_seasons': missing_with_counts,
+            'unresolved_references': {
+                'crops': [ref.as_dict() for ref in self.unresolved_crops],
+                'beds': [ref.as_dict() for ref in self.unresolved_beds],
+            },
+            'items': [item.as_dict() for item in self.items],
+        }
+
+
+def _record_unresolved(
+    bucket: dict[str, UnresolvedReference],
+    entity_type: str,
+    spec: tuple[str, str, str, list[ReferenceOption]],
+    row_index: int,
+) -> None:
+    kind, source_key, source_label, candidates = spec
+    entry = bucket.get(source_key)
+    if entry is None:
+        entry = UnresolvedReference(
+            kind=kind,  # type: ignore[arg-type]
+            entity_type=entity_type,  # type: ignore[arg-type]
+            source_key=source_key,
+            source_label=source_label,
+            candidates=candidates,
+        )
+        bucket[source_key] = entry
+    entry.row_indices.append(row_index)
+
+
+def _resolve_cultivation_type(
+    parsed: ParsedPlanRow, crop: Crop | None, target: TargetIndex, errors: list[ImportIssue],
+) -> str:
+    if crop is None:
+        return parsed.cultivation_type
+    crop_types = resolve_crop_field(crop, 'cultivation_types', target.general_crop_index) or []
+    allowed = set(crop_types)
+    if 'pre_cultivation' in allowed:
+        allowed.add('purchased_transplant')
+    if parsed.cultivation_type:
+        if allowed and parsed.cultivation_type not in allowed:
+            errors.append(ImportIssue(
+                code='disallowed_cultivation_type', severity='error', field='cultivation_type',
+                detail=(
+                    f'Cultivation type "{parsed.cultivation_type}" is not enabled for this crop.'
+                ),
+                params={'value': parsed.cultivation_type},
+            ))
+        return parsed.cultivation_type
+    if len(crop_types) == 1:
+        return str(crop_types[0])
+    return ''
+
+
+def _estimate_harvest_dates(
+    crop: Crop | None, start: date | None, target: TargetIndex,
+) -> tuple[date | None, date | None]:
+    if crop is None or start is None:
+        return None, None
+    growth = resolve_crop_field(crop, 'growth_duration_days', target.general_crop_index)
+    if growth is None:
+        return None, None
+    h_start = start + timedelta(days=int(growth))
+    h_dur = resolve_crop_field(crop, 'harvest_duration_days', target.general_crop_index)
+    h_end = h_start + timedelta(days=int(h_dur)) if h_dur is not None else None
+    return h_start, h_end
+
+
+def _resolve_actual_start(parsed: ParsedPlanRow, cultivation: str) -> date | None:
+    if parsed.actual_planting_date is not None:
+        return parsed.actual_planting_date
+    if cultivation == 'direct_sowing':
+        return parsed.actual_sowing_date
+    if cultivation in ('pre_cultivation', 'purchased_transplant'):
+        return parsed.actual_transplanting_date
+    return parsed.actual_sowing_date or parsed.actual_transplanting_date
+
+
+def _validate_date_ordering(
+    start: date | None,
+    harvest_start: date | None,
+    harvest_end: date | None,
+    prefix: str,
+    errors: list[ImportIssue],
+) -> None:
+    if start is not None and harvest_start is not None and harvest_start < start:
+        errors.append(ImportIssue(
+            code='harvest_before_planting', severity='error', field=f'{prefix}_harvest_start',
+            detail='Harvest start cannot be before planting date.',
+        ))
+    if harvest_start is not None and harvest_end is not None and harvest_end < harvest_start:
+        errors.append(ImportIssue(
+            code='harvest_end_before_start', severity='error', field=f'{prefix}_harvest_end',
+            detail='Harvest end cannot be before harvest start.',
+        ))
+    if (
+        start is not None and harvest_start is None
+        and harvest_end is not None and harvest_end < start
+    ):
+        errors.append(ImportIssue(
+            code='harvest_before_planting', severity='error', field=f'{prefix}_harvest_end',
+            detail='Harvest end cannot be before planting date.',
+        ))
+
+
+def _resolve_dates_and_history(
+    parsed: ParsedPlanRow,
+    crop: Crop | None,
+    cultivation: str,
+    season_info: ResolvedSeasonInfo | None,
+    target: TargetIndex,
+    errors: list[ImportIssue],
+) -> tuple[date | None, date | None, date | None, bool, bool]:
+    """Return (effective_start, effective_h_start, effective_h_end, is_history, is_actual_only)."""
+    actual_start = _resolve_actual_start(parsed, cultivation)
+    _validate_date_ordering(
+        parsed.planned_planting_date, parsed.planned_harvest_start,
+        parsed.planned_harvest_end, 'planned', errors,
+    )
+    _validate_date_ordering(
+        actual_start, parsed.actual_harvest_start, parsed.actual_harvest_end, 'actual', errors,
+    )
+    has_actual = any((
+        actual_start, parsed.actual_sowing_date, parsed.actual_transplanting_date,
+        parsed.actual_harvest_start, parsed.actual_harvest_end,
+    ))
+    is_actual_only = parsed.planned_planting_date is None and has_actual
+    effective_start = actual_start or parsed.planned_planting_date
+
+    if season_info is not None and effective_start is not None:
+        if not (season_info.start_date <= effective_start <= season_info.end_date):
+            errors.append(ImportIssue(
+                code='date_outside_season', severity='error', field='planned_planting_date',
+                detail=(
+                    f'Planting date {effective_start.isoformat()} lies outside season '
+                    f'{season_info.label} ({season_info.start_date.isoformat()} – '
+                    f'{season_info.end_date.isoformat()}).'
+                ),
+                params={
+                    'date': effective_start.isoformat(),
+                    'season': season_info.label,
+                    'start': season_info.start_date.isoformat(),
+                    'end': season_info.end_date.isoformat(),
+                },
+            ))
+
+    est_h_start, est_h_end = _estimate_harvest_dates(crop, effective_start, target)
+    eff_h_start = parsed.actual_harvest_start or parsed.planned_harvest_start or est_h_start
+    eff_h_end = parsed.actual_harvest_end or parsed.planned_harvest_end or est_h_end
+    eff_end_bound = eff_h_end or eff_h_start or effective_start
+    all_past = effective_start is not None and effective_start < target.today and (
+        eff_end_bound is not None and eff_end_bound < target.today
+    )
+    is_history = bool((season_info and season_info.is_past) or is_actual_only or all_past)
+    return effective_start, eff_h_start, eff_h_end, is_history, is_actual_only
+
+
+def _resolve_area(
+    parsed: ParsedPlanRow,
+    bed: Bed | None,
+    day: date,
+    target: TargetIndex,
+    errors: list[ImportIssue],
+) -> Decimal | None:
+    if parsed.bed_share is None:
+        return parsed.area_usage_sqm
+    if bed is None:
+        errors.append(ImportIssue(
+            code='bed_share_requires_bed_area', severity='error', field='bed_share',
+            detail='A bed with a known area is required to calculate area from bed share.',
+        ))
+        return None
+    bed_area = bed_area_on_date(bed, day, target)
+    if bed_area is None or bed_area <= 0:
+        errors.append(ImportIssue(
+            code='bed_share_requires_bed_area', severity='error', field='bed_share',
+            detail='The selected bed has no area configured for calculating bed share.',
+        ))
+        return None
+    from_share = (bed_area * parsed.bed_share).quantize(Decimal('0.01'))
+    if parsed.area_usage_sqm is not None:
+        if abs(parsed.area_usage_sqm - from_share) > _AREA_MATCH_TOLERANCE:
+            errors.append(ImportIssue(
+                code='conflicting_area_and_bed_share', severity='error', field='bed_share',
+                detail='Provided area and bed share do not match the bed size.',
+            ))
+            return None
+        return parsed.area_usage_sqm
+    return from_share
+
+
+def _check_duplicate(
+    season_info: ResolvedSeasonInfo,
+    crop_id: int | None,
+    bed_id: int | None,
+    effective_start: date | None,
+    planned_start: date | None,
+    target: TargetIndex,
+    seen_in_file: set[tuple[str, int | None, int | None, date]],
+) -> ImportIssue | None:
+    check_dates = [d for d in {effective_start, planned_start} if d is not None]
+    if not check_dates:
+        return None
+    if season_info.season_id is not None:
+        for d in check_dates:
+            if (season_info.season_id, crop_id, bed_id, d) in target.existing_duplicate_keys:
+                return ImportIssue(
+                    code='duplicate_existing', severity='warning',
+                    detail='A matching planting plan already exists in this season.',
+                )
+    for d in check_dates:
+        if (season_info.key, crop_id, bed_id, d) in seen_in_file:
+            return ImportIssue(
+                code='duplicate_in_file', severity='warning',
+                detail='Duplicate row in the import file.',
+            )
+    return None
+
+
+def _check_rotation_and_capacity(
+    item: ResolvedPlanRow,
+    crop: Crop | None,
+    bed: Bed | None,
+    is_actual_only: bool,
+    target: TargetIndex,
+    occupancies_by_bed: dict[int, list[BedOccupancy]],
+) -> None:
+    if bed is None or item.effective_start_date is None or item.season_info is None:
+        return
+    is_non_blocking = item.season_info.is_past or is_actual_only
+    rot_occ = None
+    if crop is not None:
+        end_date = (
+            item.effective_harvest_end or item.effective_harvest_start or item.effective_start_date
+        )
+        rot_occ = target.rotation_service.occupancy(
+            crop=crop,
+            bed_id=bed.pk,
+            start=item.effective_start_date,
+            end=end_date,
+        )
+        rot_result = target.rotation_service.check(rot_occ)
+        if rot_result.status in (STATUS_CONFLICT, STATUS_HINT):
+            sev = 'info' if (is_non_blocking or item.is_history) else 'warning'
+            first = rot_result.findings[0] if rot_result.findings else None
+            item.warnings.append(ImportIssue(
+                code=f'rotation_{rot_result.status}',
+                severity=sev,  # type: ignore[arg-type]
+                field='bed',
+                detail='Crop rotation conflict detected for this bed.',
+                params={
+                    'family': first.family_name if first else '',
+                    'previous_crop': first.previous_crop_label if first else '',
+                    'earliest_year': first.earliest_year if first else None,
+                },
+            ))
+
+    cap_occ = build_occupancy(
+        rule=target.succession_rule,
+        start=item.effective_start_date,
+        harvest_start=item.effective_harvest_start,
+        end=item.effective_harvest_end,
+        area_sqm=item.resolved_area_sqm,
+        crop_id=crop.pk if crop else None,
+        crop_label=item.crop_label,
+    )
+    bed_area = bed_area_on_date(bed, item.effective_start_date, target)
+    if bed_area is not None and item.resolved_area_sqm is not None:
+        used = _peak_area(
+            occupancies_by_bed.get(bed.pk, ()),
+            cap_occ.start,
+            cap_occ.firm_end,
+            lambda occ, day: occ.firmly_covers(day),
+        )
+        if used + item.resolved_area_sqm > bed_area:
+            params = {
+                'bed_area': float(bed_area),
+                'used_area': float(used),
+                'requested_area': float(item.resolved_area_sqm),
+            }
+            if is_non_blocking:
+                item.warnings.append(ImportIssue(
+                    code='bed_capacity_exceeded', severity='info', field='area_usage_sqm',
+                    detail='Bed capacity exceeded in historical/actual record.',
+                    params=params,
+                ))
+            else:
+                item.errors.append(ImportIssue(
+                    code='bed_capacity_exceeded', severity='error', field='area_usage_sqm',
+                    detail='Requested area exceeds available bed capacity in this period.',
+                    params=params,
+                ))
+                item.status = 'error'
+                return
+
+    if rot_occ is not None:
+        target.rotation_service.add_occupancies([rot_occ])
+    occupancies_by_bed[bed.pk].append(cap_occ)
+
+
+def _normalize_resolutions(
+    resolutions: dict[str, Any] | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    if not isinstance(resolutions, dict):
+        return {}, {}
+    crops = resolutions.get('crops') if isinstance(resolutions.get('crops'), dict) else {}
+    beds = resolutions.get('beds') if isinstance(resolutions.get('beds'), dict) else {}
+    return crops, beds
+
+
+def _build_initial_resolved_row(
+    parsed: ParsedPlanRow,
+    target: TargetIndex,
+    crop_resolutions: dict[str, Any],
+    bed_resolutions: dict[str, Any],
+    unresolved_crops: dict[str, UnresolvedReference],
+    unresolved_beds: dict[str, UnresolvedReference],
+) -> tuple[ResolvedPlanRow, Crop | None, Bed | None, bool]:
+    errors = list(parsed.errors)
+    season_info, season_err = resolve_season(parsed, target)
+    if season_err is not None:
+        errors.append(season_err)
+
+    crop, crop_skipped, crop_unres, crop_err = resolve_crop(parsed, target, crop_resolutions)
+    if crop_unres is not None:
+        _record_unresolved(unresolved_crops, 'crop', crop_unres, parsed.index)
+    if crop_err is not None:
+        errors.append(crop_err)
+
+    bed, bed_skipped, bed_unres, bed_err = resolve_bed(parsed, target, bed_resolutions)
+    if bed_unres is not None:
+        _record_unresolved(unresolved_beds, 'bed', bed_unres, parsed.index)
+    if bed_err is not None:
+        errors.append(bed_err)
+
+    if crop_skipped or bed_skipped:
+        return (
+            ResolvedPlanRow(
+                parsed=parsed, status='skipped', season_info=season_info,
+                crop_id=crop.pk if crop else None,
+                crop_label=target.crop_labels.get(crop.pk, '') if crop else '',
+                bed_id=bed.pk if bed else None,
+                bed_label=format_bed_path(bed) if bed else '',
+            ),
+            crop, bed, False,
+        )
+
+    if crop is None and bed is None and not crop_err and not bed_err:
+        errors.append(ImportIssue(
+            code='crop_or_bed_required', severity='error', field='crop',
+            detail='Each row must specify at least a crop or a bed.',
+        ))
+
+    cultivation = _resolve_cultivation_type(parsed, crop, target, errors)
+    eff_start, eff_h_start, eff_h_end, is_history, is_actual_only = _resolve_dates_and_history(
+        parsed, crop, cultivation, season_info, target, errors,
+    )
+    day_for_area = eff_start or (season_info.start_date if season_info else target.today)
+    resolved_area = _resolve_area(parsed, bed, day_for_area, target, errors)
+
+    item = ResolvedPlanRow(
+        parsed=parsed,
+        status='error' if errors else 'create',
+        season_info=season_info,
+        crop_id=crop.pk if crop else None,
+        crop_label=target.crop_labels.get(crop.pk, '') if crop else '',
+        bed_id=bed.pk if bed else None,
+        bed_label=format_bed_path(bed) if bed else '',
+        effective_cultivation_type=cultivation,
+        resolved_area_sqm=resolved_area,
+        is_history=is_history,
+        effective_start_date=eff_start,
+        effective_harvest_start=eff_h_start,
+        effective_harvest_end=eff_h_end,
+        errors=errors,
+    )
+    return item, crop, bed, is_actual_only
+
+
+def build_preview_plan(
+    project: Project,
+    active_season: Season | None,
+    raw_plans: list[Any],
+    *,
+    language_code: str = 'de',
+    source_project_id: int | None = None,
+    resolutions: dict[str, Any] | None = None,
+    today: date | None = None,
+) -> PreviewPlan:
+    """Parse, match, validate and check rotation/capacity for every incoming row."""
+    target = load_target_index(
+        project, active_season,
+        language_code=language_code,
+        source_project_id=source_project_id,
+        today=today,
+    )
+    crop_resolutions, bed_resolutions = _normalize_resolutions(resolutions)
+    unresolved_crops: dict[str, UnresolvedReference] = {}
+    unresolved_beds: dict[str, UnresolvedReference] = {}
+
+    records: list[tuple[ResolvedPlanRow, Crop | None, Bed | None, bool]] = []
+    for idx, raw in enumerate(raw_plans):
+        parsed = parse_plan_row(idx, raw)
+        records.append(_build_initial_resolved_row(
+            parsed, target, crop_resolutions, bed_resolutions, unresolved_crops, unresolved_beds,
+        ))
+
+    # Walk valid rows chronologically (oldest first) so duplicates, rotation and
+    # bed capacity see earlier seasons and earlier rows from the same file.
+    occupancies_by_bed: dict[int, list[BedOccupancy]] = defaultdict(list)
+    for bed_id, occs in target.existing_occupancies_by_bed.items():
+        occupancies_by_bed[bed_id] = list(occs)
+    seen_in_file: set[tuple[str, int | None, int | None, date]] = set()
+
+    chronological = sorted(
+        (rec for rec in records if rec[0].status == 'create'),
+        key=lambda rec: (
+            rec[0].season_info.start_date if rec[0].season_info else date.max,
+            rec[0].effective_start_date or date.max,
+            rec[0].parsed.index,
+        ),
+    )
+    for item, crop, bed, is_actual_only in chronological:
+        assert item.season_info is not None
+        dup_issue = _check_duplicate(
+            item.season_info, item.crop_id, item.bed_id,
+            item.effective_start_date, item.parsed.planned_planting_date,
+            target, seen_in_file,
+        )
+        if dup_issue is not None:
+            item.status = 'duplicate'
+            item.warnings.append(dup_issue)
+            continue
+
+        _check_rotation_and_capacity(item, crop, bed, is_actual_only, target, occupancies_by_bed)
+        if item.status == 'create':
+            for d in {item.effective_start_date, item.parsed.planned_planting_date}:
+                if d is not None:
+                    seen_in_file.add((item.season_info.key, item.crop_id, item.bed_id, d))
+
+    return PreviewPlan(
+        project=project,
+        target=target,
+        items=[rec[0] for rec in records],
+        unresolved_crops=list(unresolved_crops.values()),
+        unresolved_beds=list(unresolved_beds.values()),
+    )
+
+
+def preview_planting_plan_import(
+    project: Project,
+    active_season: Season | None,
+    raw_plans: list[Any],
+    *,
+    language_code: str = 'de',
+    source_project_id: int | None = None,
+    resolutions: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Read-only preview payload for the planting-plan import dialog."""
+    plan = build_preview_plan(
+        project, active_season, raw_plans,
+        language_code=language_code,
+        source_project_id=source_project_id,
+        resolutions=resolutions,
+    )
+    return plan.as_dict()

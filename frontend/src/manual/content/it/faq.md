@@ -32,6 +32,10 @@ Scegli la lingua dell’app nelle **Impostazioni account**. Senza una scelta seg
 
 La demo senza registrazione viene eliminata automaticamente. Per dati reali registrati e crea un tuo progetto. Un progetto di esempio creato con **Carica progetto dimostrativo** resta nel tuo account finché non lo elimini.
 
+## Come passo dai fogli di calcolo a OpenFarmPlanner?
+
+L’ordine più pulito per iniziare è: importa prima le **superfici coltivate** (siti, appezzamenti, aiuole), poi le **colture** e infine i **piani di coltivazione**, preferibilmente **dalla stagione più vecchia in poi**. In questo modo i controlli di rotazione e occupazione delle aiuole vedono subito gli anni precedenti. Le stagioni passate vengono importate come storico senza attività aperte né fabbisogno di sementi. Vedi [Importazione ed esportazione](manual:import-and-export).
+
 ## Come esporto i miei dati?
 
 **Esporta tabella** scarica quasi ogni tabella. Una copia completa dei tuoi dati è nelle impostazioni dell’account, vedi [Importazione ed esportazione](manual:import-and-export#scaricare-tutti-i-tuoi-dati).

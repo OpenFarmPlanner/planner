@@ -135,6 +135,10 @@ import type {
   RotationQueryParams,
   TimingWindowFinding,
   BedSuggestionsResponse,
+  PlantingPlanImportRowInput,
+  PlantingPlanImportResolutions,
+  PlantingPlanImportPreviewResponse,
+  PlantingPlanImportApplyResponse,
 } from './types';
 
 const seasonRequestConfig = (season?: number | null) => (
@@ -1001,6 +1005,42 @@ export const growingAreaImportAPI = {
     options?: { expectedProjectId?: number; seasonId?: number | null },
   ) => http.post<GrowingAreaImportApplyResponse>(
     '/growing-area-imports/apply/',
+    payload,
+    {
+      expectedProjectId: options?.expectedProjectId,
+      ...seasonRequestConfig(options?.seasonId),
+    },
+  ),
+};
+
+export interface PlantingPlanImportRequestPayload {
+  plans: PlantingPlanImportRowInput[];
+  expected_project_id?: number;
+  expected_season_id?: number | null;
+  source_project_id?: number | null;
+  resolutions?: PlantingPlanImportResolutions;
+  confirm_create_seasons?: string[];
+  request_id?: string;
+}
+
+export const plantingPlanImportAPI = {
+  preview: (
+    payload: PlantingPlanImportRequestPayload,
+    options?: { expectedProjectId?: number; seasonId?: number | null; signal?: AbortSignal },
+  ) => http.post<PlantingPlanImportPreviewResponse>(
+    '/planting-plan-imports/preview/',
+    payload,
+    {
+      signal: options?.signal,
+      expectedProjectId: options?.expectedProjectId,
+      ...seasonRequestConfig(options?.seasonId),
+    },
+  ),
+  apply: (
+    payload: PlantingPlanImportRequestPayload,
+    options?: { expectedProjectId?: number; seasonId?: number | null },
+  ) => http.post<PlantingPlanImportApplyResponse>(
+    '/planting-plan-imports/apply/',
     payload,
     {
       expectedProjectId: options?.expectedProjectId,

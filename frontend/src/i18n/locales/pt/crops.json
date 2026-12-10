@@ -702,7 +702,11 @@
       "growingAreasSummary_one": "{{count}} área de cultivo importada",
       "growingAreasSummary_many": "{{count}} áreas de cultivo importadas",
       "growingAreasSummary_other": "{{count}} áreas de cultivo importadas",
-      "growingAreasUndone": "Importação de áreas de cultivo anulada"
+      "growingAreasUndone": "Importação de áreas de cultivo anulada",
+      "plantingPlansSummary_one": "{{count}} plano de cultivo importado",
+      "plantingPlansSummary_many": "{{count}} planos de cultivo importados",
+      "plantingPlansSummary_other": "{{count}} planos de cultivo importados",
+      "plantingPlansUndone": "Importação de planos de cultivo anulada"
     }
   },
   "shortcuts": {

@@ -21,6 +21,17 @@ Auf der Seite **Anbauflächen** kannst du Standorte, Parzellen und Beete als **O
 
 Bestehende unveränderte Flächen werden übersprungen; abweichende bestehende Flächen werden als Konflikt gemeldet und nicht überschrieben. Ein abgeschlossener Import lässt sich über den **Projektverlauf** als einzelner Schritt rückgängig machen.
 
+## Anbaupläne exportieren und importieren
+
+Auf der Seite **Anbauplanung** kannst du Anbaupläne der aktuellen Ansicht, der gesamten Saison oder aller Saisonen als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** oder **JSON** exportieren und auch wieder importieren:
+
+1. Wähle neben der Tabelle **Anbaupläne importieren** (oder auf der leeren Seite direkt die Import-Schaltfläche).
+2. Lade bei Bedarf eine Vorlage mit Beispielen herunter (**ODS**, **XLSX**, **CSV** oder **JSON**) und fülle sie in LibreOffice, Excel oder einem Texteditor aus. Spaltenköpfe werden in allen unterstützten Sprachen erkannt.
+3. Wähle die Datei aus. Fehlt eine Saisonspalte, landen alle Zeilen in der aktiven Saison; mit Saisonspalte werden die Zeilen pro Saison gruppiert. Noch fehlende Saisonen legt OpenFarmPlanner erst nach ausdrücklicher Bestätigung an.
+4. Unbekannte oder mehrdeutige Kulturen und Beete löst du direkt in der Vorschau auf (Ziel wählen oder Zeilen überspringen); jede Wahl gilt für alle Zeilen mit demselben Quellwert. Fehler blockieren nur die jeweilige Zeile.
+
+Vergangene Zeilen (vergangene Saisonen oder nur Ist-Daten) werden als Historie importiert: Sie erzeugen **keine offenen Aufgaben** und **keinen Saatgut- oder Jungpflanzenbedarf**; Fruchtfolge- und Kapazitätshinweise bleiben dort rein informativ. Doppelte Einträge (gleiche Saison, Kultur, Beet und Pflanz-/Saatdatum) werden übersprungen. Ein bestätigter Import lässt sich über den **Projektverlauf** in einem Schritt rückgängig machen – einschließlich der dabei neu angelegten Saisonen.
+
 ## Kulturen exportieren
 
 Unter **Kulturen → Import/Export** exportierst du die aktuelle Kultur oder alle Kulturen:

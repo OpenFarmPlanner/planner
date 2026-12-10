@@ -32,6 +32,10 @@ In den **Kontoeinstellungen** wählst du die Sprache der App. Ohne Auswahl folgt
 
 Die Demo ohne Registrierung wird automatisch wieder gelöscht. Für echte Daten registrierst du dich und legst ein eigenes Projekt an. Ein mit **Demo-Projekt laden** angelegtes Beispielprojekt bleibt in deinem Konto, bis du es löschst.
 
+## Wie ziehe ich aus Tabellenkalkulationen nach OpenFarmPlanner um?
+
+Am saubersten klappt der Umstieg in dieser Reihenfolge: importiere zuerst deine **Anbauflächen** (Standorte, Parzellen, Beete), danach deine **Kulturen** und zuletzt deine **Anbaupläne** – am besten **älteste Saison zuerst**. So erkennen Fruchtfolge- und Beetbelegungsprüfungen direkt alle Vorjahre. Vergangene Saisonen werden automatisch als Historie ohne offene Aufgaben oder Saatgutbedarf angelegt. Details findest du unter [Import und Export](manual:import-and-export).
+
 ## Wie bekomme ich meine Daten heraus?
 
 Über **Tabelle exportieren** lädst du fast jede Tabelle herunter. Eine vollständige Kopie deiner Daten erhältst du in den Kontoeinstellungen, siehe [Import und Export](manual:import-and-export#alle-deine-daten-herunterladen).

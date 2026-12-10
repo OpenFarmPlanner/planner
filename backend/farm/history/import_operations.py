@@ -10,10 +10,12 @@ from django.db import IntegrityError, transaction
 from django.db.models.deletion import Collector, ProtectedError, RestrictedError
 from django.utils import timezone
 
-from farm.models import BatchOperation, Crop, EntityRevision, Project
+from farm.models import BatchOperation, Crop, EntityRevision, Project, format_crop_display_name
 from farm.services.crop_inheritance import GeneralCropIdentityConflict, lock_crop_project
 from farm.services.growing_area_geometry import removable_with_area
+from farm.services.usage_capture import observe_entity_revision
 
+from .actors import verified_revision_account
 from .project_restore import (
     PROJECT_STATE_MODELS,
     ProjectRestoreConflict,
@@ -27,7 +29,6 @@ from .records import (
     _canonical_entity_type,
     _entity_display_name,
     current_revision_batch,
-    record_entity_revision,
     revision_batch,
     start_batch_operation,
 )
@@ -66,6 +67,73 @@ def _content(snapshot: dict[str, Any] | None) -> dict[str, Any] | None:
     )
 
 
+def _season_snapshot_label(snapshot: dict[str, Any]) -> str:
+    custom = (snapshot.get("custom_label") or "").strip()
+    if custom:
+        return custom
+    start_raw = str(snapshot.get("start_date") or "")
+    end_raw = str(snapshot.get("end_date") or "")
+    if len(start_raw) >= 4 and len(end_raw) >= 4:
+        start_y, end_y = start_raw[:4], end_raw[:4]
+        return start_y if start_y == end_y else f"{start_y[-2:]}/{end_y[-2:]}"
+    return start_raw or ""
+
+
+def _snapshot_display_name(
+    label: str,
+    model: type,
+    snapshot: dict[str, Any],
+    after: ProjectState,
+    before: ProjectState,
+) -> str:
+    if label == "season":
+        return _season_snapshot_label(snapshot)
+    if label == "planting_plan":
+        crop_id = snapshot.get("crop_id")
+        crop_row = (
+            after.get("crop", {}).get(str(crop_id)) or before.get("crop", {}).get(str(crop_id))
+            if crop_id is not None else None
+        )
+        crop_label = (
+            format_crop_display_name(crop_row.get("name"), crop_row.get("variety"))
+            if crop_row else None
+        )
+        area_label = None
+        area_pairs = (("bed_id", "bed"), ("parcel_id", "field"), ("site_id", "location"))
+        for area_key, state_key in area_pairs:
+            area_id = snapshot.get(area_key)
+            if area_id is not None:
+                area_row = (
+                    after.get(state_key, {}).get(str(area_id))
+                    or before.get(state_key, {}).get(str(area_id))
+                )
+                if area_row and area_row.get("name"):
+                    area_label = str(area_row["name"])
+                    break
+        return " / ".join(part for part in (crop_label, area_label) if part)
+    instance = model(
+        **{
+            key: value
+            for key, value in snapshot.items()
+            if key in {field.attname for field in model._meta.concrete_fields}
+        }
+    )
+    return _entity_display_name(instance)
+
+
+def _flush_pending_revisions(
+    project: Project, batch: BatchOperation, pending: list[EntityRevision],
+) -> None:
+    if not pending:
+        return
+    with verified_revision_account(project.pk, batch) as actor_id:
+        for rev in pending:
+            rev.actor_account_id = actor_id
+        created = EntityRevision.objects.bulk_create(pending, batch_size=500)
+    for rev in created:
+        observe_entity_revision(rev, measure_usage=True)
+
+
 def _record_changes(
     project: Project,
     before: ProjectState,
@@ -77,6 +145,7 @@ def _record_changes(
         (_canonical_entity_type(label), pk)
         for label, pk in batch.revisions.values_list("entity_type", "object_id")
     }
+    pending_revisions: list[EntityRevision] = []
     for model, label in PROJECT_STATE_MODELS:
         for pk in before[label].keys() | after[label].keys():
             old, new = before[label].get(pk), after[label].get(pk)
@@ -92,32 +161,28 @@ def _record_changes(
             if (label, int(pk)) in existing:
                 continue
             snapshot = new or old
-            instance = model(
-                **{
-                    key: value
-                    for key, value in snapshot.items()
-                    if key in {field.attname for field in model._meta.concrete_fields}
-                }
+            action = (
+                EntityRevision.ACTION_CREATED if old is None
+                else EntityRevision.ACTION_DELETED if new is None
+                else EntityRevision.ACTION_UPDATED
             )
-            record_entity_revision(
-                project=project,
-                entity_type=label,
-                object_id=int(pk),
-                action=EntityRevision.ACTION_CREATED
-                if old is None
-                else EntityRevision.ACTION_DELETED
-                if new is None
-                else EntityRevision.ACTION_UPDATED,
-                snapshot=snapshot,
-                display_name=_entity_display_name(instance),
-                changed_fields=[
-                    key
-                    for key in snapshot
-                    if old is None or new is None or old.get(key) != new.get(key)
-                ],
-                batch_operation=batch,
-                user_name=batch.user_name,
+            pending_revisions.append(
+                EntityRevision(
+                    project=project,
+                    entity_type=label,
+                    object_id=int(pk),
+                    action=action,
+                    snapshot=snapshot,
+                    display_name=_snapshot_display_name(label, model, snapshot, after, before),
+                    changed_fields=[
+                        key for key in snapshot
+                        if old is None or new is None or old.get(key) != new.get(key)
+                    ],
+                    batch_operation=batch,
+                    user_name=batch.user_name,
+                )
             )
+    _flush_pending_revisions(project, batch, pending_revisions)
 
 
 def _create_import_batch(
@@ -155,6 +220,29 @@ def _existing_import_response(
     return batch.context[_RESPONSE]
 
 
+def _apply_custom_import_context(batch: BatchOperation, summary: dict[str, Any]) -> bool:
+    source = summary.get("source")
+    if source == "growing_area_import":
+        batch.context["source"] = source
+        batch.context["created_count"] = summary.get("created_count", 0)
+        batch.context["updated_count"] = 0
+        batch.context["skipped_count"] = summary.get("skipped_count", 0)
+        for key in ("location_count", "field_count", "bed_count", "season_label"):
+            if summary.get(key) is not None:
+                batch.context[key] = summary[key]
+        return True
+    if source == "planting_plan_import":
+        batch.context["source"] = source
+        batch.context["created_count"] = summary.get("created_count", 0)
+        batch.context["updated_count"] = 0
+        batch.context["skipped_count"] = summary.get("skipped_count", 0)
+        for key in ("season_count", "duplicate_count", "history_count", "season_labels"):
+            if summary.get(key) is not None:
+                batch.context[key] = summary[key]
+        return True
+    return False
+
+
 def _record_import_request(
     project: Project, batch: BatchOperation, run: Callable[[], dict[str, Any]], *, keep_empty: bool,
 ) -> dict[str, Any]:
@@ -172,14 +260,7 @@ def _record_import_request(
         else:
             # Keep a replayable receipt for a no-op without showing an empty history group.
             batch.revisions.filter(entity_type="project").delete()
-    if summary.get("source") == "growing_area_import":
-        batch.context["source"] = "growing_area_import"
-        batch.context["created_count"] = summary.get("created_count", 0)
-        batch.context["updated_count"] = 0
-        batch.context["skipped_count"] = summary.get("skipped_count", 0)
-        for key in ("location_count", "field_count", "bed_count", "season_label"):
-            if summary.get(key) is not None:
-                batch.context[key] = summary[key]
+    if _apply_custom_import_context(batch, summary):
         return summary
     statuses = batch.context.setdefault("_crop_statuses", {})
     for receipt in summary.get("results", []):
@@ -237,6 +318,24 @@ def execute_import_request(
         return summary
 
 
+def _counted_labels_for_batch(batch: BatchOperation) -> set[str]:
+    source = batch.context.get("source")
+    if source == "growing_area_import":
+        return {"location", "field", "bed"}
+    if source == "planting_plan_import":
+        return {"planting_plan"}
+    return {"crop"}
+
+
+def _attach_source_undo_counts(
+    batch: BatchOperation, result: dict[str, Any], changes: dict[str, Any],
+) -> None:
+    if batch.context.get("source") == "planting_plan_import":
+        result["season_count"] = sum(
+            1 for change in changes.get("season", {}).values() if change["before"] is None
+        )
+
+
 def import_undo_preview(project: Project, batch: BatchOperation) -> dict[str, Any]:
     """Return user-facing counts and conflicts; execution recomputes this under locks."""
     changes = batch.context.get(_INTERNAL)
@@ -248,11 +347,7 @@ def import_undo_preview(project: Project, batch: BatchOperation) -> dict[str, An
     conflicts = []
     deleting: set[tuple[type, int]] = set()
     created = updated = 0
-    counted_labels = (
-        {"location", "field", "bed"}
-        if batch.context.get("source") == "growing_area_import"
-        else {"crop"}
-    )
+    counted_labels = _counted_labels_for_batch(batch)
     for label, rows in changes.items():
         if label not in _MODELS:
             raise ImportOperationConflict("incompatible import history")
@@ -274,7 +369,11 @@ def import_undo_preview(project: Project, batch: BatchOperation) -> dict[str, An
             {"code": "unavailable_state", "object_type": "crop_import", "object_id": batch.pk}
         )
     conflicts = _named_conflicts(conflicts, current, changes)
-    return {"created_count": created, "updated_count": updated, "conflicts": conflicts}
+    result: dict[str, Any] = {
+        "created_count": created, "updated_count": updated, "conflicts": conflicts,
+    }
+    _attach_source_undo_counts(batch, result, changes)
+    return result
 
 
 def _matches_after_image(
@@ -319,9 +418,12 @@ def _named_conflicts(
         snapshot = (
             current.get(label, {}).get(pk) or changes.get(label, {}).get(pk, {}).get("after") or {}
         )
-        name = snapshot.get("name") or snapshot.get("title") or ""
-        if name and snapshot.get("variety"):
-            name = f"{name} ({snapshot['variety']})"
+        if label == "season":
+            name = _season_snapshot_label(snapshot)
+        else:
+            name = snapshot.get("name") or snapshot.get("title") or ""
+            if name and snapshot.get("variety"):
+                name = f"{name} ({snapshot['variety']})"
         unique[(conflict["code"], label, pk)] = {**conflict, "object_display_name": name}
     return list(unique.values())
 

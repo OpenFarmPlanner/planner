@@ -682,7 +682,10 @@
       "unavailableState": "The previous state is no longer fully available or conflicts with other records. Undo is blocked; nothing was changed.",
       "growingAreasSummary_one": "{{count}} growing area imported",
       "growingAreasSummary_other": "{{count}} growing areas imported",
-      "growingAreasUndone": "Growing-area import undone"
+      "growingAreasUndone": "Growing-area import undone",
+      "plantingPlansSummary_one": "{{count}} planting plan imported",
+      "plantingPlansSummary_other": "{{count}} planting plans imported",
+      "plantingPlansUndone": "Planting plan import undone"
     }
   },
   "shortcuts": {

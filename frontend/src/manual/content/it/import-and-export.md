@@ -21,6 +21,17 @@ Nella pagina **Superfici coltivate** puoi esportare siti, appezzamenti e aiuole 
 
 Le superfici esistenti invariate vengono saltate; eventuali differenze vengono segnalate come conflitti senza sovrascrivere i dati. Un’importazione completata può essere annullata in un solo passaggio dalla **Cronologia del progetto**.
 
+## Esportare e importare piani di coltivazione
+
+Nella pagina **Piani di coltivazione** puoi esportare la vista corrente, la stagione attiva o tutte le stagioni in **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, e reimportarle:
+
+1. Scegli **Importa piani di coltivazione** accanto alla tabella (o direttamente dallo stato vuoto).
+2. Se serve, scarica un modello con esempi (**ODS**, **XLSX**, **CSV** o **JSON**) e modificalo in LibreOffice, Excel o un editor di testo. Le intestazioni sono riconosciute in tutte le lingue supportate.
+3. Seleziona il file. Senza colonna stagione tutte le righe vanno nella stagione attiva; con la colonna stagione vengono raggruppate per stagione. Le stagioni mancanti vengono create solo dopo conferma esplicita.
+4. Risolvi colture o aiuole sconosciute o ambigue direttamente nell’anteprima (scegli una destinazione o salta quelle righe); ogni scelta vale per tutte le righe con lo stesso valore di origine. Gli errori bloccano solo la singola riga.
+
+Le righe storiche (stagioni passate o solo date effettive) vengono importate come storico: non generano **attività aperte** né **fabbisogno di sementi o piantine**, e gli avvisi di rotazione o capacità restano solo informativi. I duplicati (stessa stagione, coltura, aiuola e data di impianto) vengono saltati. Un’importazione confermata può essere annullata in un solo passaggio dalla **Cronologia del progetto**, incluse le stagioni create.
+
 ## Esportare colture
 
 In **Colture → Importa/Esporta** esporti la coltura corrente o tutte le colture:
