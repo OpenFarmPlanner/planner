@@ -16,6 +16,7 @@ Con il clic destro duplichi una serie, ad esempio per una semina scalare. Il cam
 - Con piantine autoprodotte ha la precedenza un inizio del vivaio indicato espressamente. Altrimenti la data di semina deriva dalla data di trapianto e dalla durata in vivaio.
 - Con la semina diretta, la data di trapianto è anche la data di semina.
 - Le date di trapianto rientrano nella stagione attiva.
+- Se una data di semina o di trapianto cade fuori dai periodi stagionali applicabili della coltura (per l’ambiente di coltivazione dell’appezzamento, altrimenti quelli generali), compare un avviso arancione con il periodo consigliato. Il salvataggio resta possibile senza ulteriori conferme.
 
 ## Superficie e numero di piante
 

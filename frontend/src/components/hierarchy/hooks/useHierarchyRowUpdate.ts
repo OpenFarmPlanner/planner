@@ -1,4 +1,9 @@
-import { INLINE_SITE_CONDITION_FIELDS, pickInlineSiteConditions } from "../utils/siteConditions";
+import {
+  INLINE_SITE_CONDITION_FIELDS,
+  pickFieldCultivationEnvironment,
+  pickInlineSiteConditions,
+  resolveEffectiveCultivationEnvironment,
+} from "../utils/siteConditions";
 import { useCallback } from "react";
 import type { GridRowId, GridRowModesModel } from "@mui/x-data-grid";
 import { GridRowModes } from "@mui/x-data-grid";
@@ -76,6 +81,8 @@ function sameDimension(value: HierarchyRow["length_m"], stored: HierarchyRow["le
 function isUnchangedRow(next: HierarchyRow, original: HierarchyRow): boolean {
   const nextConditions = pickInlineSiteConditions(next);
   const savedConditions = pickInlineSiteConditions(original);
+  const nextEnv = next.type === "field" ? pickFieldCultivationEnvironment(next).cultivation_environment : undefined;
+  const savedEnv = original.type === "field" ? pickFieldCultivationEnvironment(original).cultivation_environment : undefined;
   return !next.isNew
     && next.id === original.id
     && next.type === original.type
@@ -86,6 +93,7 @@ function isUnchangedRow(next: HierarchyRow, original: HierarchyRow): boolean {
     && parseAreaValue(next.area_sqm) === parseAreaValue(original.area_sqm)
     && sameDimension(next.length_m, original.length_m)
     && sameDimension(next.width_m, original.width_m)
+    && (nextEnv === undefined || nextEnv === (savedEnv ?? null))
     && INLINE_SITE_CONDITION_FIELDS.every(field => (
       nextConditions[field] === undefined || nextConditions[field] === (savedConditions[field] ?? null)
     ));
@@ -462,6 +470,7 @@ export function useHierarchyRowUpdate({
               length_m: parsedLength,
               width_m: parsedWidth,
               notes: newRow.notes,
+              ...pickFieldCultivationEnvironment(newRow),
               ...pickInlineSiteConditions(newRow),
             });
 
@@ -482,6 +491,8 @@ export function useHierarchyRowUpdate({
               length_m: created.data.length_m,
               width_m: created.data.width_m,
               notes: created.data.notes,
+              cultivation_environment: created.data.cultivation_environment ?? null,
+              effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(created.data),
               isNew: false,
             };
           } catch (err) {
@@ -525,6 +536,7 @@ export function useHierarchyRowUpdate({
             length_m: parsedLength,
             width_m: parsedWidth,
             notes: newRow.notes,
+            ...pickFieldCultivationEnvironment(newRow),
             ...pickInlineSiteConditions(newRow),
           });
           const updatedArea = normalizeAreaValue(parseAreaValue(updated.data.area_sqm));
@@ -552,6 +564,8 @@ export function useHierarchyRowUpdate({
             length_m: updated.data.length_m,
             width_m: updated.data.width_m,
             notes: updated.data.notes,
+            cultivation_environment: updated.data.cultivation_environment ?? null,
+            effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(updated.data),
           };
         } catch (err) {
           const errorMessage = locations.length > 1 && isRequiredFieldError(err, 'location')

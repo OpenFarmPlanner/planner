@@ -190,7 +190,7 @@ import { ReadOnlyRotationWarning, RotationStatusIcon } from "../components/plant
 import { CompanionWarningIcon } from "../components/planting-plans/rotation/CompanionCheckAlert";
 import { SiteSuitabilityHints } from "../components/planting-plans/rotation/SiteSuitabilityHints";
 import { HarvestOverlapDateCell, HarvestOverlapIcon } from "../components/planting-plans/HarvestOverlapInfo";
-import { TimingWindowDateCell, TimingWindowIcon } from "../components/planting-plans/TimingWindowInfo";
+import { TimingWindowAlert, TimingWindowDateCell, TimingWindowIcon } from "../components/planting-plans/TimingWindowInfo";
 import { TIMING_WINDOW_KINDS_BY_DATE_FIELD } from "../components/planting-plans/useTimingWindowLines";
 import {
   getTableRotationStatus,
@@ -2188,9 +2188,12 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         header: { text: dateHeaders[field] },
         cell: row => {
           const dates = getColumnDates(row, field);
+          const hasTimingWarning = (field === 'sowing_date' || field === 'planting_date')
+            && hasTimingWindowFinding(row, field);
           return {
             text: formatDateForDisplay(getDisplayedDate(row, field)),
             fontWeight: displayDateMode !== 'planned' && planDateDeviation(dates) ? 700 : 400,
+            extra: hasTimingWarning ? 20 : 0,
           };
         },
       };
@@ -2198,8 +2201,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     return { rows: persistedRows, ready: !isPlansLoading && !isHierarchyLoading,
       scope: `${numberLocale}:${activeSeasonId ?? ''}:${displayDateMode}:${hasCoarsePointer}`, measurements };
   }, [activeSeasonId, clipboardColumns, displayDateMode, formatDateForDisplay, getBedPath, getColumnDates, getCropLabel,
-    getDisplayedDate, getGridBedLabel, getRowHarvestOverlaps, hasCoarsePointer, isHierarchyLoading, isPlansLoading,
-    numberLocale, persistedRows, t]);
+    getDisplayedDate, getGridBedLabel, getRowHarvestOverlaps, hasCoarsePointer, hasTimingWindowFinding, isHierarchyLoading,
+    isPlansLoading, numberLocale, persistedRows, t]);
   const columnSizing = useGridColumnSizing<PlantingPlanRow>(columns, "plantingPlans", userId, activeProjectId, sizingContents);
 
   const getClipboardRowValues = useCallback((row: PlantingPlanRow): string[] => (
@@ -3026,6 +3029,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                     {...item}
                     sowingDate={item.planned_sowing_date ?? getRowSowingSchedule(item)?.sowingDate}
                   />
+                  <TimingWindowAlert findings={getRowTimingWindowFindings(item)} />
                   <Typography variant="body2"><strong>{t("plantingPlans:columns.cultivationType")}:</strong> <SearchHighlightedText text={getCultivationTypeLabel(item) || "—"} /></Typography>
                   <Typography variant="body2"><strong>{t(item.site ? 'fields:individualPlants.atLocation' : item.parcel ? 'fields:individualPlants.onParcel'
                     : isIndividualPlacement(item) ? 'fields:individualPlants.inBed' : 'plantingPlans:columns.bed')}:</strong>{' '}

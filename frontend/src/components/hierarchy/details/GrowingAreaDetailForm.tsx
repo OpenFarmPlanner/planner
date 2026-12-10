@@ -175,6 +175,25 @@ export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameEr
       <Box component="section">
         <Typography variant="h6" component="h2" sx={sectionTitleSx}>{t('hierarchy:details.sections.siteConditions')}</Typography>
         <Box sx={gridSx}>
+          {type === 'field' ? (
+            <TextField
+              select
+              fullWidth
+              size="small"
+              label={t('hierarchy:siteConditions.labels.cultivation_environment')}
+              value={draft.cultivation_environment}
+              onChange={(event) => set('cultivation_environment')(event.target.value)}
+              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+              data-testid="detail-input-cultivation_environment"
+            >
+              <MenuItem value="">{t('hierarchy:siteConditions.notSpecified')}</MenuItem>
+              {CULTIVATION_ENVIRONMENT_OPTIONS.map((value) => (
+                <MenuItem key={value} value={value}>
+                  {getSiteConditionValueLabel(t, 'cultivation_environment', value)}
+                </MenuItem>
+              ))}
+            </TextField>
+          ) : null}
           {INHERITED_SITE_CONDITION_FIELDS.map(conditionField)}
         </Box>
       </Box>
@@ -194,23 +213,6 @@ export function GrowingAreaDetailForm({ type, draft, onChange, inherited, nameEr
               <MenuItem value="">{t('hierarchy:siteConditions.notSpecified')}</MenuItem>
               {EXPOSURE_OPTIONS.map((value) => (
                 <MenuItem key={value} value={value}>{t(`locations:exposure.${value}`)}</MenuItem>
-              ))}
-            </TextField>
-          ) : null}
-          {type === 'field' ? (
-            <TextField
-              select
-              size="small"
-              label={t('hierarchy:siteConditions.labels.cultivation_environment')}
-              value={draft.cultivation_environment}
-              onChange={(event) => set('cultivation_environment')(event.target.value)}
-              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-            >
-              <MenuItem value="">{t('hierarchy:siteConditions.notSpecified')}</MenuItem>
-              {CULTIVATION_ENVIRONMENT_OPTIONS.map((value) => (
-                <MenuItem key={value} value={value}>
-                  {getSiteConditionValueLabel(t, 'cultivation_environment', value)}
-                </MenuItem>
               ))}
             </TextField>
           ) : null}

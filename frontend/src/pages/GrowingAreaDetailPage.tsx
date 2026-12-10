@@ -584,20 +584,33 @@ function GrowingAreaReadView({
   const count = (value: number) => formatLocalizedNumber(value, locale);
   const areaText = (value: number) => `${formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 })} ${t('common:units.squareMeters')}`;
 
-  const conditionRows = INHERITED_SITE_CONDITION_FIELDS.map((field) => {
-    const condition = resolved.effective[field];
-    if (!condition.value) return null;
-    return (
-      <DetailRow
-        key={field}
-        testId={`detail-${field}`}
-        label={getSiteConditionFieldLabel(t, field)}
-        info={getSiteConditionFieldHelp(t, field)}
-        value={getSiteConditionValueLabel(t, field, condition.value)}
-        caption={getInheritedSourceLabel(t, condition, type)}
-      />
-    );
-  });
+  const cultivationEnvironmentRow = type !== 'location' && resolved.effectiveCultivationEnvironment.value ? (
+    <DetailRow
+      key="cultivation_environment"
+      testId="detail-cultivation_environment"
+      label={getSiteConditionFieldLabel(t, 'cultivation_environment')}
+      value={getSiteConditionValueLabel(t, 'cultivation_environment', resolved.effectiveCultivationEnvironment.value)}
+      caption={getInheritedSourceLabel(t, resolved.effectiveCultivationEnvironment, type)}
+    />
+  ) : null;
+
+  const conditionRows = [
+    cultivationEnvironmentRow,
+    ...INHERITED_SITE_CONDITION_FIELDS.map((field) => {
+      const condition = resolved.effective[field];
+      if (!condition.value) return null;
+      return (
+        <DetailRow
+          key={field}
+          testId={`detail-${field}`}
+          label={getSiteConditionFieldLabel(t, field)}
+          info={getSiteConditionFieldHelp(t, field)}
+          value={getSiteConditionValueLabel(t, field, condition.value)}
+          caption={getInheritedSourceLabel(t, condition, type)}
+        />
+      );
+    }),
+  ];
 
   return (
     <>
@@ -636,10 +649,6 @@ function GrowingAreaReadView({
         rows={[
           type === 'location' && entity.exposure
             ? text('exposure', t('hierarchy:siteConditions.labels.exposure'), t(`locations:exposure.${entity.exposure}`))
-            : null,
-          type === 'field' && entity.cultivation_environment
-            ? text('cultivation_environment', t('hierarchy:siteConditions.labels.cultivation_environment'),
-              getSiteConditionValueLabel(t, 'cultivation_environment', entity.cultivation_environment))
             : null,
           text('soil_description', t('hierarchy:siteConditions.labels.soil_description'), entity.soil_description),
           text('wind_exposure', t('hierarchy:siteConditions.labels.wind_exposure'), entity.wind_exposure),

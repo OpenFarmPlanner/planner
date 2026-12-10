@@ -398,4 +398,118 @@ test.describe('growing areas site conditions', () => {
     await expect.poll(async () => (await apiRequest<{ soil_moisture: string | null }>(page, 'GET', `/beds/${sunnyBed.id}/`)).soil_moisture)
       .toBe('moist');
   });
+
+  test('exposes parcel cultivation environment column, persists visibility, updates beds read-only and shows under Site conditions (#2504)', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, 'fields-cultivation-env-2504', { loginAsAdmin: true, languageCode: 'de' });
+    const location = await apiRequest<Entity>(page, 'POST', '/locations/', { name: 'Hof Nord' });
+    const openField = await apiRequest<Entity>(page, 'POST', '/fields/', {
+      name: 'Acker 1', location: location.id, length_m: 10, width_m: 5, cultivation_environment: 'open_field',
+    });
+    const tunnelField = await apiRequest<Entity>(page, 'POST', '/fields/', {
+      name: 'Tunnel 1', location: location.id, length_m: 10, width_m: 5, cultivation_environment: 'polytunnel',
+    });
+    const greenhouseField = await apiRequest<Entity>(page, 'POST', '/fields/', {
+      name: 'Haus 1', location: location.id, length_m: 10, width_m: 5, cultivation_environment: 'greenhouse',
+    });
+    const namedUnspecified = await apiRequest<Entity>(page, 'POST', '/fields/', {
+      name: 'Polytunnel', location: location.id, length_m: 10, width_m: 5,
+    });
+    const tunnelBed = await apiRequest<Entity>(page, 'POST', '/beds/', {
+      name: 'Tomate 1', field: tunnelField.id, length_m: 2, width_m: 1,
+    });
+    const unspecifiedBed = await apiRequest<Entity>(page, 'POST', '/beds/', {
+      name: 'Salat 1', field: namedUnspecified.id, length_m: 2, width_m: 1,
+    });
+
+    // Existing saved column preferences keep cultivation_environment hidden by default without losing other choices.
+    await page.evaluate(() => {
+      localStorage.setItem('tableColumns.fieldsBedsHierarchy', JSON.stringify({ light_condition: true }));
+    });
+    await page.goto('/app/fields-beds');
+    await expect(page.locator(`[role="row"][data-id="${unspecifiedBed.id}"]`)).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Licht' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Anbauumgebung' })).toHaveCount(0);
+
+    // Enable Anbauumgebung in Columns, reload, and verify both preferences persist.
+    const toolbar = page.getByTestId('growing-area-search-toolbar');
+    await toolbar.getByRole('button', { name: 'Spalten' }).click();
+    await page.getByRole('checkbox', { name: 'Anbauumgebung', exact: true }).check();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('columnheader', { name: 'Anbauumgebung' })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('columnheader', { name: 'Anbauumgebung' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Licht' })).toBeVisible();
+
+    const envCell = (rowId: string) => page.locator(`[role="row"][data-id="${rowId}"] [data-field="cultivation_environment"]`);
+
+    // Location is non-applicable and read-only.
+    await expect(envCell(`location-${location.id}`)).toHaveText('—');
+    await envCell(`location-${location.id}`).dblclick();
+    await expect(page.locator(`[role="row"][data-id="location-${location.id}"]`)).not.toHaveClass(/MuiDataGrid-row--editing/);
+
+    // Explicit environments display properly; parcel named "Polytunnel" without a value stays unspecified.
+    await expect(envCell(`field-${openField.id}`)).toHaveText('Freiland');
+    await expect(envCell(`field-${tunnelField.id}`)).toHaveText('Folientunnel');
+    await expect(envCell(`field-${greenhouseField.id}`)).toHaveText('Gewächshaus');
+    await expect(envCell(`field-${namedUnspecified.id}`)).toHaveText('—');
+    await expect(envCell(String(unspecifiedBed.id))).toHaveText('—');
+
+    // Bed inherits from parcel and is read-only.
+    await expect(envCell(String(tunnelBed.id))).toHaveText('Folientunnel');
+    await expect(envCell(String(tunnelBed.id)).getByTestId('site-condition-cultivation_environment')).toHaveAttribute('data-inherited', 'true');
+    await envCell(String(tunnelBed.id)).dblclick();
+    await expect(page.locator(`[role="row"][data-id="${tunnelBed.id}"]`)).not.toHaveClass(/MuiDataGrid-row--editing/);
+
+    // Keyboard inline edit on the unspecified parcel -> set to Folientunnel -> bed inherits and persists across reload.
+    const unspecifiedRow = page.locator(`[role="row"][data-id="field-${namedUnspecified.id}"]`);
+    const unspecifiedCell = envCell(`field-${namedUnspecified.id}`);
+    await unspecifiedCell.dblclick();
+    await expect(unspecifiedRow).toHaveClass(/MuiDataGrid-row--editing/);
+    await unspecifiedCell.getByRole('combobox').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await page.keyboard.press('ArrowDown'); // Freiland
+    await page.keyboard.press('ArrowDown'); // Folientunnel
+    await page.keyboard.press('Enter');
+    await expect(unspecifiedCell.getByRole('combobox')).toHaveText('Folientunnel');
+    await page.getByRole('heading', { level: 1 }).click();
+    await expect(unspecifiedRow).not.toHaveClass(/MuiDataGrid-row--editing/);
+
+    await expect(unspecifiedCell).toHaveText('Folientunnel');
+    await expect(envCell(String(unspecifiedBed.id))).toHaveText('Folientunnel');
+    await expect(envCell(String(unspecifiedBed.id)).getByTestId('site-condition-cultivation_environment')).toHaveAttribute('data-inherited', 'true');
+    await expect.poll(async () => (await apiRequest<{ cultivation_environment: string | null }>(page, 'GET', `/fields/${namedUnspecified.id}/`)).cultivation_environment)
+      .toBe('polytunnel');
+
+    await page.reload();
+    await expect(envCell(`field-${namedUnspecified.id}`)).toHaveText('Folientunnel');
+    await expect(envCell(String(unspecifiedBed.id))).toHaveText('Folientunnel');
+
+    // Clear with mouse back to "Nicht angegeben" -> both parcel and bed become "—".
+    await pickWithMouse(page, `field-${namedUnspecified.id}`, 'cultivation_environment', 'Nicht angegeben');
+    await expect(envCell(`field-${namedUnspecified.id}`)).toHaveText('—');
+    await expect(envCell(String(unspecifiedBed.id))).toHaveText('—');
+    await expect.poll(async () => (await apiRequest<{ cultivation_environment: string | null }>(page, 'GET', `/fields/${namedUnspecified.id}/`)).cultivation_environment)
+      .toBeNull();
+
+    // Parcel details show Anbauumgebung under Standortbedingungen (read + edit).
+    await page.goto(`/app/fields-beds/fields/${tunnelField.id}`);
+    const parcelSiteConditions = page.getByTestId('detail-section-site-conditions');
+    await expect(parcelSiteConditions.getByTestId('detail-cultivation_environment')).toContainText('Folientunnel');
+    await expect(page.getByTestId('detail-section-site-details')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+    await expect(page.getByTestId('detail-input-cultivation_environment')).toBeVisible();
+    await page.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+
+    // Bed details show effective environment and parcel source read-only under Standortbedingungen without override.
+    await page.goto(`/app/fields-beds/beds/${tunnelBed.id}`);
+    const bedSiteConditions = page.getByTestId('detail-section-site-conditions');
+    await expect(bedSiteConditions.getByTestId('detail-cultivation_environment')).toContainText('Folientunnel');
+    await expect(bedSiteConditions.getByTestId('detail-cultivation_environment')).toContainText('Übernommen von der Parzelle „Tunnel 1“');
+    await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click();
+    await expect(page.getByTestId('detail-input-cultivation_environment')).toHaveCount(0);
+  });
 });

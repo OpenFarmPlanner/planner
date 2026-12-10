@@ -29,6 +29,6 @@ Bewirtschaftest du mehrere Orte, lege unter **Standorte** weitere an und ergänz
 
 ## Anbauumgebung und Fruchtfolge
 
-Für eine Parzelle legst du die Anbauumgebung fest: **Freiland**, **Folientunnel** oder **Gewächshaus**. Kulturen können dafür eigene Zeiträume haben, siehe [Kulturen](manual:crops#saisonale-zeitraume).
+Für eine Parzelle legst du die Anbauumgebung fest: **Freiland**, **Folientunnel** oder **Gewächshaus**. Blende dazu über **Spalten** die optionale Spalte **Anbauumgebung** in der Tabelle ein oder ändere den Wert in den Parzellendetails unter **Standortbedingungen**. Beete zeigen die Anbauumgebung ihrer Parzelle schreibgeschützt an. Kulturen können dafür eigene Zeiträume haben, siehe [Kulturen](manual:crops#saisonale-zeitraume).
 
 Die Fruchtfolge wird je Beet geprüft, sobald du einem Anbauplan ein Beet zuordnest. Mehr dazu unter [Anbaupläne](manual:planting-plans#fruchtfolge-und-passende-beete).

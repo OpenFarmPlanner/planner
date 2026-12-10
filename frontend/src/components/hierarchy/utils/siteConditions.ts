@@ -8,6 +8,7 @@
  */
 import type {
   Bed,
+  CultivationEnvironment,
   EffectiveSiteCondition,
   EffectiveSiteConditions,
   Field,
@@ -33,6 +34,7 @@ export const SITE_CONDITION_OPTIONS = {
 } as const satisfies Record<InheritedSiteConditionField, readonly string[]>;
 
 export const CULTIVATION_ENVIRONMENT_OPTIONS = ['open_field', 'polytunnel', 'greenhouse'] as const;
+export const CULTIVATION_ENVIRONMENT_COLUMN_FIELD = 'cultivation_environment' as const;
 
 export interface SiteConditionChainNode {
   level: SiteConditionLevel;
@@ -42,6 +44,22 @@ export interface SiteConditionChainNode {
 }
 
 const UNKNOWN: EffectiveSiteCondition = { value: null, source: null, source_id: null, source_name: null };
+
+/** Resolves a parcel's recorded cultivation environment for the parcel and its beds (never inferred from names). */
+export function resolveEffectiveCultivationEnvironment(
+  field?: Pick<Field, 'id' | 'name' | 'cultivation_environment'>,
+): EffectiveSiteCondition<CultivationEnvironment> {
+  const value = field?.cultivation_environment ?? null;
+  if (!field || !value) {
+    return { value: null, source: null, source_id: null, source_name: null };
+  }
+  return {
+    value,
+    source: 'field',
+    source_id: field.id ?? null,
+    source_name: field.name,
+  };
+}
 
 /** Resolves every inherited property along `chain` (the entity first, then its ancestors). */
 export function resolveEffectiveConditions(chain: readonly SiteConditionChainNode[]): EffectiveSiteConditions {
@@ -104,4 +122,17 @@ export function pickInlineSiteConditions(
     payload[field] = typeof value === 'string' && value !== '' ? value : null;
   });
   return payload as Partial<Pick<Bed, InlineSiteConditionField>>;
+}
+
+/** Parcel-only cultivation environment payload for field saves; omitted when the row does not carry it. */
+export function pickFieldCultivationEnvironment(
+  row: Partial<Record<typeof CULTIVATION_ENVIRONMENT_COLUMN_FIELD, unknown>>,
+): Partial<Pick<Field, 'cultivation_environment'>> {
+  const value = row.cultivation_environment;
+  if (value === undefined) return {};
+  return {
+    cultivation_environment: (typeof value === 'string' && value !== ''
+      ? value
+      : null) as CultivationEnvironment | null,
+  };
 }

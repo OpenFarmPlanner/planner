@@ -16,6 +16,7 @@ Con el clic derecho duplicas una serie, por ejemplo para una siembra escalonada.
 - Con plantel propio, tiene prioridad un inicio de semillero indicado expresamente. Si no, la fecha de siembra resulta de la fecha de trasplante y la duración en semillero.
 - En siembra directa, la fecha de trasplante es también la fecha de siembra.
 - Las fechas de trasplante quedan dentro de la temporada activa.
+- Si una fecha de siembra o trasplante queda fuera de los periodos estacionales aplicables del cultivo (para el entorno de cultivo de la parcela, o en su defecto los generales), aparece una advertencia naranja con el periodo recomendado. Puedes guardar igualmente sin confirmación adicional.
 
 ## Superficie y número de plantas
 

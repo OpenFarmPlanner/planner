@@ -16,6 +16,7 @@ Met de rechtermuisknop dupliceer je een teelt, bijvoorbeeld voor een opeenvolgen
 - Bij eigen opkweek gaat een expliciet gepland begin van de opkweek voor. Anders volgt de zaaidatum uit de plantdatum en de opkweekduur.
 - Bij directe zaai is de plantdatum ook de zaaidatum.
 - Plantdatums vallen binnen het actieve seizoen.
+- Valt een zaai- of plantdatum buiten de geldende seizoensperioden van het gewas (voor de teeltomgeving van het perceel, anders de algemene), dan verschijnt een oranje waarschuwing met de aanbevolen periode. Opslaan blijft zonder extra bevestiging mogelijk.
 
 ## Oppervlakte en aantal planten
 

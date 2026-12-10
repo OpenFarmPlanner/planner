@@ -393,14 +393,19 @@ also count for the filter, the crop details and import.
 
 Each date is resolved in its own year. The findings are
 `PlantingPlanSerializer.timing_window_findings`, each with the `environment`
-of the windows used (`null` for general); the hint names it ("… außerhalb der
+of the windows used (`null` for general); the warning names it ("… außerhalb der
 Direktsaatfenster (Folientunnel: Februar bis März)"). The dialog asks
 `GET planting-plans/timing-window-check/` live, with the chosen `bed_id` or
-`parcel_id` so the hints follow the target; an id outside the project falls
-back to the general windows. The table marks the affected
-date cell like a harvest overlap (dotted info underline, tooltip), the mobile
-card shows an icon, the dialog an info alert. The planting-plan filter
-"Zeiträume" → "Außerhalb der Zeiträume" shows only plans with such a hint.
+`parcel_id` so the warnings follow the target; an id outside the project falls
+back to the general windows. Outside-window findings use the theme's advisory
+warning/orange treatment with an icon so colour is not the only signal: a
+warning-underlined date with a warning icon and tooltip in the table, a compact
+warning icon on collapsed mobile cards, and a warning alert (`severity="warning"`)
+in the plan dialog and expanded mobile cards. Saving remains allowed without
+extra confirmation, and unrelated neutral date hints, harvest-overlap info
+hints and germination-only hints keep their info styling. The planting-plan
+filter "Zeiträume" → "Außerhalb der Zeiträume" shows only plans with such a
+finding.
 
 ## Crop list filter
 

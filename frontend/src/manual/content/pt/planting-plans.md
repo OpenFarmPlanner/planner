@@ -16,6 +16,7 @@ Com o botão direito, duplica uma série, por exemplo para uma sementeira escalo
 - No viveiro próprio, um início de viveiro planeado explicitamente tem prioridade. Caso contrário, a data de sementeira resulta da data de transplantação e da duração do viveiro.
 - Na sementeira direta, a data de transplantação é também a data de sementeira.
 - As datas de transplantação ficam dentro da época ativa.
+- Se uma data de sementeira ou de transplantação ficar fora dos períodos sazonais aplicáveis da cultura (para o ambiente de cultivo da parcela ou, na ausência deste, os gerais), surge um aviso cor de laranja com o período recomendado. Continua a ser possível guardar sem confirmação adicional.
 
 ## Área e número de plantas
 

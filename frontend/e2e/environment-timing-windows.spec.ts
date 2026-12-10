@@ -105,3 +105,120 @@ test('tunnel windows guide plans in a tunnel parcel and narrow the sowing-month 
     await resetE2EScenario(request, scenario);
   }
 });
+
+test.describe('orange advisory timing-window warnings (#2504)', () => {
+  test.use({ hasTouch: false });
+
+  test('shows orange advisory warnings across table, dialog, and mobile cards without blocking saves when parcel environment changes (#2504)', async ({ page, request }, info) => {
+  test.setTimeout(90_000);
+  const scenario = `env-timing-warnings-2504-${info.workerIndex}`;
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, languageCode: 'de' });
+    const create = (path: string, data: Record<string, unknown>) => apiRequest<{ id: number }>(page, 'POST', path, data);
+    const year = new Date().getFullYear();
+    const season = await create('/seasons/', { start_date: `${year}-01-01`, end_date: `${year}-12-31` });
+    const location = await create('/locations/', { name: 'Standort Warnung' });
+    const parcel = await create('/fields/', {
+      name: 'Parzelle Test', location: location.id, length_m: 10, width_m: 5, cultivation_environment: 'polytunnel',
+    });
+    const bed = await create('/beds/', { name: 'Beet 1', field: parcel.id, length_m: 4, width_m: 1 });
+    const crop = await create('/crops/', {
+      name: 'Kopfsalat Warnung',
+      life_cycle: 'annual',
+      cultivation_types: ['direct_sowing'],
+      timing_windows: [
+        { kind: 'direct_sowing', unit: 'decade', start_month: 4, start_decade: 'early', end_month: 5, end_decade: 'late', start_week: null, end_week: null, environment: null },
+        { kind: 'direct_sowing', unit: 'decade', start_month: 2, start_decade: 'early', end_month: 3, end_decade: 'late', start_week: null, end_week: null, environment: 'polytunnel' },
+        { kind: 'direct_sowing', unit: 'decade', start_month: 5, start_decade: 'early', end_month: 6, end_decade: 'late', start_week: null, end_week: null, environment: 'open_field' },
+      ],
+    });
+    const tunnelOnlyCrop = await create('/crops/', {
+      name: 'Nur Tunnel Kultur',
+      life_cycle: 'annual',
+      cultivation_types: ['direct_sowing'],
+      timing_windows: [
+        { kind: 'direct_sowing', unit: 'decade', start_month: 2, start_decade: 'early', end_month: 3, end_decade: 'late', start_week: null, end_week: null, environment: 'polytunnel' },
+      ],
+    });
+
+    const plan = await create('/planting-plans/', {
+      crop: crop.id, bed: bed.id, season: season.id, planting_date: `${year}-03-10`,
+      cultivation_type: 'direct_sowing', area_usage_sqm: 2,
+    });
+    const tunnelOnlyPlan = await create('/planting-plans/', {
+      crop: tunnelOnlyCrop.id, bed: bed.id, season: season.id, planting_date: `${year}-03-10`,
+      cultivation_type: 'direct_sowing', area_usage_sqm: 1,
+    });
+
+    // Valid for polytunnel: no outside-window warning on the date cell.
+    await page.goto('/app/planting-plans');
+    const planRow = page.locator(`[role="row"][data-id="${plan.id}"]`);
+    await expect(planRow).toBeVisible();
+    await expect(planRow.getByTestId('timing-window-warning-icon')).toHaveCount(0);
+
+    // Switch parcel to Open field -> saved dates stay unchanged, orange warning names Open field window,
+    // and the tunnel-only crop gets no speculative warning.
+    await apiRequest(page, 'PATCH', `/fields/${parcel.id}/`, { cultivation_environment: 'open_field' });
+    await page.reload();
+    await expect(planRow).toBeVisible();
+    const sowingDateCell = planRow.locator('[data-field="sowing_date"]');
+    await expect(sowingDateCell).toContainText(new RegExp(`10\\.0?3\\.${year}`));
+    await expect(sowingDateCell.getByTestId('timing-window-date')).toHaveAttribute('data-severity', 'warning');
+    await expect(sowingDateCell.getByTestId('timing-window-warning-icon')).toHaveClass(/MuiSvgIcon-colorWarning/);
+    await sowingDateCell.click();
+    await expect(page.getByRole('tooltip').filter({ hasText: 'Freiland: Mai bis Juni' })).toBeVisible();
+
+    const tunnelOnlyRow = page.locator(`[role="row"][data-id="${tunnelOnlyPlan.id}"]`);
+    await expect(tunnelOnlyRow.getByTestId('timing-window-warning-icon')).toHaveCount(0);
+
+    // Clear parcel environment -> falls back to General window (April to May, no environment prefix).
+    await apiRequest(page, 'PATCH', `/fields/${parcel.id}/`, { cultivation_environment: null });
+    await page.reload();
+    await expect(planRow).toBeVisible();
+    await planRow.locator('[data-field="sowing_date"]').click();
+    await expect(page.getByRole('tooltip').filter({ hasText: '(April bis Mai)' })).toBeVisible();
+
+    // Switch back to Open field and check compact mobile card, expanded warning, landscape, and non-blocking dialog save.
+    await apiRequest(page, 'PATCH', `/fields/${parcel.id}/`, { cultivation_environment: 'open_field' });
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/app/planting-plans');
+    const card = page.locator(`[data-mobile-card-id="${plan.id}"]`);
+    await expect(card).toBeVisible();
+    const mobileIcon = card.getByTestId('timing-window-icon');
+    await expect(mobileIcon).toHaveAttribute('data-severity', 'warning');
+    await expect(mobileIcon).toHaveClass(/MuiSvgIcon-colorWarning/);
+
+    // Progressive disclosure: expanding card reveals the orange warning alert.
+    await card.getByRole('button', { expanded: false }).first().click();
+    const cardAlert = card.getByTestId('timing-window-alert');
+    await expect(cardAlert).toBeVisible();
+    await expect(cardAlert).toHaveClass(/MuiAlert-colorWarning/);
+    await expect(cardAlert).toContainText('Freiland: Mai bis Juni');
+    await expectNoHorizontalPageOverflow(page);
+
+    // Phone landscape preserves compact mobile card presentation without overflow.
+    await page.setViewportSize({ width: 800, height: 375 });
+    await expect(card.getByTestId('timing-window-alert')).toBeVisible();
+    await expectNoHorizontalPageOverflow(page);
+
+    // Open mobile edit dialog -> orange warning alert is shown, saving still succeeds without confirmation.
+    await page.setViewportSize({ width: 375, height: 800 });
+    await card.getByRole('button', { name: /Aktionen/ }).click();
+    await page.getByRole('menuitem', { name: 'Bearbeiten', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    const dialogAlert = dialog.getByTestId('timing-window-alert');
+    await expect(dialogAlert).toBeVisible();
+    await expect(dialogAlert).toHaveClass(/MuiAlert-colorWarning/);
+    await expect(dialogAlert).toContainText('Freiland: Mai bis Juni');
+
+    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    expect(await apiRequest(page, 'GET', `/planting-plans/${plan.id}/`)).toMatchObject({
+      planting_date: `${year}-03-10`,
+    });
+  } finally {
+    await resetE2EScenario(request, scenario);
+  }
+  });
+});

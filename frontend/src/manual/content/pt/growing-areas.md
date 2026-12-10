@@ -29,6 +29,6 @@ Se cultivar em vários locais, crie mais em **Explorações**, com morada, coord
 
 ## Ambiente de cultivo e rotação de culturas
 
-Defina o ambiente de cultivo de uma parcela: **Ar livre**, **Túnel** ou **Estufa**. As culturas podem ter períodos próprios para cada ambiente, ver [Culturas](manual:crops#periodos-sazonais).
+Defina o ambiente de cultivo de uma parcela: **Ar livre**, **Túnel** ou **Estufa**. Mostre a coluna opcional **Ambiente de cultivo** através de **Colunas** na tabela ou altere-o em **Condições do local** nos detalhes da parcela. Os canteiros apresentam o ambiente de cultivo da respetiva parcela apenas para leitura. As culturas podem ter períodos próprios para cada ambiente, ver [Culturas](manual:crops#periodos-sazonais).
 
 A rotação de culturas é verificada por canteiro assim que atribui um canteiro a uma série. Ver [Plano de cultivo](manual:planting-plans#rotacao-de-culturas-e-canteiros-adequados).

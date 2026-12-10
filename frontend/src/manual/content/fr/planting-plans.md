@@ -16,6 +16,7 @@ Un clic droit duplique une série, par exemple pour un semis échelonné. Le cha
 - Pour les plants autoproduits, un début de pépinière saisi a priorité. Sinon, la date de semis découle de la date de plantation et de la durée en pépinière.
 - En semis direct, la date de plantation est aussi la date de semis.
 - Les dates de plantation se situent dans la saison active.
+- Si une date de semis ou de plantation se situe hors des périodes saisonnières applicables de la culture (pour l’environnement de culture de la parcelle, sinon générales), un avertissement orange indique la période recommandée. L’enregistrement reste possible sans confirmation supplémentaire.
 
 ## Surface et nombre de plants
 

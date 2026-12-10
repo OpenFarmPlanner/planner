@@ -5,7 +5,12 @@
 import type { Location, Field, Bed } from '../../../api/api';
 
 import type { HierarchyRow } from './types';
-import { buildSiteConditionChain, resolveEffectiveConditions, type SiteConditionChainNode } from './siteConditions';
+import {
+  buildSiteConditionChain,
+  resolveEffectiveConditions,
+  resolveEffectiveCultivationEnvironment,
+  type SiteConditionChainNode,
+} from './siteConditions';
 
 export interface HierarchySortConfig {
   field: string;
@@ -322,6 +327,8 @@ export function buildHierarchyRowsFromIndex(
           length_m: field.length_m,
           width_m: field.width_m,
           notes: field.notes,
+          cultivation_environment: field.cultivation_environment ?? null,
+          effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(field),
           isNew: field.id! < 0,
         });
 
@@ -341,6 +348,7 @@ export function buildHierarchyRowsFromIndex(
             length_m: bed.length_m,
             width_m: bed.width_m,
             notes: bed.notes,
+            effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(field),
             locationId: location.id,
             fieldId: field.id,
             bedId: bed.id,
@@ -372,6 +380,8 @@ export function buildHierarchyRowsFromIndex(
       length_m: field.length_m,
       width_m: field.width_m,
       notes: field.notes,
+      cultivation_environment: field.cultivation_environment ?? null,
+      effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(field),
       isNew: field.id! < 0,
     });
 
@@ -391,6 +401,7 @@ export function buildHierarchyRowsFromIndex(
         length_m: bed.length_m,
         width_m: bed.width_m,
         notes: bed.notes,
+        effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(field),
         fieldId: field.id,
         ...(singleLocationId !== undefined ? { locationId: singleLocationId } : {}),
         bedId: bed.id,
@@ -487,6 +498,8 @@ export function createHierarchyRowsProjector(
       length_m: field.length_m,
       width_m: field.width_m,
       notes: field.notes,
+      cultivation_environment: field.cultivation_environment ?? null,
+      effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(field),
       ...ownSiteConditions(field),
       ...resolveRowSiteConditions(buildSiteConditionChain({ field, location })),
       isNew: field.id! < 0,
@@ -528,6 +541,7 @@ export function createHierarchyRowsProjector(
       length_m: bed.length_m,
       width_m: bed.width_m,
       notes: bed.notes,
+      effectiveCultivationEnvironment: resolveEffectiveCultivationEnvironment(field),
       ...ownSiteConditions(bed),
       ...resolveRowSiteConditions(buildSiteConditionChain({ bed, field, location })),
       fieldId,

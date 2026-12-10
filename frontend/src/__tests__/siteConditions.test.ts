@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  pickFieldCultivationEnvironment,
   pickInlineSiteConditions,
   resolveEffectiveConditions,
+  resolveEffectiveCultivationEnvironment,
   resolveInheritedCondition,
   type SiteConditionChainNode,
 } from '../components/hierarchy/utils/siteConditions';
@@ -35,6 +37,46 @@ describe('pickInlineSiteConditions', () => {
     expect(pickInlineSiteConditions({ light_condition: '', irrigation: 'unavailable' })).toEqual({
       light_condition: null,
       irrigation: 'unavailable',
+    });
+  });
+});
+
+describe('parcel cultivation environment helpers (#2504)', () => {
+  it('resolves the parcel environment without inferring from parcel names', () => {
+    expect(resolveEffectiveCultivationEnvironment({
+      id: 10, name: 'Tunnel Süd', cultivation_environment: 'polytunnel',
+    })).toEqual({
+      value: 'polytunnel',
+      source: 'field',
+      source_id: 10,
+      source_name: 'Tunnel Süd',
+    });
+
+    // A parcel named "Polytunnel" without an explicit value stays unspecified.
+    expect(resolveEffectiveCultivationEnvironment({
+      id: 11, name: 'Polytunnel', cultivation_environment: null,
+    })).toEqual({
+      value: null,
+      source: null,
+      source_id: null,
+      source_name: null,
+    });
+
+    expect(resolveEffectiveCultivationEnvironment(undefined)).toEqual({
+      value: null,
+      source: null,
+      source_id: null,
+      source_name: null,
+    });
+  });
+
+  it('maps an empty choice to null and omits undefined in field save payloads', () => {
+    expect(pickFieldCultivationEnvironment({})).toEqual({});
+    expect(pickFieldCultivationEnvironment({ cultivation_environment: '' })).toEqual({
+      cultivation_environment: null,
+    });
+    expect(pickFieldCultivationEnvironment({ cultivation_environment: 'greenhouse' })).toEqual({
+      cultivation_environment: 'greenhouse',
     });
   });
 });
