@@ -33,3 +33,9 @@ Under **Account settings → Privacy & data export**, **Download my data** downl
 ## Programming interface
 
 OpenFarmPlanner has a documented API. Create your own access key for scripts, automation and AI agents under **Account settings → API access**.
+
+### Connect external AI clients via MCP
+
+You can connect compatible external AI clients (such as ChatGPT, Claude or other MCP clients) to a single project through the remote MCP endpoint (`/api/mcp`). Sign-in uses OAuth 2.1 with explicit consent for one project and permission scope (**Read**, **Read and write** or **Read, write and delete**); compatible clients can also authenticate with a project API token.
+
+Data from the selected project is transferred to the connected external AI client within the granted scope. You can end any MCP connection or API token immediately under **Account settings → API access** using **Revoke**.

@@ -51,6 +51,7 @@ from .history.views import (
     ProjectHistoryRestorePreviewView,
     ProjectHistoryRestoreView,
 )
+from .mcp.urls import mcp_api_urlpatterns
 from .notes.views import (
     MediaFileUploadView,
     NoteAttachmentDeleteView,
@@ -150,6 +151,7 @@ urlpatterns = [
     # Agent API: OpenAPI description plus the two-step crop import.
     # Registered before the router so the fixed `preview/` segment is not
     # swallowed by the draft-id route.
+    *mcp_api_urlpatterns,
     path('agent/context/', AgentContextView.as_view(), name='agent-context'),
     path('agent/openapi.json', AgentOpenApiSchemaView.as_view(), name='agent-openapi-schema'),
     path('crop-imports/preview/', CropImportPreviewView.as_view(), name='crop-import-preview'),

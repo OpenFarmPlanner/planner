@@ -77,6 +77,14 @@ erDiagram
   they remain an active superuser (#1650). **`CropImportDraft`**
   stores a validated import awaiting confirmation, which is what makes the
   preview/apply split tamper-evident. See [agent-api.md](./agent-api.md).
+- **`McpOAuthClient`**, **`McpOAuthGrant`**, **`McpOAuthAuthorizationCode`**,
+  **`McpOAuthAccessToken`** and **`McpOAuthRefreshToken`** (`farm/models/mcp.py`,
+  migration `0198_mcp_oauth_models`) back OAuth 2.1 + PKCE S256 connections to
+  the remote MCP endpoint (`/api/mcp`). Every code and token is stored solely
+  as a keyed HMAC-SHA256 digest (`salted_hmac`), bound to one user, one project,
+  one scope (`read`/`write`/`delete`, never `library_direct_edit`), and the
+  canonical MCP resource URI. Replaying a single-use authorization code or
+  rotated refresh token revokes the entire grant. See [mcp.md](./mcp.md).
 - Every API request that touches project-scoped data must send an
   `X-Project-Id` header (token-authenticated requests are the exception —
   their project comes from the token row); `ProjectScopedMixin` (`backend/farm/common/mixins.py`)

@@ -17,9 +17,22 @@ from __future__ import annotations
 from django.utils.translation import gettext_lazy as _
 from rest_framework import authentication, exceptions
 
-from farm.models import API_TOKEN_PREFIX, ProjectApiToken, ProjectMembership
+from farm.models import (
+    API_TOKEN_PREFIX,
+    MCP_OAUTH_ACCESS_TOKEN_PREFIX,
+    ProjectApiToken,
+    ProjectMembership,
+)
 
 AUTH_HEADER_KEYWORD = 'bearer'
+
+
+def _header_carries_prefixed_bearer(raw_header: str, prefix: str) -> bool:
+    """Return True when an Authorization header carries a Bearer value with ``prefix``."""
+    parts = (raw_header or '').split()
+    if not parts or parts[0].lower() != AUTH_HEADER_KEYWORD:
+        return False
+    return any(part.startswith(prefix) for part in parts[1:])
 
 
 def header_carries_api_token(raw_header: str) -> bool:
@@ -41,10 +54,12 @@ def header_carries_api_token(raw_header: str) -> bool:
     :param raw_header: Raw ``Authorization`` header value.
     :return: True when the header presents an OpenFarmPlanner API token.
     """
-    parts = (raw_header or '').split()
-    if not parts or parts[0].lower() != AUTH_HEADER_KEYWORD:
-        return False
-    return any(part.startswith(API_TOKEN_PREFIX) for part in parts[1:])
+    return _header_carries_prefixed_bearer(raw_header, API_TOKEN_PREFIX)
+
+
+def header_carries_mcp_token(raw_header: str) -> bool:
+    """Return True when an Authorization header presents an MCP OAuth access token."""
+    return _header_carries_prefixed_bearer(raw_header, MCP_OAUTH_ACCESS_TOKEN_PREFIX)
 
 
 class ProjectApiTokenAuthentication(authentication.BaseAuthentication):
@@ -58,6 +73,10 @@ class ProjectApiTokenAuthentication(authentication.BaseAuthentication):
         :param request: Incoming DRF request.
         :return: ``(user, token)`` tuple, or None when no bearer token is present.
         """
+        internal_auth = getattr(getattr(request, '_request', request), '_mcp_internal_auth', None)
+        if internal_auth is not None:
+            return internal_auth
+
         raw_token = self._extract_bearer_token(request)
         if raw_token is None:
             return None

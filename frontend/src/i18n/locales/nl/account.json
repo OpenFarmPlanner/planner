@@ -226,5 +226,35 @@
     "openHistory": "Al het nieuws tonen",
     "saved": "Opgeslagen.",
     "saveFailed": "De instelling kon niet worden opgeslagen. Probeer het opnieuw."
+  },
+  "mcpOAuth": {
+    "authorize": {
+      "title": "MCP-verbinding autoriseren",
+      "subtitle": "{{clientName}} ({{host}}) vraagt via MCP toegang tot één OpenFarmPlanner-project.",
+      "loading": "Autorisatieverzoek controleren…",
+      "invalidRequest": "Het OAuth-autorisatieverzoek is ongeldig of verlopen.",
+      "submitFailed": "Je beslissing kon niet worden verzonden.",
+      "dataTransferNotice": "Als je akkoord gaat, worden gegevens van het gekozen project binnen de geselecteerde rechten doorgestuurd naar deze externe AI-client. Je kunt de toegang op elk moment intrekken in de accountinstellingen.",
+      "noProjects": "Je bent momenteel geen lid van een actief project.",
+      "projectHelper": "Deze verbinding geldt uitsluitend voor het gekozen project.",
+      "deny": "Weigeren",
+      "approve": "Toegang toestaan"
+    },
+    "connections": {
+      "title": "MCP-verbindingen (OAuth)",
+      "description": "Verbind compatibele externe AI-clients (zoals ChatGPT of Claude) via OAuth 2.1 met één enkel project. Compatibele clients kunnen ook de project-API-tokens hierboven gebruiken.",
+      "docsLink": "MCP-documentatie openen",
+      "endpointLabel": "MCP-server-URL:",
+      "loading": "MCP-verbindingen laden…",
+      "loadFailed": "MCP-verbindingen konden niet worden geladen.",
+      "empty": "Er zijn nog geen actieve MCP-verbindingen.",
+      "revoked": "De verbinding voor „{{clientName}}” ({{projectName}}) is ingetrokken.",
+      "revokeFailed": "De verbinding kon niet worden ingetrokken.",
+      "inactiveToggle": "Ingetrokken verbindingen tonen ({{count}})",
+      "columns": {
+        "client": "Client",
+        "connected": "Verbonden"
+      }
+    }
   }
 }

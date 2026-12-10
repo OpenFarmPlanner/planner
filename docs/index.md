@@ -85,6 +85,10 @@ for step-by-step procedures of recurring tasks, see the skills in
   external tools, scripts, and coding agents: the security model, the available
   permissions, the crop validation and plausibility rules, and the two-step
   preview/apply import flow.
+- **[Remote MCP Server Integration](./mcp.md)** — Streamable HTTP remote Model
+  Context Protocol server (`/api/mcp`), OAuth 2.1 + PKCE S256 consent and token
+  rotation, API-token compatibility, versioned API-to-MCP parity with CI drift
+  detection, security model, external data transfer, and revocation.
 - **[Crop Library API Tokens](./crop-library-api-tokens.md)** — the separate,
   platform-scoped bearer token that lets a platform admin's own moderator
   account propose and edit official crop species, synonyms, and regional

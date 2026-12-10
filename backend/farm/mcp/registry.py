@@ -1,0 +1,1053 @@
+"""Versioned API-to-MCP tool registry, schema derivation, and parity audit (#952).
+
+Every externally accessible OpenFarmPlanner API operation (both ordinary
+``api_token_actions`` and superuser opt-in ``api_token_library_admin_actions``)
+is mapped here to a typed MCP tool or listed in ``MCP_EXCLUDED_OPERATIONS``
+with an explicit reason. Automated contract tests in
+``farm/tests/test_mcp_api_parity.py`` fail CI whenever the live API surface
+diverges from this registry.
+"""
+
+from __future__ import annotations
+
+import copy
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Any
+
+from drf_spectacular.generators import SchemaGenerator
+
+from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
+from farm.models import ProjectApiToken
+
+MCP_INVENTORY_VERSION = '2026-12-09.1'
+HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
+MAX_SCHEMA_DEPTH = 12
+SEASON_HEADER_ARG = 'season_id'
+LANGUAGE_QUERY_ARG = 'language'
+
+# Protocol/schema meta-operations deliberately excluded from MCP tools.
+MCP_EXCLUDED_OPERATIONS: dict[tuple[str, str], str] = {
+    (
+        '/api/agent/openapi.json',
+        'get',
+    ): 'REST OpenAPI schema discovery is replaced by native MCP tools/list discovery.',
+}
+
+
+@dataclass(frozen=True)
+class McpToolSpec:
+    """One MCP tool backed directly by an allowlisted DRF API operation."""
+
+    name: str
+    title: str
+    description: str
+    path: str
+    method: str
+    required_scope: str
+    read_only: bool
+    destructive: bool
+    idempotent: bool
+    open_world: bool = False
+    requires_library_direct_edit: bool = False
+    path_params: tuple[str, ...] = ()
+    query_params: tuple[str, ...] = ()
+    supports_season_header: bool = False
+    supports_language_param: bool = True
+    fallback_schema: dict[str, Any] | None = None
+
+    @property
+    def operation_key(self) -> tuple[str, str]:
+        return (self.path, self.method)
+
+    def annotations(self) -> dict[str, Any]:
+        return {
+            'title': self.title,
+            'readOnlyHint': self.read_only,
+            'destructiveHint': self.destructive,
+            'idempotentHint': self.idempotent,
+            'openWorldHint': self.open_world,
+        }
+
+
+def _id_path_schema(
+    *,
+    param_name: str = 'id',
+    param_type: str = 'integer',
+    extra_props: dict[str, Any] | None = None,
+    required: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    props: dict[str, Any] = {
+        param_name: {'type': param_type, 'description': f'Target {param_name}.'},
+    }
+    if extra_props:
+        props.update(extra_props)
+    req = [param_name, *[name for name in required if name != param_name]]
+    return {'type': 'object', 'properties': props, 'required': req}
+
+
+def _list_schema(extra_props: dict[str, Any] | None = None) -> dict[str, Any]:
+    props: dict[str, Any] = {
+        'page': {'type': 'integer', 'minimum': 1, 'description': 'Page number (1-indexed).'},
+        'page_size': {
+            'type': 'integer',
+            'minimum': 1,
+            'maximum': 1000,
+            'description': 'Results per page (default 100, max 1000).',
+        },
+    }
+    if extra_props:
+        props.update(extra_props)
+    return {'type': 'object', 'properties': props}
+
+
+_READ = ProjectApiToken.SCOPE_READ
+_WRITE = ProjectApiToken.SCOPE_WRITE
+_DELETE = ProjectApiToken.SCOPE_DELETE
+
+MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
+    # --- Agent context ---
+    McpToolSpec(
+        name='get_agent_context',
+        title='Get Connected Project Context',
+        description=(
+            'Return the project ID, project name, and granted scope (read, write, delete) '
+            'bound to the current MCP connection or API token.'
+        ),
+        path='/api/agent/context/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        supports_language_param=False,
+    ),
+    # --- Crops ---
+    McpToolSpec(
+        name='list_crops',
+        title='List Project Crops',
+        description=(
+            'List crops (Kulturen and Sorten) in the bound project with pagination. '
+            'Set include_deleted=true to include soft-deleted crops.'
+        ),
+        path='/api/crops/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('include_deleted', 'page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='get_crop',
+        title='Get Project Crop',
+        description='Retrieve full details, effective values, and supplier offers for one crop.',
+        path='/api/crops/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='create_crop',
+        title='Create Project Crop',
+        description=(
+            'Create a new crop (Kultur or Sorte) in the bound project. Prefer seed_requirements '
+            'and supplier_data_input for seed rates and supplier offers.'
+        ),
+        path='/api/crops/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=False,
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='replace_crop',
+        title='Replace Project Crop',
+        description='Replace a project crop (HTTP PUT) using full validated crop fields.',
+        path='/api/crops/{id}/',
+        method='put',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='update_crop',
+        title='Update Project Crop',
+        description='Partially update a project crop (HTTP PATCH); omitted fields stay unchanged.',
+        path='/api/crops/{id}/',
+        method='patch',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='delete_crop',
+        title='Soft-Delete Project Crop',
+        description=(
+            'Soft-delete a project crop. Requires delete scope; call preview_crop_delete first '
+            'to inspect dependent planting plans and records.'
+        ),
+        path='/api/crops/{id}/',
+        method='delete',
+        required_scope=_DELETE,
+        read_only=False,
+        destructive=True,
+        idempotent=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='preview_crop_delete',
+        title='Preview Crop Deletion Impact',
+        description='Preview which records are affected before soft-deleting a crop.',
+        path='/api/crops/{id}/delete-preview/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='undelete_crop',
+        title='Restore Soft-Deleted Crop',
+        description='Restore a previously soft-deleted project crop. Requires delete scope.',
+        path='/api/crops/{id}/undelete/',
+        method='post',
+        required_scope=_DELETE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='get_crop_history',
+        title='Get Crop Revision History',
+        description='List recorded revision history entries for a project crop.',
+        path='/api/crops/{id}/history/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+        query_params=('page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='check_crop_duplicate',
+        title='Check Crop Duplicate',
+        description=(
+            'Check whether a crop name and optional variety already exist in the bound project '
+            'without mutating any data.'
+        ),
+        path='/api/crops/duplicate-check/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('name', 'variety', 'exclude_id'),
+    ),
+    McpToolSpec(
+        name='get_seed_rate_constraints',
+        title='Get Seed Rate Constraints',
+        description='Return canonical seed-rate units and unit-specific value constraints.',
+        path='/api/crops/seed-rate-constraints/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+    ),
+    McpToolSpec(
+        name='map_crop_plant_health',
+        title='Map Crop Plant Health Entries',
+        description=(
+            'Save explicit private plant-health catalogue mappings for a crop using optimistic '
+            'timestamp concurrency control.'
+        ),
+        path='/api/crops/{id}/plant-health/mappings/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=False,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='publish_crop_to_public_library',
+        title='Publish Crop to Public Library',
+        description=(
+            'Submit a project crop or its local changes to the shared CC BY-SA 4.0 public crop '
+            'library. Ordinary connections always queue a moderated change proposal.'
+        ),
+        path='/api/crops/{id}/publish-public/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=False,
+        open_world=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    # --- Bounded two-step crop & supplier catalogue imports ---
+    McpToolSpec(
+        name='preview_crop_import',
+        title='Preview Bounded Crop Import',
+        description=(
+            'Validate up to 500 crop/supplier rows against the bound project without writing crop '
+            'data. Returns draft_id, checksum, warnings, and per-field analysis for review.'
+        ),
+        path='/api/crop-imports/preview/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=False,
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='get_crop_import_draft',
+        title='Get Crop Import Draft',
+        description='Retrieve a previously previewed crop import draft by draft_id.',
+        path='/api/crop-imports/{draft_id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('draft_id',),
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='apply_crop_import',
+        title='Apply Confirmed Crop Import Draft',
+        description=(
+            'Transactionally apply a reviewed crop import draft. Requires confirm=true and the '
+            'exact checksum returned by preview_crop_import (plus acknowledge_warnings=true when '
+            'warnings exist). Retrying an applied draft is idempotent.'
+        ),
+        path='/api/crop-imports/{draft_id}/apply/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        path_params=('draft_id',),
+        supports_language_param=False,
+    ),
+    # --- Public crops (ordinary moderator surface) ---
+    McpToolSpec(
+        name='replace_public_crop',
+        title='Replace Public Crop Entry',
+        description=(
+            'Replace a public crop library entry (HTTP PUT). Restricted to library moderators '
+            '(ordinary tokens queue a moderated proposal; superuser direct-edit tokens write live '
+            'with base_version).'
+        ),
+        path='/api/public-crops/{id}/',
+        method='put',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='update_public_crop',
+        title='Update Public Crop Entry',
+        description=(
+            'Partially update a public crop library entry (HTTP PATCH). Restricted to library '
+            'moderators (ordinary tokens queue a moderated proposal; superuser direct-edit tokens '
+            'require base_version and write live).'
+        ),
+        path='/api/public-crops/{id}/',
+        method='patch',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        path_params=('id',),
+        supports_language_param=False,
+    ),
+    # --- Growing areas (locations, fields, beds) ---
+    McpToolSpec(
+        name='list_locations',
+        title='List Project Locations',
+        description='List farm locations (Standorte) in the bound project.',
+        path='/api/locations/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='get_location',
+        title='Get Project Location',
+        description='Retrieve details for a single farm location in the bound project.',
+        path='/api/locations/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='list_fields',
+        title='List Project Fields',
+        description='List fields/parcels (Parzellen) in the bound project.',
+        path='/api/fields/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='get_field',
+        title='Get Project Field',
+        description='Retrieve details for a single field/parcel in the bound project.',
+        path='/api/fields/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='list_beds',
+        title='List Project Beds',
+        description='List growing beds (Beete) in the bound project.',
+        path='/api/beds/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='get_bed',
+        title='Get Project Bed',
+        description='Retrieve details for a single growing bed in the bound project.',
+        path='/api/beds/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    # --- Planting plans & tasks ---
+    McpToolSpec(
+        name='list_planting_plans',
+        title='List Planting Plans',
+        description=(
+            'List planting plans in the bound project. Optionally pass season_id (mapped to '
+            'X-Season-Id) and area filters (bed, field, location, individual_location).'
+        ),
+        path='/api/planting-plans/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=(
+            'bed',
+            'field',
+            'location',
+            'individual_location',
+            'growing_area_hierarchy',
+            'page',
+            'page_size',
+        ),
+        supports_season_header=True,
+    ),
+    McpToolSpec(
+        name='get_planting_plan',
+        title='Get Planting Plan',
+        description=(
+            'Retrieve details for one planting plan. Optionally pass season_id or '
+            'across_seasons=true.'
+        ),
+        path='/api/planting-plans/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+        query_params=('across_seasons',),
+        supports_season_header=True,
+    ),
+    McpToolSpec(
+        name='list_tasks',
+        title='List Project Tasks',
+        description=(
+            'List project tasks with optional season_id (X-Season-Id) and status/date/crop/'
+            'plan filters.'
+        ),
+        path='/api/tasks/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=(
+            'across_seasons',
+            'assigned_to',
+            'crop',
+            'due_date__gte',
+            'due_date__lte',
+            'field',
+            'origin',
+            'planting_plan',
+            'season',
+            'status',
+            'page',
+            'page_size',
+        ),
+        supports_season_header=True,
+    ),
+    McpToolSpec(
+        name='get_task',
+        title='Get Project Task',
+        description='Retrieve details for a single task in the bound project.',
+        path='/api/tasks/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    # --- Suppliers, seed packages, companions, task templates, plant families ---
+    McpToolSpec(
+        name='list_suppliers',
+        title='List Project Suppliers',
+        description='List suppliers in the bound project. Supports optional q name search.',
+        path='/api/suppliers/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('q', 'page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='get_supplier',
+        title='Get Project Supplier',
+        description='Retrieve details for a single supplier in the bound project.',
+        path='/api/suppliers/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='list_crop_supplier_data',
+        title='List Crop Supplier Offers',
+        description='List supplier offers associated with crops in the bound project.',
+        path='/api/crop-supplier-data/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='get_crop_supplier_data',
+        title='Get Crop Supplier Offer',
+        description='Retrieve details for a single crop supplier offer.',
+        path='/api/crop-supplier-data/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='list_seed_packages',
+        title='List Seed Packages',
+        description='List seed packages (stock) in the bound project.',
+        path='/api/seed-packages/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='get_seed_package',
+        title='Get Seed Package',
+        description='Retrieve details for a single seed package in the bound project.',
+        path='/api/seed-packages/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='list_crop_companions',
+        title='List Crop Companions',
+        description='List companion planting relationships (good/bad neighbours) in the project.',
+        path='/api/crop-companions/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+    ),
+    McpToolSpec(
+        name='get_crop_companion',
+        title='Get Crop Companion',
+        description='Retrieve a single companion planting relationship in the project.',
+        path='/api/crop-companions/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='list_crop_task_templates',
+        title='List Crop Task Templates',
+        description='List crop task templates in the bound project.',
+        path='/api/crop-task-templates/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=('page', 'page_size'),
+    ),
+    McpToolSpec(
+        name='get_crop_task_template',
+        title='Get Crop Task Template',
+        description='Retrieve a single crop task template in the bound project.',
+        path='/api/crop-task-templates/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    McpToolSpec(
+        name='list_plant_families',
+        title='List Curated Plant Families',
+        description='List curated botanical plant families and default rotation break years.',
+        path='/api/plant-families/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+    ),
+    McpToolSpec(
+        name='get_plant_family',
+        title='Get Plant Family',
+        description='Retrieve one curated plant family by its botanical name (id).',
+        path='/api/plant-families/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
+    ),
+    # --- Superuser opted-in direct library edit tools (#1650 / #2404) ---
+    McpToolSpec(
+        name='preview_crop_public_sync',
+        title='Preview Crop Public Library Sync',
+        description=(
+            'Superuser library_direct_edit token only: preview field differences between a '
+            'project crop and its linked public library entry.'
+        ),
+        path='/api/crops/{id}/public-sync/',
+        method='get',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
+    McpToolSpec(
+        name='sync_crop_with_public_library',
+        title='Sync Crop with Public Library',
+        description=(
+            'Superuser library_direct_edit token only: pull, push, pin, or unpin fields between '
+            'a project crop and its linked public library entry. Push requires base_version.'
+        ),
+        path='/api/crops/{id}/public-sync/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=False,
+        open_world=True,
+        requires_library_direct_edit=True,
+        path_params=('id',),
+        supports_language_param=False,
+        fallback_schema=_id_path_schema(
+            extra_props={
+                'public_crop_id': {'type': 'integer'},
+                'base_version': {'type': 'integer'},
+                'pull_fields': {'type': 'array', 'items': {'type': 'string'}},
+                'push_fields': {'type': 'array', 'items': {'type': 'string'}},
+                'pin_fields': {'type': 'array', 'items': {'type': 'string'}},
+                'unpin_fields': {'type': 'array', 'items': {'type': 'string'}},
+                'accepted_public_library_terms': {'type': 'boolean'},
+            },
+        ),
+    ),
+    McpToolSpec(
+        name='preview_crop_public_update',
+        title='Preview Pending Public Library Update',
+        description=(
+            'Superuser library_direct_edit token only: inspect a newer public library version '
+            'available for a linked project crop.'
+        ),
+        path='/api/crops/{id}/public-update/',
+        method='get',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
+    McpToolSpec(
+        name='preview_crop_publish_public',
+        title='Preview Crop Public Publish',
+        description=(
+            'Superuser library_direct_edit token only: run publishing quality checks for a '
+            'project crop without writing.'
+        ),
+        path='/api/crops/{id}/publish-public/preview/',
+        method='get',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
+    McpToolSpec(
+        name='preview_crop_publish_public_with_mappings',
+        title='Preview Crop Publish with Staged Mappings',
+        description=(
+            'Superuser library_direct_edit token only: run publishing checks with staged '
+            'plant-health mappings without writing.'
+        ),
+        path='/api/crops/{id}/publish-public/preview/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        path_params=('id',),
+        supports_language_param=False,
+        fallback_schema=_id_path_schema(
+            extra_props={
+                'plant_health_mappings': {'type': 'array', 'items': {'type': 'object'}},
+            },
+        ),
+    ),
+    McpToolSpec(
+        name='list_public_crops',
+        title='List Public Library Crops',
+        description='Superuser library_direct_edit token only: list published public crop entries.',
+        path='/api/public-crops/',
+        method='get',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        query_params=('page', 'page_size', 'search', 'crop_species'),
+        fallback_schema=_list_schema({
+            'search': {'type': 'string'},
+            'crop_species': {'type': 'integer'},
+        }),
+    ),
+    McpToolSpec(
+        name='get_public_crop',
+        title='Get Public Library Crop',
+        description='Superuser library_direct_edit token only: retrieve one public crop entry.',
+        path='/api/public-crops/{id}/',
+        method='get',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
+    McpToolSpec(
+        name='list_public_crop_versions',
+        title='List Public Crop Versions',
+        description=(
+            'Superuser library_direct_edit token only: retrieve revision history for a public '
+            'crop library entry.'
+        ),
+        path='/api/public-crops/{id}/versions/',
+        method='get',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
+    McpToolSpec(
+        name='relink_public_crop_species',
+        title='Relink Public Crop Species',
+        description=(
+            'Superuser library_direct_edit token only: relink a public crop entry to a canonical '
+            'CropSpecies or repair a stale stored name from its species. Requires base_version.'
+        ),
+        path='/api/public-crops/{id}/relink-species/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_direct_edit=True,
+        path_params=('id',),
+        supports_language_param=False,
+        fallback_schema=_id_path_schema(
+            extra_props={
+                'crop_species': {'type': 'integer', 'description': 'Canonical CropSpecies ID.'},
+                'base_version': {'type': 'integer', 'description': 'Expected public crop version.'},
+            },
+            required=('id', 'crop_species', 'base_version'),
+        ),
+    ),
+)
+
+MCP_TOOLS_BY_NAME: dict[str, McpToolSpec] = {spec.name: spec for spec in MCP_TOOL_SPECS}
+
+
+def _resolve_refs(
+    node: Any,
+    components: dict[str, Any],
+    *,
+    seen: frozenset[str] = frozenset(),
+    depth: int = 0,
+) -> Any:
+    if depth >= MAX_SCHEMA_DEPTH:
+        return {'type': 'object'}
+    if isinstance(node, list):
+        return [_resolve_refs(item, components, seen=seen, depth=depth + 1) for item in node]
+    if not isinstance(node, dict):
+        return node
+    ref = node.get('$ref')
+    if isinstance(ref, str) and ref.startswith('#/components/schemas/'):
+        name = ref.rsplit('/', 1)[-1]
+        if name in seen or name not in components:
+            return {'type': 'object'}
+        merged = copy.deepcopy(components[name])
+        for key, value in node.items():
+            if key != '$ref':
+                merged[key] = value
+        return _resolve_refs(merged, components, seen=seen | {name}, depth=depth + 1)
+    return {
+        key: _resolve_refs(value, components, seen=seen, depth=depth + 1)
+        for key, value in node.items()
+    }
+
+
+def _extract_openapi_body_schema(
+    operation: dict[str, Any],
+    components: dict[str, Any],
+) -> tuple[dict[str, Any], list[str]]:
+    content = operation.get('requestBody', {}).get('content', {})
+    json_media = content.get('application/json') or next(iter(content.values()), None)
+    if not isinstance(json_media, dict) or 'schema' not in json_media:
+        return {}, []
+    resolved = _resolve_refs(json_media['schema'], components)
+    if not isinstance(resolved, dict):
+        return {}, []
+    props = resolved.get('properties', {})
+    required = list(resolved.get('required', []))
+    return (props if isinstance(props, dict) else {}), required
+
+
+def _apply_openapi_parameters(
+    operation: dict[str, Any],
+    components: dict[str, Any],
+    properties: dict[str, Any],
+    required: list[str],
+) -> None:
+    for param in operation.get('parameters', ()):
+        location = param.get('in')
+        name = param.get('name')
+        if location == 'header':
+            if name == 'X-Season-Id':
+                properties[SEASON_HEADER_ARG] = {
+                    'type': 'integer',
+                    'description': param.get('description', 'Optional season ID (X-Season-Id).'),
+                }
+            continue
+        if location not in {'path', 'query'} or not name:
+            continue
+        schema = _resolve_refs(param.get('schema', {'type': 'string'}), components)
+        if param.get('description') and isinstance(schema, dict):
+            schema = {**schema, 'description': param['description']}
+        properties[name] = schema
+        if param.get('required') and name not in required:
+            required.append(name)
+
+
+def _add_language_property(spec: McpToolSpec, properties: dict[str, Any]) -> None:
+    if spec.supports_language_param and LANGUAGE_QUERY_ARG not in properties:
+        properties[LANGUAGE_QUERY_ARG] = {
+            'type': 'string',
+            'enum': ['de', 'en', 'fr', 'es', 'it', 'pt', 'nl'],
+            'description': 'Optional response language override for localized display fields.',
+        }
+
+
+def _build_schema_for_spec(
+    spec: McpToolSpec,
+    openapi_doc: dict[str, Any],
+) -> dict[str, Any]:
+    operation = openapi_doc.get('paths', {}).get(spec.path, {}).get(spec.method)
+    if not isinstance(operation, dict):
+        schema = copy.deepcopy(spec.fallback_schema or {'type': 'object', 'properties': {}})
+        _add_language_property(spec, schema.setdefault('properties', {}))
+        return schema
+
+    components = openapi_doc.get('components', {}).get('schemas', {})
+    properties: dict[str, Any] = {}
+    required: list[str] = []
+    _apply_openapi_parameters(operation, components, properties, required)
+    body_props, body_required = _extract_openapi_body_schema(operation, components)
+    for field_name, field_schema in body_props.items():
+        if field_name not in properties:
+            properties[field_name] = field_schema
+    for field_name in body_required:
+        if field_name not in required:
+            required.append(field_name)
+    _add_language_property(spec, properties)
+    result: dict[str, Any] = {'type': 'object', 'properties': properties}
+    if required:
+        result['required'] = required
+    return result
+
+
+@lru_cache(maxsize=1)
+def get_compiled_tool_schemas() -> dict[str, dict[str, Any]]:
+    """Build and cache standalone JSON Schemas for all registered MCP tools."""
+    openapi_doc = SchemaGenerator().get_schema(request=None, public=True) or {}
+    return {spec.name: _build_schema_for_spec(spec, openapi_doc) for spec in MCP_TOOL_SPECS}
+
+
+def credential_allows_tool(credential: Any, spec: McpToolSpec) -> bool:
+    """Return True when ``credential`` has scope/opt-in sufficient to see ``spec``."""
+    if spec.requires_library_direct_edit and not credential.edits_library_directly():
+        return False
+    if spec.required_scope == _DELETE:
+        return bool(credential.can_delete())
+    if spec.required_scope == _WRITE:
+        return bool(credential.can_write())
+    return True
+
+
+def list_tools_for_credential(credential: Any) -> list[dict[str, Any]]:
+    """Serialize all MCP tools permitted by ``credential`` for ``tools/list``."""
+    schemas = get_compiled_tool_schemas()
+    tools: list[dict[str, Any]] = []
+    for spec in MCP_TOOL_SPECS:
+        if not credential_allows_tool(credential, spec):
+            continue
+        tools.append({
+            'name': spec.name,
+            'title': spec.title,
+            'description': spec.description,
+            'inputSchema': schemas[spec.name],
+            'annotations': spec.annotations(),
+        })
+    return tools
+
+
+def collect_live_api_operations() -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
+    """Return ``(ordinary_operations, library_admin_operations)`` from live URLconf/OpenAPI.
+
+    Used by automated CI parity tests to detect any added, renamed, or removed
+    externally accessible API operation.
+    """
+    generator = SchemaGenerator()
+    schema = generator.get_schema(request=None, public=True) or {}
+    ordinary = {
+        (path, method)
+        for path, ops in schema.get('paths', {}).items()
+        for method in ops
+        if method in HTTP_METHODS
+    }
+
+    from rest_framework.schemas.generators import EndpointEnumerator as DrfEndpointEnumerator
+
+    api_prefix = _public_api_prefix()
+    library_admin: set[tuple[str, str]] = set()
+    for path, method, callback in DrfEndpointEnumerator().get_api_endpoints():
+        lower_method = method.lower()
+        if lower_method not in HTTP_METHODS:
+            continue
+        if not path.startswith(api_prefix) or _is_legacy_alias(path, api_prefix):
+            continue
+        view_class = getattr(callback, 'cls', None)
+        admin_actions = getattr(view_class, 'api_token_library_admin_actions', None)
+        if not admin_actions:
+            continue
+        actions_map = getattr(callback, 'actions', None)
+        action = actions_map.get(lower_method) if actions_map else lower_method
+        if action in admin_actions:
+            library_admin.add((path.replace('{pk}', '{id}'), lower_method))
+    return ordinary, library_admin

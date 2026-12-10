@@ -1,0 +1,32 @@
+id = "952-remote-mcp-integration"
+category = "new"
+highlight = true
+link = "/app/account-settings"
+
+[text.de]
+summary = "Du kannst kompatible externe KI-Clients wie ChatGPT oder Claude über Remote-MCP (OAuth 2.1 oder API-Token) sicher mit einem einzelnen Projekt verbinden."
+details = "Im Einwilligungsdialog wählst du Projekt und Berechtigungsstufe (Lesen, Schreiben oder Löschen). Bestehende MCP-Verbindungen lassen sich jederzeit unter Kontoeinstellungen → API-Zugriff sofort widerrufen."
+
+[text.en]
+summary = "You can now connect compatible external AI clients such as ChatGPT or Claude to a single project via remote MCP using OAuth 2.1 or a project API token."
+details = "During authorization you choose the project and permission scope (read, write or delete). Active MCP connections can be revoked immediately at any time under Account settings → API access."
+
+[text.fr]
+summary = "Vous pouvez désormais connecter des clients d'IA externes compatibles comme ChatGPT ou Claude à un seul projet via MCP distant (OAuth 2.1 ou jeton API)."
+details = "Lors de l'autorisation, vous choisissez le projet et le niveau de droits (lecture, écriture ou suppression). Les connexions MCP actives peuvent être révoquées immédiatement dans Paramètres du compte → Accès à l'API."
+
+[text.es]
+summary = "Ahora puedes conectar clientes de IA externos compatibles como ChatGPT o Claude a un único proyecto mediante MCP remoto (OAuth 2.1 o token de API)."
+details = "Durante la autorización eliges el proyecto y el nivel de permisos (lectura, escritura o eliminación). Las conexiones MCP activas se pueden revocar al instante en Ajustes de la cuenta → Acceso a la API."
+
+[text.it]
+summary = "Ora puoi collegare client IA esterni compatibili come ChatGPT o Claude a un singolo progetto tramite MCP remoto (OAuth 2.1 o token API di progetto)."
+details = "Durante l'autorizzazione scegli il progetto e il livello di permessi (lettura, scrittura o eliminazione). Le connessioni MCP attive si possono revocare subito in Impostazioni account → Accesso API."
+
+[text.pt]
+summary = "Já é possível ligar clientes de IA externos compatíveis como ChatGPT ou Claude a um único projeto através de MCP remoto (OAuth 2.1 ou token de API)."
+details = "Durante a autorização escolhe-se o projeto e o nível de permissões (leitura, escrita ou eliminação). As ligações MCP ativas podem ser revogadas imediatamente em Definições da conta → Acesso à API."
+
+[text.nl]
+summary = "Je kunt nu compatibele externe AI-clients zoals ChatGPT of Claude via remote MCP (OAuth 2.1 of een project-API-token) veilig met één project verbinden."
+details = "Tijdens het autoriseren kies je het project en het rechtenniveau (lezen, schrijven of verwijderen). Actieve MCP-verbindingen kun je altijd direct intrekken onder Accountinstellingen → API-toegang."

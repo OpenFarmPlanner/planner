@@ -8,6 +8,10 @@ import type {
   ApiToken,
   ApiTokenCreatePayload,
   ApiTokenCreated,
+  McpOAuthAuthorizeContext,
+  McpOAuthAuthorizeDecisionPayload,
+  McpOAuthAuthorizeDecisionResponse,
+  McpOAuthConnection,
   BulkBedCreatePayload,
   AreaRemovalPreview,
   AreaRemovalReceipt,
@@ -1108,6 +1112,20 @@ export const apiTokenAPI = {
   create: (payload: ApiTokenCreatePayload) =>
     http.post<ApiTokenCreated>('/api-tokens/', payload),
   revoke: (id: number) => http.delete<ApiToken>(`/api-tokens/${id}/`),
+};
+
+/**
+ * Session-only self-service management and OAuth 2.1 consent calls for remote
+ * MCP connections — see docs/mcp.md.
+ */
+export const mcpOAuthAPI = {
+  listConnections: () => http.get<McpOAuthConnection[]>('/mcp/oauth/connections/'),
+  revokeConnection: (id: number) =>
+    http.delete<McpOAuthConnection>(`/mcp/oauth/connections/${id}/`),
+  getAuthorizeContext: (params: URLSearchParams) =>
+    http.get<McpOAuthAuthorizeContext>(`/mcp/oauth/authorize/context/?${params.toString()}`),
+  submitAuthorizeDecision: (payload: McpOAuthAuthorizeDecisionPayload) =>
+    http.post<McpOAuthAuthorizeDecisionResponse>('/mcp/oauth/authorize/decision/', payload),
 };
 
 /**

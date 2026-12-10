@@ -42,6 +42,7 @@ import { InlineEditor, SectionAlerts } from './accountSettingsCards';
 import { AccountSettingsSocialMethods } from './accountSettingsSocialCard';
 import AccountSettingsApiTokensCard from './accountSettingsApiTokensCard';
 import AccountSettingsCropLibraryTokenCard from './accountSettingsCropLibraryTokenCard';
+import AccountSettingsMcpConnectionsCard from './accountSettingsMcpConnectionsCard';
 import { AccountLanguageSelect } from '../i18n/LanguageSwitcher';
 import { SettingsLayout, type SettingsLayoutSection } from '../components/settings/SettingsLayout';
 import type { AccountSettingsSectionId } from '../components/settings/settingsSearchEntries';
@@ -493,6 +494,8 @@ export default function AccountSettingsPage() {
           <SettingsSection id="api-access" title={t('sections.apiAccess')}>
             <Stack spacing={3}>
               <AccountSettingsApiTokensCard />
+              <Divider />
+              <AccountSettingsMcpConnectionsCard />
               {/* Only platform admins have a crop-library token. */}
               {user?.is_superuser ? (
                 <>

@@ -21,6 +21,7 @@ from django.urls import include, path
 
 from config.readiness import database_readiness
 from farm.agent_api.schema_views import PublicRedocView, PublicSchemaView, PublicSwaggerView
+from farm.mcp.urls import mcp_well_known_urlpatterns
 from farm.projects.views import agent_login_consume_view
 
 
@@ -31,6 +32,7 @@ def _with_prefix(path_suffix: str) -> str:
     return f'{prefix}/{clean_suffix}' if prefix else clean_suffix
 
 urlpatterns = [
+    *mcp_well_known_urlpatterns,
     path(_with_prefix('admin/'), admin.site.urls),
     path(_with_prefix('api/health/'), database_readiness, name='database-readiness'),
     # Published API reference (docs/api.md). Registered before the `api/`

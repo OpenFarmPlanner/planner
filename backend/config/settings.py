@@ -762,6 +762,10 @@ REST_FRAMEWORK = {
         'api_token_read': _env_str('THROTTLE_API_TOKEN_READ', '2000/hour'),
         'crop_library_token_read': _env_str('THROTTLE_CROP_LIBRARY_TOKEN_READ', '2000/hour'),
         'crop_library_token_write': _env_str('THROTTLE_CROP_LIBRARY_TOKEN_WRITE', '300/hour'),
+        'mcp_oauth_register': _env_str('THROTTLE_MCP_OAUTH_REGISTER', '20/hour'),
+        'mcp_oauth_token': _env_str('THROTTLE_MCP_OAUTH_TOKEN', '60/minute'),
+        'mcp_oauth_revoke': _env_str('THROTTLE_MCP_OAUTH_REVOKE', '60/minute'),
+        'mcp_protocol': _env_str('THROTTLE_MCP_PROTOCOL', '2400/hour'),
     },
     'EXCEPTION_HANDLER': 'config.exceptions.api_exception_handler',
     'DEFAULT_PAGINATION_CLASS': 'config.pagination.OpenFarmPlannerPageNumberPagination',
@@ -770,6 +774,24 @@ REST_FRAMEWORK = {
     # farm/agent_api/schema.py. Request handling is unaffected.
     'DEFAULT_SCHEMA_CLASS': 'farm.agent_api.schema.PublicApiAutoSchema',
 }
+
+# Remote MCP transport settings (docs/mcp.md).
+MCP_MAX_REQUEST_BYTES = int(
+    _env_str('MCP_MAX_REQUEST_BYTES', str(2 * 1024 * 1024)) or str(2 * 1024 * 1024)
+)
+MCP_ALLOWED_ORIGINS = _dedupe(
+    [
+        origin.strip().rstrip('/')
+        for origin in _env_str('MCP_ALLOWED_ORIGINS', '').split(',')
+        if origin.strip()
+    ]
+)
+MCP_ACCESS_TOKEN_TTL_SECONDS = int(
+    _env_str('MCP_ACCESS_TOKEN_TTL_SECONDS', str(60 * 60)) or str(60 * 60)
+)
+MCP_REFRESH_TOKEN_TTL_SECONDS = int(
+    _env_str('MCP_REFRESH_TOKEN_TTL_SECONDS', str(30 * 24 * 60 * 60)) or str(30 * 24 * 60 * 60)
+)
 
 API_GUIDE_PATH = BASE_DIR.parent / 'docs' / 'api.md'
 

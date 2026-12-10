@@ -54,4 +54,5 @@ def _upgrade_bearer_auth_failure_to_401(
     if not header_carries_api_token(header) and not header_carries_crop_library_token(header):
         return
     response.status_code = status.HTTP_401_UNAUTHORIZED
-    response['WWW-Authenticate'] = 'Bearer realm="api"'
+    if 'WWW-Authenticate' not in response:
+        response['WWW-Authenticate'] = 'Bearer realm="api"'

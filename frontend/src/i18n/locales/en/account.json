@@ -226,5 +226,35 @@
     "openHistory": "Show all news",
     "saved": "Saved.",
     "saveFailed": "The setting could not be saved. Please try again."
+  },
+  "mcpOAuth": {
+    "authorize": {
+      "title": "Authorize MCP connection",
+      "subtitle": "{{clientName}} ({{host}}) wants to access one OpenFarmPlanner project via MCP.",
+      "loading": "Checking authorization request…",
+      "invalidRequest": "The OAuth authorization request is invalid or expired.",
+      "submitFailed": "Could not submit your decision.",
+      "dataTransferNotice": "If you approve, data from the selected project will be transferred to this external AI client within the chosen permissions. You can revoke access at any time in account settings.",
+      "noProjects": "You are currently not a member of any active project.",
+      "projectHelper": "This connection is permanently bound to the selected project.",
+      "deny": "Deny",
+      "approve": "Allow access"
+    },
+    "connections": {
+      "title": "MCP connections (OAuth)",
+      "description": "Connect compatible external AI clients (such as ChatGPT or Claude) to a single project using OAuth 2.1. Compatible clients can also use the project API tokens above.",
+      "docsLink": "Open MCP documentation",
+      "endpointLabel": "MCP server URL:",
+      "loading": "Loading MCP connections…",
+      "loadFailed": "Could not load MCP connections.",
+      "empty": "There are no active MCP connections yet.",
+      "revoked": "The connection for \"{{clientName}}\" ({{projectName}}) has been revoked.",
+      "revokeFailed": "Could not revoke this connection.",
+      "inactiveToggle": "Show revoked connections ({{count}})",
+      "columns": {
+        "client": "Client",
+        "connected": "Connected"
+      }
+    }
   }
 }

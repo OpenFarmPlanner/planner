@@ -33,3 +33,9 @@ Unter **Kontoeinstellungen → Datenschutz & Datenexport** lädst du mit **Meine
 ## Programmierschnittstelle
 
 OpenFarmPlanner hat eine dokumentierte API. Einen eigenen Zugangsschlüssel für Skripte, Automatisierung und KI-Agenten erstellst du unter **Kontoeinstellungen → API-Zugriff**.
+
+### Externe KI-Clients über MCP verbinden
+
+Kompatible externe KI-Clients (z. B. ChatGPT, Claude oder andere MCP-Clients) kannst du über den Remote-MCP-Endpunkt (`/api/mcp`) mit einem einzelnen Projekt verbinden. Die Anmeldung erfolgt per OAuth 2.1 mit ausdrücklicher Zustimmung für Projekt und Berechtigungsstufe (**Lesen**, **Lesen und schreiben** oder **Lesen, schreiben und löschen**); kompatible Clients können alternativ auch ein Projekt-API-Token nutzen.
+
+Daten des gewählten Projekts werden dabei im Umfang der freigegebenen Rechte an den verbundenen externen KI-Client übertragen. Bestehende MCP-Verbindungen und API-Tokens kannst du jederzeit unter **Kontoeinstellungen → API-Zugriff** mit **Widerrufen** sofort beenden.

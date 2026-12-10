@@ -226,5 +226,35 @@
     "openHistory": "Mostrar todas as novidades",
     "saved": "Guardado.",
     "saveFailed": "Não foi possível guardar a definição. Tente novamente."
+  },
+  "mcpOAuth": {
+    "authorize": {
+      "title": "Autorizar ligação MCP",
+      "subtitle": "{{clientName}} ({{host}}) solicita acesso a um projeto OpenFarmPlanner através de MCP.",
+      "loading": "A verificar o pedido de autorização…",
+      "invalidRequest": "O pedido de autorização OAuth é inválido ou expirou.",
+      "submitFailed": "Não foi possível enviar a decisão.",
+      "dataTransferNotice": "Ao aprovar, os dados do projeto selecionado são transferidos para este cliente de IA externo dentro das permissões escolhidas. O acesso pode ser revogado a qualquer momento nas definições da conta.",
+      "noProjects": "Atualmente não existe pertença a nenhum projeto ativo.",
+      "projectHelper": "Esta ligação fica associada exclusivamente ao projeto selecionado.",
+      "deny": "Recusar",
+      "approve": "Permitir acesso"
+    },
+    "connections": {
+      "title": "Ligações MCP (OAuth)",
+      "description": "Ligar clientes de IA externos compatíveis (como ChatGPT ou Claude) a um único projeto com OAuth 2.1. Os clientes compatíveis também podem utilizar os tokens de API de projeto acima.",
+      "docsLink": "Abrir documentação MCP",
+      "endpointLabel": "URL do servidor MCP:",
+      "loading": "A carregar ligações MCP…",
+      "loadFailed": "Não foi possível carregar as ligações MCP.",
+      "empty": "Ainda não existem ligações MCP ativas.",
+      "revoked": "A ligação de «{{clientName}}» ({{projectName}}) foi revogada.",
+      "revokeFailed": "Não foi possível revogar a ligação.",
+      "inactiveToggle": "Mostrar ligações revogadas ({{count}})",
+      "columns": {
+        "client": "Cliente",
+        "connected": "Ligado"
+      }
+    }
   }
 }

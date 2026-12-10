@@ -38,7 +38,8 @@ class ApiTokenReadRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):
         token = get_request_api_token(request)
         if token is None:
             return None
-        return self.cache_format % {'scope': self.scope, 'ident': token.pk}
+        ident = getattr(token, 'read_throttle_ident', token.pk)
+        return self.cache_format % {'scope': self.scope, 'ident': ident}
 
 
 class LibraryAdminTokenWriteRateThrottle(RateLimitHeadersMixin, SimpleRateThrottle):

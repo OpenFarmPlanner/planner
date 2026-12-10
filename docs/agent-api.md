@@ -180,10 +180,11 @@ Opting a new endpoint in is a deliberate one-line change: add
 `api_token_actions = {...}` to the view. It also **publishes** the operation in
 the generated reference at `/api/schema/` / `/api/docs/` (see
 [api.md](./api.md)), whose preprocessing hook keeps exactly the token-reachable
-operations; `farm/tests/test_public_api_schema.py` pins that list, so the test
-has to be updated in the same change. The published reference is the
-authoritative list of token-reachable operations; the table above is a
-summary.
+operations; `farm/tests/test_public_api_schema.py` pins that list and
+`farm/tests/test_mcp_api_parity.py` pins the matching remote MCP tool inventory
+([mcp.md](./mcp.md)), so both have to be updated in the same change. The
+published reference is the authoritative list of token-reachable operations; the
+table above is a summary.
 
 ## Getting a token
 
