@@ -15,7 +15,7 @@ Su Mac usa `⌘` al posto di `Ctrl`.
 
 ## Tabelle
 
-- Fai doppio clic su una cella, premi `Invio` o inizia a scrivere per modificarla. `Esc` annulla l’inserimento.
+- Fai doppio clic su una cella, premi `Invio` o inizia a scrivere per modificarla. `Esc` annulla l’inserimento anche dopo aver fatto clic fuori dalla riga; in presenza di un messaggio di errore è disponibile anche **Scarta modifiche** accanto ad esso.
 - Il clic destro apre il menu contestuale di una riga.
 - Sui dispositivi touch basta toccare una cella per modificarla.
 

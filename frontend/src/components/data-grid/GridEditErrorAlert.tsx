@@ -1,0 +1,95 @@
+import type { ReactNode } from 'react';
+import { Alert, Box, Button } from '@mui/material';
+import { useTranslation } from '../../i18n';
+
+export interface GridEditErrorAlertProps {
+  /** Optional DOM id so rejected edit cells can reference the message with `aria-describedby`. */
+  id?: string;
+  message: string;
+  /** Existing error-specific action (e.g. LoadRetryButton or CropSpacingEditAction). */
+  action?: ReactNode;
+  /**
+   * When provided, renders a compact "Discard changes" action alongside the
+   * error message that cancels the active row edit just like Escape.
+   */
+  onDiscard?: () => void;
+}
+
+/**
+ * Shared error banner for inline-editing data grids. Marks itself with
+ * `data-grid-view-control` so clicking or tapping its actions never triggers
+ * click-away autosave before the action runs.
+ */
+export function GridEditErrorAlert({
+  id,
+  message,
+  action,
+  onDiscard,
+}: GridEditErrorAlertProps) {
+  const { t } = useTranslation('common');
+  const hasActions = Boolean(action || onDiscard);
+
+  return (
+    <Alert
+      id={id}
+      severity="error"
+      data-grid-view-control=""
+      sx={{
+        mb: 2,
+        alignItems: 'center',
+        flexWrap: { xs: 'wrap', sm: 'nowrap' },
+        '& .MuiAlert-message': {
+          minWidth: 0,
+          flex: '1 1 200px',
+        },
+        '& .MuiAlert-action': {
+          alignItems: 'center',
+          pt: 0,
+          pl: { xs: 0, sm: 2 },
+          mr: { xs: 0, sm: -0.5 },
+          flexWrap: 'wrap',
+          justifyContent: 'flex-end',
+          gap: 0.5,
+        },
+      }}
+      action={hasActions ? (
+        <Box
+          data-grid-view-control=""
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            gap: 0.5,
+          }}
+        >
+          {action}
+          {onDiscard ? (
+            <Button
+              type="button"
+              color="error"
+              size="small"
+              variant="outlined"
+              data-grid-view-control=""
+              data-testid="grid-edit-discard-changes"
+              onClick={onDiscard}
+              sx={{
+                whiteSpace: 'nowrap',
+                minHeight: 32,
+                px: 1.25,
+                '@media (pointer: coarse)': {
+                  minHeight: 40,
+                  px: 1.5,
+                },
+              }}
+            >
+              {t('common:actions.discardChanges')}
+            </Button>
+          ) : null}
+        </Box>
+      ) : undefined}
+    >
+      {message}
+    </Alert>
+  );
+}

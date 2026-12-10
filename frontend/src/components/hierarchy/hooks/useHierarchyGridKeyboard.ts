@@ -84,6 +84,7 @@ interface UseHierarchyGridKeyboardParams {
   // with an errored cell), so this pre-checks for that instead of calling
   // stopRowEditMode directly.
   stopEditingRow: (rowId: GridRowId) => void;
+  tableWrapperRef?: React.RefObject<HTMLElement | null>;
   toggleExpand: (rowId: GridRowId) => void;
 }
 
@@ -138,6 +139,7 @@ export function useHierarchyGridKeyboard({
   setTreeActive,
   spreadsheetMode,
   stopEditingRow,
+  tableWrapperRef,
   toggleExpand,
 }: UseHierarchyGridKeyboardParams): UseHierarchyGridKeyboardResult {
   const cellEditing = useSpreadsheetCellEditing<HierarchyRow>({
@@ -145,6 +147,8 @@ export function useHierarchyGridKeyboard({
     apiRef: gridApiRef,
     rowModesModel,
     setRowModesModel,
+    onCancelRowEdit: discardRowEdit,
+    gridContainerRef: tableWrapperRef,
     isCellEditable: (params) => {
       if (!params.isEditable) {
         return false;

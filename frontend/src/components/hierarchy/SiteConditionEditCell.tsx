@@ -3,6 +3,7 @@ import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import { MenuItem, TextField } from '@mui/material';
 import type { HierarchyRow } from './utils/types';
 import { useSingleSelectEditCell } from '../data-grid/useSingleSelectEditCell';
+import { useGridEditCellError } from '../data-grid/GridEditErrorContext';
 
 /** The select value that clears the row's own value (inherit / not specified). */
 export const INHERIT_VALUE = '';
@@ -28,6 +29,7 @@ export const SiteConditionEditCell = memo(function SiteConditionEditCell({
   api,
   options,
 }: SiteConditionEditCellProps) {
+  const cellError = useGridEditCellError(id, field);
   const normalizedValue = typeof value === 'string' ? value : INHERIT_VALUE;
   const { open, handleOpen, handleClose, handleSelectKeyDown, handleMenuKeyDown } =
     useSingleSelectEditCell<string>({ id, field, api, options, typeaheadValue: normalizedValue });
@@ -37,6 +39,7 @@ export const SiteConditionEditCell = memo(function SiteConditionEditCell({
       select
       fullWidth
       size="small"
+      error={Boolean(cellError.errorMessage)}
       autoFocus={hasFocus}
       value={normalizedValue}
       slotProps={{
@@ -47,6 +50,8 @@ export const SiteConditionEditCell = memo(function SiteConditionEditCell({
           onClose: handleClose,
           onOpen: handleOpen,
           onKeyDown: handleSelectKeyDown,
+          'aria-invalid': cellError.errorMessage ? true : undefined,
+          'aria-describedby': cellError.alertId,
           MenuProps: { slotProps: { list: { onKeyDown: handleMenuKeyDown } } },
           renderValue: (selected) => options.find((option) => option.value === selected)?.label ?? '',
         },

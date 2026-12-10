@@ -16,6 +16,7 @@ import {
 
 const EDITING_ROW_BACKGROUND_ALPHA = 0.06;
 const DIRTY_CELL_BACKGROUND_ALPHA = 0.08;
+const SAVE_ERROR_CELL_BACKGROUND_ALPHA = 0.08;
 const FOCUSED_CELL_BACKGROUND_ALPHA = 0.04;
 const FOCUSED_CELL_RING_ALPHA = 0.48;
 const LINKED_HIGHLIGHT_BACKGROUND_ALPHA = 0.1;
@@ -118,6 +119,9 @@ export const cellHintUnderlineSx = {
 
 /** Marks a cell that a double click, Enter, F2 or typing would edit (desktop only). */
 export const EDITABLE_CELL_CLASS = 'ofp-cell-editable';
+
+/** Marks an edited cell whose value was rejected on save. */
+export const SAVE_ERROR_CELL_CLASS = 'ofp-cell-save-error';
 
 /**
  * Common styles for MUI DataGrid components
@@ -289,6 +293,27 @@ export const dataGridSx = {
   },
   [EDITING_ROW_HOVER_CELL_SELECTOR]: {
     backgroundColor: (theme: Theme) => getPrimaryOverlay(theme, EDITING_ROW_BACKGROUND_ALPHA),
+  },
+  // Cells whose value was rejected by a save attempt: show the themed error
+  // outline and tint while the row stays in edit mode so the user can see which
+  // cell to correct (never on untouched draft cells before a save attempt).
+  [`& .MuiDataGrid-row--editing .MuiDataGrid-cell.${SAVE_ERROR_CELL_CLASS}, & .ofp-row-editing .MuiDataGrid-cell.${SAVE_ERROR_CELL_CLASS}`]: {
+    backgroundColor: (theme: Theme) => alpha(theme.palette.error.main, SAVE_ERROR_CELL_BACKGROUND_ALPHA),
+    boxShadow: (theme: Theme) => `inset 0 0 0 2px ${theme.palette.error.main}`,
+  },
+  [`& .MuiDataGrid-row--editing:hover .MuiDataGrid-cell.${SAVE_ERROR_CELL_CLASS}, & .ofp-row-editing:hover .MuiDataGrid-cell.${SAVE_ERROR_CELL_CLASS}`]: {
+    backgroundColor: (theme: Theme) => alpha(theme.palette.error.main, SAVE_ERROR_CELL_BACKGROUND_ALPHA),
+    boxShadow: (theme: Theme) => `inset 0 0 0 2px ${theme.palette.error.main}`,
+  },
+  [`& .MuiDataGrid-cell--editing.${SAVE_ERROR_CELL_CLASS}, & .MuiDataGrid-cell--editing.${SAVE_ERROR_CELL_CLASS}:focus, & .MuiDataGrid-cell--editing.${SAVE_ERROR_CELL_CLASS}:focus-within`]: {
+    backgroundColor: (theme: Theme) => alpha(theme.palette.error.main, SAVE_ERROR_CELL_BACKGROUND_ALPHA),
+    boxShadow: (theme: Theme) => `inset 0 0 0 2px ${theme.palette.error.main}`,
+  },
+  [`& .MuiDataGrid-cell--editing.${SAVE_ERROR_CELL_CLASS} .MuiOutlinedInput-notchedOutline, & .MuiDataGrid-cell--editing.${SAVE_ERROR_CELL_CLASS} .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline, & .MuiDataGrid-cell--editing.${SAVE_ERROR_CELL_CLASS} .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline`]: {
+    borderColor: (theme: Theme) => `${theme.palette.error.main} !important`,
+  },
+  [`& .MuiDataGrid-cell--editing.${SAVE_ERROR_CELL_CLASS} .MuiInputBase-root.Mui-error::before, & .MuiDataGrid-cell--editing.${SAVE_ERROR_CELL_CLASS} .MuiInputBase-root.Mui-error::after`]: {
+    borderColor: (theme: Theme) => `${theme.palette.error.main} !important`,
   },
   // Row "selection" here only tracks which row keyboard shortcuts (delete,
   // duplicate, etc.) act on — it is not a visible multi-select feature, so a

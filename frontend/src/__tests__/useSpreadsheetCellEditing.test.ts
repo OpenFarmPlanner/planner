@@ -295,4 +295,129 @@ describe('useSpreadsheetCellEditing', () => {
     expect(spreadsheet.result.current.cellEditing.getEditableCellClassName(makeCellParams({ isEditable: false }))).toBe('');
     expect(touch.result.current.cellEditing.getEditableCellClassName(makeCellParams())).toBe('');
   });
+
+  describe('Escape cancellation after focus leaves the edited row (#2499)', () => {
+    const renderWithCancel = () => {
+      const apiRef = {
+        current: {
+          getCellElement: vi.fn(() => null),
+          isCellEditable: vi.fn(() => true),
+          setCellFocus: vi.fn(),
+          setEditCellValue: vi.fn(() => true),
+        },
+      };
+      const gridContainer = document.createElement('div');
+      document.body.appendChild(gridContainer);
+      const gridContainerRef = { current: gridContainer };
+      const onCancelRowEdit = vi.fn();
+      const { Wrapper } = createHintHarness();
+      const hook = renderHook(() => {
+        const [rowModesModel, setRowModesModel] = useState<GridRowModesModel>({});
+        const cellEditing = useSpreadsheetCellEditing<TestRow>({
+          spreadsheetMode: true,
+          apiRef,
+          rowModesModel,
+          setRowModesModel,
+          onCancelRowEdit,
+          gridContainerRef,
+          isCellEditable: (params) => params.field !== 'notes',
+          isHintEligible: (params) => params.row?.type === 'bed',
+        });
+        return { cellEditing, rowModesModel, setRowModesModel };
+      }, { wrapper: Wrapper });
+      return { ...hook, gridContainer, onCancelRowEdit };
+    };
+
+    afterEach(() => {
+      document.body.innerHTML = '';
+    });
+
+    it('cancels the active edited row on Escape after focus moved to body', () => {
+      const { result, onCancelRowEdit } = renderWithCancel();
+
+      act(() => {
+        result.current.setRowModesModel({ 1: { mode: 'edit' as GridRowModesModel[number]['mode'] } });
+      });
+
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      act(() => {
+        document.body.dispatchEvent(event);
+      });
+
+      expect(onCancelRowEdit).toHaveBeenCalledWith('1');
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('does not attach an Escape listener when no row is editing', () => {
+      const { onCancelRowEdit } = renderWithCancel();
+
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      act(() => {
+        document.body.dispatchEvent(event);
+      });
+
+      expect(onCancelRowEdit).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it.each([
+      ['dialog', '<div role="dialog">Dialog</div>'],
+      ['menu', '<div role="menu">Menu</div>'],
+      ['listbox', '<ul role="listbox"><li>Option</li></ul>'],
+      ['autocomplete popper', '<div class="MuiAutocomplete-popper">Options</div>'],
+      ['date picker popper', '<div class="MuiPickersPopper-root">Calendar</div>'],
+      ['DataGrid panel', '<div class="MuiDataGrid-panel">Columns</div>'],
+    ])('yields Escape to an open %s overlay instead of cancelling the edited row', (_label, markup) => {
+      const { result, onCancelRowEdit } = renderWithCancel();
+      act(() => {
+        result.current.setRowModesModel({ 1: { mode: 'edit' as GridRowModesModel[number]['mode'] } });
+      });
+
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = markup;
+      document.body.appendChild(wrapper);
+
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      act(() => {
+        document.body.dispatchEvent(event);
+      });
+
+      expect(onCancelRowEdit).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('does not cancel the edited row when focus is in an unrelated search input', () => {
+      const { result, onCancelRowEdit } = renderWithCancel();
+      act(() => {
+        result.current.setRowModesModel({ 1: { mode: 'edit' as GridRowModesModel[number]['mode'] } });
+      });
+
+      const searchInput = document.createElement('input');
+      searchInput.type = 'search';
+      document.body.appendChild(searchInput);
+      searchInput.focus();
+
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      act(() => {
+        searchInput.dispatchEvent(event);
+      });
+
+      expect(onCancelRowEdit).not.toHaveBeenCalled();
+    });
+
+    it('does not cancel when the grid itself is aria-hidden behind another modal', () => {
+      const { result, gridContainer, onCancelRowEdit } = renderWithCancel();
+      gridContainer.setAttribute('aria-hidden', 'true');
+      act(() => {
+        result.current.setRowModesModel({ 1: { mode: 'edit' as GridRowModesModel[number]['mode'] } });
+      });
+
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      act(() => {
+        document.body.dispatchEvent(event);
+      });
+
+      expect(onCancelRowEdit).not.toHaveBeenCalled();
+    });
+  });
 });

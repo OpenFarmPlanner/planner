@@ -15,7 +15,7 @@ Sur Mac, utilisez `⌘` au lieu de `Ctrl`.
 
 ## Tableaux
 
-- Double-cliquez sur une cellule, appuyez sur `Entrée` ou commencez à taper pour la modifier. `Échap` annule la saisie.
+- Double-cliquez sur une cellule, appuyez sur `Entrée` ou commencez à taper pour la modifier. `Échap` annule la saisie même après un clic en dehors de la ligne ; en cas de message d’erreur, **Abandonner les modifications** est également proposé à côté.
 - Un clic droit ouvre le menu contextuel d’une ligne.
 - Sur écran tactile, un appui suffit pour modifier une cellule.
 

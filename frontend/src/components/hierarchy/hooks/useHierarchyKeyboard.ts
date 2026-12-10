@@ -94,6 +94,12 @@ export function useHierarchyKeyboard({
       const tableWrapper = tableWrapperRef.current;
       if (tableWrapper?.contains(event.target as Node)) return;
       if (tableWrapper && isInsideOwnSelectMenu(event, tableWrapper)) return;
+      if (
+        event.target instanceof Element
+        && event.target.closest('[data-grid-view-control], .MuiDialog-root, .MuiPickersPopper-root')
+      ) {
+        return;
+      }
       discardActiveRowEdit();
       setTreeActive(false);
     };

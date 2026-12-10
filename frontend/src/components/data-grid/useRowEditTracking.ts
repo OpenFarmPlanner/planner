@@ -7,6 +7,8 @@ export interface RowEditTracking {
   /** String ids of rows with unsaved local edits. */
   dirtyRowIds: Set<string>;
   activeValidationErrors: RowFieldErrors;
+  /** Per-field errors returned by a rejected save attempt on an edited row. */
+  saveErrorFields: RowFieldErrors;
   markRowDirty: (rowKey: string) => void;
   /**
    * Drop everything tracked about these rows. A row can be tracked under two
@@ -15,20 +17,22 @@ export interface RowEditTracking {
    */
   forgetRows: (...rowKeys: string[]) => void;
   setRowFieldErrors: (rowKey: string, fieldErrors: Record<string, string>) => void;
+  setRowSaveErrorFields: (rowKey: string, fieldErrors: Record<string, string>) => void;
 }
 
 /**
  * What the grid knows about rows the user has touched: which ones are dirty,
- * and which fields on them failed validation.
+ * and which fields on them failed validation or were rejected on save.
  *
- * The two travel together. Every point that stops tracking a row - cancelling
- * an edit, saving it, removing it - has to forget both, and forgetting only
- * one leaves either a stale "unsaved changes" guard or an error message on a
- * row that is gone.
+ * They travel together. Every point that stops tracking a row - cancelling
+ * an edit, saving it, removing it - has to forget all of them, and forgetting
+ * only one leaves either a stale "unsaved changes" guard or an error marker on
+ * a row that is gone.
  */
 export function useRowEditTracking(): RowEditTracking {
   const [dirtyRowIds, setDirtyRowIds] = useState<Set<string>>(new Set());
   const [activeValidationErrors, setActiveValidationErrors] = useState<RowFieldErrors>({});
+  const [saveErrorFields, setSaveErrorFields] = useState<RowFieldErrors>({});
 
   const markRowDirty = useCallback((rowKey: string): void => {
     setDirtyRowIds((previous) => {
@@ -58,6 +62,14 @@ export function useRowEditTracking(): RowEditTracking {
       rowKeys.forEach((rowKey) => delete next[rowKey]);
       return next;
     });
+    setSaveErrorFields((previous) => {
+      if (!rowKeys.some((rowKey) => rowKey in previous)) {
+        return previous;
+      }
+      const next = { ...previous };
+      rowKeys.forEach((rowKey) => delete next[rowKey]);
+      return next;
+    });
   }, []);
 
   const setRowFieldErrors = useCallback((
@@ -67,11 +79,30 @@ export function useRowEditTracking(): RowEditTracking {
     setActiveValidationErrors((previous) => ({ ...previous, [rowKey]: fieldErrors }));
   }, []);
 
+  const setRowSaveErrorFields = useCallback((
+    rowKey: string,
+    fieldErrors: Record<string, string>,
+  ): void => {
+    setSaveErrorFields((previous) => {
+      if (Object.keys(fieldErrors).length === 0) {
+        if (!(rowKey in previous)) {
+          return previous;
+        }
+        const next = { ...previous };
+        delete next[rowKey];
+        return next;
+      }
+      return { ...previous, [rowKey]: fieldErrors };
+    });
+  }, []);
+
   return {
     dirtyRowIds,
     activeValidationErrors,
+    saveErrorFields,
     markRowDirty,
     forgetRows,
     setRowFieldErrors,
+    setRowSaveErrorFields,
   };
 }

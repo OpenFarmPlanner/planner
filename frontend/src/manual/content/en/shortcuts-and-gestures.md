@@ -15,7 +15,7 @@ On a Mac, use `⌘` instead of `Ctrl`.
 
 ## Tables
 
-- Double-click a cell, press `Enter` or just start typing to edit it. `Esc` discards the input.
+- Double-click a cell, press `Enter` or just start typing to edit it. `Esc` discards the input even after clicking outside the row; when an error message is shown, **Discard changes** is also available beside it.
 - Right-click opens a row's context menu.
 - On touch devices, a tap is enough to edit a cell.
 

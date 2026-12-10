@@ -15,7 +15,7 @@ Gebruik op een Mac `⌘` in plaats van `Ctrl`.
 
 ## Tabellen
 
-- Dubbelklik op een cel, druk op `Enter` of begin gewoon te typen om hem te bewerken. `Esc` verwerpt de invoer.
+- Dubbelklik op een cel, druk op `Enter` of begin gewoon te typen om hem te bewerken. `Esc` verwerpt de invoer ook nadat je buiten de rij hebt geklikt; bij een foutmelding staat daarnaast ook **Wijzigingen verwerpen** klaar.
 - De rechtermuisknop opent het contextmenu van een rij.
 - Op aanraakapparaten is een tik genoeg om een cel te bewerken.
 

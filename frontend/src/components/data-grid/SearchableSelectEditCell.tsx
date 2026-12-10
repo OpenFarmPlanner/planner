@@ -15,6 +15,7 @@ import type { GridRenderEditCellParams } from '@mui/x-data-grid';
 import { SearchableSelect } from '../inputs/SearchableSelect';
 import type { SearchableSelectOption } from '../inputs/SearchableSelect';
 import { useSelectEditCellOpenRequest } from './SelectEditCellContext';
+import { useGridEditCellError } from './GridEditErrorContext';
 
 export interface SearchableSelectEditCellProps extends GridRenderEditCellParams {
   options: SearchableSelectOption[];
@@ -32,6 +33,7 @@ export function SearchableSelectEditCell({
   hasFocus,
 }: SearchableSelectEditCellProps) {
   const apiRef = useGridApiContext();
+  const cellError = useGridEditCellError(id, field);
   const [inputValue, setInputValue] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const handleOpen = useCallback((): void => {
@@ -78,6 +80,8 @@ export function SearchableSelectEditCell({
       size="small"
       autoFocus={hasFocus}
       inputTabIndex={hasFocus ? 0 : -1}
+      error={Boolean(cellError.errorMessage)}
+      ariaDescribedBy={cellError.alertId}
       textFieldSx={{
         height: '100%',
         '& .MuiAutocomplete-inputRoot.MuiOutlinedInput-root': {

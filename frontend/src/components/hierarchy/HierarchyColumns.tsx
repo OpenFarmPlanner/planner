@@ -2,8 +2,7 @@
  * Column definitions for hierarchy grid
  */
 
-import type { FocusEvent, ReactElement, KeyboardEvent, MouseEvent, PointerEvent, TouchEvent } from 'react';
-import { GridEditInputCell } from '@mui/x-data-grid';
+import type { ReactElement, KeyboardEvent, MouseEvent, PointerEvent, TouchEvent } from 'react';
 import type {
   GridColDef,
   GridRenderCellParams,
@@ -22,7 +21,7 @@ import {
   type DimensionCellType,
 } from './utils/dimensionCellState';
 import { NotesCell } from '../data-grid/NotesCell';
-import { getHierarchyNameTextOffsetPx, renderNameCell } from './hierarchyNameCell';
+import { renderNameCell } from './hierarchyNameCell';
 import {
   NON_BLOCKING_TOOLTIP_PROPS,
   type HierarchyColumnOptions,
@@ -38,8 +37,8 @@ import { widthForHeaderTitles } from '../data-grid/columnHeaderWidth';
 import { PLANNED_PLANT_COUNT_FIELD } from './utils/plantingPlanHierarchyRows';
 import { describePlannedPlantCount, formatPlannedPlantQuantity } from './utils/plannedPlantCount';
 import { AppTooltip } from '../AppTooltip';
-import { formatLocalizedNumberForInput, getActiveFormattingLocale } from '../../utils/numberLocalization';
-import { bedDimensionInputFormat } from './utils/bedDimensions';
+import { getActiveFormattingLocale } from '../../utils/numberLocalization';
+import { DecimalEditInputCell, NameEditInputCell } from './HierarchyEditCells';
 import { DEFAULT_GRAPHICAL_ROTATION, isGraphicalLengthHorizontal } from '../../pages/graphicalLayoutUtils';
 
 export interface HierarchyColumnWidths {
@@ -62,56 +61,13 @@ const DIMENSION_HEADER_ALLOWANCE = 50;
 const AREA_HEADER_ALLOWANCE = 30;
 const NOTES_MIN_WIDTH = 108;
 
-// A new bed row can start prefilled ("Beet hinzufügen" copies the last bed's
-// dimensions and counts its name up). The first focus of each new-row cell
-// selects its value so typing replaces it and Enter/Tab keep it; refocusing
-// a cell later keeps the caret like any edited value. `params.row` already
-// carries the draft, so "first focus" is tracked per row id and field (new
-// row ids are unique transient ids).
-const focusedNewRowCells = new Set<string>();
-const selectPrefilledValueOnFocus = (params: GridRenderEditCellParams<HierarchyRow>) => {
-  if (!params.row.isNew) {
-    return undefined;
-  }
-  const cellKey = `${String(params.id)}:${params.field}`;
-  return (event: FocusEvent<HTMLElement>): void => {
-    if (focusedNewRowCells.has(cellKey)) {
-      return;
-    }
-    focusedNewRowCells.add(cellKey);
-    if (event.target instanceof HTMLInputElement && event.target.value !== '') {
-      event.target.select();
-    }
-  };
-};
-
-// Keeps the tree indentation while the name is edited, so the input text
-// starts where the name stood in view mode instead of at the cell edge.
 const renderNameEditInputCell = (
   params: GridRenderEditCellParams<HierarchyRow>,
-): ReactElement => (
-  <GridEditInputCell
-    {...params}
-    debounceMs={0}
-    onFocus={selectPrefilledValueOnFocus(params)}
-    sx={{ pl: `${getHierarchyNameTextOffsetPx(params.row.level ?? 0)}px` }}
-  />
-);
+): ReactElement => <NameEditInputCell {...params} />;
+
 const renderDecimalEditInputCell = (
   params: GridRenderEditCellParams<HierarchyRow>,
-): ReactElement => (
-  <GridEditInputCell
-    {...params}
-    value={typeof params.value === 'number'
-      ? formatLocalizedNumberForInput(
-          params.value, getActiveFormattingLocale(), params.row.type === 'bed' ? bedDimensionInputFormat : undefined,
-        )
-      : params.value}
-    debounceMs={0}
-    onFocus={selectPrefilledValueOnFocus(params)}
-    slotProps={{ root: { slotProps: { htmlInput: { inputMode: 'decimal' } } } }}
-  />
-);
+): ReactElement => <DecimalEditInputCell {...params} />;
 
 /** Returns true when a dimension edit cell value is non-empty but invalid (non-numeric or negative). */
 /** Empty clears the value; a location's optional dimensions must be positive. */

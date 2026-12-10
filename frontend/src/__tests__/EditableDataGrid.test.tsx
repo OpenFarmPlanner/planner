@@ -1,9 +1,11 @@
+import { useContext } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useGridApiRef, type GridColDef } from '@mui/x-data-grid';
 import { AxiosError } from 'axios';
 import { EditableDataGrid, type EditableDataGridCommandApi } from '../components/data-grid/DataGrid';
+import { SelectEditCellContext } from '../components/data-grid/SelectEditCellContext';
 import { createGridApiMock, createGridRow, type TestGridRow } from './helpers/factories';
 import { mockT } from './helpers/testI18n';
 import { useEditHint } from '../components/data-grid/useEditHint';
@@ -65,6 +67,7 @@ vi.mock('@mui/x-data-grid', async () => {
     pageSizeOptions,
     sx,
     getRowClassName,
+    getCellClassName,
   }: unknown) => {
     const [, forceFocusRender] = React.useState(0);
     const [editValues, setEditValues] = React.useState<Record<string, unknown>>({});
@@ -193,7 +196,12 @@ vi.mock('@mui/x-data-grid', async () => {
               }
 
               return (
-                <div key={`${row.id}-${col.field}`} role="gridcell" data-field={col.field}>
+                <div
+                  key={`${row.id}-${col.field}`}
+                  role="gridcell"
+                  data-field={col.field}
+                  data-cell-class={getCellClassName?.({ id: row.id, field: col.field, row, isEditable: col.editable !== false }) ?? ''}
+                >
                   {col.renderEditCell && (
                     <span
                       data-testid={`edit-renderer-${row.id}-${col.field}`}
@@ -2522,6 +2530,180 @@ describe('EditableDataGrid', () => {
       await waitOutHintDelay();
 
       expect(screen.queryByText('messages.tableEditHint')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('rejected row edit cancellation (#2499)', () => {
+    it('cancels a rejected edit with Escape after clicking outside without another save attempt', async () => {
+      const props = baseProps(() => null);
+      const updateSpy = vi.spyOn(props.api, 'update').mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: { area_sqm: ['Die Fläche dieses Beets wird im überlappenden Zeitraum überschritten.'] },
+        },
+      });
+      render(
+        <EditableDataGrid {...props} showDeleteAction={false} />,
+      );
+
+      fireEvent.doubleClick(await screen.findByRole('button', { name: 'Zelle 1-area_sqm' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+
+      const gridApi = vi.mocked(useGridApiRef).mock.results.at(-1)?.value.current;
+      act(() => {
+        gridApi.setEditCellValue({ id: 1, field: 'area_sqm', value: 999 });
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Eingabe per Return 1' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Die angegebene Fläche überschreitet die verfügbare Restfläche dieses Beets.',
+      );
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+      expect(screen.getByTestId('grid-edit-discard-changes')).toBeInTheDocument();
+      const areaCell = screen.getByRole('button', { name: 'Zelle 1-area_sqm' }).closest('[role="gridcell"]');
+      expect(areaCell).toHaveAttribute('data-cell-class', expect.stringContaining('ofp-cell-save-error'));
+
+      // Clicking blank space outside the grid keeps the invalid draft and error visible,
+      // and moving focus away still allows Escape to cancel the active row edit.
+      fireEvent.pointerDown(document.body);
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('grid-edit-discard-changes')).not.toBeInTheDocument();
+      expect(areaCell).not.toHaveAttribute('data-cell-class', expect.stringContaining('ofp-cell-save-error'));
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels a rejected edit via the Discard changes button without firing a pointerdown blur save', async () => {
+      const props = baseProps(() => null);
+      const updateSpy = vi.spyOn(props.api, 'update').mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: { area_sqm: ['Die Fläche dieses Beets wird im überlappenden Zeitraum überschritten.'] },
+        },
+      });
+      render(
+        <EditableDataGrid {...props} showDeleteAction={false} />,
+      );
+
+      fireEvent.doubleClick(await screen.findByRole('button', { name: 'Zelle 1-name' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      fireEvent.click(screen.getByRole('button', { name: 'Eingabe per Return 1' }));
+
+      const discardButton = await screen.findByTestId('grid-edit-discard-changes');
+      // Pointer down on the discard button must NOT trigger a click-away save before click runs.
+      fireEvent.pointerDown(discardButton);
+      fireEvent.click(discardButton);
+
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the field error highlight and saves when the user corrects a rejected edit', async () => {
+      const props = baseProps(() => null);
+      const updateSpy = vi.spyOn(props.api, 'update')
+        .mockRejectedValueOnce({
+          isAxiosError: true,
+          response: {
+            status: 400,
+            data: { area_sqm: ['Die Fläche dieses Beets wird im überlappenden Zeitraum überschritten.'] },
+          },
+        })
+        .mockResolvedValueOnce({
+          data: createGridRow({ id: 1, name: 'Beet A', area_sqm: 5 }),
+        });
+      render(
+        <EditableDataGrid {...props} showDeleteAction={false} />,
+      );
+
+      fireEvent.doubleClick(await screen.findByRole('button', { name: 'Zelle 1-area_sqm' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      fireEvent.click(screen.getByRole('button', { name: 'Eingabe per Return 1' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Die angegebene Fläche überschreitet die verfügbare Restfläche dieses Beets.',
+      );
+      const areaCell = screen.getByRole('button', { name: 'Zelle 1-area_sqm' }).closest('[role="gridcell"]');
+      expect(areaCell).toHaveAttribute('data-cell-class', expect.stringContaining('ofp-cell-save-error'));
+
+      const gridApi = vi.mocked(useGridApiRef).mock.results.at(-1)?.value.current;
+      act(() => {
+        gridApi.setEditCellValue({ id: 1, field: 'area_sqm', value: 5 });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Blur speichern 1' }));
+
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(areaCell).not.toHaveAttribute('data-cell-class', expect.stringContaining('ofp-cell-save-error'));
+      expect(updateSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('cancels an unchanged existing row on first Escape from an auto-opened select popup, but keeps edited or errored rows open', async () => {
+      const SelectEscapeTrigger = ({ rowId }: { rowId: number }) => {
+        const selectContext = useContext(SelectEditCellContext);
+        return (
+          <button
+            type="button"
+            onClick={() => selectContext?.onMenuClose?.(rowId, 'name', { key: 'Escape' })}
+          >
+            {`Select ESC ${rowId}`}
+          </button>
+        );
+      };
+
+      const props = baseProps(() => null);
+      const selectColumns: GridColDef[] = [
+        { field: 'name', headerName: 'Name', editable: true },
+        { field: 'area_sqm', headerName: 'Fläche', editable: true },
+        {
+          field: 'derived_date',
+          headerName: 'Aussaat',
+          type: 'date',
+          editable: true,
+          valueGetter: () => new Date(2026, 2, 11),
+        },
+        {
+          field: 'probe',
+          headerName: 'Probe',
+          editable: false,
+          renderCell: (params) => <SelectEscapeTrigger rowId={Number(params.id)} />,
+        },
+      ];
+      render(<EditableDataGrid {...props} columns={selectColumns} showDeleteAction={false} />);
+
+      // 1. Unchanged existing row (even with a derived valueGetter date column populated in edit state):
+      //    first Escape from auto-opened select exits edit mode immediately.
+      fireEvent.doubleClick(await screen.findByRole('button', { name: 'Zelle 1-name' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      const initialGridApi = vi.mocked(useGridApiRef).mock.results.at(-1)?.value.current;
+      act(() => {
+        initialGridApi.setEditCellValue({ id: 1, field: 'derived_date', value: new Date(2026, 2, 11) });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Select ESC 1' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
+
+      // 2. Modified existing row: first Escape from select popup closes only the popup and keeps edit mode.
+      fireEvent.doubleClick(screen.getByRole('button', { name: 'Zelle 1-name' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      const gridApi = vi.mocked(useGridApiRef).mock.results.at(-1)?.value.current;
+      act(() => {
+        gridApi.setEditCellValue({ id: 1, field: 'name', value: 'Geändert' });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Select ESC 1' }));
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+
+      // Second Escape (now with no popup open) cancels the row edit.
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
     });
   });
 });

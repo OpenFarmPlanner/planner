@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Box, MenuItem, TextField } from "@mui/material";
 import type { GridRenderEditCellParams } from "@mui/x-data-grid";
 import { useSingleSelectEditCell } from "../components/data-grid/useSingleSelectEditCell";
+import { useGridEditCellError } from "../components/data-grid/GridEditErrorContext";
 import { normalizeCultivationType } from "./plantingPlansUtils";
 import type { CultivationTypeSelectOption } from "./usePlantingPlanHierarchy";
 
@@ -19,6 +20,7 @@ export const CultivationTypeEditCell = memo(function CultivationTypeEditCell({
   options,
   placeholder,
 }: CultivationTypeEditCellProps) {
+  const cellError = useGridEditCellError(id, field);
   const selectedValue = normalizeCultivationType(value) ?? "";
   const selectedOption = options.find((option) => option.value === selectedValue);
   const { open, handleOpen, handleClose, handleSelectKeyDown, handleMenuKeyDown } =
@@ -35,6 +37,7 @@ export const CultivationTypeEditCell = memo(function CultivationTypeEditCell({
       select
       fullWidth
       size="small"
+      error={Boolean(cellError.errorMessage)}
       autoFocus={hasFocus}
       value={selectedValue}
       slotProps={{
@@ -47,6 +50,8 @@ export const CultivationTypeEditCell = memo(function CultivationTypeEditCell({
           onClose: handleClose,
           onOpen: handleOpen,
           onKeyDown: handleSelectKeyDown,
+          "aria-invalid": cellError.errorMessage ? true : undefined,
+          "aria-describedby": cellError.alertId,
           MenuProps: {
             slotProps: {
               list: {

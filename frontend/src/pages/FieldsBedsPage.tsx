@@ -772,7 +772,9 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
         ) : null}
         {growingAreaPlans.failed && <Alert severity="error" sx={{ mb: 2 }}
           action={<LoadRetryButton onClick={growingAreaPlans.refresh} />}>{t('hierarchy:plantCounts.loadFailed')}</Alert>}
-        {!shouldShowProjectRequiredState && areaDataError ? (
+        {!shouldShowProjectRequiredState
+          && areaDataError
+          && (isAreaDataLoading || !shouldRenderHierarchy || effectiveViewMode === 'graphical' || isMobileHierarchyLayout) ? (
           <Alert
             severity="error"
             sx={{ mb: 2 }}

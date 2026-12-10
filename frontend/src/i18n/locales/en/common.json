@@ -26,6 +26,7 @@
     "save": "Save",
     "saveRow": "Save row",
     "cancelRowEdit": "Cancel editing",
+    "discardChanges": "Discard changes",
     "deleteRow": "Delete row",
     "cancel": "Cancel",
     "reset": "Reset",

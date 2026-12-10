@@ -52,6 +52,8 @@ interface UseHierarchyRowUpdateParams {
   setRowModesModel: React.Dispatch<React.SetStateAction<GridRowModesModel>>;
   setError: (error: string) => void;
   setDraftValidationWarning: (warning: string) => void;
+  setRowSaveErrorFields?: (rowId: GridRowId, fieldErrors: Record<string, string>) => void;
+  clearRowSaveErrorFields?: (rowId: GridRowId) => void;
   saveBed: (bed: Partial<Bed> & { id: number; field: number }) => Promise<Bed>;
   // A prefilled new bed the user hasn't changed counts as empty when its
   // edit is cancelled (Escape), so cancelling "Beet hinzufügen" leaves
@@ -105,6 +107,8 @@ export function useHierarchyRowUpdate({
   onUnsavedMissingName,
   setError,
   setDraftValidationWarning,
+  setRowSaveErrorFields,
+  clearRowSaveErrorFields,
   saveBed,
   isUntouchedPrefilledDraft,
   t,
@@ -206,13 +210,14 @@ export function useHierarchyRowUpdate({
   const exitToViewPreservingDraft = useCallback(
     (rowId: GridRowId, draftRow: HierarchyRow): void => {
       persistDraftValues(draftRow);
+      clearRowSaveErrorFields?.(rowId);
       rowSnapshotRef.current.delete(String(rowId));
       setRowModesModel((previousModel) => ({
         ...previousModel,
         [rowId]: { mode: GridRowModes.View, ignoreModifications: true },
       }));
     },
-    [persistDraftValues, rowSnapshotRef, setRowModesModel],
+    [clearRowSaveErrorFields, persistDraftValues, rowSnapshotRef, setRowModesModel],
   );
 
   const preservePartialNewBedDraft = useCallback(
@@ -247,6 +252,8 @@ export function useHierarchyRowUpdate({
   const discardRowEdit = useCallback(
     (rowId: GridRowId, options?: { force?: boolean }): void => {
       const draftRow = getDraftRow(rowId);
+      clearRowSaveErrorFields?.(rowId);
+      setError("");
 
       if (draftRow?.isNew) {
         if (draftRow.type === "field") {
@@ -282,7 +289,18 @@ export function useHierarchyRowUpdate({
         [rowId]: { mode: GridRowModes.View, ignoreModifications: true },
       }));
     },
-    [getDraftRow, isUntouchedPrefilledDraft, preservePartialNewBedDraft, rowSnapshotRef, setBeds, setDraftValidationWarning, setFields, setRowModesModel],
+    [
+      clearRowSaveErrorFields,
+      getDraftRow,
+      isUntouchedPrefilledDraft,
+      preservePartialNewBedDraft,
+      rowSnapshotRef,
+      setBeds,
+      setDraftValidationWarning,
+      setError,
+      setFields,
+      setRowModesModel,
+    ],
   );
 
   const discardActiveRowEdit = useCallback((): void => {
@@ -295,6 +313,14 @@ export function useHierarchyRowUpdate({
 
   const processRowUpdate = useCallback(
     async (newRow: HierarchyRow, originalRow = rowsById.get(String(newRow.id))): Promise<HierarchyRow> => {
+      const createFieldError = (field: string, message: string): Error => {
+        setRowSaveErrorFields?.(newRow.id, { [field]: message });
+        setError(message);
+        return new Error(message);
+      };
+
+      clearRowSaveErrorFields?.(newRow.id);
+
       if (!newRow.name || newRow.name.trim() === "") {
         if (isCompletelyEmptyNewHierarchyRow(newRow)) {
           // Nothing was entered - silently drop the draft instead of blocking
@@ -310,8 +336,7 @@ export function useHierarchyRowUpdate({
           onUnsavedMissingName(newRow.id);
           return newRow;
         }
-        setError(t("validation.nameRequired"));
-        throw new Error(t("validation.nameRequired"));
+        throw createFieldError("name", t("validation.nameRequired"));
       }
 
       setDraftValidationWarning("");
@@ -322,28 +347,23 @@ export function useHierarchyRowUpdate({
 
       if (newRow.type === "bed") {
         if (hasDuplicateBedName(newRow)) {
-          setError(t("validation.duplicateBedName"));
-          throw new Error(t("validation.duplicateBedName"));
+          throw createFieldError("name", t("validation.duplicateBedName"));
         }
 
         const parsedLength = parseDimensionValue(newRow.length_m);
         const parsedWidth = parseDimensionValue(newRow.width_m);
 
         if (newRow.length_m != null && parsedLength === undefined) {
-          setError(t("validation.lengthNotANumber"));
-          throw new Error(t("validation.lengthNotANumber"));
+          throw createFieldError("length_m", t("validation.lengthNotANumber"));
         }
         if (newRow.width_m != null && parsedWidth === undefined) {
-          setError(t("validation.widthNotANumber"));
-          throw new Error(t("validation.widthNotANumber"));
+          throw createFieldError("width_m", t("validation.widthNotANumber"));
         }
         if (parsedLength !== null && parsedLength !== undefined && parsedLength < 0) {
-          setError(t("validation.lengthNonNegative"));
-          throw new Error(t("validation.lengthNonNegative"));
+          throw createFieldError("length_m", t("validation.lengthNonNegative"));
         }
         if (parsedWidth !== null && parsedWidth !== undefined && parsedWidth < 0) {
-          setError(t("validation.widthNonNegative"));
-          throw new Error(t("validation.widthNonNegative"));
+          throw createFieldError("width_m", t("validation.widthNonNegative"));
         }
 
         const computedBedArea =
@@ -363,31 +383,43 @@ export function useHierarchyRowUpdate({
           }
         }
 
-        const savedBed = await saveBed({
-          id: newRow.bedId!,
-          name: newRow.name,
-          field: newRow.field!,
-          area_sqm: computedBedArea,
-          length_m: parsedLength,
-          width_m: parsedWidth,
-          notes: newRow.notes,
-          ...pickInlineSiteConditions(newRow),
-        });
-        return {
-          ...newRow,
-          id: savedBed.id!,
-          bedId: savedBed.id!,
-          area_sqm: savedBed.area_sqm,
-          length_m: savedBed.length_m,
-          width_m: savedBed.width_m,
-          isNew: false,
-        };
+        try {
+          const savedBed = await saveBed({
+            id: newRow.bedId!,
+            name: newRow.name,
+            field: newRow.field!,
+            area_sqm: computedBedArea,
+            length_m: parsedLength,
+            width_m: parsedWidth,
+            notes: newRow.notes,
+            ...pickInlineSiteConditions(newRow),
+          });
+          clearRowSaveErrorFields?.(newRow.id);
+          return {
+            ...newRow,
+            id: savedBed.id!,
+            bedId: savedBed.id!,
+            area_sqm: savedBed.area_sqm,
+            length_m: savedBed.length_m,
+            width_m: savedBed.width_m,
+            isNew: false,
+          };
+        } catch (err) {
+          const extractedError = extractApiErrorMessage(
+            err,
+            t,
+            t("errors.saveBed"),
+            "area_save",
+            (fieldErrors) => setRowSaveErrorFields?.(newRow.id, fieldErrors),
+          );
+          setError(extractedError);
+          throw new Error(extractedError, { cause: err });
+        }
       }
 
       if (newRow.type === "field") {
         if (hasDuplicateFieldName(newRow)) {
-          setError(t("validation.duplicateFieldName"));
-          throw new Error(t("validation.duplicateFieldName"));
+          throw createFieldError("name", t("validation.duplicateFieldName"));
         }
 
         const isNewField = typeof newRow.fieldId === "number" && newRow.fieldId < 0;
@@ -395,20 +427,16 @@ export function useHierarchyRowUpdate({
         const parsedWidth = parseDimensionValue(newRow.width_m);
 
         if (newRow.length_m != null && parsedLength === undefined) {
-          setError(t("validation.lengthNotANumber"));
-          throw new Error(t("validation.lengthNotANumber"));
+          throw createFieldError("length_m", t("validation.lengthNotANumber"));
         }
         if (newRow.width_m != null && parsedWidth === undefined) {
-          setError(t("validation.widthNotANumber"));
-          throw new Error(t("validation.widthNotANumber"));
+          throw createFieldError("width_m", t("validation.widthNotANumber"));
         }
         if (parsedLength !== null && parsedLength !== undefined && parsedLength < 0) {
-          setError(t("validation.lengthNonNegative"));
-          throw new Error(t("validation.lengthNonNegative"));
+          throw createFieldError("length_m", t("validation.lengthNonNegative"));
         }
         if (parsedWidth !== null && parsedWidth !== undefined && parsedWidth < 0) {
-          setError(t("validation.widthNonNegative"));
-          throw new Error(t("validation.widthNonNegative"));
+          throw createFieldError("width_m", t("validation.widthNonNegative"));
         }
 
         const fieldArea =
@@ -444,6 +472,7 @@ export function useHierarchyRowUpdate({
               return [{ ...created.data }, ...filteredFields];
             });
             setError("");
+            clearRowSaveErrorFields?.(newRow.id);
             return {
               ...newRow,
               id: `field-${created.data.id}`,
@@ -456,7 +485,13 @@ export function useHierarchyRowUpdate({
               isNew: false,
             };
           } catch (err) {
-            const extractedError = extractApiErrorMessage(err, t, t("errors.createField"));
+            const extractedError = extractApiErrorMessage(
+              err,
+              t,
+              t("errors.createField"),
+              undefined,
+              (fieldErrors) => setRowSaveErrorFields?.(newRow.id, fieldErrors),
+            );
             setError(extractedError);
             throw new Error(extractedError, { cause: err });
           }
@@ -508,6 +543,8 @@ export function useHierarchyRowUpdate({
                 : f,
             ),
           );
+          setError("");
+          clearRowSaveErrorFields?.(newRow.id);
           return {
             ...newRow,
             name: updated.data.name,
@@ -519,7 +556,13 @@ export function useHierarchyRowUpdate({
         } catch (err) {
           const errorMessage = locations.length > 1 && isRequiredFieldError(err, 'location')
             ? t("messages.invalidLocationSelection")
-            : extractApiErrorMessage(err, t, t("errors.save"), 'area_save');
+            : extractApiErrorMessage(
+              err,
+              t,
+              t("errors.save"),
+              'area_save',
+              (fieldErrors) => setRowSaveErrorFields?.(newRow.id, fieldErrors),
+            );
           setError(errorMessage);
           throw new Error(errorMessage, { cause: err });
         }
@@ -536,43 +579,61 @@ export function useHierarchyRowUpdate({
         const widthM = newRow.width_m === undefined
           ? existingLocation?.width_m ?? null
           : parseDimensionValue(newRow.width_m);
-        if (
-          lengthM === undefined || widthM === undefined
-          || (lengthM !== null && lengthM <= 0) || (widthM !== null && widthM <= 0)
-        ) {
+        const lengthInvalid = lengthM === undefined || (lengthM !== null && lengthM <= 0);
+        const widthInvalid = widthM === undefined || (widthM !== null && widthM <= 0);
+        if (lengthInvalid || widthInvalid) {
           const message = t("validation.locationDimensionPositive");
+          const fieldErrors: Record<string, string> = {};
+          if (lengthInvalid) fieldErrors.length_m = message;
+          if (widthInvalid) fieldErrors.width_m = message;
+          setRowSaveErrorFields?.(newRow.id, fieldErrors);
           setError(message);
           throw new Error(message);
         }
-        const updated = await locationAPI.update(newRow.locationId!, {
-          ...(existingLocation ?? {}),
-          id: newRow.locationId!,
-          name: newRow.name,
-          notes: newRow.notes,
-          length_m: lengthM,
-          width_m: widthM,
-          ...pickInlineSiteConditions(newRow),
-        });
+        try {
+          const updated = await locationAPI.update(newRow.locationId!, {
+            ...(existingLocation ?? {}),
+            id: newRow.locationId!,
+            name: newRow.name,
+            notes: newRow.notes,
+            length_m: lengthM,
+            width_m: widthM,
+            ...pickInlineSiteConditions(newRow),
+          });
 
-        setLocations((previousLocations) =>
-          previousLocations.map((locationItem) =>
-            locationItem.id === newRow.locationId
-              ? { ...locationItem, ...updated.data, id: updated.data.id }
-              : locationItem,
-          ),
-        );
-        return {
-          ...newRow,
-          name: updated.data.name,
-          notes: updated.data.notes,
-          length_m: updated.data.length_m,
-          width_m: updated.data.width_m,
-        };
+          setLocations((previousLocations) =>
+            previousLocations.map((locationItem) =>
+              locationItem.id === newRow.locationId
+                ? { ...locationItem, ...updated.data, id: updated.data.id }
+                : locationItem,
+            ),
+          );
+          setError("");
+          clearRowSaveErrorFields?.(newRow.id);
+          return {
+            ...newRow,
+            name: updated.data.name,
+            notes: updated.data.notes,
+            length_m: updated.data.length_m,
+            width_m: updated.data.width_m,
+          };
+        } catch (err) {
+          const extractedError = extractApiErrorMessage(
+            err,
+            t,
+            t("errors.save"),
+            "area_save",
+            (fieldErrors) => setRowSaveErrorFields?.(newRow.id, fieldErrors),
+          );
+          setError(extractedError);
+          throw new Error(extractedError, { cause: err });
+        }
       }
 
       return newRow;
     },
     [
+      clearRowSaveErrorFields,
       discardRowEdit,
       exitToViewPreservingDraft,
       fields,
@@ -587,6 +648,7 @@ export function useHierarchyRowUpdate({
       setError,
       setFields,
       setLocations,
+      setRowSaveErrorFields,
       t,
     ],
   );
@@ -605,6 +667,7 @@ export function useHierarchyRowUpdate({
         // The user already clicked into a different row before this row's
         // save rejected - leaving it in Edit mode too would show two rows
         // editable at once instead of reverting the abandoned attempt.
+        clearRowSaveErrorFields?.(erroredRowId);
         setRowModesModel((previousModel) => ({
           ...previousModel,
           [erroredRowId]: { mode: GridRowModes.View, ignoreModifications: true },
@@ -612,7 +675,7 @@ export function useHierarchyRowUpdate({
       }
       setError(error.message || t("errors.save"));
     },
-    [selectedRowIdRef, setError, setRowModesModel, t],
+    [clearRowSaveErrorFields, selectedRowIdRef, setError, setRowModesModel, t],
   );
 
   return {
