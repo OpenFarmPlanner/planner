@@ -138,7 +138,7 @@ queues its edits.
 
 A superuser can create a `write` or `delete` token for themselves with
 `library_direct_edit: true` (the account settings offer the switch only to
-them). Such a token keeps every rule above and additionally (#1650):
+them). Such a token keeps every rule above and additionally (#1650, #2404):
 
 - reads the library: `GET /api/public-crops/`, `GET /api/public-crops/{id}/`
   and `GET /api/public-crops/{id}/versions/`;
@@ -146,17 +146,25 @@ them). Such a token keeps every rule above and additionally (#1650):
   `GET`/`POST /api/crops/{id}/public-sync/`, `GET /api/crops/{id}/public-update/`
   and `GET /api/crops/{id}/publish-public-preview/`;
 - writes live instead of queuing: entry edits, `publish-public` (new entries
-  go live without review) and the push part of `public-sync`.
+  go live without review), the push part of `public-sync`, and
+  `POST /api/public-crops/{id}/relink-species/` (relinking to another species
+  or repairing a stale stored `name` from the already-linked species without
+  allowing arbitrary `name` overrides).
 
-Guard rails: a `PATCH` and a sync push must send `base_version` (missing →
-`400 base_version_required`, stale → `409`); only the fields named in the
-request are written; every resulting version records `origin_api` (and
-`origin_declared_agent` when the client sends `X-Client-Declared-Type: agent`)
-in the entry's version history; the writes draw on their own per-token
-`library_admin_token_write` scope instead of `library_write`. The exception
-is checked on every request: once the owner is no longer an active superuser,
-the token behaves like any other token. Approving or rejecting proposals,
-deleting entries and species approval stay session-only.
+Guard rails: `PATCH /api/public-crops/{id}/`, `POST /api/public-crops/{id}/relink-species/`,
+and a sync push must send `base_version` (missing → `400 base_version_required`,
+stale → `409`); only the fields named in the request are written (`name` is
+always derived from `crop_species` and rejected as a write field); every
+resulting version records `origin_api` (and `origin_declared_agent` when the
+client sends `X-Client-Declared-Type: agent`) in the entry's version history;
+the writes draw on their own per-token `library_admin_token_write` scope
+instead of `library_write`. Canonical species renames themselves remain on
+`PATCH /api/crop-species/{id}/` via a crop-library token
+([crop-library-api-tokens.md](./crop-library-api-tokens.md)) and propagate
+automatically to linked public entries. The exception is checked on every
+request: once the owner is no longer an active superuser, the token behaves
+like any other token. Approving or rejecting proposals, deleting entries and
+species approval stay session-only.
 
 Explicitly **not** reachable with any token, in this version:
 

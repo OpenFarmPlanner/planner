@@ -276,3 +276,103 @@ class LibraryAdminTokenProjectCropTests(LibraryAdminTokenTestCase):
         self.assertFalse(PublicCropChangeProposal.objects.exists())
         revision = PublicCropRevision.objects.get(public_crop=published)
         self.assertTrue(revision.origin_api)
+
+
+class LibraryAdminTokenRelinkAndNameRepairTests(LibraryAdminTokenTestCase):
+    def _relink(self, client: APIClient, data: dict):
+        return client.post(
+            f'{PUBLIC_CROPS}{self.entry.id}/relink-species/', data, format='json',
+        )
+
+    def test_direct_token_repairs_stale_name_on_same_species_and_records_origin(self) -> None:
+        # Fixture entry has name='Spinat' while species.name='Spinach'.
+        client = self._token_client(direct=True, declared_agent=True)
+        previous_version = self.entry.version
+
+        response = self._relink(
+            client,
+            {
+                'crop_species': self.species.id,
+                'base_version': previous_version,
+                'note': 'Repair stale name from canonical species',
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['relink_status'], 'relinked')
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.name, 'Spinach')
+        self.assertEqual(self.entry.name_normalized, 'spinach')
+        self.assertEqual(self.entry.version, previous_version + 1)
+        revision = self.entry.revisions.get(version=self.entry.version)
+        self.assertEqual(revision.action, PublicCropRevision.ACTION_UPDATED)
+        self.assertEqual(revision.created_by, self.admin)
+        self.assertTrue(revision.origin_api)
+        self.assertTrue(revision.origin_declared_agent)
+        self.assertEqual(
+            revision.changed_fields,
+            [{'field': 'name', 'old_value': 'Spinat', 'new_value': 'Spinach'}],
+        )
+
+    def test_direct_token_relinks_to_new_species_and_updates_name(self) -> None:
+        chard = CropSpecies.objects.create(name='Swiss chard')
+        client = self._token_client(direct=True)
+        previous_version = self.entry.version
+
+        response = self._relink(
+            client, {'crop_species': chard.id, 'base_version': previous_version},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.crop_species_id, chard.id)
+        self.assertEqual(self.entry.name, 'Swiss chard')
+        revision = self.entry.revisions.get(version=self.entry.version)
+        self.assertEqual(revision.action, PublicCropRevision.ACTION_SPECIES_RELINKED)
+        self.assertTrue(revision.origin_api)
+
+    def test_direct_token_relink_requires_current_base_version_and_forbids_name_override(
+        self,
+    ) -> None:
+        client = self._token_client(direct=True)
+
+        missing = self._relink(client, {'crop_species': self.species.id})
+        stale = self._relink(
+            client, {'crop_species': self.species.id, 'base_version': self.entry.version + 1},
+        )
+        arbitrary_name = self._relink(
+            client,
+            {
+                'crop_species': self.species.id,
+                'base_version': self.entry.version,
+                'name': 'Arbitrary Override',
+            },
+        )
+
+        self.assertEqual(missing.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(missing.data['code'], 'base_version_required')
+        self.assertEqual(stale.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(stale.data['code'], 'stale_public_crop_version')
+        self.assertEqual(arbitrary_name.status_code, status.HTTP_400_BAD_REQUEST)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.name, 'Spinat')
+
+    def test_ordinary_read_and_demoted_tokens_cannot_relink_or_repair_names(self) -> None:
+        ordinary = self._token_client(direct=False)
+        read_only = self._token_client(direct=False, scope=ProjectApiToken.SCOPE_READ)
+
+        for client in (ordinary, read_only):
+            response = self._relink(
+                client, {'crop_species': self.species.id, 'base_version': self.entry.version},
+            )
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        direct = self._token_client(direct=True)
+        self.admin.is_superuser = False
+        self.admin.save(update_fields=['is_superuser'])
+        demoted = self._relink(
+            direct, {'crop_species': self.species.id, 'base_version': self.entry.version},
+        )
+        self.assertEqual(demoted.status_code, status.HTTP_403_FORBIDDEN)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.name, 'Spinat')

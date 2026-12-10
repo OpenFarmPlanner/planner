@@ -167,7 +167,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     # A token whose superuser owner opted it into direct library edits
     # (#1650) also reads entries and their history, and its edits apply live.
     api_token_actions = {'update', 'partial_update'}
-    api_token_library_admin_actions = {'list', 'retrieve', 'versions'}
+    api_token_library_admin_actions = {'list', 'retrieve', 'versions', 'relink_species'}
     history_actor_actions = frozenset({'import_to_project', 'import_selection', 'import_batch'})
 
     queryset = (
@@ -206,6 +206,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         return super().get_throttles()
 
     def is_library_write(self, request: Request) -> bool:
+        if self.action == 'relink_species':
+            return get_request_api_token(request) is not None
         return self.action in self._LIBRARY_WRITE_ACTIONS
 
     def get_permissions(self):
@@ -1319,21 +1321,23 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
 
     @action(detail=True, methods=['post'], url_path='relink-species')
     def relink_species(self, request: Request, pk: str | None = None) -> Response:
-        """Moderator-only: correct which crop species (and optionally variety) a published entry maps to.
+        """Moderator/admin: correct a published entry's species mapping or repair a stale name.
 
-        Moderator-gated rather than admin-gated: this corrects a mapping, it
-        never touches the entry's locked `name` identity. `variety` may move
-        alongside the species when the caller sends it — e.g. splitting a
-        too-general species into more specific ones. A target species that is
-        still a proposal parks the correction until the proposal is reviewed,
-        which the response reports as `pending_species_proposal` rather than
-        as a completed relink.
+        Moderator-gated for browser sessions and reachable via a superuser's
+        ``library_direct_edit`` API token (#1650, #2404). The entry's ``name``
+        is always derived from ``crop_species`` — never taken from free text —
+        and calling this with the entry's current species repairs a stale
+        stored name. ``variety`` may move alongside the species when the caller
+        sends it (admin-gated). API tokens must pass ``base_version``.
         """
         if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
             return forbidden
         public_crop = self._get_public_crop_for_status_action()
         serializer = PublicCropSpeciesRelinkSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        base_version = serializer.validated_data.get('base_version')
+        if base_version is None and get_request_api_token(request) is not None:
+            return base_version_required_response()
         try:
             result = relink_public_crop_species(
                 public_crop=public_crop,
@@ -1341,9 +1345,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 crop_species=serializer.validated_data['crop_species'],
                 note=serializer.validated_data.get('note', ''),
                 variety=serializer.validated_data.get('variety'),
+                base_version=base_version,
             )
         except PublicCropPermissionError as error:
             return self._transition_error_response(error, status.HTTP_403_FORBIDDEN)
+        except PublicCropEditConflictError as error:
+            return self._edit_conflict_response(error)
         except PublicCropStatusTransitionError as error:
             return self._transition_error_response(error, status.HTTP_400_BAD_REQUEST)
         except PublicCropSpeciesRelinkError as error:

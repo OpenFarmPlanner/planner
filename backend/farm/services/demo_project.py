@@ -858,7 +858,11 @@ def populate_public_demo_library_from_project(project: Project, *, owner: Any | 
             PublicCrop.objects.create(
                 status=PublicCrop.STATUS_PUBLISHED,
                 created_by=owner if owner and getattr(owner, 'pk', None) else None,
-                name=crop.name,
+                name=(
+                    crop.crop_species.canonical_name(language)
+                    if crop.crop_species is not None
+                    else crop.name
+                ),
                 variety=crop.variety or '',
                 notes=crop.notes or '',
                 crop_species=crop.crop_species,

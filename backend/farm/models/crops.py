@@ -1799,6 +1799,12 @@ class PublicCrop(TimestampedModel):
         # name; surfacing it unchanged beats showing an empty cell.
         return self.name, (self.original_language_code or '')
 
+    def canonical_name(self) -> str:
+        """Canonical crop-type name derived from the linked ``crop_species``, if any."""
+        if self.crop_species_id and self.crop_species is not None:
+            return self.crop_species.canonical_name(self.original_language_code)
+        return self.name
+
     def __str__(self) -> str:
         return f"{self.name} ({self.variety})" if self.variety else self.name
 

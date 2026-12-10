@@ -699,6 +699,36 @@ def apply_public_crop_species_relinks_for_approved_species(
     complete_public_crop_species_relinks(crop_species=species, user=moderator)
 
 
+def sync_public_crop_names_for_species(
+    species: CropSpecies,
+    user: AbstractBaseUser | None = None,
+    *,
+    origin_api: bool = False,
+    origin_declared_agent: bool = False,
+) -> list[PublicCrop]:
+    """Propagate canonical species name changes to linked published and draft entries.
+
+    Imports the farm service locally for the same reason as
+    :func:`apply_public_crop_species_relinks_for_approved_species`: it only
+    touches `PublicCrop` rows and preserves the `crops` -> `farm` dependency
+    boundary.
+    """
+    from farm.services.public_crops import (
+        public_crop_revision_origin,
+    )
+    from farm.services.public_crops import (
+        sync_public_crop_names_for_species as sync_entries,
+    )
+
+    if origin_api or origin_declared_agent:
+        with public_crop_revision_origin(
+            origin_api=origin_api,
+            origin_declared_agent=origin_declared_agent,
+        ):
+            return sync_entries(crop_species=species, user=user)
+    return sync_entries(crop_species=species, user=user)
+
+
 def notify_moderators_of_species_proposal(species: CropSpecies) -> None:
     """Tell every public library moderator that a new species proposal is waiting for review.
 

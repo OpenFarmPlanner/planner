@@ -96,25 +96,36 @@ The public Crop Library follows an open-data model:
   `PublicCropRevision` snapshot with author, timestamp, changed fields,
   old/new values where they are displayable, and its origin (API token,
   declared agent).
-- The public entry identity is fixed after publication in one direction only:
-  `name` (`Kulturart`) can never be changed through the wiki-style edit
-  payload — the API rejects manipulated direct edit requests that try to
-  change it, and the UI shows it as static, read-only context in the shared
-  crop form. `variety` (`Sorte`) is the one exception: an admin editing a
-  public entry may correct the variety name (typo fixes) through the same
+- The public entry identity is anchored to its linked `CropSpecies`:
+  `PublicCrop.name` and `name_normalized` are derived compatibility fields
+  resolved from `crop_species.canonical_name(original_language_code)` — the
+  species' canonical, non-regional name in the entry's original language
+  (never a private synonym or regional display override, #2404). `name` can
+  never be set independently through the wiki-style edit payload or
+  `relink-species` — the API rejects manipulated requests that try to send an
+  arbitrary `name`, and the UI shows it as static, read-only context in the
+  shared crop form. Publishing a general entry or variety under an existing
+  species derives `name` from that species while leaving the private project
+  crop's name untouched; renaming a `CropSpecies` (or approving a pending
+  species) propagates the canonical name to all linked published and draft
+  entries (bumping version and recording an `updated` revision on published
+  rows, leaving historical withdrawn/removed entries untouched until restored
+  or republished). `variety` (`Sorte`) is the one exception: an admin editing
+  a public entry may correct the variety name (typo fixes) through the same
   edit payload as any other editable field. The identity uniqueness invariant
   from publish time still applies — `update_public_crop_directly()`
   rejects a rename that would collide with another published entry for the
   same species/name (`find_public_crop_identity_conflict()`, 409
   `public_crop_variety_conflict`). Because imported project crops are
   linked by a stable `source_public_crop` foreign key rather than by name,
-  a variety rename propagates through the existing re-import/update model
-  (`import_public_crop_into_project()`) exactly like any other field edit:
-  the linked project crop picks it up on its next explicit
-  update/re-import, or the confirm-required conflict dialog if it has local
-  edits (the 409 response there also flags `variety_changed` so the frontend
-  can call the identity change out explicitly instead of blending it into a
-  generic warning).
+  a variety rename or species-name update propagates through the existing
+  re-import/update model (`import_public_crop_into_project()`) exactly like
+  any other field edit: the linked project crop picks it up only on an
+  explicit update/re-import, or the confirm-required conflict dialog if it
+  has local edits (the 409 response there also flags `variety_changed` so the
+  frontend can call the identity change out explicitly instead of blending it
+  into a generic warning). Private project crop names are never silently
+  overwritten.
 - Initial imports first check project identities and unclassified name/alias
   suggestions. A name-only match is preselected only as the sole candidate
   and still requires explicit confirmation; it never silently links or merges
@@ -2316,41 +2327,53 @@ imported project data.
 ## 9. Correcting a wrong crop species mapping ("Kulturart korrigieren")
 
 An entry can be published under a species that is plainly wrong or simply too
-broad ("Bohne" where "Feuerbohne" was meant). The identity lock on `name` and
-`variety` deliberately stops a contributor — and a moderator — from editing
-their way out of that, but the *mapping* is not the identity, so it has its
-own action:
+broad ("Bohne" where "Feuerbohne" was meant), or an older entry can carry a
+stale stored `name` that diverged from its linked species (#2404). The identity
+lock on `name` and `variety` deliberately stops contributors from editing
+their way into an arbitrary independent public name, so species corrections
+and stale-name reconciliation use one dedicated action:
 
 - **Where.** `POST /api/public-crops/<id>/relink-species/`, behind
   `PublicCropViewSet.relink_species`, with
   `farm.services.public_crops.relink_public_crop_species()` doing the work.
   In the UI it is "Kulturart korrigieren" in the moderator context menu of the
-  public library page, next to "Aus Bibliothek entfernen".
-- **Moderator-gated, not admin-gated.** A relink invents nothing: it points
-  the entry at the species it always belonged to, so a moderator is the right
-  level. `name` is never part of the payload — that part of the identity stays
-  admin-only. `variety` *is* an optional part of the payload: splitting a
-  too-general species (e.g. "Gurke" into "Schlangengurke", "Gewürzgurke", …)
-  usually means each Sorte's variety needs relabelling in the same step, not
-  only moving it, so the dialog carries a variety field alongside the species
-  picker rather than requiring a second trip through the ordinary edit form.
-  Omitting `variety` from the payload leaves it untouched, matching the
-  pre-existing behavior. The dialog's own variety field only renders for an
-  entry that already has one — an entry with a *blank* variety is the
-  species-level "general" entry (`find_general_public_crop()` keys off
-  exactly `variety_normalized=''`), not a Sorte waiting to be named, and
-  filling one in there would silently turn it into a named variety instead of
-  correcting a mapping.
-- **Same identity rule as publishing.** The relink runs
-  `find_public_crop_identity_conflict()` against the *target* species plus the
-  (possibly also corrected) variety — the same check publish and
-  variety-rename already run — and is rejected with the same 409
+  public library page, next to "Aus Bibliothek entfernen". It is also opted
+  into `api_token_library_admin_actions` so a superuser's `library_direct_edit`
+  project API token (#1650) can relink entries or repair stale names without
+  shell access.
+- **Moderator-gated for sessions; superuser direct-edit token for automation.**
+  A relink invents nothing: it points the entry at the species it belongs to
+  and derives `name` and `name_normalized` from `crop_species.canonical_name(original_language_code)`.
+  `name` is never accepted in the payload — unknown fields (including `name`)
+  are rejected with 400 so independent public names cannot be injected.
+  `variety` *is* an optional part of the payload: splitting a too-general
+  species (e.g. "Gurke" into "Schlangengurke", "Gewürzgurke", …) usually means
+  each Sorte's variety needs relabelling in the same step, not only moving it,
+  so the dialog carries a variety field alongside the species picker rather
+  than requiring a second trip through the ordinary edit form. Omitting
+  `variety` from the payload leaves it untouched, matching the pre-existing
+  behavior. The dialog's own variety field only renders for an entry that
+  already has one — an entry with a *blank* variety is the species-level
+  "general" entry (`find_general_public_crop()` keys off exactly
+  `variety_normalized=''`), not a Sorte waiting to be named, and filling one in
+  there would silently turn it into a named variety instead of correcting a
+  mapping. `base_version` is optional for browser sessions and required for API
+  tokens (`400 base_version_required` when missing, `409 stale_public_crop_version`
+  when stale). API token calls draw on `library_admin_token_write`.
+- **Same identity rule as publishing.** When the species or variety changes,
+  the relink runs `find_public_crop_identity_conflict()` against the *target*
+  species plus the (possibly also corrected) variety — the same check publish
+  and variety-rename already run — and is rejected with the same 409
   `public_crop_variety_conflict` shape, including `conflicting_public_crop_id`.
   The dialog shows that inline rather than closing.
-- **"Unchanged" means both fields.** The request is rejected with
-  `crop_species_unchanged` only when neither the species nor the variety would
-  actually change — a variety-only correction (species left as-is) is a real,
-  applicable relink, not a no-op. The dialog applies the same rule up front:
+- **"Unchanged" includes stale-name reconciliation.** The request is rejected
+  with `crop_species_unchanged` only when the species, variety, *and* derived
+  canonical `name` / `name_normalized` are already up to date. Sending the
+  entry's current `crop_species` when its stored `name` is stale repairs `name`
+  and `name_normalized` from the species, bumps `version`, and records an
+  `updated` revision (without touching the owner's private crop group). A
+  variety-only correction (species left as-is) is likewise a real, applicable
+  relink, not a no-op. The dialog applies the same rule up front:
   "Kulturart ändern" stays disabled (tooltip "Wähle eine andere Kulturart oder
   Sorte aus.") while the picked species equals the entry's and the variety —
   which only counts when the user may edit it — is unchanged. The dialog
@@ -2375,9 +2398,9 @@ own action:
   `PublicCropSpeciesRelinkRequest`'s park-until-approved path (reported as
   `relink_status='pending_species_proposal'`, completed later by
   `crops.services.apply_public_crop_species_relinks_for_approved_species()`)
-  still exists and still runs whenever a relink targets a species that is
-  `proposed` and the approve step is skipped or itself fails — it is not
-  dead code, just no longer the path this dialog takes on the happy path.
+  still exists and still runs whenever a relink targets a different species
+  that is `proposed` and the approve step is skipped or itself fails — it is
+  not dead code, just no longer the path this dialog takes on the happy path.
   Entry is *not* moved onto a species still `proposed` for that reason: it
   would block import, update and discussion for everyone (see "While a
   species is `PROPOSED`") and a rejection would sweep the entry out with
@@ -2391,10 +2414,12 @@ own action:
   requesting moderator (`public_crop_species_relink_cancelled`, see
   [notifications.md](./notifications.md)). A correction the same moderator
   deliberately superseded is not a broken promise and stays silent.
-- **Audit.** The field-level move is written as a `PublicCropRevision` with
-  action `species_relinked`, whose `changed_fields` already carry author,
-  timestamp, and the old and new `crop_species`. No `PublicCropStatusEvent` is
-  written: the entry's status does not change.
+- **Audit.** Moving species or variety writes a `PublicCropRevision` with
+  action `species_relinked`; repairing only a stale name on the same species
+  writes an `updated` revision. In both cases `changed_fields` carry the old
+  and new `crop_species`, `name`, and `variety` values as applicable, plus
+  `origin_api`/`origin_declared_agent` when written via an API token. No
+  `PublicCropStatusEvent` is written: the entry's status does not change.
   `PublicCropSpeciesRelinkRequest` is written for *every* correction, not only
   the parked ones (an immediately applied one is created and resolved as
   `completed` in the same transaction). It is where the moderator's free-text
@@ -2403,21 +2428,24 @@ own action:
   scan through revision diffs. When a variety correction is parked alongside a
   species proposal, `PublicCropSpeciesRelinkRequest.to_variety` carries it
   through to `apply_public_crop_species_relinks_for_approved_species()`, so
-  approval applies species and variety together instead of only the species.
+  approval applies species, derived canonical name, and variety together.
 - **The private crop group follows — and the project is told when that
-  changes its values.** If the entry still has its `source_project_crop`, the
-  relink runs the same `sync_crop_species_across_crop_group()` publishing uses,
-  extended with the previous species id so the group's rows move off the old
-  species with it instead of splitting the owner's Kultur in two. Because
-  inheritance is live and resolved per `(project, crop_species)`, moving a
-  variety alone can change which existing general Kultur supplies its values.
-  A move that would introduce a second general Kultur for the target species
-  is rejected atomically with 409; no row is selected as canonical or merged. The effective values are
-  therefore snapshotted before the move and compared after it; every member of
-  the project is notified per affected crop when they really differ
-  (`crop_species_reassigned`, see [notifications.md](./notifications.md)).
-  Other projects are untouched: their rows keep the old species and their own
-  general Kultur, so nothing they plan with moves.
+  changes its values.** When `crop_species` actually changes and the entry
+  still has its `source_project_crop`, the relink runs the same
+  `sync_crop_species_across_crop_group()` publishing uses, extended with the
+  previous species id so the group's rows move off the old species with it
+  instead of splitting the owner's Kultur in two. Because inheritance is live
+  and resolved per `(project, crop_species)`, moving a variety alone can
+  change which existing general Kultur supplies its values. A move that would
+  introduce a second general Kultur for the target species is rejected
+  atomically with 409; no row is selected as canonical or merged. The
+  effective values are therefore snapshotted before the move and compared
+  after it; every member of the project is notified per affected crop when
+  they really differ (`crop_species_reassigned`, see
+  [notifications.md](./notifications.md)). Other projects are untouched: their
+  rows keep the old species and their own general Kultur, so nothing they plan
+  with moves. Repairing only a stale public name without changing
+  `crop_species` never mutates private project crops or project history.
 - **The old species is left alone.** It stays published and usable by whatever
   else maps to it correctly. Taking it out of circulation is the separate
   species reject/lifecycle decision, not something this action triggers.

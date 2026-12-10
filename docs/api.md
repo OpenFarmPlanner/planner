@@ -331,6 +331,12 @@ for a new entry. Both keep the moderation rules above, and only the fields you
 name are sent. `revert/` stays available, but a non-moderator's restore is
 always queued for review.
 
+**Public crop names come from the linked species.** When you publish or update
+a species-linked crop in the library, its stored public `name` is derived from
+the linked `CropSpecies`'s canonical (non-regional) name in the entry's
+`original_language_code`, and stays synced if that species is renamed or
+relinked. Your private project crop keeps its own `name`.
+
 **Values a variety only inherits are not published.** A species-linked
 variety that takes a value from your general crop (`inherited_fields` on
 `GET /api/crops/{id}/`) does not send it to the library: `publish-public`

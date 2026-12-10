@@ -1,0 +1,25 @@
+id = "2404-canonical-public-crop-names"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Einträge in der Kulturbibliothek verwenden jetzt immer den offiziellen Namen ihrer Kulturart, sodass Sorten zuverlässig zusammen gruppiert werden."
+
+[text.en]
+summary = "Crop library entries now always use the canonical name of their crop species so varieties stay grouped consistently with their species."
+
+[text.fr]
+summary = "Les entrées de la bibliothèque de cultures utilisent désormais toujours le nom officiel de leur espèce cultivée afin que les variétés restent regroupées."
+
+[text.es]
+summary = "Las entradas de la biblioteca de cultivos usan ahora siempre el nombre oficial de su especie de cultivo para que las variedades se agrupen de forma coherente."
+
+[text.it]
+summary = "Le voci della biblioteca delle colture usano ora sempre il nome ufficiale della propria specie coltivata, così le varietà restano raggruppate in modo coerente."
+
+[text.pt]
+summary = "As entradas da biblioteca de culturas passam a usar sempre o nome oficial da respetiva espécie cultivada para manter as variedades bem agrupadas."
+
+[text.nl]
+summary = "Vermeldingen in de gewassenbibliotheek gebruiken nu altijd de officiële naam van hun gewassoort, zodat rassen consistent bij elkaar gegroepeerd blijven."
