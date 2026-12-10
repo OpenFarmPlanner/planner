@@ -1,11 +1,14 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import type { Crop, CropBulkDeleteSelection } from '../api/types';
+import type { Crop, CropBulkDeleteSelection, CropBulkLibraryUpdateSelection } from '../api/types';
 import { buildCropHierarchy } from './cropHierarchy';
+import { resolveCropLibraryAction } from './cropLibraryAction';
 
 export type CropDeletionTarget = Pick<CropBulkDeleteSelection, 'expected_project_id'> & {
   scope: 'selected';
   crop_ids: number[];
 };
+
+export type CropLibraryUpdateTarget = CropBulkLibraryUpdateSelection;
 
 function cropGroupSelection(crops: readonly Crop[]) {
   const varietiesByParent = new Map<number, number[]>();
@@ -31,10 +34,16 @@ function removeIncompleteParents(ids: Set<number>, groups: ReadonlyMap<number, r
   return ids;
 }
 
+export function isCropEligibleForBulkLibraryUpdate(crop: Crop): boolean {
+  const action = resolveCropLibraryAction(crop);
+  return action.kind === 'pullUpdate' && !action.disabled;
+}
+
 export function useProjectCropSelection(projectId: number | null | undefined, crops: readonly Crop[]) {
   const groups = useMemo(() => cropGroupSelection(crops), [crops]);
   const [selection, setSelection] = useState<{ project: number; ids: ReadonlySet<number> } | null>(null);
   const [target, setTarget] = useState<CropDeletionTarget | null>(null);
+  const [libraryUpdateTarget, setLibraryUpdateTarget] = useState<CropLibraryUpdateTarget | null>(null);
   const [previous, setPrevious] = useState({ projectId, groups });
   const selectionButton = useRef<HTMLButtonElement>(null);
   const controlsId = useId();
@@ -45,12 +54,23 @@ export function useProjectCropSelection(projectId: number | null | undefined, cr
       ? [{ id: crop.id, updated_at: crop.updated_at }]
       : []
   )) : [];
+  const eligibleLibraryUpdateCount = useMemo(() => {
+    if (!selected?.size) return 0;
+    const seen = new Set<number>();
+    for (const crop of crops) {
+      if (crop.id !== undefined && selected.has(crop.id) && isCropEligibleForBulkLibraryUpdate(crop)) {
+        seen.add(crop.id);
+      }
+    }
+    return seen.size;
+  }, [crops, selected]);
 
   if (previous.projectId !== projectId || previous.groups !== groups) {
     setPrevious({ projectId, groups });
     if (previous.projectId !== projectId) {
       setSelection(null);
       setTarget(null);
+      setLibraryUpdateTarget(null);
     } else if (selection) {
       const ids = removeIncompleteParents(new Set(selection.ids), groups);
       if (ids.size !== selection.ids.size) setSelection({ ...selection, ids });
@@ -75,7 +95,7 @@ export function useProjectCropSelection(projectId: number | null | undefined, cr
   };
 
   return {
-    selected, colorResetSelection, selectionButton, controlsId, setSelected, cancel,
+    selected, colorResetSelection, eligibleLibraryUpdateCount, selectionButton, controlsId, setSelected, cancel,
     isMixed: (id: number) => Boolean(selected && !selected.has(id)
       && groups.get(id)?.some(variety => selected.has(variety))),
     setCropSelected: (id: number, checked: boolean) => setSelected([id, ...(groups.get(id) ?? [])], checked),
@@ -87,6 +107,7 @@ export function useProjectCropSelection(projectId: number | null | undefined, cr
     },
     enabled: projectId != null,
     target: target?.expected_project_id === projectId ? target : null,
+    libraryUpdateTarget: libraryUpdateTarget?.expected_project_id === projectId ? libraryUpdateTarget : null,
     toggle: () => {
       if (selected) cancel();
       else if (projectId != null) setSelection({ project: projectId, ids: new Set() });
@@ -96,9 +117,19 @@ export function useProjectCropSelection(projectId: number | null | undefined, cr
         setTarget({ expected_project_id: projectId, scope: 'selected', crop_ids: [...selected] });
       }
     },
+    openLibraryUpdate: () => {
+      if (projectId != null && selected?.size && eligibleLibraryUpdateCount > 0) {
+        setLibraryUpdateTarget({ expected_project_id: projectId, crop_ids: [...selected] });
+      }
+    },
     closeTarget: () => setTarget(null),
     completeTarget: () => {
       setTarget(null);
+      setSelection(null);
+    },
+    closeLibraryUpdateTarget: () => setLibraryUpdateTarget(null),
+    completeLibraryUpdateTarget: () => {
+      setLibraryUpdateTarget(null);
       setSelection(null);
     },
   };

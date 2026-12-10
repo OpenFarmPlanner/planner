@@ -167,6 +167,34 @@ The public Crop Library follows an open-data model:
   confirming in the dialog calls `public-crops/<id>/import/` with
   `mode=update`, so the private crop page and the library page share one
   import/update path.
+- **Bulk-updating selected project crops from the library (#2466).** In
+  multi-selection mode on My crops, "Aus Kulturbibliothek aktualisieren (N)" /
+  "Update from crop library (N)" counts unique selected linked crops/varieties
+  with actionable incoming updates (`resolveCropLibraryAction` → `pullUpdate`,
+  not disabled) and opens one compact batch confirmation dialog backed by the
+  session-only endpoints `POST /api/crops/bulk-library-update/preview/`
+  (read-only, constant query count) and `POST /api/crops/bulk-library-update/`
+  (`farm/services/public_crop_bulk_update.py`). Logical field groups
+  (ranges such as `sowing_depth`, `germination_days`, `stratification_*`,
+  `cultivation`, `seed_rate`, `seeding_requirement`, and `companions`) are
+  classified per crop against the trusted `PublicCropRevision` baseline at
+  `source_public_version` into safe updates, safe fills of genuinely missing
+  effective values (never equating an empty variety override with an empty
+  effective value, never silently restoring intentionally cleared fields, and
+  never silently deleting values removed in the library), protected local pins
+  (always preserved and never unpinned by bulk apply), and unpinned conflicts
+  (including any differing values lacking a trusted baseline). General crops
+  update before varieties so live inheritance picks up parent changes without
+  double-applying or freezing variety overrides. When conflicts exist, the user
+  chooses **Keep local values** (default, without auto-pinning, publishing, or
+  advancing `source_public_version` past unresolved incoming changes),
+  **Take library values** (unpinned conflicts only), or **Decide individually**
+  per crop and group (`take_library`, `keep_local`, `keep_local_and_pin`). A
+  signed preview token and row locks guard against concurrent local or library
+  edits (`409 bulk_library_update_stale_preview`), per-crop identity/lifecycle
+  conflicts isolate via savepoints, writes record one grouped `BatchOperation`
+  (`source="public_library_bulk_update"`, selectively undoable via project
+  history), and the workflow never mutates public entries, proposals, or links.
 - The library page's "Im Projekt aktualisieren" button is disabled when there
   is nothing to pull. `PublicCropSerializer.project_import_status` carries
   `is_up_to_date`, computed by `is_project_crop_up_to_date()` — the same

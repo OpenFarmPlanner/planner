@@ -1039,6 +1039,140 @@ export interface CropBulkDeleteResult {
   failed_count: number;
 }
 
+export interface CropBulkLibraryUpdateSelection {
+  expected_project_id: number;
+  crop_ids: number[];
+}
+
+export type BulkLibraryFieldClassification =
+  | 'safe_update'
+  | 'safe_fill'
+  | 'protected_pin'
+  | 'conflict';
+
+export type BulkLibraryConflictReason =
+  | 'both_changed'
+  | 'local_modified'
+  | 'locally_cleared'
+  | 'library_removed'
+  | 'missing_baseline';
+
+export type BulkLibraryConflictStrategy = 'keep_local' | 'take_library' | 'individual';
+
+export type BulkLibraryGroupDecision = 'take_library' | 'keep_local' | 'keep_local_and_pin';
+
+export type BulkLibraryItemStatus =
+  | 'eligible'
+  | 'up_to_date'
+  | 'rejected'
+  | 'unlinked'
+  | 'unavailable'
+  | 'error';
+
+export interface BulkLibraryFieldChange {
+  field: string;
+  local_value: unknown;
+  public_value: unknown;
+  baseline_value: unknown;
+  pinnable: boolean;
+  pin_blocked_reason: PublicCropSyncPinBlockedReason | null;
+  local_inherited: boolean;
+}
+
+export interface BulkLibraryFieldGroup {
+  group: string;
+  fields: string[];
+  classification: BulkLibraryFieldClassification;
+  conflict_reason: BulkLibraryConflictReason | null;
+  pinnable: boolean;
+  pin_blocked_reason: PublicCropSyncPinBlockedReason | null;
+  local_inherited: boolean;
+  changes: BulkLibraryFieldChange[];
+}
+
+export interface BulkLibraryPreviewItem {
+  crop_id: number;
+  crop_name: string;
+  variety: string;
+  is_variety: boolean;
+  parent_crop_id: number | null;
+  status: BulkLibraryItemStatus;
+  unavailable_reason: string | null;
+  error_code: string | null;
+  public_crop_id: number | null;
+  public_crop_name: string | null;
+  local_version: number | null;
+  public_version: number | null;
+  has_trusted_baseline: boolean;
+  inherits_from_parent_update: boolean;
+  safe_update_count: number;
+  safe_fill_count: number;
+  protected_pin_count: number;
+  conflict_count: number;
+  groups: BulkLibraryFieldGroup[];
+}
+
+export interface BulkLibraryPreviewSummary {
+  selected_count: number;
+  eligible_count: number;
+  up_to_date_count: number;
+  rejected_count: number;
+  unlinked_count: number;
+  unavailable_count: number;
+  error_count: number;
+  safe_update_count: number;
+  safe_fill_count: number;
+  protected_pin_count: number;
+  conflict_count: number;
+  crops_with_conflicts_count: number;
+}
+
+export interface CropBulkLibraryUpdatePreview {
+  preview_token: string;
+  summary: BulkLibraryPreviewSummary;
+  items: BulkLibraryPreviewItem[];
+}
+
+export interface BulkLibraryApplyDecision {
+  crop_id: number;
+  groups: Record<string, BulkLibraryGroupDecision>;
+}
+
+export interface CropBulkLibraryUpdateApplyPayload extends CropBulkLibraryUpdateSelection {
+  request_id: string;
+  preview_token: string;
+  conflict_strategy: BulkLibraryConflictStrategy;
+  decisions?: BulkLibraryApplyDecision[];
+}
+
+export interface BulkLibraryCropOutcome {
+  crop_id: number;
+  crop_name: string;
+  variety: string;
+  status: 'updated' | 'skipped' | 'conflict' | 'failed';
+  reason: string | null;
+  applied_groups: string[];
+  kept_local_groups: string[];
+  pinned_groups: string[];
+  protected_pin_groups: string[];
+  remaining_conflict_count: number;
+}
+
+export interface CropBulkLibraryUpdateResult {
+  batch_id: number | null;
+  updated_count: number;
+  skipped_count: number;
+  conflict_count: number;
+  failed_count: number;
+  applied_safe_updates: number;
+  applied_safe_fills: number;
+  applied_conflict_library: number;
+  kept_local_conflicts: number;
+  pinned_conflicts: number;
+  protected_pins: number;
+  outcomes: BulkLibraryCropOutcome[];
+}
+
 export interface PublicCropMatchResponse {
   exists: boolean;
   crop: Pick<PublicCrop, 'id' | 'name' | 'variety'> | null;

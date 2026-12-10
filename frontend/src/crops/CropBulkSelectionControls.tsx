@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import { Box, Button, Checkbox, Stack, Typography } from '@mui/material';
 import type { Crop } from '../api/types';
+import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
 import { formatCropDisplayName } from './cropDisplay';
 import type { ProjectCropSelection } from './useProjectCropSelection';
@@ -15,9 +17,10 @@ export function CropBulkSelectionActions({ selection, visibleIds, onOpenPreview,
   if (!selection.selected) return null;
   const selectableIds = selection.eligibleVisibleIds(visibleIds);
   const allVisible = selectableIds.length > 0 && selectableIds.every(id => selection.selected?.has(id));
+  const eligibleCount = selection.eligibleLibraryUpdateCount;
   return (
     <Stack id={selection.controlsId} direction="row" useFlexGap sx={{
-      alignItems: 'center', flexWrap: 'wrap', columnGap: 0.5, px: 1, py: 0.5, flexShrink: 0,
+      alignItems: 'center', flexWrap: 'wrap', columnGap: 0.5, rowGap: 0.5, px: 1, py: 0.5, flexShrink: 0,
     }}>
       <Typography variant="body2" role="status">
         {t('library.batchImport.selected', { count: selection.selected.size })}
@@ -27,6 +30,26 @@ export function CropBulkSelectionActions({ selection, visibleIds, onOpenPreview,
         {t(allVisible ? 'library.batchImport.clearVisible' : 'library.batchImport.selectVisible', { count: selectableIds.length })}
       </Button>
       <Button size="small" onClick={selection.cancel}>{t('library.batchImport.cancelSelection')}</Button>
+      <DisabledActionTooltip
+        title={eligibleCount === 0 ? t('library.bulkUpdate.noEligibleTooltip') : ''}
+        disableInteractive
+        placement="top"
+      >
+        <Button
+          size="small"
+          color="info"
+          variant="contained"
+          startIcon={<ArrowDownwardIcon fontSize="small" />}
+          disabled={eligibleCount === 0}
+          data-testid="crop-bulk-library-update-action"
+          onClick={() => {
+            onOpenPreview?.();
+            selection.openLibraryUpdate();
+          }}
+        >
+          {t('library.bulkUpdate.action', { count: eligibleCount })}
+        </Button>
+      </DisabledActionTooltip>
       {onResetColors && selection.colorResetSelection.length > 0 ? (
         <Button size="small" onClick={() => {
           onOpenPreview?.();

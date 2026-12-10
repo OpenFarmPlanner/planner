@@ -1,0 +1,32 @@
+id = "2466-bulk-library-update"
+category = "new"
+highlight = true
+link = "/app/crops"
+
+[text.de]
+summary = "Du kannst jetzt mehrere ausgewählte Kulturen unter Meine Kulturen in einem Schritt aus der Kulturbibliothek aktualisieren."
+details = "Sichere Änderungen und fehlende Werte werden direkt übernommen, lokal fixierte Werte bleiben geschützt und bei Konflikten kannst du gesammelt oder einzeln entscheiden."
+
+[text.en]
+summary = "You can now update multiple selected crops under My crops from the crop library in one step."
+details = "Safe updates and missing values apply automatically, locally pinned values stay protected, and for conflicts you can pick a batch choice or decide individually."
+
+[text.fr]
+summary = "Vous pouvez désormais mettre à jour en une seule étape plusieurs cultures sélectionnées dans Mes cultures depuis la bibliothèque de cultures."
+details = "Les mises à jour sûres et les valeurs manquantes s'appliquent automatiquement, les valeurs épinglées restent protégées et, en cas de conflit, vous choisissez en bloc ou individuellement."
+
+[text.es]
+summary = "Ahora puedes actualizar varios cultivos seleccionados en Mis cultivos desde la biblioteca de cultivos en un solo paso."
+details = "Las actualizaciones seguras y los valores faltantes se aplican automáticamente, los valores fijados localmente siguen protegidos y ante conflictos puedes decidir en lote o individualmente."
+
+[text.it]
+summary = "Ora puoi aggiornare in un solo passaggio più colture selezionate in Le mie colture dalla biblioteca delle colture."
+details = "Gli aggiornamenti sicuri e i valori mancanti si applicano automaticamente, i valori fissati localmente restano protetti e in caso di conflitto scegli in blocco o singolarmente."
+
+[text.pt]
+summary = "Agora é possível atualizar várias culturas selecionadas em As minhas culturas a partir da biblioteca de culturas num único passo."
+details = "As atualizações seguras e os valores em falta aplicam-se automaticamente, os valores fixados localmente mantêm-se protegidos e, em caso de conflito, decide-se em bloco ou individualmente."
+
+[text.nl]
+summary = "Je kunt nu meerdere geselecteerde gewassen onder Mijn gewassen in één stap bijwerken vanuit de gewassenbibliotheek."
+details = "Veilige updates en ontbrekende waarden worden automatisch toegepast, lokaal vastgezette waarden blijven beschermd en bij conflicten kies je samen of afzonderlijk."

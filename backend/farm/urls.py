@@ -36,6 +36,10 @@ from .crops.views.bulk_deletion import (
     BulkCropDeletionView,
     BulkCropRecoveryView,
 )
+from .crops.views.bulk_library_update import (
+    BulkCropLibraryUpdateApplyView,
+    BulkCropLibraryUpdatePreviewView,
+)
 from .crops.views.task_templates import CropTaskTemplateViewSet
 from .feedback.views import FeedbackView
 from .history.views import (
@@ -133,6 +137,16 @@ urlpatterns = [
         name='crop-bulk-delete-preview',
     ),
     path('crops/bulk-delete/undo/', BulkCropRecoveryView.as_view(), name='crop-bulk-delete-undo'),
+    path(
+        'crops/bulk-library-update/',
+        BulkCropLibraryUpdateApplyView.as_view(),
+        name='crop-bulk-library-update',
+    ),
+    path(
+        'crops/bulk-library-update/preview/',
+        BulkCropLibraryUpdatePreviewView.as_view(),
+        name='crop-bulk-library-update-preview',
+    ),
     # Agent API: OpenAPI description plus the two-step crop import.
     # Registered before the router so the fixed `preview/` segment is not
     # swallowed by the draft-id route.

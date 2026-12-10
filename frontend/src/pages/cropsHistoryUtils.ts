@@ -345,6 +345,9 @@ function batchBaseText(
   t: TFunction<'crops'>,
 ): string {
   if (operationType === 'crop_import') {
+    if (context.source === 'public_library_bulk_update') {
+      return t('library.bulkUpdate.historySummary', { count: Number(context.updated_count ?? 0) });
+    }
     return t('history.import.summary', { count: Number(context.created_count ?? 0) + Number(context.updated_count ?? 0) });
   }
   if (operationType === 'crop_bulk_delete') {
@@ -380,7 +383,12 @@ export function getBatchSummary(entry: CropHistoryEntry, t: TFunction<'crops'>):
   const context = (entry.batch_context ?? {}) as Record<string, unknown>;
 
   if (entry.batch_operation_type === 'batch_reverted') {
-    if (context.reverted_operation_type === 'crop_import') return t('history.import.undone');
+    if (context.reverted_operation_type === 'crop_import') {
+      if (context.source === 'public_library_bulk_update') {
+        return t('library.bulkUpdate.historyUndone');
+      }
+      return t('history.import.undone');
+    }
     return t('history.batch.reverted', {
       what: batchBaseText(String(context.reverted_operation_type ?? ''), context, t),
     });

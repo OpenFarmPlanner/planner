@@ -246,6 +246,59 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assertEqual([row['id'] for row in required], [row.pk for row in varieties])
         self.assertEqual([row['parent_id'] for row in required], payload['crop_ids'])
 
+    def test_bulk_library_update_preview_keeps_constant_query_counts(self):
+        from farm.services.public_crops import (
+            ensure_public_crop_revision,
+            update_public_crop_directly,
+        )
+
+        linked_crops = []
+        for index in range(6):
+            species = CropSpecies.objects.create(
+                name=f'Bulk library query species {index}', status=CropSpecies.STATUS_PUBLISHED,
+            )
+            CropSpeciesTranslation.objects.create(
+                species=species, language_code='en', common_name=f'Bulk species {index}',
+            )
+            public_crop = PublicCrop.objects.create(
+                crop_species=species,
+                name=species.name,
+                status=PublicCrop.STATUS_PUBLISHED,
+                version=1,
+                growth_duration_days=50 + index,
+                harvest_duration_days=20,
+                created_by=self.user,
+                original_language_code='en',
+            )
+            ensure_public_crop_revision(public_crop)
+            crop = Crop.objects.create(
+                project=self.project,
+                crop_species=species,
+                name=species.name,
+                source_public_crop=public_crop,
+                derived_from_public_crop=public_crop,
+                source_public_version=1,
+                growth_duration_days=50 + index,
+                harvest_duration_days=20,
+            )
+            update_public_crop_directly(
+                public_crop=public_crop,
+                user=self.user,
+                data={'growth_duration_days': 65 + index},
+            )
+            linked_crops.append(crop)
+
+        url = '/openfarmplanner/api/crops/bulk-library-update/preview/'
+        payload = {'expected_project_id': self.project.pk, 'crop_ids': [linked_crops[0].pk]}
+        with CaptureQueriesContext(connection) as queries:
+            small = self.client.post(url, payload, format='json')
+        self.assertEqual(small.status_code, 200, small.json())
+        payload['crop_ids'] = [crop.pk for crop in linked_crops]
+        with self.assertNumQueries(len(queries)):
+            response = self.client.post(url, payload, format='json')
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.json()['summary']['eligible_count'], len(linked_crops))
+
     def test_yield_comparison_filters_and_results_keep_constant_query_counts(self):
         season = Season.objects.create(
             project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),

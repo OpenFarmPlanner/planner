@@ -6,6 +6,18 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Add bulk updating of selected project crops from linked public crop-library
+  entries (`POST /api/crops/bulk-library-update/preview/` and
+  `POST /api/crops/bulk-library-update/`, session-only, #2466): classifies
+  logical field groups against trusted `PublicCropRevision` baselines into safe
+  updates, safe fills, protected local pins, and unpinned conflicts; updates
+  general crops before varieties to preserve live inheritance without frozen
+  overrides; supports `keep_local` (default), `take_library`, and per-crop/group
+  `individual` resolution with optional pinning; enforces signed preview-token
+  concurrency checks, bounded batch limits, savepoint-isolated per-crop
+  validation, and one grouped `BatchOperation` (`source="public_library_bulk_update"`)
+  with selective undo; adds the multi-selection action and compact confirmation
+  dialog on My crops without mutating public library entries or proposals.
 - Derive `PublicCrop.name` and `name_normalized` from the linked `CropSpecies`
   in the entry's `original_language_code` (canonical, non-regional name) on
   publication, republish, proposal approval, restore, species relink, and

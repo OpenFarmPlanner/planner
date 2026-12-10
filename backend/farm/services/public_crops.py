@@ -2033,11 +2033,13 @@ def build_public_crop_sync_preview(
     return preview
 
 
-def _set_project_library_value(crop: Crop, field: str, value: Any) -> None:
+def _set_project_library_value(
+    crop: Crop, field: str, value: Any, *, index: GeneralCropIndex | None = None,
+) -> None:
     if field == 'plant_health':
         if value is None and get_crop_field_value(crop, field) is None:
             return
-        effective = resolve_crop_field(crop, field)
+        effective = resolve_crop_field(crop, field, index)
         comparison = effective
         if get_crop_field_value(crop, field) is None and not plant_health_identities(effective):
             comparison = None
@@ -2051,7 +2053,11 @@ def _set_project_library_value(crop: Crop, field: str, value: Any) -> None:
 
 
 def _pull_public_crop_fields(
-    *, crop: Crop, public_crop: PublicCrop, fields: Sequence[str],
+    *,
+    crop: Crop,
+    public_crop: PublicCrop,
+    fields: Sequence[str],
+    index: GeneralCropIndex | None = None,
 ) -> list[str]:
     """Copy ``fields`` from ``public_crop`` onto ``crop`` (unsaved); returns the ones written.
 
@@ -2061,7 +2067,7 @@ def _pull_public_crop_fields(
     A pinned field is never overwritten; releasing the pin comes first.
     """
     remote = _copy_fields(public_crop)
-    effective = _resolved_comparison_fields(crop)
+    effective = _resolved_comparison_fields(crop, index)
     pinned = effective_library_pinned_fields(crop)
     written = [
         field for field in fields
@@ -2069,7 +2075,7 @@ def _pull_public_crop_fields(
         and not _same_public_field_value(field, effective[field], remote[field])
     ]
     for field in written:
-        _set_project_library_value(crop, field, remote[field])
+        _set_project_library_value(crop, field, remote[field], index=index)
     if (
         COMPANIONS_FIELD in fields
         and COMPANIONS_FIELD not in pinned

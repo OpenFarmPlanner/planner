@@ -1,0 +1,483 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { vi } from 'vitest';
+import type { Crop, CropBulkLibraryUpdatePreview, CropBulkLibraryUpdateResult } from '../api/types';
+import { CropBulkLibraryUpdateDialog } from '../crops/CropBulkLibraryUpdateDialog';
+import { CropBulkSelectionActions } from '../crops/CropBulkSelectionControls';
+import { useProjectCropSelection } from '../crops/useProjectCropSelection';
+import { getBatchSummary } from '../pages/cropsHistoryUtils';
+import i18n from '../i18n';
+
+const api = vi.hoisted(() => ({
+  bulkLibraryUpdatePreview: vi.fn(),
+  bulkLibraryUpdate: vi.fn(),
+}));
+
+vi.mock('../api/api', () => ({ cropAPI: api }));
+
+function makePreview(overrides: Partial<CropBulkLibraryUpdatePreview> = {}): CropBulkLibraryUpdatePreview {
+  return {
+    preview_token: 'tok-safe',
+    summary: {
+      selected_count: 3,
+      eligible_count: 2,
+      up_to_date_count: 0,
+      rejected_count: 0,
+      unlinked_count: 1,
+      unavailable_count: 0,
+      error_count: 0,
+      safe_update_count: 2,
+      safe_fill_count: 1,
+      protected_pin_count: 1,
+      conflict_count: 0,
+      crops_with_conflicts_count: 0,
+    },
+    items: [
+      {
+        crop_id: 10,
+        crop_name: 'Tomate',
+        variety: '',
+        is_variety: false,
+        parent_crop_id: null,
+        status: 'eligible',
+        unavailable_reason: null,
+        error_code: null,
+        public_crop_id: 100,
+        public_crop_name: 'Tomate',
+        local_version: 1,
+        public_version: 2,
+        has_trusted_baseline: true,
+        inherits_from_parent_update: false,
+        safe_update_count: 1,
+        safe_fill_count: 1,
+        protected_pin_count: 1,
+        conflict_count: 0,
+        groups: [
+          {
+            group: 'growth_duration_days',
+            fields: ['growth_duration_days'],
+            classification: 'safe_update',
+            conflict_reason: null,
+            pinnable: true,
+            pin_blocked_reason: null,
+            local_inherited: false,
+            changes: [{
+              field: 'growth_duration_days',
+              local_value: 60,
+              public_value: 70,
+              baseline_value: 60,
+              pinnable: true,
+              pin_blocked_reason: null,
+              local_inherited: false,
+            }],
+          },
+          {
+            group: 'sowing_depth',
+            fields: ['sowing_depth_m', 'sowing_depth_max_m'],
+            classification: 'safe_fill',
+            conflict_reason: null,
+            pinnable: false,
+            pin_blocked_reason: 'empty',
+            local_inherited: false,
+            changes: [
+              {
+                field: 'sowing_depth_m',
+                local_value: null,
+                public_value: 0.01,
+                baseline_value: null,
+                pinnable: false,
+                pin_blocked_reason: 'empty',
+                local_inherited: false,
+              },
+              {
+                field: 'sowing_depth_max_m',
+                local_value: null,
+                public_value: 0.02,
+                baseline_value: null,
+                pinnable: false,
+                pin_blocked_reason: 'empty',
+                local_inherited: false,
+              },
+            ],
+          },
+          {
+            group: 'harvest_duration_days',
+            fields: ['harvest_duration_days'],
+            classification: 'protected_pin',
+            conflict_reason: null,
+            pinnable: false,
+            pin_blocked_reason: null,
+            local_inherited: false,
+            changes: [{
+              field: 'harvest_duration_days',
+              local_value: 45,
+              public_value: 50,
+              baseline_value: 40,
+              pinnable: true,
+              pin_blocked_reason: null,
+              local_inherited: false,
+            }],
+          },
+        ],
+      },
+      {
+        crop_id: 11,
+        crop_name: 'Paprika',
+        variety: 'Pusztagold',
+        is_variety: true,
+        parent_crop_id: null,
+        status: 'eligible',
+        unavailable_reason: null,
+        error_code: null,
+        public_crop_id: 101,
+        public_crop_name: 'Paprika (Pusztagold)',
+        local_version: 1,
+        public_version: 2,
+        has_trusted_baseline: true,
+        inherits_from_parent_update: false,
+        safe_update_count: 1,
+        safe_fill_count: 0,
+        protected_pin_count: 0,
+        conflict_count: 0,
+        groups: [
+          {
+            group: 'growth_duration_days',
+            fields: ['growth_duration_days'],
+            classification: 'safe_update',
+            conflict_reason: null,
+            pinnable: true,
+            pin_blocked_reason: null,
+            local_inherited: false,
+            changes: [{
+              field: 'growth_duration_days',
+              local_value: 75,
+              public_value: 80,
+              baseline_value: 75,
+              pinnable: true,
+              pin_blocked_reason: null,
+              local_inherited: false,
+            }],
+          },
+        ],
+      },
+      {
+        crop_id: 12,
+        crop_name: 'Eigener Kohl',
+        variety: '',
+        is_variety: false,
+        parent_crop_id: null,
+        status: 'unlinked',
+        unavailable_reason: null,
+        error_code: null,
+        public_crop_id: null,
+        public_crop_name: null,
+        local_version: null,
+        public_version: null,
+        has_trusted_baseline: false,
+        inherits_from_parent_update: false,
+        safe_update_count: 0,
+        safe_fill_count: 0,
+        protected_pin_count: 0,
+        conflict_count: 0,
+        groups: [],
+      },
+    ],
+    ...overrides,
+  };
+}
+
+function makeConflictPreview(): CropBulkLibraryUpdatePreview {
+  const base = makePreview();
+  return {
+    ...base,
+    preview_token: 'tok-conflict',
+    summary: {
+      ...base.summary,
+      conflict_count: 2,
+      crops_with_conflicts_count: 1,
+    },
+    items: [
+      {
+        ...base.items[0],
+        conflict_count: 2,
+        groups: [
+          ...base.items[0].groups,
+          {
+            group: 'expected_yield',
+            fields: ['expected_yield'],
+            classification: 'conflict',
+            conflict_reason: 'both_changed',
+            pinnable: true,
+            pin_blocked_reason: null,
+            local_inherited: false,
+            changes: [{
+              field: 'expected_yield',
+              local_value: 6.5,
+              public_value: 5.0,
+              baseline_value: 4.0,
+              pinnable: true,
+              pin_blocked_reason: null,
+              local_inherited: false,
+            }],
+          },
+          {
+            group: 'notes',
+            fields: ['notes'],
+            classification: 'conflict',
+            conflict_reason: 'locally_cleared',
+            pinnable: false,
+            pin_blocked_reason: 'empty',
+            local_inherited: false,
+            changes: [{
+              field: 'notes',
+              local_value: '',
+              public_value: 'Sonniger Standort',
+              baseline_value: 'Alter Hinweis',
+              pinnable: false,
+              pin_blocked_reason: 'empty',
+              local_inherited: false,
+            }],
+          },
+        ],
+      },
+      ...base.items.slice(1),
+    ],
+  };
+}
+
+function makeResult(overrides: Partial<CropBulkLibraryUpdateResult> = {}): CropBulkLibraryUpdateResult {
+  return {
+    batch_id: 55,
+    updated_count: 2,
+    skipped_count: 1,
+    conflict_count: 0,
+    failed_count: 0,
+    applied_safe_updates: 2,
+    applied_safe_fills: 1,
+    applied_conflict_library: 0,
+    kept_local_conflicts: 0,
+    pinned_conflicts: 0,
+    protected_pins: 1,
+    outcomes: [],
+    ...overrides,
+  };
+}
+
+function SelectionBarHarness({ crops, initialIds }: { crops: Crop[]; initialIds: number[] }) {
+  const selection = useProjectCropSelection(7, crops);
+  if (!selection.selected) {
+    return <button type="button" onClick={() => {
+      selection.toggle();
+    }}>start</button>;
+  }
+  return (
+    <>
+      <button type="button" onClick={() => selection.setSelected(initialIds, true)}>pick</button>
+      <CropBulkSelectionActions selection={selection} visibleIds={crops.map((c) => c.id!)} />
+      {selection.libraryUpdateTarget ? (
+        <span data-testid="opened-target">{selection.libraryUpdateTarget.crop_ids.join(',')}</span>
+      ) : null}
+    </>
+  );
+}
+
+beforeEach(async () => {
+  api.bulkLibraryUpdatePreview.mockReset();
+  api.bulkLibraryUpdate.mockReset();
+  await i18n.changeLanguage('de');
+});
+
+describe('CropBulkSelectionActions bulk library update trigger', () => {
+  it('shows eligible count, disables when 0, and opens with selected IDs when eligible > 0', () => {
+    const crops: Crop[] = [
+      { id: 1, name: 'Tomate', source_public_crop: 10, public_update_available: true },
+      { id: 2, name: 'Möhre', source_public_crop: 11, public_update_available: false },
+      { id: 3, name: 'Eigene Kultur' },
+    ];
+    render(<SelectionBarHarness crops={crops} initialIds={[1, 2, 3]} />);
+    fireEvent.click(screen.getByText('start'));
+
+    const actionBtn = screen.getByTestId('crop-bulk-library-update-action');
+    expect(actionBtn).toBeDisabled();
+    expect(actionBtn).toHaveTextContent('Aus Kulturbibliothek aktualisieren (0)');
+
+    fireEvent.click(screen.getByText('pick'));
+    expect(actionBtn).not.toBeDisabled();
+    expect(actionBtn).toHaveTextContent('Aus Kulturbibliothek aktualisieren (1)');
+
+    fireEvent.click(actionBtn);
+    expect(screen.getByTestId('opened-target')).toHaveTextContent('1,2,3');
+  });
+});
+
+describe('CropBulkLibraryUpdateDialog', () => {
+  it('omits conflict controls when there are no conflicts, supports expandable details and single confirmation', async () => {
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: makePreview() });
+    api.bulkLibraryUpdate.mockResolvedValue({ data: makeResult() });
+    const onComplete = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10, 11, 12] }}
+        onClose={onClose}
+        onComplete={onComplete}
+      />,
+    );
+
+    await screen.findByTestId('bulk-library-summary');
+    expect(screen.queryByTestId('bulk-library-conflict-strategy')).not.toBeInTheDocument();
+    expect(screen.getByTestId('bulk-library-skipped-summary')).toHaveTextContent('1 nicht verknüpft');
+    expect(screen.getByTestId('bulk-library-pull-only-note')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /teilen|veröffentlichen/i })).not.toBeInTheDocument();
+
+    // Expand proposed details and check logical sowing_depth range formatting.
+    fireEvent.click(screen.getByTestId('bulk-library-details-toggle'));
+    const details = await screen.findByTestId('bulk-library-details-panel');
+    expect(details).toHaveTextContent('Tomate');
+    expect(details).toHaveTextContent('Saattiefe (cm)');
+    expect(details).toHaveTextContent('1–2 cm');
+    expect(details).toHaveTextContent('Eigener Kohl');
+
+    fireEvent.click(screen.getByTestId('bulk-library-confirm-button'));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    expect(api.bulkLibraryUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      expected_project_id: 7,
+      crop_ids: [10, 11, 12],
+      preview_token: 'tok-safe',
+      conflict_strategy: 'keep_local',
+    }));
+  });
+
+  it('defaults to keep_local for conflicts, preserves individual decisions across strategy switches, and submits mixed decisions', async () => {
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: makeConflictPreview() });
+    api.bulkLibraryUpdate.mockResolvedValue({ data: makeResult({ pinned_conflicts: 1, applied_conflict_library: 1 }) });
+    const onComplete = vi.fn();
+
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10, 11, 12] }}
+        onClose={vi.fn()}
+        onComplete={onComplete}
+      />,
+    );
+
+    await screen.findByTestId('bulk-library-conflict-strategy');
+    const keepLocalRadio = screen.getByRole('radio', { name: /Lokale Werte behalten/i });
+    const takeLibraryRadio = screen.getByRole('radio', { name: /Bibliothekswerte übernehmen/i });
+    const individualRadio = screen.getByRole('radio', { name: /Einzeln entscheiden/i });
+    expect(keepLocalRadio).toBeChecked();
+
+    // Switch to individual review and choose pin for expected_yield, library for notes.
+    fireEvent.click(individualRadio);
+    await screen.findByTestId('bulk-library-individual-review');
+
+    // Locally cleared empty notes cannot be pinned (disabled option).
+    const notesPinCard = screen.getByTestId('bulk-library-decision-10-notes-pin');
+    expect(notesPinCard).toHaveAttribute('data-disabled', 'true');
+
+    fireEvent.click(screen.getByTestId('bulk-library-decision-10-expected_yield-pin'));
+    fireEvent.click(screen.getByTestId('bulk-library-decision-10-notes-library'));
+    expect(screen.getByTestId('bulk-library-decision-10-expected_yield-pin')).toHaveAttribute('data-selected', 'true');
+
+    // Switch away to take_library and back to individual: choices must be preserved!
+    fireEvent.click(takeLibraryRadio);
+    expect(screen.queryByTestId('bulk-library-individual-review')).not.toBeInTheDocument();
+    fireEvent.click(individualRadio);
+    expect(screen.getByTestId('bulk-library-decision-10-expected_yield-pin')).toHaveAttribute('data-selected', 'true');
+    expect(screen.getByTestId('bulk-library-decision-10-notes-library')).toHaveAttribute('data-selected', 'true');
+
+    fireEvent.click(screen.getByTestId('bulk-library-confirm-button'));
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    expect(api.bulkLibraryUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      conflict_strategy: 'individual',
+      decisions: [{
+        crop_id: 10,
+        groups: {
+          expected_yield: 'keep_local_and_pin',
+          notes: 'take_library',
+        },
+      }],
+    }));
+  });
+
+  it('cancels without mutations, handles stale preview & network retry with same request_id, and shows partial outcomes', async () => {
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: makePreview() });
+    const onClose = vi.fn();
+    const { unmount } = render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10, 11, 12] }}
+        onClose={onClose}
+        onComplete={vi.fn()}
+      />,
+    );
+    await screen.findByTestId('bulk-library-summary');
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(api.bulkLibraryUpdate).not.toHaveBeenCalled();
+    unmount();
+
+    // Retry keeps exact same request_id after transient error, then displays partial conflict outcome.
+    api.bulkLibraryUpdatePreview.mockResolvedValue({ data: makePreview() });
+    api.bulkLibraryUpdate
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockResolvedValueOnce({
+        data: makeResult({
+          updated_count: 1,
+          conflict_count: 1,
+          outcomes: [{
+            crop_id: 10,
+            crop_name: 'Tomate',
+            variety: '',
+            status: 'conflict',
+            reason: 'crop_name_conflict',
+            applied_groups: [],
+            kept_local_groups: [],
+            pinned_groups: [],
+            protected_pin_groups: [],
+            remaining_conflict_count: 1,
+          }],
+        }),
+      });
+    const onPartialRefresh = vi.fn();
+    render(
+      <CropBulkLibraryUpdateDialog
+        target={{ expected_project_id: 7, crop_ids: [10, 11, 12] }}
+        onClose={vi.fn()}
+        onComplete={vi.fn()}
+        onPartialRefresh={onPartialRefresh}
+      />,
+    );
+    await screen.findByTestId('bulk-library-summary');
+    fireEvent.click(screen.getByTestId('bulk-library-confirm-button'));
+    await screen.findByTestId('bulk-library-unknown-outcome');
+
+    fireEvent.click(screen.getByTestId('bulk-library-confirm-button'));
+    const partial = await screen.findByTestId('bulk-library-partial-outcome');
+    expect(within(partial).getByText(/Tomate/)).toBeInTheDocument();
+    expect(onPartialRefresh).toHaveBeenCalledTimes(1);
+    const firstReqId = api.bulkLibraryUpdate.mock.calls[0][0].request_id;
+    const secondReqId = api.bulkLibraryUpdate.mock.calls[1][0].request_id;
+    expect(firstReqId).toBe(secondReqId);
+  });
+
+  it('formats grouped history summary and undo label for bulk library updates', () => {
+    const t = i18n.getFixedT('de', 'crops');
+    expect(getBatchSummary({
+      id: 1,
+      history_date: '2026-12-10T00:00:00Z',
+      is_batch: true,
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'public_library_bulk_update', updated_count: 3 },
+      changes: [],
+    }, t)).toBe('3 Kulturen aus der Kulturbibliothek aktualisiert');
+
+    expect(getBatchSummary({
+      id: 2,
+      history_date: '2026-12-10T00:00:00Z',
+      is_batch: true,
+      batch_operation_type: 'batch_reverted',
+      batch_context: { reverted_operation_type: 'crop_import', source: 'public_library_bulk_update' },
+      changes: [],
+    }, t)).toBe('Aktualisierung aus der Kulturbibliothek rückgängig gemacht');
+  });
+});
