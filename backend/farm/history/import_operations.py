@@ -375,15 +375,18 @@ def undo_crop_import(project: Project, batch: BatchOperation, *, user_name: str)
             project, current, user_name=user_name,
             action=EntityRevision.ACTION_UPDATED, automatic_backup=True,
         )
+        revert_context = {
+            "reverted_operation_type": BatchOperation.TYPE_CROP_IMPORT,
+            "_library_import": _REQUEST_FINGERPRINT in batch.context,
+            "created_count": preview["created_count"],
+            "updated_count": preview["updated_count"],
+        }
+        if batch.context.get("source"):
+            revert_context["source"] = batch.context["source"]
         revert = start_batch_operation(
             project=project,
             operation_type=BatchOperation.TYPE_REVERTED,
-            context={
-                "reverted_operation_type": BatchOperation.TYPE_CROP_IMPORT,
-                "_library_import": _REQUEST_FINGERPRINT in batch.context,
-                "created_count": preview["created_count"],
-                "updated_count": preview["updated_count"],
-            },
+            context=revert_context,
             user_name=user_name,
         )
         with revision_batch(revert):

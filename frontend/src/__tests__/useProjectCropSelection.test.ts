@@ -72,4 +72,39 @@ it('keeps new varieties unselected after a reload and resets on project changes'
   rerender({ projectId: project + 1, rows });
   expect(result.current.selected).toBeNull();
   expect(result.current.target).toBeNull();
+  expect(result.current.libraryUpdateTarget).toBeNull();
 });
+
+it('counts only unique selected linked crops with actionable incoming library updates', () => {
+  const mixed: Crop[] = [
+    { id: 1, name: 'Tomato', crop_species: 10, source_public_crop: 101, public_update_available: true },
+    { id: 2, name: 'Tomato', crop_species: 10, variety: 'Roma', source_public_crop: 102, public_update_available: true },
+    { id: 3, name: 'Tomato', crop_species: 10, variety: 'Cherry', source_public_crop: 103, public_update_available: false },
+    { id: 4, name: 'Chard' },
+    { id: 5, name: 'Kale', source_public_crop: 105, public_update_available: true, public_crop_species_pending: true },
+    { id: 6, name: 'Spinach', source_public_crop: 106, public_update_available: true, public_publish_blocked_reason: 'entry_withdrawn' },
+    { id: 7, name: 'Leek', source_public_crop: 107, public_update_available: false, public_update_rejected: true },
+  ];
+  const { result } = renderHook(() => useProjectCropSelection(project, mixed));
+  act(() => result.current.toggle());
+  expect(result.current.eligibleLibraryUpdateCount).toBe(0);
+
+  // Selecting parent adds parent + Roma + Cherry; only parent (1) and Roma (2) are eligible.
+  act(() => result.current.setCropSelected(1, true));
+  expect(result.current.eligibleLibraryUpdateCount).toBe(2);
+
+  // Adding unlinked (4), pending species (5), withdrawn (6), rejected (7) does not raise count.
+  act(() => result.current.setSelected([4, 5, 6, 7], true));
+  expect(result.current.eligibleLibraryUpdateCount).toBe(2);
+
+  act(() => result.current.openLibraryUpdate());
+  expect(result.current.libraryUpdateTarget).toEqual({
+    expected_project_id: project,
+    crop_ids: [1, 2, 3, 4, 5, 6, 7],
+  });
+
+  act(() => result.current.completeLibraryUpdateTarget());
+  expect(result.current.libraryUpdateTarget).toBeNull();
+  expect(result.current.selected).toBeNull();
+});
+

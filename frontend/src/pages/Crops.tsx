@@ -18,9 +18,15 @@ import { useTranslation } from '../i18n';
 import { FALLBACK_LANGUAGE, normalizeLanguageTag } from '../i18n/languages';
 import PageContainer from '../components/layout/PageContainer';
 import { bedAPI, cropAPI, fieldAPI, type Crop } from '../api/api';
-import type { CropBulkDeleteResult, CropColorResetEntry, CropHistoryEntry } from '../api/types';
+import type {
+  CropBulkDeleteResult,
+  CropBulkLibraryUpdateResult,
+  CropColorResetEntry,
+  CropHistoryEntry,
+} from '../api/types';
 import { CropDetail } from '../crops/CropDetail';
 import { CropBulkDeletionDialog } from '../crops/CropBulkDeletionDialog';
+import { CropBulkLibraryUpdateDialog } from '../crops/CropBulkLibraryUpdateDialog';
 import { useProjectCropSelection } from '../crops/useProjectCropSelection';
 import { CropForm, type FirstVarietyDraft } from '../crops/CropForm';
 import { PublicCropLibraryDialog } from '../crop-library/components/PublicCropLibraryDialog';
@@ -131,6 +137,7 @@ function Crops() {
   const exportViewRef = useRef<((records: Crop[]) => Crop[]) | null>(null);
   const bulkSelection = useProjectCropSelection(activeProjectId, crops);
   const bulkTarget = bulkSelection.target;
+  const bulkLibraryUpdateTarget = bulkSelection.libraryUpdateTarget;
   const isCropsLoading = shouldShowProjectRequiredState ? false : isFetchingCrops;
   const hasFields = shouldShowProjectRequiredState ? false : hasFieldsLoaded;
   const hasBeds = shouldShowProjectRequiredState ? false : hasBedsLoaded;
@@ -274,6 +281,18 @@ function Crops() {
     bulkSelection.completeTarget();
     setBulkUndo({ projectId, result });
     void loadCrops(undefined, projectId);
+  };
+
+  const completeBulkLibraryUpdate = (projectId: number, result: CropBulkLibraryUpdateResult) => {
+    if (Number(window.localStorage.getItem('activeProjectId')) !== projectId) return;
+    bulkSelection.completeLibraryUpdateTarget();
+    void loadCrops(undefined, projectId);
+    showSnackbar(
+      result.updated_count > 0
+        ? t('library.bulkUpdate.completed', { count: result.updated_count })
+        : t('library.bulkUpdate.completedNoChanges'),
+      result.updated_count > 0 ? 'success' : 'info',
+    );
   };
 
   const resetSelectedColors = async () => {
@@ -1175,6 +1194,16 @@ function Crops() {
             membership.project_id === bulkTarget.expected_project_id && membership.role === 'admin') ?? false}
           onClose={bulkSelection.closeTarget}
           onComplete={result => completeBulkDeletion(bulkTarget.expected_project_id, result)}
+        />
+      ) : null}
+      {bulkLibraryUpdateTarget ? (
+        <CropBulkLibraryUpdateDialog
+          target={bulkLibraryUpdateTarget}
+          onClose={bulkSelection.closeLibraryUpdateTarget}
+          onComplete={result => completeBulkLibraryUpdate(bulkLibraryUpdateTarget.expected_project_id, result)}
+          onPartialRefresh={() => {
+            void loadCrops(undefined, bulkLibraryUpdateTarget.expected_project_id);
+          }}
         />
       ) : null}
       <ConfirmationDialog

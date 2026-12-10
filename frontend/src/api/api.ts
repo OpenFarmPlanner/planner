@@ -30,6 +30,10 @@ import type {
   CropBulkDeletePreview,
   CropBulkDeleteResult,
   CropBulkDeleteSelection,
+  CropBulkLibraryUpdateApplyPayload,
+  CropBulkLibraryUpdatePreview,
+  CropBulkLibraryUpdateResult,
+  CropBulkLibraryUpdateSelection,
   Location,
   LocationPathSpacing,
   Field,
@@ -211,6 +215,10 @@ export const cropAPI = {
   }) => http.post<CropBulkDeleteResult>('/crops/bulk-delete/', payload),
   recoverBulkDelete: (expected_project_id: number, batch_id: number) =>
     http.post<{ restored_count: number }>('/crops/bulk-delete/undo/', { expected_project_id, batch_id }),
+  bulkLibraryUpdatePreview: (selection: CropBulkLibraryUpdateSelection, signal?: AbortSignal) =>
+    http.post<CropBulkLibraryUpdatePreview>('/crops/bulk-library-update/preview/', selection, { signal }),
+  bulkLibraryUpdate: (payload: CropBulkLibraryUpdateApplyPayload) =>
+    http.post<CropBulkLibraryUpdateResult>('/crops/bulk-library-update/', payload),
   resetVarietyColors: (expected_project_id: number, crops: CropColorResetEntry[]) =>
     http.post<{ updated_count: number; undo_token: string | null }>('/crops/reset-colors/', { expected_project_id, crops }),
   undoVarietyColorReset: (expected_project_id: number, undo_token: string) =>
