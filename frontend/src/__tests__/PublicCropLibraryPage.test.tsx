@@ -2993,4 +2993,45 @@ describe('PublicCropLibraryPage', () => {
       expect(publicCropApiMocks.list).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('empty state improve guidance', () => {
+    it('explains moderated contributions from My crops for ordinary accounts instead of direct editing', async () => {
+      renderPage(['/app/crop-library']);
+
+      expect(await screen.findByRole('heading', { name: 'Die Kulturbibliothek wächst mit der Community' })).toBeInTheDocument();
+      expect(
+        screen.getByText('Trage über „Meine Kulturen“ mit „Zur Bibliothek beitragen“ oder „In Bibliothek teilen“ bei. Beiträge werden vor der Veröffentlichung geprüft.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Bearbeite öffentliche Kulturen direkt. Jede Änderung wird als Version gespeichert.'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows the direct-editing copy for library moderators', async () => {
+      authMocks.user.is_public_library_moderator = true;
+      renderPage(['/app/crop-library']);
+
+      expect(await screen.findByRole('heading', { name: 'Die Kulturbibliothek wächst mit der Community' })).toBeInTheDocument();
+      expect(
+        screen.getByText('Bearbeite öffentliche Kulturen direkt. Jede Änderung wird als Version gespeichert.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Trage über „Meine Kulturen“ mit „Zur Bibliothek beitragen“ oder „In Bibliothek teilen“ bei. Beiträge werden vor der Veröffentlichung geprüft.'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('never advertises direct editing in the guest demo', async () => {
+      authMocks.user.is_public_library_moderator = true;
+      authMocks.user.is_guest_demo = true;
+      renderPage(['/app/crop-library']);
+
+      expect(await screen.findByRole('heading', { name: 'Die Kulturbibliothek wächst mit der Community' })).toBeInTheDocument();
+      expect(
+        screen.getByText('Trage über „Meine Kulturen“ mit „Zur Bibliothek beitragen“ oder „In Bibliothek teilen“ bei. Beiträge werden vor der Veröffentlichung geprüft.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText('Bearbeite öffentliche Kulturen direkt. Jede Änderung wird als Version gespeichert.'),
+      ).not.toBeInTheDocument();
+    });
+  });
 });

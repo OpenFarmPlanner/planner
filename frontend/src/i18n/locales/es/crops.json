@@ -1264,7 +1264,8 @@
       "importTitle": "Adoptar",
       "importDescription": "Importa los cultivos adecuados como copia propia del proyecto. Los cambios posteriores en el cultivo público nunca se aplican automáticamente: se te avisa y decides tú.",
       "improveTitle": "Mejorar",
-      "improveDescription": "Edita directamente los cultivos públicos. Cada cambio se guarda como versión.",
+      "improveDescription": "Contribuye desde «Mis cultivos» con «Contribuir a la biblioteca» o «Compartir en la biblioteca». Las contribuciones se revisan antes de publicarse.",
+      "improveDescriptionModerator": "Edita directamente los cultivos públicos. Cada cambio se guarda como versión.",
       "emptyLibraryTitle": "Todavía no hay cultivos públicos",
       "emptyLibraryDescription": "La biblioteca de cultivos vive de las contribuciones de la comunidad. En cuanto se publiquen cultivos de proyecto adecuados, todo el mundo podrá usarlos y mejorarlos aquí.",
       "noResultsTitle": "No se ha encontrado ningún cultivo público coincidente"

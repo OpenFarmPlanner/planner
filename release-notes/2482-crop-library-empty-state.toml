@@ -1,0 +1,25 @@
+id = "2482-crop-library-empty-state"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Die Startansicht der Kulturbibliothek erklärt jetzt, wie du über „Meine Kulturen“ beiträgst und dass Beiträge vor der Veröffentlichung geprüft werden."
+
+[text.en]
+summary = "The crop library overview now explains how to contribute from “My crops” and that contributions are reviewed before publication."
+
+[text.fr]
+summary = "L'aperçu de la bibliothèque de cultures explique comment contribuer depuis « Mes cultures » et que les contributions sont examinées avant publication."
+
+[text.es]
+summary = "La vista inicial de la biblioteca de cultivos explica ahora cómo contribuir desde «Mis cultivos» y que las contribuciones se revisan antes de publicarse."
+
+[text.it]
+summary = "La panoramica della biblioteca delle colture spiega ora come contribuire da «Le mie colture» e che i contributi sono esaminati prima della pubblicazione."
+
+[text.pt]
+summary = "A vista inicial da biblioteca de culturas explica como contribuir em «As minhas culturas» e que as contribuições são analisadas antes da publicação."
+
+[text.nl]
+summary = "Het overzicht van de gewassenbibliotheek legt nu uit hoe je bijdraagt via ‘Mijn gewassen’ en dat bijdragen voor publicatie worden beoordeeld."

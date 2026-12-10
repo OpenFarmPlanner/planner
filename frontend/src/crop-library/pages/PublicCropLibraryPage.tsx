@@ -2036,7 +2036,9 @@ export default function PublicCropLibraryPage() {
                         {t('library.emptyState.improveTitle')}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5 }}>
-                        {t('library.emptyState.improveDescription')}
+                        {t(directEditDisabledReason
+                          ? 'library.emptyState.improveDescription'
+                          : 'library.emptyState.improveDescriptionModerator')}
                       </Typography>
                     </Stack>
                   </Box>

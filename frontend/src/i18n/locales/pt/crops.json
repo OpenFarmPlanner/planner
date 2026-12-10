@@ -1264,7 +1264,8 @@
       "importTitle": "Adotar",
       "importDescription": "Importe culturas adequadas como cópia para o projeto. As alterações posteriores à cultura pública nunca são aplicadas automaticamente. É apresentada uma notificação para permitir decidir.",
       "improveTitle": "Melhorar",
-      "improveDescription": "Edite culturas públicas diretamente. Cada alteração é guardada como versão.",
+      "improveDescription": "Contribua a partir de «As minhas culturas» com «Contribuir para a biblioteca» ou «Partilhar na biblioteca». As contribuições são analisadas antes da publicação.",
+      "improveDescriptionModerator": "Edite culturas públicas diretamente. Cada alteração é guardada como versão.",
       "emptyLibraryTitle": "Ainda não existem culturas públicas",
       "emptyLibraryDescription": "A biblioteca de culturas vive das contribuições da comunidade. Assim que forem publicadas culturas de projeto adequadas, todos poderão utilizá-las e melhorá-las aqui.",
       "noResultsTitle": "Não foi encontrada cultura pública correspondente"
