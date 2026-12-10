@@ -200,7 +200,11 @@ def dispatch_tool_call(
         raise ToolArgumentError('Target API route could not be resolved.') from exc
 
     view_class = getattr(match.func, 'cls', None) or getattr(match.func, 'view_class', None)
-    if not getattr(view_class, 'api_token_actions', None):
+    if not (
+        getattr(view_class, 'api_token_actions', None)
+        or getattr(view_class, 'api_token_library_admin_actions', None)
+        or getattr(view_class, 'api_token_moderation_read_actions', None)
+    ):
         return DispatchResult(
             status_code=403,
             data={'detail': 'This endpoint is not available for API tokens.'},

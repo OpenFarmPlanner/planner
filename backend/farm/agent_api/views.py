@@ -87,6 +87,7 @@ class ProjectApiTokenViewSet(viewsets.ViewSet):
             scope=data['scope'],
             expires_at=data.get('expires_at'),
             library_direct_edit=data['library_direct_edit'],
+            library_moderation_read=data['library_moderation_read'],
         )
         payload = ProjectApiTokenSerializer(token).data
         # The only moment the plaintext exists outside the client. It is not

@@ -74,7 +74,11 @@ erDiagram
   grants no administrative access at all. The `delete` scope is limited to
   crop soft-delete/restore. `library_direct_edit` lets a superuser's own
   token write the public crop library live, as their session could, while
-  they remain an active superuser (#1650). **`CropImportDraft`**
+  they remain an active superuser (#1650). `library_moderation_read`
+  (migration `0199_projectapitoken_library_moderation_read`) lets a
+  public-library moderator opt a token (of any scope, including `read`) into
+  strictly read-only access to the crop-library moderation queue over REST
+  and MCP while they remain an active moderator (#2503). **`CropImportDraft`**
   stores a validated import awaiting confirmation, which is what makes the
   preview/apply split tamper-evident. See [agent-api.md](./agent-api.md).
 - **`McpOAuthClient`**, **`McpOAuthGrant`**, **`McpOAuthAuthorizationCode`**,

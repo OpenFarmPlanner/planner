@@ -159,7 +159,9 @@
       "expiresAt": "Data de validade (opcional)",
       "expiresAtHelper": "Deixar vazio para um token sem prazo de validade. No máximo, um ano no futuro.",
       "libraryDirectEdit": "Editar diretamente a biblioteca de culturas",
-      "libraryDirectEditHelper": "As alterações à biblioteca de culturas feitas com este token são publicadas de imediato, sem moderação."
+      "libraryDirectEditHelper": "As alterações à biblioteca de culturas feitas com este token são publicadas de imediato, sem moderação.",
+      "libraryModerationRead": "Ler a fila de moderação",
+      "libraryModerationReadHelper": "Este token pode consultar a fila de moderação da biblioteca de culturas apenas em leitura (sem decisões)."
     },
     "created": {
       "title": "Novo token de API",
@@ -169,7 +171,8 @@
       "usageHint": "Utilizar como cabeçalho HTTP: Authorization: Bearer <token>",
       "confirm": "Já guardei o token"
     },
-    "libraryDirectEdit": "Biblioteca direta"
+    "libraryDirectEdit": "Biblioteca direta",
+    "libraryModerationRead": "Moderação (leitura)"
   },
   "cropLibraryToken": {
     "title": "Token da API da biblioteca de culturas",

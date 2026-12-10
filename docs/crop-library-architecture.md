@@ -1197,6 +1197,16 @@ Moderators review them in the contributions queue at the top of
 entries via `GET /public-crops/pending-change-proposals/` and opens a review
 dialog per row. See
 [`account-trust-levels.md`](./account-trust-levels.md#where-a-moderator-actually-reviews-them).
+For external pre-assessment (for example by a moderator's AI client via MCP),
+`GET /api/public-crops/moderation-queue/` and
+`GET /api/public-crops/moderation-queue/{id}/` (and the matching MCP tools
+`list_moderation_queue` / `get_moderation_queue_item`) expose a filterable,
+strictly read-only view of pending and decided contributions with the same
+field-group diff, decision history, moderator comments, privacy-safe
+contributor summary (display name and trust level only), and `available_actions`
+list — accessible only to moderator sessions or a moderator's opted-in
+`ProjectApiToken(library_moderation_read=True)` (#2503). Decisions remain
+web-UI-only.
 
 ### Sorte → Kultur value inheritance
 

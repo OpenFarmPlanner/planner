@@ -37,7 +37,11 @@ class McpApiParityContractTests(APITestCase):
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
-        cls.live_ordinary, cls.live_library_admin = collect_live_api_operations()
+        (
+            cls.live_ordinary,
+            cls.live_library_admin,
+            cls.live_moderation_read,
+        ) = collect_live_api_operations()
         cls.compiled_schemas = get_compiled_tool_schemas()
 
     def test_inventory_version_is_non_empty(self) -> None:
@@ -45,7 +49,9 @@ class McpApiParityContractTests(APITestCase):
 
     def test_ordinary_public_api_operations_have_exact_mcp_parity(self) -> None:
         ordinary_specs = [
-            spec for spec in MCP_TOOL_SPECS if not spec.requires_library_direct_edit
+            spec
+            for spec in MCP_TOOL_SPECS
+            if not spec.requires_library_direct_edit and not spec.requires_library_moderation_read
         ]
         mapped_ops = {spec.operation_key for spec in ordinary_specs}
         excluded_ops = set(MCP_EXCLUDED_OPERATIONS)
@@ -70,6 +76,26 @@ class McpApiParityContractTests(APITestCase):
             self.live_library_admin,
             'Superuser library_direct_edit API surface drifted from farm.mcp.registry.',
         )
+
+    def test_moderation_read_operations_have_exact_mcp_parity(self) -> None:
+        moderation_specs = [
+            spec for spec in MCP_TOOL_SPECS if spec.requires_library_moderation_read
+        ]
+        mapped_moderation_ops = {spec.operation_key for spec in moderation_specs}
+
+        self.assertEqual(
+            mapped_moderation_ops,
+            self.live_moderation_read,
+            'Moderator library_moderation_read API surface drifted from farm.mcp.registry.',
+        )
+        for spec in moderation_specs:
+            self.assertEqual(spec.method, 'get', f'{spec.name} must be read-only GET.')
+            self.assertTrue(spec.read_only, f'{spec.name} must declare read_only=True.')
+            self.assertEqual(
+                spec.required_scope,
+                ProjectApiToken.SCOPE_READ,
+                f'{spec.name} must require only read scope.',
+            )
 
     def test_tool_names_and_operation_keys_are_unique(self) -> None:
         names = [spec.name for spec in MCP_TOOL_SPECS]

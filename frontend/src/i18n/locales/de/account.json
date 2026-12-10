@@ -159,7 +159,9 @@
       "expiresAt": "Ablaufdatum (optional)",
       "expiresAtHelper": "Leer lassen für ein Token ohne Ablaufdatum. Höchstens ein Jahr in der Zukunft.",
       "libraryDirectEdit": "Kulturbibliothek direkt bearbeiten",
-      "libraryDirectEditHelper": "Änderungen an der Kulturbibliothek über dieses Token gehen ohne Moderation sofort live."
+      "libraryDirectEditHelper": "Änderungen an der Kulturbibliothek über dieses Token gehen ohne Moderation sofort live.",
+      "libraryModerationRead": "Moderationswarteschlange lesen",
+      "libraryModerationReadHelper": "Dieses Token darf die Moderationswarteschlange der Kulturbibliothek nur lesend abrufen (ohne Entscheidungen)."
     },
     "created": {
       "title": "Dein neues API-Token",
@@ -169,7 +171,8 @@
       "usageHint": "Verwendung als HTTP-Header: Authorization: Bearer <token>",
       "confirm": "Ich habe das Token gespeichert"
     },
-    "libraryDirectEdit": "Bibliothek direkt"
+    "libraryDirectEdit": "Bibliothek direkt",
+    "libraryModerationRead": "Moderation (lesen)"
   },
   "cropLibraryToken": {
     "title": "API-Token für die Kulturbibliothek",

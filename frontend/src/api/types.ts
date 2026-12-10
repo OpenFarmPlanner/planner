@@ -3441,6 +3441,8 @@ export interface ApiToken {
   scope: ApiTokenScope;
   /** Superuser opt-in: crop-library writes through this token apply live (#1650). */
   library_direct_edit: boolean;
+  /** Moderator opt-in: grants read-only access to the crop-library moderation queue (#2503). */
+  library_moderation_read: boolean;
   token_prefix: string;
   status: ApiTokenStatus;
   created_at: string;
@@ -3461,6 +3463,8 @@ export interface ApiTokenCreatePayload {
   expires_at?: string | null;
   /** Accepted only for a superuser's own write or delete token. */
   library_direct_edit?: boolean;
+  /** Accepted only for a crop-library moderator's token (read-only moderation queue access). */
+  library_moderation_read?: boolean;
 }
 
 export type McpOAuthConnectionStatus = 'active' | 'revoked';

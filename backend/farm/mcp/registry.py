@@ -20,7 +20,7 @@ from drf_spectacular.generators import SchemaGenerator
 from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import ProjectApiToken
 
-MCP_INVENTORY_VERSION = '2026-12-09.1'
+MCP_INVENTORY_VERSION = '2026-12-10.1'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -50,6 +50,7 @@ class McpToolSpec:
     idempotent: bool
     open_world: bool = False
     requires_library_direct_edit: bool = False
+    requires_library_moderation_read: bool = False
     path_params: tuple[str, ...] = ()
     query_params: tuple[str, ...] = ()
     supports_season_header: bool = False
@@ -869,6 +870,92 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
             required=('id', 'crop_species', 'base_version'),
         ),
     ),
+    # --- Crop-library moderation queue (moderator opt-in, read-only, #2503) ---
+    McpToolSpec(
+        name='list_moderation_queue',
+        title='List Crop-Library Moderation Queue',
+        description=(
+            'Moderator library_moderation_read token only: list crop-library moderation queue '
+            'contributions (pending by default, or decided/all) with filters for status, kind, '
+            'crop_species, contributor display name, and age (read-only).'
+        ),
+        path='/api/public-crops/moderation-queue/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_moderation_read=True,
+        query_params=(
+            'page',
+            'page_size',
+            'status',
+            'kind',
+            'crop_species',
+            'contributor',
+            'min_age_days',
+            'max_age_days',
+        ),
+        fallback_schema=_list_schema({
+            'status': {
+                'type': 'string',
+                'enum': [
+                    'pending',
+                    'decided',
+                    'approved',
+                    'partially_approved',
+                    'rejected',
+                    'all',
+                ],
+                'description': 'Queue status filter (default: pending).',
+            },
+            'kind': {
+                'type': 'string',
+                'enum': ['new_publish', 'edit', 'sync_push', 'restore'],
+                'description': 'Contribution kind filter.',
+            },
+            'crop_species': {
+                'type': 'integer',
+                'minimum': 1,
+                'description': 'Filter by canonical CropSpecies ID.',
+            },
+            'contributor': {
+                'type': 'string',
+                'description': 'Case-insensitive substring match on public display name only.',
+            },
+            'min_age_days': {
+                'type': 'integer',
+                'minimum': 0,
+                'description': 'Include only contributions at least this many days old.',
+            },
+            'max_age_days': {
+                'type': 'integer',
+                'minimum': 0,
+                'description': 'Include only contributions at most this many days old.',
+            },
+        }),
+    ),
+    McpToolSpec(
+        name='get_moderation_queue_item',
+        title='Get Crop-Library Moderation Queue Item',
+        description=(
+            'Moderator library_moderation_read token only: retrieve full read-only detail for '
+            'one crop-library moderation contribution including field-level diff against base '
+            'revision, decision history, moderator comments, contributor display name and trust '
+            'level, duplicate candidates, and available UI actions.'
+        ),
+        path='/api/public-crops/moderation-queue/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        requires_library_moderation_read=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
 )
 
 MCP_TOOLS_BY_NAME: dict[str, McpToolSpec] = {spec.name: spec for spec in MCP_TOOL_SPECS}
@@ -993,6 +1080,8 @@ def credential_allows_tool(credential: Any, spec: McpToolSpec) -> bool:
     """Return True when ``credential`` has scope/opt-in sufficient to see ``spec``."""
     if spec.requires_library_direct_edit and not credential.edits_library_directly():
         return False
+    if spec.requires_library_moderation_read and not credential.reads_library_moderation():
+        return False
     if spec.required_scope == _DELETE:
         return bool(credential.can_delete())
     if spec.required_scope == _WRITE:
@@ -1017,8 +1106,36 @@ def list_tools_for_credential(credential: Any) -> list[dict[str, Any]]:
     return tools
 
 
-def collect_live_api_operations() -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
-    """Return ``(ordinary_operations, library_admin_operations)`` from live URLconf/OpenAPI.
+def _collect_opt_in_operations(
+    attribute_name: str,
+) -> set[tuple[str, str]]:
+    from rest_framework.schemas.generators import EndpointEnumerator as DrfEndpointEnumerator
+
+    api_prefix = _public_api_prefix()
+    operations: set[tuple[str, str]] = set()
+    for path, method, callback in DrfEndpointEnumerator().get_api_endpoints():
+        lower_method = method.lower()
+        if lower_method not in HTTP_METHODS:
+            continue
+        if not path.startswith(api_prefix) or _is_legacy_alias(path, api_prefix):
+            continue
+        view_class = getattr(callback, 'cls', None)
+        opted_in_actions = getattr(view_class, attribute_name, None)
+        if not opted_in_actions:
+            continue
+        actions_map = getattr(callback, 'actions', None)
+        action = actions_map.get(lower_method) if actions_map else lower_method
+        if action in opted_in_actions:
+            operations.add((path.replace('{pk}', '{id}'), lower_method))
+    return operations
+
+
+def collect_live_api_operations() -> tuple[
+    set[tuple[str, str]],
+    set[tuple[str, str]],
+    set[tuple[str, str]],
+]:
+    """Return ``(ordinary, library_admin, moderation_read)`` operations from live URLconf/OpenAPI.
 
     Used by automated CI parity tests to detect any added, renamed, or removed
     externally accessible API operation.
@@ -1031,23 +1148,6 @@ def collect_live_api_operations() -> tuple[set[tuple[str, str]], set[tuple[str, 
         for method in ops
         if method in HTTP_METHODS
     }
-
-    from rest_framework.schemas.generators import EndpointEnumerator as DrfEndpointEnumerator
-
-    api_prefix = _public_api_prefix()
-    library_admin: set[tuple[str, str]] = set()
-    for path, method, callback in DrfEndpointEnumerator().get_api_endpoints():
-        lower_method = method.lower()
-        if lower_method not in HTTP_METHODS:
-            continue
-        if not path.startswith(api_prefix) or _is_legacy_alias(path, api_prefix):
-            continue
-        view_class = getattr(callback, 'cls', None)
-        admin_actions = getattr(view_class, 'api_token_library_admin_actions', None)
-        if not admin_actions:
-            continue
-        actions_map = getattr(callback, 'actions', None)
-        action = actions_map.get(lower_method) if actions_map else lower_method
-        if action in admin_actions:
-            library_admin.add((path.replace('{pk}', '{id}'), lower_method))
-    return ordinary, library_admin
+    library_admin = _collect_opt_in_operations('api_token_library_admin_actions')
+    moderation_read = _collect_opt_in_operations('api_token_moderation_read_actions')
+    return ordinary, library_admin, moderation_read

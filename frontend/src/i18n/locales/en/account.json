@@ -159,7 +159,9 @@
       "expiresAt": "Expiry date (optional)",
       "expiresAtHelper": "Leave empty for a token without an expiry date. At most one year ahead.",
       "libraryDirectEdit": "Edit the crop library directly",
-      "libraryDirectEditHelper": "Crop library changes through this token go live immediately, without moderation."
+      "libraryDirectEditHelper": "Crop library changes through this token go live immediately, without moderation.",
+      "libraryModerationRead": "Read moderation queue",
+      "libraryModerationReadHelper": "This token may read the crop library moderation queue (read-only, no decisions)."
     },
     "created": {
       "title": "Your new API token",
@@ -169,7 +171,8 @@
       "usageHint": "Use it as an HTTP header: Authorization: Bearer <token>",
       "confirm": "I have stored the token"
     },
-    "libraryDirectEdit": "Library direct"
+    "libraryDirectEdit": "Library direct",
+    "libraryModerationRead": "Moderation (read)"
   },
   "cropLibraryToken": {
     "title": "Crop library API token",

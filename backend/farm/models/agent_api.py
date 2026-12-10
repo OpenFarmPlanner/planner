@@ -87,6 +87,15 @@ class ProjectApiToken(TimestampedModel):
             'while the owner is an active superuser and the scope allows writes.'
         ),
     )
+    library_moderation_read = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            'Moderator-only opt-in: grants read-only access to the crop-library '
+            'moderation queue through this token (#2503). Only honored while '
+            'the owner is an active public-library moderator; never permits writes.'
+        ),
+    )
 
     class Meta:
         ordering = ['-created_at']
@@ -122,6 +131,7 @@ class ProjectApiToken(TimestampedModel):
         scope: str = SCOPE_READ,
         expires_at=None,
         library_direct_edit: bool = False,
+        library_moderation_read: bool = False,
     ) -> tuple[ProjectApiToken, str]:
         """Create a token and return it together with its one-time plaintext.
 
@@ -135,6 +145,9 @@ class ProjectApiToken(TimestampedModel):
         :param expires_at: Optional expiry timestamp.
         :param library_direct_edit: Superuser-only opt-in for live crop-library
             writes; the caller validates who may set it.
+        :param library_moderation_read: Moderator-only opt-in for read-only
+            access to the crop-library moderation queue; the caller validates
+            who may set it.
         :return: Tuple of persisted token and its plaintext value.
         """
         if scope not in cls.SCOPE_VALUES:
@@ -151,6 +164,7 @@ class ProjectApiToken(TimestampedModel):
             token_prefix=random_part[:API_TOKEN_DISPLAY_PREFIX_LENGTH],
             expires_at=expires_at,
             library_direct_edit=library_direct_edit,
+            library_moderation_read=library_moderation_read,
         )
         return token, raw_token
 
@@ -199,6 +213,23 @@ class ProjectApiToken(TimestampedModel):
             and self.can_write()
             and user.is_active
             and user.is_superuser
+        )
+
+    def reads_library_moderation(self) -> bool:
+        """Whether this token may read the crop-library moderation queue (#2503).
+
+        Re-evaluated on every request: the flag alone is not enough — the owner
+        must still be an active public-library moderator, so losing moderator
+        access ends queue reads immediately. Permitted on any token scope
+        (including ``read``) because moderation queue access is read-only.
+        """
+        from crops.permissions import is_public_library_moderator
+
+        user = self.user
+        return bool(
+            self.library_moderation_read
+            and user.is_active
+            and is_public_library_moderator(user)
         )
 
     def revoke(self) -> None:

@@ -69,15 +69,17 @@ return `413`.
    rotating refresh token (`ofp_mcp_rt_…`, 30-day TTL).
 
 OAuth 2.1 tokens are strictly audience-bound to `/api/mcp` and rejected on direct REST
-endpoints. OAuth grants **never** enable `library_direct_edit`.
+endpoints. OAuth grants **never** enable `library_direct_edit` or
+`library_moderation_read`.
 
 ### 2. Project API tokens (`ofp_pat_…`)
 
 Existing project-bound API tokens created under **Account settings → API access**
 ([agent-api.md](./agent-api.md)) work directly on `/api/mcp` via
 `Authorization: Bearer ofp_pat_…` for MCP clients that support static bearer headers.
-They preserve their exact project binding, scope (`read`/`write`/`delete`), and
-superuser-only `library_direct_edit` opt-in (#1650, #2404).
+They preserve their exact project binding, scope (`read`/`write`/`delete`),
+superuser-only `library_direct_edit` opt-in (#1650, #2404), and moderator-only
+`library_moderation_read` opt-in (#2503).
 
 The retired browser `agent-login` flow is not used and never exposed via MCP.
 
@@ -116,15 +118,20 @@ idempotency, or moderation code.
     `list_public_crops`, `get_public_crop`, `list_public_crop_versions`,
     `relink_public_crop_species`), visible and callable **only** when authenticating with
     an active superuser's opted-in `ProjectApiToken(library_direct_edit=True)`.
+  - **2 moderator `library_moderation_read` read-only tools** (`list_moderation_queue`,
+    `get_moderation_queue_item`), visible and callable **only** when authenticating with
+    an active public-library moderator's opted-in
+    `ProjectApiToken(library_moderation_read=True)` (works with `read` scope; never
+    permits approvals, rejections, or other writes; #2503).
 - **Explicit documented exclusions (`MCP_EXCLUDED_OPERATIONS`):**
   - `GET /api/agent/openapi.json` — REST OpenAPI discovery is replaced by native MCP
     `tools/list`.
 - **Session-only operations stay excluded:** endpoints not opted into `api_token_actions`
   (such as account settings, token/OAuth management, project membership/invitations,
-  global history restore, tabular exports, and currently session-only mutations on
-  planting plans/tasks/structure) are deliberately unreachable through MCP. Adding new
-  external capabilities happens on the REST API first (`api_token_actions`), never as
-  MCP-only business logic.
+  global history restore, tabular exports, moderation decisions, and currently
+  session-only mutations on planting plans/tasks/structure) are deliberately unreachable
+  through MCP. Adding new external capabilities happens on the REST API first
+  (`api_token_actions`), never as MCP-only business logic.
 
 Every tool declares MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`,
 `openWorldHint`). Annotations are advisory hints for client confirmation UX, never a
@@ -136,7 +143,8 @@ security boundary — actual authorization is enforced server-side by
 `farm/tests/test_mcp_api_parity.py` runs in standard backend CI and compares
 `farm/mcp/registry.py` against the live OpenAPI schema and Django URLconf
 (`collect_live_api_operations()`). Whenever a PR adds, renames, or removes any
-`api_token_actions` or `api_token_library_admin_actions` endpoint:
+`api_token_actions`, `api_token_library_admin_actions`, or
+`api_token_moderation_read_actions` endpoint:
 
 1. Update `farm/mcp/registry.py` (add/update/remove the corresponding `McpToolSpec`, or
    document a protocol-only exclusion in `MCP_EXCLUDED_OPERATIONS`) and bump
@@ -155,7 +163,8 @@ security boundary — actual authorization is enforced server-side by
   tokens.
 - **Live authorization re-checks:** every MCP request and refresh re-checks user
   `is_active`, project active/not-deleted status, live `ProjectMembership`, audience
-  (`resource`), scope, and (for direct-edit PATs) active `is_superuser`.
+  (`resource`), scope, active `is_superuser` (for `library_direct_edit` PATs), and live
+  public-library moderator permission (for `library_moderation_read` PATs).
 - **Transport & origin protection:** incoming `Origin` headers are validated against the
   server origin and `MCP_ALLOWED_ORIGINS` / `CORS_ALLOWED_ORIGINS` (DNS-rebinding
   defense); disallowed origins are rejected with HTTP 403.

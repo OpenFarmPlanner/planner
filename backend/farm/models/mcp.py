@@ -286,6 +286,10 @@ class McpOAuthAccessToken(models.Model):
         """OAuth 2.1 grants never bypass crop-library moderation (#952, #1650)."""
         return False
 
+    def reads_library_moderation(self) -> bool:
+        """OAuth 2.1 grants never enable moderator queue read opt-in (#2503)."""
+        return False
+
     def touch_last_used(self, *, now=None, min_interval_seconds: int = 60) -> None:
         """Coalesced usage timestamp update on both access token and parent grant."""
         moment = now or timezone.now()

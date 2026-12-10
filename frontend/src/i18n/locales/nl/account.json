@@ -159,7 +159,9 @@
       "expiresAt": "Vervaldatum (optioneel)",
       "expiresAtHelper": "Laat dit leeg voor een token zonder vervaldatum. Maximaal één jaar vooruit.",
       "libraryDirectEdit": "Gewassenbibliotheek direct bewerken",
-      "libraryDirectEditHelper": "Wijzigingen in de gewassenbibliotheek via dit token gaan direct live, zonder moderatie."
+      "libraryDirectEditHelper": "Wijzigingen in de gewassenbibliotheek via dit token gaan direct live, zonder moderatie.",
+      "libraryModerationRead": "Moderatiewachtrij lezen",
+      "libraryModerationReadHelper": "Dit token mag de moderatiewachtrij van de gewassenbibliotheek alleen-lezen opvragen (zonder beslissingen)."
     },
     "created": {
       "title": "Je nieuwe API-token",
@@ -169,7 +171,8 @@
       "usageHint": "Gebruik het als HTTP-header: Authorization: Bearer <token>",
       "confirm": "Ik heb het token opgeslagen"
     },
-    "libraryDirectEdit": "Bibliotheek direct"
+    "libraryDirectEdit": "Bibliotheek direct",
+    "libraryModerationRead": "Moderatie (lezen)"
   },
   "cropLibraryToken": {
     "title": "API-token voor de gewassenbibliotheek",
