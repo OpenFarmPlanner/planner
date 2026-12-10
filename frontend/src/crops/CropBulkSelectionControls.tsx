@@ -30,7 +30,11 @@ export function CropBulkSelectionActions({ selection, visibleIds, onOpenPreview,
         {t(allVisible ? 'library.batchImport.clearVisible' : 'library.batchImport.selectVisible', { count: selectableIds.length })}
       </Button>
       <Button size="small" onClick={selection.cancel}>{t('library.batchImport.cancelSelection')}</Button>
-      <DisabledActionTooltip title={eligibleCount === 0 ? t('library.bulkUpdate.noEligibleTooltip') : ''}>
+      <DisabledActionTooltip
+        title={eligibleCount === 0 ? t('library.bulkUpdate.noEligibleTooltip') : ''}
+        disableInteractive
+        placement="top"
+      >
         <Button
           size="small"
           color="info"
