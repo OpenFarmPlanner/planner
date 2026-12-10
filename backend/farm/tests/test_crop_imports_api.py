@@ -857,7 +857,8 @@ class CropImportAPITest(DRFAPITestCase):
         data = {
             'items': [
                 {'name': 'Gurke', 'crop_family': 'Kürbisgewächse'},
-                {'name': 'Apfel', 'crop_family': 'Rosengewächse'},
+                {'name': 'Neuseeländer Spinat', 'crop_family': 'IJskruidfamilie'},
+                {'name': 'Fantasiekultur', 'crop_family': 'Fantasiegewächse'},
             ],
             'confirm_updates': False,
         }
@@ -865,9 +866,13 @@ class CropImportAPITest(DRFAPITestCase):
         response = self.client.post('/openfarmplanner/api/crops/import/apply/', data, format='json')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data['created_count'], 1)
+        self.assertEqual(response.data['created_count'], 2)
         self.assertEqual(Crop.objects.get(name_normalized='gurke').crop_family_id, 'Cucurbitaceae')
-        self.assertEqual(response.data['errors'][0]['index'], 1)
+        self.assertEqual(
+            Crop.objects.get(name='Neuseeländer Spinat').crop_family_id,
+            'Aizoaceae',
+        )
+        self.assertEqual(response.data['errors'][0]['index'], 2)
         self.assertIn('crop_family', response.data['errors'][0]['error'])
 
     def test_import_apply_skip_update_without_confirmation(self):

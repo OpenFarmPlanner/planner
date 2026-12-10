@@ -240,6 +240,8 @@
     "cropFamily": "Família botânica",
     "cropFamilyPlaceholder": "por exemplo Brassicáceas",
     "cropFamilyNoOptions": "Nenhuma família botânica correspondente",
+    "cropFamilyGroupCommon": "Famílias botânicas comuns",
+    "cropFamilyGroupAll": "Outras famílias botânicas",
     "cropFamilyLegacyHint": "Texto livre anterior: «{{value}}». Escolha uma família botânica.",
     "nutrientDemand": "Necessidades nutritivas",
     "nutrientDemandLow": "Pouco exigente",

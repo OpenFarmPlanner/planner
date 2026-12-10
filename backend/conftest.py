@@ -5,12 +5,12 @@ from django.db import DatabaseError, OperationalError, ProgrammingError, transac
 
 
 def ensure_seeded_plant_families() -> None:
-    """Re-seed the plant-family list if a database flush removed it."""
+    """Re-seed the vascular plant-family catalogue if a database flush removed it."""
     from crops.models import PlantFamily, PlantFamilyTranslation
-    from crops.plant_families import seed_plant_families
+    from crops.plant_families import VASCULAR_PLANT_FAMILY_DATA, sync_vascular_plant_families
 
-    if not PlantFamily.objects.exists():
-        seed_plant_families(PlantFamily, PlantFamilyTranslation)
+    if PlantFamily.objects.count() < len(VASCULAR_PLANT_FAMILY_DATA):
+        sync_vascular_plant_families(PlantFamily, PlantFamilyTranslation)
 
 
 @pytest.fixture(autouse=True, scope='class')

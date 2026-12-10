@@ -138,3 +138,90 @@ test('seed requirements save and reopen without overriding explicit, inherited o
     }
   }
 });
+
+test('vascular plant families are searchable, preserve canonical identities, and keep unknown rotation defaults blank', async ({ page, request }, testInfo) => {
+  test.setTimeout(90_000);
+  const scenario = `vascular-plant-families-${testInfo.workerIndex}`;
+  await loginWithDeterministicProject(page, request, scenario, {
+    loginAsAdmin: true,
+  });
+  try {
+    await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'nl' });
+    const crop = await apiRequest<{ id: number; crop_family: string | null; effective_rotation_break_years: number | null }>(
+      page,
+      'POST',
+      '/crops/',
+      { name: 'Nieuw-Zeelandse spinazie', cultivation_types: ['direct_sowing'] },
+    );
+
+    await page.goto(`/app/crops?cropId=${crop.id}&action=edit`);
+    const dialog = page.getByRole('dialog', { name: 'Gewas bewerken' });
+    await expect(dialog).toBeVisible();
+
+    const familyInput = dialog.getByRole('combobox', { name: 'Plantenfamilie' });
+    await familyInput.click();
+    const listbox = page.getByRole('listbox');
+    await expect(listbox.getByText('Veelvoorkomende plantenfamilies')).toBeVisible();
+    await expect(listbox.getByText('Overige plantenfamilies')).toBeVisible();
+
+    // Search and verify Portulacaceae, Rosaceae, fern family Polypodiaceae, and scientific-only Acanthaceae.
+    for (const [query, expectedOption] of [
+      ['Portulacaceae', /Posteleinfamilie/],
+      ['Rosaceae', /Rozenfamilie/],
+      ['Polypodiaceae', /Eikvarenfamilie/],
+      ['Acanthaceae', /^Acanthaceae$/],
+    ] as const) {
+      await familyInput.fill(query);
+      await expect(page.getByRole('option', { name: expectedOption })).toBeVisible();
+    }
+
+    // Assign Aizoaceae to New Zealand spinach and verify rotation break stays blank (not 0).
+    await familyInput.fill('Aizoaceae');
+    await page.getByRole('option', { name: /IJskruidfamilie/ }).click();
+    await expect(familyInput).toHaveValue('IJskruidfamilie');
+
+    const rotationInput = dialog.getByRole('textbox', { name: 'Rotatiepauze (jaar)' });
+    await expect(rotationInput).toHaveValue('');
+    await expect(rotationInput).not.toHaveAttribute('placeholder', '0');
+
+    const saveResponse = page.waitForResponse(
+      (response) => response.url().includes(`/api/crops/${crop.id}/`) && response.request().method() === 'PUT',
+      { timeout: 10_000 },
+    );
+    await dialog.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    const response = await saveResponse;
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      crop_family: 'Aizoaceae',
+      crop_family_display_name: 'IJskruidfamilie',
+      rotation_break_years: null,
+      effective_rotation_break_years: null,
+    });
+    await expect(dialog).toBeHidden();
+
+    // Reopen and confirm canonical family persists and explicit crop-level override works.
+    await page.goto(`/app/crops?cropId=${crop.id}&action=edit`);
+    const reopened = page.getByRole('dialog', { name: 'Gewas bewerken' });
+    await expect(reopened).toBeVisible();
+    await expect(reopened.getByRole('combobox', { name: 'Plantenfamilie' })).toHaveValue('IJskruidfamilie');
+    const reopenedRotation = reopened.getByRole('textbox', { name: 'Rotatiepauze (jaar)' });
+    await expect(reopenedRotation).toHaveValue('');
+
+    await reopenedRotation.fill('2');
+    const overrideResponse = page.waitForResponse(
+      (response) => response.url().includes(`/api/crops/${crop.id}/`) && response.request().method() === 'PUT',
+      { timeout: 10_000 },
+    );
+    await reopened.getByRole('button', { name: 'Opslaan', exact: true }).click();
+    expect((await overrideResponse).status()).toBe(200);
+    expect(await apiRequest(page, 'GET', `/crops/${crop.id}/`)).toMatchObject({
+      crop_family: 'Aizoaceae',
+      rotation_break_years: 2,
+      effective_rotation_break_years: 2,
+    });
+  } finally {
+    await resetE2EScenario(request, scenario);
+  }
+});
+
+

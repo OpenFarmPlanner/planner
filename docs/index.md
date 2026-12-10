@@ -105,6 +105,9 @@ for step-by-step procedures of recurring tasks, see the skills in
   Django app that prepares (but doesn't yet expose) a public Crop Library.
 - **[Plant-health Catalogue](./plant-health-catalogue.md)** — global identities,
   multilingual names, sourced host relationships, moderation and API boundaries.
+- **[Vascular Plant Families](./plant-families.md)** — pinned CC0 World Flora
+  Online (WFO 2026-06) catalogue of all 496 accepted vascular plant families,
+  filtering rules, multilingual fallback, rotation defaults and idempotent sync.
 - **[Crop Library Boundary Audit](./crop-library-boundaries.md)** — current
   import/ownership inventory, shared UI facts, deliberate workflow differences
   and small model-free extractions with compatibility and rollback guidance.

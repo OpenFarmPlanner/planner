@@ -17,7 +17,7 @@ Die Zeiträume für **Anzucht**, **Direktsaat** und **Pflanzung** geben die übl
 
 ## Fruchtfolge und Mischkultur
 
-Unter **Fruchtfolge-Eigenschaften** legst du die **Pflanzenfamilie** und die **Anbaupause** fest. Die Anbaupause ist die Zahl der Jahre ohne diese Pflanzenfamilie auf demselben Beet. Ohne eigenen Wert gilt der Standardwert der Pflanzenfamilie.
+Unter **Fruchtfolge-Eigenschaften** legst du die **Pflanzenfamilie** und die **Anbaupause** fest. Die Auswahl umfasst alle anerkannten Gefäßpflanzenfamilien – häufige Familien erscheinen zuerst, und du kannst nach lokalem oder wissenschaftlichem Namen suchen. Die Anbaupause ist die Zahl der Jahre ohne diese Pflanzenfamilie auf demselben Beet. Ohne eigenen Wert gilt der Standardwert der Pflanzenfamilie; hat eine Familie keinen Standardwert, bleibt die Anbaupause offen, bis du bei Bedarf einen eigenen Wert einträgst.
 
 Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf demselben Beet zu prüfen.
 

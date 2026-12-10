@@ -17,7 +17,7 @@ Les périodes de **pépinière**, de **semis direct** et de **plantation** indiq
 
 ## Rotation et association de cultures
 
-Sous **Propriétés de rotation des cultures**, vous définissez la **famille botanique** et le **délai de retour**. Le délai de retour est le nombre d’années sans cette famille botanique sur la même planche. Sans valeur propre, la valeur par défaut de la famille botanique s’applique.
+Sous **Propriétés de rotation des cultures**, vous définissez la **famille botanique** et le **délai de retour**. Le sélecteur couvre toutes les familles de plantes vasculaires reconnues : les familles courantes apparaissent en premier et vous pouvez rechercher par nom local ou scientifique. Le délai de retour est le nombre d’années sans cette famille botanique sur la même planche. Sans valeur propre, la valeur par défaut de la famille botanique s’applique ; si une famille n’a pas de valeur par défaut, le délai de retour reste non défini tant que vous n’en saisissez pas un.
 
 La planification utilise les bons et mauvais voisins d’une culture pour vérifier l’association de cultures sur une même planche.
 

@@ -133,12 +133,14 @@ class PlantFamilySerializer(serializers.ModelSerializer):
 
     display_name = serializers.SerializerMethodField(
         help_text=(
-            'Family name in the request language (falls back to English, then '
-            'the botanical name).'
+            'Family name in the request language, falling back to the botanical name.'
         ),
     )
     translations = serializers.SerializerMethodField(
         help_text='Display name per language code.',
+    )
+    is_common = serializers.SerializerMethodField(
+        help_text='Whether this family is prioritized in initial horticultural choices.',
     )
 
     class Meta:
@@ -148,6 +150,7 @@ class PlantFamilySerializer(serializers.ModelSerializer):
             'display_name',
             'translations',
             'default_rotation_break_years',
+            'is_common',
         ]
         read_only_fields = fields
 
@@ -159,3 +162,8 @@ class PlantFamilySerializer(serializers.ModelSerializer):
             translation.language_code: translation.name
             for translation in obj.translations.all()
         }
+
+    def get_is_common(self, obj: PlantFamily) -> bool:
+        from .plant_families import COMMON_PLANT_FAMILY_NAMES
+
+        return obj.botanical_name in COMMON_PLANT_FAMILY_NAMES

@@ -17,7 +17,7 @@ Los periodos de **semillero**, **siembra directa** y **trasplante** indican las 
 
 ## Rotación y asociación de cultivos
 
-En **Propiedades de rotación de cultivos** defines la **familia botánica** y la **pausa de rotación**. La pausa de rotación es el número de años sin esa familia botánica en el mismo bancal. Sin valor propio, se aplica el valor predeterminado de la familia botánica.
+En **Propiedades de rotación de cultivos** defines la **familia botánica** y la **pausa de rotación**. El selector incluye todas las familias aceptadas de plantas vasculares: las familias frecuentes aparecen primero y puedes buscar por nombre local o científico. La pausa de rotación es el número de años sin esa familia botánica en el mismo bancal. Sin valor propio, se aplica el valor predeterminado de la familia botánica; si una familia no tiene valor predeterminado, la pausa de rotación queda sin definir hasta que indiques tu propio valor.
 
 La planificación usa los buenos y malos vecinos de un cultivo para comprobar la asociación de cultivos en el mismo bancal.
 

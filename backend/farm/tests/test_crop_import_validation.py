@@ -406,15 +406,25 @@ class EnumAndTextValidationTests(ImportAnalysisTestCase):
         )
 
     def test_crop_family_name_or_synonym_is_converted_to_the_botanical_name(self):
-        for raw, expected_confidence in (('Brassicaceae', CONFIDENCE_EXACT), ('Kreuzblütler', CONFIDENCE_CONVERTED)):
-            preview = self.analyze({'name': 'Kohl', 'crop_family': raw})
-            entry = self.field_of(preview, 0, 'crop_family')
-            self.assertEqual(entry['api_value'], 'Brassicaceae')
-            self.assertEqual(entry['confidence'], expected_confidence)
-            self.assertEqual(entry['errors'], [])
+        cases = (
+            ('Brassicaceae', 'Brassicaceae', CONFIDENCE_EXACT),
+            ('Kreuzblütler', 'Brassicaceae', CONFIDENCE_CONVERTED),
+            ('Aizoaceae', 'Aizoaceae', CONFIDENCE_EXACT),
+            ('IJskruidfamilie', 'Aizoaceae', CONFIDENCE_CONVERTED),
+            ('Portulacaceae', 'Portulacaceae', CONFIDENCE_EXACT),
+            ('Rosengewächse', 'Rosaceae', CONFIDENCE_CONVERTED),
+            ('Polypodiaceae', 'Polypodiaceae', CONFIDENCE_EXACT),
+        )
+        for raw, expected_key, expected_confidence in cases:
+            with self.subTest(raw=raw):
+                preview = self.analyze({'name': 'Kohl', 'crop_family': raw})
+                entry = self.field_of(preview, 0, 'crop_family')
+                self.assertEqual(entry['api_value'], expected_key)
+                self.assertEqual(entry['confidence'], expected_confidence)
+                self.assertEqual(entry['errors'], [])
 
     def test_unknown_crop_family_is_rejected(self):
-        preview = self.analyze({'name': 'Apfel', 'crop_family': 'Rosengewächse'})
+        preview = self.analyze({'name': 'Apfel', 'crop_family': 'Fantasiegewächse'})
         self.assertIn(
             'enum_unknown',
             {error['code'] for error in self.field_of(preview, 0, 'crop_family')['errors']},

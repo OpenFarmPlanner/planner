@@ -1227,16 +1227,18 @@ export interface CropSpeciesSearchMatch {
   synonym: string;
 }
 
-/** One entry of the curated, global plant-family list (`/plant-families/`). */
+/** One entry of the global vascular plant-family catalogue (`/plant-families/`). */
 export interface PlantFamily {
   /** Stable key, e.g. "Brassicaceae". */
   botanical_name: string;
-  /** Name in the request language. */
+  /** Name in the request language, falling back to the botanical name. */
   display_name: string;
-  /** Display name per language code. */
+  /** Attested display name per language code. */
   translations: Record<string, string>;
-  /** Default rotation break in calendar years; null means no default. */
+  /** Default rotation break in calendar years; null means unknown / no default. */
   default_rotation_break_years: number | null;
+  /** Whether this family is prioritized in initial horticultural choices. */
+  is_common?: boolean;
 }
 
 export interface CropSpecies {

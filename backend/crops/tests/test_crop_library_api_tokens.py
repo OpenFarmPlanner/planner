@@ -60,6 +60,12 @@ class CropLibraryApiTokenTestBase(APITestCase):
 class PlantFamilyTranslationApiTests(CropLibraryApiTokenTestBase):
     url = "/api/plant-families/Solanaceae/translations/"
 
+    def setUp(self) -> None:
+        super().setUp()
+        PlantFamilyTranslation.objects.filter(
+            family_id="Solanaceae", language_code__in=("it", "pt", "nl")
+        ).delete()
+
     def test_admin_write_token_upserts_only_supplied_languages(self) -> None:
         _, raw = self.issue_token(scope=CropLibraryApiToken.SCOPE_WRITE)
         client = self.bearer_client(raw)

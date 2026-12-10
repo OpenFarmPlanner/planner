@@ -242,6 +242,14 @@ function CompanionFormRowFields({
         isOptionEqualToValue={(option, value) => (
           typeof value !== 'string' && companionTargetKey(option) === companionTargetKey(value)
         )}
+        filterOptions={(candidateOptions, state) => {
+          const query = state.inputValue.trim().toLocaleLowerCase();
+          if (!query) return candidateOptions;
+          return candidateOptions.filter((option) => (
+            option.label.toLocaleLowerCase().includes(query)
+            || (option.type === 'family' && option.familyKey.toLocaleLowerCase().includes(query))
+          ));
+        }}
         renderOption={({ key, ...optionProps }, option) => (
           <li key={key} {...optionProps}>
             {option.type === 'family' ? t('companions.form.wholeFamily', { family: option.label }) : option.label}

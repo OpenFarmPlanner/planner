@@ -236,6 +236,8 @@
     "cropFamily": "Plantenfamilie",
     "cropFamilyPlaceholder": "bijv. Kruisbloemenfamilie",
     "cropFamilyNoOptions": "Geen overeenkomende plantenfamilie",
+    "cropFamilyGroupCommon": "Veelvoorkomende plantenfamilies",
+    "cropFamilyGroupAll": "Overige plantenfamilies",
     "cropFamilyLegacyHint": "Eerdere vrije tekst: ‘{{value}}’. Kies een plantenfamilie.",
     "nutrientDemand": "Voedingsbehoefte",
     "nutrientDemandLow": "Lage voedingsbehoefte",

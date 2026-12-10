@@ -1,9 +1,8 @@
 /**
  * BasicInfoSection: Name, Variety, Latin name, Tags, crop rotation fields
  */
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Autocomplete, Box, CircularProgress, TextField, FormControl, InputLabel, MenuItem, Typography } from '@mui/material';
-import { createFilterOptions } from '@mui/material/Autocomplete';
 import type { AutocompleteChangeReason } from '@mui/material/Autocomplete';
 import { fieldRowSx, formGridDoubleColumnSx, formGridFieldSx, formGridSx } from './styles.tsx';
 import type { Crop, PlantFamily } from '../../api/types';
@@ -140,13 +139,25 @@ export function BasicInfoSection({
     ? { options: firstVarietyOptions, onCommit: onFirstVarietyCommit }
     : null;
   const plantFamilies = usePlantFamilies();
+  const [familySearchActive, setFamilySearchActive] = useState(false);
   const getPlantFamilyLabel = useCallback(
     (family: PlantFamily) => plantFamilies.getName(family.botanical_name),
     [plantFamilies],
   );
-  const plantFamilyFilter = useMemo(() => createFilterOptions<PlantFamily>({
-    stringify: (family) => `${plantFamilies.getName(family.botanical_name)} ${family.botanical_name}`,
-  }), [plantFamilies]);
+  const plantFamilyFilter = useCallback(
+    (options: PlantFamily[], state: { inputValue: string }) => (
+      plantFamilies.filter(options, familySearchActive ? state.inputValue : '')
+    ),
+    [familySearchActive, plantFamilies],
+  );
+  const groupPlantFamily = useCallback(
+    (family: PlantFamily) => (
+      plantFamilies.isCommon(family.botanical_name)
+        ? t('form.cropFamilyGroupCommon')
+        : t('form.cropFamilyGroupAll')
+    ),
+    [plantFamilies, t],
+  );
   const selectedFamily = formData.crop_family
     ? plantFamilies.getFamily(formData.crop_family) ?? unlistedPlantFamily(formData.crop_family)
     : null;
@@ -456,23 +467,52 @@ export function BasicInfoSection({
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('crop_family'))}
           options={plantFamilies.families}
           value={selectedFamily}
-          onChange={(_, family) => onChange('crop_family', family?.botanical_name ?? null)}
+          onChange={(_, family) => {
+            setFamilySearchActive(false);
+            onChange('crop_family', family?.botanical_name ?? null);
+          }}
+          onInputChange={(_, value, reason) => {
+            if (reason === 'input') {
+              setFamilySearchActive(value.trim().length > 0);
+            } else if (reason === 'clear' || reason === 'reset') {
+              setFamilySearchActive(false);
+            }
+          }}
+          onClose={() => setFamilySearchActive(false)}
           getOptionLabel={getPlantFamilyLabel}
           isOptionEqualToValue={(option, value) => option.botanical_name === value.botanical_name}
           filterOptions={plantFamilyFilter}
+          groupBy={!familySearchActive && plantFamilies.hasMixedCommonGroups ? groupPlantFamily : undefined}
+          slotProps={{
+            listbox: {
+              sx: {
+                // MUI's ListSubheader defaults to line-height: 48px, which turns wrapped
+                // localized headers into tall gaps on tablet and phone-landscape widths.
+                '& .MuiAutocomplete-groupLabel': {
+                  lineHeight: 1.35,
+                  py: 1,
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                },
+              },
+            },
+          }}
           noOptionsText={t('form.cropFamilyNoOptions')}
           loading={!plantFamilies.loaded}
           disabled={speciesInvariantFieldsReadOnly}
-          renderOption={({ key, ...optionProps }, family) => (
-            <li key={key} {...optionProps}>
-              <CropSpeciesOptionContent
-                officialName={plantFamilies.getName(family.botanical_name)}
-                scientificName={family.botanical_name}
-                match={null}
-                query=""
-              />
-            </li>
-          )}
+          renderOption={({ key, ...optionProps }, family) => {
+            const label = plantFamilies.getName(family.botanical_name);
+            return (
+              <li key={key} {...optionProps}>
+                <CropSpeciesOptionContent
+                  officialName={label}
+                  scientificName={label === family.botanical_name ? undefined : family.botanical_name}
+                  match={null}
+                  query=""
+                />
+              </li>
+            );
+          }}
           renderInput={(params) => (
             <TextField
               {...params}
