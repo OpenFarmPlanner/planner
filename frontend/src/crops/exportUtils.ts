@@ -26,6 +26,7 @@ export interface PortableCrop {
   seed_supplier?: string;
   notes?: string;
   botanical_name?: string;
+  eppo_code?: string;
   crop_family?: string;
   seed_type?: Crop['seed_type'];
   nutrient_demand?: Crop['nutrient_demand'];
@@ -144,6 +145,7 @@ export const toPortableCrop = (crop: Crop, companions?: CompanionItemsByKind): P
     seed_supplier: crop.seed_supplier || undefined,
     notes: crop.notes,
     botanical_name: crop.botanical_name || undefined,
+    eppo_code: crop.eppo_code || undefined,
     crop_family: crop.crop_family ?? undefined,
     seed_type: crop.seed_type,
     nutrient_demand: crop.nutrient_demand,

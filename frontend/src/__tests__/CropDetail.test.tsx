@@ -759,6 +759,16 @@ describe('CropDetail Component', () => {
     notes: 'Gleichmäßig feucht halten.',
   };
 
+  it('does not display the species EPPO code in project crop details', () => {
+    renderCropDetail(
+      <CropDetail crops={[{ ...fullCrop, eppo_code: 'DAUCA' }]} selectedCropId={50} onCropSelect={vi.fn()} />,
+    );
+
+    expect(screen.getByText('Daucus carota')).toBeInTheDocument();
+    expect(screen.queryByText('DAUCA')).not.toBeInTheDocument();
+    expect(screen.queryByText(/EPPO/i)).not.toBeInTheDocument();
+  });
+
   it('renders the detail sections in the crop form order', () => {
     renderCropDetail(<CropDetail crops={[fullCrop]} selectedCropId={50} onCropSelect={vi.fn()} />);
 

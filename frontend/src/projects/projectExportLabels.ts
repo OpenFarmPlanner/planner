@@ -41,6 +41,7 @@ export const fieldLabels: Readonly<Record<string, string>> = {
   due_date: 'dashboard:form.date',
   due_date_overridden: 'dashboard:board.dateOverride',
   environment: 'hierarchy:siteConditions.labels.cultivation_environment',
+  eppo_code: 'crops:export.columns.eppoCode',
   estimated_canopy_diameter_m: 'fields:individualPlants.canopy',
   exposure: 'locations:columns.exposure',
   extent_unit: 'plantingPlans:cropLosses.unit',

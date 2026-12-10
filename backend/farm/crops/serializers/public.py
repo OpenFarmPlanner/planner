@@ -209,6 +209,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
         read_only=True,
         default='',
     )
+    eppo_code = serializers.SerializerMethodField()
     display_name = serializers.SerializerMethodField()
     display_language_code = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
@@ -269,6 +270,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'specific_property_profile',
             'crop_species_search_names',
             'crop_species_status',
+            'eppo_code',
             'display_name',
             'display_language_code',
             'description',
@@ -500,6 +502,9 @@ class PublicCropSerializer(serializers.ModelSerializer):
         if obj.crop_species is None:
             return []
         return obj.crop_species.search_names()
+
+    def get_eppo_code(self, obj: PublicCrop) -> str:
+        return obj.crop_species.eppo_code if obj.crop_species_id else ''
 
     def get_imported_crops_count(self, obj: PublicCrop) -> int:
         """How many project crops (across all projects) are linked to this entry.

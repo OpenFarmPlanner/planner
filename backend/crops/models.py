@@ -46,6 +46,21 @@ class CropSpecies(models.Model):
         help_text="Curated, stable property-registry profile; independent of translated names.",
     )
     scientific_name = models.CharField(max_length=200, blank=True)
+    eppo_code = models.CharField(
+        max_length=6,
+        blank=True,
+        default='',
+        db_default='',
+        db_index=True,
+        help_text='Optional 5-6 character uppercase EPPO taxon code (non-unique).',
+    )
+    eppo_source_url = models.URLField(
+        max_length=2048,
+        blank=True,
+        default='',
+        db_default='',
+        help_text='Matching EPPO Global Database taxon URL (https://gd.eppo.int/taxon/<CODE>).',
+    )
     family = models.CharField(max_length=200, blank=True)
     categories = models.JSONField(default=list, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PUBLISHED)
@@ -74,17 +89,35 @@ class CropSpecies(models.Model):
             ('moderate_crop_species', 'Can moderate crop species proposals'),
         ]
 
+    def clean(self) -> None:
+        from django.core.exceptions import ValidationError
+
+        from .eppo import collect_eppo_validation_errors
+
+        super().clean()
+        code, url, errors = collect_eppo_validation_errors(self.eppo_code, self.eppo_source_url)
+        self.eppo_code = code
+        self.eppo_source_url = url
+        if errors:
+            raise ValidationError(errors)
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         from farm.utils import normalize_text
 
+        from .eppo import normalize_eppo_code, normalize_eppo_source_url
+
         self.name_normalized = normalize_text(self.name) or ''
         self.scientific_name = ' '.join((self.scientific_name or '').split())
+        self.eppo_code = normalize_eppo_code(self.eppo_code)
+        self.eppo_source_url = normalize_eppo_source_url(self.eppo_source_url)
         self.family = ' '.join((self.family or '').split())
         self.categories = self._clean_categories(self.categories)
         update_fields = kwargs.get('update_fields')
         if update_fields is not None:
             kwargs['update_fields'] = set(update_fields) | {
                 'categories',
+                'eppo_code',
+                'eppo_source_url',
                 'family',
                 'name_normalized',
                 'scientific_name',

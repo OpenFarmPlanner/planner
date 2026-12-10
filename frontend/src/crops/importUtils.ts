@@ -79,6 +79,7 @@ export const normalizeImportCropEntry = (entry: Record<string, unknown>): Record
   delete normalized.schemaVersion;
   delete normalized.exportedAt;
   delete normalized.type;
+  delete normalized.eppo_code;
 
   return normalized;
 };

@@ -715,6 +715,7 @@
       "safetyPercentDirect": "Direct sowing: Seed safety surcharge (%)",
       "safetyPercentPreCultivation": "Transplanting: Seed safety surcharge (%)",
       "cropKey": "Crop key",
+      "eppoCode": "EPPO code",
       "crop": "Crop",
       "supplier": "Supplier",
       "currency": "Currency",
@@ -1372,6 +1373,8 @@
     "versionLabel": "Version",
     "createdByLabel": "By",
     "anonymousAuthor": "Anonymous",
+    "eppoCode": "EPPO code",
+    "eppoLinkAriaLabel": "Open EPPO code {{code}} in the EPPO Global Database",
     "moderation": {
       "title": "Moderate crop library",
       "forbidden": "You do not have permission to moderate the crop library.",
@@ -1402,6 +1405,16 @@
         "scientificNameFamily": "Crop family: {{family}}",
         "sharedScientificName": "This Latin name is already used by: {{names}}. Several crop species can belong to the same botanical species (such as kohlrabi and kale). Check the name, then approve the crop species.",
         "approveAnyway": "Approve anyway",
+        "eppoCodeLabel": "EPPO code (optional)",
+        "eppoCodeHint": "5–6 characters (uppercase letters or digits).",
+        "eppoSourceUrlLabel": "EPPO source URL",
+        "eppoSourceUrlHint": "Matching EPPO taxon page, e.g. {{exampleUrl}}",
+        "eppoErrors": {
+          "invalidCode": "An EPPO code must have 5 or 6 letters or digits.",
+          "sourceUrlRequired": "Include the matching EPPO taxon page ({{exampleUrl}}).",
+          "sourceUrlMismatch": "The source URL must match {{exampleUrl}}.",
+          "codeRequiredForSourceUrl": "An EPPO source URL requires an EPPO code."
+        },
         "commonNameLabel": "Name ({{language}})",
         "regionalName": {
           "austria": "Name in Austria",

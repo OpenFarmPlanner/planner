@@ -734,6 +734,7 @@
       "safetyPercentDirect": "Siembra directa: Recargo de seguridad de semillas (%)",
       "safetyPercentPreCultivation": "Trasplante: Recargo de seguridad de semillas (%)",
       "cropKey": "Clave del cultivo",
+      "eppoCode": "Código EPPO",
       "crop": "Cultivo",
       "supplier": "Proveedor",
       "currency": "Moneda",
@@ -1408,6 +1409,8 @@
     "versionLabel": "Versión",
     "createdByLabel": "Por",
     "anonymousAuthor": "Anónimo",
+    "eppoCode": "Código EPPO",
+    "eppoLinkAriaLabel": "Abrir el código EPPO {{code}} en la base de datos global de la EPPO",
     "moderation": {
       "title": "Moderar la biblioteca de cultivos",
       "forbidden": "No tienes permiso para moderar la biblioteca de cultivos.",
@@ -1438,6 +1441,16 @@
         "scientificNameFamily": "Familia botánica: {{family}}",
         "sharedScientificName": "Este nombre latino ya lo usan: {{names}}. Varias especies de cultivo pueden pertenecer a la misma especie botánica (por ejemplo, el colinabo y la col rizada). Revisa el nombre y después aprueba la especie de cultivo.",
         "approveAnyway": "Aprobar de todos modos",
+        "eppoCodeLabel": "Código EPPO (opcional)",
+        "eppoCodeHint": "5 o 6 caracteres (letras mayúsculas o dígitos).",
+        "eppoSourceUrlLabel": "URL fuente EPPO",
+        "eppoSourceUrlHint": "Página de taxón EPPO correspondiente, p. ej. {{exampleUrl}}",
+        "eppoErrors": {
+          "invalidCode": "Un código EPPO debe tener 5 o 6 letras o dígitos.",
+          "sourceUrlRequired": "Incluye la página de taxón EPPO correspondiente ({{exampleUrl}}).",
+          "sourceUrlMismatch": "La URL fuente debe coincidir con {{exampleUrl}}.",
+          "codeRequiredForSourceUrl": "Una URL fuente EPPO requiere un código EPPO."
+        },
         "commonNameLabel": "Nombre ({{language}})",
         "regionalName": {
           "austria": "Nombre en Austria",

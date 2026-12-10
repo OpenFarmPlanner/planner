@@ -6,6 +6,17 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
 
 ## Unreleased
 
+- Add optional non-unique `eppo_code` (5–6 uppercase alphanumeric characters,
+  indexed) and matching `eppo_source_url` (`https://gd.eppo.int/taxon/<CODE>`,
+  structural validation only) to `crops.CropSpecies` via schema-only migration
+  `crops.0022_crop_species_eppo_code` (#2467). Editable only through moderation
+  and the `CropSpecies` API (`CropLibraryApiToken`); exposed read-only on
+  `CropSpeciesSerializer`, `PublicCropSerializer`, `crops.serializers.CropSerializer`,
+  and project `CropSerializer`. Displayed read-only with canonical EPPO links
+  in public crop library details, `CropSpeciesPicker`, and moderation tables
+  (omitted from project crop details), matched by library and species search
+  with `normalize_search_text` folding, included read-only in crop spreadsheet,
+  JSON, and project tabular exports, and ignored cleanly by crop import.
 - Remote Model Context Protocol (MCP) Streamable HTTP server (`/api/mcp` /
   `/api/mcp/`) with OAuth 2.1 + PKCE S256 (RFC 9728/8414 metadata, RFC 7591
   dynamic client registration, `/app/mcp/authorize` project/scope consent UI,

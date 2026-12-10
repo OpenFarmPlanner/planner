@@ -5,7 +5,7 @@ import { FieldInfoIcon } from '../../crops/FieldInfoIcon';
 
 export interface DetailRowProps {
   label: string;
-  value: string;
+  value: ReactNode;
   source?: 'fromCrop' | 'ownValue' | null;
   /** Secondary line under the value, e.g. where an inherited value comes from. */
   caption?: string | null;

@@ -734,6 +734,7 @@
       "safetyPercentDirect": "Semina diretta: maggiorazione di sicurezza delle sementi (%)",
       "safetyPercentPreCultivation": "Trapianto: maggiorazione di sicurezza delle sementi (%)",
       "cropKey": "Chiave della coltura",
+      "eppoCode": "Codice EPPO",
       "crop": "Coltura",
       "supplier": "Fornitore",
       "currency": "Valuta",
@@ -1406,6 +1407,8 @@
     "versionLabel": "Versione",
     "createdByLabel": "Di",
     "anonymousAuthor": "Anonimo",
+    "eppoCode": "Codice EPPO",
+    "eppoLinkAriaLabel": "Apri il codice EPPO {{code}} nella banca dati globale EPPO",
     "moderation": {
       "title": "Modera biblioteca delle colture",
       "forbidden": "Non hai il permesso di moderare la biblioteca delle colture.",
@@ -1436,6 +1439,16 @@
         "scientificNameFamily": "Famiglia botanica: {{family}}",
         "sharedScientificName": "Questo nome latino è già usato da: {{names}}. Più specie coltivate possono appartenere alla stessa specie botanica (come cavolo rapa e cavolo riccio). Verifica il nome e poi approva la specie coltivata.",
         "approveAnyway": "Approva comunque",
+        "eppoCodeLabel": "Codice EPPO (facoltativo)",
+        "eppoCodeHint": "5 o 6 caratteri (lettere maiuscole o cifre).",
+        "eppoSourceUrlLabel": "URL fonte EPPO",
+        "eppoSourceUrlHint": "Pagina del taxon EPPO corrispondente, ad es. {{exampleUrl}}",
+        "eppoErrors": {
+          "invalidCode": "Un codice EPPO deve avere 5 o 6 lettere o cifre.",
+          "sourceUrlRequired": "Inserisci la pagina del taxon EPPO corrispondente ({{exampleUrl}}).",
+          "sourceUrlMismatch": "L’URL fonte deve corrispondere a {{exampleUrl}}.",
+          "codeRequiredForSourceUrl": "Un URL fonte EPPO richiede un codice EPPO."
+        },
         "commonNameLabel": "Nome ({{language}})",
         "regionalName": {
           "austria": "Nome in Austria",

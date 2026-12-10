@@ -210,9 +210,9 @@ export const getCropSpeciesResultLabel = (
   };
 };
 
-/** Result order of the species search: official name, synonym, botanical name, similar name. */
+/** Result order of the species search: official name, synonym, botanical name, EPPO code, similar name. */
 export const CROP_SPECIES_MATCH_SOURCE_ORDER: readonly CropSpeciesMatchSource[] = [
-  'name', 'synonym', 'botanical', 'fuzzy',
+  'name', 'synonym', 'botanical', 'eppo', 'fuzzy',
 ];
 
 /**
@@ -222,7 +222,7 @@ export const CROP_SPECIES_MATCH_SOURCE_ORDER: readonly CropSpeciesMatchSource[] 
  * Client-side counterpart of the server search's `search_match` (see
  * `crops.services.search_crop_species`), for the picker's client-filtered
  * mode. A hit on the official name wins over a synonym hit, which wins over a
- * scientific-name hit; a merely similar-looking name is `fuzzy`.
+ * scientific-name or EPPO-code hit; a merely similar-looking name is `fuzzy`.
  */
 export const getCropSpeciesSearchMatch = (
   option: CropSpecies,
@@ -233,6 +233,7 @@ export const getCropSpeciesSearchMatch = (
   if (!query) return null;
   const officialKey = normalizeSearchText(officialName);
   const scientificKey = normalizeSearchText(option.scientific_name ?? '');
+  const eppoKey = normalizeSearchText(option.eppo_code ?? '');
   if (officialKey.includes(query)) return { source: 'name', synonym: '' };
 
   const searchNames = getCropSpeciesSearchNames(option);
@@ -241,7 +242,9 @@ export const getCropSpeciesSearchMatch = (
     .filter(({ key }) => key && key !== officialKey && key !== scientificKey);
   const synonym = synonyms.find(({ key }) => key === query) ?? synonyms.find(({ key }) => key.includes(query));
   if (synonym) return { source: 'synonym', synonym: synonym.name };
+  if (eppoKey && eppoKey === query) return { source: 'eppo', synonym: '' };
   if (scientificKey.includes(query)) return { source: 'botanical', synonym: '' };
+  if (eppoKey && eppoKey.includes(query)) return { source: 'eppo', synonym: '' };
   if (isCropSpeciesSearchMatch(searchValue, searchNames)) return { source: 'fuzzy', synonym: '' };
   return null;
 };

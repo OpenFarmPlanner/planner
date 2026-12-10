@@ -22,6 +22,8 @@ export type SpreadsheetColumnDef = {
     | 'plantHealth' | 'plantHealthNames' | 'plantHealthState';
   /** Still read from older files, never written. */
   importOnly?: boolean;
+  /** Written in exports for reference, cleanly ignored on import without warnings. */
+  exportOnly?: boolean;
   /**
    * The heading of the multi-table crop export where it means more than in a
    * single sheet; the import reads both headings.
@@ -232,6 +234,16 @@ export const CROP_COLUMNS: SpreadsheetColumnDef[] = [
       'latin name', 'botanical name', 'scientific name',
     ],
     type: 'string',
+  },
+  {
+    key: 'eppo_code',
+    headerKey: 'export.columns.eppoCode',
+    aliases: [
+      'eppo', 'eppo code', 'eppo-code', 'eppo_code',
+      'code eppo', 'code oepp', 'oepp', 'código eppo', 'codice eppo',
+    ],
+    type: 'string',
+    exportOnly: true,
   },
   {
     key: 'crop_family',
