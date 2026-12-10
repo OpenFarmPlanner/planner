@@ -2,13 +2,22 @@ name: Link issues to native epic sub-issues
 
 "on":
   issues:
-    types: [opened, edited]
+    types: [opened, edited, reopened]
+  schedule:
+    # Weekly reconciliation (#2399): archive old closed children, backfill open ones.
+    - cron: "17 3 * * 1"
   workflow_dispatch:
     inputs:
       issue_number:
-        description: Issue number to link to its declared parent epic
-        required: true
-        type: number
+        description: Issue number to link to its declared parent epic (empty runs the reconciliation)
+        required: false
+        type: string
+      mode:
+        description: Reconciliation mode when no issue number is given
+        required: false
+        default: dry-run
+        type: choice
+        options: [dry-run, apply]
 
 permissions:
   issues: write
@@ -17,88 +26,240 @@ jobs:
   attach-parent:
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
       github.event.issue.author_association == 'OWNER' ||
       github.event.issue.author_association == 'MEMBER' ||
       github.event.issue.author_association == 'COLLABORATOR'
     concurrency:
-      group: issue-parent-${{ github.event.issue.number || inputs.issue_number }}
+      group: issue-parent-${{ github.event.issue.number || inputs.issue_number || 'reconcile' }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
-      - name: Create the native parent/sub-issue relationship
+      - name: Maintain the native parent/sub-issue relationships
         uses: actions/github-script@v9
+        env:
+          RECONCILE_MODE: ${{ inputs.mode }}
+          # Scheduled runs write only once the owner has reviewed a dry run and set this
+          # repository variable to 'true'; until then they only report.
+          EPIC_ARCHIVE_APPLY: ${{ vars.EPIC_ARCHIVE_APPLY }}
         with:
           script: |
             const { owner, repo } = context.repo;
-            const issueNumber = context.eventName === "workflow_dispatch"
-              ? Number(context.payload.inputs?.issue_number)
-              : Number(context.payload.issue?.number);
+            const API = { "X-GitHub-Api-Version": "2026-03-10" };
+            const TRUSTED = ["OWNER", "MEMBER", "COLLABORATOR"];
+            const DECLARATION = /^\s*(?:\*\*)?Parent epic:\s*(?:\*\*)?\s*#(\d+)\b/im;
+            const MAX_CHILDREN = 100;
+            const RETENTION_DAYS = 30;
+            const DAY_MS = 24 * 60 * 60 * 1000;
+            // Outcomes that need a person; they fail an applying run so they are noticed.
+            const ATTENTION = ["failed", "conflict", "full", "manual"];
 
-            if (!Number.isSafeInteger(issueNumber) || issueNumber <= 0) {
+            const isOpen = issue => issue.state !== "closed";
+            const declaredEpic = issue => {
+              const match = (issue.body || "").match(DECLARATION);
+              return match ? Number(match[1]) : null;
+            };
+            const getIssue = async number =>
+              (await github.rest.issues.get({ owner, repo, issue_number: number })).data;
+            const nativeParent = async number => {
+              try {
+                const { data } = await github.request(
+                  "GET /repos/{owner}/{repo}/issues/{issue_number}/parent",
+                  { owner, repo, issue_number: number, headers: API });
+                return data;
+              } catch (error) {
+                if (error.status === 404) return null;
+                throw error;
+              }
+            };
+            const MAX_PAGES = 50;
+            const listChildren = async epic => {
+              const children = [];
+              for (let page = 1; page <= MAX_PAGES; page++) {
+                const { data } = await github.request(
+                  "GET /repos/{owner}/{repo}/issues/{issue_number}/sub_issues",
+                  { owner, repo, issue_number: epic, per_page: 100, page, headers: API });
+                children.push(...data);
+                if (data.length < 100) return children;
+              }
+              throw new Error("Sub-issues of #" + epic + " span more than " + MAX_PAGES + " pages.");
+            };
+            const validEpic = async (number, child) => {
+              if (!Number.isSafeInteger(number) || number <= 0 || number === child) {
+                return { error: "The declared parent epic is invalid." };
+              }
+              const parent = await getIssue(number);
+              if (parent.pull_request || !/^Epic:\s/i.test(parent.title)) {
+                return { error: "The declared parent must be an issue titled 'Epic: ...'." };
+              }
+              return { parent };
+            };
+
+            // The one validated linking path for issue events, manual dispatch and the
+            // reconciliation's backfill. Unexpected API errors propagate.
+            async function linkIssue(issue, { apply = true, knownChildren = null } = {}) {
+              if (issue.pull_request) return { status: "skipped", message: "pull request" };
+              if (!TRUSTED.includes(issue.author_association)) {
+                return { status: "skipped", message: "not authored by a repository collaborator" };
+              }
+              if (!isOpen(issue)) {
+                // Archived closed children stay detached; reopening relinks them.
+                return { status: "skipped", message: "closed issue" };
+              }
+              const epicNumber = declaredEpic(issue);
+              if (epicNumber === null) {
+                return { status: "skipped", message: "no 'Parent epic: #123' declaration" };
+              }
+              const { parent, error } = await validEpic(epicNumber, issue.number);
+              if (error) return { status: "failed", message: error };
+              const existing = await nativeParent(issue.number);
+              if (existing && existing.number === epicNumber) {
+                return { status: "unchanged", message: "already belongs to epic #" + epicNumber };
+              }
+              if (existing) {
+                return { status: "conflict", message: "already has epic #" + existing.number +
+                  "; refusing to silently replace its parent" };
+              }
+              let children = knownChildren?.get(epicNumber);
+              if (!children) {
+                children = await listChildren(epicNumber);
+                knownChildren?.set(epicNumber, children);
+              }
+              if (children.length >= MAX_CHILDREN) {
+                return { status: "full", message: "epic #" + epicNumber + " is full (" + children.length +
+                  " native children, " + children.filter(isOpen).length + " open). Run the reconciliation " +
+                  "to archive children closed for " + RETENTION_DAYS + "+ days; if its open children alone " +
+                  "reach " + MAX_CHILDREN + ", splitting the epic needs an owner decision" };
+              }
+              if (apply) {
+                await github.request("POST /repos/{owner}/{repo}/issues/{issue_number}/sub_issues",
+                  { owner, repo, issue_number: parent.number, sub_issue_id: issue.id,
+                    replace_parent: false, headers: API });
+              }
+              children.push(issue);
+              return { status: "linked", message: "attached under epic #" + epicNumber };
+            }
+
+            // Detach one closed child, only once its historical declaration is durable.
+            async function archiveChild(epic, listed, apply, now) {
+              // Re-read: it may have been reopened, re-declared or moved since the listing.
+              const child = await getIssue(listed.number);
+              const closedAt = child.closed_at ? Date.parse(child.closed_at) : NaN;
+              if (isOpen(child) || !(now - closedAt >= RETENTION_DAYS * DAY_MS)) {
+                return { status: "skipped", message: "no longer closed for " + RETENTION_DAYS + "+ days" };
+              }
+              const declared = declaredEpic(child);
+              if (declared !== null && declared !== epic) {
+                return { status: "manual", message: "declares epic #" + declared + " but natively belongs to #" + epic };
+              }
+              let declaration = "present";
+              if (declared === null) {
+                if (!TRUSTED.includes(child.author_association)) {
+                  return { status: "manual", message: "no declaration, and the author is not a collaborator" };
+                }
+                declaration = "added";
+                if (apply) {
+                  await github.rest.issues.update({ owner, repo, issue_number: child.number,
+                    body: "Parent epic: #" + epic + "\n\n" + (child.body || "") });
+                  const stored = await getIssue(child.number);
+                  if (declaredEpic(stored) !== epic || isOpen(stored)) {
+                    return { status: "manual", message: "declaration could not be verified after writing it" };
+                  }
+                }
+              }
+              if (apply) {
+                const parent = await nativeParent(child.number);
+                if (!parent || parent.number !== epic) {
+                  return { status: "skipped", message: "native parent changed during the run" };
+                }
+                await github.request("DELETE /repos/{owner}/{repo}/issues/{issue_number}/sub_issue",
+                  { owner, repo, issue_number: epic, sub_issue_id: child.id, headers: API });
+              }
+              return { status: "archived", message: "declaration " + declaration };
+            }
+
+            async function reconcile(apply) {
+              const now = Date.now();
+              const report = [];
+              const note = (issue, epic, result) => report.push({ issue, epic, ...result });
+              const attempt = async (issue, epic, step) => {
+                try {
+                  const result = await step();
+                  if (result.status !== "unchanged") note(issue, epic, result);
+                  return result;
+                } catch (error) {
+                  note(issue, epic, { status: "failed", message: String(error.message || error) });
+                  return null;
+                }
+              };
+              const openIssues = (await github.paginate(github.rest.issues.listForRepo,
+                { owner, repo, state: "open", per_page: 100 })).filter(issue => !issue.pull_request);
+              const epics = openIssues.filter(issue => /^Epic:\s/i.test(issue.title));
+              const children = new Map();
+              const nativeOf = new Map();
+              for (const epic of epics) {
+                const list = await listChildren(epic.number);
+                children.set(epic.number, list);
+                for (const child of list) nativeOf.set(child.number, epic.number);
+              }
+
+              for (const epic of epics) {
+                const list = children.get(epic.number);
+                for (const child of [...list]) {
+                  if (isOpen(child) || !child.closed_at) continue;
+                  if (now - Date.parse(child.closed_at) < RETENTION_DAYS * DAY_MS) continue;
+                  const result = await attempt(child.number, epic.number,
+                    () => archiveChild(epic.number, child, apply, now));
+                  if (result?.status === "archived") list.splice(list.indexOf(child), 1);
+                }
+              }
+
+              for (const issue of openIssues) {
+                const epic = declaredEpic(issue);
+                if (epic === null || nativeOf.get(issue.number) === epic) continue;
+                await attempt(issue.number, epic, () => linkIssue(issue, { apply, knownChildren: children }));
+              }
+
+              const counts = {};
+              for (const entry of report) counts[entry.status] = (counts[entry.status] || 0) + 1;
+              const lines = [
+                (apply ? "Applied" : "Dry run, nothing changed") + ": " +
+                  (Object.entries(counts).map(([key, value]) => key + " " + value).join(", ") || "no changes"),
+                ...report.map(entry => "- #" + entry.issue + " (epic #" + entry.epic + "): " +
+                  entry.status + ", " + entry.message),
+                "Native children per open epic afterwards:",
+                ...epics.map(epic => {
+                  const list = children.get(epic.number);
+                  return "- #" + epic.number + ": " + list.length + "/" + MAX_CHILDREN +
+                    " (" + list.filter(isOpen).length + " open)";
+                }),
+              ];
+              for (const line of lines) core.info(line);
+              if (core.summary) await core.summary.addRaw(lines.join("\n") + "\n").write();
+              if (apply && report.some(entry => ATTENTION.includes(entry.status))) {
+                core.setFailed("Some hierarchy changes need attention; see the report above.");
+              }
+              return report;
+            }
+
+            const input = context.eventName === "workflow_dispatch"
+              ? String(context.payload.inputs?.issue_number ?? "").trim() : null;
+            if (context.eventName === "schedule" || input === "") {
+              return await reconcile(context.eventName === "schedule"
+                ? process.env.EPIC_ARCHIVE_APPLY === "true"
+                : process.env.RECONCILE_MODE === "apply");
+            }
+
+            const raw = input ?? String(context.payload.issue?.number);
+            const issueNumber = Number(raw);
+            if (!/^\d+$/.test(raw) || !Number.isSafeInteger(issueNumber) || issueNumber <= 0) {
               core.setFailed("Missing or invalid issue number.");
               return;
             }
-
             // Read the live issue instead of trusting potentially stale event content.
-            const { data: issue } = await github.rest.issues.get({
-              owner, repo, issue_number: issueNumber,
-            });
-            if (issue.pull_request) {
-              core.info("Pull requests cannot be attached as sub-issues; skipping.");
-              return;
+            const result = await linkIssue(await getIssue(issueNumber));
+            if (ATTENTION.includes(result.status)) {
+              core.setFailed("Issue #" + issueNumber + ": " + result.message);
+            } else {
+              core.info("Issue #" + issueNumber + ": " + result.message);
             }
-
-            // Public issue bodies are untrusted: only project collaborators can
-            // request an automatic hierarchy change.
-            if (!["OWNER", "MEMBER", "COLLABORATOR"].includes(issue.author_association)) {
-              core.info("Issue is not authored by a repository collaborator; skipping.");
-              return;
-            }
-
-            const match = (issue.body || "").match(
-              /^\s*(?:\*\*)?Parent epic:\s*(?:\*\*)?\s*#(\d+)\b/im
-            );
-            if (!match) {
-              core.info("No 'Parent epic: #123' declaration; skipping.");
-              return;
-            }
-
-            const parentNumber = Number(match[1]);
-            if (parentNumber <= 0 || parentNumber === issueNumber || !Number.isSafeInteger(parentNumber)) {
-              core.setFailed("The declared parent epic is invalid.");
-              return;
-            }
-
-            const { data: parent } = await github.rest.issues.get({
-              owner, repo, issue_number: parentNumber,
-            });
-            if (parent.pull_request || !/^Epic:\s/i.test(parent.title)) {
-              core.setFailed("The declared parent must be an issue titled 'Epic: ...'.");
-              return;
-            }
-
-            try {
-              const { data: existingParent } = await github.request(
-                "GET /repos/{owner}/{repo}/issues/{issue_number}/parent",
-                { owner, repo, issue_number: issueNumber,
-                  headers: { "X-GitHub-Api-Version": "2026-03-10" } }
-              );
-              if (existingParent.number === parentNumber) {
-                core.info("Issue #" + issueNumber + " already belongs to epic #" + parentNumber);
-                return;
-              }
-              core.setFailed(
-                "Issue #" + issueNumber + " already has epic #" + existingParent.number +
-                "; refusing to silently replace its parent."
-              );
-              return;
-            } catch (error) {
-              if (error.status !== 404) throw error;
-            }
-
-            await github.request(
-              "POST /repos/{owner}/{repo}/issues/{issue_number}/sub_issues",
-              { owner, repo, issue_number: parentNumber, sub_issue_id: issue.id,
-                replace_parent: false, headers: { "X-GitHub-Api-Version": "2026-03-10" } }
-            );
-            core.info("Attached #" + issueNumber + " under epic #" + parentNumber);
