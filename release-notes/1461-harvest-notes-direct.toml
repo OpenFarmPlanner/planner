@@ -1,0 +1,25 @@
+id = "1461-harvest-notes-direct"
+category = "improved"
+highlight = false
+link = "/app/harvests"
+
+[text.de]
+summary = "Beim Erfassen und Bearbeiten von Ernten ist das Feld „Notiz (optional)“ jetzt direkt sichtbar, ohne vorher optionale Angaben aufzuklappen."
+
+[text.en]
+summary = "The “Note (optional)” field is now shown directly when recording or editing harvests, without expanding optional details first."
+
+[text.fr]
+summary = "Le champ « Note (facultatif) » s’affiche désormais directement lors de la saisie ou modification d’une récolte, sans déplier les précisions facultatives."
+
+[text.es]
+summary = "El campo «Nota (opcional)» aparece ahora directamente al registrar o editar cosechas, sin tener que desplegar antes los datos opcionales."
+
+[text.it]
+summary = "Il campo «Nota (facoltativa)» è ora visibile direttamente quando registri o modifichi una raccolta, senza aprire prima i dettagli facoltativi."
+
+[text.pt]
+summary = "O campo «Nota (opcional)» aparece agora diretamente ao registar ou editar colheitas, sem precisar de expandir primeiro os dados opcionais."
+
+[text.nl]
+summary = "Het veld „Notitie (optioneel)” is nu direct zichtbaar bij het vastleggen en bewerken van oogsten, zonder eerst optionele gegevens uit te klappen."

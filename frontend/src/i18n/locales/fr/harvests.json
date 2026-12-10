@@ -10,6 +10,7 @@
   "quantity": "Quantité récoltée",
   "unit": "Unité",
   "note": "Note",
+  "noteOptional": "Note (facultatif)",
   "addDetails": "Ajouter des précisions facultatives",
   "defaultUnit": "Unité de récolte par défaut",
   "pieceWeight": "Poids moyen (g par pièce)",

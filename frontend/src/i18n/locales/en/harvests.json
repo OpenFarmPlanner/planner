@@ -10,6 +10,7 @@
   "quantity": "Harvest quantity",
   "unit": "Unit",
   "note": "Note",
+  "noteOptional": "Note (optional)",
   "addDetails": "Add optional details",
   "defaultUnit": "Default harvest unit",
   "pieceWeight": "Average weight (g per piece)",

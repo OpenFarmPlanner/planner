@@ -66,7 +66,9 @@ export function HarvestDialog({ record, plan, initialDate, onClose, onSaved }: H
   const [chosenUnit, setChosenUnit] = useState<HarvestUnit | null>(record?.unit ?? null);
   const [note, setNote] = useState(record?.note ?? '');
   const [conversion, setConversion] = useState<string | null>(null);
-  const [showOptional, setShowOptional] = useState(Boolean(record?.note || record?.grams_per_unit));
+  const [showOptional, setShowOptional] = useState(
+    Boolean(record?.grams_per_unit || record?.allocations.some(row => row.harvested_area_sqm !== null)),
+  );
   const [suggestions, setSuggestions] = useState<HarvestPlanSuggestion[]>([]);
   const [suggestionState, setSuggestionState] = useState({ key: '', error: false });
   const [allocations, setAllocations] = useState<AllocationDraft[]>(() => record
@@ -97,6 +99,8 @@ export function HarvestDialog({ record, plan, initialDate, onClose, onSaved }: H
   const remaining = (toUnits(total ?? 0) - allocated) / 1000;
   const suggestionKey = cropId && date ? `${cropId}:${date}` : '';
   const matchingPlans = suggestionState.key === suggestionKey ? suggestions : [];
+  const showConversion = Boolean(conversionField) && (showOptional || Boolean(errors.factor));
+  const hasHiddenOptional = !showOptional && (Boolean(conversionField) || allocations.some(row => !row.area));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -271,21 +275,21 @@ export function HarvestDialog({ record, plan, initialDate, onClose, onSaved }: H
             </Typography>}
             {errors.allocations && <Alert severity="error">{errors.allocations}</Alert>}
           </Stack>
-          {!showOptional && <Button onClick={() => setShowOptional(true)} sx={{ alignSelf: 'flex-start' }}>{t('addDetails')}</Button>}
-          {showOptional && <Stack spacing={1.5}>
-            <TextField multiline minRows={2} label={t('note')} value={note} disabled={saving}
-              onChange={event => setNote(event.target.value)} slotProps={{ htmlInput: { maxLength: 10000 } }} />
-            {conversionField && <TextField value={factorDraft} disabled={saving} label={t(unit === 'piece' ? 'pieceWeight' : 'bunchWeight')}
+          {hasHiddenOptional && <Button onClick={() => setShowOptional(true)} sx={{ alignSelf: 'flex-start' }}>{t('addDetails')}</Button>}
+          {showConversion && conversionField && (
+            <TextField value={factorDraft} disabled={saving} label={t(unit === 'piece' ? 'pieceWeight' : 'bunchWeight')}
               onChange={event => setConversion(event.target.value)} error={!!errors.factor}
               helperText={errors.factor || (conversion === null && unchangedConversion && record.conversion_source
                 ? t(`conversionSources.${record.conversion_source}`) : t('conversionHelp'))}
-              slotProps={{ htmlInput: { inputMode: 'decimal' } }} />}
-          </Stack>}
+              slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
+          )}
           {conversionField && factor !== null && factor > 0 && total !== null && total > 0 && (
             <Box color="text.secondary"><Typography variant="body2">{t('estimatedWeight', {
               quantity: formatHarvestQuantity(total * factor / 1000, 'kg', locale, t),
             })}</Typography></Box>
           )}
+          <TextField multiline minRows={1} fullWidth label={t('noteOptional')} value={note} disabled={saving}
+            onChange={event => setNote(event.target.value)} slotProps={{ htmlInput: { maxLength: 10000 } }} />
           {errors.save && <Alert severity="error">{errors.save}</Alert>}
         </Stack>
       </DialogContent>

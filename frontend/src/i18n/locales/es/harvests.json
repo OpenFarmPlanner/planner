@@ -10,6 +10,7 @@
   "quantity": "Cantidad cosechada",
   "unit": "Unidad",
   "note": "Nota",
+  "noteOptional": "Nota (opcional)",
   "addDetails": "Añadir datos opcionales",
   "defaultUnit": "Unidad de cosecha predeterminada",
   "pieceWeight": "Peso medio (g por pieza)",

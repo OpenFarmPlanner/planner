@@ -10,6 +10,7 @@
   "quantity": "Quantità raccolta",
   "unit": "Unità",
   "note": "Nota",
+  "noteOptional": "Nota (facoltativa)",
   "addDetails": "Aggiungi dettagli facoltativi",
   "defaultUnit": "Unità di raccolta predefinita",
   "pieceWeight": "Peso medio (g per pezzo)",
