@@ -56,6 +56,26 @@
   "roleLabel": "Ruolo",
   "roleMember": "Membro",
   "roleAdmin": "Amministratore",
+  "roles": {
+    "overviewButton": "Ruoli e permessi",
+    "overviewTitle": "Ruoli e permessi nel progetto",
+    "memberShort": "Visualizzare, modificare ed eliminare i dati del progetto",
+    "adminShort": "Inoltre impostazioni, membri, cronologia ed eliminazione del progetto",
+    "memberSummary": "I membri possono visualizzare, creare, modificare ed eliminare i dati del progetto, come superfici coltivate, colture e serie.",
+    "adminSummary": "Gli amministratori hanno gli stessi permessi e gestiscono inoltre impostazioni del progetto, membri, ripristino della cronologia ed eliminazione del progetto.",
+    "adminIncludesMember": "Tutti i permessi di un membro, in più:",
+    "memberPermissions": {
+      "data": "Visualizzare, creare, modificare ed eliminare i dati del progetto (es. superfici coltivate, colture, serie, raccolte, attività e fornitori)",
+      "workspace": "Gestire stagioni e modello di stagione, esportare i dati del progetto, consultare l'elenco dei membri e la cronologia delle versioni e annullare i propri spostamenti nella vista grafica"
+    },
+    "adminPermissions": {
+      "settings": "Modificare le impostazioni del progetto (nome del progetto, termini regionali, valuta predefinita, dimensioni predefinite delle aiuole e pianificazione colturale)",
+      "members": "Invitare persone, revocare inviti in attesa, cambiare il ruolo di altri membri e rimuovere altri membri (resta sempre almeno un amministratore)",
+      "history": "Ripristinare versioni precedenti del progetto dalla cronologia e annullare operazioni raggruppate",
+      "projectLifecycle": "Eliminare il progetto, ripristinarlo entro 30 giorni o eliminarlo definitivamente"
+    },
+    "scopeNote": "Vale solo per questo progetto — non per l'amministrazione della piattaforma, la moderazione della biblioteca pubblica delle colture o i token API (i token non hanno mai diritti di amministratore)."
+  },
   "sendInvite": "Invita",
   "inviteSent": "Invito inviato.",
   "inviteResent": "Invito inviato di nuovo.",

@@ -8,10 +8,15 @@ Un proyecto contiene todos los datos de una finca: superficies, cultivos, series
 ## Trabajar en equipo
 
 1. Abre el menú de arriba a la derecha y elige **Ajustes del proyecto**.
-2. En **Invitar a una persona**, introduce la dirección de correo y elige **Invitar**.
+2. En **Invitar a una persona**, introduce la dirección de correo, elige el rol **Miembro** o **Administrador** y confirma con **Invitar**.
 3. La persona invitada recibe un correo y se une al proyecto.
 
-Cada persona del proyecto tiene el rol **Miembro** o **Administrador**; siempre queda al menos un administrador. Los cambios de los demás aparecen sin recargar la página.
+Cada persona del proyecto tiene el rol **Miembro** o **Administrador**; siempre queda al menos un administrador. Los cambios de los demás aparecen sin recargar la página. En **Roles y permisos**, dentro de **Miembros**, puedes abrir la comparación en cualquier momento:
+
+- **Miembro:** ve, crea, edita y elimina los datos habituales del proyecto (superficies de cultivo, cultivos, series, cosechas, tareas y proveedores), gestiona temporadas y el patrón de temporada, exporta los datos del proyecto, consulta la lista de miembros y el historial de versiones, y deshace sus propios desplazamientos en la vista gráfica.
+- **Administrador:** tiene todos los permisos de un miembro y además puede editar los ajustes del proyecto (nombre, términos regionales, moneda predeterminada, medidas predeterminadas de los bancales, planificación de cultivos), invitar a personas, revocar invitaciones, cambiar el rol de otros miembros o quitarlos, restaurar versiones anteriores en el historial, y eliminar o restaurar el proyecto en un plazo de 30 días.
+
+El rol **Administrador** solo se aplica a ese proyecto — no a la administración de la plataforma, la moderación de la biblioteca pública de cultivos ni los tokens de API.
 
 ## Historial de versiones
 

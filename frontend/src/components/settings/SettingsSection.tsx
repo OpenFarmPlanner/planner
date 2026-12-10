@@ -70,17 +70,31 @@ export function SettingsSection({ id, title, description, actions, tone, childre
 interface SettingsSubsectionProps {
   title: ReactNode;
   description?: ReactNode;
+  /** Optional subtle action aligned with the subsection heading. */
+  action?: ReactNode;
   children: ReactNode;
 }
 
 /** An `h3` group inside a `SettingsSection`. */
-export function SettingsSubsection({ title, description, children }: SettingsSubsectionProps) {
+export function SettingsSubsection({ title, description, action, children }: SettingsSubsectionProps) {
   return (
     <Stack component="section" spacing={1.5}>
       <div>
-        <Typography component="h3" variant="subtitle1">
-          {title}
-        </Typography>
+        {action ? (
+          <Stack
+            direction="row"
+            sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 2, rowGap: 0.5 }}
+          >
+            <Typography component="h3" variant="subtitle1">
+              {title}
+            </Typography>
+            {action}
+          </Stack>
+        ) : (
+          <Typography component="h3" variant="subtitle1">
+            {title}
+          </Typography>
+        )}
         {description ? (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             {description}

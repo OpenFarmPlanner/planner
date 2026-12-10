@@ -56,6 +56,26 @@
   "roleLabel": "Rol",
   "roleMember": "Miembro",
   "roleAdmin": "Administrador",
+  "roles": {
+    "overviewButton": "Roles y permisos",
+    "overviewTitle": "Roles y permisos en el proyecto",
+    "memberShort": "Ver, editar y eliminar datos del proyecto",
+    "adminShort": "Además ajustes, miembros, historial y eliminación del proyecto",
+    "memberSummary": "Los miembros pueden ver, crear, editar y eliminar datos del proyecto, como superficies de cultivo, cultivos y series.",
+    "adminSummary": "Los administradores tienen los mismos permisos y además gestionan los ajustes del proyecto, miembros, restauración del historial y eliminación del proyecto.",
+    "adminIncludesMember": "Todos los permisos de un miembro, más:",
+    "memberPermissions": {
+      "data": "Ver, crear, editar y eliminar datos del proyecto (p. ej. superficies de cultivo, cultivos, series, cosechas, tareas y proveedores)",
+      "workspace": "Gestionar temporadas y el patrón de temporada, exportar los datos del proyecto, ver la lista de miembros y el historial de versiones, y deshacer sus propios desplazamientos en la vista gráfica"
+    },
+    "adminPermissions": {
+      "settings": "Editar los ajustes del proyecto (nombre del proyecto, términos regionales, moneda predeterminada, medidas predeterminadas de los bancales y planificación de cultivos)",
+      "members": "Invitar a personas, revocar invitaciones pendientes, cambiar el rol de otros miembros y quitar a otros miembros (siempre queda al menos un administrador)",
+      "history": "Restaurar versiones anteriores del proyecto desde el historial y revertir operaciones agrupadas",
+      "projectLifecycle": "Eliminar el proyecto, restaurarlo en un plazo de 30 días o eliminarlo definitivamente"
+    },
+    "scopeNote": "Solo se aplica a este proyecto — no a la administración de la plataforma, la moderación de la biblioteca pública de cultivos ni los tokens de API (los tokens nunca tienen permisos de administrador)."
+  },
   "sendInvite": "Invitar",
   "inviteSent": "Invitación enviada.",
   "inviteResent": "Invitación reenviada.",

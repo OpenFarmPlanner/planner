@@ -8,10 +8,15 @@ Um projeto reúne todos os dados de uma exploração: áreas de cultivo, cultura
 ## Trabalhar em equipa
 
 1. Abra o menu no canto superior direito e escolha **Definições do projeto**.
-2. Em **Convidar alguém**, introduza o endereço de e-mail e escolha **Convidar**.
+2. Em **Convidar alguém**, introduza o endereço de e-mail, escolha a função **Membro** ou **Administrador** e confirme com **Convidar**.
 3. A pessoa convidada recebe um e-mail e junta-se ao projeto.
 
-Cada pessoa no projeto tem a função **Membro** ou **Administrador**; há sempre pelo menos um administrador. As alterações de outras pessoas aparecem sem recarregar a página.
+Cada pessoa no projeto tem a função **Membro** ou **Administrador**; há sempre pelo menos um administrador. As alterações de outras pessoas aparecem sem recarregar a página. Em **Funções e permissões**, na secção **Membros**, é possível abrir a comparação em qualquer momento:
+
+- **Membro:** consulta, cria, edita e elimina dados correntes do projeto (áreas de cultivo, culturas, séries, colheitas, tarefas e fornecedores), gere épocas e o padrão de épocas, exporta os dados do projeto, consulta a lista de membros e o histórico de versões, e anula os próprios deslocamentos na vista gráfica.
+- **Administrador:** tem todas as permissões de um membro e pode também editar definições do projeto (nome, termos regionais, moeda predefinida, dimensões predefinidas dos canteiros, planeamento de culturas), convidar pessoas, revogar convites, alterar a função de outros membros ou removê-los, restaurar versões anteriores a partir do histórico e eliminar ou restaurar o projeto no prazo de 30 dias.
+
+A função **Administrador** aplica-se apenas a esse projeto — não à administração da plataforma, à moderação da biblioteca pública de culturas nem a tokens de API.
 
 ## Histórico de versões
 

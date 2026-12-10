@@ -1,0 +1,25 @@
+id = "2455-project-role-permissions"
+category = "improved"
+highlight = false
+link = "/app/project-settings"
+
+[text.de]
+summary = "Projekteinstellungen und Einladungen erklären jetzt direkt, was die Rollen Mitglied und Admin im Projekt erlauben, samt Vergleichsübersicht für alle."
+
+[text.en]
+summary = "Project settings and invitations now explain what the Member and Admin roles allow in a project, with a comparison overview accessible to everyone."
+
+[text.fr]
+summary = "Les paramètres du projet et les invitations expliquent désormais ce que permettent les rôles Membre et Administrateur, avec un aperçu comparatif pour tous."
+
+[text.es]
+summary = "Los ajustes del proyecto y las invitaciones explican ahora qué permiten los roles Miembro y Administrador, con una vista comparativa para todos."
+
+[text.it]
+summary = "Impostazioni progetto e inviti spiegano ora cosa consentono i ruoli Membro e Amministratore, con un confronto accessibile a tutti."
+
+[text.pt]
+summary = "As definições do projeto e os convites explicam agora o que permitem as funções Membro e Administrador, com uma comparação acessível a todos."
+
+[text.nl]
+summary = "Projectinstellingen en uitnodigingen leggen nu uit wat de rollen Lid en Beheerder in een project mogen, met een overzicht voor iedereen."
