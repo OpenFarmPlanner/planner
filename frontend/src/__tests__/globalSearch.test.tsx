@@ -27,6 +27,7 @@ const memberContext: SettingsSearchContext = {
   isSuperuser: false,
   isGuestDemoSession: false,
   isDevelopment: false,
+  uiLanguage: 'de',
 };
 
 const ids = (context: SettingsSearchContext) => availableSettingsSearchEntries(context).map((entry) => entry.id);

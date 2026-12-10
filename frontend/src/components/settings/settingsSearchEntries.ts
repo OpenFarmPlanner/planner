@@ -4,6 +4,8 @@
  * names which of their sections hold a setting and when the setting exists.
  */
 
+import { supportsRegionalCropNames } from '../../i18n/languages';
+
 export const ACCOUNT_SETTINGS_PATH = '/app/account-settings';
 export const PROJECT_SETTINGS_PATH = '/app/project-settings';
 
@@ -40,6 +42,7 @@ export interface SettingsSearchContext {
   isSuperuser: boolean;
   isGuestDemoSession: boolean;
   isDevelopment: boolean;
+  uiLanguage: string;
 }
 
 interface SettingsSearchEntryBase {
@@ -107,7 +110,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   { id: 'deleteAccount', page: 'account', section: 'delete-account', labelKey: 'account:sections.deleteAccount', isAvailable: realAccountOnly },
   { id: 'projectName', page: 'project', section: 'general', labelKey: 'projectInvitations:currentProjectLabel' },
-  { id: 'region', page: 'project', section: 'general', labelKey: 'projectInvitations:projectRegion.label' },
+  {
+    id: 'region',
+    page: 'project',
+    section: 'general',
+    labelKey: 'projectInvitations:projectRegion.label',
+    isAvailable: ({ uiLanguage }) => supportsRegionalCropNames(uiLanguage),
+  },
   { id: 'currency', page: 'project', section: 'general', labelKey: 'projectInvitations:projectCurrency.label' },
   { id: 'bedDefaults', page: 'project', section: 'general', labelKey: 'projectInvitations:bedDefaults.title' },
   { id: 'seasonPattern', page: 'project', section: 'season-pattern', labelKey: 'navigation:seasonPattern.title' },

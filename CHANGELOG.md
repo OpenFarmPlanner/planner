@@ -32,6 +32,12 @@ The format is based on Conventional Commits and is managed by Python Semantic Re
   beneath the invitation selector, and an on-demand responsive
   Popover/Dialog comparison (`Roles and permissions`) reachable by both admins
   and non-admin members across all seven locales and the user manual.
+- Project settings → General and global settings search now show the regional
+  crop-name selector only for UI languages with regional variants
+  (`REGIONAL_CROP_NAME_LANGUAGES` / `supportsRegionalCropNames` in
+  `frontend/src/i18n/languages.ts`, currently `de`); non-regional languages omit
+  the control and search entry cleanly without resetting or sending
+  `Project.region` on unrelated saves (#2461).
 - The token import (`/api/crop-imports/`) accepts `supplier_offers`,
   `selected_supplier_name`, `supplier_names`, the `*_windows` cells,
   `timing_windows` and `seed_requirements` through the spreadsheet import's
