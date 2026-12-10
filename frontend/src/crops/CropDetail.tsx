@@ -13,7 +13,7 @@ import { matchesPlantHealthFilter, normalizePlantHealthSelections } from './plan
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { useMediaQuery, useTheme } from '@mui/material';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from '../i18n';
 import { AppTooltip } from '../components/AppTooltip';
 import { CropFiltersPopover } from './CropFiltersPopover';
@@ -176,6 +176,7 @@ export function CropDetail({
   const plantFamilies = usePlantFamilies();
   const locale = resolveLocaleFromLanguage(currentLanguage);
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const theme = useTheme();
   const isMobileLayout = useMediaQuery(theme.breakpoints.down('sm'));
   const isMobileLandscapeLayout = useMediaQuery(
@@ -508,9 +509,21 @@ const detailSectionGridSx = {
     trigger: CropLibraryTrigger;
     rowId: string;
   } | null>(null);
+  const openContributionsForCrop = useCallback((targetCrop: Crop | null | undefined): void => {
+    const publicCropId = targetCrop?.source_public_crop ?? targetCrop?.owned_public_crop_id ?? null;
+    const params = new URLSearchParams({ view: 'contributions' });
+    if (publicCropId !== null) {
+      params.set('publicCropId', String(publicCropId));
+    }
+    navigate(`/app/crop-library?${params.toString()}`);
+  }, [navigate]);
   const runLibraryTrigger = useCallback((trigger: CropLibraryTrigger, rowId: string): void => {
     // Same guards as the badge-row button, which is disabled while a publish
     // of the selected crop is in flight or while its diff is loading.
+    if (trigger === 'contributions') {
+      openContributionsForCrop(selectedCrop);
+      return;
+    }
     if (trigger === 'publish') {
       if (!isPublishingCrop) {
         onPublishCrop?.(rowId);
@@ -518,10 +531,14 @@ const detailSectionGridSx = {
     } else if (!publicUpdate.isLoading) {
       publicUpdate.openDiff();
     }
-  }, [isPublishingCrop, onPublishCrop, publicUpdate]);
+  }, [isPublishingCrop, onPublishCrop, openContributionsForCrop, publicUpdate, selectedCrop]);
   const handleListLibraryAction = (node: ProjectCropHierarchyItem, trigger: CropLibraryTrigger, rowId: string): void => {
     const cropId = node.crop?.id;
     if (cropId === undefined) {
+      return;
+    }
+    if (trigger === 'contributions') {
+      openContributionsForCrop(node.crop);
       return;
     }
     if (selectedCrop?.id === cropId) {
@@ -1058,6 +1075,7 @@ const detailSectionGridSx = {
                             crop={selectedCrop}
                             controller={publicUpdate}
                             onPublish={() => onPublishCrop?.()}
+                            onOpenContributions={() => openContributionsForCrop(selectedCrop)}
                             isPublishing={isPublishingCrop}
                           />
                         ) : null}

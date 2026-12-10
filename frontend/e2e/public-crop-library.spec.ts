@@ -1,5 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { apiRequest, loginWithDeterministicProject, resetE2EScenario, waitForPageStable } from './utils';
+import {
+  apiRequest,
+  expectNoHorizontalPageOverflow,
+  fillLoginForm,
+  invokeE2EAction,
+  loginWithDeterministicProject,
+  resetE2EScenario,
+  submitLoginFormAndAwaitApp,
+  waitForPageStable,
+} from './utils';
 import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
 
 type CropSpecies = {
@@ -611,6 +620,190 @@ test('quick import dialog keeps its desktop split view without a back control', 
     await page.keyboard.press('Escape');
     await expect(quickImportDialog(page)).toBeHidden();
   } finally {
+    await resetE2EScenario(request, scenarioId);
+  }
+});
+
+test('my contributions shows status, field diff, moderator comment, withdraw, and admin-only project scope', async ({ page, browser, request }) => {
+  test.setTimeout(120_000);
+  const scenarioId = `my-contributions-${Date.now()}`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+
+  try {
+    await invokeE2EAction(request, 'reset', { scenario_id: scenarioId });
+    const fixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: scenarioId,
+      invitation_state: 'pending',
+      library_moderator: true,
+      invitee_new_trust: true,
+    }) as {
+      inviteUrl: string;
+      admin: { email: string; password: string };
+      invitee: { email: string; password: string };
+    };
+
+    // 1. Admin (library moderator) publishes a fresh public crop.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/login');
+    await fillLoginForm(page, fixture.admin);
+    await submitLoginFormAndAwaitApp(page, fixture.admin);
+    const variety = `E2E Beiträge ${Date.now()}`;
+    const publicCrop = await publishUniquePublicCrop(page, variety);
+
+    // 2. Invitee accepts invite as normal project member, imports the crop, pushes a sync edit
+    //    (source_project = project) and submits a standalone edit proposal (no source_project).
+    await memberPage.setViewportSize({ width: 1440, height: 900 });
+    await memberPage.goto(fixture.inviteUrl);
+    await fillLoginForm(memberPage, fixture.invitee);
+    await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
+
+    const imported = await apiRequest<{ crop: Crop }>(
+      memberPage,
+      'POST',
+      `/public-crops/${publicCrop.id}/import/`,
+      { mode: 'new' },
+    );
+    await apiRequest(memberPage, 'PATCH', `/crops/${imported.crop.id}/`, {
+      growth_duration_days: 58,
+      notes: 'Praxiserfahrung vom Versuchsbeet.',
+    });
+    const syncPush = await apiRequest<{ operation: string; change_proposal: { id: number } }>(
+      memberPage,
+      'POST',
+      `/crops/${imported.crop.id}/public-sync/`,
+      {
+        public_crop_id: publicCrop.id,
+        base_version: 1,
+        pull_fields: [],
+        push_fields: ['growth_duration_days', 'notes'],
+        accepted_public_library_terms: true,
+      },
+    );
+    expect(syncPush.operation).toBe('pending_moderation');
+    const syncProposalId = syncPush.change_proposal.id;
+
+    const speciesList = await apiRequest<{ results: CropSpecies[] }>(memberPage, 'GET', '/crop-species/');
+    const extraSpecies = speciesList.results[0];
+    const draftCrop = await apiRequest<Crop>(memberPage, 'POST', '/crops/', {
+      name: extraSpecies.name,
+      variety: `E2E Entwurf ${Date.now()}`,
+      crop_species: extraSpecies.id,
+      cultivation_type: 'pre_cultivation',
+      cultivation_types: ['pre_cultivation'],
+      growth_duration_days: 45,
+      harvest_duration_days: 15,
+    });
+    const newPublish = await apiRequest<{ operation: string; change_proposal: { id: number } }>(
+      memberPage,
+      'POST',
+      `/crops/${draftCrop.id}/publish-public/`,
+      {
+        accepted_public_library_terms: true,
+        crop_species_id: extraSpecies.id,
+        original_language_code: 'de',
+      },
+    );
+    expect(newPublish.operation).toBe('pending_moderation');
+    const newPublishProposalId = newPublish.change_proposal.id;
+
+    // 3. Normal member clicks the "Vorschlag in Prüfung" chip on the linked crop -> My contributions.
+    await memberPage.goto('/app/crops');
+    await waitForPageStable(memberPage);
+    await memberPage.getByLabel('Kulturen suchen', { exact: true }).fill(variety);
+    await memberPage.locator('tr', { hasText: '58 Tage' }).click();
+    const pendingChip = memberPage.getByRole('button', { name: 'Vorschlag in Prüfung', exact: true });
+    await expect(pendingChip).toBeVisible();
+    await pendingChip.click();
+
+    await expect(memberPage).toHaveURL(new RegExp(`/app/crop-library\\?.*view=contributions`));
+    await expect(memberPage.getByTestId('my-contributions-view')).toBeVisible();
+    // Normal member must NOT see the project-admin scope toggle.
+    await expect(memberPage.getByTestId('contributions-scope-toggle')).toHaveCount(0);
+    // Scoped to the linked public crop initially via publicCropId chip.
+    await expect(memberPage.getByTestId('contributions-public-crop-filter-chip')).toBeVisible();
+    await expect(memberPage.getByTestId(`contribution-row-${syncProposalId}`)).toBeVisible();
+    // Clear the publicCropId filter chip to view all own contributions.
+    await memberPage.getByTestId('contributions-public-crop-filter-chip').locator('.MuiChip-deleteIcon').click();
+    await expect(memberPage.getByTestId('contributions-filter-all')).toContainText('(2)');
+    await expect(memberPage.getByTestId('contributions-filter-pending')).toContainText('(2)');
+    await expect(memberPage.getByTestId(`contribution-row-${syncProposalId}`)).toBeVisible();
+    await expect(memberPage.getByTestId(`contribution-row-${newPublishProposalId}`)).toBeVisible();
+
+    // 4. Withdraw the new_publish proposal with explicit confirmation.
+    await memberPage.getByTestId(`contribution-withdraw-${newPublishProposalId}`).click();
+    const confirmDialog = memberPage.getByRole('dialog');
+    await expect(confirmDialog).toContainText('Beitrag zurückziehen?');
+    await confirmDialog.getByRole('button', { name: 'Beitrag zurückziehen', exact: true }).click();
+    await expect(memberPage.getByTestId('contributions-filter-pending')).toContainText('(1)');
+    await expect(memberPage.getByTestId('contributions-filter-withdrawn')).toContainText('(1)');
+
+    // 5. Moderator partially approves the project sync proposal with a comment.
+    const review = await apiRequest<{ current_version: number; proposal_updated_at: string }>(
+      page,
+      'GET',
+      `/public-crops/${publicCrop.id}/change-proposals/${syncProposalId}/review/`,
+    );
+    await apiRequest(
+      page,
+      'POST',
+      `/public-crops/${publicCrop.id}/change-proposals/${syncProposalId}/approve/`,
+      {
+        review_note: 'Notiz übernommen, Kulturdauer bleibt regional verschieden.',
+        expected_version: review.current_version,
+        expected_proposal_updated_at: review.proposal_updated_at,
+        group_decisions: [
+          { group: 'notes', decision: 'accept', note: 'Hilfreiche Praxisnotiz.' },
+          { group: 'growth_duration_days', decision: 'reject', note: 'Bleibt beim bisherigen Richtwert.' },
+        ],
+      },
+    );
+
+    // 6. Project admin switches to "Beiträge aus diesem Projekt" (read-only) and sees project contributions.
+    await page.goto('/app/crop-library?view=contributions');
+    await waitForPageStable(page);
+    await expect(page.getByTestId('contributions-scope-toggle')).toBeVisible();
+    await page.getByTestId('contributions-scope-toggle').getByRole('button', { name: /Beiträge aus diesem Projekt/ }).click();
+
+    await expect(page.getByTestId(`contribution-row-${syncProposalId}`)).toBeVisible();
+    await expect(page.getByTestId(`contribution-row-${newPublishProposalId}`)).toBeVisible();
+    await expect(page.getByTestId(`contribution-withdraw-${syncProposalId}`)).toHaveCount(0);
+
+    await page.getByTestId(`contribution-open-${syncProposalId}`).click();
+    const adminDialog = page.getByTestId('contribution-detail-dialog');
+    await expect(adminDialog).toBeVisible();
+    await expect(adminDialog.getByTestId('contribution-detail-status')).toContainText('Teilweise angenommen');
+    await expect(adminDialog.getByTestId('contribution-moderator-comment')).toContainText(
+      'Notiz übernommen, Kulturdauer bleibt regional verschieden.',
+    );
+    await expect(adminDialog).toContainText('Hilfreiche Praxisnotiz.');
+    await expect(adminDialog).toContainText('Bleibt beim bisherigen Richtwert.');
+    await expect(adminDialog.getByTestId('contribution-detail-withdraw')).toHaveCount(0);
+    await adminDialog.getByRole('button', { name: 'Schließen', exact: true }).last().click();
+    await expect(adminDialog).toBeHidden();
+
+    // 7. Contributor filters to partially approved, inspects detail, opens library entry, and checks mobile reflow.
+    await memberPage.goto('/app/crop-library?view=contributions');
+    await waitForPageStable(memberPage);
+    await memberPage.getByTestId('contributions-filter-partially_approved').click();
+    await expect(memberPage.getByTestId(`contribution-row-${syncProposalId}`)).toBeVisible();
+    await expect(memberPage.getByTestId(`contribution-row-${newPublishProposalId}`)).toHaveCount(0);
+
+    await memberPage.getByTestId(`contribution-open-${syncProposalId}`).click();
+    const memberDialog = memberPage.getByTestId('contribution-detail-dialog');
+    await expect(memberDialog.getByTestId('contribution-moderator-comment')).toContainText(
+      'Notiz übernommen, Kulturdauer bleibt regional verschieden.',
+    );
+    await memberDialog.getByTestId('contribution-open-library-entry').click();
+    await expect(memberPage).toHaveURL(new RegExp(`/app/crop-library\\?.*cropId=${publicCrop.id}`));
+
+    await memberPage.setViewportSize({ width: 375, height: 800 });
+    await memberPage.goto('/app/crop-library?view=contributions');
+    await waitForPageStable(memberPage);
+    await expect(memberPage.getByTestId('contributions-card-list')).toBeVisible();
+    await expectNoHorizontalPageOverflow(memberPage);
+  } finally {
+    await memberContext.close();
     await resetE2EScenario(request, scenarioId);
   }
 });

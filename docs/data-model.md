@@ -775,9 +775,16 @@ erDiagram
   (`base_state`), so approval detects values that changed since. A
   field-group review stores the moderator's decision on each group in
   `group_decisions`; a proposal with rejected groups ends as
-  `partially_approved`. See
+  `partially_approved`. Contributors can withdraw pending proposals
+  (`status='withdrawn'`, `withdrawn_at`), and `merged_into` / `status='merged'`
+  records merges into another proposal (#2416, displayed in #2502).
+  `source_project` records which farm project a contribution originated from
+  (when submitted from a project crop or project API token) so project admins
+  can inspect contributions made from their own project without seeing
+  contributions members made elsewhere. See
   [account-trust-levels.md](./account-trust-levels.md). Moderators review
-  them in the contributions queue on the moderation page.
+  them in the contributions queue on the moderation page; contributors follow
+  their outcomes under "My contributions" in the crop library.
 - **`PublicLibraryModeratorRequest`** backs the "request moderator access"
   flow. Approval only adds the user to the `Public Library Moderators` group
   (permission `crops.moderate_crop_species`) — it never grants staff or Django

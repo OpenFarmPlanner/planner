@@ -1704,6 +1704,95 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             '/openfarmplanner/api/public-crops/moderation-queue/', 7,
         )
 
+    def test_my_contributions_list_query_count(self):
+        """Own contributions list (#2502) resolves entry, species, profiles,
+        source project, merged target, and header status_counts in constant queries."""
+        species = CropSpecies.objects.create(
+            name='MyContrib species', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        reviewer = User.objects.create_user(
+            username='mycontrib-reviewer',
+            email='mycontrib-reviewer@example.com',
+            password='pw',
+        )
+        target_entry = PublicCrop.objects.create(
+            name='MyContrib merge target',
+            variety='Target',
+            status='published',
+            crop_species=species,
+            created_by=self.user,
+            version=1,
+        )
+        target_proposal = PublicCropChangeProposal.objects.create(
+            public_crop=target_entry,
+            proposed_by=reviewer,
+            source_project=self.project,
+            summary='Merge target',
+            proposed_data={'notes': 'merged'},
+            **edit_proposal_base(target_entry, ['notes']),
+        )
+        for index in range(ROW_COUNT):
+            entry = PublicCrop.objects.create(
+                name=f'MyContrib crop {index}',
+                variety=f'Sorte {index}',
+                status='published',
+                crop_species=species,
+                created_by=self.user,
+                version=1,
+            )
+            PublicCropChangeProposal.objects.create(
+                public_crop=entry,
+                proposed_by=self.user,
+                reviewed_by=reviewer if index % 2 == 0 else None,
+                source_project=self.project,
+                merged_into=target_proposal if index == 0 else None,
+                status=(
+                    PublicCropChangeProposal.STATUS_MERGED if index == 0
+                    else PublicCropChangeProposal.STATUS_PENDING
+                ),
+                summary=f'MyContrib proposal {index}',
+                proposed_data={'notes': f'note {index}'},
+                **edit_proposal_base(entry, ['notes']),
+            )
+
+        self.assert_list_query_count(
+            '/openfarmplanner/api/public-crops/my-contributions/', 5,
+        )
+
+    def test_project_contributions_list_query_count(self):
+        """Project-admin contributions list (#2502) resolves membership gate,
+        entries, species, profiles, merged targets, and status_counts in constant queries."""
+        species = CropSpecies.objects.create(
+            name='ProjContrib species', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        for index in range(ROW_COUNT):
+            entry = PublicCrop.objects.create(
+                name=f'ProjContrib crop {index}',
+                variety=f'Sorte {index}',
+                status='published',
+                crop_species=species,
+                created_by=self.user,
+                version=1,
+            )
+            author = User.objects.create_user(
+                username=f'projcontrib-author-{index}',
+                email=f'projcontrib-author-{index}@example.com',
+                password='pw',
+                first_name=f'Member{index}',
+            )
+            PublicCropChangeProposal.objects.create(
+                public_crop=entry,
+                proposed_by=author,
+                source_project=self.project,
+                summary=f'ProjContrib proposal {index}',
+                proposed_data={'notes': f'note {index}'},
+                **edit_proposal_base(entry, ['notes']),
+            )
+
+        self.assert_list_query_count(
+            '/openfarmplanner/api/public-crops/project-contributions/', 7,
+        )
+
     def test_public_crop_reports_list_query_count(self):
         """Each open report resolves its entry, the reporter's public profile
         and the entry's current trade names (`current_name`): the first two are

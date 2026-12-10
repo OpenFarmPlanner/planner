@@ -218,9 +218,11 @@ class E2EInvitationFixtureView(APIView):
         # These fixture users are created directly (bypassing RegisterSerializer,
         # which normally records this), so they need it recorded explicitly or
         # every E2E login would be blocked by the Terms of Service re-consent gate.
+        invitee_new_trust = request.data.get('invitee_new_trust') is True
         for fixture_user in (admin, invitee, outsider):
             record_acceptance(fixture_user, DocumentConsent.DOCUMENT_TERMS)
-            _grant_fixture_user_trust(fixture_user)
+            if not (invitee_new_trust and fixture_user == invitee):
+                _grant_fixture_user_trust(fixture_user)
         if request.data.get('library_moderator') is True:
             grant_public_library_moderator_access(admin)
         ProjectMembership.objects.create(user=admin, project=project, role=ProjectMembership.ROLE_ADMIN)

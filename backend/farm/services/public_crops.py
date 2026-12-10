@@ -1131,6 +1131,7 @@ def queue_public_crop_version_restore(
     base_version: int | None,
     origin_api: bool,
     origin_declared_agent: bool,
+    source_project: Project | None = None,
 ) -> PublicCrop | PublicCropChangeProposal:
     _validate_public_crop_edit_user(user)
     locked = _lock_public_crop_for_version_restore(public_crop, base_version)
@@ -1152,6 +1153,7 @@ def queue_public_crop_version_restore(
         data={**changes, _RESTORE_VERSION_KEY: version, _RESTORE_BASE_VERSION_KEY: locked.version},
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
+        source_project=source_project,
     )
 
 
@@ -2115,6 +2117,7 @@ def _queue_public_crop_edit_proposal(
     data: dict[str, Any],
     origin_api: bool,
     origin_declared_agent: bool,
+    source_project: Project | None = None,
 ) -> PublicCropChangeProposal:
     # Local imports: the moderation helpers live with the views' request
     # logic, and the proposal review service builds on this module.
@@ -2124,6 +2127,7 @@ def _queue_public_crop_edit_proposal(
     label = format_crop_display_name(public_crop.name, public_crop.variety)
     proposal = PublicCropChangeProposal.objects.create(
         public_crop=public_crop,
+        source_project=source_project,
         kind=PublicCropChangeProposal.KIND_EDIT,
         summary=truncate_proposal_summary(f'Update awaiting moderation: {label}'),
         proposed_data=_json_safe(data),
@@ -2254,6 +2258,7 @@ def sync_crop_with_public_entry(
                     data=data,
                     origin_api=origin_api,
                     origin_declared_agent=origin_declared_agent,
+                    source_project=crop.project,
                 )
             else:
                 locked = update_public_crop_directly(
@@ -4101,6 +4106,22 @@ def reject_new_publish_proposal(*, public_crop: PublicCrop, user: User | None) -
         status=PublicCrop.STATUS_REMOVED,
         user=user,
         reason=PublicCrop.REMOVAL_REASON_PROPOSAL_REJECTED,
+    )
+
+
+def withdraw_new_publish_proposal(*, public_crop: PublicCrop, user: User | None) -> PublicCrop:
+    """Non-destructively retire a still-draft `KIND_NEW_PUBLISH` entry withdrawn by its author.
+
+    Uses STATUS_REMOVED (not STATUS_WITHDRAWN) because the entry was never
+    published, so it must not match ``find_owned_public_crop_for_update`` or
+    offer a republish-withdrawn-entry flow while keeping the proposal audit row
+    and draft values intact for contribution history (#2502).
+    """
+    return _set_public_crop_status(
+        public_crop=public_crop,
+        status=PublicCrop.STATUS_REMOVED,
+        user=user,
+        reason=PublicCrop.REMOVAL_REASON_PROPOSAL_WITHDRAWN,
     )
 
 

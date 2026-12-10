@@ -2146,6 +2146,81 @@
         "seed_rate": "Saatgutmenge",
         "seeding_requirement": "Saatgutbedarf"
       }
+    },
+    "contributions": {
+      "tabs": {
+        "ariaLabel": "Ansichten der Kulturbibliothek",
+        "library": "Kulturbibliothek",
+        "myContributions": "Meine Beiträge"
+      },
+      "myHeading": "Meine Beiträge",
+      "projectHeading": "Beiträge aus diesem Projekt",
+      "readOnlyBadge": "Nur Lesen",
+      "scopeAriaLabel": "Bereich der Beiträge",
+      "scope": {
+        "mine": "Meine Beiträge",
+        "project": "Beiträge aus diesem Projekt",
+        "projectWithName": "Beiträge aus dem Projekt {{project}}"
+      },
+      "statusFilterLabel": "Nach Status filtern",
+      "statusChipWithCount": "{{status}} ({{number}})",
+      "status": {
+        "all": "Alle",
+        "pending": "In Prüfung",
+        "approved": "Angenommen",
+        "partially_approved": "Teilweise angenommen",
+        "rejected": "Abgelehnt",
+        "withdrawn": "Zurückgezogen",
+        "merged": "Zusammengeführt"
+      },
+      "kind": {
+        "new_publish": "Neuer Eintrag",
+        "edit": "Änderungsvorschlag",
+        "sync_push": "Abgleich",
+        "restore": "Wiederherstellung"
+      },
+      "cropFilterPlaceholder": "Nach Kultur oder Sorte filtern…",
+      "cropFilterLabel": "Beiträge nach Kultur oder Sorte filtern",
+      "filteredByCropChip": "Nach Eintrag gefiltert",
+      "loadError": "Beiträge konnten nicht geladen werden.",
+      "emptyFiltered": "Keine Beiträge passen zu den gewählten Filtern.",
+      "emptyProject": "Aus diesem Projekt wurden noch keine Beiträge zur Kulturbibliothek eingereicht.",
+      "emptyMine": "Du hast noch keine Beiträge zur Kulturbibliothek eingereicht.",
+      "resetFilters": "Filter zurücksetzen",
+      "tableAriaLabel": "Beiträge zur Kulturbibliothek",
+      "columns": {
+        "crop": "Kultur / Sorte",
+        "kind": "Art",
+        "contributor": "Mitglied",
+        "submittedAt": "Eingereicht",
+        "status": "Status",
+        "actions": "Aktionen"
+      },
+      "viewDetails": "Details",
+      "withdrawAction": "Zurückziehen",
+      "withdrawConfirmTitle": "Beitrag zurückziehen?",
+      "withdrawConfirmMessage": "Der offene Beitrag zu „{{name}}“ wird aus der Moderationswarteschlange entfernt und als zurückgezogen in deinem Verlauf gespeichert.",
+      "withdrawConfirmAction": "Beitrag zurückziehen",
+      "withdrawSuccess": "Dein Beitrag zu „{{name}}“ wurde zurückgezogen.",
+      "withdrawError": "Der Beitrag konnte nicht zurückgezogen werden.",
+      "detailTitle": "Beitragsdetails",
+      "detailLoadError": "Beitragsdetails konnten nicht geladen werden.",
+      "submittedAt": "Eingereicht am {{date}}",
+      "submittedBy": "Eingereicht von {{name}}",
+      "reviewedAt": "Entschieden am {{date}}",
+      "reviewedAtBy": "Entschieden am {{date}} von {{name}}",
+      "withdrawnAt": "Zurückgezogen am {{date}}",
+      "mergedShort": "Zusammengeführt mit Vorschlag #{{id}}",
+      "mergedIntoMessage": "Dieser Beitrag wurde mit Vorschlag #{{id}} ({{entry}}) zusammengeführt.",
+      "openMergedTarget": "Zielvorschlag öffnen",
+      "moderatorCommentLabel": "Rückmeldung der Moderation",
+      "diffHeading": "Vorgeschlagene Werte",
+      "openLibraryEntry": "In der Kulturbibliothek öffnen",
+      "fieldDecision": {
+        "accepted": "Übernommen",
+        "rejected": "Nicht übernommen",
+        "note": "Hinweis: {{note}}"
+      }
     }
   },
   "commands": {

@@ -2209,6 +2209,81 @@
         "seed_rate": "Quantidade de sementes",
         "seeding_requirement": "Necessidades de sementes"
       }
+    },
+    "contributions": {
+      "tabs": {
+        "ariaLabel": "Vistas da biblioteca de culturas",
+        "library": "Biblioteca de culturas",
+        "myContributions": "As minhas contribuições"
+      },
+      "myHeading": "As minhas contribuições",
+      "projectHeading": "Contribuições deste projeto",
+      "readOnlyBadge": "Só leitura",
+      "scopeAriaLabel": "Âmbito das contribuições",
+      "scope": {
+        "mine": "As minhas contribuições",
+        "project": "Contribuições deste projeto",
+        "projectWithName": "Contribuições do projeto {{project}}"
+      },
+      "statusFilterLabel": "Filtrar por estado",
+      "statusChipWithCount": "{{status}} ({{number}})",
+      "status": {
+        "all": "Todas",
+        "pending": "Em análise",
+        "approved": "Aprovada",
+        "partially_approved": "Parcialmente aprovada",
+        "rejected": "Rejeitada",
+        "withdrawn": "Retirada",
+        "merged": "Fundida"
+      },
+      "kind": {
+        "new_publish": "Nova entrada",
+        "edit": "Proposta de alteração",
+        "sync_push": "Sincronização",
+        "restore": "Restauro"
+      },
+      "cropFilterPlaceholder": "Filtrar por cultura ou variedade…",
+      "cropFilterLabel": "Filtrar contribuições por cultura ou variedade",
+      "filteredByCropChip": "Filtrado por entrada",
+      "loadError": "Não foi possível carregar as contribuições.",
+      "emptyFiltered": "Nenhuma contribuição corresponde aos filtros selecionados.",
+      "emptyProject": "Ainda não foram submetidas contribuições para a biblioteca de culturas a partir deste projeto.",
+      "emptyMine": "Ainda não foram submetidas contribuições para a biblioteca de culturas.",
+      "resetFilters": "Repor filtros",
+      "tableAriaLabel": "Contribuições para a biblioteca de culturas",
+      "columns": {
+        "crop": "Cultura / variedade",
+        "kind": "Tipo",
+        "contributor": "Membro",
+        "submittedAt": "Submetida em",
+        "status": "Estado",
+        "actions": "Ações"
+      },
+      "viewDetails": "Detalhes",
+      "withdrawAction": "Retirar",
+      "withdrawConfirmTitle": "Retirar contribuição?",
+      "withdrawConfirmMessage": "A contribuição pendente para «{{name}}» será removida da fila de moderação e registada como retirada no histórico.",
+      "withdrawConfirmAction": "Retirar contribuição",
+      "withdrawSuccess": "A contribuição para «{{name}}» foi retirada.",
+      "withdrawError": "Não foi possível retirar a contribuição.",
+      "detailTitle": "Detalhes da contribuição",
+      "detailLoadError": "Não foi possível carregar os detalhes da contribuição.",
+      "submittedAt": "Submetida em {{date}}",
+      "submittedBy": "Submetida por {{name}}",
+      "reviewedAt": "Decidida em {{date}}",
+      "reviewedAtBy": "Decidida em {{date}} por {{name}}",
+      "withdrawnAt": "Retirada em {{date}}",
+      "mergedShort": "Fundida com a proposta #{{id}}",
+      "mergedIntoMessage": "Esta contribuição foi fundida com a proposta #{{id}} ({{entry}}).",
+      "openMergedTarget": "Abrir proposta de destino",
+      "moderatorCommentLabel": "Comentário da moderação",
+      "diffHeading": "Valores propostos",
+      "openLibraryEntry": "Abrir na biblioteca de culturas",
+      "fieldDecision": {
+        "accepted": "Aceite",
+        "rejected": "Não aceite",
+        "note": "Nota: {{note}}"
+      }
     }
   },
   "commands": {

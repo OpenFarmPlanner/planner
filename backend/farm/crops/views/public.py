@@ -492,8 +492,10 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                     'The public crop has changed since it was loaded.',
                     current_version=locked.version,
                 ))
+            token = get_request_api_token(request)
             proposal = serializer.save(
                 public_crop=locked,
+                source_project=token.project if token is not None else None,
                 proposed_by=request.user,
                 kind=PublicCropChangeProposal.KIND_EDIT,
                 origin_api=origin_api,
@@ -1197,8 +1199,12 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 if pending_queue_limit_exceeded(request):
                     return self._pending_queue_limit_response()
                 origin_api, origin_declared_agent = describe_contribution_origin(request)
+                token = get_request_api_token(request)
                 updated = queue_public_crop_version_restore(
-                    **recovery, origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+                    **recovery,
+                    origin_api=origin_api,
+                    origin_declared_agent=origin_declared_agent,
+                    source_project=token.project if token is not None else None,
                 )
                 if isinstance(updated, PublicCropChangeProposal):
                     return Response(
@@ -1262,8 +1268,10 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         serializer = self._validated_change_proposal(public_crop, request.data)
         with transaction.atomic():
             locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+            token = get_request_api_token(request)
             proposal = serializer.save(
                 public_crop=locked,
+                source_project=token.project if token is not None else None,
                 proposed_by=request.user,
                 **public_crop_proposals.edit_proposal_base(
                     locked, serializer.validated_data['proposed_data'],

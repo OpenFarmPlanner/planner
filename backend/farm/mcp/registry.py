@@ -20,7 +20,7 @@ from drf_spectacular.generators import SchemaGenerator
 from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import ProjectApiToken
 
-MCP_INVENTORY_VERSION = '2026-12-10.1'
+MCP_INVENTORY_VERSION = '2026-12-10.2'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -953,6 +953,135 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         idempotent=True,
         open_world=True,
         requires_library_moderation_read=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
+    # --- Crop-library contributor views (read-only, #2502) ---
+    McpToolSpec(
+        name='list_my_contributions',
+        title='List My Crop-Library Contributions',
+        description=(
+            'List all crop-library contributions submitted by the authenticated user '
+            '(newest first) with per-status header counts and filters for status, '
+            'crop_species, public_crop, and search.'
+        ),
+        path='/api/public-crops/my-contributions/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        query_params=('page', 'page_size', 'status', 'crop_species', 'public_crop', 'search'),
+        fallback_schema=_list_schema({
+            'status': {
+                'type': 'string',
+                'enum': [
+                    'all',
+                    'pending',
+                    'approved',
+                    'partially_approved',
+                    'rejected',
+                    'withdrawn',
+                    'merged',
+                ],
+                'description': 'Contribution status filter (default: all).',
+            },
+            'crop_species': {
+                'type': 'integer',
+                'minimum': 1,
+                'description': 'Filter by canonical CropSpecies ID.',
+            },
+            'public_crop': {
+                'type': 'integer',
+                'minimum': 1,
+                'description': 'Filter by target public crop-library entry ID.',
+            },
+            'search': {
+                'type': 'string',
+                'description': 'Filter by crop name, variety, species name, or summary.',
+            },
+        }),
+    ),
+    McpToolSpec(
+        name='get_my_contribution',
+        title='Get My Crop-Library Contribution',
+        description=(
+            'Retrieve full read-only detail for one of the authenticated user\'s crop-library '
+            'contributions including the field diff against base revision, per-field decisions, '
+            'and moderator comments.'
+        ),
+        path='/api/public-crops/my-contributions/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        path_params=('id',),
+        fallback_schema=_id_path_schema(),
+    ),
+    McpToolSpec(
+        name='list_project_contributions',
+        title='List Project Crop-Library Contributions',
+        description=(
+            'Project admins only (read-only): list crop-library contributions submitted by '
+            'members from the connected project, with per-status counts and filters. '
+            'Contributions made from other projects are never visible.'
+        ),
+        path='/api/public-crops/project-contributions/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
+        query_params=('page', 'page_size', 'status', 'crop_species', 'public_crop', 'search'),
+        fallback_schema=_list_schema({
+            'status': {
+                'type': 'string',
+                'enum': [
+                    'all',
+                    'pending',
+                    'approved',
+                    'partially_approved',
+                    'rejected',
+                    'withdrawn',
+                    'merged',
+                ],
+                'description': 'Contribution status filter (default: all).',
+            },
+            'crop_species': {
+                'type': 'integer',
+                'minimum': 1,
+                'description': 'Filter by canonical CropSpecies ID.',
+            },
+            'public_crop': {
+                'type': 'integer',
+                'minimum': 1,
+                'description': 'Filter by target public crop-library entry ID.',
+            },
+            'search': {
+                'type': 'string',
+                'description': 'Filter by crop name, variety, species name, or summary.',
+            },
+        }),
+    ),
+    McpToolSpec(
+        name='get_project_contribution',
+        title='Get Project Crop-Library Contribution',
+        description=(
+            'Project admins only (read-only): retrieve full detail for one crop-library '
+            'contribution submitted from the connected project, including field diff, '
+            'per-field decisions, and moderator comments.'
+        ),
+        path='/api/public-crops/project-contributions/{id}/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        open_world=True,
         path_params=('id',),
         fallback_schema=_id_path_schema(),
     ),

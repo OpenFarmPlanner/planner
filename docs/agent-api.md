@@ -200,6 +200,37 @@ moderator status is re-checked on every request (losing moderator access revokes
 queue reads immediately). The same two read operations are exposed over MCP as
 `list_moderation_queue` and `get_moderation_queue_item` ([mcp.md](./mcp.md)).
 
+### Crop-library contributions (read-only)
+
+Ordinary read-scope project API tokens (and browser sessions) can also read the
+caller's own crop-library contributions and, when the token owner is a live
+project admin of the bound project, contributions submitted from that project
+(#2502):
+
+- `GET /api/public-crops/my-contributions/` — paginated list of the
+  authenticated user's own contributions (newest first) with `status_counts`
+  header counts and filters `status` (`all`, `pending`, `approved`,
+  `partially_approved`, `rejected`, `withdrawn`, `merged`), `crop_species`,
+  `public_crop`, and `search`. When authenticated with a project API token,
+  `source_project` is omitted for contributions made from other projects.
+- `GET /api/public-crops/my-contributions/{id}/` — full read-only detail of one
+  own contribution: field-group `review` diff against the base revision,
+  per-field `group_decisions`, contributor-visible `moderator_comments` /
+  `review_note`, and `merged_into` target when merged.
+- `GET /api/public-crops/project-contributions/` and
+  `GET /api/public-crops/project-contributions/{id}/` — strictly read-only
+  view for live project admins of the active project (`X-Project-Id` for
+  sessions, always locked to `token.project` for project API tokens). Only
+  contributions submitted from that project (`source_project`) are visible;
+  contributions members made from other projects or outside any project stay
+  strictly private, and normal members receive `403`.
+
+Withdrawing a pending contribution (`POST /api/public-crops/my-contributions/{id}/withdraw/`)
+stays a session-only web action and is not reachable with an API token. The
+four read operations are exposed over MCP as `list_my_contributions`,
+`get_my_contribution`, `list_project_contributions`, and
+`get_project_contribution` ([mcp.md](./mcp.md)).
+
 Explicitly **not** reachable with any token, in this version:
 
 - every `DELETE` except crop soft-delete with a `delete` token
@@ -208,7 +239,7 @@ Explicitly **not** reachable with any token, in this version:
 - API-token management itself — a token cannot mint another token
 - Django admin
 - history restore endpoints
-- public crop-library moderation **decisions** (approve, reject, remove, restore)
+- public crop-library moderation **decisions** (approve, reject, remove, restore) and contribution withdrawals
 
 Opting a new endpoint in is a deliberate one-line change: add
 `api_token_actions = {...}` to the view. It also **publishes** the operation in

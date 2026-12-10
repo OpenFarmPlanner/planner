@@ -1,0 +1,240 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { ThemeProvider } from '@mui/material/styles';
+import type {
+  CropLibraryContribution,
+  CropLibraryContributionDetail,
+  CropLibraryContributionsListResponse,
+} from '../api/types';
+import { MyContributionsView } from '../crop-library/components/MyContributionsView';
+import theme from '../theme';
+
+const apiMocks = vi.hoisted(() => ({
+  myContributions: vi.fn(),
+  myContribution: vi.fn(),
+  withdrawContribution: vi.fn(),
+  projectContributions: vi.fn(),
+  projectContribution: vi.fn(),
+}));
+
+const authState = vi.hoisted(() => ({
+  user: {
+    id: 10,
+    email: 'grower@example.com',
+    memberships: [{ project_id: 1, project_name: 'Pilot Farm', role: 'member' }],
+  },
+  activeProjectId: 1 as number | null,
+}));
+
+vi.mock('../api/api', () => ({
+  publicCropAPI: {
+    myContributions: apiMocks.myContributions,
+    myContribution: apiMocks.myContribution,
+    withdrawContribution: apiMocks.withdrawContribution,
+    projectContributions: apiMocks.projectContributions,
+    projectContribution: apiMocks.projectContribution,
+  },
+}));
+
+vi.mock('../auth/useAuth', () => ({
+  useAuth: () => authState,
+}));
+
+const PENDING_CONTRIBUTION: CropLibraryContribution = {
+  id: 101,
+  status: 'pending',
+  kind: 'sync_push',
+  proposal_kind: 'edit',
+  summary: 'Update awaiting moderation: Tomate (Roma)',
+  origin_api: false,
+  origin_declared_agent: false,
+  public_crop: {
+    id: 7,
+    label: 'Tomate (Roma)',
+    name: 'Tomate',
+    variety: 'Roma',
+    status: 'published',
+    version: 2,
+    crop_species_id: 1,
+    crop_species_name: 'Tomate',
+  },
+  source_project: { id: 1, name: 'Pilot Farm' },
+  base_version: 2,
+  base_status: 'recorded',
+  restore_version: null,
+  contributor: { display_name: 'Bob Public', is_self: true },
+  reviewer: null,
+  reviewed_at: null,
+  review_note: '',
+  withdrawn_at: null,
+  merged_into: null,
+  can_withdraw: true,
+  created_at: '2026-12-10T10:00:00Z',
+  updated_at: '2026-12-10T10:00:00Z',
+};
+
+const PARTIAL_DETAIL: CropLibraryContributionDetail = {
+  ...PENDING_CONTRIBUTION,
+  id: 102,
+  status: 'partially_approved',
+  kind: 'edit',
+  can_withdraw: false,
+  reviewer: { display_name: 'Mona Reviewer' },
+  reviewed_at: '2026-12-10T12:00:00Z',
+  review_note: 'Danke für die Beschreibung.',
+  proposed_data: { growth_duration_days: 85, notes: 'Neue Notiz' },
+  group_decisions: [
+    { group: 'notes', fields: ['notes'], decision: 'accept', note: '' },
+    { group: 'growth_duration_days', fields: ['growth_duration_days'], decision: 'reject', note: 'Bewährter Wert' },
+  ],
+  review: {
+    proposal: 102,
+    proposal_updated_at: '2026-12-10T12:00:00Z',
+    kind: 'edit',
+    status: 'not_pending',
+    base_status: 'recorded',
+    base_version: 2,
+    current_version: 3,
+    bulk_eligible: false,
+    groups: [
+      {
+        key: 'notes',
+        fields: ['notes'],
+        status: 'apply',
+        base: { notes: { value: 'Alte Notiz', effective: 'Alte Notiz', inherited_from: null } },
+        current: { notes: { value: 'Neue Notiz', effective: 'Neue Notiz', inherited_from: null } },
+        proposed: { notes: 'Neue Notiz' },
+        changes: { notes: 'changed' },
+        decidable: true,
+        rejectable: true,
+      },
+      {
+        key: 'growth_duration_days',
+        fields: ['growth_duration_days'],
+        status: 'apply',
+        base: { growth_duration_days: { value: 75, effective: 75, inherited_from: null } },
+        current: { growth_duration_days: { value: 75, effective: 75, inherited_from: null } },
+        proposed: { growth_duration_days: 85 },
+        changes: { growth_duration_days: 'changed' },
+        decidable: true,
+        rejectable: true,
+      },
+    ],
+    inherited: {},
+    inherits_from: null,
+    identity_conflict: null,
+    decisions: [
+      { group: 'notes', fields: ['notes'], decision: 'accept', note: '' },
+      { group: 'growth_duration_days', fields: ['growth_duration_days'], decision: 'reject', note: 'Bewährter Wert' },
+    ],
+  },
+  moderator_comments: [],
+};
+
+const LIST_RESPONSE: CropLibraryContributionsListResponse = {
+  count: 2,
+  next: null,
+  previous: null,
+  status_counts: {
+    all: 2,
+    pending: 1,
+    approved: 0,
+    partially_approved: 1,
+    rejected: 0,
+    withdrawn: 0,
+    merged: 0,
+  },
+  results: [PENDING_CONTRIBUTION, PARTIAL_DETAIL],
+};
+
+function renderView() {
+  return render(
+    <ThemeProvider theme={theme}>
+      <MemoryRouter>
+        <MyContributionsView />
+      </MemoryRouter>
+    </ThemeProvider>,
+  );
+}
+
+describe('MyContributionsView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authState.user = {
+      id: 10,
+      email: 'grower@example.com',
+      memberships: [{ project_id: 1, project_name: 'Pilot Farm', role: 'member' }],
+    };
+    authState.activeProjectId = 1;
+    apiMocks.myContributions.mockResolvedValue({ data: LIST_RESPONSE });
+    apiMocks.myContribution.mockResolvedValue({ data: PARTIAL_DETAIL });
+    apiMocks.projectContributions.mockResolvedValue({
+      data: {
+        ...LIST_RESPONSE,
+        count: 1,
+        results: [{ ...PENDING_CONTRIBUTION, id: 201, can_withdraw: false, contributor: { display_name: 'Team Member', is_self: false } }],
+      },
+    });
+    apiMocks.withdrawContribution.mockResolvedValue({
+      data: { ...PARTIAL_DETAIL, id: 101, status: 'withdrawn', can_withdraw: false, withdrawn_at: '2026-12-10T13:00:00Z' },
+    });
+  });
+
+  it('lists own contributions with header status counts and hides project toggle for normal members', async () => {
+    renderView();
+
+    await waitFor(() => expect(screen.getByTestId('contribution-row-101')).toBeInTheDocument());
+    expect(screen.getByTestId('contributions-filter-all')).toHaveTextContent('Alle (2)');
+    expect(screen.getByTestId('contributions-filter-pending')).toHaveTextContent('In Prüfung (1)');
+    expect(screen.getByTestId('contributions-filter-partially_approved')).toHaveTextContent('Teilweise angenommen (1)');
+    expect(screen.queryByTestId('contributions-scope-toggle')).not.toBeInTheDocument();
+  });
+
+  it('opens detail dialog with read-only field diff, per-field decisions, moderator comment, and library link', async () => {
+    const user = userEvent.setup();
+    renderView();
+
+    await waitFor(() => expect(screen.getByTestId('contribution-open-102')).toBeInTheDocument());
+    await user.click(screen.getByTestId('contribution-open-102'));
+
+    const dialog = await screen.findByTestId('contribution-detail-dialog');
+    expect(within(dialog).getByTestId('contribution-moderator-comment')).toHaveTextContent('Danke für die Beschreibung.');
+    expect(within(dialog).getByTestId('proposal-group-decision-notes')).toHaveTextContent('Übernommen');
+    expect(within(dialog).getByTestId('proposal-group-decision-growth_duration_days')).toHaveTextContent('Nicht übernommen');
+    expect(within(dialog).getByTestId('proposal-group-note-growth_duration_days')).toHaveTextContent('Bewährter Wert');
+    expect(within(dialog).getByTestId('contribution-open-library-entry')).toHaveAttribute('href', '/app/crop-library?cropId=7');
+    expect(within(dialog).queryByTestId('contribution-detail-withdraw')).not.toBeInTheDocument();
+  });
+
+  it('withdraws a pending contribution only after explicit confirmation', async () => {
+    const user = userEvent.setup();
+    renderView();
+
+    await waitFor(() => expect(screen.getByTestId('contribution-withdraw-101')).toBeInTheDocument());
+    await user.click(screen.getByTestId('contribution-withdraw-101'));
+
+    const confirmDialog = await screen.findByRole('dialog');
+    expect(within(confirmDialog).getByText('Beitrag zurückziehen?')).toBeInTheDocument();
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Beitrag zurückziehen' }));
+
+    await waitFor(() => expect(apiMocks.withdrawContribution).toHaveBeenCalledWith(101));
+  });
+
+  it('shows read-only project contributions switch for project admins', async () => {
+    authState.user.memberships = [{ project_id: 1, project_name: 'Pilot Farm', role: 'admin' }];
+    const user = userEvent.setup();
+    renderView();
+
+    const toggle = await screen.findByTestId('contributions-scope-toggle');
+    const projectButton = within(toggle).getByRole('button', { name: /Beiträge aus diesem Projekt/ });
+    expect(projectButton).toHaveAttribute('title', 'Beiträge aus dem Projekt Pilot Farm');
+    await user.click(projectButton);
+
+    await waitFor(() => expect(apiMocks.projectContributions).toHaveBeenCalled());
+    const row = await screen.findByTestId('contribution-row-201');
+    expect(within(row).getByText('Team Member')).toBeInTheDocument();
+    expect(within(row).queryByTestId('contribution-withdraw-201')).not.toBeInTheDocument();
+  });
+});

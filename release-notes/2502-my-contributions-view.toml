@@ -1,0 +1,32 @@
+id = "2502-my-contributions-view"
+category = "new"
+highlight = true
+link = "/app/crop-library?view=contributions"
+
+[text.de]
+summary = "Unter „Meine Beiträge“ in der Kulturbibliothek siehst du alle eigenen Beiträge mit Status, Diff und Rückmeldung der Moderation."
+details = "Beitragsbenachrichtigungen und der Status-Chip „Vorschlag in Prüfung“ führen direkt in die Übersicht. Offene Beiträge lassen sich nach Bestätigung zurückziehen; Projekt-Admins können zusätzlich lesend auf Beiträge aus ihrem Projekt umschalten."
+
+[text.en]
+summary = "Track all your crop-library contributions with their status, field diff and moderator feedback in “My contributions”."
+details = "Contribution notifications and the “Proposal under review” chip link straight to the view. Pending contributions can be withdrawn with confirmation, and project admins can switch to a read-only view of contributions made from their project."
+
+[text.fr]
+summary = "Suivez toutes vos contributions à la bibliothèque de cultures avec leur statut, les différences et les retours de modération dans «\u202fMes contributions\u202f»."
+details = "Les notifications de contribution et le badge «\u202fProposition en cours d'examen\u202f» mènent directement à cette vue. Vous pouvez retirer une contribution en attente après confirmation, et les administrateurs de projet peuvent consulter en lecture seule les contributions issues de leur projet."
+
+[text.es]
+summary = "Consulta todas tus contribuciones a la biblioteca de cultivos con su estado, diferencias de campos y comentarios de moderación en «Mis contribuciones»."
+details = "Las notificaciones de contribución y la etiqueta «Propuesta en revisión» enlazan directamente con esta vista. Puedes retirar propuestas pendientes tras confirmar, y los administradores del proyecto pueden ver en modo de solo lectura las contribuciones hechas desde su proyecto."
+
+[text.it]
+summary = "Segui tutti i tuoi contributi alla biblioteca delle colture con stato, differenze tra i campi e feedback della moderazione in «I miei contributi»."
+details = "Le notifiche dei contributi e il badge «Proposta in esame» aprono direttamente la vista. I contributi in attesa possono essere ritirati previa conferma, e gli amministratori di progetto possono passare a una vista in sola lettura dei contributi provenienti dal loro progetto."
+
+[text.pt]
+summary = "Acompanhe todas as contribuições para a biblioteca de culturas com estado, diferenças de campos e comentários da moderação em «As minhas contribuições»."
+details = "As notificações de contribuição e a etiqueta «Proposta em análise» ligam diretamente a esta vista. As contribuições pendentes podem ser retiradas mediante confirmação, e os administradores do projeto podem consultar em modo de só leitura as contribuições feitas a partir do seu projeto."
+
+[text.nl]
+summary = "Bekijk al je bijdragen aan de gewassenbibliotheek met status, velddiff en moderatiefeedback onder ‘Mijn bijdragen’."
+details = "Meldingen over bijdragen en de chip ‘Voorstel in beoordeling’ linken rechtstreeks naar dit overzicht. Openstaande bijdragen kun je na bevestiging intrekken, en projectbeheerders kunnen alleen-lezen overschakelen naar bijdragen uit hun project."

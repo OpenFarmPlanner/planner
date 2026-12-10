@@ -700,10 +700,112 @@ export interface PublicCropTranslations {
   crop_species_translations?: Record<string, string>;
 }
 
-export type PublicCropChangeProposalStatus = 'pending' | 'approved' | 'partially_approved' | 'rejected';
+export type PublicCropChangeProposalStatus =
+  | 'pending'
+  | 'approved'
+  | 'partially_approved'
+  | 'rejected'
+  | 'withdrawn'
+  | 'merged';
 
 /** An edit to an existing entry, or a brand-new publish awaiting approval. */
 export type PublicCropChangeProposalKind = 'edit' | 'new_publish';
+
+export type CropLibraryContributionKind = 'new_publish' | 'edit' | 'sync_push' | 'restore';
+
+export type CropLibraryContributionStatusFilter = 'all' | PublicCropChangeProposalStatus;
+
+export interface CropLibraryContributionStatusCounts {
+  all: number;
+  pending: number;
+  approved: number;
+  partially_approved: number;
+  rejected: number;
+  withdrawn: number;
+  merged: number;
+}
+
+export interface CropLibraryContributionEntry {
+  id: number;
+  label: string;
+  name: string;
+  variety: string;
+  status: string;
+  version: number;
+  crop_species_id: number | null;
+  crop_species_name: string | null;
+}
+
+export interface CropLibraryContributionContributor {
+  display_name: string | null;
+  is_self: boolean;
+}
+
+export interface CropLibraryContributionReviewer {
+  display_name: string | null;
+}
+
+export interface CropLibraryContributionSourceProject {
+  id: number;
+  name: string;
+}
+
+export interface CropLibraryContributionMergedTarget {
+  id: number;
+  status: PublicCropChangeProposalStatus;
+  summary: string;
+  public_crop_id: number;
+  public_crop_label: string;
+}
+
+export interface CropLibraryContributionComment {
+  scope: 'proposal' | 'field_group';
+  group: string | null;
+  fields: string[];
+  decision: string | null;
+  comment: string;
+  author: CropLibraryContributionReviewer | null;
+  created_at: string | null;
+}
+
+export interface CropLibraryContribution {
+  id: number;
+  status: PublicCropChangeProposalStatus;
+  kind: CropLibraryContributionKind;
+  proposal_kind: PublicCropChangeProposalKind;
+  summary: string;
+  origin_api: boolean;
+  origin_declared_agent: boolean;
+  public_crop: CropLibraryContributionEntry;
+  source_project: CropLibraryContributionSourceProject | null;
+  base_version: number | null;
+  base_status: PublicCropChangeProposalBaseStatus;
+  restore_version: number | null;
+  contributor: CropLibraryContributionContributor;
+  reviewer: CropLibraryContributionReviewer | null;
+  reviewed_at: string | null;
+  review_note: string;
+  withdrawn_at: string | null;
+  merged_into: CropLibraryContributionMergedTarget | null;
+  can_withdraw: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CropLibraryContributionDetail extends CropLibraryContribution {
+  proposed_data: Partial<PublicCrop>;
+  group_decisions: PublicCropProposalGroupDecision[];
+  review: PublicCropProposalReview;
+  moderator_comments: CropLibraryContributionComment[];
+}
+
+export interface CropLibraryContributionsListResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  status_counts: CropLibraryContributionStatusCounts;
+  results: CropLibraryContribution[];
+}
 
 export type PublicCropChangeProposalBaseStatus = 'recorded' | 'unknown' | 'not_applicable';
 
@@ -826,6 +928,7 @@ export interface PublicCropChangeProposal {
   /** The decision on each field group, when the proposal was decided group by group. */
   group_decisions?: PublicCropProposalGroupDecision[];
   reviewed_at?: string | null;
+  withdrawn_at?: string | null;
   created_at?: string;
   updated_at?: string;
 }

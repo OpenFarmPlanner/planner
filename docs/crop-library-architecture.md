@@ -1208,6 +1208,28 @@ list — accessible only to moderator sessions or a moderator's opted-in
 `ProjectApiToken(library_moderation_read=True)` (#2503). Decisions remain
 web-UI-only.
 
+Contributors follow up on their own submissions under the **"My contributions"**
+tab in `/app/crop-library?view=contributions` (#2502), linked directly from
+contribution review notifications (`public_crop_change_proposal_reviewed`) and
+from the clickable "Vorschlag in Prüfung" chip on project crops. It lists all
+own proposals newest first across statuses (`pending`, `approved`,
+`partially_approved`, `rejected`, `withdrawn`, `merged`) with header status
+counts, status/crop filters, the #2415 field-group diff against the base
+revision (reusing `ChangeProposalGroupReview` in read-only mode), per-field
+outcomes, verbatim moderator comments, and a link to the live library entry.
+Pending proposals can be withdrawn with explicit confirmation
+(`POST /api/public-crops/my-contributions/{id}/withdraw/`), which removes them
+from the moderation queue, non-destructively retires a still-draft new publish
+entry (`REMOVAL_REASON_PROPOSAL_WITHDRAWN`), clears the pending chip, and keeps
+the proposal in history. Project admins can switch to the read-only
+**"Contributions from this project"** view
+(`GET /api/public-crops/project-contributions/`), strictly filtered to
+`source_project=active_project` so contributions a member made from other
+projects stay private. Both read-only surfaces are available to session auth,
+project API tokens, and remote MCP tools (`list_my_contributions`,
+`get_my_contribution`, `list_project_contributions`, `get_project_contribution`)
+with identical permission and tenancy rules.
+
 ### Sorte → Kultur value inheritance
 
 The crop's **Latin name** (`Crop.botanical_name`, "Lateinischer Name") is one

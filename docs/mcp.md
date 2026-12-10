@@ -104,14 +104,16 @@ idempotency, or moderation code.
 
 - **Versioned inventory:** `farm/mcp/registry.py` (`MCP_INVENTORY_VERSION`) maps **100%**
   of the externally accessible public/agent API surface:
-  - **41 ordinary business tools** covering agent context, project crops (list, get,
+  - **45 ordinary business tools** covering agent context, project crops (list, get,
     create, replace, update, soft-delete, delete preview, undelete, history, duplicate
     check, seed-rate constraints, private plant-health mappings, moderated public library
-    publish), bounded two-step crop & supplier imports (`preview_crop_import`,
-    `get_crop_import_draft`, `apply_crop_import`), moderator public-crop edits, and
-    project reads for locations, fields, beds, planting plans (with `season_id`), tasks
-    (with `season_id`), suppliers, crop supplier data, seed packages, crop companions,
-    crop task templates, and plant families.
+    publish), read-only crop-library contributor views (`list_my_contributions`,
+    `get_my_contribution`, and project-admin-only `list_project_contributions` /
+    `get_project_contribution`, #2502), bounded two-step crop & supplier imports
+    (`preview_crop_import`, `get_crop_import_draft`, `apply_crop_import`), moderator
+    public-crop edits, and project reads for locations, fields, beds, planting plans
+    (with `season_id`), tasks (with `season_id`), suppliers, crop supplier data, seed
+    packages, crop companions, crop task templates, and plant families.
   - **9 superuser `library_direct_edit` tools** (`preview_crop_public_sync`,
     `sync_crop_with_public_library`, `preview_crop_public_update`,
     `preview_crop_publish_public`, `preview_crop_publish_public_with_mappings`,

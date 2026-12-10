@@ -140,6 +140,15 @@ export const NOTIFICATION_HISTORY_ROUTE = '/app/notifications';
 
 /** In-app route for the referenced object, or `null` when there is nothing to open. */
 export function getNotificationLink(notification: AppNotification): string | null {
+  if (notification.notification_type === 'public_crop_change_proposal_reviewed') {
+    const rawProposal = notification.context?.proposal;
+    if (typeof rawProposal === 'string' && /^\d+$/.test(rawProposal.trim())) {
+      return `/app/crop-library?view=contributions&contributionId=${rawProposal.trim()}`;
+    }
+    if (typeof rawProposal === 'number' && Number.isInteger(rawProposal) && rawProposal > 0) {
+      return `/app/crop-library?view=contributions&contributionId=${rawProposal}`;
+    }
+  }
   if (notification.target_id === null) {
     return null;
   }
