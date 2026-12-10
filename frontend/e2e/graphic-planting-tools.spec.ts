@@ -661,7 +661,10 @@ test('draws one editable layout directly on a location and explicitly converts i
   const centre = at(region, 0.5, 0.5);
   await page.mouse.click(centre.x, centre.y);
   await screenRect(page, `graphical-layout-selection-${saved.id}`);
-  await page.getByRole('button', { name: 'In Einzelpflanzen umwandeln', exact: true }).click();
+  const inspector = page.getByTestId('graphical-object-preview');
+  await expect(inspector.getByRole('button', { name: 'In Einzelpflanzen umwandeln' })).toHaveCount(0);
+  await inspector.getByRole('button', { name: 'Weitere Aktionen', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'In Einzelpflanzen umwandeln', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'In Einzelpflanzen umwandeln' });
   await expect(dialog.getByText(/Pflanzen erhalten einzeln bearbeitbare Positionen/)).toBeVisible();
   await dialog.getByRole('button', { name: 'In Einzelpflanzen umwandeln', exact: true }).click();

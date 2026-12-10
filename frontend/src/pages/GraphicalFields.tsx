@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import {
   Alert,
   Box,
@@ -88,6 +88,7 @@ import {
   cropLayoutSnapFits, cropLayoutSnapFrame, snapCropLayout, type CropLayoutSnapGesture, type SnapLayout,
 } from './cropLayoutSnapping';
 import AutorenewIcon from "@mui/icons-material/Autorenew";
+import ParkOutlinedIcon from "@mui/icons-material/ParkOutlined";
 import { isPrimaryModifierOnly, undoRedoShortcut } from "../utils/platform";
 import {
   clampDelta, groupMoveTargets, moveDeltaToStored, moveDeltaToView, moveFits, pickBoxedAreas, selectionGroups,
@@ -907,6 +908,8 @@ export default function GraphicalFields({
   const compactPlanting = useMediaQuery(theme.breakpoints.down('md'));
   // The contextual sidebar (#1993) docks to the right on wide layouts and is a bottom sheet below.
   const wideSidebar = !compactPlanting;
+  const shortViewport = useMediaQuery('(max-height: 480px)');
+  const stickyCropLayoutSummary = wideSidebar && !shortViewport;
   const [sidebarExpanded, setSidebarExpandedState] = useState(readSidebarExpanded);
   const setSidebarExpanded = useCallback((expanded: boolean) => {
     setSidebarExpandedState(expanded);
@@ -5608,6 +5611,11 @@ export default function GraphicalFields({
               label: t('fields:graphical.cropLayout.switchDirection'), icon: <AutorenewIcon fontSize="small" />,
               onClick: () => editsCropLayoutDirectly(entry) ? switchCropLayoutDirection(cropMenuKey, entry)
                 : openCropLayout(entry, locationId, { switchDirection: true }) });
+            if (!cropDraftActive && switching && canEditPlacedCropLayout(entry) && canModifyCropLayout(plan, activeSeasonId)) {
+              actions.push({ id: 'convert-to-individual', group: 'create',
+                label: t('fields:graphical.cropLayout.conversion.title'), icon: <ParkOutlinedIcon fontSize="small" />,
+                onClick: () => setConvertingCropLayout(plan) });
+            }
             if (!cropDraftActive && canManage && canModifyCropLayout(plan, activeSeasonId)) {
               if (!entry.proposed) actions.push({ id: 'unplace-layout', group: 'destructive', label: t('fields:graphical.cropLayout.remove'),
                 onClick: () => requestPlanningRemoval(undefined, plan) });
@@ -5876,7 +5884,11 @@ export default function GraphicalFields({
           const drawingTool = cropLayout.edit?.creation && showIndividualPanel
             ? cropLayout.edit.creation.layout.angle_deg !== undefined ? 'row' as const : 'area' as const : null;
           // An explicit edit opens in the sidebar; a direct edit of the selected layout sits in its inspector (#2349).
-          const renderCropLayoutToolbar = (edit: CropLayoutEdit, direct: boolean) => (
+          const renderCropLayoutToolbar = (
+            edit: CropLayoutEdit,
+            direct: boolean,
+            slots?: { afterFields?: ReactNode; sticky?: boolean },
+          ) => (
                     <GraphicalCropLayoutToolbar projectId={projectId} ref={direct ? undefined : editorToolbarRef}
                       key={`${direct ? 'direct-' : ''}crop-layout-${edit.plan.id}`}
                       targetName={editedCropParent
@@ -5890,6 +5902,8 @@ export default function GraphicalFields({
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo }}
                       onSave={() => { void cropLayout.save(finishCropLayoutChange, false, finishCropPlanCreation); }}
                       onCommit={direct ? () => cropLayout.commit(finishCropLayoutChange) : undefined}
+                      stickySummary={slots ? Boolean(slots.sticky) : stickyCropLayoutSummary}
+                      afterFields={slots?.afterFields}
                       confirmation={cropLayout.confirmation}
                       onConfirm={() => { void cropLayout.save(finishCropLayoutChange, true); }}
                       onDismissConfirmation={cropLayout.dismissConfirmation}
@@ -5905,7 +5919,9 @@ export default function GraphicalFields({
           const cropLayoutEditor = explicitCropEdit?.locationId === locationId && !dimensionEdit
             && renderCropLayoutToolbar(explicitCropEdit, false);
           const directCropLayoutEditor = directCropEdit?.locationId === locationId
-            && selectedCropLayout?.plan.id === directCropEdit.plan.id ? renderCropLayoutToolbar(directCropEdit, true) : undefined;
+            && selectedCropLayout?.plan.id === directCropEdit.plan.id
+            ? (slots: { afterFields: ReactNode; sticky: boolean }) => renderCropLayoutToolbar(directCropEdit, true, slots)
+            : undefined;
           // The sidebar shows the selected area's own actions beside its measurements (#1993).
           const dimensionKey = dimensionEdit ? graphicalObjectKey(dimensionEdit.kind, dimensionEdit.id) : null;
           const dimensionExtraActions = wideSidebar && dimensionEdit && dimensionKey && canStartPhysicalAreaAction
@@ -6527,16 +6543,12 @@ export default function GraphicalFields({
                     } : undefined} bedTasks={previewTasks} plantTasks={bedTasks} cropPreview={cropPreview}
                     plantingLabels={selectedBedPlantings}
                     cropLayout={selectedCropLayout} cropLayoutMenu={cropLayoutMenu} cropLayoutEditor={directCropLayoutEditor}
+                    stickyCropLayoutInspector={stickyCropLayoutSummary}
                     onOpenCropLayoutPlan={onOpenIndividualPlan}
                     onEditCropLayout={selectedCropLayout && canEditPlacedCropLayout(selectedCropLayout)
                       && !editsCropLayoutDirectly(selectedCropLayout) ? () => {
                         dismissInspection();
                         openCropLayout(selectedCropLayout, locationId, { focusInputs: true });
-                      } : undefined}
-                    onConvertCropLayout={selectedCropLayout && selectedCropLayout.plan.layout?.kind === 'rows'
-                      && canEditPlacedCropLayout(selectedCropLayout) && canModifyCropLayout(selectedCropLayout.plan, activeSeasonId)
-                      ? () => {
-                        if (canModifyCropLayout(selectedCropLayout.plan, activeSeasonId)) setConvertingCropLayout(selectedCropLayout.plan);
                       } : undefined}
                     onStartCropPlan={individualSeason && individualPlants.canEdit && !cropDraftActive
                       ? object => startCropPlan({ kind: object.type, id: object.id }) : undefined}
@@ -6557,7 +6569,9 @@ export default function GraphicalFields({
                 </Box>
                 {showWideSidebar && (
                   <GraphicalSidebar variant="side" expanded={sidebarOpen} onExpandedChange={toggleSidebar}
-                    actions={sidebarActions} hasContent={sidebarHasContent} plantingEditor={Boolean(individualPanel || cropLayoutEditor)}>
+                    actions={sidebarActions} hasContent={sidebarHasContent}
+                    plantingEditor={Boolean(individualPanel || cropLayoutEditor)}
+                    stickyInspector={Boolean(directCropLayoutEditor) && stickyCropLayoutSummary && !sidebarEditor && !showSelectionBars}>
                     {sidebarEditor}
                     {showSelectionBars && selectionBars}
                     {inspectorNode}

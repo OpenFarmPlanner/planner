@@ -347,6 +347,15 @@
       "place": "Plaatsen in de grafische weergave",
       "confirmAllocation": "Wijzigingen aan het teeltplan bevestigen",
       "values": "Teeltwaarden",
+      "valueSummary": {
+        "area": "Oppervlakte",
+        "rowCount": "Rijen",
+        "rowLength": "Lengte per rij",
+        "rowMetres": "Totale rijlengte",
+        "plants": "Geplande planten",
+        "areaValue": "{{value}} m²",
+        "metresValue": "{{value}} m"
+      },
       "allocationArea": "Oppervlakte: {{value}} m²",
       "allocationRows": "Rijen: {{count}} ({{metres}} m totaal)",
       "allocationPlants": "Planten voor de berekening van de behoefte: {{value}}",

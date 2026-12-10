@@ -33,7 +33,7 @@ A vista gráfica mostra as áreas de cultivo como planta à escala, tal como est
 
 As hortícolas desenhadas como zona num canteiro passam a ser uma disposição da plantação. Nas plantas individuais, o ponto indica a posição do caule e o círculo translúcido o diâmetro da planta.
 
-Selecione uma disposição da plantação guardada para a alterar diretamente: arraste-a para a mover, arraste as pegas para a redimensionar ou introduza valores exatos no painel lateral. A vista gráfica guarda ao largar, ao premir `Enter` ou ao sair dos campos; `Esc` descarta os valores escritos e `Ctrl` + `Z` (`⌘` + `Z` no Mac) anula uma alteração guardada. **Valores do cultivo** mostra como mudam a área, as linhas, o comprimento total das linhas e o número de plantas (atual → novo); a vista gráfica só pergunta antes se já houver trabalho registado.
+Selecione uma disposição da plantação guardada para a alterar diretamente: arraste-a para a mover, arraste as pegas para a redimensionar ou introduza valores exatos no painel lateral. A vista gráfica guarda ao largar, ao premir `Enter` ou ao sair dos campos; `Esc` descarta os valores escritos e `Ctrl` + `Z` (`⌘` + `Z` no Mac) anula uma alteração guardada. **Valores do cultivo** mantém-se visível no topo do painel lateral e mostra como mudam a área, as linhas, o comprimento total das linhas e o número de plantas (atual → novo); a vista gráfica só pergunta antes se já houver trabalho registado. Em **Mais ações** na disposição selecionada encontra **Converter em plantas individuais** para converter uma disposição em linhas quando necessário.
 
 ## Mover plantas guardadas
 

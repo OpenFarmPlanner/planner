@@ -8,13 +8,14 @@ export interface RowSpacingDraft {
   rowSpacingM: number | null;
 }
 
-function SpacingField({ label, value, disabled, automatic = false, minimumFractionDigits, requiredHint, onChange }: {
+function SpacingField({ label, value, disabled, automatic = false, minimumFractionDigits, requiredHint, fullRow = false, onChange }: {
   label: string;
   value: number | null | undefined;
   disabled?: boolean;
   automatic?: boolean;
   requiredHint?: string;
   minimumFractionDigits?: number;
+  fullRow?: boolean;
   onChange: (value: number | null | undefined) => void;
 }) {
   const locale = getActiveFormattingLocale();
@@ -32,9 +33,11 @@ function SpacingField({ label, value, disabled, automatic = false, minimumFracti
     setShown(value);
     if (parse(text) !== value) setText(format(value));
   }
-  return <TextField size="small" label={label} disabled={disabled} required={!automatic}
+  return <TextField size="small" fullWidth label={label} disabled={disabled} required={!automatic}
     helperText={value == null ? requiredHint : undefined}
-    error={value == null && (Boolean(requiredHint) || text !== '')} value={text} slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+    error={value == null && (Boolean(requiredHint) || text !== '')} value={text}
+    slotProps={{ htmlInput: { inputMode: 'decimal' }, inputLabel: { title: label } }}
+    sx={{ minWidth: 0, ...(fullRow && { gridColumn: '1 / -1' }) }}
     onChange={event => {
       setText(event.target.value);
       onChange(parse(event.target.value));
@@ -55,15 +58,27 @@ export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, 
   const { t } = useTranslation(['plantingPlans', 'fields']);
   const label = (name: 'rows.inRowSpacing' | 'rows.rowSpacing') => t('fields:graphical.cropLayout.spacingInMetres', { name: t(name) });
   const minimumFractionDigits = plantSpacingLabel ? 2 : undefined;
-  return <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap sx={{ py: 0.75, ...(compact && { width: '100%', display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 212px), 1fr))' }) }} onBlur={onBlur}>
-    <SpacingField label={plantSpacingLabel ?? label('rows.inRowSpacing')} value={values.inRowSpacingM} disabled={disabled}
+  const inRowLabel = plantSpacingLabel ?? label('rows.inRowSpacing');
+  const rowLabel = label('rows.rowSpacing');
+  // Pair in-row and row spacing side by side when the container and localized labels fit; stack cleanly otherwise (#2485).
+  const longestLabel = singleRow ? 0 : Math.max(inRowLabel.length, rowLabel.length);
+  const pairMinWidth = longestLabel > 25 ? 204 : longestLabel > 20 ? 164 : 128;
+  return <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} useFlexGap sx={{
+    ...(compact ? {
+      width: '100%',
+      display: 'grid',
+      gap: 1,
+      alignItems: 'start',
+      gridTemplateColumns: singleRow ? 'minmax(0, 1fr)' : `repeat(auto-fit, minmax(min(100%, ${pairMinWidth}px), 1fr))`,
+    } : { py: 0.75 }),
+  }} onBlur={onBlur}>
+    <SpacingField label={inRowLabel} value={values.inRowSpacingM} disabled={disabled}
       minimumFractionDigits={minimumFractionDigits} requiredHint={requiredHint}
       onChange={value => onChange('inRowSpacingM', value ?? null)} />
-    {!singleRow && <SpacingField label={label('rows.rowSpacing')} value={values.rowSpacingM} disabled={disabled}
+    {!singleRow && <SpacingField label={rowLabel} value={values.rowSpacingM} disabled={disabled}
       minimumFractionDigits={minimumFractionDigits} requiredHint={requiredHint}
       onChange={value => onChange('rowSpacingM', value ?? null)} />}
     {margin && <SpacingField label={t('fields:graphical.cropLayout.margin')} value={margin.value} disabled={disabled}
-      automatic onChange={margin.onChange} />}
+      automatic fullRow={compact} onChange={margin.onChange} />}
   </Stack>;
 }

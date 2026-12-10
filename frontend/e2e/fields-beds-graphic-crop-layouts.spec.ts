@@ -997,7 +997,7 @@ test('places the exact existing area and numeric row plans from details and bed 
   await expect(editor).toBeVisible();
   await expect(offsetFields(editor)).toHaveCount(0);
   // Placing shows how the plan's values change before Save, which commits without a second dialog (#2348).
-  await expect(editor.getByTestId('crop-layout-values')).toContainText('Pflanzen für die Bedarfsberechnung: 670 → 300');
+  await expect(editor.getByTestId('crop-layout-values').locator('[data-value-key="plants"] dd')).toHaveText('670 → 300');
   expect((await getPlan(rowPlan.id)).layout).toBeNull();
   await editor.getByRole('button', { name: 'Speichern' }).click();
   await expect(editor).toBeHidden();
@@ -1360,24 +1360,24 @@ test('zooms between footprint, row lines and visible planned plant centres', asy
   await expect(inspector).toBeVisible();
   // The inspector edits the selected layout directly (#2349); typed values only preview.
   const toolbar = inspector.getByTestId('graphical-crop-layout-inspector');
-  const plantsValue = toolbar.getByTestId('crop-layout-values').getByText(/^Pflanzen für die Bedarfsberechnung:/);
-  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 1.500');
+  const plantsValue = toolbar.getByTestId('crop-layout-values').locator('[data-value-key="plants"] dd');
+  await expect(plantsValue).toHaveText('1.500');
   await expectGraphicDisplayMode(page, 'Kulturen & Aufgaben');
   await expect.poll(() => cropLayoutNames(page, plan.id)).toEqual(['Punktmöhre']);
   await toolbar.getByRole('textbox', { name: 'Abstand in der Reihe (m)' }).fill('0,08');
-  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 1.500 → 750');
+  await expect(plantsValue).toHaveText('1.500 → 750');
   await expect.poll(async () => {
     const [first, second] = (await points())?.points ?? [];
     return first && second ? Math.abs(second.x - first.x) : 0;
   }).toBeCloseTo(2 * firstGap, 4);
   await toolbar.getByRole('button', { name: 'Position und Maße' }).click();
   await toolbar.getByRole('textbox', { name: 'Länge (m)' }).fill('10');
-  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 1.500 → 375');
+  await expect(plantsValue).toHaveText('1.500 → 375');
   const margin = toolbar.getByRole('textbox', { name: 'Randabstand (m, optional)' });
   await margin.fill('0,5');
   await expect.poll(points).toBeNull();
   await margin.press('Escape');
-  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 1.500');
+  await expect(plantsValue).toHaveText('1.500');
   expect(await readPlan()).toMatchObject({
     layout: initial.layout, plants_count: 1500, individual_positions: initial.individual_positions,
   });
@@ -1863,7 +1863,7 @@ test('edits a placed crop layout in its selection and removes it (#2349)', async
   const inspector = page.getByRole('region', { name: 'Reihenmöhre', exact: true });
   // The selection is the editor (#2349): its fields sit in the inspector and save on Enter, without Save.
   const toolbar = inspector.getByRole('region', { name: 'Anordnung von „Reihenmöhre“' });
-  const plantsValue = toolbar.getByTestId('crop-layout-values').getByText(/^Pflanzen für die Bedarfsberechnung:/);
+  const plantsValue = toolbar.getByTestId('crop-layout-values').locator('[data-value-key="plants"] dd');
   const path = `/planting-plans/${plan.id}/layout-placement/`;
   const commits: unknown[] = [];
   page.on('request', sent => {
@@ -1873,7 +1873,7 @@ test('edits a placed crop layout in its selection and removes it (#2349)', async
     && response.request().method() === 'POST' && response.request().postDataJSON().confirmed_allocation !== undefined;
   await clickRegion();
   await expect(inspector).toBeVisible();
-  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 300');
+  await expect(plantsValue).toHaveText('300');
   await expect(inspector.getByRole('button', { name: /^(Pflanzmuster bearbeiten|Speichern|Abbrechen)$/ })).toHaveCount(0);
   const layoutSnapshot = () => apiRequest<{ layout: { x_m: string; y_m: string } }>(
     page, 'GET', `/planting-plans/${plan.id}/`,
@@ -1899,21 +1899,21 @@ test('edits a placed crop layout in its selection and removes it (#2349)', async
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toBeDisabled();
   await betweenRows.fill('0,4');
   await betweenRows.press('Tab');
-  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 300 → 225');
+  await expect(plantsValue).toHaveText('300 → 225');
   await page.keyboard.press('Escape');
   await expect(betweenRows).toHaveValue('0,25');
-  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 300');
+  await expect(plantsValue).toHaveText('300');
   await expect(page.getByRole('button', { name: 'Flächen bearbeiten', exact: true })).toBeEnabled();
   // A value outside the bed is shown with its problem and never saved.
   await length.fill('3,5');
   await expect(toolbar.getByText('Die Anordnung muss im Beet liegen.')).toBeVisible();
   await length.press('Enter');
   await length.fill('1,5');
-  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 300 → 148');
+  await expect(plantsValue).toHaveText('300 → 148');
   const lengthSaved = page.waitForResponse(isCommit);
   await length.press('Enter');
   expect((await lengthSaved).status()).toBe(200);
-  await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 148');
+  await expect(plantsValue).toHaveText('148');
   expect(commits).toHaveLength(1);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(toolbar).toBeVisible();
@@ -2100,15 +2100,29 @@ test('resizes a selected saved layout at its handles, saves on release and edits
   const inspector = page.getByTestId('graphical-object-preview');
   const editor = inspector.getByTestId('graphical-crop-layout-inspector');
   const values = editor.getByTestId('crop-layout-values');
-  await expect(values).toContainText('Fläche: 2 m²');
-  await expect(values).toContainText('Reihen: 4');
-  await expect(values).toContainText('Reihenmeter insgesamt: 8 m');
-  await expect(values).toContainText('Pflanzen für die Bedarfsberechnung: 80');
+  const valueCell = (key: string) => values.locator(`[data-value-key="${key}"] dd`);
+  await expect(valueCell('areaSqm')).toHaveText('2 m²');
+  await expect(valueCell('rowCount')).toHaveText('4');
+  await expect(valueCell('rowMetres')).toHaveText('8 m');
+  await expect(valueCell('plants')).toHaveText('80');
   await expect(values.locator('[data-changed]')).toHaveCount(0);
   await expect(inspector.getByRole('button', { name: 'Pflanzmuster bearbeiten' })).toHaveCount(0);
   await expect(inspector.getByRole('button', { name: /^(Speichern|Abbrechen)$/ })).toHaveCount(0);
-  await expect(inspector.getByRole('button', { name: 'Anbauplan öffnen' })).toBeVisible();
+  await expect(inspector.getByRole('button', { name: 'In Einzelpflanzen umwandeln' })).toHaveCount(0);
+  const openPlanButton = inspector.getByRole('button', { name: 'Anbauplan öffnen' });
+  await expect(openPlanButton).toBeVisible();
+  // Planting values sit directly below the heading/context, above pattern controls and secondary actions (#2485).
+  const valuesBox = (await values.boundingBox())!;
+  const controlsBox = (await editor.getByTestId('crop-layout-direction-row-pair').boundingBox())!;
+  const openPlanBox = (await openPlanButton.boundingBox())!;
+  expect(valuesBox.y + valuesBox.height).toBeLessThanOrEqual(controlsBox.y + 1);
+  expect(controlsBox.y + controlsBox.height).toBeLessThanOrEqual(openPlanBox.y + 1);
   expect(previews).toEqual([]);
+
+  // Expand Position and dimensions and scroll the lower controls; the top summary stays pinned while dragging (#2485).
+  await editor.getByRole('button', { name: 'Position und Maße' }).click();
+  await editor.getByTestId('graphic-planting-scroll').evaluate(node => { node.scrollTop = node.scrollHeight; });
+  const pinnedValuesTop = (await values.boundingBox())!.y;
 
   // The values follow the handle while it is held; the release saves one checked edit.
   await activateCanvasTool(page, 'Alles einpassen');
@@ -2117,17 +2131,20 @@ test('resizes a selected saved layout at its handles, saves on release and edits
   await page.mouse.move(corner.x, corner.y);
   await page.mouse.down();
   await page.mouse.move(corner.x + corner.meter / 2, corner.y + corner.meter / 2, { steps: 8 });
-  await expect(values.getByText(/^Fläche: 2 → [\d,]+ m²$/)).toHaveAttribute('data-changed', 'true');
-  await expect(values.getByText(/^Pflanzen für die Bedarfsberechnung: 80 → \d+$/)).toBeVisible();
+  await expect(values.locator('[data-value-key="areaSqm"]')).toHaveAttribute('data-changed', 'true');
+  await expect(valueCell('areaSqm')).toHaveText(/^2 → [\d,]+ m²$/);
+  await expect(valueCell('plants')).toHaveText(/^80 → \d+$/);
+  // Summary stays pinned at top without jumping during drag preview.
+  expect(Math.abs((await values.boundingBox())!.y - pinnedValuesTop)).toBeLessThan(2);
   await page.screenshot({ path: info.outputPath('direct-resize-dragging.png'), animations: 'disabled' });
   expect(previews).toEqual([]);
-  const proposed = Number((await values.getByText(/^Pflanzen für die Bedarfsberechnung:/).textContent())!.split('→')[1].trim());
+  const proposed = Number((await valueCell('plants').textContent())!.split('→')[1].trim());
   expect(proposed).toBeGreaterThan(80);
   await page.mouse.up();
   await expect.poll(async () => (await readPlan()).plants_count).toBe(proposed);
   expect(saves).toHaveLength(1);
   await expect(values.locator('[data-changed]')).toHaveCount(0);
-  await expect(values).toContainText(`Pflanzen für die Bedarfsberechnung: ${proposed}`);
+  await expect(valueCell('plants')).toHaveText(String(proposed));
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(inspector).toBeVisible();
   await expect.poll(() => transformerAnchorPoint(page, 'bottom-right')).not.toBeNull();
@@ -2135,14 +2152,13 @@ test('resizes a selected saved layout at its handles, saves on release and edits
   // The checked history undoes the resize in one step and redoes it; the selection shows each version.
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await readPlan()).plants_count).toBe(80);
-  await expect(values).toContainText('Pflanzen für die Bedarfsberechnung: 80');
+  await expect(valueCell('plants')).toHaveText('80');
   await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   await page.keyboard.press('ControlOrMeta+Shift+Z');
   await expect.poll(async () => (await readPlan()).plants_count).toBe(proposed);
-  await expect(values).toContainText(`Pflanzen für die Bedarfsberechnung: ${proposed}`);
+  await expect(valueCell('plants')).toHaveText(String(proposed));
 
   // A typed value previews, Escape restores it, and Enter saves it once.
-  await editor.getByRole('button', { name: 'Position und Maße' }).click();
   const length = editor.getByRole('textbox', { name: 'Länge (m)' });
   const savedLength = await length.inputValue();
   await length.fill('3');

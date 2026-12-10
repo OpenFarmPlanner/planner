@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useId, useRef, useState, type Ref } from 'react';
-import { Alert, Button, Checkbox, FormControlLabel, Dialog, DialogActions, DialogContent, DialogTitle, Popover, Stack, TextField, Typography } from '@mui/material';
+import { forwardRef, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Alert, Box, Button, Checkbox, FormControlLabel, Dialog, DialogActions, DialogContent, DialogTitle, Popover, Stack, TextField, Typography } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
 import { useTranslation } from '../i18n';
 import { Disclosure } from '../components/Disclosure';
@@ -59,9 +59,9 @@ function MetreField({ label, value, precision = 2, min = 0.01, disabled, inputRe
     if (value !== null && parse(text) !== value) setText(toInput(value, locale));
   }
   return (
-    <TextField size="small" required label={label} value={text} inputRef={inputRef} disabled={disabled}
+    <TextField size="small" fullWidth required label={label} value={text} inputRef={inputRef} disabled={disabled}
       error={parse(text) === null}
-      slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0, width: 112 }}
+      slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ minWidth: 0 }}
       onChange={event => {
         setText(event.target.value);
         const metric = parse(event.target.value);
@@ -107,9 +107,13 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
    * leaves the fields, or at once for a choice, instead of with Save.
    */
   onCommit?: () => void;
+  /** Keep the live planting values pinned above scrolling controls on desktop (#2485). */
+  stickySummary?: boolean;
+  /** Secondary contextual actions and tasks rendered below the editing fields in embedded mode (#2485). */
+  afterFields?: ReactNode;
 }>(function GraphicalCropLayoutToolbar({
   edit, projectId, targetName, plantsPerSqm, areaEstimate, rowSettingsOnly, saving, error, problem, onChange, onChangeDirection, onSave, onCancel, onEscape, history, onInputsBlur,
-  confirmation, onConfirm, onDismissConfirmation, recovery, parts, drawing, onCommit,
+  confirmation, onConfirm, onDismissConfirmation, recovery, parts, drawing, onCommit, stickySummary = false, afterFields,
 }, ref) {
   const { t } = useTranslation(['fields', 'hierarchy', 'plantingPlans', 'common']);
   const locale = getActiveFormattingLocale();
@@ -187,14 +191,22 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
     })}
   </span> : plantCount == null ? undefined
     : t('plantingPlans:rows.previewPlants', { count: plantCount, formatted: t('plantingPlans:rows.estimate', { value: number(plantCount, 0) }) });
-  const metrics = <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
-        <MetreField label={t('fields:individualPlants.x')} {...metric('xM')} min={0} />
-        <MetreField label={t('fields:individualPlants.y')} {...metric('yM')} min={0} precision={9} />
-        <MetreField label={t('hierarchy:columns.length')} {...metric('lengthM')} min={1e-9} precision={9} inputRef={lengthInput} />
-        <MetreField label={t('hierarchy:columns.width')} {...metric('widthM')} disabled={inputsDisabled || isSingleRow} />
-  </Stack>;
+  const metrics = <Box sx={{
+    display: 'grid',
+    gap: 1,
+    width: '100%',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 112px), 1fr))',
+  }}>
+    <MetreField label={t('fields:individualPlants.x')} {...metric('xM')} min={0} />
+    <MetreField label={t('fields:individualPlants.y')} {...metric('yM')} min={0} precision={9} />
+    <MetreField label={t('hierarchy:columns.length')} {...metric('lengthM')} min={1e-9} precision={9} inputRef={lengthInput} />
+    <MetreField label={t('hierarchy:columns.width')} {...metric('widthM')} disabled={inputsDisabled || isSingleRow} />
+  </Box>;
+  const summaryNode = <GraphicalCropLayoutValues current={plantingValues} saved={savedValues}
+    partCount={summaries?.parts.length} compact={!stickySummary} />;
   return <>
     <GraphicalPlantingEditor ref={ref} stableActions={optionalRows || hasPlacementOptions} initiallyExpanded={rowSettingsOnly || placing || Boolean(edit.proposed)} disclosureRef={disclosure}
+      summary={summaryNode} stickySummary={stickySummary} afterFields={afterFields}
       primaryControl={optionalRows ? expand => <FormControlLabel
           control={<Checkbox slotProps={{ input: { ref: rowCheckbox } }} checked={rowsEnabled} disabled={inputsDisabled}
             onChange={(_, checked) => {
@@ -238,8 +250,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
         <Button type="submit" form={formId} variant="contained" disabled={!canSave}
           sx={{ minHeight: 44 }}>{t('common:actions.save')}</Button>
       </>}>
-      <Stack id={formId} component="form" noValidate direction="row"
-        sx={{ alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 1, minWidth: 0 }}
+      <Stack id={formId} component="form" noValidate spacing={1}
+        sx={{ width: '100%', minWidth: 0 }}
         data-crop-layout-fields
         onBlur={event => {
           onInputsBlur?.();
@@ -260,18 +272,27 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
           if (canSave) onSave();
         }}>
         {layout?.kind === 'rows' && <>
-          <GraphicalRowDirectionField direction={cropLayoutDirection({ ...values, direction: layout.direction })}
-            disabled={inputsDisabled} onChange={direction => {
-              onChangeDirection(direction);
-              commit();
-            }} />
-          {optionalRows && <LocalizedDecimalField size="small" inputMode="numeric" sx={{ width: 140, maxWidth: '100%' }}
-            label={t('plantingPlans:rows.fields.rowCount')} disabled={inputsDisabled}
-            value={values.requestedRows === undefined ? rows?.rowCount : values.requestedRows}
-            error={values.requestedRows === null || Boolean(values.requestedRows && rows && values.requestedRows > rows.rowCount)}
-            onValueChange={count => onChange({ ...values, plantLimit: undefined,
-              requestedRows: count && Number.isInteger(count) && count > 0 && count <= 32767 ? count : null })}
-            onInvalidValue={() => onChange({ ...values, requestedRows: null })} />}
+          <Box data-testid="crop-layout-direction-row-pair" sx={{
+            display: 'grid',
+            gap: 1,
+            width: '100%',
+            alignItems: 'start',
+            gridTemplateColumns: optionalRows ? 'repeat(auto-fit, minmax(min(100%, 124px), 1fr))' : 'minmax(0, 1fr)',
+          }}>
+            <GraphicalRowDirectionField fullWidth={optionalRows}
+              direction={cropLayoutDirection({ ...values, direction: layout.direction })}
+              disabled={inputsDisabled} onChange={direction => {
+                onChangeDirection(direction);
+                commit();
+              }} />
+            {optionalRows && <LocalizedDecimalField size="small" fullWidth inputMode="numeric" sx={{ minWidth: 0 }}
+              label={t('plantingPlans:rows.fields.rowCount')} disabled={inputsDisabled}
+              value={values.requestedRows === undefined ? rows?.rowCount : values.requestedRows}
+              error={values.requestedRows === null || Boolean(values.requestedRows && rows && values.requestedRows > rows.rowCount)}
+              onValueChange={count => onChange({ ...values, plantLimit: undefined,
+                requestedRows: count && Number.isInteger(count) && count > 0 && count <= 32767 ? count : null })}
+              onInvalidValue={() => onChange({ ...values, requestedRows: null })} />}
+          </Box>
           {optionalRows && <GraphicalRowSpacingFields compact
             values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
             disabled={inputsDisabled} onChange={(field, value) => onChange({ ...values, [field]: value })}
@@ -289,17 +310,17 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
               commit();
             }} />}
           {!optionalRows && !hasPlacementOptions && <>
-          <Button size="small" sx={{ minHeight: 44 }} disabled={inputsDisabled} aria-haspopup="dialog"
-            aria-expanded={Boolean(spacingAnchor)} aria-controls={spacingAnchor ? spacingId : undefined}
-            onClick={event => setSpacingAnchor(event.currentTarget)}>{t('fields:graphical.cropLayout.spacing')}</Button>
-          <Popover open={Boolean(spacingAnchor)} anchorEl={spacingAnchor} onClose={() => setSpacingAnchor(null)}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }} container={getGraphicalPortalContainer()}
-            slotProps={{ paper: { role: 'dialog', id: spacingId, 'aria-label': t('fields:graphical.cropLayout.spacing'),
-              ...{ 'data-crop-layout-fields': true }, sx: { p: 1.5, maxWidth: 'calc(100vw - 32px)' } } }}>
-            <GraphicalRowSpacingFields values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
-              disabled={inputsDisabled} onChange={(field, value) => onChange({ ...values, [field]: value })}
-              margin={{ value: values.marginM, onChange: marginM => onChange({ ...values, marginM }) }} />
-          </Popover>
+            <Button size="small" sx={{ minHeight: 44, alignSelf: 'flex-start' }} disabled={inputsDisabled} aria-haspopup="dialog"
+              aria-expanded={Boolean(spacingAnchor)} aria-controls={spacingAnchor ? spacingId : undefined}
+              onClick={event => setSpacingAnchor(event.currentTarget)}>{t('fields:graphical.cropLayout.spacing')}</Button>
+            <Popover open={Boolean(spacingAnchor)} anchorEl={spacingAnchor} onClose={() => setSpacingAnchor(null)}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }} container={getGraphicalPortalContainer()}
+              slotProps={{ paper: { role: 'dialog', id: spacingId, 'aria-label': t('fields:graphical.cropLayout.spacing'),
+                ...{ 'data-crop-layout-fields': true }, sx: { p: 1.5, maxWidth: 'calc(100vw - 32px)' } } }}>
+              <GraphicalRowSpacingFields values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
+                disabled={inputsDisabled} onChange={(field, value) => onChange({ ...values, [field]: value })}
+                margin={{ value: values.marginM, onChange: marginM => onChange({ ...values, marginM }) }} />
+            </Popover>
           </>}
         </>}
         {parts && (drawing || summaries) && <GraphicalCropLayoutParts parts={summaries?.parts ?? []}
@@ -356,7 +377,6 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
             </Stack>
           </Disclosure>
         </Stack>}
-        <GraphicalCropLayoutValues current={plantingValues} saved={savedValues} />
         {rows && rows.plantCount < rows.capacity &&
           <Typography role="status" variant="body2" color="text.secondary">
             {t('fields:individualPlants.tools.cappedPreview', {

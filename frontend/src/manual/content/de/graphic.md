@@ -33,7 +33,7 @@ Die Grafik zeigt deine Anbauflächen als maßstäblichen Plan, so wie sie im Gel
 
 Gemüse in einem Bereich eines Beets wird ein Pflanzmuster. Bei Einzelpflanzen zeigt der Punkt die Stammposition und der durchscheinende Kreis den Pflanzendurchmesser.
 
-Wähle ein gespeichertes Pflanzmuster aus, um es direkt zu ändern: Ziehe es zum Verschieben oder an seinen Griffpunkten zum Ändern der Größe, oder gib genaue Werte in der Seitenleiste ein. Die Grafik speichert beim Loslassen, mit `Enter` oder wenn du die Felder verlässt; `Esc` verwirft eingegebene Werte, `Strg` + `Z` (am Mac `⌘` + `Z`) macht eine gespeicherte Änderung rückgängig. **Anbauwerte** zeigt dabei, wie sich Fläche, Reihen, Reihenmeter und Pflanzenzahl ändern (bisher → neu); nur wenn schon Ist-Daten erfasst sind, fragt die Grafik vorher nach.
+Wähle ein gespeichertes Pflanzmuster aus, um es direkt zu ändern: Ziehe es zum Verschieben oder an seinen Griffpunkten zum Ändern der Größe, oder gib genaue Werte in der Seitenleiste ein. Die Grafik speichert beim Loslassen, mit `Enter` oder wenn du die Felder verlässt; `Esc` verwirft eingegebene Werte, `Strg` + `Z` (am Mac `⌘` + `Z`) macht eine gespeicherte Änderung rückgängig. **Anbauwerte** bleibt oben in der Seitenleiste sichtbar und zeigt, wie sich Fläche, Reihen, Reihenmeter und Pflanzenzahl ändern (bisher → neu); nur wenn schon Ist-Daten erfasst sind, fragt die Grafik vorher nach. Über **Weitere Aktionen** am ausgewählten Pflanzmuster wandelst du ein Reihenmuster bei Bedarf mit **In Einzelpflanzen umwandeln** um.
 
 ## Gespeicherte Pflanzen verschieben
 

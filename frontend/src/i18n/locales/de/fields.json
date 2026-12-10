@@ -347,6 +347,15 @@
       "place": "Grafisch platzieren",
       "confirmAllocation": "Geänderte Anbauwerte bestätigen",
       "values": "Anbauwerte",
+      "valueSummary": {
+        "area": "Fläche",
+        "rowCount": "Reihen",
+        "rowLength": "Länge je Reihe",
+        "rowMetres": "Reihenmeter gesamt",
+        "plants": "Geplante Pflanzen",
+        "areaValue": "{{value}} m²",
+        "metresValue": "{{value}} m"
+      },
       "allocationArea": "Fläche: {{value}} m²",
       "allocationRows": "Reihen: {{count}} ({{metres}} m insgesamt)",
       "allocationPlants": "Pflanzen für die Bedarfsberechnung: {{value}}",

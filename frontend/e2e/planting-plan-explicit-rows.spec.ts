@@ -180,7 +180,8 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
   // step of the checked history (#2349).
   const direct = page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
   const directRows = direct.getByRole('checkbox', { name: 'Reihen festlegen' });
-  const plantsValue = direct.getByTestId('crop-layout-values').getByText(/^Pflanzen für die Bedarfsberechnung:/);
+  const directProperties = direct.getByTestId('graphic-planting-properties');
+  const plantsValue = direct.getByTestId('crop-layout-values').locator('[data-value-key="plants"] dd');
   const plants = async () => (await read()).plants_count;
   const step = async (name: 'Rückgängig' | 'Wiederholen', expected: number) => {
     await activateCanvasTool(page, name);
@@ -190,21 +191,22 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
     await page.setViewportSize({ width, height: 800 });
     await page.goto(graphicUrl);
     await expect(directRows).not.toBeChecked();
-    await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 781');
+    await expect(plantsValue).toHaveText('781');
     await expect(direct.getByLabel('Reihenrichtung')).toBeHidden();
-    // The rows choice stays at the top of the editor; a saved rows layout may add actions above it.
-    const offset = async () => (await directRows.boundingBox())!.y - (await direct.boundingBox())!.y;
+    // Live planting values sit above the rows toggle, and toggling rows does not inject inline actions above the inspector (#2485).
+    expect((await direct.getByTestId('crop-layout-values').boundingBox())!.y).toBeLessThan((await directRows.boundingBox())!.y);
+    const offset = async () => (await directProperties.boundingBox())!.y - (await directRows.boundingBox())!.y;
     const before = await offset();
     await directRows.check();
     await expect.poll(plants).toBe(624);
-    await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 624');
+    await expect(plantsValue).toHaveText('624');
     expect(Math.abs(await offset() - before)).toBeLessThan(3);
     await page.screenshot({ path: info.outputPath(`specified-rows-${width}.png`), animations: 'disabled' });
     await direct.getByRole('button', { name: /Reiheneinstellungen übernehmen/ }).click();
     await expect.poll(plants).toBe(250);
     const spacing = direct.getByRole('textbox', { name: 'Abstand in der Reihe (m)' });
     await spacing.fill('0,05');
-    await expect(plantsValue).toHaveText('Pflanzen für die Bedarfsberechnung: 250 → 500');
+    await expect(plantsValue).toHaveText('250 → 500');
     await page.screenshot({ path: info.outputPath(`optional-rows-${width}.png`), animations: 'disabled' });
     await spacing.press('Enter');
     await expect.poll(plants).toBe(500);
@@ -224,7 +226,7 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
   await expect(panel.getByTestId('crop-layout-rows')).toContainText('624 Pflanzen');
   // The changed planting values show before Save, which then saves without a second dialog (#2348).
   const values = panel.getByTestId('crop-layout-values');
-  await expect(values).toContainText('Pflanzen für die Bedarfsberechnung: 781 → 624');
+  await expect(values.locator('[data-value-key="plants"] dd')).toHaveText('781 → 624');
   await save.click();
   await expect.poll(async () => (await read()).plants_count).toBe(624);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -232,7 +234,7 @@ test('previews optional beetroot rows and reuses a fitting previous plan without
   await expect(checkbox).toBeChecked();
   await checkbox.uncheck();
   await expect(panel.getByRole('status')).toContainText('≈ 781');
-  await expect(values).toContainText('Pflanzen für die Bedarfsberechnung: 624 → 781');
+  await expect(values.locator('[data-value-key="plants"] dd')).toHaveText('624 → 781');
   await save.click();
   await expect.poll(async () => (await read()).layout).toEqual(original.layout);
   await expect(page.getByRole('dialog')).toHaveCount(0);
