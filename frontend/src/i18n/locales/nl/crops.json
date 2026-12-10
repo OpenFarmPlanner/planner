@@ -1234,7 +1234,8 @@
       "importTitle": "Overnemen",
       "importDescription": "Importeer passende gewassen als je eigen projectkopie. Latere wijzigingen aan het openbare gewas worden nooit automatisch toegepast. Je krijgt een melding en beslist zelf.",
       "improveTitle": "Verbeteren",
-      "improveDescription": "Bewerk openbare gewassen rechtstreeks. Elke wijziging wordt als versie opgeslagen.",
+      "improveDescription": "Draag bij via ‘Mijn gewassen’ met ‘Bijdragen aan bibliotheek’ of ‘Delen met de bibliotheek’. Bijdragen worden voor publicatie beoordeeld.",
+      "improveDescriptionModerator": "Bewerk openbare gewassen rechtstreeks. Elke wijziging wordt als versie opgeslagen.",
       "emptyLibraryTitle": "Nog geen openbare gewassen",
       "emptyLibraryDescription": "De gewassenbibliotheek leeft van bijdragen uit de gemeenschap. Zodra passende projectgewassen zijn gepubliceerd, kan iedereen ze hier gebruiken en verbeteren.",
       "noResultsTitle": "Geen overeenkomend openbaar gewas gevonden"

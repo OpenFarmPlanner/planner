@@ -1234,7 +1234,8 @@
       "importTitle": "Adopt",
       "importDescription": "Import matching crops as your own project copy. Later changes to the public crop are never applied automatically — you are notified and decide yourself.",
       "improveTitle": "Improve",
-      "improveDescription": "Edit public crops directly. Every change is saved as a version.",
+      "improveDescription": "Contribute from “My crops” with “Contribute to library” or “Share to library”. Contributions are reviewed before publication.",
+      "improveDescriptionModerator": "Edit public crops directly. Every change is saved as a version.",
       "emptyLibraryTitle": "No public crops yet",
       "emptyLibraryDescription": "The crop library lives from community contributions. Once suitable project crops are published, everyone can use and improve them here.",
       "noResultsTitle": "No matching public crop found"

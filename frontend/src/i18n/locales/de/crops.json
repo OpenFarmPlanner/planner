@@ -1234,7 +1234,8 @@
       "importTitle": "Übernehmen",
       "importDescription": "Importiere passende Kulturen als eigene Projektkopie. Spätere Änderungen der öffentlichen Kultur werden nie automatisch übernommen – du wirst darauf hingewiesen und entscheidest selbst.",
       "improveTitle": "Verbessern",
-      "improveDescription": "Bearbeite öffentliche Kulturen direkt. Jede Änderung wird als Version gespeichert.",
+      "improveDescription": "Trage über „Meine Kulturen“ mit „Zur Bibliothek beitragen“ oder „In Bibliothek teilen“ bei. Beiträge werden vor der Veröffentlichung geprüft.",
+      "improveDescriptionModerator": "Bearbeite öffentliche Kulturen direkt. Jede Änderung wird als Version gespeichert.",
       "emptyLibraryTitle": "Noch keine öffentlichen Kulturen vorhanden",
       "emptyLibraryDescription": "Die Kulturbibliothek lebt von den Beiträgen der Community. Sobald passende Projektkulturen veröffentlicht werden, können sie hier von allen genutzt und weiterentwickelt werden.",
       "noResultsTitle": "Keine passende öffentliche Kultur gefunden"

@@ -1264,7 +1264,8 @@
       "importTitle": "Reprendre",
       "importDescription": "Importez les cultures adaptées sous forme de copie propre au projet. Les modifications ultérieures de la culture publique ne sont jamais appliquées automatiquement — vous êtes prévenu et décidez vous-même.",
       "improveTitle": "Améliorer",
-      "improveDescription": "Modifiez directement les cultures publiques. Chaque modification est enregistrée comme version.",
+      "improveDescription": "Contribuez depuis « Mes cultures » avec « Contribuer à la bibliothèque » ou « Partager dans la bibliothèque ». Les contributions sont examinées avant publication.",
+      "improveDescriptionModerator": "Modifiez directement les cultures publiques. Chaque modification est enregistrée comme version.",
       "emptyLibraryTitle": "Aucune culture publique pour l'instant",
       "emptyLibraryDescription": "La bibliothèque de cultures vit des contributions de la communauté. Dès que des cultures de projet adaptées sont publiées, chacun peut les utiliser et les améliorer ici.",
       "noResultsTitle": "Aucune culture publique correspondante trouvée"

@@ -1264,7 +1264,8 @@
       "importTitle": "Adotta",
       "importDescription": "Importa le colture adatte come copia nel tuo progetto. Le modifiche successive alla coltura pubblica non vengono mai applicate automaticamente: ricevi un avviso e decidi tu.",
       "improveTitle": "Migliora",
-      "improveDescription": "Modifica direttamente le colture pubbliche. Ogni modifica viene salvata come versione.",
+      "improveDescription": "Contribuisci da «Le mie colture» con «Contribuisci alla biblioteca» o «Condividi nella biblioteca». I contributi vengono esaminati prima della pubblicazione.",
+      "improveDescriptionModerator": "Modifica direttamente le colture pubbliche. Ogni modifica viene salvata come versione.",
       "emptyLibraryTitle": "Nessuna coltura pubblica ancora presente",
       "emptyLibraryDescription": "La biblioteca delle colture vive dei contributi della comunità. Quando vengono pubblicate colture adatte dai progetti, tutti possono usarle e migliorarle qui.",
       "noResultsTitle": "Nessuna coltura pubblica corrispondente trovata"
