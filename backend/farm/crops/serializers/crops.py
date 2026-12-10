@@ -875,12 +875,18 @@ class CropSerializer(serializers.ModelSerializer):
         self, obj: Crop,
     ) -> tuple[PublicCrop | None, dict[str, Any] | None]:
         """Return (target_public_crop, merged_proposed_data) when user has a pending edit."""
-        edit_by_entry, _draft_by_crop = self._pending_user_proposals()
-        if obj.source_public_crop_id and obj.source_public_crop_id in edit_by_entry:
-            return obj.source_public_crop, edit_by_entry[obj.source_public_crop_id]
+        candidates: list[tuple[int, PublicCrop]] = []
+        if obj.source_public_crop_id:
+            candidates.append((obj.source_public_crop_id, obj.source_public_crop))
         owned = self._resolve_owned_public_crop(obj)
-        if owned is not None and owned.id in edit_by_entry:
-            return owned, edit_by_entry[owned.id]
+        if owned is not None and owned.id != obj.source_public_crop_id:
+            candidates.append((owned.id, owned))
+        if not candidates:
+            return None, None
+        edit_by_entry, _draft_by_crop = self._pending_user_proposals()
+        for entry_id, target in candidates:
+            if entry_id in edit_by_entry:
+                return target, edit_by_entry[entry_id]
         return None, None
 
     def get_public_change_proposal_pending(self, obj: Crop) -> bool:
@@ -890,11 +896,15 @@ class CropSerializer(serializers.ModelSerializer):
             return True
         if obj.source_public_crop_id or self._resolve_owned_public_crop(obj) is not None:
             return False
+        annotated = getattr(obj, '_has_pending_new_publish', None)
+        if annotated is not None:
+            return bool(annotated)
         _edit_by_entry, draft_by_crop = self._pending_user_proposals()
         return obj.pk in draft_by_crop
 
-    def get_public_change_proposal_has_updates(self, obj: Crop) -> bool:
-        """Whether the crop has newer local changes beyond its active pending proposal (#2416)."""
+    def _has_unsubmitted_edit_changes(
+        self, obj: Crop, target: PublicCrop, proposed_data: dict[str, Any],
+    ) -> bool:
         from farm.services.crop_inheritance import is_unset_crop_value
         from farm.services.public_crop_values import json_safe, same_snapshot_value
         from farm.services.public_crops import (
@@ -904,37 +914,38 @@ class CropSerializer(serializers.ModelSerializer):
             public_crop_field_changes,
         )
 
+        changes = public_crop_field_changes(
+            self._with_companion_index(obj),
+            target,
+            index=self._general_crop_index(obj),
+            include_pinned=False,
+        )
+        species_level = is_species_level_entry(target)
+        for field, local_value, _public_value in changes:
+            if field not in PUBLIC_CROP_EDITABLE_FIELDS or field in {'name', 'variety'}:
+                continue
+            if species_level and field in VARIETY_ONLY_COPY_FIELDS:
+                continue
+            if is_unset_crop_value(local_value):
+                continue
+            if field not in proposed_data or not same_snapshot_value(
+                json_safe(local_value), proposed_data.get(field), field=field,
+            ):
+                return True
+        return False
+
+    def get_public_change_proposal_has_updates(self, obj: Crop) -> bool:
+        """Whether the crop has newer local changes beyond its active pending proposal (#2416)."""
         target, proposed_data = self._resolve_pending_edit_target(obj)
         if target is not None and proposed_data is not None:
-            changes = public_crop_field_changes(
-                self._with_companion_index(obj),
-                target,
-                index=self._general_crop_index(obj),
-                include_pinned=False,
-            )
-            species_level = is_species_level_entry(target)
-            for field, local_value, _public_value in changes:
-                if field not in PUBLIC_CROP_EDITABLE_FIELDS or field in {'name', 'variety'}:
-                    continue
-                if species_level and field in VARIETY_ONLY_COPY_FIELDS:
-                    continue
-                if is_unset_crop_value(local_value):
-                    continue
-                if field not in proposed_data:
-                    return True
-                if not same_snapshot_value(
-                    json_safe(local_value), proposed_data.get(field), field=field,
-                ):
-                    return True
-            return False
-
+            return self._has_unsubmitted_edit_changes(obj, target, proposed_data)
         if obj.source_public_crop_id or self._resolve_owned_public_crop(obj) is not None:
+            return False
+        if getattr(obj, '_has_pending_new_publish', None) is False:
             return False
         _edit_by_entry, draft_by_crop = self._pending_user_proposals()
         draft_updated_at = draft_by_crop.get(obj.pk)
-        if draft_updated_at is None or obj.updated_at is None:
-            return False
-        return obj.updated_at > draft_updated_at
+        return bool(draft_updated_at and obj.updated_at and obj.updated_at > draft_updated_at)
 
     @staticmethod
     def _record_pending_proposal_row(

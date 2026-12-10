@@ -859,8 +859,11 @@ class PublicPlantHealthTests(ProjectApiTestCase):
                 }
             ]
         }
+        initial = self.public.plant_health
         for mode in ("direct", "proposal"):
             with self.subTest(mode=mode):
+                self.public.plant_health = initial
+                self.public.save(update_fields=["plant_health"])
                 if mode == "direct":
                     result = self.client.patch(
                         self.public_url, {"plant_health": supplied}, format="json"
@@ -936,7 +939,9 @@ class PublicPlantHealthTests(ProjectApiTestCase):
         )
         self.assertIn(response.status_code, (201, 202), response.data)
         proposal = PublicCropChangeProposal.objects.get(public_crop=self.public)
-        self.assertEqual(proposal.proposed_data["plant_health"], original)
+        # Reopened reference stays valid and unchanged, so #2416 omits the no-op
+        # plant_health group rather than stripping or rewriting it.
+        self.assertNotIn("plant_health", proposal.proposed_data)
         self.assertEqual(proposal.proposed_data["notes"], "Unrelated owner edit")
         grant_public_library_moderator_access(self.user)
         approved = self.client.post(
@@ -948,6 +953,7 @@ class PublicPlantHealthTests(ProjectApiTestCase):
         self.public.refresh_from_db()
         self.crop.refresh_from_db()
         self.assertEqual(self.public.plant_health, original)
+        self.assertEqual(self.public.notes, "Unrelated owner edit")
         self.assertIn({"name": "Unresolved private name"}, self.crop.plant_health["entries"])
 
     def test_queued_direct_edit_retains_reopened_reference_for_session_and_project_token(self):
@@ -961,7 +967,8 @@ class PublicPlantHealthTests(ProjectApiTestCase):
         response = self.client.patch(self.public_url, payload, format="json")
         self.assertEqual(response.status_code, 202, response.data)
         proposal = PublicCropChangeProposal.objects.get(pk=response.data["id"])
-        self.assertEqual(proposal.proposed_data["plant_health"], original)
+        self.assertNotIn("plant_health", proposal.proposed_data)
+        self.assertEqual(proposal.proposed_data["notes"], "Unrelated queued edit")
         proposal.delete()
         _, raw_token = ProjectApiToken.create_token(
             project=self.project,
@@ -974,9 +981,34 @@ class PublicPlantHealthTests(ProjectApiTestCase):
         response = token_client.patch(self.public_url, payload, format="json")
         self.assertEqual(response.status_code, 202, response.data)
         proposal = PublicCropChangeProposal.objects.get(pk=response.data["id"])
-        self.assertEqual(proposal.proposed_data["plant_health"], original)
+        self.assertNotIn("plant_health", proposal.proposed_data)
+        self.assertEqual(proposal.proposed_data["notes"], "Unrelated queued edit")
+        grant_public_library_moderator_access(self.user)
+        approved = self.client.post(
+            self.public_url + f"change-proposals/{proposal.pk}/approve/",
+            reviewed_approval(proposal.pk),
+            format="json",
+        )
+        self.assertEqual(approved.status_code, 200, approved.data)
         self.public.refresh_from_db()
         self.assertEqual(self.public.plant_health, original)
+        self.assertEqual(self.public.notes, "Unrelated queued edit")
+
+    def test_queued_direct_edit_preserves_reopened_reference_when_adding_another_entry(self):
+        self.entries[0].status = PlantHealthEntry.STATUS_PROPOSED
+        self.entries[0].save()
+        profile = AccountTrustProfile.objects.get(user=self.user)
+        profile.trust_level = AccountTrustProfile.TRUST_NEW
+        profile.save()
+        updated_health = {
+            "entries": [self.official(self.entries[0]), self.official(self.entries[1])]
+        }
+        response = self.client.patch(
+            self.public_url, {"plant_health": updated_health}, format="json"
+        )
+        self.assertEqual(response.status_code, 202, response.data)
+        proposal = PublicCropChangeProposal.objects.get(pk=response.data["id"])
+        self.assertEqual(proposal.proposed_data["plant_health"], updated_health)
 
     def linked_variety_for_override(self, private_value, public_value):
         self.crop.plant_health = None

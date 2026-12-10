@@ -288,11 +288,28 @@ class LibraryWriteScopeTests(WriteBudgetTestCase):
         grant_established_trust(self.user)
         self._assert_61st_library_write_is_refused(200)
 
+    def _edit_entry(self, public_crop: PublicCrop, index: int):
+        url = f'{self.PUBLIC_CROPS}{public_crop.id}/'
+        return self.client.patch(url, {'notes': f'Edit {index}'}, format='json')
+
     def test_the_21st_pending_proposal_is_still_refused(self) -> None:
+        # Edits to the same entry consolidate into one active pending proposal (#2416),
+        # so the 20-proposal pending cap counts distinct active contributions.
+        entries = [
+            PublicCrop.objects.create(
+                name='Tomato',
+                variety=f'Roma {index}',
+                status=PublicCrop.STATUS_PUBLISHED,
+                created_by=self.author,
+            )
+            for index in range(21)
+        ]
         with self.throttled():
             for index in range(20):
-                self.assertEqual(self._edit(index).status_code, 202, index)
-            refused = self._edit(20)
+                self.assertEqual(self._edit_entry(entries[index], index).status_code, 202, index)
+            # Updating an already-open proposal does not add a 21st pending item.
+            self.assertEqual(self._edit_entry(entries[0], 99).status_code, 202)
+            refused = self._edit_entry(entries[20], 20)
         self.assertEqual(refused.status_code, 429)
         self.assertEqual(refused.data['code'], 'pending_proposal_limit_exceeded')
 

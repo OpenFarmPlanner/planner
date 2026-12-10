@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db.models import BooleanField, Exists, OuterRef, Prefetch, Q, Value
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -381,14 +381,27 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             ).select_related('crop_species').order_by('-updated_at', '-id'),
             to_attr='_prefetched_owned_public_crops',
         )
+        user = getattr(self.request, 'user', None)
+        if user is not None and user.is_authenticated:
+            pending_new_publish_expr = Exists(PublicCropChangeProposal.objects.filter(
+                proposed_by=user,
+                status=PublicCropChangeProposal.STATUS_PENDING,
+                kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+                source_crop_id=OuterRef('pk'),
+            ))
+        else:
+            pending_new_publish_expr = Value(False, output_field=BooleanField())
         return (
             manager
             .filter(project=self.request.active_project)
-            .annotate(_recorded_file_import=Exists(EntityRevision.objects.filter(
-                project_id=OuterRef('project_id'), object_id=OuterRef('pk'), entity_type='crop',
-                action=EntityRevision.ACTION_CREATED,
-                batch_operation__operation_type=BatchOperation.TYPE_CROP_IMPORT,
-            )))
+            .annotate(
+                _recorded_file_import=Exists(EntityRevision.objects.filter(
+                    project_id=OuterRef('project_id'), object_id=OuterRef('pk'), entity_type='crop',
+                    action=EntityRevision.ACTION_CREATED,
+                    batch_operation__operation_type=BatchOperation.TYPE_CROP_IMPORT,
+                )),
+                _has_pending_new_publish=pending_new_publish_expr,
+            )
             .select_related(
                 'supplier', 'image_file', 'source_public_crop',
                 'source_public_crop__crop_species', 'crop_species', 'derived_from_public_crop',
