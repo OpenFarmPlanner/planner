@@ -10,13 +10,10 @@ from typing import Literal
 from django.db.models import Exists, OuterRef, Prefetch, Q, QuerySet
 
 from farm.models import (
-    Bed,
     Crop,
     CropLoss,
-    Field,
     HarvestAllocation,
     HarvestRecord,
-    Location,
     PlantingPlan,
     Project,
     Season,
@@ -42,6 +39,11 @@ from farm.services.seasonal_harvest import (
     recurring_harvest_schedule,
     recurring_plan_visible_in_season,
     seasonal_harvest_payload,
+)
+from farm.services.yield_area_scope import (
+    GrowingAreaScope,
+    assigned_parcel,
+    growing_area_filter_options,
 )
 from farm.services.yield_calendar import (
     compute_plan_expected_yield,
@@ -114,39 +116,10 @@ class YieldWindowSummary:
 
 
 @dataclass(frozen=True)
-class YieldComparisonScope:
+class YieldComparisonScope(GrowingAreaScope):
     crop_ids: tuple[int, ...] = ()
     variety_id: int | None = None
-    location_id: int | None = None
-    field_id: int | None = None
-    bed_id: int | None = None
     season_limit: int | None = None
-
-    @property
-    def has_area_filter(self) -> bool:
-        return any((self.location_id, self.field_id, self.bed_id))
-
-    def includes_plan(self, plan: PlantingPlan) -> bool:
-        if not self.has_area_filter:
-            return True
-        if plan.site_id is not None:
-            return (self.location_id == plan.site_id and self.field_id is None
-                    and self.bed_id is None and plan.site.project_id == plan.project_id)
-        parcel = _assigned_parcel(plan)
-        return bool(parcel and (
-            (self.location_id is None or parcel.location_id == self.location_id)
-            and (self.field_id is None or parcel.pk == self.field_id)
-            and (self.bed_id is None or plan.bed_id == self.bed_id)
-        ))
-
-
-def _assigned_parcel(plan: PlantingPlan) -> Field | None:
-    if plan.bed_id is not None and plan.bed.project_id != plan.project_id:
-        return None
-    parcel = plan.growing_area_parcel
-    if parcel is None or parcel.project_id != plan.project_id:
-        return None
-    return parcel if parcel.location.project_id == plan.project_id else None
 
 
 def _comparison_crops(project: Project) -> QuerySet[Crop]:
@@ -180,13 +153,7 @@ def comparison_filter_options(project: Project, language_code: str) -> dict:
             }
             for crop in _comparison_crops(project)
         ],
-        'locations': list(Location.objects.filter(project=project).values('id', 'name')),
-        'fields': list(Field.objects.filter(
-            project=project, location__project=project,
-        ).values('id', 'name', 'location_id')),
-        'beds': list(Bed.objects.filter(
-            project=project, field__project=project, field__location__project=project,
-        ).values('id', 'name', 'field_id')),
+        **growing_area_filter_options(project),
     }
 
 
@@ -367,7 +334,7 @@ def _record_harvest(
             continue
         remainder -= allocation.quantity
         if plan.pk not in scoped_plans:
-            missing_area |= _assigned_parcel(plan) is None and not (
+            missing_area |= assigned_parcel(plan) is None and not (
                 plan.site_id is not None and plan.site.project_id == plan.project_id
             )
             continue

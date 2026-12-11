@@ -30,7 +30,22 @@
     "sectionFilters": "Filtri",
     "resetFilters": "Reimposta filtri",
     "activeFiltersAria": "Filtri attivi",
-    "removeFilterAria": "Rimuovi {{filter}}"
+    "removeFilterAria": "Rimuovi {{filter}}",
+    "harvestPeriod": "Periodo di raccolta",
+    "harvestFrom": "Raccolta dal",
+    "harvestTo": "Raccolta fino al",
+    "invalidDateRange": "La fine precede l’inizio.",
+    "dateOutsideSeason": "Scegli date all’interno della stagione ({{period}}).",
+    "moreFiltersWithCount": "Altri filtri ({{count}})",
+    "clearVarieties": "Cancella la selezione delle varietà"
+  },
+  "scope": {
+    "excludedUnassigned_one": "{{count}} serie senza superficie coltivata assegnata non è inclusa.",
+    "excludedUnassigned_many": "{{count}} serie senza superficie coltivata assegnata non sono incluse.",
+    "excludedUnassigned_other": "{{count}} serie senza superficie coltivata assegnata non sono incluse.",
+    "excludedBroaderArea_one": "{{count}} serie assegnata solo a una superficie coltivata di livello superiore non è inclusa.",
+    "excludedBroaderArea_many": "{{count}} serie assegnate solo a una superficie coltivata di livello superiore non sono incluse.",
+    "excludedBroaderArea_other": "{{count}} serie assegnate solo a una superficie coltivata di livello superiore non sono incluse."
   },
   "chart": {
     "forecastTable": "Tabella delle previsioni",
@@ -58,7 +73,11 @@
     "createPlanAction": "Aggiungi serie",
     "noYieldTitle": "Nessuna resa prevista in questa stagione",
     "noYieldDescription": "Ogni previsione richiede un periodo di raccolta, una resa prevista con unità e una superficie coltivata o un numero di piante.",
-    "openPlansAction": "Apri piano colturale"
+    "openPlansAction": "Apri piano colturale",
+    "noMatchingPlansTitle": "Nessuna serie corrisponde ai filtri",
+    "noMatchingPlansDescription": "Modifica o reimposta i filtri.",
+    "zeroYieldTitle": "Nessuna resa prevista in questo periodo",
+    "zeroYieldDescription": "Le serie corrispondenti hanno una previsione completa, ma nessun giorno di raccolta in questo periodo."
   },
   "diagnostics": {
     "summary": "{{count}} senza previsione",

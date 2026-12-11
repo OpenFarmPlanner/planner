@@ -272,12 +272,52 @@ description), one level down:
   lists the amounts by period and variety. Both grouping views sum forecast
   weights after the per-plan unit conversion.
 - The toolbar always shows Crop, Variety, Grouping and Week/Month in that
-  order, so switching the grouping never reflows it. The crop and variety
-  filters select plan contributions first; the grouping then aggregates
-  what remains. A selected variety therefore stays effective in both
-  groupings (By crop shows it as its general crop's series). Changing the
-  crop keeps a variety that belongs to it and resets any other one to All
-  varieties.
+  order, so switching the grouping never reflows it. **More filters** opens
+  Tags, Location, Parcel, Bed and the harvest period (#2216); on a phone all
+  of them sit in the Filter sheet. The data filters select plan contributions
+  first; the grouping then aggregates what remains, so a selection stays
+  effective in both groupings (By crop shows a variety as its general crop's
+  series). Grouping and Week/Month are display settings: they are not counted
+  as filters and reset keeps them.
+  - **Crop and Variety** are searchable multi-selects (names, species
+    synonyms and regional names, per [search.md](./search.md)). They use the
+    project-local general-crop and plan-crop IDs of `crop_groups`, which list
+    every crop of the season's forecast plans whatever the area and date
+    filters, so the choices stay stable while those change. Without a crop
+    selection the selected varieties are the only ones shown; with one, a
+    crop is narrowed to its own selected varieties only when some are picked.
+    Changing the crops keeps every variety that still belongs to one of them.
+    The general crop's own plans are the "(no specific variety)" entry.
+  - **Tags** use the crop list's semantics: the plan crop's effective tags
+    must contain every selected tag ([crop-tags.md](./crop-tags.md)).
+  - **Location, Parcel and Bed** cascade and are sent as `location_id`,
+    `field_id` and `bed_id`. The backend applies the same
+    `GrowingAreaScope` as Compare seasons (`farm/services/yield_area_scope.py`):
+    a location covers its direct plans and every plan on its parcels and beds,
+    a parcel its direct plans and its beds' plans, each once. A narrower filter
+    never claims a plan assigned only to the broader area or to none; those
+    plans come back in `excluded_plans` (`broader_area` or `unassigned`) and
+    the page discloses the ones matching the crop filters. Unassigned plans
+    stay in the unfiltered totals. `growing_areas` offers the project's areas
+    minus those removed from planning at the season's view date (#2130); a
+    retained plan of a removed bed still counts towards its present parcel and
+    location.
+  - **Harvest period** (`start_date`, `end_date`, inclusive) defaults to the
+    whole season and must lie within it. The backend clips each plan's
+    projected harvest days to it after the season scoping, so a plan's yield
+    is still prorated over its full harvest window with the same cumulative
+    rounding; the range never rescales the season's yield, and adjacent
+    ranges add up to the season total. A partial week holds only its in-range
+    days; in month view it belongs to the month the period starts in.
+    Missing-input diagnostics keep only plans whose harvest (or, without one,
+    whose first known date) falls into the range. `forecast_plans` lists the
+    plans with a complete forecast in the area scope, so the page tells *no
+    matching plans*, *missing forecast* (only diagnostics) and a *valid zero*
+    (complete forecasts without harvest days in the period) apart.
+  - Crop, variety and tag selections persist per project while the page is
+    open; area and period belong to the season and start over in another.
+    Selections a new response no longer offers are dropped rather than kept
+    as hidden filters.
 - **Compare seasons** in Yield overview reads `/yield-calendar/comparison/`.
   It starts with all crops, all locations and the three most recent season
   records. The crop picker groups varieties by species, with a crop-name

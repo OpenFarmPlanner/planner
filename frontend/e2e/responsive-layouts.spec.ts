@@ -16,7 +16,9 @@ const INSET_ROUTES: {
   { path: '/app/harvests', first: (main) => main.getByRole('button', { name: 'Ernte hinzufügen' }), gutter: { 800: 16, 1440: 0 } },
   {
     path: '/app/yield-overview',
-    first: (main) => main.getByRole('button', { name: /^Filter/ }).or(main.getByRole('combobox', { name: /^Kultur/ })).first(),
+    // The crop filter is a multi-select (#2216): its input sits inside the field padding, so measure the field.
+    first: (main) => main.getByRole('button', { name: /^Filter/ }).or(main.locator('.MuiInputBase-root')
+      .filter({ has: main.page().getByRole('combobox', { name: /^Kultur/ }) })).first(),
     gutter: { 800: 16, 1440: 0 },
   },
   { path: '/app/young-plant-demand', first: (main) => main.getByLabel('Reserve für Ausfälle'), gutter: null },

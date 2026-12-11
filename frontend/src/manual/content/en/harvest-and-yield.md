@@ -9,7 +9,9 @@ The **yield overview** calculates the expected quantity for each planting plan o
 
 The quantity is spread across the days of the harvest period. A warning lists planting plans with missing or invalid inputs.
 
-- Filter by crop or variety, switch **Grouping** (**By crop** / **By variety**), or toggle between **Week** and **Month**. On narrow screens, crop and variety filters and grouping sit under **Filter**, and longer legends collapse below the chart.
+- Choose one or more crops and varieties, switch **Grouping** (**By crop** / **By variety**), or toggle between **Week** and **Month**. Grouping and Week/Month only change the display.
+- **More filters** narrows the forecast by **Tags** (every selected tag), **Location**, **Field**, **Bed** and a harvest period within the season (**Harvest from** / **Harvest until**). A location includes its fields and beds; planting plans without a matching growing area are named in a notice. A harvest period counts only its own harvest days and never rescales a planting plan's yield to the shorter period.
+- **Reset filters** shows the whole season again. On narrow screens, all filters and grouping sit under **Filter**, and longer legends collapse below the chart.
 - Hover over a bar, or press `Space` when it has focus, to see the period, crop and expected quantity.
 
 The expected yields come from the crop data, see [Crops](manual:crops).

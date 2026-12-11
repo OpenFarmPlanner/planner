@@ -1876,12 +1876,24 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertGreater(len(response.data), 0)
         url = '/openfarmplanner/api/yield-calendar/?year=2026&include_incomplete=true'
-        with self.assertNumQueries(6):
+        # Four more for the growing-area filter options: locations, parcels,
+        # beds and the areas removed from planning (#2216).
+        with self.assertNumQueries(10):
             forecast = self.client.get(url)
         self.assertEqual(forecast.status_code, 200)
         groups = forecast.data['crop_groups']
         self.assertEqual(len(groups), ROW_COUNT)
         self.assertTrue(any(group['general_crop_id'] != group['crop_id'] for group in groups))
+        self.assertEqual(len(forecast.data['forecast_plans']), ROW_COUNT)
+        # A bed filter reads the bed's parcel and location once to classify
+        # the plans it cannot attribute; the plan walk itself stays joined.
+        bed = PlantingPlan.objects.filter(project=self.project).exclude(bed=None).first().bed
+        filtered_url = f'{url}&bed_id={bed.pk}&start_date=2026-06-05&end_date=2026-06-15'
+        with self.assertNumQueries(11):
+            filtered = self.client.get(filtered_url)
+        self.assertEqual(filtered.status_code, 200)
+        self.assertGreater(len(filtered.data['forecast_plans']), 0)
+        self.assertEqual(len(filtered.data['crop_groups']), ROW_COUNT)
 
     def test_global_history_list_query_count(self):
         """`/history/global/` is unpaginated and covers 30 days of crop

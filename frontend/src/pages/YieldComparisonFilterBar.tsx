@@ -9,6 +9,7 @@ import { useCompactMobileLayout } from '../hooks/useCompactMobileLayout';
 import { useTranslation } from '../i18n';
 import { tokenizeSearchQuery } from '../search/searchText';
 import type { YieldComparisonCropGroup } from './yieldComparisonFilters';
+import { growingAreaChoices } from './growingAreaFilterChoices';
 
 interface Props {
   options: YieldComparisonFilterOptions;
@@ -41,6 +42,7 @@ interface DerivedComparisonOptions {
   varieties: YieldComparisonFilterOptions['crops'];
   changeCrops: (next: YieldComparisonCropGroup[]) => void;
   fieldLabel: (field: YieldComparisonFilterOptions['fields'][number]) => string;
+  bedLabel: (bed: YieldComparisonFilterOptions['beds'][number]) => string;
 }
 
 function useDerivedComparisonOptions(
@@ -49,11 +51,7 @@ function useDerivedComparisonOptions(
   filters: YieldComparisonFilters,
   onChange: (filters: YieldComparisonFilters) => void,
 ): DerivedComparisonOptions {
-  const fields = options.fields.filter(field =>
-    filters.locationId === null || filters.locationId === field.location_id);
-  const fieldIds = new Set(fields
-    .filter(field => filters.fieldId === null || filters.fieldId === field.id).map(field => field.id));
-  const beds = options.beds.filter(bed => fieldIds.has(bed.field_id));
+  const { fields, beds, fieldLabel, bedLabel } = growingAreaChoices(options, filters);
   const cropIds = new Set(selected.flatMap(group => group.cropIds));
   const varieties = options.crops.filter(crop =>
     crop.variety && (cropIds.size === 0 || cropIds.has(crop.id)));
@@ -62,12 +60,7 @@ function useDerivedComparisonOptions(
       && group.cropIds.includes(filters.varietyId)) ? filters.varietyId : null;
     onChange({ ...filters, cropKeys: next.map(group => group.key), varietyId });
   };
-  const fieldLabel = (field: YieldComparisonFilterOptions['fields'][number]) => [
-    filters.locationId === null ? options.locations.find(site => site.id === field.location_id)?.name : null,
-    field.name,
-  ].filter(Boolean).join(' › ');
-
-  return { fields, beds, varieties, changeCrops, fieldLabel };
+  return { fields, beds, varieties, changeCrops, fieldLabel, bedLabel };
 }
 
 function YieldComparisonMobileFilterToolbar({
@@ -82,7 +75,7 @@ function YieldComparisonMobileFilterToolbar({
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetId = useId();
   const cropInputId = useId();
-  const { fields, beds, varieties, changeCrops, fieldLabel } = derived;
+  const { fields, beds, varieties, changeCrops, fieldLabel, bedLabel } = derived;
   const scopeName = (id: number | null) => id ?? 'all';
 
   // Season window is a timeframe display selector, not a data filter.
@@ -295,11 +288,7 @@ function YieldComparisonMobileFilterToolbar({
             onChange={event => onChange({ ...filters, bedId: readId(event.target.value) })}
           >
             <MenuItem value="all">{t('filters.allBeds')}</MenuItem>
-            {beds.map(bed => {
-              const field = fields.find(option => option.id === bed.field_id);
-              const label = filters.fieldId === null && field ? `${fieldLabel(field)} › ${bed.name}` : bed.name;
-              return <MenuItem key={bed.id} value={bed.id}>{label}</MenuItem>;
-            })}
+            {beds.map(bed => <MenuItem key={bed.id} value={bed.id}>{bedLabel(bed)}</MenuItem>)}
           </TextField>
         </Stack>
       </ResponsiveFilterSheet>
@@ -321,7 +310,7 @@ export function YieldComparisonFilterBar(props: Props) {
     return <YieldComparisonMobileFilterToolbar {...props} derived={derived} />;
   }
 
-  const { fields, beds, varieties, changeCrops, fieldLabel } = derived;
+  const { fields, beds, varieties, changeCrops, fieldLabel, bedLabel } = derived;
   const scopeName = (id: number | null) => id ?? 'all';
 
   return <Stack spacing={1}>
@@ -380,11 +369,7 @@ export function YieldComparisonFilterBar(props: Props) {
         value={scopeName(filters.bedId)}
         onChange={event => onChange({ ...filters, bedId: readId(event.target.value) })}>
         <MenuItem value="all">{t('filters.allBeds')}</MenuItem>
-        {beds.map(bed => {
-          const field = fields.find(option => option.id === bed.field_id);
-          const label = filters.fieldId === null && field ? `${fieldLabel(field)} › ${bed.name}` : bed.name;
-          return <MenuItem key={bed.id} value={bed.id}>{label}</MenuItem>;
-        })}
+        {beds.map(bed => <MenuItem key={bed.id} value={bed.id}>{bedLabel(bed)}</MenuItem>)}
       </TextField>
       {hasAdvancedFilters && <Button onClick={() => onChange({
         ...filters, varietyId: null, fieldId: null, bedId: null,

@@ -654,7 +654,19 @@ describe('untested endpoint groups', () => {
 
   it('requests the active season forecast with omitted-plan diagnostics', () => {
     yieldCalendarAPI.forecast();
-    expect(getMock).toHaveBeenCalledWith('/yield-calendar/', { params: { include_incomplete: true } });
+    const config = getMock.mock.calls[0]?.[1] as { params: URLSearchParams };
+    expect(config.params.toString()).toBe('include_incomplete=true');
+  });
+
+  it('sends only the forecast area and date filters that are set', () => {
+    const signal = new AbortController().signal;
+    yieldCalendarAPI.forecast({
+      locationId: 3, fieldId: null, bedId: 7, startDate: '2026-03-01', endDate: null,
+    }, signal);
+    const config = getMock.mock.calls[0]?.[1] as { params: URLSearchParams; signal: AbortSignal };
+    expect(config.params.toString())
+      .toBe('include_incomplete=true&location_id=3&bed_id=7&start_date=2026-03-01');
+    expect(config.signal).toBe(signal);
   });
 
   it('sends no supplier filter when none is selected', () => {

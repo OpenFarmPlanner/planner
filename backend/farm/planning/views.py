@@ -118,6 +118,7 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_rotation import RotationService, suggest_beds
 from farm.services.germination_check import check_germination
+from farm.services.growing_area_geometry import geometry_view_date
 from farm.services.operational_dates import recorded_field_start
 from farm.services.seasonal_harvest import (
     carried_into_season,
@@ -133,6 +134,11 @@ from farm.services.tasks import (
     synchronize_recurring_harvest_tasks,
 )
 from farm.services.timing_window_check import TimingWindowChecker
+from farm.services.yield_area_scope import (
+    GrowingAreaScope,
+    ResolvedAreaScope,
+    growing_area_filter_options,
+)
 from farm.services.yield_calendar import build_yield_forecast
 from farm.services.yield_comparison import (
     YieldComparisonScope,
@@ -156,6 +162,7 @@ from .serializers import (
     TaskFilterSerializer,
     TaskSerializer,
     YieldComparisonQuerySerializer,
+    YieldForecastQuerySerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -409,7 +416,11 @@ class YieldCalendarListView(generics.GenericAPIView):
             'Forecast kilograms by ISO week from each plan’s effective crop rate in kg/m² '
             'or kg/plant and its area or calculated plant count. The default response is '
             'an array of weeks. With include_incomplete=true, the response also includes '
-            'crop_groups and incomplete_plans with the reasons those plans are omitted.'
+            'crop_groups and incomplete_plans with the reasons those plans are omitted, '
+            'forecast_plans, excluded_plans and the growing_areas offered as filters. '
+            'Area filters keep plans assigned to that area or below it; plans assigned only '
+            'to a broader area or to none are reported in excluded_plans. A date range keeps '
+            'the harvest days within it without prorating the yield onto it.'
         ),
         parameters=[
             SEASON_HEADER_PARAMETER,
@@ -417,6 +428,11 @@ class YieldCalendarListView(generics.GenericAPIView):
             OpenApiParameter(
                 'include_incomplete', bool, description='Include omitted plan details.',
             ),
+            OpenApiParameter('location_id', int, description='Limit plans to this location.'),
+            OpenApiParameter('field_id', int, description='Limit plans to this parcel.'),
+            OpenApiParameter('bed_id', int, description='Limit plans to this bed.'),
+            OpenApiParameter('start_date', date, description='First harvest day.'),
+            OpenApiParameter('end_date', date, description='Last harvest day.'),
         ],
     )
     def get(self, request):
@@ -437,6 +453,13 @@ class YieldCalendarListView(generics.GenericAPIView):
             if season_id is not None
             else None
         )
+        query = YieldForecastQuerySerializer(data=request.query_params.dict())
+        query.is_valid(raise_exception=True)
+        filters = query.validated_data
+        area_scope = GrowingAreaScope(**{
+            name: filters.get(name) for name in ('location_id', 'field_id', 'bed_id')
+        })
+        date_range = (filters.get('start_date'), filters.get('end_date'))
         # Harvest dates define a season's forecast, including harvests from
         # older plans. An explicit year further limits the harvest interval.
         include_incomplete = request.query_params.get('include_incomplete') == 'true'
@@ -444,8 +467,17 @@ class YieldCalendarListView(generics.GenericAPIView):
             active_project, language_code,
             iso_year=None if season is not None and not year_param else iso_year,
             season=season, season_id=season_id, include_incomplete=include_incomplete,
+            area=(
+                ResolvedAreaScope.resolve(active_project, area_scope)
+                if area_scope.has_area_filter else None
+            ),
+            date_range=date_range if any(date_range) else None,
         )
-        return Response(forecast if include_incomplete else forecast['weeks'])
+        if not include_incomplete:
+            return Response(forecast['weeks'])
+        return Response({**forecast, 'growing_areas': growing_area_filter_options(
+            active_project, geometry_view_date(season),
+        )})
 
 
 class YieldComparisonView(generics.GenericAPIView):

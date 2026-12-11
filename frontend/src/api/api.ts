@@ -59,6 +59,7 @@ import type {
   SeedDemand,
   YoungPlantDemand,
   YieldCalendarForecast,
+  YieldForecastQuery,
   YieldComparison,
   YieldComparisonFilterOptions,
   YieldComparisonFilters,
@@ -999,9 +1000,17 @@ export const yieldCalendarAPI = {
     http.get<YieldCalendarWeek[]>('/yield-calendar/', {
       params: year === undefined ? {} : { year },
     }),
-  forecast: () => http.get<YieldCalendarForecast>('/yield-calendar/', {
-    params: { include_incomplete: true },
-  }),
+  forecast: (query?: YieldForecastQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ include_incomplete: 'true' });
+    const scope = {
+      location_id: query?.locationId, field_id: query?.fieldId, bed_id: query?.bedId,
+      start_date: query?.startDate, end_date: query?.endDate,
+    };
+    for (const [name, value] of Object.entries(scope)) {
+      if (value !== null && value !== undefined && value !== '') params.set(name, String(value));
+    }
+    return http.get<YieldCalendarForecast>('/yield-calendar/', { params, signal });
+  },
   comparisonFilterOptions: (signal: AbortSignal) => http.get<YieldComparisonFilterOptions>(
     '/yield-calendar/comparison/', { params: { filters: true }, signal },
   ),

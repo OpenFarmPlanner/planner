@@ -1,13 +1,20 @@
 import type { YieldCalendarForecast, YieldCalendarWeek } from '../api/types';
 import { formatCropDisplayName, getCropDisplayName } from '../crops/cropDisplay';
-import { ALL_CROPS, mergeCropYields, type YieldCropMeta } from './yieldOverviewUtils';
+import { normalizeSearchText } from '../search/searchText';
+import { mergeCropYields, type YieldCropMeta } from './yieldOverviewUtils';
 
 export type YieldForecastGrouping = 'crop' | 'variety';
 
-interface ForecastVariety extends YieldCropMeta {
+export interface ForecastVariety extends YieldCropMeta {
   generalCrop: YieldCropMeta;
   keepColor: boolean;
+  /** Effective crop tags as the backend resolved them. */
+  tags: string[];
+  /** Normalized names the crop and variety search matches against. */
+  terms: string[];
 }
+
+export type ForecastCropIndex = ReadonlyMap<number, ForecastVariety>;
 
 export function buildForecastCropIndex(
   { weeks, crop_groups }: YieldCalendarForecast,
@@ -17,14 +24,18 @@ export function buildForecastCropIndex(
 ) {
   const byId = new Map<number, ForecastVariety>();
   for (const group of crop_groups ?? []) {
+    const name = group.crop_variety?.trim()
+      ? formatCropDisplayName(group)
+      : formatGeneralVariety(getCropDisplayName(group));
     byId.set(group.crop_id, {
       id: group.crop_id,
-      name: group.crop_variety?.trim()
-        ? formatCropDisplayName(group)
-        : formatGeneralVariety(getCropDisplayName(group)),
+      name,
       color: group.effective_color,
       generalCrop: { id: group.general_crop_id, name: group.general_crop_name, color: group.color },
       keepColor: group.has_color_override || !group.crop_variety?.trim(),
+      tags: group.tags ?? [],
+      terms: [name, group.crop_name, group.general_crop_name, ...(group.search_names ?? [])]
+        .map(normalizeSearchText),
     });
   }
   // Cached or older API responses can still display every row they provided.
@@ -32,7 +43,9 @@ export function buildForecastCropIndex(
     for (const crop of week.crops) {
       if (byId.has(crop.crop_id)) continue;
       const meta = { id: crop.crop_id, name: getCropDisplayName(crop), color: crop.color };
-      byId.set(meta.id, { ...meta, generalCrop: meta, keepColor: true });
+      byId.set(meta.id, {
+        ...meta, generalCrop: meta, keepColor: true, tags: [], terms: [normalizeSearchText(meta.name)],
+      });
     }
   }
   const varieties = [...byId.values()];
@@ -64,26 +77,15 @@ function assignVarietyChartColors(varieties: ForecastVariety[], seriesColors: re
   }
 }
 
-export function forecastCropMatches(
-  cropId: number,
-  byId: ReadonlyMap<number, ForecastVariety>,
-  groupId: string,
-  varietyId: string,
-): boolean {
-  return (groupId === ALL_CROPS || String(byId.get(cropId)?.generalCrop.id ?? cropId) === groupId)
-    && (varietyId === ALL_CROPS || String(cropId) === varietyId);
-}
-
 export function projectForecastWeeks(
   weeks: YieldCalendarWeek[],
-  byId: ReadonlyMap<number, ForecastVariety>,
+  byId: ForecastCropIndex,
   grouping: YieldForecastGrouping,
-  groupId: string,
-  varietyId: string,
+  matches: (cropId: number) => boolean,
 ): YieldCalendarWeek[] {
   return weeks.map(week => {
     const crops = week.crops
-      .filter(crop => forecastCropMatches(crop.crop_id, byId, groupId, varietyId))
+      .filter(crop => matches(crop.crop_id))
       .map(crop => {
         const variety = byId.get(crop.crop_id);
         if (!variety) return crop;

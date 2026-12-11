@@ -56,3 +56,18 @@ describe("useYieldChartData year boundary", () => {
     expect(result.current.yearBoundary).toBeNull();
   });
 });
+
+describe("useYieldChartData filtered harvest period", () => {
+  it("puts a partial first week into the month the period starts in", () => {
+    // The Monday of W05 is in January; with a period from February 1 the
+    // week only holds February days.
+    const data = [week("2026-W05", "2026-01-26"), week("2026-W06", "2026-02-02")];
+    const unfiltered = renderHook(() => useYieldChartData(data, ALL_CROPS, "month", "de"));
+    expect(unfiltered.result.current.chartData.map(column => column.id)).toEqual(["2026-01", "2026-02"]);
+
+    const ranged = renderHook(() => useYieldChartData(data, ALL_CROPS, "month", "de", "2026-02-01"));
+    expect(ranged.result.current.chartData.map(column => [column.id, column.totalYield])).toEqual([
+      ["2026-02", 2],
+    ]);
+  });
+});

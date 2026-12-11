@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { YieldCalendarForecast, YieldForecastCropGroup } from '../api/types';
 import { buildForecastCropIndex, projectForecastWeeks } from '../pages/yieldForecastGrouping';
-import { ALL_CROPS } from '../pages/yieldOverviewUtils';
+import { DEFAULT_YIELD_FORECAST_FILTERS, forecastCropMatchesFilters } from '../pages/yieldForecastFilters';
 import theme from '../theme';
 
 describe('forecast grouping', () => {
@@ -26,8 +26,10 @@ describe('forecast grouping', () => {
     const { byId, crops, varieties } = buildForecastCropIndex(forecast, 'en', generalLabel, light);
     expect(crops).toEqual([{ id: 100, name: 'Lettuce', color: base }]);
     expect(varieties).toHaveLength(11);
-    const [aggregate] = projectForecastWeeks(forecast.weeks, byId, 'crop', ALL_CROPS, ALL_CROPS);
-    const [breakdown] = projectForecastWeeks(forecast.weeks, byId, 'variety', '100', ALL_CROPS);
+    const matching = (filters: Partial<typeof DEFAULT_YIELD_FORECAST_FILTERS>) => (cropId: number) =>
+      forecastCropMatchesFilters(cropId, byId, { ...DEFAULT_YIELD_FORECAST_FILTERS, ...filters });
+    const [aggregate] = projectForecastWeeks(forecast.weeks, byId, 'crop', matching({}));
+    const [breakdown] = projectForecastWeeks(forecast.weeks, byId, 'variety', matching({ cropIds: [100] }));
     expect(aggregate.crops).toHaveLength(1);
     expect(aggregate.crops[0]).toMatchObject({ crop_id: 100, color: base, yield: 13.75 });
     expect(breakdown.crops.reduce((sum, crop) => sum + crop.yield, 0)).toBe(13.75);
@@ -40,7 +42,9 @@ describe('forecast grouping', () => {
     expect(byId.get(103)?.color).toBe(light[0]);
     expect(darkMode.get(103)?.color).toBe(dark[0]);
     expect(darkMode.get(102)?.color).toBe(custom);
-    const [filtered] = projectForecastWeeks(forecast.weeks, byId, 'variety', '100', '110');
+    const [filtered] = projectForecastWeeks(
+      forecast.weeks, byId, 'variety', matching({ cropIds: [100], varietyIds: [110] }),
+    );
     expect(filtered.crops).toEqual([breakdown.crops[10]]);
     expect(forecast.weeks[0].crops[3].color).toBe(base);
   });

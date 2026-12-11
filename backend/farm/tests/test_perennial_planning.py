@@ -184,6 +184,28 @@ class PerennialPlanningTest(ProjectApiTestCase):
             projected_yield = sum(crop['yield'] for week in forecast.data for crop in week['crops'])
             self.assertAlmostEqual(projected_yield, 20)
 
+    def test_a_forecast_date_range_keeps_the_perennial_windows_share(self):
+        """The range takes its days' share of the whole annual window (#2216)."""
+        self.next_season.start_date = date(2025, 9, 1)
+        self.next_season.save(update_fields=['start_date'])
+        created = self.plant(self.perennial(
+            annual_harvest_window='11-20/01-20', first_harvest_delay_years=1,
+        ))
+        self.assertEqual(created.status_code, 201, created.data)
+        header = {'HTTP_X_SEASON_ID': str(self.next_season.pk)}
+
+        def total(**params):
+            response = self.client.get('/openfarmplanner/api/yield-calendar/', params, **header)
+            self.assertEqual(response.status_code, 200, response.data)
+            return round(sum(crop['yield'] for week in response.data for crop in week['crops']), 2)
+
+        # 40 kg over the 62 days from November 20 to January 20; the season ends on
+        # December 31, so it holds 42 of them.
+        self.assertEqual(total(), 27.1)
+        self.assertEqual(total(start_date='2025-12-01'), 20.0)
+        self.assertEqual(total(end_date='2025-11-30'), 7.1)
+        self.assertEqual(total(start_date='2025-10-01', end_date='2025-11-19'), 0)
+
     def test_lifetime_windows_are_bounded_and_allow_navigation_to_a_distant_year(self):
         crop = self.perennial(annual_harvest_window='12-01/01-31')
         january = Season.objects.create(

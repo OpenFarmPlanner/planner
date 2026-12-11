@@ -30,7 +30,20 @@
     "sectionFilters": "Filters",
     "resetFilters": "Reset filters",
     "activeFiltersAria": "Active filters",
-    "removeFilterAria": "Remove {{filter}}"
+    "removeFilterAria": "Remove {{filter}}",
+    "harvestPeriod": "Harvest period",
+    "harvestFrom": "Harvest from",
+    "harvestTo": "Harvest until",
+    "invalidDateRange": "The end is before the start.",
+    "dateOutsideSeason": "Choose dates within the season ({{period}}).",
+    "moreFiltersWithCount": "More filters ({{count}})",
+    "clearVarieties": "Clear variety selection"
+  },
+  "scope": {
+    "excludedUnassigned_one": "{{count}} planting plan without an assigned growing area is not included.",
+    "excludedUnassigned_other": "{{count}} planting plans without an assigned growing area are not included.",
+    "excludedBroaderArea_one": "{{count}} planting plan assigned only to a higher-level growing area is not included.",
+    "excludedBroaderArea_other": "{{count}} planting plans assigned only to a higher-level growing area are not included."
   },
   "chart": {
     "forecastTable": "Forecast data table",
@@ -58,7 +71,11 @@
     "createPlanAction": "Add planting plan",
     "noYieldTitle": "No expected yields in this season",
     "noYieldDescription": "Each forecast needs a harvest period, an expected yield with a unit, and a planted area or plant count.",
-    "openPlansAction": "Open planting plans"
+    "openPlansAction": "Open planting plans",
+    "noMatchingPlansTitle": "No planting plans match the filters",
+    "noMatchingPlansDescription": "Change or reset the filters.",
+    "zeroYieldTitle": "No yield expected in this period",
+    "zeroYieldDescription": "The matching planting plans have a complete forecast but no harvest days in this period."
   },
   "diagnostics": {
     "summary": "{{count}} without a forecast",

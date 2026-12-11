@@ -30,7 +30,20 @@
     "sectionFilters": "Filters",
     "resetFilters": "Filters herstellen",
     "activeFiltersAria": "Actieve filters",
-    "removeFilterAria": "{{filter}} verwijderen"
+    "removeFilterAria": "{{filter}} verwijderen",
+    "harvestPeriod": "Oogstperiode",
+    "harvestFrom": "Oogst vanaf",
+    "harvestTo": "Oogst tot en met",
+    "invalidDateRange": "Het einde ligt vóór het begin.",
+    "dateOutsideSeason": "Kies datums binnen het seizoen ({{period}}).",
+    "moreFiltersWithCount": "Meer filters ({{count}})",
+    "clearVarieties": "Rasselectie wissen"
+  },
+  "scope": {
+    "excludedUnassigned_one": "{{count}} teelt zonder toegewezen teeltoppervlak is niet meegeteld.",
+    "excludedUnassigned_other": "{{count}} teelten zonder toegewezen teeltoppervlak zijn niet meegeteld.",
+    "excludedBroaderArea_one": "{{count}} teelt die alleen aan een hoger teeltoppervlak is toegewezen, is niet meegeteld.",
+    "excludedBroaderArea_other": "{{count}} teelten die alleen aan een hoger teeltoppervlak zijn toegewezen, zijn niet meegeteld."
   },
   "chart": {
     "forecastTable": "Tabel met prognosegegevens",
@@ -58,7 +71,11 @@
     "createPlanAction": "Teelt toevoegen",
     "noYieldTitle": "Geen verwachte opbrengsten in dit seizoen",
     "noYieldDescription": "Voor elke prognose zijn een oogstperiode, een verwachte opbrengst met eenheid en een teeltoppervlak of aantal planten nodig.",
-    "openPlansAction": "Teeltplan openen"
+    "openPlansAction": "Teeltplan openen",
+    "noMatchingPlansTitle": "Geen teelten komen overeen met de filters",
+    "noMatchingPlansDescription": "Wijzig de filters of herstel ze.",
+    "zeroYieldTitle": "Geen opbrengst verwacht in deze periode",
+    "zeroYieldDescription": "De passende teelten hebben een volledige prognose, maar geen oogstdagen in deze periode."
   },
   "diagnostics": {
     "summary": "{{count}} zonder prognose",

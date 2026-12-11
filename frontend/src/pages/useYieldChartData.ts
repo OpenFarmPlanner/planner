@@ -29,13 +29,16 @@ export interface YieldChartColumn {
  * Shapes the raw weekly yield rows into chart columns (grouped by week or
  * month) plus the legend crops ordered by total visible yield. Memoized on
  * its inputs so the chart only recomputes when the data, filter, period, or
- * locale changes.
+ * locale changes. A week belongs to the month of its Monday, or of
+ * `rangeStart` when a filtered period starts within that week: the week then
+ * holds only the days from `rangeStart` on.
  */
 export function useYieldChartData(
   weeklyYield: YieldCalendarWeek[],
   selectedCropId: string,
   period: ChartPeriod,
   locale: string,
+  rangeStart: string | null = null,
 ) {
   return useMemo(() => {
     const cropMeta = new Map<number, YieldCropMeta>();
@@ -113,7 +116,9 @@ export function useYieldChartData(
       period === "week"
         ? weeklyColumns
         : [...weeklyColumns.reduce((months, column) => {
-            const sourceDate = parseDateString(column.startDate);
+            const sourceDate = parseDateString(
+              rangeStart && column.startDate < rangeStart ? rangeStart : column.startDate,
+            );
             const monthId = `${sourceDate.getFullYear()}-${String(sourceDate.getMonth() + 1).padStart(2, "0")}`;
             const existing = months.get(monthId);
             const crops = mergeCropYields([
@@ -192,5 +197,5 @@ export function useYieldChartData(
         0,
       ),
     };
-  }, [locale, period, selectedCropId, weeklyYield]);
+  }, [locale, period, rangeStart, selectedCropId, weeklyYield]);
 }

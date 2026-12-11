@@ -9,7 +9,9 @@ L’**aperçu des rendements** calcule la quantité attendue pour chaque série 
 
 La quantité est répartie sur les jours de la période de récolte. Un avertissement signale les séries dont les données sont manquantes ou non valides.
 
-- Filtrez par culture ou variété, changez le **Regroupement** (**Par culture** / **Par variété**) ou passez de **Semaine** à **Mois**. Sur petit écran, les filtres et le regroupement se trouvent sous **Filtrer**, et les légendes longues se replient sous le graphique.
+- Choisissez une ou plusieurs cultures et variétés, changez le **Regroupement** (**Par culture** / **Par variété**) ou passez de **Semaine** à **Mois**. Le regroupement et Semaine/Mois ne changent que l’affichage.
+- **Autres filtres** restreint la prévision par **Étiquettes** (toutes les étiquettes choisies), **Site**, **Parcelle**, **Planche** et une période de récolte dans la saison (**Récolte à partir du** / **Récolte jusqu’au**). Un site comprend ses parcelles et planches ; les séries sans surface de culture correspondante sont signalées. Une période de récolte ne compte que ses propres jours de récolte et ne ramène jamais le rendement d’une série à la période plus courte.
+- **Réinitialiser les filtres** affiche de nouveau toute la saison. Sur petit écran, tous les filtres et le regroupement se trouvent sous **Filtrer**, et les légendes longues se replient sous le graphique.
 - Survolez une barre, ou appuyez sur `Espace` lorsqu’elle a le focus, pour voir la période, la culture et la quantité prévue.
 
 Les rendements prévus proviennent des données de culture, voir [Cultures](manual:crops).

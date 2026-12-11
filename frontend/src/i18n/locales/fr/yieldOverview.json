@@ -30,7 +30,22 @@
     "sectionFilters": "Filtres",
     "resetFilters": "Réinitialiser les filtres",
     "activeFiltersAria": "Filtres actifs",
-    "removeFilterAria": "Retirer {{filter}}"
+    "removeFilterAria": "Retirer {{filter}}",
+    "harvestPeriod": "Période de récolte",
+    "harvestFrom": "Récolte à partir du",
+    "harvestTo": "Récolte jusqu’au",
+    "invalidDateRange": "La fin précède le début.",
+    "dateOutsideSeason": "Choisissez des dates comprises dans la saison ({{period}}).",
+    "moreFiltersWithCount": "Autres filtres ({{count}})",
+    "clearVarieties": "Effacer la sélection de variétés"
+  },
+  "scope": {
+    "excludedUnassigned_one": "{{count}} série sans surface de culture affectée n’est pas incluse.",
+    "excludedUnassigned_many": "{{count}} séries sans surface de culture affectée ne sont pas incluses.",
+    "excludedUnassigned_other": "{{count}} séries sans surface de culture affectée ne sont pas incluses.",
+    "excludedBroaderArea_one": "{{count}} série affectée uniquement à une surface de culture de niveau supérieur n’est pas incluse.",
+    "excludedBroaderArea_many": "{{count}} séries affectées uniquement à une surface de culture de niveau supérieur ne sont pas incluses.",
+    "excludedBroaderArea_other": "{{count}} séries affectées uniquement à une surface de culture de niveau supérieur ne sont pas incluses."
   },
   "chart": {
     "forecastTable": "Tableau des prévisions",
@@ -58,7 +73,11 @@
     "createPlanAction": "Ajouter une série",
     "noYieldTitle": "Aucun rendement prévu pour cette saison",
     "noYieldDescription": "Chaque prévision nécessite une période de récolte, un rendement prévu avec son unité et une surface cultivée ou un nombre de plants.",
-    "openPlansAction": "Ouvrir le plan de culture"
+    "openPlansAction": "Ouvrir le plan de culture",
+    "noMatchingPlansTitle": "Aucune série ne correspond aux filtres",
+    "noMatchingPlansDescription": "Modifiez ou réinitialisez les filtres.",
+    "zeroYieldTitle": "Aucun rendement prévu sur cette période",
+    "zeroYieldDescription": "Les séries correspondantes ont une prévision complète, mais aucun jour de récolte sur cette période."
   },
   "diagnostics": {
     "summary": "{{count}} sans prévision",
