@@ -955,3 +955,117 @@ test('updating a crop with a pending proposal updates the single open proposal i
     await resetE2EScenario(request, sourceScenarioId);
   }
 });
+
+test('a moderator approves several reviewed contributions at once and keeps a stale one for single review (#2394)', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(150_000);
+  const scenarioId = `bulk-approve-${Date.now()}`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+
+  try {
+    await invokeE2EAction(request, 'reset', { scenario_id: scenarioId });
+    const fixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: scenarioId,
+      invitation_state: 'pending',
+      library_moderator: true,
+      invitee_new_trust: true,
+    }) as {
+      inviteUrl: string;
+      admin: { email: string; password: string };
+      invitee: { email: string; password: string };
+    };
+
+    // 1. The moderator publishes two entries.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/login');
+    await fillLoginForm(page, fixture.admin);
+    await submitLoginFormAndAwaitApp(page, fixture.admin);
+    const stamp = Date.now();
+    const fresh = await publishUniquePublicCrop(page, `E2E Sammel ${stamp}`);
+    const stale = await publishUniquePublicCrop(page, `E2E Veraltet ${stamp}`);
+
+    // 2. A new contributor pushes a change to each entry.
+    await memberPage.goto(fixture.inviteUrl);
+    await fillLoginForm(memberPage, fixture.invitee);
+    await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
+    for (const entry of [fresh, stale]) {
+      const imported = await apiRequest<{ crop: Crop }>(
+        memberPage, 'POST', `/public-crops/${entry.id}/import/`, { mode: 'new' },
+      );
+      await apiRequest(memberPage, 'PATCH', `/crops/${imported.crop.id}/`, { growth_duration_days: 58 });
+      const pushed = await apiRequest<{ operation: string }>(
+        memberPage, 'POST', `/crops/${imported.crop.id}/public-sync/`, {
+          public_crop_id: entry.id,
+          base_version: 1,
+          pull_fields: [],
+          push_fields: ['growth_duration_days'],
+          accepted_public_library_terms: true,
+        },
+      );
+      expect(pushed.operation).toBe('pending_moderation');
+    }
+    // 3. Researched values replace the base of the second contribution.
+    await apiRequest(page, 'PATCH', `/public-crops/${stale.id}/`, { base_version: 1, growth_duration_days: 47 });
+
+    const pending = await apiRequest<{
+      results: Array<{ id: number; public_crop: number; proposed_by_label?: string }>;
+    }>(page, 'GET', '/public-crops/pending-change-proposals/');
+    const freshProposal = pending.results.find((row) => row.public_crop === fresh.id);
+    const staleProposal = pending.results.find((row) => row.public_crop === stale.id);
+    expect(freshProposal && staleProposal).toBeTruthy();
+
+    // 4. The moderator narrows the queue to the contributor and selects both rows.
+    await page.goto('/app/public-library-moderation');
+    await waitForPageStable(page);
+    const contributor = freshProposal?.proposed_by_label || 'Anonym';
+    await page.getByRole('combobox', { name: 'Eingereicht von' }).click();
+    await page.getByRole('option', { name: contributor, exact: true }).click();
+    const freshLabel = `${fresh.name} (${fresh.variety})`;
+    const staleLabel = `${stale.name} (${stale.variety})`;
+    await page.getByRole('checkbox', { name: `„${freshLabel}“ auswählen` }).check();
+    await page.getByRole('checkbox', { name: `„${staleLabel}“ auswählen` }).check();
+    await page.screenshot({ path: testInfo.outputPath('bulk-queue-1440x900.png'), animations: 'disabled' });
+    await page.getByRole('button', { name: '2 ausgewählte Beiträge annehmen' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+    const freshPreview = dialog.getByTestId(`bulk-preview-${freshProposal?.id}`);
+    const stalePreview = dialog.getByTestId(`bulk-preview-${staleProposal?.id}`);
+    await expect(freshPreview).toContainText('Wird angenommen');
+    await expect(freshPreview).toContainText('58');
+    await expect(stalePreview).toContainText('Werte wurden seit dem Vorschlag geändert');
+    await page.screenshot({ path: testInfo.outputPath('bulk-preview-1440x900.png'), animations: 'disabled' });
+    await dialog.getByRole('button', { name: '1 annehmen', exact: true }).click();
+
+    // 5. The result names both outcomes; the queue keeps only the stale contribution.
+    await expect(dialog).toContainText('Angenommen: 1 · Übersprungen: 1 · Fehlgeschlagen: 0');
+    await expect(dialog.getByTestId(`bulk-result-${freshProposal?.id}`)).toContainText('Angenommen');
+    await expect(dialog.getByTestId(`bulk-result-${staleProposal?.id}`)).toContainText('Übersprungen');
+    await dialog.getByRole('button', { name: 'Schließen' }).last().click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('tr', { hasText: freshLabel })).toHaveCount(0);
+    await expect(page.locator('tr', { hasText: staleLabel })).toHaveCount(1);
+    const entry = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${fresh.id}/`);
+    expect(entry.growth_duration_days).toBe(58);
+    const kept = await apiRequest<{ growth_duration_days: number }>(page, 'GET', `/public-crops/${stale.id}/`);
+    expect(kept.growth_duration_days).toBe(47);
+
+    // 6. Phone layout: filters, selection and the full-screen summary fit at 375 px.
+    await page.setViewportSize({ width: 375, height: 800 });
+    await waitForPageStable(page);
+    await expectNoHorizontalPageOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath('bulk-queue-375x800.png'), animations: 'disabled', fullPage: true });
+    await page.getByRole('checkbox', { name: `„${staleLabel}“ auswählen` }).check();
+    await page.getByRole('button', { name: '1 ausgewählten Beitrag annehmen' }).click();
+    await expect(dialog.getByTestId(`bulk-preview-${staleProposal?.id}`)).toContainText('Einzeln prüfen');
+    await expect(dialog.getByRole('button', { name: '0 annehmen', exact: true })).toBeDisabled();
+    await expectNoHorizontalPageOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath('bulk-preview-375x800.png'), animations: 'disabled' });
+    await page.setViewportSize({ width: 800, height: 375 });
+    await expectNoHorizontalPageOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath('bulk-preview-800x375.png'), animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  } finally {
+    await memberContext.close();
+    await resetE2EScenario(request, scenarioId);
+  }
+});

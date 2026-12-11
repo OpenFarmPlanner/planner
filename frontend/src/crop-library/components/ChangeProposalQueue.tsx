@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
@@ -19,12 +20,17 @@ import {
   TableRow,
   TextField,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 import MergeTypeOutlinedIcon from '@mui/icons-material/MergeTypeOutlined';
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
 import type {
+  PublicCropBulkApprovalItem,
+  PublicCropBulkApprovalPreview,
+  PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
   PublicCropFieldProvenanceUpdate,
   PublicCropProposalGroupDecision,
@@ -43,6 +49,14 @@ import {
   type GroupDecisionDrafts,
 } from '../changeProposalReview';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
+import ChangeProposalBulkApprovalDialog from './ChangeProposalBulkApprovalDialog';
+import ChangeProposalQueueToolbar from './ChangeProposalQueueToolbar';
+import {
+  EMPTY_QUEUE_FILTERS,
+  filterQueue,
+  queueFilterOptions,
+  type QueueFilters,
+} from '../changeProposalBulk';
 import {
   buildGroupProvenancePayload,
   type GroupProvenanceDrafts,
@@ -83,6 +97,9 @@ export interface ChangeProposalQueueProps {
     proposal: PublicCropChangeProposal,
     sourceProposalId: number,
   ) => Promise<PublicCropChangeProposal | null>;
+  /** With `onBulkApprove`, lets a moderator select and approve several proposals (#2394). */
+  loadBulkPreview?: (proposalIds: number[]) => Promise<PublicCropBulkApprovalPreview>;
+  onBulkApprove?: (items: PublicCropBulkApprovalItem[]) => Promise<PublicCropBulkApprovalResult>;
 }
 
 /** Why a review cannot be approved, as the dialog states it. */
@@ -126,8 +143,12 @@ export default function ChangeProposalQueue({
   loadReview,
   onReview,
   onMerge,
+  loadBulkPreview,
+  onBulkApprove,
 }: ChangeProposalQueueProps) {
-  const { t } = useTranslation('crops');
+  const { t, i18n } = useTranslation('crops');
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
   const titleId = useId();
   const [reviewing, setReviewing] = useState<PublicCropChangeProposal | null>(null);
   const [reviewNote, setReviewNote] = useState('');
@@ -136,6 +157,34 @@ export default function ChangeProposalQueue({
   const [decisions, setDecisions] = useState<GroupDecisionDrafts>({});
   const [provenanceDrafts, setProvenanceDrafts] = useState<GroupProvenanceDrafts>({});
   const [reviewReloadToken, setReviewReloadToken] = useState(0);
+  const [filters, setFilters] = useState<QueueFilters>(EMPTY_QUEUE_FILTERS);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
+  const [bulkProposals, setBulkProposals] = useState<PublicCropChangeProposal[] | null>(null);
+  const bulkEnabled = Boolean(loadBulkPreview && onBulkApprove);
+  const shown = useMemo(() => filterQueue(proposals, filters), [proposals, filters]);
+  const filterOptions = useMemo(
+    () => queueFilterOptions(proposals, i18n.resolvedLanguage),
+    [proposals, i18n.resolvedLanguage],
+  );
+  // Only shown rows count as selected, so nothing hidden by a filter is approved.
+  const selectedShown = shown.filter((proposal) => selectedIds.has(proposal.id));
+  const allShownSelected = shown.length > 0 && selectedShown.length === shown.length;
+  // On a phone the selection column takes the kind column's place; the kind
+  // moves under the entry name so the review action stays on-screen.
+  const kindCellSx = bulkEnabled ? { display: { xs: 'none', sm: 'table-cell' } } : undefined;
+
+  const toggleSelected = (proposalId: number): void => {
+    setSelectedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(proposalId)) next.delete(proposalId);
+      else next.add(proposalId);
+      return next;
+    });
+  };
+
+  const toggleAllShown = (): void => {
+    setSelectedIds(allShownSelected ? new Set() : new Set(shown.map((proposal) => proposal.id)));
+  };
 
   useEffect(() => {
     if (!reviewing) return undefined;
@@ -235,6 +284,23 @@ export default function ChangeProposalQueue({
           {t('library.moderation.contributions.empty')}
         </Typography>
       ) : (
+        <>
+        {bulkEnabled ? (
+          <ChangeProposalQueueToolbar
+            filters={filters}
+            contributors={filterOptions.contributors}
+            crops={filterOptions.crops}
+            selectedCount={selectedShown.length}
+            busy={busyAction !== null}
+            onFiltersChange={setFilters}
+            onBulkApprove={() => setBulkProposals(selectedShown)}
+          />
+        ) : null}
+        {shown.length === 0 ? (
+          <Typography color="text.secondary">
+            {t('library.moderation.contributions.filters.empty')}
+          </Typography>
+        ) : (
         <TableContainer>
           <Table
             size="small"
@@ -244,8 +310,19 @@ export default function ChangeProposalQueue({
           >
             <TableHead>
               <TableRow>
+                {bulkEnabled ? (
+                  <TableCell padding="checkbox">
+                    <Checkbox
+                      checked={allShownSelected}
+                      indeterminate={!allShownSelected && selectedShown.length > 0}
+                      disabled={busyAction !== null}
+                      onChange={toggleAllShown}
+                      slotProps={{ input: { 'aria-label': t('library.moderation.contributions.bulk.selectAll') } }}
+                    />
+                  </TableCell>
+                ) : null}
                 <TableCell>{t('library.moderation.contributions.columns.entry')}</TableCell>
-                <TableCell>{t('library.moderation.contributions.columns.kind')}</TableCell>
+                <TableCell sx={kindCellSx}>{t('library.moderation.contributions.columns.kind')}</TableCell>
                 <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
                   {t('library.moderation.columns.proposer')}
                 </TableCell>
@@ -256,10 +333,32 @@ export default function ChangeProposalQueue({
               </TableRow>
             </TableHead>
             <TableBody>
-              {proposals.map((proposal) => (
-                <TableRow key={proposal.id}>
-                  <TableCell>{entryLabel(proposal)}</TableCell>
+              {shown.map((proposal) => (
+                <TableRow key={proposal.id} selected={selectedIds.has(proposal.id)}>
+                  {bulkEnabled ? (
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        checked={selectedIds.has(proposal.id)}
+                        disabled={busyAction !== null}
+                        onChange={() => toggleSelected(proposal.id)}
+                        slotProps={{ input: {
+                          'aria-label': t('library.moderation.contributions.bulk.select', { name: entryLabel(proposal) }),
+                        } }}
+                      />
+                    </TableCell>
+                  ) : null}
                   <TableCell>
+                    {entryLabel(proposal)}
+                    {bulkEnabled && isPhone ? (
+                      <Box sx={{ mt: 0.5 }}>
+                        <Chip
+                          size="small"
+                          label={t(`library.moderation.contributions.kind.${proposal.kind ?? 'edit'}`)}
+                        />
+                      </Box>
+                    ) : null}
+                  </TableCell>
+                  <TableCell sx={kindCellSx}>
                     <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
                       <Chip
                         size="small"
@@ -300,7 +399,18 @@ export default function ChangeProposalQueue({
             </TableBody>
           </Table>
         </TableContainer>
+        )}
+        </>
       )}
+      {bulkProposals && loadBulkPreview && onBulkApprove ? (
+        <ChangeProposalBulkApprovalDialog
+          proposals={bulkProposals}
+          formatDate={formatDate}
+          loadPreview={loadBulkPreview}
+          onApprove={onBulkApprove}
+          onClose={() => setBulkProposals(null)}
+        />
+      ) : null}
 
       <Dialog open={reviewing !== null} onClose={closeReview} fullWidth maxWidth="sm">
         <DialogTitle>{t('library.moderation.contributions.dialogTitle')}</DialogTitle>

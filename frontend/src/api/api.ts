@@ -83,6 +83,9 @@ import type {
   PublicCropChangeProposalReviewedState,
   PublicCropProposalGroupDecision,
   PublicCropProposalReview,
+  PublicCropBulkApprovalItem,
+  PublicCropBulkApprovalPreview,
+  PublicCropBulkApprovalResult,
   PublicCropDiscussionComment,
   PublicCropDiscussionTopic,
   PublicCropMatchResponse,
@@ -507,6 +510,12 @@ export const publicCropAPI = {
     http.post<PublicCropChangeProposal>(`/public-crops/${id}/change-proposals/`, data),
   changeProposalReview: (id: number, proposalId: number) =>
     http.get<PublicCropProposalReview>(`/public-crops/${id}/change-proposals/${proposalId}/review/`),
+  bulkChangeProposalReview: (proposalIds: number[]) =>
+    http.get<PublicCropBulkApprovalPreview>('/public-crops/pending-change-proposals/bulk-review/', {
+      params: { ids: proposalIds.join(',') },
+    }),
+  bulkApproveChangeProposals: (items: PublicCropBulkApprovalItem[]) =>
+    http.post<PublicCropBulkApprovalResult>('/public-crops/pending-change-proposals/bulk-approve/', { items }),
   approveChangeProposal: (
     id: number,
     proposalId: number,

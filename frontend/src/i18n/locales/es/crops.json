@@ -1589,6 +1589,62 @@
           "otherContributor": "Otra propuesta pendiente (#{{id}}) de {{contributor}} para la misma ficha (revisar por separado).",
           "mergeSuccess": "Las propuestas se han combinado.",
           "mergeError": "No se pudieron combinar las propuestas."
+        },
+        "filters": {
+          "all": "Todas",
+          "contributor": "Enviada por",
+          "crop": "Cultivo",
+          "submitted": "Enviada",
+          "submittedOptions": {
+            "last7": "Últimos 7 días",
+            "last30": "Últimos 30 días",
+            "older30": "Hace más de 30 días"
+          },
+          "empty": "Ninguna contribución abierta coincide con los filtros."
+        },
+        "bulk": {
+          "approve_one": "Aprobar {{count}} contribución seleccionada",
+          "approve_many": "Aprobar {{count}} contribuciones seleccionadas",
+          "approve_other": "Aprobar {{count}} contribuciones seleccionadas",
+          "hint": "Solo se aprueban en conjunto las contribuciones sin decisiones pendientes.",
+          "noneSelected": "Selecciona primero alguna contribución.",
+          "overLimit": "Selecciona como máximo {{limit}} contribuciones a la vez.",
+          "select": "Seleccionar «{{name}}»",
+          "selectAll": "Seleccionar todas las contribuciones mostradas",
+          "dialogTitle": "Aprobar contribuciones en conjunto",
+          "intro": "Solo se aprueban las contribuciones sin decisiones pendientes, cada una en el estado que se muestra aquí. Las demás quedan abiertas para revisarlas una por una.",
+          "loading": "Cargando resumen…",
+          "loadError": "No se pudo cargar el resumen.",
+          "willApprove": "Se aprobará",
+          "afterParent": "Después de «{{name}}»",
+          "singleReview": "Revisar por separado",
+          "summary": {
+            "eligible": "Se aprobarán: {{number}}",
+            "blocked": "Revisar por separado: {{number}}"
+          },
+          "confirm_one": "Aprobar {{count}}",
+          "confirm_many": "Aprobar {{count}}",
+          "confirm_other": "Aprobar {{count}}",
+          "noneEligible": "Ninguna de las contribuciones seleccionadas se puede aprobar en conjunto. Revísalas por separado.",
+          "approveError": "No se pudieron aprobar las contribuciones. Inténtalo de nuevo.",
+          "resultSummary": "Aprobadas: {{approved}} · Omitidas: {{skipped}} · Fallidas: {{failed}}",
+          "outcome": {
+            "approved": "Aprobada",
+            "skipped": "Omitida",
+            "failed": "Fallida"
+          },
+          "reasons": {
+            "not_pending": "Ya decidida.",
+            "conflict": "Algunos valores cambiaron desde la propuesta. Revísala por separado.",
+            "invalid": "Da valores no válidos con la ficha actual. Revísala por separado.",
+            "unknown_base": "Es anterior a la comprobación de conflictos. Revísala por separado.",
+            "identity_conflict": "La ficha ya está en la biblioteca. Revísala por separado.",
+            "dependency_pending": "Espera a que se publique la ficha general.",
+            "protected": "Cambia un valor protegido. Decídelo por separado.",
+            "possible_duplicate": "Otra propuesta abierta afecta a la misma ficha. Revisa ambas por separado.",
+            "stale": "Cambió desde el resumen. Revísala de nuevo.",
+            "failed": "No se pudo aprobar. Revísala por separado."
+          }
         }
       },
       "speciesAliases": {

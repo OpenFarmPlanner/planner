@@ -21,9 +21,10 @@ revision and entry version the moderator reviewed, and rechecks everything
 while holding the row locks of the write. New publications keep their exact
 identity check and restores their exact version check.
 
-One service serves the single approval and rejection and any later bulk
-path. Every decision reaches the contributor through the same review
-notification, with the moderator's note (#2422).
+One service serves the single approval and rejection and the bulk approval
+(#2394, see ``public_crop_proposal_bulk``). Every decision reaches the
+contributor through the same review notification, with the moderator's note
+(#2422).
 
 A moderator may also decide each open field group on its own (#2415):
 accept the useful ones and reject the others, each with an optional note.
@@ -133,6 +134,18 @@ REVIEW_IDENTITY_CONFLICT = 'identity_conflict'
 REVIEW_DEPENDENCY_PENDING = 'dependency_pending'
 REVIEW_NOT_PENDING = 'not_pending'
 
+# Why a bulk approval leaves a proposal to single review (#2394). The review
+# statuses `conflict`, `invalid`, `unknown_base` and `dependency_pending` are
+# reasons of their own.
+BULK_BLOCKER_NOT_PENDING = REVIEW_NOT_PENDING
+BULK_BLOCKER_IDENTITY_CONFLICT = REVIEW_IDENTITY_CONFLICT
+BULK_BLOCKER_UNKNOWN_BASE = REVIEW_UNKNOWN_BASE
+BULK_BLOCKER_DEPENDENCY_PENDING = REVIEW_DEPENDENCY_PENDING
+# A protected value only changes through an explicit field decision (#2418).
+BULK_BLOCKER_PROTECTED = 'protected'
+# Another pending proposal for the same entry or identity (#2416).
+BULK_BLOCKER_POSSIBLE_DUPLICATE = 'possible_duplicate'
+
 # The moderator's feedback to the contributor (#2422): long enough for a
 # reasoned rejection, short enough to read in a notification.
 REVIEW_NOTE_MAX_LENGTH = 2000
@@ -220,11 +233,32 @@ class ProposalReview:
     merge_candidates: tuple[dict[str, Any], ...] = ()
 
     @property
+    def bulk_blocker(self) -> str | None:
+        """Why a bulk approval must leave this proposal to single review, or ``None`` (#2394).
+
+        Pending duplicates only count when the review was built with its merge
+        candidates, as every bulk path and the moderator review endpoints do.
+        """
+        if self.status == REVIEW_NOT_PENDING:
+            return BULK_BLOCKER_NOT_PENDING
+        if self.identity_conflict is not None:
+            return BULK_BLOCKER_IDENTITY_CONFLICT
+        if self.status in (REVIEW_CONFLICT, REVIEW_INVALID, REVIEW_UNKNOWN_BASE):
+            return self.status
+        if self.base_status == BASE_UNKNOWN:
+            return BULK_BLOCKER_UNKNOWN_BASE
+        if any(group.protected for group in self.groups if group.decidable):
+            return BULK_BLOCKER_PROTECTED
+        if self.merge_candidates:
+            return BULK_BLOCKER_POSSIBLE_DUPLICATE
+        if self.status != REVIEW_APPROVABLE:
+            return self.status
+        return None
+
+    @property
     def bulk_eligible(self) -> bool:
         """Whether a bulk or automatic approval may take this proposal as reviewed."""
-        if self.status != REVIEW_APPROVABLE or self.base_status == BASE_UNKNOWN:
-            return False
-        return not any(group.protected for group in self.groups if group.decidable)
+        return self.bulk_blocker is None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -237,6 +271,7 @@ class ProposalReview:
             'base_version': self.base_version,
             'current_version': self.current_version,
             'bulk_eligible': self.bulk_eligible,
+            'bulk_blocker': self.bulk_blocker,
             'groups': [group.as_dict() for group in self.groups],
             'errors': self.errors,
             'inherited': self.inherited,
@@ -1206,6 +1241,24 @@ def _snapshot_omitted_new_entry_values(
     return True
 
 
+def _check_bulk_eligible(proposal: PublicCropChangeProposal, locked: PublicCrop) -> None:
+    """Refuse a bulk approval of a proposal that needs a moderator's own decision (#2394).
+
+    Runs under the row locks of the approval, so the review reflects every
+    earlier write, including earlier approvals of the same batch.
+    """
+    _species_entry(locked, lock=True)
+    proposal.public_crop = locked
+    review = review_change_proposal(proposal, include_merge_candidates=True)
+    if review.bulk_blocker is not None:
+        raise ChangeProposalReviewError(
+            'bulk_approval_not_eligible',
+            'This proposal needs a decision in the single review.',
+            review=review,
+            reason=review.bulk_blocker,
+        )
+
+
 @transaction.atomic
 def _approve_locked(
     *,
@@ -1219,6 +1272,7 @@ def _approve_locked(
     review_against_current: bool,
     decisions: Mapping[str, GroupDecision] | None,
     provenance_updates: Mapping[str, Any] | None = None,
+    require_bulk_eligible: bool = False,
 ) -> PublicCropChangeProposal:
     proposal = _lock_pending_proposal(public_crop, proposal_id)
     locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
@@ -1228,6 +1282,8 @@ def _approve_locked(
         expected_proposal_updated_at=expected_proposal_updated_at,
         expected_proposal_revision=expected_proposal_revision,
     )
+    if require_bulk_eligible:
+        _check_bulk_eligible(proposal, locked)
     records: list[dict[str, Any]] = []
     save_proposed_data = False
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
@@ -1307,6 +1363,7 @@ def approve_change_proposal(
     review_against_current: bool = False,
     group_decisions: Any = None,
     group_provenance: Any = None,
+    require_bulk_eligible: bool = False,
 ) -> PublicCropChangeProposal:
     """Approve one proposal exactly as reviewed, or raise without writing anything.
 
@@ -1317,7 +1374,9 @@ def approve_change_proposal(
     proposal needs. ``group_decisions`` accepts or rejects each open field
     group (#2415); without it the proposal is approved as a whole.
     ``group_provenance`` optionally records moderator-reviewed/curated status,
-    protection and sources for accepted groups (#2418). The decision, the
+    protection and sources for accepted groups (#2418).
+    ``require_bulk_eligible`` refuses, under the write locks, a proposal a
+    bulk approval has to leave to single review (#2394). The decision, the
     entry's new version and its history are written in one transaction; the
     contributor is notified after it.
     """
@@ -1339,6 +1398,7 @@ def approve_change_proposal(
         review_against_current=review_against_current,
         decisions=clean_group_decisions(group_decisions),
         provenance_updates=validated_provenance,
+        require_bulk_eligible=require_bulk_eligible,
     )
     dismiss_change_proposal_notifications(proposal)
     notify_change_proposal_reviewed(proposal)

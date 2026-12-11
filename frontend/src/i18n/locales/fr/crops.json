@@ -1589,6 +1589,62 @@
           "otherContributor": "Une autre proposition en attente (#{{id}}) par {{contributor}} pour cette même fiche (à examiner séparément).",
           "mergeSuccess": "Les propositions ont été fusionnées.",
           "mergeError": "Impossible de fusionner les propositions."
+        },
+        "filters": {
+          "all": "Toutes",
+          "contributor": "Soumise par",
+          "crop": "Culture",
+          "submitted": "Soumise",
+          "submittedOptions": {
+            "last7": "7 derniers jours",
+            "last30": "30 derniers jours",
+            "older30": "Il y a plus de 30 jours"
+          },
+          "empty": "Aucune contribution ouverte ne correspond aux filtres."
+        },
+        "bulk": {
+          "approve_one": "Approuver {{count}} contribution sélectionnée",
+          "approve_many": "Approuver {{count}} contributions sélectionnées",
+          "approve_other": "Approuver {{count}} contributions sélectionnées",
+          "hint": "Seules les contributions sans décision en attente sont approuvées ensemble.",
+          "noneSelected": "Sélectionnez d’abord des contributions.",
+          "overLimit": "Sélectionnez au maximum {{limit}} contributions à la fois.",
+          "select": "Sélectionner « {{name}} »",
+          "selectAll": "Sélectionner toutes les contributions affichées",
+          "dialogTitle": "Approuver des contributions ensemble",
+          "intro": "Seules les contributions sans décision en attente sont approuvées, chacune dans l’état affiché ici. Les autres restent ouvertes pour un examen individuel.",
+          "loading": "Chargement du résumé…",
+          "loadError": "Le résumé n’a pas pu être chargé.",
+          "willApprove": "Sera approuvée",
+          "afterParent": "Après « {{name}} »",
+          "singleReview": "Examiner individuellement",
+          "summary": {
+            "eligible": "Seront approuvées : {{number}}",
+            "blocked": "À examiner individuellement : {{number}}"
+          },
+          "confirm_one": "Approuver {{count}}",
+          "confirm_many": "Approuver {{count}}",
+          "confirm_other": "Approuver {{count}}",
+          "noneEligible": "Aucune des contributions sélectionnées ne peut être approuvée ensemble. Examinez-les individuellement.",
+          "approveError": "Les contributions n’ont pas pu être approuvées. Réessayez.",
+          "resultSummary": "Approuvées : {{approved}} · Ignorées : {{skipped}} · Échouées : {{failed}}",
+          "outcome": {
+            "approved": "Approuvée",
+            "skipped": "Ignorée",
+            "failed": "Échouée"
+          },
+          "reasons": {
+            "not_pending": "Déjà décidée.",
+            "conflict": "Des valeurs ont changé depuis la proposition. Examinez-la individuellement.",
+            "invalid": "Donne des valeurs invalides avec la fiche actuelle. Examinez-la individuellement.",
+            "unknown_base": "Antérieure à la vérification des conflits. Examinez-la individuellement.",
+            "identity_conflict": "La fiche existe déjà dans la bibliothèque. Examinez-la individuellement.",
+            "dependency_pending": "Attend la publication de la fiche générale.",
+            "protected": "Modifie une valeur protégée. Décidez-en individuellement.",
+            "possible_duplicate": "Une autre proposition ouverte concerne la même fiche. Examinez-les individuellement.",
+            "stale": "A changé depuis le résumé. Examinez-la à nouveau.",
+            "failed": "N’a pas pu être approuvée. Examinez-la individuellement."
+          }
         }
       },
       "speciesAliases": {

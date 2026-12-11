@@ -36,6 +36,9 @@ import type {
   CropSpecies,
   CropSpeciesTranslation,
   PublicCrop,
+  PublicCropBulkApprovalItem,
+  PublicCropBulkApprovalPreview,
+  PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
   PublicCropChangeProposalReviewedState,
   PublicCropProposalReview,
@@ -486,6 +489,34 @@ export default function PublicLibraryModerationPage() {
     }
   };
 
+  const loadBulkPreview = useCallback(
+    async (proposalIds: number[]): Promise<PublicCropBulkApprovalPreview> => (
+      (await publicCropAPI.bulkChangeProposalReview(proposalIds)).data
+    ),
+    [],
+  );
+
+  /**
+   * Approves the reviewed selection and refreshes only the contributions
+   * queue, so the result dialog stays open above the updated rows.
+   */
+  const bulkApproveChangeProposals = async (
+    items: PublicCropBulkApprovalItem[],
+  ): Promise<PublicCropBulkApprovalResult> => {
+    setBusyAction('proposal-bulk-approve');
+    try {
+      const { data } = await publicCropAPI.bulkApproveChangeProposals(items);
+      try {
+        setChangeProposals((await publicCropAPI.pendingChangeProposals()).data.results);
+      } catch {
+        setError(t('library.moderation.loadError'));
+      }
+      return data;
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const mergeChangeProposal = async (
     proposal: PublicCropChangeProposal,
     sourceProposalId: number,
@@ -649,6 +680,8 @@ export default function PublicLibraryModerationPage() {
               loadReview={loadProposalReview}
               onReview={reviewChangeProposal}
               onMerge={mergeChangeProposal}
+              loadBulkPreview={loadBulkPreview}
+              onBulkApprove={bulkApproveChangeProposals}
             />
 
             <PlantHealthCataloguePanel />

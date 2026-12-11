@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import ChangeProposalQueue from '../crop-library/components/ChangeProposalQueue';
 import type {
   PublicCrop,
+  PublicCropBulkApprovalItem,
+  PublicCropBulkApprovalPreview,
+  PublicCropBulkApprovalResult,
   PublicCropChangeProposal,
   PublicCropProposalGroupReview,
   PublicCropProposalReview,
@@ -54,6 +57,8 @@ interface RenderOptions {
     item: PublicCropChangeProposal,
     sourceProposalId: number,
   ) => Promise<PublicCropChangeProposal | null>;
+  loadBulkPreview?: (ids: number[]) => Promise<PublicCropBulkApprovalPreview>;
+  onBulkApprove?: (items: PublicCropBulkApprovalItem[]) => Promise<PublicCropBulkApprovalResult>;
 }
 
 const renderQueue = ({
@@ -62,6 +67,8 @@ const renderQueue = ({
   busyAction = null,
   loadReview = emptyReviewLoader,
   onMerge,
+  loadBulkPreview,
+  onBulkApprove,
 }: RenderOptions = {}) => {
   const onReview = vi.fn().mockResolvedValue(undefined);
   const formatDate = (value?: string | null) => (value ? '23.03.2026' : '');
@@ -74,6 +81,8 @@ const renderQueue = ({
       loadReview={loadReview}
       onReview={onReview}
       onMerge={onMerge}
+      loadBulkPreview={loadBulkPreview}
+      onBulkApprove={onBulkApprove}
     />,
   );
   return { ...view, onReview };
@@ -837,5 +846,130 @@ describe('ChangeProposalQueue field-group review', () => {
 
     await user.click(mergeButton);
     expect(onMerge).toHaveBeenCalledWith(item, 11);
+  });
+
+  describe('bulk approval (#2394)', () => {
+    const spinach = proposal({
+      id: 11, public_crop: 51, public_crop_label: 'Spinat (Matador)', public_crop_name: 'Spinat',
+      proposed_by_label: 'Ada', revision: 2,
+    });
+    const tomato = proposal({
+      id: 12, public_crop: 52, public_crop_label: 'Tomate (Matina)', public_crop_name: 'Tomate',
+      proposed_by_label: 'Ben', kind: 'new_publish',
+    });
+    const stale = proposal({
+      id: 13, public_crop: 53, public_crop_label: 'Spinat (Palco)', public_crop_name: 'Spinat',
+      proposed_by_label: 'Ada',
+    });
+    const notesGroup: PublicCropProposalGroupReview = {
+      key: 'notes',
+      fields: ['notes'],
+      status: 'apply',
+      base: { notes: { value: 'Alt', effective: 'Alt', inherited_from: null } },
+      current: { notes: { value: 'Alt', effective: 'Alt', inherited_from: null } },
+      proposed: { notes: 'Dünn säen.' },
+      changes: { notes: 'changed' },
+      decidable: true,
+      rejectable: true,
+    };
+    const preview: PublicCropBulkApprovalPreview = {
+      limit: 50,
+      results: [
+        {
+          proposal: 11, eligible: true, blocker: null, depends_on: null,
+          review: groupReview(spinach, {
+            current_version: 7, proposal_updated_at: '2026-03-24T10:00:00.000Z', proposal_revision: 2,
+            groups: [notesGroup],
+          }),
+        },
+        { proposal: 13, eligible: false, blocker: 'conflict', depends_on: null, review: null },
+      ],
+    };
+
+    const renderBulk = () => {
+      const loadBulkPreview = vi.fn().mockResolvedValue(preview);
+      const onBulkApprove = vi.fn().mockResolvedValue({
+        results: [{ proposal: 11, outcome: 'approved', reason: null, status: 'approved' }],
+        approved: 1, skipped: 0, failed: 0,
+      } satisfies PublicCropBulkApprovalResult);
+      const view = renderQueue({ proposals: [spinach, tomato, stale], loadBulkPreview, onBulkApprove });
+      return { ...view, loadBulkPreview, onBulkApprove };
+    };
+
+    it('selects all rows shown by the filter and nothing hidden by it', async () => {
+      const user = userEvent.setup();
+      const { loadBulkPreview } = renderBulk();
+      const bulkButton = screen.getByRole('button', { name: '0 ausgewählte Beiträge annehmen' });
+      expect(bulkButton).toBeDisabled();
+
+      await user.click(screen.getByRole('checkbox', { name: 'Alle angezeigten Beiträge auswählen' }));
+      expect(screen.getByRole('button', { name: '3 ausgewählte Beiträge annehmen' })).toBeEnabled();
+
+      await user.click(screen.getByRole('combobox', { name: 'Kultur' }));
+      await user.click(await screen.findByRole('option', { name: 'Spinat' }));
+      expect(screen.queryByRole('checkbox', { name: '„Tomate (Matina)“ auswählen' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: '2 ausgewählte Beiträge annehmen' }));
+
+      expect(loadBulkPreview).toHaveBeenCalledWith([11, 13]);
+    });
+
+    it('filters by contributor and kind and says when nothing matches', async () => {
+      const user = userEvent.setup();
+      renderBulk();
+
+      await user.click(screen.getByRole('combobox', { name: 'Eingereicht von' }));
+      await user.click(await screen.findByRole('option', { name: 'Ben' }));
+      expect(screen.getByText('Tomate (Matina)')).toBeVisible();
+      expect(screen.queryByText('Spinat (Matador)')).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('combobox', { name: 'Art' }));
+      await user.click(await screen.findByRole('option', { name: 'Änderung' }));
+      expect(screen.getByText('Keine offenen Beiträge passen zu den Filtern.')).toBeVisible();
+    });
+
+    it('approves only the eligible proposals exactly as reviewed and lists every outcome', async () => {
+      const user = userEvent.setup();
+      const { onBulkApprove } = renderBulk();
+      await user.click(screen.getByRole('checkbox', { name: '„Spinat (Matador)“ auswählen' }));
+      await user.click(screen.getByRole('checkbox', { name: '„Spinat (Palco)“ auswählen' }));
+      await user.click(screen.getByRole('button', { name: '2 ausgewählte Beiträge annehmen' }));
+
+      const panel = await screen.findByRole('dialog', { name: 'Beiträge gesammelt annehmen' });
+      const eligible = await within(panel).findByTestId('bulk-preview-11');
+      expect(within(eligible).getByText('Wird angenommen')).toBeVisible();
+      expect(within(eligible).getByText('Rev. 2')).toBeVisible();
+      expect(within(eligible).getByText('Dünn säen.')).toBeVisible();
+      expect(within(within(panel).getByTestId('bulk-preview-13')).getByText(
+        'Werte wurden seit dem Vorschlag geändert. Prüfe ihn einzeln.',
+      )).toBeVisible();
+      await user.click(within(panel).getByRole('button', { name: '1 annehmen' }));
+
+      expect(onBulkApprove).toHaveBeenCalledWith([{
+        proposal: 11,
+        expected_version: 7,
+        expected_proposal_updated_at: '2026-03-24T10:00:00.000Z',
+        expected_proposal_revision: 2,
+      }]);
+      expect(await within(panel).findByText(
+        'Angenommen: 1 · Übersprungen: 1 · Fehlgeschlagen: 0',
+      )).toBeVisible();
+      expect(within(within(panel).getByTestId('bulk-result-11')).getByText('Angenommen')).toBeVisible();
+      expect(within(within(panel).getByTestId('bulk-result-13')).getByText('Übersprungen')).toBeVisible();
+    });
+
+    it('keeps the approval disabled when nothing selected can be approved together', async () => {
+      const user = userEvent.setup();
+      const loadBulkPreview = vi.fn().mockResolvedValue({
+        limit: 50,
+        results: [{ proposal: 13, eligible: false, blocker: 'protected', depends_on: null, review: null }],
+      } satisfies PublicCropBulkApprovalPreview);
+      renderQueue({ proposals: [stale], loadBulkPreview, onBulkApprove: vi.fn() });
+      await user.click(screen.getByRole('checkbox', { name: '„Spinat (Palco)“ auswählen' }));
+      await user.click(screen.getByRole('button', { name: '1 ausgewählten Beitrag annehmen' }));
+
+      const panel = await screen.findByRole('dialog');
+      expect(await within(panel).findByText('Ändert einen geschützten Wert. Entscheide ihn einzeln.')).toBeVisible();
+      expect(within(panel).getByRole('button', { name: '0 annehmen' })).toBeDisabled();
+    });
   });
 });

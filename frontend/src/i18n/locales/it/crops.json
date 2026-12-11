@@ -1587,6 +1587,62 @@
           "otherContributor": "Un'altra proposta in attesa (#{{id}}) di {{contributor}} per la stessa voce (esamina separatamente).",
           "mergeSuccess": "Le proposte sono state unite.",
           "mergeError": "Impossibile unire le proposte."
+        },
+        "filters": {
+          "all": "Tutti",
+          "contributor": "Inviato da",
+          "crop": "Coltura",
+          "submitted": "Inviato",
+          "submittedOptions": {
+            "last7": "Ultimi 7 giorni",
+            "last30": "Ultimi 30 giorni",
+            "older30": "Più di 30 giorni fa"
+          },
+          "empty": "Nessun contributo aperto corrisponde ai filtri."
+        },
+        "bulk": {
+          "approve_one": "Approva {{count}} contributo selezionato",
+          "approve_many": "Approva {{count}} contributi selezionati",
+          "approve_other": "Approva {{count}} contributi selezionati",
+          "hint": "Vengono approvati insieme solo i contributi senza decisioni in sospeso.",
+          "noneSelected": "Seleziona prima i contributi.",
+          "overLimit": "Seleziona al massimo {{limit}} contributi alla volta.",
+          "select": "Seleziona «{{name}}»",
+          "selectAll": "Seleziona tutti i contributi mostrati",
+          "dialogTitle": "Approva contributi insieme",
+          "intro": "Vengono approvati solo i contributi senza decisioni in sospeso, ciascuno nello stato mostrato qui. Gli altri restano aperti per l’esame singolo.",
+          "loading": "Caricamento del riepilogo…",
+          "loadError": "Impossibile caricare il riepilogo.",
+          "willApprove": "Verrà approvato",
+          "afterParent": "Dopo «{{name}}»",
+          "singleReview": "Esamina singolarmente",
+          "summary": {
+            "eligible": "Verranno approvati: {{number}}",
+            "blocked": "Da esaminare singolarmente: {{number}}"
+          },
+          "confirm_one": "Approva {{count}}",
+          "confirm_many": "Approva {{count}}",
+          "confirm_other": "Approva {{count}}",
+          "noneEligible": "Nessuno dei contributi selezionati può essere approvato insieme. Esaminali singolarmente.",
+          "approveError": "Impossibile approvare i contributi. Riprova.",
+          "resultSummary": "Approvati: {{approved}} · Saltati: {{skipped}} · Non riusciti: {{failed}}",
+          "outcome": {
+            "approved": "Approvato",
+            "skipped": "Saltato",
+            "failed": "Non riuscito"
+          },
+          "reasons": {
+            "not_pending": "Già deciso.",
+            "conflict": "Alcuni valori sono cambiati dalla proposta. Esaminalo singolarmente.",
+            "invalid": "Produce valori non validi con la scheda attuale. Esaminalo singolarmente.",
+            "unknown_base": "Precede il controllo dei conflitti. Esaminalo singolarmente.",
+            "identity_conflict": "La voce è già nella biblioteca. Esaminalo singolarmente.",
+            "dependency_pending": "Attende la pubblicazione della voce generale.",
+            "protected": "Modifica un valore protetto. Decidi singolarmente.",
+            "possible_duplicate": "Un’altra proposta aperta riguarda la stessa voce. Esaminale singolarmente.",
+            "stale": "È cambiato dopo il riepilogo. Esaminalo di nuovo.",
+            "failed": "Impossibile approvarlo. Esaminalo singolarmente."
+          }
         }
       },
       "speciesAliases": {

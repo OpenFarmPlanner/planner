@@ -1,0 +1,32 @@
+id = "2394-bulk-approve-library-contributions"
+category = "new"
+highlight = false
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Moderatoren der Kulturbibliothek können offene Beiträge filtern und mehrere nach einer kompakten Prüfung gesammelt annehmen."
+details = "Angenommen werden nur Beiträge ohne offene Entscheidung, jeweils im gezeigten Stand. Beiträge mit Konflikten, geschützten Werten oder weiteren offenen Vorschlägen bleiben für die Einzelprüfung offen; das Ergebnis nennt jeden Beitrag."
+
+[text.en]
+summary = "Crop library moderators can filter open contributions and approve several at once after a compact review."
+details = "Only contributions without an open decision are approved, each in the state shown. Contributions with conflicts, protected values or other open proposals stay open for individual review; the result lists every contribution."
+
+[text.fr]
+summary = "Les modérateurs de la bibliothèque de cultures peuvent filtrer les contributions ouvertes et en approuver plusieurs après un examen compact."
+details = "Seules les contributions sans décision en attente sont approuvées, chacune dans l’état affiché. Celles avec des conflits, des valeurs protégées ou d’autres propositions ouvertes restent à examiner individuellement ; le résultat liste chaque contribution."
+
+[text.es]
+summary = "Los moderadores de la biblioteca de cultivos pueden filtrar las contribuciones abiertas y aprobar varias a la vez tras una revisión compacta."
+details = "Solo se aprueban las contribuciones sin decisiones pendientes, cada una en el estado mostrado. Las que tienen conflictos, valores protegidos u otras propuestas abiertas quedan para revisarlas por separado; el resultado enumera cada contribución."
+
+[text.it]
+summary = "I moderatori della biblioteca delle colture possono filtrare i contributi aperti e approvarne diversi insieme dopo un esame compatto."
+details = "Vengono approvati solo i contributi senza decisioni in sospeso, ciascuno nello stato mostrato. Quelli con conflitti, valori protetti o altre proposte aperte restano per l’esame singolo; il risultato elenca ogni contributo."
+
+[text.pt]
+summary = "Os moderadores da biblioteca de culturas podem filtrar as contribuições pendentes e aprovar várias de uma vez após uma revisão compacta."
+details = "Só são aprovadas as contribuições sem decisões pendentes, cada uma no estado mostrado. As que têm conflitos, valores protegidos ou outras propostas pendentes ficam para revisão individual; o resultado lista cada contribuição."
+
+[text.nl]
+summary = "Moderators van de gewassenbibliotheek kunnen openstaande bijdragen filteren en er na een compacte beoordeling meerdere tegelijk goedkeuren."
+details = "Alleen bijdragen zonder openstaande beslissing worden goedgekeurd, elk in de getoonde staat. Bijdragen met conflicten, beschermde waarden of andere openstaande voorstellen blijven open voor afzonderlijke beoordeling; het resultaat noemt elke bijdrage."

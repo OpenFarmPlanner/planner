@@ -1547,6 +1547,60 @@
           "otherContributor": "Weiterer offener Vorschlag (#{{id}}) von {{contributor}} für denselben Eintrag (getrennt prüfen).",
           "mergeSuccess": "Die Vorschläge wurden zusammengeführt.",
           "mergeError": "Die Vorschläge konnten nicht zusammengeführt werden."
+        },
+        "filters": {
+          "all": "Alle",
+          "contributor": "Eingereicht von",
+          "crop": "Kultur",
+          "submitted": "Eingereicht",
+          "submittedOptions": {
+            "last7": "Letzte 7 Tage",
+            "last30": "Letzte 30 Tage",
+            "older30": "Vor mehr als 30 Tagen"
+          },
+          "empty": "Keine offenen Beiträge passen zu den Filtern."
+        },
+        "bulk": {
+          "approve_one": "{{count}} ausgewählten Beitrag annehmen",
+          "approve_other": "{{count}} ausgewählte Beiträge annehmen",
+          "hint": "Gesammelt angenommen werden nur Beiträge ohne offene Entscheidung.",
+          "noneSelected": "Wähle zuerst Beiträge aus.",
+          "overLimit": "Wähle höchstens {{limit}} Beiträge auf einmal.",
+          "select": "„{{name}}“ auswählen",
+          "selectAll": "Alle angezeigten Beiträge auswählen",
+          "dialogTitle": "Beiträge gesammelt annehmen",
+          "intro": "Angenommen werden nur Beiträge ohne offene Entscheidung, jeweils im hier gezeigten Stand. Die übrigen bleiben für die Einzelprüfung offen.",
+          "loading": "Zusammenfassung wird geladen…",
+          "loadError": "Die Zusammenfassung konnte nicht geladen werden.",
+          "willApprove": "Wird angenommen",
+          "afterParent": "Nach „{{name}}“",
+          "singleReview": "Einzeln prüfen",
+          "summary": {
+            "eligible": "Wird angenommen: {{number}}",
+            "blocked": "Einzeln prüfen: {{number}}"
+          },
+          "confirm_one": "{{count}} annehmen",
+          "confirm_other": "{{count}} annehmen",
+          "noneEligible": "Keiner der ausgewählten Beiträge lässt sich gesammelt annehmen. Prüfe sie einzeln.",
+          "approveError": "Die Beiträge konnten nicht angenommen werden. Versuche es erneut.",
+          "resultSummary": "Angenommen: {{approved}} · Übersprungen: {{skipped}} · Fehlgeschlagen: {{failed}}",
+          "outcome": {
+            "approved": "Angenommen",
+            "skipped": "Übersprungen",
+            "failed": "Fehlgeschlagen"
+          },
+          "reasons": {
+            "not_pending": "Bereits entschieden.",
+            "conflict": "Werte wurden seit dem Vorschlag geändert. Prüfe ihn einzeln.",
+            "invalid": "Ergibt mit dem aktuellen Eintrag ungültige Werte. Prüfe ihn einzeln.",
+            "unknown_base": "Älter als die Konfliktprüfung. Prüfe ihn einzeln.",
+            "identity_conflict": "Der Eintrag ist bereits in der Bibliothek. Prüfe ihn einzeln.",
+            "dependency_pending": "Wartet auf die Veröffentlichung des allgemeinen Eintrags.",
+            "protected": "Ändert einen geschützten Wert. Entscheide ihn einzeln.",
+            "possible_duplicate": "Ein weiterer offener Vorschlag betrifft denselben Eintrag. Prüfe beide einzeln.",
+            "stale": "Hat sich seit der Zusammenfassung geändert. Prüfe ihn erneut.",
+            "failed": "Konnte nicht angenommen werden. Prüfe ihn einzeln."
+          }
         }
       },
       "speciesAliases": {

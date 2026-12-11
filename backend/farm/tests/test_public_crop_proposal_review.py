@@ -888,3 +888,309 @@ class PublicCropFieldGroupReviewTest(ProposalReviewCase):
         proposal.refresh_from_db()
         self.assertEqual((draft.status, draft.row_spacing_m), (PublicCrop.STATUS_DRAFT, 0.25))
         self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+
+class PublicCropBulkApprovalTest(ProposalReviewCase):
+    """A moderator approves several reviewed proposals at once (#2394)."""
+
+    BULK_REVIEW = f'{API}pending-change-proposals/bulk-review/'
+    BULK_APPROVE = f'{API}pending-change-proposals/bulk-approve/'
+
+    def _draft(
+        self, variety: str = '', *, species: CropSpecies | None = None, **proposed: Any,
+    ) -> PublicCropChangeProposal:
+        draft = PublicCrop.objects.create(
+            name='Spinat', variety=variety, status=PublicCrop.STATUS_DRAFT,
+            crop_species=species or self.species, created_by=self.contributor,
+            growth_duration_days=45, harvest_duration_days=15,
+        )
+        return PublicCropChangeProposal.objects.create(
+            public_crop=draft, proposed_by=self.contributor, summary='New publish',
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            proposed_data={'_source_crop_id': None, '_publish_as_general': not variety, **proposed},
+        )
+
+    @staticmethod
+    def _item(proposal: PublicCropChangeProposal, **overrides: Any) -> dict[str, Any]:
+        proposal.refresh_from_db()
+        return {
+            'proposal': proposal.pk,
+            'expected_version': proposal.public_crop.version,
+            'expected_proposal_updated_at': proposal.updated_at.isoformat(),
+            'expected_proposal_revision': proposal.revision or 1,
+            **overrides,
+        }
+
+    def _bulk_review(self, *proposals: PublicCropChangeProposal) -> dict[int, dict[str, Any]]:
+        ids = ','.join(str(proposal.pk) for proposal in proposals)
+        response = self.client.get(f'{self.BULK_REVIEW}?ids={ids}')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return {row['proposal']: row for row in response.data['results']}
+
+    def _bulk_approve(self, items: list[dict[str, Any]], client: APIClient | None = None):
+        return (client or self.client).post(self.BULK_APPROVE, {'items': items}, format='json')
+
+    @staticmethod
+    def _outcomes(response) -> dict[int, tuple[str, str | None]]:
+        return {
+            row['proposal']: (row['outcome'], row['reason']) for row in response.data['results']
+        }
+
+    def test_a_mixed_batch_approves_the_valid_items_and_skips_every_unsafe_one(self):
+        # Valid: an edit with a recorded base and a new general entry.
+        tomato = CropSpecies.objects.create(name='Tomato')
+        valid_entry = self._entry('Butterflay')
+        valid_edit = self._submit(valid_entry, {'notes': 'Sow thinly.'})
+        valid_new = self._draft(species=tomato)
+        # Stale spinach: researched values replaced the base after submission.
+        stale_entry = self._entry('Matador')
+        stale = self._submit(stale_entry, {'growth_duration_days': 60})
+        self._edit(stale_entry, {'growth_duration_days': 48})
+        # Legacy proposal from before recorded bases.
+        legacy_entry = self._entry('Giant Winter')
+        legacy = PublicCropChangeProposal.objects.create(
+            public_crop=legacy_entry, proposed_by=self.contributor, summary='Legacy',
+            proposed_data={'notes': 'Old idea.'},
+        )
+        # Changed proposal revision after the moderator's review.
+        revised_entry = self._entry('Securo')
+        revised = self._submit(revised_entry, {'notes': 'First draft.'})
+        revised_item = self._item(revised)
+        PublicCropChangeProposal.objects.filter(pk=revised.pk).update(
+            revision=2, proposed_data={'notes': 'Second draft.'},
+        )
+        # A protected value needs an explicit field decision.
+        protected_entry = self._entry('Palco', germination_days_min=5, germination_days_max=10)
+        protected_entry = update_public_crop_directly(
+            public_crop=protected_entry, user=self.moderator, data={},
+            provenance_updates={'germination_days': {'status': 'curated', 'protected': True}},
+        )
+        protected = self._submit(
+            protected_entry, {'germination_days_min': 4, 'germination_days_max': 9},
+        )
+        # A new draft duplicating a published entry's identity.
+        duplicate = self._draft('Butterflay')
+        # A variety whose general entry is still an unselected draft.
+        kale = CropSpecies.objects.create(name='Kale')
+        parent = self._draft(species=kale)
+        orphan = self._draft('Nero', species=kale, _batch_public_parent_id=parent.public_crop_id)
+        selected = [valid_edit, valid_new, stale, legacy, protected, duplicate, orphan]
+        reviews = self._bulk_review(*selected, revised)
+        versions = {
+            entry.pk: PublicCrop.objects.get(pk=entry.pk).version
+            for entry in (stale_entry, legacy_entry, revised_entry, protected_entry)
+        }
+
+        response = self._bulk_approve(
+            [self._item(proposal) for proposal in selected] + [revised_item],
+        )
+
+        self.assertEqual(
+            {key: (row['eligible'], row['blocker']) for key, row in reviews.items()},
+            {
+                valid_edit.pk: (True, None),
+                valid_new.pk: (True, None),
+                stale.pk: (False, 'conflict'),
+                legacy.pk: (False, 'unknown_base'),
+                protected.pk: (False, 'protected'),
+                duplicate.pk: (False, 'identity_conflict'),
+                orphan.pk: (False, 'dependency_pending'),
+                revised.pk: (True, None),
+            },
+        )
+        self.assertEqual(reviews[revised.pk]['review']['proposal_revision'], 2)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(self._outcomes(response), {
+            valid_edit.pk: ('approved', None),
+            valid_new.pk: ('approved', None),
+            stale.pk: ('skipped', 'conflict'),
+            legacy.pk: ('skipped', 'unknown_base'),
+            protected.pk: ('skipped', 'protected'),
+            duplicate.pk: ('skipped', 'identity_conflict'),
+            orphan.pk: ('skipped', 'dependency_pending'),
+            revised.pk: ('skipped', 'stale'),
+        })
+        self.assertEqual(
+            (response.data['approved'], response.data['skipped'], response.data['failed']),
+            (2, 6, 0),
+        )
+        valid_entry.refresh_from_db()
+        valid_new.public_crop.refresh_from_db()
+        self.assertEqual(valid_entry.notes, 'Sow thinly.')
+        self.assertEqual(valid_new.public_crop.status, PublicCrop.STATUS_PUBLISHED)
+        revision = valid_entry.revisions.get(version=valid_entry.version)
+        self.assertEqual(revision.created_by, self.moderator)
+        for proposal in (valid_edit, valid_new):
+            proposal.refresh_from_db()
+            self.assertEqual(
+                (proposal.status, proposal.reviewed_by),
+                (PublicCropChangeProposal.STATUS_APPROVED, self.moderator),
+            )
+        for proposal in (stale, legacy, protected, duplicate, orphan, revised):
+            proposal.refresh_from_db()
+            self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        for entry_id, version in versions.items():
+            self.assertEqual(PublicCrop.objects.get(pk=entry_id).version, version)
+        stale_entry.refresh_from_db()
+        self.assertEqual(stale_entry.growth_duration_days, 48)
+        self.assertEqual(duplicate.public_crop.status, PublicCrop.STATUS_DRAFT)
+        notified = Notification.objects.filter(
+            recipient=self.contributor,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+        )
+        self.assertEqual(
+            sorted(int(item.context['proposal']) for item in notified),
+            sorted([valid_edit.pk, valid_new.pk]),
+        )
+
+    def test_a_variety_waits_for_its_general_entry_selected_in_the_same_batch(self):
+        kale = CropSpecies.objects.create(name='Kale')
+        parent = self._draft(species=kale)
+        variety = self._draft('Nero', species=kale, _batch_public_parent_id=parent.public_crop_id)
+
+        reviews = self._bulk_review(variety, parent)
+        response = self._bulk_approve([self._item(variety), self._item(parent)])
+
+        self.assertEqual(
+            (reviews[variety.pk]['eligible'], reviews[variety.pk]['depends_on']),
+            (True, parent.pk),
+        )
+        self.assertEqual(
+            [row['proposal'] for row in response.data['results']], [variety.pk, parent.pk],
+        )
+        self.assertEqual(self._outcomes(response), {
+            variety.pk: ('approved', None), parent.pk: ('approved', None),
+        })
+        self.assertEqual(
+            set(PublicCrop.objects.filter(crop_species=kale).values_list('status', flat=True)),
+            {PublicCrop.STATUS_PUBLISHED},
+        )
+
+    def test_a_change_after_the_preview_or_earlier_in_the_batch_is_never_overwritten(self):
+        raced = self._entry('Butterflay')
+        raced_proposal = self._submit(raced, {'notes': 'Sow thinly.'})
+        shared = self._entry('Matador')
+        first = self._submit(shared, {'notes': 'Water early.'})
+        other = User.objects.create_user(username='second-contributor', password='pw')
+        second = PublicCropChangeProposal.objects.create(
+            public_crop=shared, proposed_by=other, summary='Other',
+            kind=PublicCropChangeProposal.KIND_EDIT,
+            proposed_data={'row_spacing_m': 0.3},
+            **edit_proposal_base(shared, {'row_spacing_m': 0.3}),
+        )
+        items = [self._item(raced_proposal), self._item(first), self._item(second)]
+        reviews = self._bulk_review(raced_proposal, first, second)
+        # Another moderator edits the entry after the preview.
+        self._edit(raced, {'notes': 'Researched note.'})
+
+        response = self._bulk_approve(items)
+
+        self.assertEqual(reviews[first.pk]['blocker'], 'possible_duplicate')
+        self.assertEqual(self._outcomes(response), {
+            raced_proposal.pk: ('skipped', 'stale'),
+            first.pk: ('skipped', 'possible_duplicate'),
+            second.pk: ('skipped', 'possible_duplicate'),
+        })
+        raced.refresh_from_db()
+        self.assertEqual(raced.notes, 'Researched note.')
+
+    def test_a_retried_or_concurrent_batch_decides_nothing_twice(self):
+        entry = self._entry('Butterflay')
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+        items = [self._item(proposal)]
+
+        first = self._bulk_approve(items)
+        retried = self._bulk_approve(items)
+
+        self.assertEqual(self._outcomes(first), {proposal.pk: ('approved', None)})
+        self.assertEqual(self._outcomes(retried), {proposal.pk: ('skipped', 'not_pending')})
+        entry.refresh_from_db()
+        self.assertEqual(entry.revisions.filter(version__gt=1).count(), 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.contributor).count(), 1)
+
+    def test_one_failing_item_leaves_the_others_approved(self):
+        from unittest import mock
+
+        from farm.services import public_crop_proposal_bulk
+
+        good_entry = self._entry('Butterflay')
+        good = self._submit(good_entry, {'notes': 'Sow thinly.'})
+        broken_entry = self._entry('Matador')
+        broken = self._submit(broken_entry, {'notes': 'Water early.'})
+        approve = public_crop_proposal_bulk.approve_change_proposal
+
+        def flaky_approve(**kwargs: Any) -> PublicCropChangeProposal:
+            if str(kwargs['proposal_id']) == str(broken.pk):
+                approve(**kwargs)
+                raise RuntimeError('Notification backend down')
+            return approve(**kwargs)
+
+        with mock.patch.object(
+            public_crop_proposal_bulk, 'approve_change_proposal', side_effect=flaky_approve,
+        ), self.assertLogs('farm.services.public_crop_proposal_bulk', level='ERROR'):
+            response = self._bulk_approve([self._item(broken), self._item(good)])
+
+        self.assertEqual(self._outcomes(response), {
+            broken.pk: ('failed', 'unexpected_error'), good.pk: ('approved', None),
+        })
+        broken.refresh_from_db()
+        broken_entry.refresh_from_db()
+        good_entry.refresh_from_db()
+        self.assertEqual(broken.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(broken_entry.notes, '')
+        self.assertEqual(good_entry.notes, 'Sow thinly.')
+
+    def test_over_limit_malformed_and_unauthorized_requests_are_refused(self):
+        entry = self._entry('Butterflay')
+        proposal = self._submit(entry, {'notes': 'Sow thinly.'})
+        item = self._item(proposal)
+        over_limit = [{**item, 'proposal': proposal.pk + offset} for offset in range(51)]
+        ordinary = APIClient()
+        ordinary.force_authenticate(self.contributor)
+        project = Project.objects.create(name='Review farm', slug='review-farm')
+        ProjectMembership.objects.create(
+            user=self.moderator, project=project, role=ProjectMembership.ROLE_ADMIN,
+        )
+        _token, raw = ProjectApiToken.create_token(
+            user=self.moderator, project=project, name='Moderation review',
+            scope=ProjectApiToken.SCOPE_READ, library_moderation_read=True,
+        )
+        read_token = APIClient()
+        read_token.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        ids = ','.join(str(proposal.pk + offset) for offset in range(51))
+
+        responses = {
+            'over_limit': self._bulk_approve(over_limit),
+            'preview_over_limit': self.client.get(f'{self.BULK_REVIEW}?ids={ids}'),
+            'preview_malformed': self.client.get(f'{self.BULK_REVIEW}?ids=1,x'),
+            'duplicate': self._bulk_approve([item, item]),
+            'missing_revision': self._bulk_approve([
+                {key: value for key, value in item.items() if key != 'expected_proposal_revision'},
+            ]),
+            'empty': self._bulk_approve([]),
+            'contributor': self._bulk_approve([item], client=ordinary),
+            'contributor_preview': ordinary.get(f'{self.BULK_REVIEW}?ids={proposal.pk}'),
+            'moderation_read_token': self._bulk_approve([item], client=read_token),
+            'moderator_write_token': self._bulk_approve(
+                [item], client=self._moderator_token_client(),
+            ),
+        }
+
+        self.assertEqual(
+            {name: response.status_code for name, response in responses.items()},
+            {
+                'over_limit': 400, 'preview_over_limit': 400, 'preview_malformed': 400,
+                'duplicate': 400, 'missing_revision': 400, 'empty': 400,
+                'contributor': 403, 'contributor_preview': 403,
+                'moderation_read_token': 403, 'moderator_write_token': 403,
+            },
+        )
+        self.assertEqual(
+            (responses['over_limit'].data['code'], responses['over_limit'].data['limit']),
+            ('bulk_approval_limit_exceeded', 50),
+        )
+        self.assertEqual(
+            responses['preview_over_limit'].data['code'], 'bulk_approval_limit_exceeded',
+        )
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
