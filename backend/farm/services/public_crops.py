@@ -386,6 +386,18 @@ class PublicCropPermissionError(Exception):
         self.code = code
 
 
+class PublicCropProtectedFieldError(PublicCropPermissionError):
+    """Raised when a non-moderator tries to directly modify a protected field group (#2418)."""
+
+    def __init__(self, protected_groups: list[str]) -> None:
+        super().__init__(
+            'Protected crop-library field groups cannot be modified directly; '
+            'submit a proposal for moderator review instead.',
+            code='public_crop_protected_field_requires_review',
+        )
+        self.protected_groups = list(protected_groups)
+
+
 class PublicCropEditConflictError(Exception):
     """Raised when a public crop edit is based on a stale version."""
 
@@ -825,11 +837,15 @@ def create_public_crop_revision(
         previous_snapshot=previous_snapshot or {},
         current_snapshot=current_snapshot,
     ) if previous_snapshot is not None else []
+    provenance_snapshot = copy.deepcopy(
+        public_crop.field_provenance if isinstance(public_crop.field_provenance, dict) else {},
+    )
     return PublicCropRevision.objects.create(
         public_crop=public_crop,
         version=public_crop.version,
         action=action,
         snapshot=current_snapshot,
+        field_provenance=provenance_snapshot,
         changed_fields=changed_fields,
         restored_from_version=restored_from_version,
         created_by=user,
@@ -925,6 +941,29 @@ def prepare_public_crop_edit_values(
     return prepared
 
 
+def _enforce_direct_edit_protection(
+    *,
+    locked: PublicCrop,
+    changed_field_names: Sequence[str],
+    provenance_updates: Mapping[str, Any] | None,
+    user: User | None,
+    species_entry: PublicCrop | None,
+) -> None:
+    from farm.services.public_crop_provenance import (
+        can_write_protected_public_crop,
+        protected_groups_touched,
+    )
+
+    if provenance_updates and not can_write_protected_public_crop(user):
+        raise PublicCropPermissionError(
+            'Moderator privileges are required to update provenance or protection.',
+            code='moderator_required',
+        )
+    protected = protected_groups_touched(locked, changed_field_names, species_entry=species_entry)
+    if protected and not can_write_protected_public_crop(user):
+        raise PublicCropProtectedFieldError(protected)
+
+
 def update_public_crop_directly(
     *,
     public_crop: PublicCrop,
@@ -932,20 +971,37 @@ def update_public_crop_directly(
     data: dict[str, Any],
     base_version: int | None = None,
     allow_variety_rename: bool = False,
+    provenance_updates: Mapping[str, dict[str, Any] | None] | None = None,
+    proposal_author: User | None = None,
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> PublicCrop:
     """Apply a wiki-style edit to a public entry as a new version.
 
     Renaming ``variety`` needs a library admin; ``allow_variety_rename`` lets
     the entry's own publisher do it too, which the full publish path has
-    always allowed them.
+    always allowed them. Changing any effectively protected field group
+    (including inherited species protection) or updating curation provenance
+    requires moderator/admin privileges (#2418).
     """
+    from farm.services.public_crop_provenance import (
+        apply_provenance_for_edit,
+        can_write_protected_public_crop,
+        find_published_species_entry,
+        validate_moderator_provenance_updates,
+    )
+
     _validate_public_crop_edit_user(user)
     unknown_fields = sorted(set(data) - set(PUBLIC_CROP_EDITABLE_FIELDS))
     if unknown_fields:
         raise UnsupportedPublicCropFieldsError(unknown_fields)
+    validated_prov_updates = (
+        validate_moderator_provenance_updates(provenance_updates)
+        if provenance_updates is not None else None
+    )
 
     with transaction.atomic():
         locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+        species_entry = find_published_species_entry(locked, lock=True)
         _validate_base_version(locked, base_version)
         ensure_public_crop_revision(locked)
         previous_snapshot = build_public_crop_snapshot(locked)
@@ -959,20 +1015,46 @@ def update_public_crop_directly(
                 'Administrator privileges are required to rename a public crop variety.',
                 code='public_crop_identity_admin_required',
             )
-        data = prepare_public_crop_edit_values(locked, data)
+        prepared = prepare_public_crop_edit_values(locked, data)
         changed_field_names = []
-        for field, value in data.items():
+        for field, value in prepared.items():
             if previous_snapshot.get(field) == _json_safe(value):
                 continue
             set_crop_field_value(locked, field, value)
             changed_field_names.append(field)
-        if not changed_field_names:
+
+        _enforce_direct_edit_protection(
+            locked=locked,
+            changed_field_names=changed_field_names,
+            provenance_updates=validated_prov_updates,
+            user=user,
+            species_entry=species_entry,
+        )
+
+        next_version = max(locked.version, 1) + 1
+        next_snapshot = build_public_crop_snapshot(locked)
+        next_provenance, prov_changed = apply_provenance_for_edit(
+            locked.field_provenance,
+            changed_fields=changed_field_names,
+            provenance_updates=validated_prov_updates,
+            current_snapshot=next_snapshot,
+            user=user,
+            new_version=next_version,
+            is_moderator=can_write_protected_public_crop(user),
+            proposal_author=proposal_author,
+            proposed_provenance=proposed_provenance,
+        )
+        if not changed_field_names and not prov_changed:
             return locked
 
         if 'variety' in changed_field_names:
             conflict = find_public_crop_identity_conflict(locked, variety=locked.variety)
             if conflict is not None:
                 raise PublicCropIdentityConflictError(conflicting_public_crop=conflict)
+
+        if prov_changed:
+            locked.field_provenance = next_provenance
+            changed_field_names.append('field_provenance')
 
         _save_edited_public_crop(locked, changed_field_names, user=user)
         create_public_crop_revision(
@@ -1058,7 +1140,7 @@ def _public_crop_version_changes(
     version: int,
     previous_snapshot: dict[str, Any],
     actors: tuple[User | None, ...],
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], PublicCropRevision]:
     revision = public_crop.revisions.filter(version=version).first()
     if revision is None:
         raise PublicCropRevisionNotFoundError()
@@ -1079,7 +1161,7 @@ def _public_crop_version_changes(
         conflict = find_public_crop_identity_conflict(public_crop, variety=changes['variety'])
         if conflict is not None:
             raise PublicCropIdentityConflictError(conflicting_public_crop=conflict)
-    return changes
+    return changes, revision
 
 
 @transaction.atomic
@@ -1091,12 +1173,23 @@ def restore_public_crop_version(
     base_version: int | None = None,
     proposal: PublicCropChangeProposal | None = None,
 ) -> PublicCrop:
+    from farm.services.public_crop_provenance import (
+        apply_provenance_for_revert,
+        can_write_protected_public_crop,
+        find_published_species_entry,
+        is_group_protected_in_map,
+        protected_groups_touched,
+    )
+
     _validate_public_crop_edit_user(user)
     locked = _lock_public_crop_for_version_restore(public_crop, base_version)
+    species_entry = find_published_species_entry(locked, lock=True)
     ensure_public_crop_revision(locked)
     previous_snapshot = build_public_crop_snapshot(locked)
     actors = (user, proposal.proposed_by) if proposal is not None else (user,)
-    changes = _public_crop_version_changes(locked, version, previous_snapshot, actors)
+    changes, target_revision = _public_crop_version_changes(
+        locked, version, previous_snapshot, actors,
+    )
     if proposal is not None:
         reviewed_changes = {
             field: value for field, value in proposal.proposed_data.items()
@@ -1107,11 +1200,41 @@ def restore_public_crop_version(
                 'The requested version no longer matches the proposal.',
                 current_version=locked.version,
             )
-    if not changes:
-        return locked
+    protected = protected_groups_touched(locked, changes, species_entry=species_entry)
+    if protected and not can_write_protected_public_crop(user):
+        raise PublicCropProtectedFieldError(protected)
+
     for field, value in changes.items():
         set_crop_field_value(locked, field, value)
-    _save_edited_public_crop(locked, list(changes), user=user)
+    restored_snapshot = build_public_crop_snapshot(locked)
+    next_provenance = apply_provenance_for_revert(
+        locked.field_provenance,
+        target_revision.field_provenance,
+        changed_fields=changes,
+        restored_snapshot=restored_snapshot,
+        target_has_recorded_provenance=bool(target_revision.field_provenance),
+    )
+    prov_changed = next_provenance != (locked.field_provenance or {})
+    if prov_changed and not can_write_protected_public_crop(user):
+        current_prov = locked.field_provenance or {}
+        protected_changed = sorted(
+            group_key for group_key in set(current_prov) | set(next_provenance)
+            if current_prov.get(group_key) != next_provenance.get(group_key)
+            and (
+                is_group_protected_in_map(current_prov, group_key)
+                or is_group_protected_in_map(next_provenance, group_key)
+            )
+        )
+        if protected_changed:
+            raise PublicCropProtectedFieldError(protected_changed)
+    if not changes and not prov_changed:
+        return locked
+
+    update_field_names = list(changes)
+    if prov_changed:
+        locked.field_provenance = next_provenance
+        update_field_names.append('field_provenance')
+    _save_edited_public_crop(locked, update_field_names, user=user)
     create_public_crop_revision(
         public_crop=locked,
         user=user,
@@ -1140,7 +1263,9 @@ def queue_public_crop_version_restore(
     if version == locked.version:
         return locked
     previous_snapshot = build_public_crop_snapshot(locked)
-    changes = _public_crop_version_changes(locked, version, previous_snapshot, (user,))
+    changes, _target_revision = _public_crop_version_changes(
+        locked, version, previous_snapshot, (user,),
+    )
     if not changes:
         return locked
 
@@ -1850,6 +1975,11 @@ class PublicCropSyncField:
     # The local value is inherited from the project's general Kultur, not set on
     # the Sorte: sharing it is an explicit choice, never a default (#2417).
     local_inherited: bool = False
+    # Effectively protected on the entry or its general species entry (#2418).
+    protected: bool = False
+    protected_inherited: bool = False
+    requires_review_for_push: bool = False
+    provenance: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -2004,6 +2134,13 @@ def build_public_crop_sync_preview(
     ``pushable`` nor ``pinnable`` (reason ``empty``).
     """
     from farm.germination import REQUIREMENT_LEGACY_VALUES
+    from farm.services.public_crop_provenance import (
+        can_write_protected_public_crop,
+        effective_group_provenance,
+        field_group_key,
+        find_published_species_entry,
+        is_group_effectively_protected,
+    )
 
     pushable = public_crop_pushable_sync_fields(
         crop=crop, public_crop=public_crop, user=user, require_moderation=require_moderation,
@@ -2011,6 +2148,8 @@ def build_public_crop_sync_preview(
     pinned = effective_library_pinned_fields(crop)
     explicit_pins = get_library_pinned_fields(crop)
     inherited = set(build_inherited_crop_values(_sync_comparison_crop(crop, public_crop)))
+    species_entry = find_published_species_entry(public_crop)
+    can_edit_protected = can_write_protected_public_crop(user)
     preview = []
     for field, local_value, public_value in _public_crop_sync_changes(
         crop, public_crop, include_pinned=True,
@@ -2031,6 +2170,13 @@ def build_public_crop_sync_preview(
             else PUSH_BLOCKED_EMPTY if is_unset_crop_value(local_value)
             else None
         )
+        group_key = field_group_key(field)
+        is_protected, protected_inherited = is_group_effectively_protected(
+            public_crop, group_key, species_entry=species_entry,
+        )
+        provenance = effective_group_provenance(
+            public_crop, group_key, species_entry=species_entry,
+        )
         preview.append(PublicCropSyncField(
             field=field,
             local_value=_json_safe(local_value),
@@ -2041,6 +2187,12 @@ def build_public_crop_sync_preview(
             pinnable=pin_blocked_reason is None,
             pin_blocked_reason=pin_blocked_reason,
             local_inherited=field in inherited,
+            protected=is_protected,
+            protected_inherited=protected_inherited,
+            requires_review_for_push=bool(
+                is_protected and not can_edit_protected and push_blocked_reason is None
+            ),
+            provenance=provenance,
         ))
     return preview
 
@@ -2125,58 +2277,105 @@ def _queue_public_crop_edit_proposal(
     origin_declared_agent: bool,
     source_project: Project | None = None,
     source_crop: Crop | None = None,
+    proposal_reason: str = '',
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> Any:
     from farm.services.public_crop_proposal_dedupe import submit_edit_proposal
 
     label = format_crop_display_name(public_crop.name, public_crop.variety)
+    reason = (proposal_reason or '').strip()
+    summary = (
+        f'Update awaiting moderation: {label} — {reason}'
+        if reason else f'Update awaiting moderation: {label}'
+    )
     return submit_edit_proposal(
         public_crop=public_crop,
         user=user,
         data=data,
-        summary=f'Update awaiting moderation: {label}',
+        summary=summary,
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
         source_project=source_project,
         source_crop=source_crop,
+        proposed_provenance=proposed_provenance,
     )
 
 
-def sync_crop_with_public_entry(
+def _apply_sync_push(
     *,
     crop: Crop,
-    public_crop: PublicCrop,
+    locked: PublicCrop,
     user: User | None,
+    push_fields: Sequence[str],
+    pushable: set[str],
+    require_moderation: bool,
+    initial_link: bool,
+    origin_api: bool,
+    origin_declared_agent: bool,
+    companion_note_language: str | None,
+    proposal_reason: str,
+    proposed_provenance: Mapping[str, Any] | None,
+) -> tuple[PublicCrop, PublicCropChangeProposal | None, str | None]:
+    from farm.services.public_crop_provenance import (
+        can_write_protected_public_crop,
+        find_published_species_entry,
+        protected_groups_touched,
+        validate_contributor_proposed_provenance,
+    )
+
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
+    payload = build_public_crop_payload(
+        crop, companion_note_language=companion_note_language, retained_public_crop=locked,
+        explicit_fields=push_fields,
+    )
+    data = {field: payload[field] for field in push_fields if field in payload}
+    species_entry = find_published_species_entry(locked, lock=True)
+    previous_snapshot = build_public_crop_snapshot(locked)
+    prepared = prepare_public_crop_edit_values(locked, data)
+    changing = [
+        field for field, value in prepared.items()
+        if previous_snapshot.get(field) != _json_safe(value)
+    ]
+    protected = protected_groups_touched(locked, changing, species_entry=species_entry)
+    must_queue = require_moderation
+    if protected and not can_write_protected_public_crop(user):
+        if initial_link:
+            raise PublicCropProtectedFieldError(protected)
+        must_queue = True
+
+    if must_queue:
+        submission = _queue_public_crop_edit_proposal(
+            public_crop=locked,
+            user=user,
+            data=data,
+            origin_api=origin_api,
+            origin_declared_agent=origin_declared_agent,
+            source_project=crop.project,
+            source_crop=crop,
+            proposal_reason=proposal_reason,
+            proposed_provenance=cleaned_provenance,
+        )
+        return locked, submission.proposal, submission.outcome
+
+    updated = update_public_crop_directly(
+        public_crop=locked,
+        user=user,
+        data=data,
+        allow_variety_rename='variety' in pushable,
+        proposed_provenance=cleaned_provenance or None,
+    )
+    return updated, None, None
+
+
+def _validate_and_compute_sync_pins(
+    crop: Crop,
+    public_crop: PublicCrop,
     pull_fields: Sequence[str],
     push_fields: Sequence[str],
-    base_version: int | None,
-    pin_fields: Sequence[str] = (),
-    require_moderation: bool = False,
-    origin_api: bool = False,
-    origin_declared_agent: bool = False,
-    companion_note_language: str | None = None,
-    initial_link: bool = False,
-) -> PublicCropSyncResult:
-    """Resolve every difference between a linked crop and its entry in one step.
-
-    ``pull_fields`` take the entry's values locally (the same rules as the
-    link's pull, :func:`_pull_public_crop_fields`); ``push_fields`` write the
-    crop's effective values into the entry through the direct-edit path
-    (:func:`update_public_crop_directly`), restricted to exactly those fields —
-    or, for a contributor whose edits are moderated, into one consolidated edit
-    proposal. ``pin_fields`` keep the crop's value locally
-    (``Crop.library_pinned_fields``). A pinned field the decision names under
-    ``pull_fields`` or ``push_fields`` is released first: that choice is the
-    explicit "Fixierung lösen". Pinned fields the decision does not name stay
-    pinned. Nothing to push creates no public version. Afterwards the crop's
-    baseline is the entry's resulting version; a pin change is saved through
-    :meth:`Crop.save`, so it shows in the project history. ``initial_link`` also
-    saves the caller's new link, species and origin metadata when there are no
-    pulls or changed pins.
-    """
+    pin_fields: Sequence[str],
+) -> tuple[set[str], set[str]]:
     from farm.germination import REQUIREMENT_LEGACY_VALUES
 
-    # Pins first, so a field that may never be kept locally on this crop is
-    # rejected with the pin code even where the sync does not compare it.
     not_pinnable = set(pin_fields) - set(library_pinnable_fields(crop))
     if not_pinnable:
         raise LibraryPinnedFieldsError(not_pinnable, code='library_pin_field_not_allowed')
@@ -2202,8 +2401,6 @@ def sync_crop_with_public_entry(
         raise PublicCropSyncFieldsError(empty_pushes, code='public_crop_sync_field_empty')
     previous_pins = get_library_pinned_fields(crop)
     next_pins = (previous_pins - set(pull_fields) - set(push_fields)) | set(pin_fields)
-    # Explicit new pins win over compatibility pulls. A single-axis decision
-    # can release that part of a previous whole-list pin, retaining the other.
     decided = set(pull_fields) | set(push_fields)
     if 'germination_types' in decided:
         next_pins.difference_update(set(REQUIREMENT_LEGACY_VALUES) - set(pin_fields))
@@ -2216,10 +2413,48 @@ def sync_crop_with_public_entry(
             field for field in REQUIREMENT_LEGACY_VALUES
             if field not in decided and _has_effective_value(crop, field)
         )
-    # The sync links the crop to ``public_crop`` (an owned entry it was not
-    # linked to yet included), so its pins hold from this step on.
     validate_library_pinned_fields(
         crop, sorted(next_pins), previous_fields=sorted(previous_pins), is_linked=True,
+    )
+    return previous_pins, next_pins
+
+
+def sync_crop_with_public_entry(
+    *,
+    crop: Crop,
+    public_crop: PublicCrop,
+    user: User | None,
+    pull_fields: Sequence[str],
+    push_fields: Sequence[str],
+    base_version: int | None,
+    pin_fields: Sequence[str] = (),
+    require_moderation: bool = False,
+    origin_api: bool = False,
+    origin_declared_agent: bool = False,
+    companion_note_language: str | None = None,
+    initial_link: bool = False,
+    proposal_reason: str = '',
+    proposed_provenance: Mapping[str, Any] | None = None,
+) -> PublicCropSyncResult:
+    """Resolve every difference between a linked crop and its entry in one step.
+
+    ``pull_fields`` take the entry's values locally (the same rules as the
+    link's pull, :func:`_pull_public_crop_fields`); ``push_fields`` write the
+    crop's effective values into the entry through the direct-edit path
+    (:func:`update_public_crop_directly`), restricted to exactly those fields —
+    or, for a contributor whose edits are moderated or touch an effectively
+    protected field group (#2418), into one consolidated edit proposal.
+    ``pin_fields`` keep the crop's value locally (``Crop.library_pinned_fields``).
+    A pinned field the decision names under ``pull_fields`` or ``push_fields``
+    is released first: that choice is the explicit "Fixierung lösen". Pinned
+    fields the decision does not name stay pinned. Nothing to push creates no
+    public version. Afterwards the crop's baseline is the entry's resulting
+    version; a pin change is saved through :meth:`Crop.save`, so it shows in
+    the project history. ``initial_link`` also saves the caller's new link,
+    species and origin metadata when there are no pulls or changed pins.
+    """
+    previous_pins, next_pins = _validate_and_compute_sync_pins(
+        crop, public_crop, pull_fields, push_fields, pin_fields,
     )
     pushable = public_crop_pushable_sync_fields(
         crop=crop, public_crop=public_crop, user=user, require_moderation=require_moderation,
@@ -2250,30 +2485,20 @@ def sync_crop_with_public_entry(
                 raise ApiValidationError(errors)
             crop.save(record_history=False)
         if push_fields:
-            payload = build_public_crop_payload(
-                crop, companion_note_language=companion_note_language, retained_public_crop=locked,
-                explicit_fields=push_fields,
+            locked, proposal, proposal_outcome = _apply_sync_push(
+                crop=crop,
+                locked=locked,
+                user=user,
+                push_fields=push_fields,
+                pushable=pushable,
+                require_moderation=require_moderation,
+                initial_link=initial_link,
+                origin_api=origin_api,
+                origin_declared_agent=origin_declared_agent,
+                companion_note_language=companion_note_language,
+                proposal_reason=proposal_reason,
+                proposed_provenance=proposed_provenance,
             )
-            data = {field: payload[field] for field in push_fields if field in payload}
-            if require_moderation:
-                submission = _queue_public_crop_edit_proposal(
-                    public_crop=locked,
-                    user=user,
-                    data=data,
-                    origin_api=origin_api,
-                    origin_declared_agent=origin_declared_agent,
-                    source_project=crop.project,
-                    source_crop=crop,
-                )
-                proposal = submission.proposal
-                proposal_outcome = submission.outcome
-            else:
-                locked = update_public_crop_directly(
-                    public_crop=locked,
-                    user=user,
-                    data=data,
-                    allow_variety_rename='variety' in pushable,
-                )
         is_modified = bool(_public_crop_sync_changes(crop, locked))
         crop.source_public_crop = locked
         crop.source_public_version = locked.version
@@ -3083,7 +3308,16 @@ def _update_public_crop_from_project_crop(
     crop_species: CropSpecies | None = None,
     original_language_code: str | None = None,
     companion_note_language: str | None = None,
+    user: User | None = None,
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> PublicCrop:
+    from farm.services.public_crop_provenance import (
+        apply_provenance_for_edit,
+        can_write_protected_public_crop,
+        validate_contributor_proposed_provenance,
+    )
+
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
     public_crop = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
     ensure_public_crop_revision(public_crop)
     previous_snapshot = build_public_crop_snapshot(public_crop)
@@ -3102,7 +3336,9 @@ def _update_public_crop_from_project_crop(
         retained_public_crop=public_crop,
     )
     if COMPANIONS_FIELD in payload:
-        payload[COMPANIONS_FIELD] = merge_library_notes(payload[COMPANIONS_FIELD], public_crop.companions, companion_note_language or 'de')
+        payload[COMPANIONS_FIELD] = merge_library_notes(
+            payload[COMPANIONS_FIELD], public_crop.companions, companion_note_language or 'de',
+        )
     payload.pop('published_at', None)
     for field, value in payload.items():
         set_crop_field_value(public_crop, field, value)
@@ -3110,17 +3346,36 @@ def _update_public_crop_from_project_crop(
         public_crop.crop_species = crop_species
     if original_language_code is not None:
         public_crop.original_language_code = original_language_code
-    public_crop.version = max(public_crop.version, 1) + 1
+    next_version = max(public_crop.version, 1) + 1
+    next_snapshot = build_public_crop_snapshot(public_crop)
+    changed_fields = [
+        field for field in PUBLIC_CROP_EDITABLE_FIELDS
+        if previous_snapshot.get(field) != next_snapshot.get(field)
+    ]
+    actor = user or public_crop.created_by
+    next_provenance, prov_changed = apply_provenance_for_edit(
+        public_crop.field_provenance,
+        changed_fields=changed_fields,
+        provenance_updates=None,
+        current_snapshot=next_snapshot,
+        user=actor,
+        new_version=next_version,
+        is_moderator=can_write_protected_public_crop(actor),
+        proposed_provenance=cleaned_provenance or None,
+    )
+    if prov_changed:
+        public_crop.field_provenance = next_provenance
+    public_crop.version = next_version
     if public_crop.status == PublicCrop.STATUS_WITHDRAWN:
         public_crop.status = PublicCrop.STATUS_PUBLISHED
         public_crop.published_at = timezone.now()
         public_crop.status_changed_at = timezone.now()
     public_crop.save()
     if previous_snapshot.get('variety') != public_crop.variety:
-        prune_trade_names_for_variety(public_crop, user=public_crop.created_by)
+        prune_trade_names_for_variety(public_crop, user=actor)
     create_public_crop_revision(
         public_crop=public_crop,
-        user=public_crop.created_by,
+        user=actor,
         action=PublicCropRevision.ACTION_UPDATED,
         previous_snapshot=previous_snapshot,
     )
@@ -3250,6 +3505,26 @@ def _validate_public_crop_species_relink(
             raise PublicCropIdentityConflictError(conflicting_public_crop=conflict)
 
 
+def _clear_variety_only_fields_on_species_relink(
+    locked: PublicCrop,
+    update_fields: list[str],
+) -> None:
+    from farm.services.public_crop_provenance import field_group_key
+
+    for field in VARIETY_ONLY_COPY_FIELDS:
+        set_crop_field_value(locked, field, '')
+    update_fields.extend(VARIETY_ONLY_COPY_FIELDS)
+    if not isinstance(locked.field_provenance, dict) or not locked.field_provenance:
+        return
+    cleared_groups = {field_group_key(field) for field in VARIETY_ONLY_COPY_FIELDS}
+    if any(group in locked.field_provenance for group in cleared_groups):
+        locked.field_provenance = {
+            key: val for key, val in locked.field_provenance.items()
+            if key not in cleared_groups
+        }
+        update_fields.append('field_provenance')
+
+
 def _apply_public_crop_species_relink(
     *,
     public_crop: PublicCrop,
@@ -3311,9 +3586,7 @@ def _apply_public_crop_species_relink(
             'variety', 'variety_normalized', 'version', 'updated_at',
         ]
         if is_species_level_entry(locked) and (species_changed or variety_changed):
-            for field in VARIETY_ONLY_COPY_FIELDS:
-                set_crop_field_value(locked, field, '')
-            update_fields.extend(VARIETY_ONLY_COPY_FIELDS)
+            _clear_variety_only_fields_on_species_relink(locked, update_fields)
         if species_changed:
             errors = crop_specific_property_errors(locked)
             if errors:
@@ -3783,6 +4056,118 @@ def cancel_public_crop_species_relinks(*, crop_species: CropSpecies) -> int:
     return len(pending)
 
 
+def _initial_field_provenance_for_new_entry(
+    *,
+    public_crop: PublicCrop,
+    user: User | None,
+    provenance_updates: Mapping[str, Any] | None = None,
+    proposed_provenance: Mapping[str, Any] | None = None,
+    proposal_author: User | None = None,
+) -> dict[str, Any]:
+    from farm.services.public_crop_provenance import (
+        apply_provenance_for_edit,
+        can_write_protected_public_crop,
+        validate_contributor_proposed_provenance,
+        validate_moderator_provenance_updates,
+    )
+
+    if not provenance_updates and not proposed_provenance:
+        return {}
+    validated_updates = (
+        validate_moderator_provenance_updates(provenance_updates)
+        if provenance_updates else None
+    )
+    cleaned_proposed = validate_contributor_proposed_provenance(proposed_provenance)
+    snapshot = build_public_crop_snapshot(public_crop)
+    populated_fields = [
+        field for field in PUBLIC_CROP_EDITABLE_FIELDS
+        if not is_unset_crop_value(snapshot.get(field))
+    ]
+    next_prov, _ = apply_provenance_for_edit(
+        {},
+        changed_fields=populated_fields,
+        provenance_updates=validated_updates,
+        current_snapshot=snapshot,
+        user=user,
+        new_version=public_crop.version or 1,
+        is_moderator=can_write_protected_public_crop(user),
+        proposal_author=proposal_author,
+        proposed_provenance=cleaned_proposed or None,
+    )
+    return next_prov
+
+
+def _existing_publish_requires_protection_review(
+    *,
+    crop: Crop,
+    user: User | None,
+    checks: PublishingCheckResult,
+    update_target: PublicCrop,
+    publish_as_general: bool,
+    companion_note_language: str | None,
+) -> bool:
+    from farm.services.public_crop_provenance import (
+        can_write_protected_public_crop,
+        find_published_species_entry,
+        protected_groups_touched,
+    )
+
+    if can_write_protected_public_crop(user):
+        return False
+    public_variety = _resolve_public_variety(publish_as_general)
+    previous_snapshot = build_public_crop_snapshot(update_target)
+    payload = build_public_crop_payload(
+        crop,
+        public_variety=public_variety,
+        crop_species=checks.crop_species or update_target.crop_species,
+        original_language_code=checks.original_language_code,
+        companion_note_language=companion_note_language,
+        retained_public_crop=update_target,
+    )
+    if COMPANIONS_FIELD in payload:
+        payload[COMPANIONS_FIELD] = merge_library_notes(
+            payload[COMPANIONS_FIELD], update_target.companions, companion_note_language or 'de',
+        )
+    changing = [
+        field for field, value in payload.items()
+        if field in PUBLIC_CROP_EDITABLE_FIELDS
+        and previous_snapshot.get(field) != _json_safe(value)
+    ]
+    species_entry = find_published_species_entry(update_target)
+    return bool(protected_groups_touched(update_target, changing, species_entry=species_entry))
+
+
+def _preview_variety_draft_payload(
+    *,
+    crop: Crop,
+    checks: PublishingCheckResult,
+    target: VarietyPublicationParent | None,
+    parent_decision: dict[str, Any] | None,
+    public_variety: str | None,
+    user: User | None,
+) -> dict[str, Any]:
+    if parent_decision is not None:
+        with transaction.atomic(), revision_actor(user):
+            _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
+            payload = build_public_crop_payload(
+                crop,
+                public_variety=public_variety,
+                crop_species=checks.crop_species,
+                original_language_code=checks.original_language_code,
+            )
+            transaction.set_rollback(True)
+        crop.refresh_from_db()
+        if target is not None and target.crop is not None:
+            target.crop.refresh_from_db()
+        return payload
+    return build_public_crop_payload(
+        crop,
+        public_variety=public_variety,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+    )
+
+
 @transaction.atomic
 def publish_crop_to_public_library(
     *,
@@ -3797,6 +4182,8 @@ def publish_crop_to_public_library(
     origin_api: bool = False,
     origin_declared_agent: bool = False,
     pending_parent_id: int | None = None,
+    proposal_reason: str = '',
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
     # Resolve the private group and its link after the project lock, before any
     # species change can move the variety to another group.
@@ -3845,6 +4232,7 @@ def publish_crop_to_public_library(
         return _publish_existing_crop(
             crop, user, check_result, update_target,
             publish_as_general, require_moderation, companion_note_language,
+            proposed_provenance=proposed_provenance,
         )
 
     if duplicates:
@@ -3863,6 +4251,8 @@ def publish_crop_to_public_library(
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
         pending_parent_id=pending_parent_id,
+        proposal_reason=proposal_reason,
+        proposed_provenance=proposed_provenance,
     )
 
 
@@ -3878,54 +4268,49 @@ def _publish_new_crop(
     origin_api: bool = False,
     origin_declared_agent: bool = False,
     pending_parent_id: int | None = None,
+    proposal_reason: str = '',
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
+    from farm.services.public_crop_provenance import (
+        can_write_protected_public_crop,
+        new_variety_overrides_protected_general_groups,
+        validate_contributor_proposed_provenance,
+    )
+
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
     public_variety = _resolve_public_variety(publish_as_general)
     before = _serialize_instance(crop)
-    if require_moderation and parent_decision is not None:
-        # The draft reflects the reviewed field choices. The private link
-        # and the species move are applied only when the proposal is approved.
-        with transaction.atomic(), revision_actor(user):
-            _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
-            draft_payload = build_public_crop_payload(
-                crop,
-                public_variety=public_variety,
-                crop_species=checks.crop_species,
-                original_language_code=checks.original_language_code,
-            )
-            transaction.set_rollback(True)
-        crop.refresh_from_db()
-    else:
-        with revision_actor(user):
-            _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
-        draft_payload = (
-            build_public_crop_payload(
-                crop,
-                public_variety=public_variety,
-                crop_species=checks.crop_species,
-                original_language_code=checks.original_language_code,
-            )
-            if require_moderation else None
+    draft_payload: dict[str, Any] | None = None
+    if (
+        not publish_as_general
+        and not require_moderation
+        and not can_write_protected_public_crop(user)
+    ):
+        candidate_payload = _preview_variety_draft_payload(
+            crop=crop, checks=checks, target=target, parent_decision=parent_decision,
+            public_variety=public_variety, user=user,
         )
-    created_general_entry: PublicCrop | None = None
-    if not publish_as_general and not require_moderation:
-        # Publishing a variety always needs a species-level entry for the crop
-        # to hang off; create it from the parent crop's values if the
-        # species doesn't have one yet. An existing general entry is never
-        # touched here (see ensure_general_public_crop's docstring).
-        #
-        # Skipped while the contribution is only queued: this entry is created
-        # *published*, so running it here would put an untrusted contributor's
-        # values live under the species name while the variety they came with
-        # is still waiting for review. `approve_new_publish_proposal` creates
-        # it on approval instead.
-        created_general_entry = ensure_general_public_crop(
-            crop_species=checks.crop_species,
-            crop=crop,
-            original_language_code=checks.original_language_code,
-            user=user,
-            parent=target.crop if target else None,
-        )
+        if new_variety_overrides_protected_general_groups(checks.crop_species, candidate_payload):
+            # Fall through to the moderated path below so the private link and
+            # species preparation stay identical to an ordinary queued publish.
+            require_moderation = True
     if require_moderation:
+        if draft_payload is None:
+            draft_payload = _preview_variety_draft_payload(
+                crop=crop, checks=checks, target=target, parent_decision=parent_decision,
+                public_variety=public_variety, user=user,
+            )
+            if parent_decision is None:
+                with revision_actor(user):
+                    _prepare_variety_publication(
+                        crop, checks.crop_species, target, parent_decision, user,
+                    )
+                draft_payload = build_public_crop_payload(
+                    crop,
+                    public_variety=public_variety,
+                    crop_species=checks.crop_species,
+                    original_language_code=checks.original_language_code,
+                )
         from farm.services.public_crop_proposal_dedupe import (
             OUTCOME_UNCHANGED,
             submit_new_publish_proposal,
@@ -3942,6 +4327,8 @@ def _publish_new_crop(
             origin_declared_agent=origin_declared_agent,
             parent_decision=parent_decision,
             pending_parent_id=pending_parent_id,
+            proposed_provenance=cleaned_provenance,
+            proposal_reason=proposal_reason,
         )
         draft_public_crop = submission.proposal.public_crop
         draft_public_crop._pending_proposal_result = submission  # type: ignore[attr-defined]
@@ -3949,6 +4336,18 @@ def _publish_new_crop(
             with revision_actor(user):
                 _record_library_crop_revision(crop, before, force=True)
         return draft_public_crop, checks.duplicates, 'pending_moderation'
+
+    with revision_actor(user):
+        _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
+    created_general_entry: PublicCrop | None = None
+    if not publish_as_general:
+        created_general_entry = ensure_general_public_crop(
+            crop_species=checks.crop_species,
+            crop=crop,
+            original_language_code=checks.original_language_code,
+            user=user,
+            parent=target.crop if target else None,
+        )
 
     public_crop = PublicCrop.objects.create(
         created_by=user,
@@ -3963,6 +4362,15 @@ def _publish_new_crop(
             original_language_code=checks.original_language_code,
         )),
     )
+    if cleaned_provenance:
+        initial_prov = _initial_field_provenance_for_new_entry(
+            public_crop=public_crop,
+            user=user,
+            proposed_provenance=cleaned_provenance,
+        )
+        if initial_prov:
+            public_crop.field_provenance = initial_prov
+            public_crop.save(update_fields=['field_provenance', 'updated_at'])
     sync_original_language_translation(public_crop)
     _record_public_crop_status_event(
         public_crop=public_crop,
@@ -3990,15 +4398,24 @@ def _publish_existing_crop(
     crop: Crop, user: User | None, checks: PublishingCheckResult,
     update_target: PublicCrop, publish_as_general: bool, require_moderation: bool,
     companion_note_language: str | None,
+    *,
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
     public_variety = _resolve_public_variety(publish_as_general)
     duplicates = checks.duplicates
+    if not require_moderation and _existing_publish_requires_protection_review(
+        crop=crop,
+        user=user,
+        checks=checks,
+        update_target=update_target,
+        publish_as_general=publish_as_general,
+        companion_note_language=companion_note_language,
+    ):
+        require_moderation = True
     if require_moderation:
         # Must come before any mutation below: an untrusted contributor who
-        # already owns a published entry would otherwise overwrite the live
-        # library row, which is exactly what the moderation queue exists to
-        # prevent (and what CropViewSet.api_token_actions assumes cannot
-        # happen). The caller queues this as a KIND_EDIT proposal instead.
+        # already owns a published entry (or a trusted contributor whose edit
+        # touches a protected field group) must go through moderation review.
         return (
             update_target,
             [item for item in duplicates if item.id != update_target.id],
@@ -4015,6 +4432,8 @@ def _publish_existing_crop(
         crop_species=checks.crop_species,
         original_language_code=checks.original_language_code,
         companion_note_language=companion_note_language,
+        user=user,
+        proposed_provenance=proposed_provenance,
     )
     was_published = previous_status == PublicCrop.STATUS_PUBLISHED
     if not was_published:
@@ -4048,6 +4467,9 @@ def approve_new_publish_proposal(
     user: User | None,
     parent_decision: dict[str, Any] | None = None,
     expected_source_version: str | None = None,
+    provenance_updates: Mapping[str, Any] | None = None,
+    proposed_provenance: Mapping[str, Any] | None = None,
+    proposal_author: User | None = None,
 ) -> PublicCrop:
     """Publish a draft PublicCrop created for a `KIND_NEW_PUBLISH` proposal.
 
@@ -4101,6 +4523,16 @@ def approve_new_publish_proposal(
             parent=parent,
         )
     _sync_single_public_crop_name_if_stale(public_crop, record_revision=False)
+    initial_prov = _initial_field_provenance_for_new_entry(
+        public_crop=public_crop,
+        user=user,
+        provenance_updates=provenance_updates,
+        proposed_provenance=proposed_provenance,
+        proposal_author=proposal_author or public_crop.created_by,
+    )
+    if initial_prov:
+        public_crop.field_provenance = initial_prov
+        public_crop.save(update_fields=['field_provenance', 'updated_at'])
     _set_public_crop_status(public_crop=public_crop, status=PublicCrop.STATUS_PUBLISHED, user=user)
     sync_original_language_translation(public_crop)
     create_public_crop_revision(

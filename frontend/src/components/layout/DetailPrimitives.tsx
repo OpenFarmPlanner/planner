@@ -7,8 +7,8 @@ export interface DetailRowProps {
   label: string;
   value: ReactNode;
   source?: 'fromCrop' | 'ownValue' | null;
-  /** Secondary line under the value, e.g. where an inherited value comes from. */
-  caption?: string | null;
+  /** Secondary line under the value, e.g. inherited origin or field provenance. */
+  caption?: ReactNode;
   /** Short explanation of the label, shown in an info tooltip next to it. */
   info?: string;
   testId?: string;
@@ -28,9 +28,13 @@ export function DetailRow({ label, value, source = null, caption = null, info, t
         {value}
       </Typography>
       {caption ? (
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-          {caption}
-        </Typography>
+        typeof caption === 'string' ? (
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+            {caption}
+          </Typography>
+        ) : (
+          <Box sx={{ mt: 0.25 }}>{caption}</Box>
+        )
       ) : null}
     </Box>
   );

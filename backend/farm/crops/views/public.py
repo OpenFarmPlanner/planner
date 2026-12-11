@@ -299,14 +299,23 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return PublicCropUpdateSerializer
         return super().get_serializer_class()
 
+    @staticmethod
+    def _attach_species_provenance(public_crop: PublicCrop) -> None:
+        from farm.services.public_crop_provenance import find_published_species_entry
+
+        if (public_crop.variety or '').strip() and public_crop.crop_species_id:
+            public_crop._species_entry_for_provenance = find_published_species_entry(public_crop)
+
     def retrieve(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         try:
-            return super().retrieve(request, *args, **kwargs)
+            instance = self.get_object()
         except Http404:
             unavailable = self._unavailable_entry_response(request)
             if unavailable is not None:
                 return unavailable
             raise
+        self._attach_species_provenance(instance)
+        return Response(self.get_serializer(instance).data)
 
     def _unavailable_entry_response(self, request: Request) -> Response | None:
         """Give the entry's contributor or a moderator structured 404 context.
@@ -392,12 +401,19 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 )
                 .order_by('-id')
             )
+        self._attach_species_provenance(public_crop)
         return PublicCropSerializer(public_crop, context=self.get_serializer_context()).data
 
     @staticmethod
     def _transition_error_response(error: Exception, response_status: int) -> Response:
         code = getattr(error, 'code', 'invalid_status_transition')
-        return api_error_response(code=code, detail=str(error), status_code=response_status)
+        extra: dict[str, Any] = {}
+        protected_groups = getattr(error, 'protected_groups', None)
+        if protected_groups is not None:
+            extra['protected_groups'] = protected_groups
+        return api_error_response(
+            code=code, detail=str(error), status_code=response_status, **extra,
+        )
 
     @staticmethod
     def _is_moderator(user: Any) -> bool:
@@ -478,7 +494,16 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 detail='A JSON object is required.',
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
-        proposed_data = {key: value for key, value in request.data.items() if key != 'base_version'}
+        proposed_data = {
+            key: value for key, value in request.data.items()
+            if key not in {'base_version', 'field_provenance', 'proposed_provenance'}
+        }
+        raw_prov = request.data.get('proposed_provenance') or request.data.get('field_provenance')
+        from farm.services.public_crop_provenance import extract_contributor_provenance_from_raw
+
+        queued_provenance = (
+            extract_contributor_provenance_from_raw(raw_prov) if raw_prov is not None else {}
+        )
         base_version = _optional_int(request.data.get('base_version'))
         origin_api, origin_declared_agent = describe_contribution_origin(request)
         serializer = self._validated_change_proposal(
@@ -487,6 +512,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                     f'Direct edit awaiting moderation ({len(proposed_data)} field(s) changed)'
                 ),
                 'proposed_data': proposed_data,
+                'proposed_provenance': queued_provenance,
             },
         )
         base_revision = public_crop_proposals.proposal_base_revision(public_crop, base_version)
@@ -506,6 +532,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 origin_declared_agent=origin_declared_agent,
                 source_project=token.project if token is not None else None,
                 base_revision=base_revision,
+                proposed_provenance=serializer.validated_data.get('proposed_provenance'),
             )
         except PendingProposalLimitExceededError:
             return self._pending_queue_limit_response()
@@ -553,6 +580,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         serializer.is_valid(raise_exception=True)
         validated_data = dict(serializer.validated_data)
         base_version = validated_data.pop('base_version', None)
+        provenance_updates = validated_data.pop('field_provenance', None)
         if base_version is None and get_request_api_token(request) is not None:
             return base_version_required_response()
         try:
@@ -561,6 +589,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 user=request.user,
                 data=validated_data,
                 base_version=base_version,
+                provenance_updates=provenance_updates,
             )
         except PublicCropPermissionError as error:
             return self._transition_error_response(error, status.HTTP_403_FORBIDDEN)
@@ -993,9 +1022,15 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 code=error.code, detail=getattr(error, "message", str(error)), status_code=400
             )
         except PublicCropPermissionError as error:
-            return api_error_response(
-                code="public_library_permission_denied", detail=str(error), status_code=403
+            extra = (
+                {'protected_groups': error.protected_groups}
+                if getattr(error, 'protected_groups', None) is not None else {}
             )
+            code = (
+                error.code if getattr(error, 'protected_groups', None) is not None
+                else "public_library_permission_denied"
+            )
+            return api_error_response(code=code, detail=str(error), status_code=403, **extra)
         except PublicCropIdentityConflictError as error:
             return api_error_response(code=error.code, detail=str(error), status_code=409)
         return Response({"entries": entries})
@@ -1300,6 +1335,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 origin_api=origin_api,
                 origin_declared_agent=origin_declared_agent,
                 source_project=token.project if token is not None else None,
+                proposed_provenance=serializer.validated_data.get('proposed_provenance'),
             )
         except PendingProposalLimitExceededError:
             return self._pending_queue_limit_response()
@@ -1358,7 +1394,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         optional ``expected_proposal_revision``) and, for a proposal without a
         recorded base, ``review_against_current``. ``group_decisions`` accepts
         or rejects each open field group with an optional note (#2415); without
-        it the whole proposal is approved.
+        it the whole proposal is approved. ``group_provenance`` optionally sets
+        review status, protection and sources for accepted groups (#2418).
         """
         if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
             return forbidden
@@ -1379,6 +1416,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 ),
                 review_against_current=request.data.get('review_against_current') is True,
                 group_decisions=request.data.get('group_decisions'),
+                group_provenance=request.data.get('group_provenance'),
             )
         except PublicCropChangeProposal.DoesNotExist:
             raise Http404('No PublicCropChangeProposal matches the given query.') from None

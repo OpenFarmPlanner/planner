@@ -1692,6 +1692,15 @@ class PublicCrop(TimestampedModel):
             'reason and note. See docs/crop-companions.md.'
         ),
     )
+    field_provenance = models.JSONField(
+        default=dict,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'Field-group provenance, curation status (community/reviewed/curated), '
+            'explicit protection flag, source references, scope, author and revision (#2418).'
+        ),
+    )
 
     class Meta:
         ordering = ['name', 'variety']
@@ -2264,6 +2273,15 @@ class PublicCropChangeProposal(models.Model):
         'group key, proposed fields, accept or reject and an optional note. Empty when the '
         'proposal was decided as a whole. See farm/services/public_crop_proposals.py.',
     )
+    proposed_provenance = models.JSONField(
+        default=dict,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'Optional contributor-supplied source references and scope/context per field group '
+            'awaiting moderator review; never carries review or protection status (#2418).'
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -2296,6 +2314,14 @@ class PublicCropRevision(models.Model):
     version = models.PositiveIntegerField()
     action = models.CharField(max_length=20, choices=ACTION_CHOICES, default=ACTION_UPDATED)
     snapshot = models.JSONField(default=dict, encoder=DjangoJSONEncoder)
+    field_provenance = models.JSONField(
+        default=dict,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'Revision-bound field-group provenance and protection snapshot at this version (#2418).'
+        ),
+    )
     changed_fields = models.JSONField(default=list, blank=True, encoder=DjangoJSONEncoder)
     restored_from_version = models.PositiveIntegerField(null=True, blank=True)
     created_by = models.ForeignKey(

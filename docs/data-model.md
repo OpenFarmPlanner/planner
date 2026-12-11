@@ -758,21 +758,37 @@ erDiagram
 - **`PublicCropRevision`** is the library's own immutable version history —
   a *different* mechanism from `EntityRevision` in §6, which only covers
   project-scoped data. Editing a public entry always appends a revision;
-  reverting appends another one rather than deleting any. `origin_api` /
+  reverting appends another one rather than deleting any. `field_provenance`
+  snapshots the revision-bound provenance map alongside `snapshot` (#2418) so
+  reverts restore revision-accurate citations without carrying newer badges
+  back to unverified revisions. `origin_api` /
   `origin_declared_agent` record whether the change came through an API token
   and whether the client declared itself an agent (#1650).
+- **`PublicCrop.field_provenance`** (#2418) stores field-group provenance and
+  curation metadata (`status`: `community` | `reviewed` | `curated`, explicit
+  `protected` boolean allowed only on `reviewed`/`curated`, list of `sources`,
+  optional `scope`, `revision`, and audit IDs stripped from public read
+  serializers). Effective protection and provenance for a variety entry
+  inherit from its general species entry while the variety leaves a group
+  unset; non-moderators cannot directly overwrite, clear, or bypass protected
+  groups via direct edits, sync pushes, publishes, relinks, or new-variety
+  overrides, and instead submit a `PublicCropChangeProposal` with optional
+  unreviewed `proposed_provenance`.
 - **`PublicCropStatusEvent`** records every `draft`/`published`/
   `withdrawn`/`removed` transition, which is what makes contributor withdrawal
   and moderator removal auditable instead of destructive.
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
   contributions that may not apply live: those from accounts at the `new`
   trust level (every account without an explicit grant; age and activity
-  never promote since #2413) and those made with a `ProjectApiToken`, except
-  a superuser's token with `library_direct_edit` (#1650). `kind`
+  never promote since #2413), any non-moderator change touching an effectively
+  protected field group (#2418), and those made with a `ProjectApiToken`,
+  except a superuser's token with `library_direct_edit` (#1650). `kind`
   distinguishes an edit from a new publish, the latter pointing at a
   still-`draft` `PublicCrop`. An edit records the entry version it was
-  submitted against (`base_version`) and the base of its field groups
-  (`base_state`), so approval detects values that changed since. A
+  submitted against (`base_version`), the base of its field groups
+  (`base_state`), and optional unreviewed contributor source metadata
+  (`proposed_provenance`), so approval detects values that changed since and
+  never carries stale citations onto changed values. A
   field-group review stores the moderator's decision on each group in
   `group_decisions`; a proposal with rejected groups ends as
   `partially_approved`. Contributors can withdraw pending proposals

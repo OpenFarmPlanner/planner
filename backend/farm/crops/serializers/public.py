@@ -250,6 +250,14 @@ class PublicCropSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+    field_provenance = serializers.SerializerMethodField(
+        help_text='Own field-group provenance, curation status and protection flags (#2418).',
+    )
+    effective_field_provenance = serializers.SerializerMethodField(
+        help_text=(
+            'Effective field-group provenance including inherited species-level curation (#2418).'
+        ),
+    )
 
     class Meta:
         model = PublicCrop
@@ -336,6 +344,8 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'display_color',
             'seed_packages',
             'companions',
+            'field_provenance',
+            'effective_field_provenance',
             'version',
             'published_at',
             'created_at',
@@ -520,9 +530,44 @@ class PublicCropSerializer(serializers.ModelSerializer):
             return annotated
         return obj.imported_crops.filter(deleted_at__isnull=True).count()
 
+    def get_field_provenance(self, obj: PublicCrop) -> dict[str, dict[str, Any]]:
+        from farm.services.public_crop_provenance import sanitize_field_provenance_map
+
+        return sanitize_field_provenance_map(obj.field_provenance)
+
+    def _species_entry_from_page(self, obj: PublicCrop) -> PublicCrop | None:
+        attached = getattr(obj, '_species_entry_for_provenance', None)
+        if attached is not None:
+            return attached
+        if not (obj.variety or '').strip() or not obj.crop_species_id:
+            return None
+        cache = self.context.get('_page_species_entries')
+        if cache is None:
+            cache = {}
+            parent_items = getattr(getattr(self, 'parent', None), 'instance', None)
+            if isinstance(parent_items, list | tuple):
+                for item in parent_items:
+                    if (
+                        isinstance(item, PublicCrop)
+                        and item.crop_species_id
+                        and not (item.variety or '').strip()
+                        and item.status == PublicCrop.STATUS_PUBLISHED
+                    ):
+                        cache[item.crop_species_id] = item
+            self.context['_page_species_entries'] = cache
+        return cache.get(obj.crop_species_id)
+
+    def get_effective_field_provenance(self, obj: PublicCrop) -> dict[str, dict[str, Any]]:
+        from farm.services.public_crop_provenance import effective_field_provenance_map
+
+        return effective_field_provenance_map(
+            obj, species_entry=self._species_entry_from_page(obj),
+        )
+
 
 class PublicCropUpdateSerializer(serializers.ModelSerializer):
     base_version = serializers.IntegerField(required=False, min_value=1, write_only=True)
+    field_provenance = serializers.JSONField(required=False, write_only=True)
     seed_packages = PublicCropSeedPackageSerializer(many=True, required=False)
     companions = PublicCropCompanionSerializer(many=True, required=False)
     crop_family = PlantFamilyField()
@@ -530,7 +575,7 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PublicCrop
-        fields = [*PUBLIC_CROP_EDITABLE_FIELDS, 'base_version']
+        fields = [*PUBLIC_CROP_EDITABLE_FIELDS, 'base_version', 'field_provenance']
         extra_kwargs = {
             'notes': {'required': False, 'allow_blank': True},
             'nutrient_demand': {'required': False, 'allow_blank': True},
@@ -545,6 +590,11 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
             'seeding_requirement_type': {'required': False, 'allow_blank': True},
             'display_color': {'read_only': True},
         }
+
+    def validate_field_provenance(self, value: Any) -> dict[str, dict[str, Any] | None]:
+        from farm.services.public_crop_provenance import validate_moderator_provenance_updates
+
+        return validate_moderator_provenance_updates(value)
 
     def validate_plant_health(self, value: Any) -> dict | None:
         try:
@@ -578,7 +628,7 @@ class PublicCropUpdateSerializer(serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
         incoming_fields = set(getattr(self, 'initial_data', {}) or {})
-        allowed_fields = set(PUBLIC_CROP_EDITABLE_FIELDS) | {'base_version'}
+        allowed_fields = set(PUBLIC_CROP_EDITABLE_FIELDS) | {'base_version', 'field_provenance'}
         unknown_fields = sorted(incoming_fields - allowed_fields)
         if unknown_fields:
             raise serializers.ValidationError({
@@ -846,6 +896,7 @@ class PublicCropRevisionSerializer(serializers.ModelSerializer):
 
     created_by_label = serializers.SerializerMethodField()
     created_by_anonymous_number = serializers.SerializerMethodField()
+    field_provenance = serializers.SerializerMethodField()
 
     class Meta:
         model = PublicCropRevision
@@ -855,6 +906,7 @@ class PublicCropRevisionSerializer(serializers.ModelSerializer):
             'version',
             'action',
             'snapshot',
+            'field_provenance',
             'changed_fields',
             'restored_from_version',
             'created_by_label',
@@ -870,6 +922,11 @@ class PublicCropRevisionSerializer(serializers.ModelSerializer):
 
     def get_created_by_anonymous_number(self, obj: PublicCropRevision) -> int | None:
         return _anonymous_number(self.context.get('anonymous_numbers', {}), obj.created_by_id)
+
+    def get_field_provenance(self, obj: PublicCropRevision) -> dict[str, dict[str, Any]]:
+        from farm.services.public_crop_provenance import sanitize_field_provenance_map
+
+        return sanitize_field_provenance_map(obj.field_provenance)
 
 
 class PublicCropDiscussionCommentSerializer(serializers.ModelSerializer):
@@ -1063,6 +1120,7 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     # The entry version a moderator reviews, sent back on approval (#2414).
     public_crop_version = serializers.IntegerField(source='public_crop.version', read_only=True)
     base_status = serializers.SerializerMethodField()
+    proposed_provenance = serializers.JSONField(required=False, default=dict)
 
     class Meta:
         model = PublicCropChangeProposal
@@ -1076,6 +1134,7 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'origin_declared_agent',
             'summary',
             'proposed_data',
+            'proposed_provenance',
             'base_version',
             'base_status',
             'revision',
@@ -1120,6 +1179,11 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     def get_base_status(self, obj: PublicCropChangeProposal) -> str:
         """``recorded``, ``unknown`` (submitted before bases existed) or ``not_applicable``."""
         return proposal_base_status(obj)
+
+    def validate_proposed_provenance(self, value: Any) -> dict[str, dict[str, Any]]:
+        from farm.services.public_crop_provenance import validate_contributor_proposed_provenance
+
+        return validate_contributor_proposed_provenance(value)
 
     def validate_proposed_data(self, value: Any) -> dict[str, Any]:
         if not isinstance(value, dict):

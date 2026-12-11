@@ -2242,7 +2242,65 @@
       }
     },
     "publishPendingDraftUpdated": "Dein offener Entwurf für „{{name}}“ wurde mit den aktuellen Werten aktualisiert.",
-    "publishPendingDraftUnchanged": "Dein offener Entwurf für „{{name}}“ ist bereits auf diesem Stand."
+    "publishPendingDraftUnchanged": "Dein offener Entwurf für „{{name}}“ ist bereits auf diesem Stand.",
+    "provenance": {
+      "manageAction": "Quellen & Schutz",
+      "protected": "Geschützt",
+      "protectedInherited": "Übernommen · Geschützt",
+      "inherited": "Übernommen",
+      "proposedSourceLabel": "Vorgeschlagene Quelle (ungeprüft)",
+      "status": {
+        "community": "Community",
+        "reviewed": "Geprüft",
+        "curated": "Kuratiert",
+        "sourceProvided": "Quelle angegeben"
+      },
+      "sourceKinds": {
+        "reference": "Fachliteratur",
+        "extension": "Beratung / Merkblatt",
+        "trial": "Versuch / Praxisdaten",
+        "seed_supplier": "Saatgutanbieter",
+        "community": "Praxiserfahrung",
+        "other": "Sonstige Quelle"
+      },
+      "errors": {
+        "protectedRequiresReview": "Dieser Wert ist geschützt und kann nur über einen geprüften Änderungsvorschlag geändert werden."
+      },
+      "moderation": {
+        "currentSource": "Aktuelle Quelle",
+        "protectedChangeHint": "Geschützter Wert: Beim Übernehmen wird die bisherige Quelle nicht auf den neuen Wert übertragen, sofern keine neue Bewertung festgelegt wird.",
+        "curateAction": "Quelle & Status festlegen",
+        "curationHeading": "Quelle & Status für diese Feldgruppe",
+        "cancelCuration": "Verwerfen"
+      },
+      "dialog": {
+        "title": "Quellen & Schutz verwalten",
+        "intro": "Lege pro Feldgruppe den Prüfstatus, den Schreibschutz sowie Quellen und Geltungsbereich fest.",
+        "noPopulatedGroups": "Dieser Eintrag enthält noch keine ausgefüllten Feldgruppen.",
+        "fieldGroupLabel": "Feldgruppe",
+        "speciesContext": "Aktuelle Quelle auf Kulturart-Ebene",
+        "statusLabel": "Status",
+        "protectedLabel": "Vor direkter Änderung schützen",
+        "protectedHint": "Geschützte Werte können von nicht moderierenden Konten nur als Vorschlag eingereicht werden.",
+        "protectedRequiresReviewed": "Schutz ist nur für geprüfte oder kuratierte Werte möglich.",
+        "scopeLabel": "Geltungsbereich / Kontext (optional)",
+        "scopePlaceholder": "z. B. Mitteleuropa, Freiland",
+        "sourcesHeading": "Quellen",
+        "addSource": "Quelle hinzufügen",
+        "noSources": "Noch keine Quelle hinterlegt.",
+        "sourceTitle": "Titel der Quelle",
+        "sourceUrl": "Link (optional, https://…)",
+        "sourceKind": "Quellenart",
+        "sourceNote": "Hinweis (optional)",
+        "removeSource": "Quelle entfernen",
+        "sourceTitleRequired": "Bitte gib für jede Quelle einen Titel an.",
+        "sourceUrlInvalid": "Bitte gib eine gültige http- oder https-Adresse an.",
+        "clearAction": "Angaben entfernen",
+        "saveAction": "Speichern",
+        "saveSuccess": "Quellen und Schutz wurden gespeichert.",
+        "saveError": "Quellen und Schutz konnten nicht gespeichert werden."
+      }
+    }
   },
   "commands": {
     "focusSearch": "Kultursuche fokussieren (/)",

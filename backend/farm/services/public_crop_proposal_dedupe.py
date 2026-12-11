@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -367,6 +367,26 @@ def _filter_noop_groups(
     return kept
 
 
+def _merge_proposed_provenance(
+    existing_provenance: Mapping[str, Any] | None,
+    incoming_provenance: Mapping[str, Any] | None,
+    *,
+    cancelled_groups: Iterable[str] = (),
+) -> tuple[dict[str, Any], bool]:
+    before = (
+        copy.deepcopy(dict(existing_provenance))
+        if isinstance(existing_provenance, Mapping) else {}
+    )
+    merged = copy.deepcopy(before)
+    for group_key in cancelled_groups:
+        merged.pop(group_key, None)
+    if isinstance(incoming_provenance, Mapping):
+        for group_key, spec in incoming_provenance.items():
+            if group_key not in cancelled_groups and isinstance(spec, Mapping):
+                merged[group_key] = copy.deepcopy(dict(spec))
+    return merged, merged != before
+
+
 def _update_existing_edit_proposal(
     *,
     existing: PublicCropChangeProposal,
@@ -378,6 +398,7 @@ def _update_existing_edit_proposal(
     origin_declared_agent: bool,
     source_project: Project | None,
     source_crop: Crop | None,
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> ProposalSubmissionResult:
     from farm.services.public_crop_proposals import proposed_fields
 
@@ -389,7 +410,12 @@ def _update_existing_edit_proposal(
             incoming_base_fields=incoming_base_fields,
         )
     )
-    if not changed_fields and not cancelled_groups:
+    merged_provenance, provenance_changed = _merge_proposed_provenance(
+        existing.proposed_provenance,
+        proposed_provenance,
+        cancelled_groups=cancelled_groups,
+    )
+    if not changed_fields and not cancelled_groups and not provenance_changed:
         if existing.active_dedupe_key is None:
             existing.active_dedupe_key = dedupe_key
             existing.save(update_fields=['active_dedupe_key'])
@@ -408,6 +434,7 @@ def _update_existing_edit_proposal(
     if not remaining_editable:
         existing.proposed_data = merged_proposed
         existing.base_state = merged_base
+        existing.proposed_provenance = {}
         existing.status = PublicCropChangeProposal.STATUS_WITHDRAWN
         existing.withdrawn_at = timezone.now()
         existing.active_dedupe_key = None
@@ -420,16 +447,20 @@ def _update_existing_edit_proposal(
             cancelled_groups=cancelled_groups,
         )
         existing.save(update_fields=[
-            'proposed_data', 'base_state', 'status', 'withdrawn_at', 'active_dedupe_key',
-            'revision', 'origin_api', 'origin_declared_agent', 'source_project', 'source_crop',
-            'consolidation_events', 'updated_at',
+            'proposed_data', 'base_state', 'proposed_provenance', 'status', 'withdrawn_at',
+            'active_dedupe_key', 'revision', 'origin_api', 'origin_declared_agent',
+            'source_project', 'source_crop', 'consolidation_events', 'updated_at',
         ])
         _advance_updated_at(existing, previous_updated_at)
         return ProposalSubmissionResult(proposal=existing, outcome=OUTCOME_WITHDRAWN)
 
-    action = 'group_cancelled' if cancelled_groups and not changed_fields else 'updated'
+    action = (
+        'group_cancelled' if cancelled_groups and not changed_fields and not provenance_changed
+        else 'updated'
+    )
     existing.proposed_data = merged_proposed
     existing.base_state = merged_base
+    existing.proposed_provenance = merged_provenance
     existing.active_dedupe_key = dedupe_key
     existing.consolidation_events = _append_consolidation_event(
         existing.consolidation_events,
@@ -441,7 +472,7 @@ def _update_existing_edit_proposal(
         cancelled_groups=cancelled_groups,
     )
     existing.save(update_fields=[
-        'proposed_data', 'base_state', 'active_dedupe_key', 'revision',
+        'proposed_data', 'base_state', 'proposed_provenance', 'active_dedupe_key', 'revision',
         'origin_api', 'origin_declared_agent', 'source_project', 'source_crop',
         'consolidation_events', 'updated_at',
     ])
@@ -478,6 +509,7 @@ def _create_new_edit_proposal(
     source_crop: Crop | None,
     base_revision: PublicCropRevision | None,
     enforce_pending_limit: bool,
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> ProposalSubmissionResult:
     from farm.crops.moderation import truncate_proposal_summary
     from farm.services.public_crop_proposals import edit_proposal_base
@@ -501,6 +533,7 @@ def _create_new_edit_proposal(
         kind=PublicCropChangeProposal.KIND_EDIT,
         summary=truncate_proposal_summary(summary),
         proposed_data=effective,
+        proposed_provenance=dict(proposed_provenance or {}),
         proposed_by=user,
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
@@ -525,10 +558,13 @@ def submit_edit_proposal(
     base_revision: PublicCropRevision | None = None,
     enforce_pending_limit: bool = True,
     notify: bool = True,
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> ProposalSubmissionResult:
     """Create or consolidate a contributor's pending edit proposal on ``public_crop``."""
     from farm.services.public_crop_proposals import _species_entry, edit_proposal_base
+    from farm.services.public_crop_provenance import validate_contributor_proposed_provenance
 
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
     dedupe_key = edit_dedupe_key(user.pk, public_crop.pk) if user and user.pk else None
 
     def _run_locked() -> ProposalSubmissionResult:
@@ -556,6 +592,7 @@ def submit_edit_proposal(
                 origin_declared_agent=origin_declared_agent,
                 source_project=source_project,
                 source_crop=source_crop,
+                proposed_provenance=cleaned_provenance,
             )
 
         effective = _filter_noop_groups(canonical, incoming_base_fields)
@@ -574,6 +611,7 @@ def submit_edit_proposal(
             source_crop=source_crop,
             base_revision=base_revision,
             enforce_pending_limit=enforce_pending_limit,
+            proposed_provenance=cleaned_provenance,
         )
 
     with transaction.atomic():
@@ -784,6 +822,8 @@ def _update_existing_new_publish(
     dedupe_key: str,
     origin_api: bool,
     origin_declared_agent: bool,
+    proposed_provenance: Mapping[str, Any] | None = None,
+    proposal_reason: str = '',
 ) -> ProposalSubmissionResult:
     from farm.crops.moderation import truncate_proposal_summary
 
@@ -797,7 +837,10 @@ def _update_existing_new_publish(
     meta_keys = ('_variety_parent', '_batch_public_parent_id', '_publish_as_general')
     existing_meta = {key: (existing.proposed_data or {}).get(key) for key in meta_keys}
     next_meta = {key: proposed_data.get(key) for key in meta_keys}
-    if not changed and existing_meta == next_meta:
+    merged_prov, prov_changed = _merge_proposed_provenance(
+        existing.proposed_provenance, proposed_provenance,
+    )
+    if not changed and existing_meta == next_meta and not prov_changed:
         if existing.active_dedupe_key is None:
             existing.active_dedupe_key = dedupe_key
             existing.save(update_fields=['active_dedupe_key'])
@@ -811,10 +854,13 @@ def _update_existing_new_publish(
 
     previous_updated_at = existing.updated_at
     label = format_crop_display_name(draft.name, draft.variety)
-    existing.summary = truncate_proposal_summary(
-        f'New publish awaiting moderation: {label}',
+    summary_text = (
+        f'New publish awaiting moderation: {label} — {proposal_reason}'
+        if proposal_reason else f'New publish awaiting moderation: {label}'
     )
+    existing.summary = truncate_proposal_summary(summary_text)
     existing.proposed_data = proposed_data
+    existing.proposed_provenance = merged_prov
     existing.source_crop = crop
     existing.source_project = crop.project
     existing.active_dedupe_key = dedupe_key
@@ -832,7 +878,7 @@ def _update_existing_new_publish(
         changed_fields=changed,
     )
     existing.save(update_fields=[
-        'summary', 'proposed_data', 'source_crop', 'source_project',
+        'summary', 'proposed_data', 'proposed_provenance', 'source_crop', 'source_project',
         'active_dedupe_key', 'revision', 'origin_api', 'origin_declared_agent',
         'consolidation_events', 'updated_at',
     ])
@@ -854,10 +900,15 @@ def submit_new_publish_proposal(
     pending_parent_id: int | None = None,
     enforce_pending_limit: bool = True,
     notify: bool = True,
+    proposed_provenance: Mapping[str, Any] | None = None,
+    proposal_reason: str = '',
 ) -> ProposalSubmissionResult:
     """Create or update the single active new-publish draft for ``(user, crop, granularity)``."""
     from farm.crops.moderation import truncate_proposal_summary
+    from farm.services.public_crop_provenance import validate_contributor_proposed_provenance
 
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
+    reason = (proposal_reason or '').strip()
     dedupe_key = new_publish_dedupe_key(
         user_id=user.pk,
         source_crop_id=crop.pk,
@@ -895,6 +946,8 @@ def submit_new_publish_proposal(
                 dedupe_key=dedupe_key,
                 origin_api=origin_api,
                 origin_declared_agent=origin_declared_agent,
+                proposed_provenance=cleaned_provenance,
+                proposal_reason=reason,
             )
 
         if enforce_pending_limit and pending_limit_exceeded_for_user(user):
@@ -909,13 +962,18 @@ def submit_new_publish_proposal(
             **draft_kwargs,
         )
         label = format_crop_display_name(draft.name, draft.variety)
+        summary_text = (
+            f'New publish awaiting moderation: {label} — {reason}'
+            if reason else f'New publish awaiting moderation: {label}'
+        )
         proposal = PublicCropChangeProposal.objects.create(
             public_crop=draft,
             source_project=crop.project,
             source_crop=crop,
             kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
-            summary=truncate_proposal_summary(f'New publish awaiting moderation: {label}'),
+            summary=truncate_proposal_summary(summary_text),
             proposed_data=proposed_data,
+            proposed_provenance=cleaned_provenance,
             proposed_by=user,
             origin_api=origin_api,
             origin_declared_agent=origin_declared_agent,
@@ -1155,6 +1213,10 @@ def _merge_edit_pair_locked(
     previous_updated_at = target.updated_at
     target.proposed_data = merged_data
     target.base_state = merged_base
+    merged_prov, _ = _merge_proposed_provenance(
+        older.proposed_provenance, newer.proposed_provenance,
+    )
+    target.proposed_provenance = merged_prov
     if target.base_version is None and source.base_version is not None:
         target.base_version = source.base_version
     elif older.base_version is not None:
@@ -1184,8 +1246,8 @@ def _merge_edit_pair_locked(
     ])
     target.active_dedupe_key = edit_dedupe_key(target.proposed_by_id, target.public_crop_id)
     target.save(update_fields=[
-        'proposed_data', 'base_state', 'base_version', 'active_dedupe_key', 'revision',
-        'origin_api', 'origin_declared_agent', 'consolidation_events', 'updated_at',
+        'proposed_data', 'base_state', 'proposed_provenance', 'base_version', 'active_dedupe_key',
+        'revision', 'origin_api', 'origin_declared_agent', 'consolidation_events', 'updated_at',
     ])
     _advance_updated_at(target, previous_updated_at)
 

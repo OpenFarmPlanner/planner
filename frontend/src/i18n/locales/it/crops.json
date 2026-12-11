@@ -2306,7 +2306,65 @@
       }
     },
     "publishPendingDraftUpdated": "La tua bozza in attesa per «{{name}}» è stata aggiornata con i valori attuali.",
-    "publishPendingDraftUnchanged": "La tua bozza in attesa per «{{name}}» contiene già questi valori."
+    "publishPendingDraftUnchanged": "La tua bozza in attesa per «{{name}}» contiene già questi valori.",
+    "provenance": {
+      "manageAction": "Fonti e protezione",
+      "protected": "Protetto",
+      "protectedInherited": "Ereditato · Protetto",
+      "inherited": "Ereditato",
+      "proposedSourceLabel": "Fonte proposta (non verificata)",
+      "status": {
+        "community": "Comunità",
+        "reviewed": "Verificato",
+        "curated": "Curato",
+        "sourceProvided": "Fonte indicata"
+      },
+      "sourceKinds": {
+        "reference": "Letteratura tecnica",
+        "extension": "Scheda tecnica / consulenza",
+        "trial": "Prova / dati di campo",
+        "seed_supplier": "Fornitore di sementi",
+        "community": "Esperienza pratica",
+        "other": "Altra fonte"
+      },
+      "errors": {
+        "protectedRequiresReview": "Questo valore è protetto e può essere modificato solo tramite una proposta soggetta a revisione."
+      },
+      "moderation": {
+        "currentSource": "Fonte attuale",
+        "protectedChangeHint": "Valore protetto: l’approvazione non trasferisce la fonte precedente al nuovo valore se non imposti nuovi metadati.",
+        "curateAction": "Imposta fonte e stato",
+        "curationHeading": "Fonte e stato per questo gruppo di campi",
+        "cancelCuration": "Annulla"
+      },
+      "dialog": {
+        "title": "Gestisci fonti e protezione",
+        "intro": "Imposta per ogni gruppo di campi lo stato di revisione, la protezione da modifiche dirette, le fonti e il contesto.",
+        "noPopulatedGroups": "Questa scheda non contiene ancora gruppi di campi compilati.",
+        "fieldGroupLabel": "Gruppo di campi",
+        "speciesContext": "Fonte attuale a livello di specie coltivata",
+        "statusLabel": "Stato",
+        "protectedLabel": "Proteggi da modifiche dirette",
+        "protectedHint": "Gli account non moderatori possono modificare i valori protetti solo inviando una proposta.",
+        "protectedRequiresReviewed": "La protezione è disponibile solo per valori verificati o curati.",
+        "scopeLabel": "Ambito / contesto (facoltativo)",
+        "scopePlaceholder": "es. Europa centrale, pieno campo",
+        "sourcesHeading": "Fonti",
+        "addSource": "Aggiungi fonte",
+        "noSources": "Nessuna fonte aggiunta.",
+        "sourceTitle": "Titolo della fonte",
+        "sourceUrl": "Link (facoltativo, https://…)",
+        "sourceKind": "Tipo di fonte",
+        "sourceNote": "Nota (facoltativo)",
+        "removeSource": "Rimuovi fonte",
+        "sourceTitleRequired": "Inserisci un titolo per ogni fonte.",
+        "sourceUrlInvalid": "Inserisci un indirizzo http o https valido.",
+        "clearAction": "Rimuovi dati",
+        "saveAction": "Salva",
+        "saveSuccess": "Fonti e protezione salvate.",
+        "saveError": "Impossibile salvare fonti e protezione."
+      }
+    }
   },
   "commands": {
     "focusSearch": "Attiva ricerca colture (/)",

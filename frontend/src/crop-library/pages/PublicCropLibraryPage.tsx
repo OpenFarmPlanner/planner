@@ -138,7 +138,15 @@ import { ImportConflictDialog } from '../components/publicCropLibrary/ImportConf
 import { PublicCropSpeciesRelinkDialog } from '../components/PublicCropSpeciesRelinkDialog';
 import { usePlantFamilies } from '../../crops/plantFamilies';
 import { detailHeaderRowSx, detailHeaderTitleColumnSx, detailHeaderTitleTextSx } from '../../components/layout/detailHeaderStyles';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { PublicCropTranslationDialog } from '../components/PublicCropTranslationDialog';
+import { FieldProvenanceDialog } from '../components/FieldProvenanceDialog';
+import { FieldProvenanceIndicator } from '../components/FieldProvenanceIndicator';
+import {
+  hasVisibleProvenance,
+  provenanceGroupKeyForField,
+  resolveEffectiveFieldProvenance,
+} from '../provenanceGroups';
 import { MyContributionsView, type ContributionsScope } from '../components/MyContributionsView';
 import {
   PUBLIC_CROP_TAB_BY_INDEX,
@@ -268,6 +276,7 @@ export default function PublicCropLibraryPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [translationDialogOpen, setTranslationDialogOpen] = useState(false);
   const [relinkSpeciesDialogOpen, setRelinkSpeciesDialogOpen] = useState(false);
+  const [provenanceDialogOpen, setProvenanceDialogOpen] = useState(false);
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
   const [removeDialogIsOwn, setRemoveDialogIsOwn] = useState(false);
   const [removeDialogCropName, setRemoveDialogCropName] = useState('');
@@ -715,6 +724,20 @@ export default function PublicCropLibraryPage() {
     }
     const cropValue = selectedSpeciesCrop[field];
     return arePublicValuesEqual(ownValue, cropValue) ? null : 'ownValue';
+  }, [isSpeciesView, selectedCrop, selectedSpeciesCrop]);
+  const renderFieldProvenance = useCallback((field: keyof PublicCrop) => {
+    const provenance = resolveEffectiveFieldProvenance(
+      selectedCrop,
+      field,
+      !isSpeciesView ? selectedSpeciesCrop : null,
+    );
+    if (!hasVisibleProvenance(provenance)) return null;
+    return (
+      <FieldProvenanceIndicator
+        provenance={provenance}
+        testId={`field-provenance-${provenanceGroupKeyForField(String(field))}`}
+      />
+    );
   }, [isSpeciesView, selectedCrop, selectedSpeciesCrop]);
   const showVarietyValueLegend = Boolean(!isSpeciesView && selectedCrop?.variety && selectedSpeciesCrop);
   const isSelectedSpeciesPending = isCropSpeciesPending(selectedCrop);
@@ -1414,6 +1437,11 @@ export default function PublicCropLibraryPage() {
     navigate('/app/public-library-moderation');
   }, [navigate]);
 
+  const openProvenanceDialog = useCallback((): void => {
+    if (!selectedCrop || !canModeratePublicLibrary) return;
+    setProvenanceDialogOpen(true);
+  }, [canModeratePublicLibrary, selectedCrop]);
+
   const topbarContextActions = useMemo<TopbarContextAction[]>(() => (
     canModeratePublicLibrary
       ? [
@@ -1432,6 +1460,11 @@ export default function PublicCropLibraryPage() {
               label: t('library.moderation.title'),
               onClick: openModeration,
             },
+            ...(selectedCrop?.status === 'published' ? [{
+              id: 'public-crop-library-provenance',
+              label: t('library.provenance.manageAction'),
+              onClick: openProvenanceDialog,
+            }] : []),
             // Correcting the mapping only means anything while the entry is
             // actually in the library; the backend rejects the rest anyway.
             ...(selectedCrop?.status === 'published' ? [{
@@ -1449,7 +1482,7 @@ export default function PublicCropLibraryPage() {
         },
       ]
       : []
-  ), [canModeratePublicLibrary, isOwnPublicCrop, openModeration, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
+  ), [canModeratePublicLibrary, isOwnPublicCrop, openModeration, openProvenanceDialog, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
 
   useTopbarContextActions(setTopbarContextActions, topbarContextActions);
 
@@ -1474,6 +1507,11 @@ export default function PublicCropLibraryPage() {
   ), [crops, directEditDisabledReason, focusSearch, goToRelativeCrop, handleImport, importingId, isSelectedSpeciesPending, openEditDialog, primaryImport, selectedCrop, t, varietyImport]);
 
   useRegisterCommands('public-crop-library-page', commandSpecs);
+
+  const handleProvenanceSaved = (updated: PublicCrop): void => {
+    upsertCropInList(updated);
+    showGlobalSnackbar({ message: t('library.provenance.dialog.saveSuccess'), severity: 'success' });
+  };
 
   const handleSpeciesRelinked = async (
     result: PublicCropSpeciesRelinkResponse,
@@ -2239,6 +2277,17 @@ export default function PublicCropLibraryPage() {
                             <FactCheckOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
                             {t('detail.ranges.showAll')}
                           </MenuItem>
+                          {canModeratePublicLibrary && selectedCrop.status === 'published' ? (
+                            <MenuItem
+                              onClick={() => {
+                                setRangeMenuAnchor(null);
+                                openProvenanceDialog();
+                              }}
+                            >
+                              <LockOutlinedIcon sx={{ fontSize: 18, mr: 1, color: 'text.secondary' }} />
+                              {t('library.provenance.manageAction')}
+                            </MenuItem>
+                          ) : null}
                         </Menu>
                         {showVarietyValueLegend ? (
                           <VarietyValueLegend
@@ -2272,13 +2321,18 @@ export default function PublicCropLibraryPage() {
                                 <DetailRow label={t('library.page.fields.variety')} value={selectedCrop.variety ?? ''} />
                               ) : null}
                               {!isSpeciesView && selectedCrop.variety && hasDetailValue(selectedCrop.seed_type) ? (
-                                <DetailRow label={t('form.seedType')} value={getSeedTypeLabel(selectedCrop.seed_type, t)} />
+                                <DetailRow
+                                  label={t('form.seedType')}
+                                  value={getSeedTypeLabel(selectedCrop.seed_type, t)}
+                                  caption={renderFieldProvenance('seed_type')}
+                                />
                               ) : null}
                               {hasDetailValue(getPublicFieldValue('botanical_name', selectedCrop.botanical_name)) ? (
                                 <DetailRow
                                   label={t('form.botanicalName')}
                                   value={getPublicFieldValue('botanical_name', selectedCrop.botanical_name) ?? ''}
                                   source={getPublicFieldSource('botanical_name')}
+                                  caption={renderFieldProvenance('botanical_name')}
                                 />
                               ) : null}
                               {hasDetailValue(getPublicFieldValue('eppo_code', selectedCrop.eppo_code)) ? (
@@ -2288,14 +2342,27 @@ export default function PublicCropLibraryPage() {
                                 />
                               ) : null}
                               {publicLifeCycleRows.map(({ field, value }) => (
-                                <DetailRow key={field} label={t(`siteHealth.fields.${field}`)}
-                                  value={formatSiteHealthValue(field, value, t)} source={getPublicFieldSource(field)} />
+                                <DetailRow
+                                  key={field}
+                                  label={t(`siteHealth.fields.${field}`)}
+                                  value={formatSiteHealthValue(field, value, t)}
+                                  source={getPublicFieldSource(field)}
+                                  caption={field === 'life_cycle' ? renderFieldProvenance('life_cycle') : null}
+                                />
                               ))}
                             </DetailGrid>
                           </DetailSection>,
-                          hasSpecificPropertyValues(selectedCrop.specific_property_profile, selectedCrop.specific_properties) ? <SpecificPropertiesDetails key="specific-properties"
-                            profile={selectedCrop.specific_property_profile} values={selectedCrop.specific_properties}
-                            variety={selectedCrop.variety} t={t} /> : null,
+                          hasSpecificPropertyValues(selectedCrop.specific_property_profile, selectedCrop.specific_properties) ? (
+                            <Stack key="specific-properties" spacing={0.75}>
+                              <SpecificPropertiesDetails
+                                profile={selectedCrop.specific_property_profile}
+                                values={selectedCrop.specific_properties}
+                                variety={selectedCrop.variety}
+                                t={t}
+                              />
+                              {renderFieldProvenance('specific_properties')}
+                            </Stack>
+                          ) : null,
                           hasAnyDetailValue(
                             getPublicFieldValue('crop_family', selectedCrop.crop_family),
                             getPublicFieldValue('nutrient_demand', selectedCrop.nutrient_demand),
@@ -2303,13 +2370,19 @@ export default function PublicCropLibraryPage() {
                             <DetailSection key="rotation" title={t('form.sectionCropRotation')}>
                               <DetailGrid>
                                 {hasDetailValue(getPublicFieldValue('crop_family', selectedCrop.crop_family)) ? (
-                                  <DetailRow label={t('library.page.fields.cropFamily')} value={plantFamilies.getName(getPublicFieldValue('crop_family', selectedCrop.crop_family))} source={getPublicFieldSource('crop_family')} />
+                                  <DetailRow
+                                    label={t('library.page.fields.cropFamily')}
+                                    value={plantFamilies.getName(getPublicFieldValue('crop_family', selectedCrop.crop_family))}
+                                    source={getPublicFieldSource('crop_family')}
+                                    caption={renderFieldProvenance('crop_family')}
+                                  />
                                 ) : null}
                                 {hasDetailValue(getPublicFieldValue('nutrient_demand', selectedCrop.nutrient_demand)) ? (
                                   <DetailRow
                                     label={t('library.page.fields.nutrientDemand')}
                                     value={getNutrientDemandLabel(getPublicFieldValue('nutrient_demand', selectedCrop.nutrient_demand), t, t('library.page.notSpecified'))}
                                     source={getPublicFieldSource('nutrient_demand')}
+                                    caption={renderFieldProvenance('nutrient_demand')}
                                   />
                                 ) : null}
                               </DetailGrid>
@@ -2324,13 +2397,21 @@ export default function PublicCropLibraryPage() {
                             getPublicFieldValue('first_harvest_delay_years', selectedCrop.first_harvest_delay_years),
                           ) ? (
                             <DetailSection key="timing" title={t('form.sectionTiming')}>
-                              <CropTimingDetails cultivationTypes={publicActiveCultivationTypes}
+                              <CropTimingDetails
+                                cultivationTypes={publicActiveCultivationTypes}
                                 cultivationSource={getPublicFieldSource('cultivation_types') ?? getPublicFieldSource('cultivation_type')}
+                                cultivationCaption={renderFieldProvenance('cultivation_types')}
                                 isPerennial={publicLifeCycle === 'perennial'}
                                 annualWindow={getPublicFieldValue('annual_harvest_window', selectedCrop.annual_harvest_window)}
                                 delay={getPublicFieldValue('first_harvest_delay_years', selectedCrop.first_harvest_delay_years)}
-                                value={field => getPublicFieldValue(field, selectedCrop[field])} source={getPublicFieldSource}
-                                locale={locale} t={t} />
+                                value={field => getPublicFieldValue(field, selectedCrop[field])}
+                                source={getPublicFieldSource}
+                                caption={field => (field === 'propagation_duration_days' && publicActiveCultivationTypes.length > 0
+                                  ? null
+                                  : renderFieldProvenance(field))}
+                                locale={locale}
+                                t={t}
+                              />
                             </DetailSection>
                           ) : null,
                           showSowingDepth || hasAnyDetailValue(
@@ -2340,15 +2421,28 @@ export default function PublicCropLibraryPage() {
                             <DetailSection key="spacing" title={t('form.sectionPlanting')}>
                               <DetailGrid>
                                 {hasDetailValue(getPublicFieldValue('distance_within_row_m', selectedCrop.distance_within_row_m)) ? (
-                                  <DetailRow label={t('library.page.fields.distanceWithinRow')} value={formatMetersAsCentimeters(getPublicFieldValue('distance_within_row_m', selectedCrop.distance_within_row_m), locale, t('library.page.notSpecified'))} source={getPublicFieldSource('distance_within_row_m')} />
+                                  <DetailRow
+                                    label={t('library.page.fields.distanceWithinRow')}
+                                    value={formatMetersAsCentimeters(getPublicFieldValue('distance_within_row_m', selectedCrop.distance_within_row_m), locale, t('library.page.notSpecified'))}
+                                    source={getPublicFieldSource('distance_within_row_m')}
+                                    caption={renderFieldProvenance('distance_within_row_m')}
+                                  />
                                 ) : null}
                                 {hasDetailValue(getPublicFieldValue('row_spacing_m', selectedCrop.row_spacing_m)) ? (
-                                  <DetailRow label={t('library.page.fields.rowSpacing')} value={formatMetersAsCentimeters(getPublicFieldValue('row_spacing_m', selectedCrop.row_spacing_m), locale, t('library.page.notSpecified'))} source={getPublicFieldSource('row_spacing_m')} />
+                                  <DetailRow
+                                    label={t('library.page.fields.rowSpacing')}
+                                    value={formatMetersAsCentimeters(getPublicFieldValue('row_spacing_m', selectedCrop.row_spacing_m), locale, t('library.page.notSpecified'))}
+                                    source={getPublicFieldSource('row_spacing_m')}
+                                    caption={renderFieldProvenance('row_spacing_m')}
+                                  />
                                 ) : null}
                                 {showSowingDepth ? (
-                                  <DetailRow label={t('library.page.fields.sowingDepth')}
+                                  <DetailRow
+                                    label={t('library.page.fields.sowingDepth')}
                                     value={formatMetersRangeAsCentimeters(sowingDepth, sowingDepthMax, locale, t)}
-                                    source={getPublicFieldSource('sowing_depth_m') ?? getPublicFieldSource('sowing_depth_max_m')} />
+                                    source={getPublicFieldSource('sowing_depth_m') ?? getPublicFieldSource('sowing_depth_max_m')}
+                                    caption={renderFieldProvenance('sowing_depth_m')}
+                                  />
                                 ) : null}
                               </DetailGrid>
                             </DetailSection>
@@ -2362,24 +2456,36 @@ export default function PublicCropLibraryPage() {
                             <DetailSection key="yield" title={t('form.sectionYield')}>
                               <DetailGrid>
                                 {hasDetailValue(harvestMethod) ? (
-                                  <DetailRow label={t('library.page.fields.harvestMethod')}
+                                  <DetailRow
+                                    label={t('library.page.fields.harvestMethod')}
                                     value={getHarvestMethodLabel(harvestMethod, t, t('library.page.notSpecified'))}
-                                    source={getPublicFieldSource('harvest_method')} />
+                                    source={getPublicFieldSource('harvest_method')}
+                                    caption={expectedYield == null || !hasDetailValue(expectedYield) ? renderFieldProvenance('expected_yield') : null}
+                                  />
                                 ) : null}
                                 {expectedYield != null && hasDetailValue(expectedYield) ? (
-                                  <DetailRow label={t('library.page.fields.expectedYield')}
+                                  <DetailRow
+                                    label={t('library.page.fields.expectedYield')}
                                     value={`${harvestMethod === 'per_sqm' ? formatYieldPerAreaValue(expectedYield, locale)
                                       : formatLocalizedNumber(expectedYield, locale, t('library.page.notSpecified'), { maximumFractionDigits: 2 })} ${expectedYieldUnit}`}
-                                    source={getPublicFieldSource('expected_yield')} />
+                                    source={getPublicFieldSource('expected_yield')}
+                                    caption={renderFieldProvenance('expected_yield')}
+                                  />
                                 ) : null}
                                 {([
                                   ['average_harvest_piece_weight_g', 'form.averageHarvestPieceWeight'],
                                   ['average_harvest_bunch_weight_g', 'form.averageHarvestBunchWeight'],
                                 ] as const).map(([field, label]) => {
                                   const value = getPublicFieldValue(field, selectedCrop[field]);
-                                  return hasDetailValue(value) ? <DetailRow key={field} label={t(label)}
-                                    value={formatLocalizedNumber(value, locale, t('library.page.notSpecified'), { maximumFractionDigits: 3 })}
-                                    source={getPublicFieldSource(field)} /> : null;
+                                  return hasDetailValue(value) ? (
+                                    <DetailRow
+                                      key={field}
+                                      label={t(label)}
+                                      value={formatLocalizedNumber(value, locale, t('library.page.notSpecified'), { maximumFractionDigits: 3 })}
+                                      source={getPublicFieldSource(field)}
+                                      caption={renderFieldProvenance(field)}
+                                    />
+                                  ) : null;
                                 })}
                               </DetailGrid>
                             </DetailSection>
@@ -2400,14 +2506,23 @@ export default function PublicCropLibraryPage() {
                                 seedingRequirementTypeSource={getPublicFieldSource('seeding_requirement_type')}
                                 thousandKernelWeightG={getPublicFieldValue('thousand_kernel_weight_g', selectedCrop.thousand_kernel_weight_g)}
                                 thousandKernelWeightSource={getPublicFieldSource('thousand_kernel_weight_g')}
+                                seedRateCaption={renderFieldProvenance('seed_rate_value')}
+                                seedingRequirementCaption={renderFieldProvenance('seeding_requirement')}
+                                thousandKernelWeightCaption={renderFieldProvenance('thousand_kernel_weight_g')}
                                 locale={locale}
                                 t={t}
                               />
                             </DetailSection>
                           ) : null,
                           germinationRows.length > 0 ? (
-                            <CropGerminationDetails key="germination" rows={germinationRows}
-                              source={getPublicFieldSource} t={t} locale={locale} />
+                            <CropGerminationDetails
+                              key="germination"
+                              rows={germinationRows}
+                              source={getPublicFieldSource}
+                              caption={field => renderFieldProvenance(field)}
+                              t={t}
+                              locale={locale}
+                            />
                           ) : null,
                           (publicPlantHealth?.entries.length || hasAnyDetailValue(...SITE_HEALTH_FIELDS.map((field) => getPublicFieldValue(field, selectedCrop[field])))) ? (
                             <DetailSection key="siteHealth" title={t('siteHealth.title')}>
@@ -2416,22 +2531,44 @@ export default function PublicCropLibraryPage() {
                                   field !== 'pests_diseases'
                                   && hasDetailValue(getPublicFieldValue(field, selectedCrop[field]))
                                 ))
-                                  .map(field => <DetailRow key={field} label={t(`siteHealth.fields.${field}`)} value={formatSiteHealthValue(field, getPublicFieldValue(field, selectedCrop[field]), t)} source={getPublicFieldSource(field)} />)}
-                                {publicPlantHealth?.entries.length ? <Box sx={{ gridColumn: '1 / -1' }}>
-                                  <PlantHealthChips value={publicPlantHealth} />
-                                </Box> : null}
-                                {hasDetailValue(getPublicFieldValue('pests_diseases', selectedCrop.pests_diseases)) ? <Box sx={{ gridColumn: '1 / -1' }}>
-                                  <DetailRow label={t('plantHealth.notes')} value={formatSiteHealthValue('pests_diseases', getPublicFieldValue('pests_diseases', selectedCrop.pests_diseases), t)} source={getPublicFieldSource('pests_diseases')} />
-                                </Box> : null}
+                                  .map(field => (
+                                    <DetailRow
+                                      key={field}
+                                      label={t(`siteHealth.fields.${field}`)}
+                                      value={formatSiteHealthValue(field, getPublicFieldValue(field, selectedCrop[field]), t)}
+                                      source={getPublicFieldSource(field)}
+                                      caption={renderFieldProvenance(field)}
+                                    />
+                                  ))}
+                                {publicPlantHealth?.entries.length ? (
+                                  <Box sx={{ gridColumn: '1 / -1' }}>
+                                    <PlantHealthChips value={publicPlantHealth} />
+                                    {renderFieldProvenance('plant_health') ? (
+                                      <Box sx={{ mt: 0.5 }}>{renderFieldProvenance('plant_health')}</Box>
+                                    ) : null}
+                                  </Box>
+                                ) : null}
+                                {hasDetailValue(getPublicFieldValue('pests_diseases', selectedCrop.pests_diseases)) ? (
+                                  <Box sx={{ gridColumn: '1 / -1' }}>
+                                    <DetailRow
+                                      label={t('plantHealth.notes')}
+                                      value={formatSiteHealthValue('pests_diseases', getPublicFieldValue('pests_diseases', selectedCrop.pests_diseases), t)}
+                                      source={getPublicFieldSource('pests_diseases')}
+                                      caption={renderFieldProvenance('pests_diseases')}
+                                    />
+                                  </Box>
+                                ) : null}
                               </DetailGrid>
                             </DetailSection>
                           ) : null,
                           selectedCompanionRows.length > 0 ? (
-                            <LibraryCompanionsSection
-                              key="companions"
-                              rows={selectedCompanionRows}
-                              onSelectEntry={(entry) => updateSelectedCropId(entry.id)}
-                            />
+                            <Stack key="companions" spacing={0.75}>
+                              <LibraryCompanionsSection
+                                rows={selectedCompanionRows}
+                                onSelectEntry={(entry) => updateSelectedCropId(entry.id)}
+                              />
+                              {renderFieldProvenance('companions')}
+                            </Stack>
                           ) : null,
                           hasDetailValue(selectedCropDescription.text) ? (
                             <DetailSection key="notes" title={t('library.page.sections.notes')} outlined showHeaderDivider>
@@ -2453,6 +2590,9 @@ export default function PublicCropLibraryPage() {
                                   </Button>
                                 ) : null}
                               />
+                              {renderFieldProvenance('notes') ? (
+                                <Box sx={{ mt: 1 }}>{renderFieldProvenance('notes')}</Box>
+                              ) : null}
                             </DetailSection>
                           ) : null,
                           hasAnyDetailValue(selectedCrop.original_language_code, selectedCrop.published_at, selectedCrop.updated_at) ? (
@@ -2777,6 +2917,13 @@ export default function PublicCropLibraryPage() {
           onSaved={handleTranslationDialogSaved}
         />
       ) : null}
+      <FieldProvenanceDialog
+        open={provenanceDialogOpen}
+        crop={selectedCrop ?? null}
+        speciesCrop={!isSpeciesView ? selectedSpeciesCrop : null}
+        onClose={() => setProvenanceDialogOpen(false)}
+        onSaved={handleProvenanceSaved}
+      />
       <PublicCropSpeciesRelinkDialog
         open={relinkSpeciesDialogOpen}
         crop={selectedCrop ?? null}

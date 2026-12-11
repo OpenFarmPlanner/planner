@@ -2242,7 +2242,65 @@
       }
     },
     "publishPendingDraftUpdated": "Your pending draft for “{{name}}” has been updated with the latest values.",
-    "publishPendingDraftUnchanged": "Your pending draft for “{{name}}” already contains these values."
+    "publishPendingDraftUnchanged": "Your pending draft for “{{name}}” already contains these values.",
+    "provenance": {
+      "manageAction": "Sources & protection",
+      "protected": "Protected",
+      "protectedInherited": "Inherited · Protected",
+      "inherited": "Inherited",
+      "proposedSourceLabel": "Proposed source (unreviewed)",
+      "status": {
+        "community": "Community",
+        "reviewed": "Reviewed",
+        "curated": "Curated",
+        "sourceProvided": "Source provided"
+      },
+      "sourceKinds": {
+        "reference": "Reference literature",
+        "extension": "Extension / factsheet",
+        "trial": "Trial / field data",
+        "seed_supplier": "Seed supplier",
+        "community": "Grower experience",
+        "other": "Other source"
+      },
+      "errors": {
+        "protectedRequiresReview": "This value is protected and can only be changed through a reviewed change proposal."
+      },
+      "moderation": {
+        "currentSource": "Current source",
+        "protectedChangeHint": "Protected value: approving a change does not carry the previous source over to the new value unless you set new provenance.",
+        "curateAction": "Set source & status",
+        "curationHeading": "Source & status for this field group",
+        "cancelCuration": "Discard"
+      },
+      "dialog": {
+        "title": "Manage sources & protection",
+        "intro": "Set the review status, write protection, sources, and scope for each field group.",
+        "noPopulatedGroups": "This entry has no populated field groups yet.",
+        "fieldGroupLabel": "Field group",
+        "speciesContext": "Current source at crop-species level",
+        "statusLabel": "Status",
+        "protectedLabel": "Protect from direct edits",
+        "protectedHint": "Protected values can only be changed by non-moderators through a review proposal.",
+        "protectedRequiresReviewed": "Protection is only available for reviewed or curated values.",
+        "scopeLabel": "Scope / context (optional)",
+        "scopePlaceholder": "e.g. Central Europe, open field",
+        "sourcesHeading": "Sources",
+        "addSource": "Add source",
+        "noSources": "No sources added yet.",
+        "sourceTitle": "Source title",
+        "sourceUrl": "Link (optional, https://…)",
+        "sourceKind": "Source type",
+        "sourceNote": "Note (optional)",
+        "removeSource": "Remove source",
+        "sourceTitleRequired": "Please enter a title for each source.",
+        "sourceUrlInvalid": "Please enter a valid http or https URL.",
+        "clearAction": "Clear metadata",
+        "saveAction": "Save",
+        "saveSuccess": "Sources and protection saved.",
+        "saveError": "Could not save sources and protection."
+      }
+    }
   },
   "commands": {
     "focusSearch": "Focus crop search (/)",

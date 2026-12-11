@@ -1,0 +1,5723 @@
+{
+  "version": 1,
+  "description": "Conservative field-group provenance audit snapshot derived from OpenFarmPlanner/crop-data general crop notes. Only explicitly cited, non-conflicting general crop values are included; matching requires exact stored value equality.",
+  "records": [
+    {
+      "slug": "basil",
+      "names": [
+        "basil",
+        "basilikum"
+      ],
+      "groups": {
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "beefsteak-tomato",
+      "names": [
+        "beefsteak tomato",
+        "fleischtomate"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 22.0,
+            "germination_temperature_optimal_max_c": 28.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 18.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 15
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Tomaten",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/tomaten.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Tomate",
+              "url": "https://www.naturadb.de/pflanzen/solanum-lycopersicum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "beetroot",
+      "names": [
+        "beetroot",
+        "rote bete",
+        "rote rübe"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 16.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Rande, Rote Bete`; direct sowing or transplants"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 2.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Rande, Rote Bete`; direct sowing or transplants"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 20
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Rande, Rote Bete`; direct sowing or transplants"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Randen/Rote Beete",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/randenrote-beeterote-rueben.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "low"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "borage",
+      "names": [
+        "borage",
+        "borretsch"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 15.0,
+            "germination_temperature_optimal_max_c": 20.0
+          },
+          "sources": [
+            {
+              "title": "HORNBACH - FloraSelf Boretsch einjährig",
+              "url": "https://www.hornbach.at/p/kraeutersamen-floraself-boretsch-einjaehrig/12011204/",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 7,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "HORNBACH - FloraSelf Boretsch einjährig",
+              "url": "https://www.hornbach.at/p/kraeutersamen-floraself-boretsch-einjaehrig/12011204/",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun",
+              "partial_shade"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Borretsch",
+              "url": "https://www.naturadb.de/pflanzen/borago-officinalis/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Borretsch",
+              "url": "https://www.naturadb.de/pflanzen/borago-officinalis/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "broccoli",
+      "names": [
+        "broccoli",
+        "brokkoli"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 8.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "brussels-sprouts",
+      "names": [
+        "brussels sprouts",
+        "kohlsprossen",
+        "rosenkohl"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Rosenkohl`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 8.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Rosenkohl`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Rosenkohl`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Rosenkohl",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/rosenkohl.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Gemüsekohl",
+              "url": "https://www.naturadb.de/pflanzen/brassica-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "buckwheat",
+      "names": [
+        "buchweizen",
+        "buckwheat"
+      ],
+      "groups": {
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "LTZ Augustenberg - Buchweizen",
+              "url": "https://ltz.landwirtschaft-bw.de/,Len/Kulturpflanzen/Buchweizen",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Echter Buchweizen",
+              "url": "https://www.naturadb.de/pflanzen/fagopyrum-esculentum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "carrot",
+      "names": [
+        "carrot",
+        "karotte",
+        "möhre"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Karotte, Rüebli`; direct sowing"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 3.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Karotte, Rüebli`; direct sowing"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 15,
+            "germination_days_max": 25
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Karotte, Rüebli`; direct sowing"
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "low"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            },
+            {
+              "title": "Purdue Extension - Indiana Vegetable Planting Calendar (HO-186)",
+              "url": "https://www.extension.purdue.edu/extmedia/HO/HO-186-W.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "cauliflower",
+      "names": [
+        "blumenkohl",
+        "cauliflower",
+        "karfiol"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Blumenkohl und Brokkoli`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 8.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Blumenkohl und Brokkoli`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Blumenkohl und Brokkoli`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Blumenkohl",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/blumenkohl.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Gemüsekohl",
+              "url": "https://www.naturadb.de/pflanzen/brassica-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Purdue Extension - Indiana Vegetable Planting Calendar (HO-186)",
+              "url": "https://www.extension.purdue.edu/extmedia/HO/HO-186-W.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "celeriac",
+      "names": [
+        "celeriac",
+        "knollensellerie"
+      ],
+      "groups": {
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "light"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            },
+            {
+              "title": "Sativa Rheinau",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/knollensellerie.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Sellerie",
+              "url": "https://www.naturadb.de/pflanzen/apium-graveolens/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "celery",
+      "names": [
+        "celery",
+        "stalk celery",
+        "stangensellerie",
+        "staudensellerie"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 22.0,
+            "germination_temperature_optimal_max_c": 30.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Sellerie (Knollen-/Stangen-"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 18.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Sellerie (Knollen-/Stangen-"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Sellerie (Knollen-/Stangen-"
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "cherry-tomato",
+      "names": [
+        "cherry tomato",
+        "kirschtomate"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 22.0,
+            "germination_temperature_optimal_max_c": 28.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 18.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 15
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Tomaten",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/tomaten.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Tomate",
+              "url": "https://www.naturadb.de/pflanzen/solanum-lycopersicum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "chinese-cabbage",
+      "names": [
+        "chinakohl",
+        "chinese cabbage"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Chinakohl",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/chinakohl.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 4,
+            "germination_days_max": 6
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Chinakohl",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/chinakohl.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "biennial"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Rübsen",
+              "url": "https://www.naturadb.de/pflanzen/brassica-rapa/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Chinakohl",
+              "url": "https://www.naturadb.de/pflanzen/brassica-rapa-subsp-pekinensis/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Chinakohl",
+              "url": "https://www.naturadb.de/pflanzen/brassica-rapa-subsp-pekinensis/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "chives",
+      "names": [
+        "chives",
+        "schnittlauch"
+      ],
+      "groups": {
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 25
+          },
+          "sources": [
+            {
+              "title": "DLR Rheinland-Pfalz - Anbau- und Sortenhinweise Schnittlauch",
+              "url": "https://www.dlr-rnh.rlp.de/Internet/global/themen.nsf/b48832557a0e458bc1257ac50056c295/1ef319fcf05534dbc125876e002d5a6f/$FILE/Schnittlauch.pdf",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Schnittlauch",
+              "url": "https://www.naturadb.de/pflanzen/allium-schoenoprasum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Schnittlauch",
+              "url": "https://www.naturadb.de/pflanzen/allium-schoenoprasum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "coriander",
+      "names": [
+        "coriander",
+        "coriander / cilantro",
+        "koriander",
+        "leaf use blattkoriander"
+      ],
+      "groups": {
+        "germination_days": {
+          "values": {
+            "germination_days_min": 14,
+            "germination_days_max": 21
+          },
+          "sources": [
+            {
+              "title": "DLR Rheinland-Pfalz - Anbau- und Sortenhinweise Koriander, Blatt",
+              "url": "https://www.dlr.rlp.de/Internet/global/themen.nsf/71d722c50f66ecc3c12581210042df58/1ef319fcf05534dbc125876e002d5a6f/$FILE/Koriander,%20Blatt.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 12.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "Kiepenkerl - Koriander",
+              "url": "https://www.kiepenkerl.de/kulturanleitungen/koriander/",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "low"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Koriander",
+              "url": "https://www.naturadb.de/pflanzen/coriandrum-sativum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "with_protection"
+          },
+          "sources": [
+            {
+              "title": "DLR Rheinland-Pfalz - Anbau- und Sortenhinweise Koriander, Blatt",
+              "url": "https://www.dlr.rlp.de/Internet/global/themen.nsf/71d722c50f66ecc3c12581210042df58/1ef319fcf05534dbc125876e002d5a6f/$FILE/Koriander,%20Blatt.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "corn-salad",
+      "names": [
+        "corn salad",
+        "corn salad / lamb's lettuce",
+        "feldsalat"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 15.0,
+            "germination_temperature_optimal_max_c": 18.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Nüsslisalat, Feldsalat`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 5.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Nüsslisalat, Feldsalat`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 8,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Nüsslisalat, Feldsalat`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Nüsslisalat",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/nuesslisalatfeldsalatackersalat.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Feldsalat",
+              "url": "https://www.naturadb.de/pflanzen/valerianella-locusta/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Feldsalat",
+              "url": "https://www.naturadb.de/pflanzen/valerianella-locusta/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "low"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "curly-kale",
+      "names": [
+        "curly kale",
+        "grünkohl",
+        "krauskohl"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Federkohl`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 3.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Federkohl`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Federkohl`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Grünkohl",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/gruenkohl.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Gemüsekohl",
+              "url": "https://www.naturadb.de/pflanzen/brassica-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "curly-parsley",
+      "names": [
+        "curly parsley",
+        "krause petersilie"
+      ],
+      "groups": {
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Petersilie",
+              "url": "https://www.naturadb.de/pflanzen/petroselinum-crispum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "dill",
+      "names": [
+        "dill"
+      ],
+      "groups": {
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "endive",
+      "names": [
+        "endive",
+        "endivie"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 20.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Endivie`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 12.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Endivie`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Endivien",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/endivien.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "biennial"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Endivie",
+              "url": "https://www.naturadb.de/pflanzen/cichorium-endivia/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Endivie",
+              "url": "https://www.naturadb.de/pflanzen/cichorium-endivia/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "fava-bean",
+      "names": [
+        "ackerbohne",
+        "fava / broad bean",
+        "fava bean",
+        "garden form also called dicke bohne"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 15.0,
+            "germination_temperature_optimal_max_c": 20.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Puffbohne`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 6.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Puffbohne`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 8,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Puffbohne`"
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Ackerbohne",
+              "url": "https://www.naturadb.de/pflanzen/vicia-faba/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Ackerbohne",
+              "url": "https://www.naturadb.de/pflanzen/vicia-faba/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "flat-leaf-parsley",
+      "names": [
+        "flat leaf parsley"
+      ],
+      "groups": {
+        "life_cycle": {
+          "values": {
+            "life_cycle": "biennial"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Petersilie",
+              "url": "https://www.naturadb.de/pflanzen/petroselinum-crispum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Petersilie",
+              "url": "https://www.naturadb.de/pflanzen/petroselinum-crispum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "flowersprout",
+      "names": [
+        "brukale",
+        "flower sprout",
+        "flowersprout",
+        "kalette",
+        "kalettes",
+        "kohlröschen",
+        "marketed as flowersprout",
+        "occasionally wilder rosenkohl or the affectionate pettikohl",
+        "petit posy"
+      ],
+      "groups": {
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Gemüsekohl",
+              "url": "https://www.naturadb.de/pflanzen/brassica-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "ginger",
+      "names": [
+        "ginger",
+        "ingwer",
+        "zingiber officinale"
+      ],
+      "groups": {
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Hortipendium - Ingwer",
+              "url": "https://www.hortipendium.de/Ingwer",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "head-lettuce",
+      "names": [
+        "butterhead lettuce",
+        "head lettuce",
+        "kopfsalat"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 15.0,
+            "germination_temperature_optimal_max_c": 18.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 4.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 7,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Grüner Salat",
+              "url": "https://www.naturadb.de/pflanzen/lactuca-sativa/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Grüner Salat",
+              "url": "https://www.naturadb.de/pflanzen/lactuca-sativa/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "iceberg-lettuce",
+      "names": [
+        "eisbergsalat",
+        "eissalat",
+        "iceberg lettuce",
+        "krachsalat"
+      ],
+      "groups": {
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun"
+            ]
+          },
+          "sources": [
+            {
+              "title": "Hortipendium - Eisbergsalat im Hausgarten",
+              "url": "https://www.hortipendium.de/Eisbergsalat_im_Hausgarten",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "kidney-bean",
+      "names": [
+        "kidney bean",
+        "kidneybohne"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Busch- und Stangenbohne`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 8.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Busch- und Stangenbohne`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 8,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Busch- und Stangenbohne`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Stangen- und Feuerbohnen",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/stangen-und-feuerbohnen.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "kohlrabi",
+      "names": [
+        "kohlrabi"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 12.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Kohlrabi",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/kohlrabi.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Gemüsekohl",
+              "url": "https://www.naturadb.de/pflanzen/brassica-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "large-radish",
+      "names": [
+        "large radish",
+        "rettich"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing; sowing date depends on type"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 8.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing; sowing date depends on type"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing; sowing date depends on type"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Radies und Rettich",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/radies-und-rettich.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Rettich",
+              "url": "https://www.naturadb.de/pflanzen/raphanus-sativus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Rettich",
+              "url": "https://www.naturadb.de/pflanzen/raphanus-sativus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Rettich",
+              "url": "https://www.naturadb.de/pflanzen/raphanus-sativus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "with_protection"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Rettich",
+              "url": "https://www.naturadb.de/pflanzen/raphanus-sativus/",
+              "kind": "reference"
+            },
+            {
+              "title": "Purdue Extension - Indiana Vegetable Planting Calendar (HO-186)",
+              "url": "https://www.extension.purdue.edu/extmedia/HO/HO-186-W.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "leaf-lettuce",
+      "names": [
+        "blattsalat",
+        "leaf lettuce",
+        "pflücksalat",
+        "schnittsalat"
+      ],
+      "groups": {
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Grüner Salat",
+              "url": "https://www.naturadb.de/pflanzen/lactuca-sativa/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "leaf-parsley",
+      "names": [
+        "blatt",
+        "leaf parsley",
+        "petersilie"
+      ],
+      "groups": {
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Petersilie",
+              "url": "https://www.naturadb.de/pflanzen/petroselinum-crispum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "leek",
+      "names": [
+        "allium ampeloprasum var. porrum",
+        "lauch",
+        "leek",
+        "porree"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 20.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 2.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 15,
+            "germination_days_max": 20
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Lauch",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/lauch.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Lauch",
+              "url": "https://www.naturadb.de/pflanzen/allium-porrum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "marjoram",
+      "names": [
+        "majoran",
+        "marjoram"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 16.0,
+            "germination_temperature_optimal_max_c": 20.0
+          },
+          "sources": [
+            {
+              "title": "Kiepenkerl - Majoran",
+              "url": "https://www.kiepenkerl.de/kulturanleitungen/majoran/",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": "seed company cultivation guide"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 15
+          },
+          "sources": [
+            {
+              "title": "Kiepenkerl - Majoran",
+              "url": "https://www.kiepenkerl.de/kulturanleitungen/majoran/",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": "seed company cultivation guide"
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Majoran",
+              "url": "https://www.naturadb.de/pflanzen/origanum-majorana/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "low"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Majoran",
+              "url": "https://www.naturadb.de/pflanzen/origanum-majorana/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "low"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "melon",
+      "names": [
+        "cucumis melo",
+        "melon",
+        "melone"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 20.0,
+            "germination_temperature_optimal_max_c": 30.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Melone`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 18.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Melone`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 7,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Melone`"
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Zuckermelone",
+              "url": "https://www.naturadb.de/pflanzen/cucumis-melo/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Zuckermelone",
+              "url": "https://www.naturadb.de/pflanzen/cucumis-melo/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "mustard-greens",
+      "names": [
+        "blattsenf",
+        "mustard greens"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 10.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "Gartenversandhaus - Blattsenf Red Giant",
+              "url": "https://www.gartenversandhaus.de/Balkonpflanzen-Sonnig/Blattsenf-Red-Giant",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "Gartenversandhaus - Blattsenf Red Giant",
+              "url": "https://www.gartenversandhaus.de/Balkonpflanzen-Sonnig/Blattsenf-Red-Giant",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Brauner Senf",
+              "url": "https://www.naturadb.de/pflanzen/brassica-juncea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Brauner Senf",
+              "url": "https://www.naturadb.de/pflanzen/brassica-juncea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "with_protection"
+          },
+          "sources": [
+            {
+              "title": "Bingenheimer Saatgut Gemüsebauportal - Wintergemüse im geschützten Anbau",
+              "url": "https://gemuesebauportal.bingenheimersaatgut.de/wintergemuese-im-geschuetzten-anbau",
+              "kind": "seed_supplier"
+            },
+            {
+              "title": "NaturaDB - Brauner Senf",
+              "url": "https://www.naturadb.de/pflanzen/brassica-juncea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "ornamental-pumpkin",
+      "names": [
+        "gourd",
+        "ornamental pumpkin",
+        "zierkürbis"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 20.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kürbis`, applied because ornamental pumpkins are the same genus and grown like edible pumpkins"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 15.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kürbis`, applied because ornamental pumpkins are the same genus and grown like edible pumpkins"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 8,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kürbis`, applied because ornamental pumpkins are the same genus and grown like edible pumpkins"
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Kürbis",
+              "url": "https://www.naturadb.de/pflanzen/cucurbita-pepo/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Kürbis",
+              "url": "https://www.naturadb.de/pflanzen/cucurbita-pepo/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "pak-choi",
+      "names": [
+        "pak choi"
+      ],
+      "groups": {
+        "germination_days": {
+          "values": {
+            "germination_days_min": 5,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "Floragard - Brassica rapa var. chinensis",
+              "url": "https://www.floragard.de/de-de/pflanzeninfothek/pflanze/gemuese/brassica-rapa-var-chinensis",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "biennial"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Pak Choi",
+              "url": "https://www.naturadb.de/pflanzen/brassica-rapa-subsp-chinensis/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "parsley-root",
+      "names": [
+        "parsley root",
+        "petersilienwurzel",
+        "synonym hamburg parsley",
+        "wurzelpetersilie"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Wurzelpetersilie`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 3.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Wurzelpetersilie`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 15,
+            "germination_days_max": 25
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Wurzelpetersilie`"
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "low"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "parsnip",
+      "names": [
+        "parsnip",
+        "pastinake"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 15.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 6.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 21,
+            "germination_days_max": 28
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Pastinaken",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/pastinaken.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun",
+              "partial_shade"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Echter Pastinak",
+              "url": "https://www.naturadb.de/pflanzen/pastinaca-sativa/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "low"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "pepper-chili",
+      "names": [
+        "chili",
+        "pepper chili"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 25.0,
+            "germination_temperature_optimal_max_c": 28.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Paprika, Chili`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 16.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Paprika, Chili`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 20
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Paprika, Chili`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Paprika und Peperoni",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/paprikapeperoni.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Paprika",
+              "url": "https://www.naturadb.de/pflanzen/capsicum-annuum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Paprika",
+              "url": "https://www.naturadb.de/pflanzen/capsicum-annuum/",
+              "kind": "reference"
+            },
+            {
+              "title": "Bingenheimer Saatgut Gemüsebauportal - Paprika",
+              "url": "https://gemuesebauportal.bingenheimersaatgut.de/paprika",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "pepper-paprika",
+      "names": [
+        "paprika",
+        "pepper paprika",
+        "sweet pepper"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 25.0,
+            "germination_temperature_optimal_max_c": 28.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Paprika, Chili`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 16.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Paprika, Chili`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 20
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Paprika, Chili`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Paprika und Peperoni",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/paprikapeperoni.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Paprika",
+              "url": "https://www.naturadb.de/pflanzen/capsicum-annuum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Paprika",
+              "url": "https://www.naturadb.de/pflanzen/capsicum-annuum/",
+              "kind": "reference"
+            },
+            {
+              "title": "Bingenheimer Saatgut Gemüsebauportal - Paprika",
+              "url": "https://gemuesebauportal.bingenheimersaatgut.de/paprika",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "pepper-pfefferoni",
+      "names": [
+        "peperoni",
+        "pepper pfefferoni",
+        "pfefferoni"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 25.0,
+            "germination_temperature_optimal_max_c": 28.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Paprika, Chili`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 16.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Paprika, Chili`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 20
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Paprika, Chili`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Paprika und Peperoni",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/paprikapeperoni.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Paprika",
+              "url": "https://www.naturadb.de/pflanzen/capsicum-annuum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Paprika",
+              "url": "https://www.naturadb.de/pflanzen/capsicum-annuum/",
+              "kind": "reference"
+            },
+            {
+              "title": "Bingenheimer Saatgut Gemüsebauportal - Paprika",
+              "url": "https://gemuesebauportal.bingenheimersaatgut.de/paprika",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "pickling-cucumber",
+      "names": [
+        "einlegegurke",
+        "pickling cucumber"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 20.0,
+            "germination_temperature_optimal_max_c": 30.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for cucumber"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 13.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for cucumber"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 5,
+            "germination_days_max": 15
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for cucumber"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Gurken",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/gurken.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Gurke",
+              "url": "https://www.naturadb.de/pflanzen/cucumis-sativus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "pointed-cabbage",
+      "names": [
+        "pointed cabbage",
+        "spitzkohl",
+        "spitzkraut"
+      ],
+      "groups": {
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Weiss- und Rotkohl",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/weiss-rotkohl.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "pole-bean",
+      "names": [
+        "austrian stangenfisole",
+        "climbing french bean",
+        "pole bean",
+        "stangenbohne"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 8.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "low"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "potato",
+      "names": [
+        "kartoffel",
+        "potato"
+      ],
+      "groups": {
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Kartoffel",
+              "url": "https://www.naturadb.de/pflanzen/solanum-tuberosum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Kartoffel",
+              "url": "https://www.naturadb.de/pflanzen/solanum-tuberosum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "pumpkin",
+      "names": [
+        "pumpkin"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 20.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kürbis`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 15.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kürbis`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 8,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kürbis`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Kürbis",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/kuerbis.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Kürbis",
+              "url": "https://www.naturadb.de/pflanzen/cucurbita-pepo/",
+              "kind": "reference"
+            },
+            {
+              "title": "NaturaDB - Riesenkürbis",
+              "url": "https://www.naturadb.de/pflanzen/cucurbita-maxima/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "puntarelle",
+      "names": [
+        "puntarelle"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 23.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Zichoriensalate",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/zichoriensalate.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 8,
+            "germination_days_max": 10
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Zichoriensalate",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/zichoriensalate.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "biennial"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Blattzichorie",
+              "url": "https://www.naturadb.de/pflanzen/cichorium-intybus-var-foliosum/",
+              "kind": "reference"
+            },
+            {
+              "title": "NaturaDB - Wegwarte",
+              "url": "https://www.naturadb.de/pflanzen/cichorium-intybus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Blattzichorie",
+              "url": "https://www.naturadb.de/pflanzen/cichorium-intybus-var-foliosum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "with_protection"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Blattzichorie",
+              "url": "https://www.naturadb.de/pflanzen/cichorium-intybus-var-foliosum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "radicchio",
+      "names": [
+        "radicchio"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 22.0,
+            "germination_temperature_optimal_max_c": 28.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Radicchio`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 12.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Radicchio`"
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "biennial"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Blattzichorie",
+              "url": "https://www.naturadb.de/pflanzen/cichorium-intybus-var-foliosum/",
+              "kind": "reference"
+            },
+            {
+              "title": "NaturaDB - Wegwarte",
+              "url": "https://www.naturadb.de/pflanzen/cichorium-intybus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Blattzichorie",
+              "url": "https://www.naturadb.de/pflanzen/cichorium-intybus-var-foliosum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "radish",
+      "names": [
+        "radieschen"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 15.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 3.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Radies und Rettich",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/radies-und-rettich.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Rettich",
+              "url": "https://www.naturadb.de/pflanzen/raphanus-sativus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Rettich",
+              "url": "https://www.naturadb.de/pflanzen/raphanus-sativus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Rettich",
+              "url": "https://www.naturadb.de/pflanzen/raphanus-sativus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "red-cabbage",
+      "names": [
+        "blaukraut",
+        "red cabbage",
+        "rotkohl",
+        "rotkraut"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 20.0
+          },
+          "sources": [
+            {
+              "title": "Hortipendium - Rotkohl Erwerbsanbau",
+              "url": "https://www.hortipendium.de/Rotkohl_Erwerbsanbau",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "romaine-lettuce",
+      "names": [
+        "bindesalat",
+        "in switzerland lattich",
+        "kochsalat",
+        "romaine lettuce",
+        "romanasalat",
+        "römersalat"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 10.0,
+            "germination_temperature_optimal_max_c": 15.0
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Lattich",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/lattich.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Lattich",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/lattich.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "rutabaga",
+      "names": [
+        "kohlrübe",
+        "rutabaga",
+        "rutabaga/swede",
+        "steckrübe"
+      ],
+      "groups": {
+        "germination_days": {
+          "values": {
+            "germination_days_min": 7,
+            "germination_days_max": 10
+          },
+          "sources": [
+            {
+              "title": "Gärtnerei Jungepflanzen.de - Kohlrübe/Steckrübe Wilhelmsburger",
+              "url": "https://www.jungepflanzen.de/kohlruebe-steckruebe-wilhelmsburger-500-samen-5033",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Kohlrübe",
+              "url": "https://www.naturadb.de/pflanzen/brassica-napus-subsp-rapifera/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "with_protection"
+          },
+          "sources": [
+            {
+              "title": "VEN - Steckrübe, Gemüse des Jahres 2017/2018 (2023)",
+              "url": "https://www.nutzpflanzenvielfalt.de/sites/nutzpflanzenvielfalt.de/files/artikel/u334/Steckruebe_2023_Ansichtsdatei.pdf",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "salad-tomato",
+      "names": [
+        "salad",
+        "salad tomato",
+        "salattomate",
+        "slicing tomato"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 22.0,
+            "germination_temperature_optimal_max_c": 28.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 18.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 15
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Tomaten",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/tomaten.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Tomate",
+              "url": "https://www.naturadb.de/pflanzen/solanum-lycopersicum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "sauce-tomato",
+      "names": [
+        "paste tomato",
+        "sauce",
+        "sauce tomato",
+        "soßentomate"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 22.0,
+            "germination_temperature_optimal_max_c": 28.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 18.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 10,
+            "germination_days_max": 15
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for tomato; applies to all tomato types"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Tomaten",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/tomaten.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Tomate",
+              "url": "https://www.naturadb.de/pflanzen/solanum-lycopersicum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "savoy-cabbage",
+      "names": [
+        "savoy cabbage",
+        "wirsing"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kopfkohl (Rot, Weiss, Wirz"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 8.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kopfkohl (Rot, Weiss, Wirz"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kopfkohl (Rot, Weiss, Wirz"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Wirsing",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/wirsingwirz.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Gemüsekohl",
+              "url": "https://www.naturadb.de/pflanzen/brassica-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "shelling-pea",
+      "names": [
+        "erbse",
+        "garden types markerbse",
+        "marrowfat pea and palerbse",
+        "round-seeded pea",
+        "shelling pea"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 15.0,
+            "germination_temperature_optimal_max_c": 20.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for pea and snow pea; direct sowing"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 6.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for pea and snow pea; direct sowing"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 8,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row for pea and snow pea; direct sowing"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Erbsen und Kefen",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/erbsen-und-kefen.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Erbse",
+              "url": "https://www.naturadb.de/pflanzen/pisum-sativum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Erbse",
+              "url": "https://www.naturadb.de/pflanzen/pisum-sativum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Erbse",
+              "url": "https://www.naturadb.de/pflanzen/pisum-sativum/",
+              "kind": "reference"
+            },
+            {
+              "title": "Purdue Extension - Indiana Vegetable Planting Calendar (HO-186)",
+              "url": "https://www.extension.purdue.edu/extmedia/HO/HO-186-W.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "low"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "siberian-kale",
+      "names": [
+        "russischer kohl",
+        "schnittkohl",
+        "siberian kale",
+        "sibirischer kohl"
+      ],
+      "groups": {
+        "life_cycle": {
+          "values": {
+            "life_cycle": "biennial"
+          },
+          "sources": [
+            {
+              "title": "VEN - Steckrübe, Gemüse des Jahres 2017/2018 (2023)",
+              "url": "https://www.nutzpflanzenvielfalt.de/sites/nutzpflanzenvielfalt.de/files/artikel/u334/Steckruebe_2023_Ansichtsdatei.pdf",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Raps",
+              "url": "https://www.naturadb.de/pflanzen/brassica-napus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "snake-cucumber",
+      "names": [
+        "schlangengurke",
+        "slicing",
+        "snake cucumber"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 20.0,
+            "germination_temperature_optimal_max_c": 30.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Gurke`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 13.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Gurke`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 5,
+            "germination_days_max": 15
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Gurke`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Gurken",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/gurken.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Gurke",
+              "url": "https://www.naturadb.de/pflanzen/cucumis-sativus/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "spinach",
+      "names": [
+        "spinach",
+        "spinat"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 10.0,
+            "germination_temperature_optimal_max_c": 20.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing; spring and late-summer sowings"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 2.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing; spring and late-summer sowings"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 15
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "direct sowing; spring and late-summer sowings"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Spinat",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/spinat.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Spinat",
+              "url": "https://www.naturadb.de/pflanzen/spinacia-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Spinat",
+              "url": "https://www.naturadb.de/pflanzen/spinacia-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Spinat",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/spinat.html",
+              "kind": "seed_supplier"
+            },
+            {
+              "title": "NaturaDB - Spinat",
+              "url": "https://www.naturadb.de/pflanzen/spinacia-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "spring-onion",
+      "names": [
+        "frühlingszwiebel",
+        "lauchzwiebel",
+        "spring onion",
+        "spring onion / bunching onion"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 15.0,
+            "germination_temperature_optimal_max_c": 20.0
+          },
+          "sources": [
+            {
+              "title": "beetfreunde - Winterheckzwiebel 'Satschen'",
+              "url": "https://www.beetfreunde.de/produkt/winterheckzwiebel-satschen/",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 15,
+            "germination_days_max": 20
+          },
+          "sources": [
+            {
+              "title": "beetfreunde - Winterheckzwiebel 'Satschen'",
+              "url": "https://www.beetfreunde.de/produkt/winterheckzwiebel-satschen/",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Winterheckenzwiebel",
+              "url": "https://www.naturadb.de/pflanzen/allium-fistulosum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Winterheckenzwiebel",
+              "url": "https://www.naturadb.de/pflanzen/allium-fistulosum/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "sugarloaf-chicory",
+      "names": [
+        "austrian also fleischkraut",
+        "sugarloaf chicory",
+        "zuckerhut"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 20.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Zuckerhut",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/zuckerhut.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "summer-savory",
+      "names": [
+        "bohnenkraut",
+        "specifically sommerbohnenkraut",
+        "summer savory"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 16.0,
+            "germination_temperature_optimal_max_c": 20.0
+          },
+          "sources": [
+            {
+              "title": "Kiepenkerl - Bohnenkraut",
+              "url": "https://www.kiepenkerl.de/kulturanleitungen/bohnenkraut/",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": "seed company cultivation guide"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 18,
+            "germination_days_max": 24
+          },
+          "sources": [
+            {
+              "title": "Kiepenkerl - Bohnenkraut",
+              "url": "https://www.kiepenkerl.de/kulturanleitungen/bohnenkraut/",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": "seed company cultivation guide"
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Echtes Bohnenkraut",
+              "url": "https://www.naturadb.de/pflanzen/satureja-hortensis/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Kiepenkerl - Bohnenkraut",
+              "url": "https://www.kiepenkerl.de/kulturanleitungen/bohnenkraut/",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "sweet-corn",
+      "names": [
+        "sweet corn",
+        "zuckermais"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 20.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Mais`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 10.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Mais`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 14,
+            "germination_days_max": 21
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Mais`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Zuckermais",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/zuckermais.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Mais",
+              "url": "https://www.naturadb.de/pflanzen/zea-mays/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Mais",
+              "url": "https://www.naturadb.de/pflanzen/zea-mays/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Mais",
+              "url": "https://www.naturadb.de/pflanzen/zea-mays/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "swiss-chard",
+      "names": [
+        "mangold",
+        "swiss chard"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 16.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Krautstiel, Mangold`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 6.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Krautstiel, Mangold`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 8,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Krautstiel, Mangold`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Mangold/Krautstiel",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/mangoldkrautstiel.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "biennial"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Rübe",
+              "url": "https://www.naturadb.de/pflanzen/beta-vulgaris/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "low"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Purdue Extension - Indiana Vegetable Planting Calendar (HO-186)",
+              "url": "https://www.extension.purdue.edu/extmedia/HO/HO-186-W.pdf",
+              "kind": "extension"
+            },
+            {
+              "title": "Sativa Rheinau - Mangold/Krautstiel",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/mangoldkrautstiel.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "medium"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "turmeric",
+      "names": [
+        "curcuma longa",
+        "kurkuma",
+        "turmeric"
+      ],
+      "groups": {
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun",
+              "partial_shade",
+              "shade"
+            ]
+          },
+          "sources": [
+            {
+              "title": "ICAR-IISR - Turmeric: Good Agricultural Practices (2019)",
+              "url": "https://www.indianspices.com/sites/default/files/cultivation_practices-TURMERIC-1.pdf",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "turnip",
+      "names": [
+        "autumn forms herbstrübe",
+        "speiserübe",
+        "spring forms mairübe",
+        "teltower rübchen",
+        "turnip",
+        "wasserrübe"
+      ],
+      "groups": {
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "low"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "white-cabbage",
+      "names": [
+        "weißkohl",
+        "weißkraut",
+        "white cabbage"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 18.0,
+            "germination_temperature_optimal_max_c": 22.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kopfkohl (Rot, Weiss, Wirz"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 8.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kopfkohl (Rot, Weiss, Wirz"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 6,
+            "germination_days_max": 12
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "row `Kopfkohl (Rot, Weiss, Wirz"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Weiss- und Rotkohl",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/weiss-rotkohl.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Gemüsekohl",
+              "url": "https://www.naturadb.de/pflanzen/brassica-oleracea/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "Gartenakademie Rheinland-Pfalz - Frostverträglichkeit von Gemüse- und Salatarten",
+              "url": "https://www.gartenakademie.rlp.de/Internet/global/Themen.nsf/(Web_P_GA_XP_Kat_UKat",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "wild-rocket",
+      "names": [
+        "italian rucola selvatica",
+        "perennial wall rocket",
+        "wild rocket",
+        "wilde rauke"
+      ],
+      "groups": {
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "low"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "winter-cress",
+      "names": [
+        "barbarakraut",
+        "winter cress",
+        "winterkresse"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 10.0,
+            "germination_temperature_optimal_max_c": 18.0
+          },
+          "sources": [
+            {
+              "title": "HORNBACH - FloraSelf Winterkresse 'Barbarakraut'",
+              "url": "https://www.hornbach.at/p/kraeutersamen-floraself-winterkresse-barbarakraut/12011276/",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 7,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "HORNBACH - FloraSelf Winterkresse 'Barbarakraut'",
+              "url": "https://www.hornbach.at/p/kraeutersamen-floraself-winterkresse-barbarakraut/12011276/",
+              "kind": "other"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "biennial"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Winterkresse",
+              "url": "https://www.naturadb.de/pflanzen/barbarea-vulgaris/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun",
+              "partial_shade"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Frühlings-Barbarakraut",
+              "url": "https://www.naturadb.de/pflanzen/barbarea-verna/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "medium"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Frühlings-Barbarakraut",
+              "url": "https://www.naturadb.de/pflanzen/barbarea-verna/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "hardy"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Frühlings-Barbarakraut",
+              "url": "https://www.naturadb.de/pflanzen/barbarea-verna/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "winter-purslane",
+      "names": [
+        "miner's lettuce",
+        "postelein",
+        "tellerkraut",
+        "winter purslane",
+        "winterportulak",
+        "winterpostelein"
+      ],
+      "groups": {
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "low"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    },
+    {
+      "slug": "zucchini",
+      "names": [
+        "zucchetti",
+        "zucchini"
+      ],
+      "groups": {
+        "germination_temperature_optimal": {
+          "values": {
+            "germination_temperature_optimal_min_c": 20.0,
+            "germination_temperature_optimal_max_c": 25.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Zucchetti`"
+        },
+        "germination_temperature_min_c": {
+          "values": {
+            "germination_temperature_min_c": 10.0
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Zucchetti`"
+        },
+        "germination_days": {
+          "values": {
+            "germination_days_min": 7,
+            "germination_days_max": 14
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": "`Zucchetti`"
+        },
+        "germination_requirements": {
+          "values": {
+            "germination_light_requirement": "dark"
+          },
+          "sources": [
+            {
+              "title": "Sativa Rheinau - Zucchetti",
+              "url": "https://www.sativa-rheinau.ch/hausgarten/tipps/kulturblaetter/zucchettizucchini.html",
+              "kind": "seed_supplier"
+            }
+          ],
+          "scope": ""
+        },
+        "life_cycle": {
+          "values": {
+            "life_cycle": "annual"
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Kürbis",
+              "url": "https://www.naturadb.de/pflanzen/cucurbita-pepo/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "light_requirement": {
+          "values": {
+            "light_requirement": [
+              "full_sun",
+              "partial_shade"
+            ]
+          },
+          "sources": [
+            {
+              "title": "NaturaDB - Garten-Kürbis",
+              "url": "https://www.naturadb.de/pflanzen/cucurbita-pepo/",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        },
+        "water_requirement": {
+          "values": {
+            "water_requirement": "high"
+          },
+          "sources": [
+            {
+              "title": "Bayerische Gartenakademie - Bewässerung im Haus- und Kleingarten",
+              "url": "https://lwg.bayern.de/mam/cms06/gartenakademie/dateien/bewaesserung_bericht_4.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "winter_hardiness": {
+          "values": {
+            "winter_hardiness": "not_hardy"
+          },
+          "sources": [
+            {
+              "title": "ProSpecieRara - Angaben zur Pflanzenanzucht",
+              "url": "https://cms.prospecierara.ch/assets/website/prospecierara.ch/Pflanzen/Wissen/20221214_Angaben_zur_Pflanzenzucht_by_ProSpecieRara.pdf",
+              "kind": "extension"
+            }
+          ],
+          "scope": ""
+        },
+        "nutrient_demand": {
+          "values": {
+            "nutrient_demand": "high"
+          },
+          "sources": [
+            {
+              "title": "BUND Region Hannover - Stark-, Mittel- und Schwachzehrer im Gemüse- und Kräutergarten",
+              "url": "https://bund-region-hannover.de/fileadmin/hannover/BUND_aktiv/Universum_Kleingarten/Publikationen_zum_Download/Handreichung_Stark-_Mittel-_und_Schwachzehrer.pdf",
+              "kind": "reference"
+            }
+          ],
+          "scope": ""
+        }
+      }
+    }
+  ]
+}

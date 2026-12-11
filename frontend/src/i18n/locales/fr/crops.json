@@ -2306,7 +2306,65 @@
       }
     },
     "publishPendingDraftUpdated": "Votre brouillon en attente pour « {{name}} » a été mis à jour avec les valeurs actuelles.",
-    "publishPendingDraftUnchanged": "Votre brouillon en attente pour « {{name}} » contient déjà ces valeurs."
+    "publishPendingDraftUnchanged": "Votre brouillon en attente pour « {{name}} » contient déjà ces valeurs.",
+    "provenance": {
+      "manageAction": "Sources et protection",
+      "protected": "Protégé",
+      "protectedInherited": "Hérité · Protégé",
+      "inherited": "Hérité",
+      "proposedSourceLabel": "Source proposée (non vérifiée)",
+      "status": {
+        "community": "Communauté",
+        "reviewed": "Vérifié",
+        "curated": "Consolidé",
+        "sourceProvided": "Source indiquée"
+      },
+      "sourceKinds": {
+        "reference": "Ouvrage de référence",
+        "extension": "Fiche technique / conseil",
+        "trial": "Essai / données terrain",
+        "seed_supplier": "Semencier",
+        "community": "Retour d’expérience",
+        "other": "Autre source"
+      },
+      "errors": {
+        "protectedRequiresReview": "Cette valeur est protégée et ne peut être modifiée que par une proposition soumise à modération."
+      },
+      "moderation": {
+        "currentSource": "Source actuelle",
+        "protectedChangeHint": "Valeur protégée : l’approbation ne transfère pas l’ancienne source à la nouvelle valeur sans nouvelle validation explicite.",
+        "curateAction": "Définir la source et le statut",
+        "curationHeading": "Source et statut de ce groupe de champs",
+        "cancelCuration": "Annuler"
+      },
+      "dialog": {
+        "title": "Gérer les sources et la protection",
+        "intro": "Définissez par groupe de champs le statut de vérification, la protection en écriture, les sources et le contexte.",
+        "noPopulatedGroups": "Cette fiche ne contient encore aucun groupe de champs renseigné.",
+        "fieldGroupLabel": "Groupe de champs",
+        "speciesContext": "Source actuelle au niveau de l’espèce cultivée",
+        "statusLabel": "Statut",
+        "protectedLabel": "Protéger contre les modifications directes",
+        "protectedHint": "Les comptes non modérateurs ne peuvent modifier les valeurs protégées qu’en soumettant une proposition.",
+        "protectedRequiresReviewed": "La protection est réservée aux valeurs vérifiées ou consolidées.",
+        "scopeLabel": "Périmètre / contexte (facultatif)",
+        "scopePlaceholder": "ex. : Europe centrale, plein champ",
+        "sourcesHeading": "Sources",
+        "addSource": "Ajouter une source",
+        "noSources": "Aucune source renseignée pour le moment.",
+        "sourceTitle": "Titre de la source",
+        "sourceUrl": "Lien (facultatif, https://…)",
+        "sourceKind": "Type de source",
+        "sourceNote": "Remarque (facultatif)",
+        "removeSource": "Supprimer la source",
+        "sourceTitleRequired": "Veuillez saisir un titre pour chaque source.",
+        "sourceUrlInvalid": "Veuillez saisir une adresse http ou https valide.",
+        "clearAction": "Effacer les informations",
+        "saveAction": "Enregistrer",
+        "saveSuccess": "Les sources et la protection ont été enregistrées.",
+        "saveError": "Impossible d’enregistrer les sources et la protection."
+      }
+    }
   },
   "commands": {
     "focusSearch": "Aller à la recherche de cultures (/)",

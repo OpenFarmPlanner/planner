@@ -2306,7 +2306,65 @@
       }
     },
     "publishPendingDraftUpdated": "O teu rascunho pendente para «{{name}}» foi atualizado com os valores atuais.",
-    "publishPendingDraftUnchanged": "O teu rascunho pendente para «{{name}}» já contém estes valores."
+    "publishPendingDraftUnchanged": "O teu rascunho pendente para «{{name}}» já contém estes valores.",
+    "provenance": {
+      "manageAction": "Fontes e proteção",
+      "protected": "Protegido",
+      "protectedInherited": "Herdado · Protegido",
+      "inherited": "Herdado",
+      "proposedSourceLabel": "Fonte proposta (não revista)",
+      "status": {
+        "community": "Comunidade",
+        "reviewed": "Revisto",
+        "curated": "Curado",
+        "sourceProvided": "Fonte indicada"
+      },
+      "sourceKinds": {
+        "reference": "Literatura técnica",
+        "extension": "Ficha técnica / aconselhamento",
+        "trial": "Ensaio / dados de campo",
+        "seed_supplier": "Fornecedor de sementes",
+        "community": "Experiência prática",
+        "other": "Outra fonte"
+      },
+      "errors": {
+        "protectedRequiresReview": "Este valor está protegido e só pode ser alterado através de uma proposta sujeita a revisão."
+      },
+      "moderation": {
+        "currentSource": "Fonte atual",
+        "protectedChangeHint": "Valor protegido: aprovar a alteração não transfere a fonte anterior para o novo valor, salvo definição explícita.",
+        "curateAction": "Definir fonte e estado",
+        "curationHeading": "Fonte e estado para este grupo de campos",
+        "cancelCuration": "Descartar"
+      },
+      "dialog": {
+        "title": "Gerir fontes e proteção",
+        "intro": "Defina por grupo de campos o estado de revisão, a proteção contra edições diretas, as fontes e o contexto.",
+        "noPopulatedGroups": "Este registo ainda não tem grupos de campos preenchidos.",
+        "fieldGroupLabel": "Grupo de campos",
+        "speciesContext": "Fonte atual ao nível da espécie cultivada",
+        "statusLabel": "Estado",
+        "protectedLabel": "Proteger contra alterações diretas",
+        "protectedHint": "As contas sem moderação só podem propor alterações a valores protegidos para revisão.",
+        "protectedRequiresReviewed": "A proteção só está disponível para valores revistos ou curados.",
+        "scopeLabel": "Âmbito / contexto (opcional)",
+        "scopePlaceholder": "ex.: Europa Central, ar livre",
+        "sourcesHeading": "Fontes",
+        "addSource": "Adicionar fonte",
+        "noSources": "Ainda não foram adicionadas fontes.",
+        "sourceTitle": "Título da fonte",
+        "sourceUrl": "Ligação (opcional, https://…)",
+        "sourceKind": "Tipo de fonte",
+        "sourceNote": "Nota (opcional)",
+        "removeSource": "Remover fonte",
+        "sourceTitleRequired": "Indique um título para cada fonte.",
+        "sourceUrlInvalid": "Indique um endereço http ou https válido.",
+        "clearAction": "Limpar dados",
+        "saveAction": "Guardar",
+        "saveSuccess": "Fontes e proteção guardadas.",
+        "saveError": "Não foi possível guardar as fontes e a proteção."
+      }
+    }
   },
   "commands": {
     "focusSearch": "Focar pesquisa de culturas (/)",
