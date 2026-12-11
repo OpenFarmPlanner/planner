@@ -214,7 +214,9 @@ test('corrects a partial parcel measurement without filling in the missing side'
   await page.locator(`[data-graphical-object-target="field:${parcel.id}"]`).press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Falsche Maße berichtigen' }).click();
   const panel = page.getByRole('region', { name: 'Falsche Maße berichtigen' });
-  await panel.getByRole('textbox', { name: 'Länge (m)' }).fill('10');
+  const length = panel.getByRole('textbox', { name: 'Länge (m)' });
+  await expect(length).toBeFocused();
+  await length.fill('10');
   const width = panel.getByRole('textbox', { name: 'Breite (m)' });
   const save = panel.getByRole('button', { name: 'Speichern', exact: true });
   await expect(width).toHaveValue('');
