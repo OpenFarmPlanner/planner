@@ -130,6 +130,23 @@ class OperatorAlertsTest(APITestCase):
         self.assertEqual(client.post(URL, REPORT, format='json').status_code, 403)
         self.assertEqual(len(mail.outbox), 1)
 
+    def test_session_report_needs_the_site_origin_not_an_opaque_one(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        token = 'a' * 32
+        client.cookies['csrftoken'] = token
+
+        def deliver(origin: str) -> int:
+            return client.post(
+                URL, REPORT, format='json', HTTP_X_CSRFTOKEN=token, HTTP_ORIGIN=origin
+            ).status_code
+
+        # Firefox and WebKit send `Origin: null` for a no-referrer POST; it stays untrusted.
+        self.assertEqual(deliver('null'), 403)
+        self.assertFalse(mail.outbox)
+        self.assertEqual(deliver('http://testserver'), 204)
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_trusted_peer_and_global_limits(self):
         for i in range(12):
             self.assertEqual(

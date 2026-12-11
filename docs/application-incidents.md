@@ -44,8 +44,15 @@ and subject are fixed by the server, which adds UTC time and its installed relea
 This release identifies the serving API. A stale browser bundle can be older.
 There are no project IDs, full URLs, field values, accounts, exception messages,
 stacks, or script paths in the incident data. Request cookies and the CSRF token
-are used only by the ordinary same-origin session transport. The reporter omits the
-referrer and project headers.
+are used only by the ordinary same-origin session transport. The reporter sends no
+project headers, and its `strict-origin` referrer policy limits the Referer to the
+bare site origin, without path or query. It must not use `no-referrer`: Firefox and
+WebKit then send `Origin: null`, which Django's session CSRF origin check rejects
+with 403, so logged-in reports never arrive. The server deliberately does not trust
+`null` or exempt the endpoint from CSRF. The cross-browser suite
+(`e2e-cross-browser/application-incident-report.spec.ts`) checks authenticated
+delivery in Chromium, Firefox and WebKit. WebKit runs it without the service worker,
+because Playwright cannot route requests that pass through a worker there.
 
 Django sends the first eligible event immediately on a background thread. Identical
 category/operation/field/code combinations share a 15-minute cooldown across clients,

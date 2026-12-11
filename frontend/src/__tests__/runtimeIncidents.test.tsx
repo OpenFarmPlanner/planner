@@ -34,6 +34,10 @@ describe('global runtime incidents', () => {
     expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
       category, operation: 'app_runtime', field: 'unknown', code: 'unknown', status: 0, locale: 'de',
     });
+    // `no-referrer` makes Firefox and WebKit send `Origin: null`, which the session CSRF check rejects.
+    const init = post.mock.calls[0][1];
+    expect(init).toMatchObject({ mode: 'same-origin', credentials: 'same-origin', referrerPolicy: 'strict-origin' });
+    expect(Object.keys(init?.headers ?? {})).not.toContain('X-Project-Id');
   });
 
   it('ignores external origins, extensions, HTTP failures, offline and canceled requests', () => {

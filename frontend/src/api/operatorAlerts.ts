@@ -29,10 +29,12 @@ export function reportApplicationIncident(
   if (error && typeof error === 'object') reported.add(error);
   // A separate, same-origin fetch cannot invoke application interceptors or
   // attach project headers. Its failure must never enter global error handling.
+  // `strict-origin` keeps the page path out of the Referer; `no-referrer` would
+  // make Firefox and WebKit send `Origin: null`, which fails the session CSRF check.
   void (async () => {
     const csrf = readCookie('csrftoken');
     await fetch(`${normalizeBasePath(import.meta.env.BASE_URL)}api/client-errors/application/`, {
-      method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer',
+      method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', referrerPolicy: 'strict-origin',
       headers: { 'Content-Type': 'application/json', ...(csrf && { 'X-CSRFToken': csrf }) },
       body: JSON.stringify({
         category, operation, status, field: fields.has(field) ? field : 'unknown',
