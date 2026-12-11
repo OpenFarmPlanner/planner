@@ -49,7 +49,14 @@
     "applyRemainingArea": "Restfläche übernehmen",
     "applyBedArea": "Beetfläche übernehmen",
     "successionLimit_one": "Beetfläche überschritten. Auf {{crop}} kann frühestens {{count}} Tag nach Erntebeginn ({{date}}) eine Folgekultur folgen.",
-    "successionLimit_other": "Beetfläche überschritten. Auf {{crop}} kann frühestens {{count}} Tage nach Erntebeginn ({{date}}) eine Folgekultur folgen."
+    "successionLimit_other": "Beetfläche überschritten. Auf {{crop}} kann frühestens {{count}} Tage nach Erntebeginn ({{date}}) eine Folgekultur folgen.",
+    "reductionBlocked": {
+      "rows": "Die Fläche dieses Anbauplans ergibt sich aus seinen Reihen und wird hier nicht verkleinert. Ändere die Reihen im Anbauplan.",
+      "layout": "Dieser Anbauplan ist in der Grafik platziert; seine Fläche wird hier nicht verkleinert. Ändere sie in der Grafik.",
+      "individual": "Dieser Anbauplan besteht aus Einzelpflanzen; seine Fläche wird hier nicht verkleinert.",
+      "recorded_work": "Für diesen Anbauplan sind schon Termine, Ernten oder Ausfälle erfasst; seine Fläche wird deshalb nicht automatisch verkleinert.",
+      "unsupported": "Die Fläche dieses Anbauplans kann hier nicht verkleinert werden."
+    }
   },
   "placeholders": {
     "selectCrop": "Kultur wählen",

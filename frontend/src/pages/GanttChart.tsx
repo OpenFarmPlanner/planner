@@ -13,6 +13,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlin
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import { useTranslation } from '../i18n';
 import {
@@ -28,6 +29,7 @@ import {
   useTheme,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
+import { visuallyHidden } from '@mui/utils';
 import { TypeaheadSelect as Select } from '../components/inputs/TypeaheadSelect';
 import {
   bedAPI,
@@ -114,6 +116,7 @@ import {
 } from './ganttChartUtils';
 import { useGanttContextMenu } from './useGanttContextMenu';
 import { useGanttTaskActions } from './useGanttTaskActions';
+import { planIdFromTaskId, useCalendarMoveCapacity, withCalendarDragPreview } from './useCalendarMoveCapacity';
 import { useOccupancyHierarchyFilter } from './useOccupancyHierarchyFilter';
 import { getFirstMissingCultivationPlanRequirement, getTranslatedProjectSetupActions } from './requirementFlow';
 import {
@@ -295,13 +298,58 @@ function GanttChartPage() {
   const hasBedCapacityInputs = Boolean(seasonStartText && seasonEndText) && beds.length > 0;
   const canShowUtilization = calendarMode === 'occupancy' && hasBedCapacityInputs;
   const showBedCapacity = canShowUtilization && showUtilization;
+  const resolvedLocale = useMemo(
+    () => resolveLocaleFromLanguage(i18n.resolvedLanguage || i18n.language || 'de'),
+    [i18n.language, i18n.resolvedLanguage],
+  );
+  const refreshPlantingPlans = useCallback(async (): Promise<void> => {
+    const plans = await plantingPlanAPI.listAll();
+    setPlantingPlans(plans.results);
+  }, []);
+
+  const handlePlanMoveSaved = useCallback((): void => {
+    setError(null);
+    // Moving a plan can start or end a harvest overlap with other plans on
+    // its bed, whose faded harvest bars come from the server.
+    void refreshPlantingPlans().catch((refreshError: unknown) => {
+      console.error('Error reloading planting plans after an update:', refreshError);
+    });
+  }, [refreshPlantingPlans]);
+
+  const handlePlanMoveFailed = useCallback(async (err: unknown): Promise<void> => {
+    console.error('Error updating planting plan:', err);
+    setError(extractApiErrorMessage(err, t, t('ganttChart:errors.updatePlan')));
+    try {
+      await refreshPlantingPlans();
+    } catch (refreshError) {
+      console.error('Error reloading planting plans after failed update:', refreshError);
+    }
+    setGanttRenderKey((value) => value + 1);
+  }, [refreshPlantingPlans, t]);
+
+  const calendarMoveCapacity = useCalendarMoveCapacity({
+    beds,
+    plantingPlans,
+    setPlantingPlans,
+    numberLocale: resolvedLocale,
+    t,
+    onSaved: handlePlanMoveSaved,
+    onFailed: (err) => { void handlePlanMoveFailed(err); },
+  });
+  const { dragPreview, dragConflict } = calendarMoveCapacity;
+
   // Occupancy views show the operational schedule (#2371); shifts keep editing the plans.
   const operationalPlans = useMemo(() => plantingPlans.map(toOperationalPlan), [plantingPlans]);
+  // The band follows a move drag live, one recalculation per day moved.
+  const capacityPlans = useMemo(
+    () => withCalendarDragPreview(operationalPlans, showBedCapacity ? dragPreview : null),
+    [dragPreview, operationalPlans, showBedCapacity],
+  );
   const capacityTimelines = useMemo(() => (
     showBedCapacity && seasonStartText && seasonEndText
-      ? buildBedCapacityTimelines(beds, operationalPlans, seasonStartText, seasonEndText)
+      ? buildBedCapacityTimelines(beds, capacityPlans, seasonStartText, seasonEndText)
       : null
-  ), [beds, operationalPlans, seasonEndText, seasonStartText, showBedCapacity]);
+  ), [beds, capacityPlans, seasonEndText, seasonStartText, showBedCapacity]);
   // The visible time axis follows the actual data range of the season's plans
   // rather than the season's calendar year: it starts at the earliest planting
   // date and ends at the latest relevant date (harvest end), even when that
@@ -687,20 +735,14 @@ function GanttChartPage() {
     };
   }, [canLoadCalendar, fetchCalendarData]);
 
-  const refreshPlantingPlans = useCallback(async (): Promise<void> => {
-    const plans = await plantingPlanAPI.listAll();
-    setPlantingPlans(plans.results);
-  }, []);
-
   const handleTaskUpdate = async (_groupId: string, updatedTask: GanttTask) => {
     try {
-      const planIdMatch = updatedTask.id.match(/^plan-(\d+)-/);
-      if (!planIdMatch) {
+      const planId = planIdFromTaskId(updatedTask.id);
+      if (planId === null) {
         console.error('Could not extract plan ID from task:', updatedTask.id);
         return;
       }
 
-      const planId = parseInt(planIdMatch[1], 10);
       const plan = plantingPlans.find((entry) => entry.id === planId);
       if (!plan) {
         console.error('Could not find planting plan:', planId);
@@ -742,25 +784,10 @@ function GanttChartPage() {
         } : entry
       )));
 
-      const response = await plantingPlanAPI.update(planId, updatedPlan as PlantingPlan);
-      setPlantingPlans((previous) => previous.map((entry) => (
-        entry.id === planId ? response.data : entry
-      )));
-      setError(null);
-      // Moving a plan can start or end a harvest overlap with other plans on
-      // its bed, whose faded harvest bars come from the server.
-      void refreshPlantingPlans().catch((refreshError: unknown) => {
-        console.error('Error reloading planting plans after an update:', refreshError);
-      });
+      // The server checks the stored dates against the bed's free area (#1519).
+      await calendarMoveCapacity.commitMove(plan, updatedPlan as PlantingPlan);
     } catch (err) {
-      console.error('Error updating planting plan:', err);
-      setError(extractApiErrorMessage(err, t, t('ganttChart:errors.updatePlan')));
-      try {
-        await refreshPlantingPlans();
-      } catch (refreshError) {
-        console.error('Error reloading planting plans after failed update:', refreshError);
-      }
-      setGanttRenderKey((value) => value + 1);
+      await handlePlanMoveFailed(err);
     }
   };
 
@@ -880,10 +907,6 @@ function GanttChartPage() {
     ));
   }, [crops, ganttTaskLabels, plantingPlans, seedlingSearchText]);
 
-  const resolvedLocale = useMemo(
-    () => resolveLocaleFromLanguage(i18n.resolvedLanguage || i18n.language || 'de'),
-    [i18n.language, i18n.resolvedLanguage],
-  );
   const ganttLocaleText = useMemo(() => ({
     title: calendarMode === 'seedlings'
       ? t('ganttChart:chartLocaleText.titleSeedlings')
@@ -1748,6 +1771,14 @@ function GanttChartPage() {
       }
     : null;
 
+  // The dragged plan's growth and harvest bars share the conflict mark (#1519).
+  const conflictTaskIds = useMemo(() => {
+    if (!dragConflict) return undefined;
+    const prefix = `plan-${dragConflict.planId}-`;
+    return new Set(occupancyTaskGroups.flatMap(group => group.tasks)
+      .filter(task => task.id.startsWith(prefix)).map(task => task.id));
+  }, [dragConflict, occupancyTaskGroups]);
+
   const renderOccupancyTooltip = useCallback(({ task }: { task: GanttTask }) => (
     <Box sx={{ p: 0.5 }}>
       <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.25 }}>
@@ -1770,13 +1801,23 @@ function GanttChartPage() {
       {hasCompleteProjection && task.phaseBands?.length === 0 && (
         <Typography variant="body2">{t('ganttChart:tooltip.noSeasonalHarvest')}</Typography>
       )}
+      {dragConflict && conflictTaskIds?.has(task.id) && (
+        <Typography
+          variant="body2"
+          data-testid="calendar-move-capacity-shortage"
+          sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5, fontWeight: 600 }}
+        >
+          <ErrorOutlineIcon sx={{ fontSize: 16, color: 'error.main' }} aria-hidden />
+          {dragConflict.label}
+        </Typography>
+      )}
       {buildOccupancyTooltipDetails(task).map((detail) => (
         <Typography key={`${task.id}-${detail.labelKey}`} variant="body2" sx={{ display: 'block', lineHeight: 1.4 }}>
           {t(`ganttChart:tooltip.${detail.labelKey}`)}: {detail.value}
         </Typography>
       ))}
     </Box>
-  ), [editMode, hasCompleteProjection, t]);
+  ), [conflictTaskIds, dragConflict, editMode, hasCompleteProjection, t]);
 
   const renderSeedlingTooltip = useCallback(({ task }: { task: GanttTask }) => (
     <Box sx={{ p: 0.5 }}>
@@ -1819,6 +1860,8 @@ function GanttChartPage() {
         showProgress={false}
         darkMode={false}
         onTaskUpdate={calendarMode === 'occupancy' && editMode ? handleTaskUpdate : undefined}
+        onTaskDragPreview={calendarMode === 'occupancy' && editMode ? calendarMoveCapacity.handleTaskDragPreview : undefined}
+        conflictTaskIds={conflictTaskIds}
         onToggleGroupExpand={calendarMode === 'occupancy' ? handleToggleGroupExpand : undefined}
         onTaskDoubleClick={handleTaskDoubleClickToPlan}
         onTaskContextMenu={handleTaskContextMenu}
@@ -1973,6 +2016,12 @@ function GanttChartPage() {
               // The harvest a follow-up crop cuts short (docs/bed-occupancy.md).
               '& .rmg-task-faded-tail': {
                 backgroundImage: `repeating-linear-gradient(135deg, ${alpha(theme.palette.background.paper, 0.6)} 0 ${theme.spacing(0.5)}, transparent ${theme.spacing(0.5)} ${theme.spacing(1)})`,
+              },
+              // A move beyond the bed's free area (#1519); the drag tooltip names the shortage.
+              '& .rmg-task-item[data-conflict="true"]': {
+                outline: '2px solid',
+                outlineColor: 'error.main',
+                outlineOffset: 1,
               },
               '& .rmg-task-group-tree-row[data-clickable="true"]:hover': {
                 bgcolor: 'action.hover',
@@ -2149,6 +2198,8 @@ function GanttChartPage() {
           </MenuItem>
         ))}
       </CustomContextMenu>
+      <Box role="status" aria-live="polite" sx={visuallyHidden}>{dragConflict?.label ?? ''}</Box>
+      {calendarMoveCapacity.dialog}
       {selectedCapacity && capacityDetails && (
         <BedCapacityDetails
           timeline={selectedCapacity}

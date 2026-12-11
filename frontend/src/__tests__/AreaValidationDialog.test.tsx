@@ -58,6 +58,18 @@ const commitButton = (): HTMLElement | null =>
  * pointed at the neighbouring area still renders a plausible figure.
  */
 describe('AreaValidationDialog', () => {
+  describe('a reduction the plan does not support (#1519)', () => {
+    it('explains the restriction and offers only cancelling', () => {
+      renderDialog(state('remainingLimit', { reductionBlocker: 'recorded_work' }));
+      expect(screen.getByTestId('area-validation-reduction-blocked')).toHaveTextContent(
+        'Für diesen Anbauplan sind schon Termine, Ernten oder Ausfälle erfasst',
+      );
+      expect(commitButton()).not.toBeInTheDocument();
+      expect(queryRow('Übernommen wird')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
+    });
+  });
+
   describe('the succession limit', () => {
     const successionLimit = {
       crop_label: 'Salat',

@@ -52,6 +52,8 @@ const TaskRow: React.FC<TaskRowProps> = ({
   className = "",
   tooltipClassName = "",
   onTaskUpdate,
+  onTaskDragPreview,
+  conflictTaskIds,
   onTaskClick,
   onTaskSelect,
   onTaskDoubleClick,
@@ -149,6 +151,12 @@ const TaskRow: React.FC<TaskRowProps> = ({
     draggingTaskRef.current = taskCopy;
   };
 
+  // The drag's listeners keep the closure of the render that started it.
+  const onTaskDragPreviewRef = useRef(onTaskDragPreview);
+  useEffect(() => {
+    onTaskDragPreviewRef.current = onTaskDragPreview;
+  }, [onTaskDragPreview]);
+
   const updatePreviewTask = (task: Task) => {
     const taskCopy = {
       ...task,
@@ -157,6 +165,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
     };
     setPreviewTask(taskCopy);
     previewTaskRef.current = taskCopy;
+    if (dragTypeRef.current === "move") onTaskDragPreviewRef.current?.(taskGroupId, taskCopy);
   };
 
   // A moved task carries the tasks linked to it (same `linkGroupId`) along,
@@ -687,6 +696,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
     stopAutoScroll();
     if (onAutoScrollChange) onAutoScrollChange(false);
 
+    if (dragTypeRef.current === "move") onTaskDragPreviewRef.current?.(taskGroupId, null);
     setDraggingTask(null);
     setDragType(null);
     setPreviewTask(null);
@@ -1113,6 +1123,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
                   phaseBands={phaseBands}
                   isHovered={isHovered}
                   isDragging={isDragging}
+                  isConflict={conflictTaskIds?.has(task.id)}
                   editMode={editMode}
                   allowProgressEdit={allowProgressEdit}
                   allowTaskResize={allowTaskResize}

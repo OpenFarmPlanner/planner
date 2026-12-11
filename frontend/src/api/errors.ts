@@ -150,6 +150,8 @@ const backendMessageMap: Record<string, string> = {
   'layout_allocation_busy': 'fields:graphical.cropLayout.allocationBusy',
   'layout_overlapping_footprint': 'fields:graphical.cropLayout.overlap',
   'layout_bed_capacity': 'fields:graphical.cropLayout.capacity',
+  'bed_capacity_exceeded': 'plantingPlans:areaValidation.remainingLimitTitle',
+  'bed_capacity_reduction_unsupported': 'plantingPlans:areaValidation.reductionBlocked.unsupported',
   'layout_area_follows_layout': 'fields:graphical.cropLayout.areaFollowsLayout',
   'layout_placement_unavailable': 'fields:graphical.cropLayout.unavailable',
   'layout_placement_protected': 'fields:graphical.cropLayout.protectedAllocation',

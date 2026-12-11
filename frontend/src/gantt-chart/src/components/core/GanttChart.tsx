@@ -89,6 +89,8 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
 
       // Event handlers
       onTaskUpdate,
+      onTaskDragPreview,
+      conflictTaskIds,
       onTaskClick,
       onTaskSelect,
       onTaskDoubleClick,
@@ -1185,6 +1187,8 @@ const GanttChart = forwardRef<GanttChartRef, GanttChartProps>(
                       contextMenuLabel={resolvedContextMenuLabel}
                       progressHandleLabel={resolvedProgressHandleLabel}
                       onTaskUpdate={handleTaskUpdate}
+                      onTaskDragPreview={onTaskDragPreview}
+                      conflictTaskIds={conflictTaskIds}
                       onTaskClick={handleTaskClick}
                       onTaskSelect={handleTaskSelect}
                       onTaskDoubleClick={onTaskDoubleClick}

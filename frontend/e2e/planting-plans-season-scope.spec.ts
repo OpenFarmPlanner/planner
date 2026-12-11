@@ -422,23 +422,23 @@ test.describe('recurring harvest dates', () => {
         await page.mouse.up();
         await expect.poll(async () => (await bar.boundingBox())!.x).toBeCloseTo(originalBar.x, 0);
 
-        const updatePath = new RegExp(`/planting-plans/${plan.id}/$`);
+        const planEndpoint = (url: URL) => url.pathname === `/api/planting-plans/${plan.id}/`;
+        const isPlanUpdate = (request: Request) => request.method() === 'PUT' && planEndpoint(new URL(request.url()));
         let releaseWrite!: () => void;
         const writeHeld = new Promise<void>(resolve => { releaseWrite = resolve; });
-        await page.route(updatePath, async route => {
+        await page.route(planEndpoint, async route => {
           if (route.request().method() === 'PUT') await writeHeld;
           await route.continue();
         });
-        const nextSave = page.waitForResponse(response => response.request().method() === 'PUT'
-          && updatePath.test(response.url()));
+        const nextSave = page.waitForResponse(response => isPlanUpdate(response.request()));
         try {
           await page.mouse.move(x, y);
           await page.mouse.down();
           await page.mouse.move(x - 60, y, { steps: 8 });
           await expect.poll(async () => (await bar.boundingBox())!.x).toBeLessThan(originalBar.x - 35);
-          const pendingWrite = page.waitForRequest(entry => entry.method() === 'PUT' && updatePath.test(entry.url()));
+          const pendingWrite = page.waitForRequest(isPlanUpdate);
           await page.mouse.up();
-          await pendingWrite;
+          expect(new URL((await pendingWrite).url()).searchParams.get('check_bed_area')).toBe('true');
           await expect(bar).toHaveAttribute('data-dragging', 'false');
           await expect.poll(async () => (await bar.boundingBox())!.x).toBeLessThan(originalBar.x - 35);
           expect((await phase.boundingBox())!.x).toBeCloseTo(originalPhase.x, 0);
@@ -446,7 +446,7 @@ test.describe('recurring harvest dates', () => {
           releaseWrite();
         }
         expect((await nextSave).ok()).toBe(true);
-        await page.unroute(updatePath);
+        await page.unroute(planEndpoint);
         await apiRequest(page, 'PATCH', `/planting-plans/${plan.id}/`, {
           planting_date: '2025-03-15', clearing_date: '2028-09-10',
         });

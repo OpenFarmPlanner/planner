@@ -49,7 +49,14 @@
     "applyRemainingArea": "Resterende oppervlakte gebruiken",
     "applyBedArea": "Bedoppervlakte gebruiken",
     "successionLimit_one": "Bedoppervlakte overschreden. Een volggewas kan {{crop}} op zijn vroegst {{count}} dag na het begin van de oogst opvolgen ({{date}}).",
-    "successionLimit_other": "Bedoppervlakte overschreden. Een volggewas kan {{crop}} op zijn vroegst {{count}} dagen na het begin van de oogst opvolgen ({{date}})."
+    "successionLimit_other": "Bedoppervlakte overschreden. Een volggewas kan {{crop}} op zijn vroegst {{count}} dagen na het begin van de oogst opvolgen ({{date}}).",
+    "reductionBlocked": {
+      "rows": "De oppervlakte van deze teelt volgt uit de rijen en wordt hier niet verkleind. Wijzig de rijen in de teelt.",
+      "layout": "Deze teelt is in Grafisch geplaatst; de oppervlakte wordt hier niet verkleind. Wijzig die in Grafisch.",
+      "individual": "Deze teelt bestaat uit individuele planten; de oppervlakte wordt hier niet verkleind.",
+      "recorded_work": "Voor deze teelt zijn al datums, oogsten of teeltuitval vastgelegd; daarom wordt de oppervlakte niet automatisch verkleind.",
+      "unsupported": "De oppervlakte van deze teelt kan hier niet worden verkleind."
+    }
   },
   "placeholders": {
     "selectCrop": "Gewas kiezen",

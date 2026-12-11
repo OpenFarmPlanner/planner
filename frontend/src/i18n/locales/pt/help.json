@@ -232,7 +232,7 @@
     },
     "calendar": {
       "title": "Ajuda: calendário de cultivo",
-      "intro": "O calendário de cultivo mostra a cronologia das séries. Ajuda a identificar a ocupação, as fases de viveiro, os períodos de colheita e possíveis sobreposições.\n\nPasse o rato sobre os registos para ver mais detalhes.\n\nCom «Mover período», arraste uma série para a esquerda ou para a direita. Todas as fases da série se movem em conjunto.",
+      "intro": "O calendário de cultivo mostra a cronologia das séries. Ajuda a identificar a ocupação, as fases de viveiro, os períodos de colheita e possíveis sobreposições.\n\nPasse o rato sobre os registos para ver mais detalhes.\n\nCom «Mover período», arraste uma série para a esquerda ou para a direita. Todas as fases da série se movem em conjunto. Se a área livre do canteiro não chegar, a barra fica contornada a vermelho e é indicada a área em falta. Ao largá-la, pode utilizar a área restante ou cancelar.",
       "symbolsTitle": "Ícones e controlos",
       "symbols": {
         "tabs": "Alternar entre vistas de ocupação e de viveiro",

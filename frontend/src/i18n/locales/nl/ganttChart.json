@@ -168,6 +168,7 @@
     "total": "Bedoppervlakte {{total}} m²",
     "unknownBed": "Bedoppervlakte onbekend",
     "incomplete": "Vrije ruimte onbekend · {{total}} · {{used}}",
+    "moveShortage": "{{area}} te weinig beschikbaar",
     "status": {
       "free": "Helemaal vrij",
       "partial": "Deels bezet",

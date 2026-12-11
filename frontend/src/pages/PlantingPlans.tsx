@@ -67,7 +67,7 @@ import {
   plantingPlanAPI,
   type PlantingPlan,
 } from "../api/api";
-import type { Crop, PlanActualHarvest, PlanCultivationType, SuccessionLimit, TimingWindowFinding } from "../api/types";
+import type { Crop, PlanActualHarvest, PlanCultivationType, TimingWindowFinding } from "../api/types";
 import { extractApiErrorMessage, isAreaInputSpacingMissingError, translateApiWarningCode } from "../api/errors";
 import { HarvestDialog, type HarvestPlanContext } from "../harvests/HarvestDialog";
 import { formatHarvestQuantity, formatHarvestTotals } from "../harvests/harvestDisplay";
@@ -178,7 +178,14 @@ import {
   sowingDateFromPlantingDate,
 } from "./planFormRules";
 
-import { useAreaValidationDialog, type AreaValidationDialogState } from "./useAreaValidationDialog";
+import {
+  areaCapacityFromResponse,
+  areaValidationAcceptedArea,
+  areaValidationMode,
+  useAreaValidationDialog,
+  type AreaCapacity,
+  type AreaValidationDialogState,
+} from "./useAreaValidationDialog";
 import { AreaValidationDialog } from "../components/planting-plans/AreaValidationDialog";
 import { MobilePlanFormDialog } from "../components/planting-plans/MobilePlanFormDialog";
 import { CropSpacingEditAction } from "../components/planting-plans/CropSpacingEditAction";
@@ -2500,13 +2507,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
    * rejected here. Null skips the check (no bed, no bed area, or the check
    * failed: a failed check never blocks a save).
    */
-  const fetchCapacityForRow = async (row: PlantingPlanRow): Promise<{
-    bedArea: number;
-    occupiedArea: number;
-    availableArea: number;
-    areaCapacityKnown: boolean;
-    successionLimit?: SuccessionLimit | null;
-  } | null> => {
+  const fetchCapacityForRow = async (row: PlantingPlanRow): Promise<AreaCapacity | null> => {
     const rowBedId = getPlanBedId(row);
     if (rowBedId === null) {
       return null;
@@ -2532,16 +2533,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           ...(row.cultivation_type === undefined ? {} : { cultivation_type: row.cultivation_type }),
         } : {}),
       });
-      if (!data.has_bed_area) {
-        return null;
-      }
-      return {
-        bedArea: data.bed_area_sqm,
-        occupiedArea: data.overlapping_used_area_sqm,
-        availableArea: data.unallocated_measured_area_sqm ?? data.remaining_area_sqm ?? 0,
-        areaCapacityKnown: data.area_capacity_known ?? true,
-        successionLimit: data.succession_limit ?? null,
-      };
+      return areaCapacityFromResponse(data);
     } catch (error) {
       console.error("Error checking the remaining bed area:", error);
       return null;
@@ -2576,7 +2568,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   };
 
   const commitAreaValidationDialogValue = async (dialog: AreaValidationDialogState): Promise<void> => {
-    const nextArea = dialog.mode === "bedLimit" ? dialog.bedArea : dialog.availableArea;
+    const nextArea = areaValidationAcceptedArea(dialog);
     const row = mobileRows.find((item) => item.id === dialog.rowId);
     const draftValues = buildAreaAndPlantsDraft(row, nextArea, dialog.cropId, dialog.plantsCount);
 
@@ -3550,52 +3542,23 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             if (requestedArea === null) {
               return true;
             }
-            const isRemainingAreaLimited = capacity.availableArea < capacity.bedArea;
-            if (isRemainingAreaLimited && capacity.availableArea <= 0) {
-              openAreaValidationDialog({
-                rowId: row.id,
-                requestedArea,
-                availableArea: capacity.availableArea,
-                bedArea: capacity.bedArea,
-                occupiedArea: capacity.occupiedArea,
-                areaCapacityKnown: capacity.areaCapacityKnown,
-                cropId: row.crop ?? undefined,
-                plantsCount: row.plants_count,
-                mode: "noRemainingArea",
-                successionLimit: capacity.successionLimit,
-              });
-              return false;
+            const mode = areaValidationMode(capacity, requestedArea);
+            if (mode === null) {
+              return true;
             }
-            if (isRemainingAreaLimited && requestedArea > capacity.availableArea) {
-              openAreaValidationDialog({
-                rowId: row.id,
-                requestedArea,
-                availableArea: capacity.availableArea,
-                bedArea: capacity.bedArea,
-                occupiedArea: capacity.occupiedArea,
-                areaCapacityKnown: capacity.areaCapacityKnown,
-                cropId: row.crop ?? undefined,
-                plantsCount: row.plants_count,
-                mode: "remainingLimit",
-                successionLimit: capacity.successionLimit,
-              });
-              return false;
-            }
-            if (requestedArea > capacity.bedArea) {
-              openAreaValidationDialog({
-                rowId: row.id,
-                requestedArea,
-                availableArea: capacity.availableArea,
-                bedArea: capacity.bedArea,
-                occupiedArea: capacity.occupiedArea,
-                areaCapacityKnown: capacity.areaCapacityKnown,
-                cropId: row.crop ?? undefined,
-                plantsCount: row.plants_count,
-                mode: "bedLimit",
-              });
-              return false;
-            }
-            return true;
+            openAreaValidationDialog({
+              rowId: row.id,
+              requestedArea,
+              availableArea: capacity.availableArea,
+              bedArea: capacity.bedArea,
+              occupiedArea: capacity.occupiedArea,
+              areaCapacityKnown: capacity.areaCapacityKnown,
+              cropId: row.crop ?? undefined,
+              plantsCount: row.plants_count,
+              mode,
+              ...(mode === "bedLimit" ? {} : { successionLimit: capacity.successionLimit }),
+            });
+            return false;
           }}
           loadErrorMessage={t("plantingPlans:errors.load")}
           saveErrorMessage={t("plantingPlans:errors.save")}

@@ -168,6 +168,7 @@
     "total": "{{total}} m² bed area",
     "unknownBed": "Bed area unknown",
     "incomplete": "Free area unknown · {{total}} · {{used}}",
+    "moveShortage": "{{area}} too little available",
     "status": {
       "free": "Fully available",
       "partial": "Partly occupied",

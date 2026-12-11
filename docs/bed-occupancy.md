@@ -198,6 +198,24 @@ Only project admins can change it, like the other general project settings.
   start, the minimum gap and the earliest follow-up date — for the error
   message; `succession_limit` is null when the project setting is off or the
   previous crop has no harvest start.
+- `PUT`/`PATCH /planting-plans/{id}/?check_bed_area=true` (#1519) enforces
+  the bed's area on that write. Inside the write's transaction and project
+  lock, after the derived harvest dates are recalculated, the plan's full firm
+  interval is checked with the same rule as `remaining-area` (the plan itself
+  excluded, each other plan counted once, carried-over plans included, soft
+  stages ignored, unknown area never treated as free). A shortage answers
+  `409` with `code: bed_capacity_exceeded` and a `capacity` object that mirrors
+  `remaining-area` (`bed_area_sqm`, `overlapping_used_area_sqm`,
+  `remaining_area_sqm`, `unallocated_measured_area_sqm`, the interval,
+  `succession_limit`) plus `requested_area_sqm` and `reduction_blocker`.
+  `reduction_blocker` names why the plan's area must not be reduced on this
+  route: `rows`, `layout` (placed in Graphic), `individual` or
+  `recorded_work` (recorded dates, harvests, harvest allocations or crop
+  losses); otherwise it is null. Changing the area of such a plan on this
+  route answers `409` `bed_capacity_reduction_unsupported`. Nothing is saved
+  on a `409`. Without the parameter, writes keep their previous behavior
+  (only placed layouts are checked), so the table, imports and agent clients
+  are unaffected.
 - `bed-suggestions` uses the same interval and capacity rule; its
   `blocking_plan.end_date` is the last day of the blocker's firm stage.
 
@@ -228,6 +246,21 @@ Only project admins can change it, like the other general project settings.
   the actual harvest end is hatched (`Task.fadedTailFraction`, styled from the
   theme in `GanttChart.tsx`), and the tooltip adds "Ernte endet spätestens".
   After a drag the plans are refetched so other bars follow.
+  **Shift period** checks the bed's area (#1519): while a bar is dragged,
+  the planned position is compared with the other plans' firm occupancy of
+  the same bed (`firmAreaShortage` in `bedCapacityStatus.ts`, from the list
+  data, no request per pointer event). A shortage outlines the linked bars in
+  the theme's error colour and adds "{Fläche} zu wenig verfügbar" to the
+  tooltip and a polite live region; the capacity band, when shown, follows
+  the dragged position. The drop saves with `check_bed_area=true`. A `409`
+  keeps the bar at the dropped position and opens the table's
+  `AreaValidationDialog` with the same figures and succession explanation.
+  "Restfläche übernehmen" saves the dates and the remaining area in one write
+  (the server recalculates the plant count and checks again); with no
+  remaining area, or for plans with a `reduction_blocker`, the dialog explains
+  and offers only Cancel. Cancel, Escape or closing restores the previous
+  dates. Other plans are never changed. Resizing a bar is checked on the drop
+  the same way, without the live indication.
   **Show area utilization** adds a capacity band to each visible bed. The band
   estimates free area within the selected season by counting each plan's
   stored area once through its inclusive occupancy end, including carried-over
@@ -248,10 +281,16 @@ plan. Severity info, not warning: the overlap is deliberate, allowed planning.
 `backend/farm/tests/test_bed_capacity.py` covers the rules (overlap only in the
 soft stage → info, in the firm stage → error, harvest phase shorter than the
 gap, switch off, gap 0, partial areas of several plans, several follow-ups on
-one previous crop, the symmetric check, `remaining-area` and the list fields).
+one previous crop, the symmetric check, `remaining-area` and the list fields)
+and, in `CalendarMoveCapacityApiTest`, the checked calendar write (conflict
+figures, remaining-area save, revalidation, zero remainder, tightest day,
+soft stage, carried-over plans, reduction blockers).
 Frontend: `HarvestOverlapInfo.test.tsx`, `AreaValidationDialog.test.tsx`,
-`plantingPlanSearch.test.ts`, `ganttChartUtils.test.ts` and
-`ProjectSettingsPage.test.tsx`.
+`plantingPlanSearch.test.ts`, `ganttChartUtils.test.ts`,
+`bedCapacityStatus.test.ts`, `GanttChart.test.tsx`,
+`TaskRow.linkedDrag.test.tsx` and `ProjectSettingsPage.test.tsx`; the
+Playwright regression `e2e/gantt-move-capacity.spec.ts` drags a plan into a
+valid slot, into a shortage (cancel and remaining area) and into a full bed.
 
 ### Local date-edit benchmark
 

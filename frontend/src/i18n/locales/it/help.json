@@ -232,7 +232,7 @@
     },
     "calendar": {
       "title": "Guida: calendario colturale",
-      "intro": "Il calendario colturale mostra la sequenza temporale delle serie. Ti aiuta a individuare occupazione, fasi in vivaio, periodi di raccolta e possibili sovrapposizioni.\n\nPassa il puntatore sulle voci per ulteriori dettagli.\n\nCon «Sposta periodo» trascini una serie a sinistra o a destra. Tutte le fasi della serie si spostano insieme.",
+      "intro": "Il calendario colturale mostra la sequenza temporale delle serie. Ti aiuta a individuare occupazione, fasi in vivaio, periodi di raccolta e possibili sovrapposizioni.\n\nPassa il puntatore sulle voci per ulteriori dettagli.\n\nCon «Sposta periodo» trascini una serie a sinistra o a destra. Tutte le fasi della serie si spostano insieme. Se la superficie libera dell’aiuola non basta, la barra viene contornata in rosso e viene indicata la superficie mancante. Quando la rilasci, puoi usare la superficie rimanente o annullare.",
       "symbolsTitle": "Icone e comandi",
       "symbols": {
         "tabs": "Passa dalla vista di occupazione a quella del vivaio e viceversa",

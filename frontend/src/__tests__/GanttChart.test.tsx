@@ -285,6 +285,18 @@ vi.mock('../gantt-chart/src', () => ({
             update-task
           </button>
         ) : null}
+        {firstTask && props.onTaskDragPreview ? (
+          <button
+            type="button"
+            data-testid="mock-drag-preview"
+            onClick={() => props.onTaskDragPreview(firstGroupName, {
+              id: String(firstTask.id),
+              startDate: new Date('2026-04-05'),
+            })}
+          >
+            drag-preview
+          </button>
+        ) : null}
         {props.tasks.map((group) => (
         <div key={group.name}>
           <span>{group.name}</span>
@@ -1613,11 +1625,125 @@ describe('GanttChartPage', () => {
       // Optimistic, while the request is still pending: same four-day offset.
       expect(isoOf(findPlanTask('harvest')?.startDate)).toBe('2026-05-05');
       expect(isoOf(findPlanTask('harvest')?.endDate)).toBe('2026-05-15');
-      // Only the planting date changes in the payload; the backend derives the harvest.
+      // Only the planting date changes in the payload; the backend derives the harvest
+      // and checks the bed's free area for the stored dates (#1519).
       expect(mocks.planUpdate).toHaveBeenCalledWith(10, expect.objectContaining({
         planting_date: '2026-04-05',
         harvest_date: '2026-05-01',
-      }));
+      }), { checkBedArea: true });
+    });
+
+    const capacityConflict = (remaining: number, extra: Record<string, unknown> = {}) => ({
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          code: 'bed_capacity_exceeded',
+          detail: 'The bed has insufficient area for this plan during this period.',
+          capacity: {
+            bed_id: 3, bed_area_sqm: 30, has_bed_area: true, area_capacity_known: true,
+            overlapping_used_area_sqm: 30 - remaining, remaining_area_sqm: remaining,
+            unallocated_measured_area_sqm: remaining, start_date: '2026-04-05',
+            end_date: '2026-05-15', harvest_start_date: '2026-05-05', succession_limit: null,
+            requested_area_sqm: 20, reduction_blocker: null, ...extra,
+          },
+        },
+      },
+    });
+
+    it('keeps a move beyond the free area pending and saves it with the remaining area', async () => {
+      mocks.planList.mockResolvedValue({ data: { results: [{ ...initialPlan, area_usage_sqm: 20 }] } });
+      mocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: 'Salat' }] } });
+      mocks.planUpdate
+        .mockRejectedValueOnce(capacityConflict(12))
+        .mockResolvedValueOnce({ data: { ...initialPlan, planting_date: '2026-04-05', area_usage_sqm: 12 } });
+
+      await renderAndDropGrowthBar();
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('Verfügbare Restfläche: 12,00 m²');
+      expect(dialog).toHaveTextContent('Angefragt: 20,00 m²');
+      // The move stays where it was dropped while the grower decides.
+      expect(isoOf(findPlanTask('growth')?.startDate)).toBe('2026-04-05');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restfläche übernehmen' }));
+
+      await waitFor(() => expect(mocks.planUpdate).toHaveBeenCalledTimes(2));
+      expect(mocks.planUpdate).toHaveBeenLastCalledWith(10, expect.objectContaining({
+        planting_date: '2026-04-05', area_input_value: 12, area_input_unit: 'M2',
+      }), { checkBedArea: true });
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('restores the stored dates when the pending move is cancelled', async () => {
+      mocks.planList.mockResolvedValue({ data: { results: [initialPlan] } });
+      mocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: 'Salat' }] } });
+      mocks.planUpdate.mockRejectedValueOnce(capacityConflict(12));
+
+      await renderAndDropGrowthBar();
+
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(isoOf(findPlanTask('growth')?.startDate)).toBe('2026-04-01');
+      expect(isoOf(findPlanTask('harvest')?.startDate)).toBe('2026-05-01');
+      expect(mocks.planUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers only cancelling when no area is left', async () => {
+      mocks.planList.mockResolvedValue({ data: { results: [initialPlan] } });
+      mocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: 'Salat' }] } });
+      mocks.planUpdate.mockRejectedValueOnce(capacityConflict(0));
+
+      await renderAndDropGrowthBar();
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('Für dieses Beet ist im gewählten Zeitraum keine freie Fläche verfügbar.');
+      expect(within(dialog).queryByRole('button', { name: 'Restfläche übernehmen' })).not.toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+      await waitFor(() => expect(isoOf(findPlanTask('growth')?.startDate)).toBe('2026-04-01'));
+    });
+
+    it('explains rows instead of reducing their area', async () => {
+      mocks.planList.mockResolvedValue({ data: { results: [initialPlan] } });
+      mocks.cropList.mockResolvedValue({ data: { results: [{ id: 5, name: 'Salat' }] } });
+      mocks.planUpdate.mockRejectedValueOnce(capacityConflict(12, { reduction_blocker: 'rows' }));
+
+      await renderAndDropGrowthBar();
+
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByTestId('area-validation-reduction-blocked')).toHaveTextContent(
+        'Die Fläche dieses Anbauplans ergibt sich aus seinen Reihen',
+      );
+      expect(within(dialog).queryByRole('button', { name: 'Restfläche übernehmen' })).not.toBeInTheDocument();
+    });
+
+    it('marks a drag beyond the free area without colour alone and without a request', async () => {
+      mocks.bedList.mockResolvedValue({ data: { results: [{ id: 3, name: 'Beet 1', field: 2, area_sqm: 30 }] } });
+      // The mock drags plan 10 from 1 March to 5 April, into the neighbour's firm stage.
+      mocks.planList.mockResolvedValue({ data: { results: [
+        { ...initialPlan, planting_date: '2026-03-01', harvest_date: '2026-03-15', harvest_end_date: '2026-03-31',
+          area_usage_sqm: 20, bed_layout_period: { start: '2026-03-01', end: '2026-03-28', occupied_end: '2026-03-31' } },
+        {
+          id: 11, crop: 5, crop_name: 'Salat', bed: 3, planting_date: '2026-03-30', harvest_date: '2026-05-01',
+          area_usage_sqm: 18, bed_layout_period: { start: '2026-03-30', end: '2026-05-10', occupied_end: '2026-05-20' },
+        },
+      ] } });
+      render(
+        <MemoryRouter>
+          <FocusManagerProvider><CommandProvider>
+            <GanttChartPage />
+          </CommandProvider></FocusManagerProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByText('Beet 1');
+      fireEvent.click(screen.getByRole('button', { name: 'Zeitraum verschieben' }));
+      fireEvent.click(await screen.findByTestId('mock-drag-preview'));
+
+      expect(await screen.findByRole('status')).toHaveTextContent('8,00 m² zu wenig verfügbar');
+      const latestProps = mocks.ganttProps.mock.calls.at(-1)?.[0] as { conflictTaskIds?: Set<string> };
+      expect(latestProps.conflictTaskIds?.has('plan-10-growth')).toBe(true);
+      expect(mocks.planUpdate).not.toHaveBeenCalled();
     });
 
     it('returns both bars to their stored dates when the move is rejected', async () => {

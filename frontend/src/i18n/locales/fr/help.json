@@ -232,7 +232,7 @@
     },
     "calendar": {
       "title": "Aide : Calendrier de culture",
-      "intro": "Le calendrier de culture montre le déroulement dans le temps de vos séries. Il vous aide à repérer l'occupation, les phases de pépinière, les périodes de récolte et les éventuels chevauchements.\n\nSurvolez les entrées pour afficher plus de détails.\n\nAvec « Déplacer la période », vous faites glisser une série vers la gauche ou la droite. Toutes les phases de la série se déplacent ensemble.",
+      "intro": "Le calendrier de culture montre le déroulement dans le temps de vos séries. Il vous aide à repérer l'occupation, les phases de pépinière, les périodes de récolte et les éventuels chevauchements.\n\nSurvolez les entrées pour afficher plus de détails.\n\nAvec « Déplacer la période », vous faites glisser une série vers la gauche ou la droite. Toutes les phases de la série se déplacent ensemble. Si la surface libre de la planche ne suffit pas, la barre est entourée de rouge et la surface manquante s’affiche. En relâchant, vous pouvez utiliser la surface restante ou annuler.",
       "symbolsTitle": "Icônes et commandes",
       "symbols": {
         "tabs": "Basculer entre la vue occupation et la vue pépinière",

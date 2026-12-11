@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { Bed, PlantingPlan } from '../api/types';
 import { indexBedCultivations, projectBedCultivation, type CropReference } from '../pages/graphicalCultivation';
 import { useBedCapacityNotices } from '../pages/useBedCapacityNotices';
-import { bedCapacitySummary, capacityWindow, firmAreaExceeded } from '../planting-plans/bedCapacityStatus';
+import { bedCapacitySummary, capacityWindow, firmAreaExceeded, firmAreaShortage } from '../planting-plans/bedCapacityStatus';
+import { shiftedOccupancyPlan } from '../planting-plans/calendarMoveCapacity';
 
 const bed: Bed = { id: 8, name: 'Overfull bed', field: 1, width_m: 1.2, length_m: 5, area_sqm: 6 };
 const plan = (id: number, area: number | null, period: NonNullable<PlantingPlan['bed_layout_period']>,
@@ -96,5 +97,46 @@ describe('bed capacity notices (#2313)', () => {
     expect(notices(firm, date('2026-05-05')).get(bed.id!)?.kind).toBe('overAllocated');
     expect(notices(firm, date('2026-08-01')).size).toBe(0);
     expect(notices(firm, date('2026-05-20'), false).size).toBe(0);
+  });
+});
+
+describe('calendar move shortage (#1519)', () => {
+  const bed30: Bed = { id: 8, name: 'Bed 30', field: 1, area_sqm: 30 };
+
+  it('reports the shortage at the tightest day of the moved firm stage, excluding the plan itself', () => {
+    const plans = [
+      plan(1, 20, { start: '2026-04-10', end: '2026-06-02', occupied_end: '2026-06-09' }),
+      plan(2, 12, { start: '2026-03-20', end: '2026-05-12' }),
+      plan(3, 6, { start: '2026-05-20', end: '2026-07-01' }),
+      plan(4, 6, { start: '2026-03-20', end: '2026-04-05' }),
+    ];
+    expect(firmAreaShortage(plans, bed30, 1)).toBe(2);
+    expect(firmAreaShortage([plans[0], plans[2], plans[3]], bed30, 1)).toBeNull();
+  });
+
+  it('fits exactly, follows a soft harvest stage and counts a listed plan once', () => {
+    const neighbour = plan(2, 10, { start: '2026-03-01', end: '2026-04-09', occupied_end: '2026-04-30' });
+    const moved = plan(1, 20, { start: '2026-04-01', end: '2026-05-01' });
+    expect(firmAreaShortage([moved, neighbour, neighbour], bed30, 1)).toBeNull();
+    const following = plan(3, 30, { start: '2026-03-01', end: '2026-04-09', occupied_end: '2026-04-30' });
+    expect(firmAreaShortage([plan(1, 30, { start: '2026-04-10', end: '2026-05-01' }), following], bed30, 1)).toBeNull();
+  });
+
+  it('claims nothing for unknown areas, individual plants or a bed without a size', () => {
+    const neighbour = plan(2, 30, { start: '2026-04-01', end: '2026-05-01' });
+    expect(firmAreaShortage([plan(1, null, { start: '2026-04-01', end: '2026-05-01' }), neighbour], bed30, 1)).toBeNull();
+    expect(firmAreaShortage([plan(1, 5, { start: '2026-04-01', end: '2026-05-01' }, { placement_mode: 'individual_bed' }), neighbour], bed30, 1)).toBeNull();
+    expect(firmAreaShortage([plan(1, 5, { start: '2026-04-01', end: '2026-05-01' }), neighbour], { ...bed30, area_sqm: null }, 1)).toBeNull();
+  });
+
+  it('shifts every occupancy date of a moved plan by whole days', () => {
+    const shifted = shiftedOccupancyPlan(plan(1, 5, { start: '2026-04-01', end: '2026-04-20', occupied_end: '2026-04-30' }, {
+      harvest_date: '2026-04-10', harvest_end_date: '2026-04-30', occupancy_end_date: '2026-04-30',
+    }), 3);
+    expect(shifted).toMatchObject({
+      planting_date: '2026-04-04', harvest_date: '2026-04-13', harvest_end_date: '2026-05-03',
+      occupancy_end_date: '2026-05-03',
+      bed_layout_period: { start: '2026-04-04', end: '2026-04-23', occupied_end: '2026-05-03' },
+    });
   });
 });

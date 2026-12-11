@@ -1,3 +1,4 @@
+import type React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TaskRow } from "../../gantt-chart/src/components/task";
@@ -35,9 +36,10 @@ const group: TaskGroup = {
   tasks: [growth, harvest, unrelated],
 };
 
-const renderRow = (onTaskUpdate = vi.fn()) => {
+const renderRow = (onTaskUpdate = vi.fn(), extra: Partial<React.ComponentProps<typeof TaskRow>> = {}) => {
   render(
     <TaskRow
+      {...extra}
       taskGroup={group}
       startDate={TIMELINE_START}
       endDate={TIMELINE_END}
@@ -147,5 +149,28 @@ describe("TaskRow linked task drag", () => {
       fireEvent.mouseUp(document);
     });
     expect(onTaskUpdate).not.toHaveBeenCalled();
+  });
+
+  it("reports the move preview while dragging and clears it at the end", () => {
+    const onTaskDragPreview = vi.fn();
+    renderRow(vi.fn(), { onTaskDragPreview });
+
+    dragBy(growth, 3 * DAY_WIDTH);
+    const [groupId, preview] = onTaskDragPreview.mock.calls.at(-1) as [string, Task];
+    expect(groupId).toBe("bed-1");
+    expect(dayDiff(preview.startDate, growth.startDate)).toBe(3);
+
+    act(() => {
+      fireEvent.keyDown(window, { key: "Escape" });
+    });
+    expect(onTaskDragPreview).toHaveBeenLastCalledWith("bed-1", null);
+  });
+
+  it("marks the bars it is told conflict", () => {
+    renderRow(vi.fn(), { conflictTaskIds: new Set([growth.id, harvest.id]) });
+
+    expect(bar(growth)).toHaveAttribute("data-conflict", "true");
+    expect(bar(harvest)).toHaveAttribute("data-conflict", "true");
+    expect(bar(unrelated)).not.toHaveAttribute("data-conflict");
   });
 });

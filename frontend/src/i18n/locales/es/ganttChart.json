@@ -168,6 +168,7 @@
     "total": "Bancal de {{total}} m²",
     "unknownBed": "Superficie del bancal desconocida",
     "incomplete": "Superficie libre desconocida · {{total}} · {{used}}",
+    "moveShortage": "Faltan {{area}}",
     "status": {
       "free": "Totalmente libre",
       "partial": "Parcialmente ocupado",

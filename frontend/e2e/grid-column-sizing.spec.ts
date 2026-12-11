@@ -35,6 +35,7 @@ test('planting plan resize, auto-fit and reset preserve sorting and visibility',
   expect(await width(sowing)).toBe(originalSowing);
 
   await page.reload();
+  await expect(gridRoot(page)).toHaveAttribute('aria-busy', 'false');
   await expect.poll(() => width(crop)).toBe(wide);
   await crop.focus();
   await crop.press('Enter');

@@ -32,6 +32,7 @@ from farm.models import (
     Season,
     Task,
 )
+from farm.planning.crop_layout_consequences import area_reduction_blocker
 from farm.planning.direct_crop_layout import direct_layout_geometry_issue
 from farm.planning.individual_graphic import GraphicSceneSerializer
 from farm.planning.individual_planting import (
@@ -46,12 +47,17 @@ from farm.services.bed_capacity import (
     LAYOUT_CAPACITY_ERRORS,
     HarvestOverlap,
     HarvestOverlapIndex,
+    PlannedBedCapacityConflict,
     SuccessionRule,
     actual_harvest_end,
     bed_occupancy_period,
     crop_layout_capacity_issue,
     direct_layout_capacity_issue,
     lock_crop_layout_project,
+    planned_area_shortage,
+    planned_occupancy_interval,
+    remaining_area_payload,
+    succession_limit_payload,
 )
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label, resolve_crop_display_name
@@ -1112,8 +1118,14 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             return None
         return _decimal_layout(current)
 
-    def check_layout_occupancy(self, project: Project, locked_bed: Bed | None = None) -> None:
-        """Verify changed bed allocations, including unplaced plans sharing a measured bed."""
+    def check_layout_occupancy(
+        self, project: Project, locked_bed: Bed | None = None, *, check_bed_area: bool = False,
+    ) -> None:
+        """Verify changed bed allocations, including unplaced plans sharing a measured bed.
+
+        ``check_bed_area`` also rejects a prospective change of an unplaced plan
+        that exceeds the bed's free area, as the Crop Calendar's moves ask (#1519).
+        """
         current = self.instance
         data = self.validated_data
         proposed = copy(current) if current else PlantingPlan(project=project)
@@ -1125,7 +1137,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if proposed.direct_area:
             self._check_direct_layout_allocation(project, current, proposed, data)
         else:
-            self._check_bed_layout_allocation(project, current, proposed, data, locked_bed)
+            self._check_bed_layout_allocation(
+                project, current, proposed, data, locked_bed, check_bed_area,
+            )
 
     def to_representation(self, instance: Any) -> dict[str, Any]:
         data = super().to_representation(instance)
@@ -1139,7 +1153,9 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
             raise _layout_error(issue)
         self._capacity_warning = issue
 
-    def _check_bed_layout_allocation(self, project, current, proposed, data, locked_bed):
+    def _check_bed_layout_allocation(
+        self, project, current, proposed, data, locked_bed, check_bed_area=False,
+    ):
         has_allocation = proposed.layout or proposed.area_usage_sqm
         if not (proposed.bed_id and has_allocation):
             return
@@ -1155,7 +1171,39 @@ class PlantingPlanSerializer(serializers.ModelSerializer):
         if proposed.layout:
             self._check_inside_bed(proposed.layout, locked_bed)
         rule = SuccessionRule.for_project(project)
+        if check_bed_area and planned:
+            self._check_planned_bed_area(current, proposed, locked_bed, rule)
         self._capacity_issue(crop_layout_capacity_issue(proposed, locked_bed, rule), planned)
+
+    def _check_planned_bed_area(
+        self, current: PlantingPlan | None, proposed: PlantingPlan, bed: Bed, rule: SuccessionRule,
+    ) -> None:
+        """Reject the stored dates and area when they exceed the bed's free area (#1519).
+
+        A changed area is accepted only for an ordinary area allocation: rows,
+        layouts, individual plants and recorded work keep their own editors.
+        """
+        blocker = area_reduction_blocker(current) if current is not None else None
+        if blocker and proposed.area_usage_sqm != current.area_usage_sqm:
+            raise PlannedBedCapacityConflict(
+                'bed_capacity_reduction_unsupported', {'reduction_blocker': blocker},
+            )
+        capacity = planned_area_shortage(proposed, bed, rule)
+        if capacity is None:
+            return
+        start, end, harvest_start = planned_occupancy_interval(proposed, rule)
+        succession_limit = succession_limit_payload(
+            capacity, rule, crop=proposed.crop, start=start, harvest_start=harvest_start,
+            language_code=self._request_language(), region=self._request_region(),
+        )
+        raise PlannedBedCapacityConflict('bed_capacity_exceeded', {
+            **remaining_area_payload(
+                capacity, start=start, end=end, harvest_start=harvest_start,
+                succession_limit=succession_limit,
+            ),
+            'requested_area_sqm': float(proposed.area_usage_sqm),
+            'reduction_blocker': blocker,
+        })
 
     def _check_direct_layout_allocation(self, project, current, proposed, data) -> None:
         if not proposed.area_usage_sqm:

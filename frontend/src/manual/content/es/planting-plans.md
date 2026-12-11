@@ -51,6 +51,7 @@ Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia 
 - Cambia entre la vista de ocupación y la de semillero.
 - Pasa el ratón sobre una entrada para ver sus detalles.
 - **Mover periodo** arrastra una serie a la izquierda o a la derecha. Todas las fases se mueven juntas.
+- Si la superficie libre del bancal no basta en el nuevo periodo, el calendario rodea la barra en rojo e indica cuánta superficie falta. Al soltarla, **Usar la superficie restante** guarda juntos el nuevo periodo y la superficie reducida; **Cancelar** deja la serie sin cambios. Si no queda superficie libre, si la superficie resulta de filas, del Gráfico o de plantas individuales, o si ya hay fechas, cosechas o pérdidas registradas, solo puedes cancelar.
 - Si una barra empieza con una fecha real, una línea discontinua marca un inicio previsto distinto. Esa barra no se mueve en el calendario: cambia la fecha real en la tabla.
 
 ## Notas y fotos

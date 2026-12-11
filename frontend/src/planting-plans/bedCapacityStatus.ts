@@ -156,3 +156,24 @@ export function capacityWindow(reference: DateWindow, shown: readonly PlantingPl
   }
   return { start, end };
 }
+
+/**
+ * How many m² the plan's firm stage lacks on its bed at the tightest day, with the
+ * plan itself counted once and the others' firm stages as stored (#1519); null when
+ * it fits or when its area, its period or the bed's size is unknown. A live estimate:
+ * the server's save check decides.
+ */
+export function firmAreaShortage(plans: readonly PlantingPlan[], bed: Bed, planId: number): number | null {
+  const capacity = bedCapacityArea(bed);
+  const plan = plans.find(item => item.id === planId);
+  const [own] = plan && plan.bed === bed.id ? allocations([plan], 'firm') : [];
+  if (capacity === null || !own) return null;
+  const others = allocations(plans.filter(item => item.bed === bed.id && item.id !== planId), 'firm');
+  // Occupied area only grows on a plan's first day, so the peak is on one of these.
+  const days = [own.start, ...others.map(item => item.start).filter(day => day > own.start && day <= own.end)];
+  const peak = Math.max(...days.map(day => others
+    .filter(item => item.start <= day && day <= item.end)
+    .reduce((total, item) => total + item.units, 0)));
+  const shortage = own.units + peak - Math.round(capacity * AREA_SCALE);
+  return shortage > 0 ? shortage / AREA_SCALE : null;
+}

@@ -232,7 +232,7 @@
     },
     "calendar": {
       "title": "Hulp: Teeltkalender",
-      "intro": "De teeltkalender toont de tijdlijn van je teelten. Daarmee herken je bezetting, opkweekfasen, oogstperiodes en mogelijke overlappingen.\n\nHoud de muisaanwijzer boven items om meer details te zien.\n\nMet ‘Periode verschuiven’ sleep je een teelt naar links of rechts. Alle fasen van de teelt verschuiven samen.",
+      "intro": "De teeltkalender toont de tijdlijn van je teelten. Daarmee herken je bezetting, opkweekfasen, oogstperiodes en mogelijke overlappingen.\n\nHoud de muisaanwijzer boven items om meer details te zien.\n\nMet ‘Periode verschuiven’ sleep je een teelt naar links of rechts. Alle fasen van de teelt verschuiven samen. Is de vrije oppervlakte van het bed te klein, dan wordt de balk rood omlijnd en de ontbrekende oppervlakte getoond. Bij het loslaten kun je de resterende oppervlakte gebruiken of annuleren.",
       "symbolsTitle": "Pictogrammen en bediening",
       "symbols": {
         "tabs": "Wisselen tussen bezetting en opkweek",

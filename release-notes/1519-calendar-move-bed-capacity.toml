@@ -1,0 +1,25 @@
+id = "1519-calendar-move-bed-capacity"
+category = "fixed"
+highlight = false
+link = "/app/gantt-chart"
+
+[text.de]
+summary = "Beim Verschieben im Anbaukalender wird die freie Beetfläche geprüft: Fehlt Fläche, kannst du die Restfläche übernehmen oder abbrechen."
+
+[text.en]
+summary = "Moving a planting plan in the crop calendar now checks the bed's free area: if area is missing, use the remaining area or cancel."
+
+[text.fr]
+summary = "Déplacer une série dans le calendrier de culture vérifie la surface libre de la planche : s’il en manque, utilisez la surface restante ou annulez."
+
+[text.es]
+summary = "Al mover una serie en el calendario de cultivos se comprueba la superficie libre del bancal: si falta, usa la superficie restante o cancela."
+
+[text.it]
+summary = "Spostando una serie nel calendario colturale si controlla la superficie libera dell’aiuola: se manca, usa la superficie rimanente o annulla."
+
+[text.pt]
+summary = "Ao mover uma série no calendário de cultivo, é verificada a área livre do canteiro: se faltar área, utilize a área restante ou cancele."
+
+[text.nl]
+summary = "Verschuiven in de teeltkalender controleert de vrije oppervlakte van het bed: ontbreekt er oppervlakte, gebruik dan de resterende oppervlakte of annuleer."
