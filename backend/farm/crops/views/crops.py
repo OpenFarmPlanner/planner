@@ -3,6 +3,7 @@
 from collections import ChainMap
 from collections.abc import Mapping
 from datetime import timedelta
+from typing import Any
 
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
@@ -989,6 +990,8 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         )) is not None:
             return error
         origin_api, origin_declared_agent = describe_contribution_origin(request)
+        proposal_reason = str(request.data.get('proposal_reason') or '').strip()[:200]
+        proposed_provenance = request.data.get('proposed_provenance')
         try:
             public_crop, duplicates, operation = publish_crop_to_public_library(
                 crop=crop,
@@ -1002,6 +1005,8 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 origin_api=origin_api,
                 origin_declared_agent=origin_declared_agent,
                 pending_parent_id=pending_parent_id,
+                proposal_reason=proposal_reason,
+                proposed_provenance=proposed_provenance,
             )
         except (
             PendingProposalLimitExceededError,
@@ -1022,6 +1027,8 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             return self._pending_crop_publication_response(
                 request, crop, public_crop, duplicates, operation,
                 publish_as_general=publish_as_general,
+                proposal_reason=proposal_reason,
+                proposed_provenance=proposed_provenance,
             )
 
         serializer = PublicCropSerializer(public_crop, context={'request': request})
@@ -1089,6 +1096,8 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
     def _pending_crop_publication_response(
         self, request, crop, public_crop, duplicates, operation, *,
         publish_as_general,
+        proposal_reason: str = '',
+        proposed_provenance: Any = None,
     ):
         origin_api, origin_declared_agent = describe_contribution_origin(request)
         is_edit = operation == 'pending_moderation_edit'
@@ -1114,17 +1123,22 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             base_revision = public_crop_proposals.proposal_base_revision(
                 public_crop, synced_version,
             )
+            summary_text = (
+                f'Update awaiting moderation: {label} — {proposal_reason}'
+                if proposal_reason else f'Update awaiting moderation: {label}'
+            )
             try:
                 submission = submit_edit_proposal(
                     public_crop=public_crop,
                     user=request.user,
                     data=proposed_data,
-                    summary=f'Update awaiting moderation: {label}',
+                    summary=summary_text,
                     origin_api=origin_api,
                     origin_declared_agent=origin_declared_agent,
                     source_project=crop.project,
                     source_crop=crop,
                     base_revision=base_revision,
+                    proposed_provenance=proposed_provenance,
                 )
             except PendingProposalLimitExceededError:
                 return self._pending_queue_limit_response()
@@ -1367,8 +1381,13 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 current_version=error.current_version,
             )
         if isinstance(error, PublicCropPermissionError):
+            extra = (
+                {'protected_groups': error.protected_groups}
+                if getattr(error, 'protected_groups', None) is not None else {}
+            )
             return api_error_response(
                 code=error.code, detail=error.message, status_code=status.HTTP_403_FORBIDDEN,
+                **extra,
             )
         assert isinstance(error, PublicCropIdentityConflictError)
         return api_error_response(
@@ -1428,6 +1447,10 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                     'pinnable': change.pinnable,
                     'pin_blocked_reason': change.pin_blocked_reason,
                     'local_inherited': change.local_inherited,
+                    'protected': change.protected,
+                    'protected_inherited': change.protected_inherited,
+                    'requires_review_for_push': change.requires_review_for_push,
+                    'provenance': change.provenance,
                 }
                 for change in changes
             ],
@@ -1465,6 +1488,8 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 return precondition_error
 
         origin_api, origin_declared_agent = describe_contribution_origin(request)
+        proposal_reason = str(request.data.get('proposal_reason') or '').strip()[:200]
+        proposed_provenance = request.data.get('proposed_provenance')
         try:
             result = sync_crop_with_public_entry(
                 crop=crop,
@@ -1478,6 +1503,8 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 origin_api=origin_api,
                 origin_declared_agent=origin_declared_agent,
                 companion_note_language=note_language({'request': request}),
+                proposal_reason=proposal_reason,
+                proposed_provenance=proposed_provenance,
             )
         except PendingProposalLimitExceededError:
             return self._pending_queue_limit_response()

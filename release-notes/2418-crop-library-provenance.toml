@@ -1,0 +1,32 @@
+id = "2418-crop-library-provenance"
+category = "improved"
+highlight = true
+link = "/app/crop-library"
+
+[text.de]
+summary = "Recherchierte Werte in der Kulturbibliothek sind jetzt pro Feldgruppe mit Quellen, Prüfstatus und Schreibschutz hinterlegt."
+details = "Geprüfte und kuratierte Felder zeigen Quelle, Status und optionalen Geltungsbereich direkt am Wert. Geschützte Werte — auch von der Kulturart übernommene — können nur über geprüfte Änderungsvorschläge geändert werden, ohne alte Quellen auf neue Werte zu übertragen. Moderatoren pflegen Status, Quellen und Schutz gezielt pro Feldgruppe."
+
+[text.en]
+summary = "Researched crop-library values are now backed by field-group provenance, curation status and write protection."
+details = "Reviewed and curated fields show their source, status and optional scope inline beneath the value. Protected values — including those inherited from the general crop entry — can only be changed through reviewed change proposals without carrying stale sources onto new values. Moderators can curate sources, status and protection per field group."
+
+[text.fr]
+summary = "Les valeurs documentées de la bibliothèque de cultures disposent désormais de sources, d’un statut de vérification et d’une protection par groupe de champs."
+details = "Les champs vérifiés et consolidés affichent directement leur source, leur statut et leur périmètre éventuel. Les valeurs protégées — y compris celles héritées de la fiche générale — ne peuvent être modifiées que par une proposition validée, sans transférer d’ancienne source vers une nouvelle valeur. Les modérateurs gèrent sources, statut et protection par groupe de champs."
+
+[text.es]
+summary = "Los valores documentados de la biblioteca de cultivos cuentan ahora con fuentes, estado de revisión y protección por grupo de campos."
+details = "Los campos revisados y curados muestran directamente su fuente, estado y ámbito opcional. Los valores protegidos — incluidos los heredados de la ficha general — solo pueden cambiarse mediante propuestas revisadas, sin trasladar fuentes antiguas a nuevos valores. La moderación gestiona fuentes, estado y protección por grupo de campos."
+
+[text.it]
+summary = "I valori documentati della biblioteca delle colture dispongono ora di fonti, stato di revisione e protezione per gruppo di campi."
+details = "I campi verificati e curati mostrano direttamente la fonte, lo stato e l’eventuale ambito. I valori protetti — inclusi quelli ereditati dalla scheda generale — possono essere modificati solo tramite proposte revisionate, senza trasferire fonti obsolete ai nuovi valori. I moderatori gestiscono fonti, stato e protezione per gruppo di campi."
+
+[text.pt]
+summary = "Os valores documentados da biblioteca de culturas passam a ter fontes, estado de revisão e proteção por grupo de campos."
+details = "Os campos revistos e curados mostram diretamente a fonte, o estado e o âmbito opcional. Os valores protegidos — incluindo os herdados da entrada geral — só podem ser alterados através de propostas revistas, sem transferir fontes antigas para novos valores. Os moderadores gerem fontes, estado e proteção por grupo de campos."
+
+[text.nl]
+summary = "Onderbouwde waarden in de gewassenbibliotheek hebben nu per veldgroep bronvermelding, controlestatus en schrijfbescherming."
+details = "Gecontroleerde en gecureerde velden tonen direct onder de waarde hun bron, status en eventuele context. Beschermde waarden — ook overgenomen van de algemene soort — kunnen alleen via beoordeelde wijzigingsvoorstellen worden aangepast, zonder oude bronnen mee te nemen naar nieuwe waarden. Moderators beheren bronnen, status en bescherming per veldgroep."

@@ -2242,7 +2242,65 @@
       }
     },
     "publishPendingDraftUpdated": "Je openstaande concept voor ‘{{name}}’ is bijgewerkt met de huidige waarden.",
-    "publishPendingDraftUnchanged": "Je openstaande concept voor ‘{{name}}’ bevat deze waarden al."
+    "publishPendingDraftUnchanged": "Je openstaande concept voor ‘{{name}}’ bevat deze waarden al.",
+    "provenance": {
+      "manageAction": "Bronnen & bescherming",
+      "protected": "Beschermd",
+      "protectedInherited": "Overgenomen · Beschermd",
+      "inherited": "Overgenomen",
+      "proposedSourceLabel": "Voorgestelde bron (niet gecontroleerd)",
+      "status": {
+        "community": "Community",
+        "reviewed": "Gecontroleerd",
+        "curated": "Gecureerd",
+        "sourceProvided": "Bron opgegeven"
+      },
+      "sourceKinds": {
+        "reference": "Vakliteratuur",
+        "extension": "Teeltadvies / infoblad",
+        "trial": "Proef / praktijkgegevens",
+        "seed_supplier": "Zaadleverancier",
+        "community": "Praktijkervaring",
+        "other": "Overige bron"
+      },
+      "errors": {
+        "protectedRequiresReview": "Deze waarde is beschermd en kan alleen via een beoordeeld wijzigingsvoorstel worden aangepast."
+      },
+      "moderation": {
+        "currentSource": "Huidige bron",
+        "protectedChangeHint": "Beschermde waarde: bij goedkeuring wordt de vorige bron niet meegenomen naar de nieuwe waarde, tenzij je nieuwe brongegevens instelt.",
+        "curateAction": "Bron & status instellen",
+        "curationHeading": "Bron & status voor deze veldgroep",
+        "cancelCuration": "Annuleren"
+      },
+      "dialog": {
+        "title": "Bronnen & bescherming beheren",
+        "intro": "Stel per veldgroep de controlestatus, schrijfbescherming, bronnen en context in.",
+        "noPopulatedGroups": "Dit item heeft nog geen ingevulde veldgroepen.",
+        "fieldGroupLabel": "Veldgroep",
+        "speciesContext": "Huidige bron op gewassoortniveau",
+        "statusLabel": "Status",
+        "protectedLabel": "Beschermen tegen directe wijzigingen",
+        "protectedHint": "Niet-moderators kunnen beschermde waarden alleen via een voorstel ter beoordeling aanpassen.",
+        "protectedRequiresReviewed": "Bescherming is alleen mogelijk voor gecontroleerde of gecureerde waarden.",
+        "scopeLabel": "Toepassingsgebied / context (optioneel)",
+        "scopePlaceholder": "bijv. Midden-Europa, vollegrond",
+        "sourcesHeading": "Bronnen",
+        "addSource": "Bron toevoegen",
+        "noSources": "Nog geen bronnen toegevoegd.",
+        "sourceTitle": "Brontitel",
+        "sourceUrl": "Link (optioneel, https://…)",
+        "sourceKind": "Brontype",
+        "sourceNote": "Opmerking (optioneel)",
+        "removeSource": "Bron verwijderen",
+        "sourceTitleRequired": "Vul voor elke bron een titel in.",
+        "sourceUrlInvalid": "Vul een geldige http- of https-URL in.",
+        "clearAction": "Gegevens wissen",
+        "saveAction": "Opslaan",
+        "saveSuccess": "Bronnen en bescherming opgeslagen.",
+        "saveError": "Kon bronnen en bescherming niet opslaan."
+      }
+    }
   },
   "commands": {
     "focusSearch": "Gewaszoekveld activeren (/)",

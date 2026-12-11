@@ -18,42 +18,48 @@ type DurationField = typeof TIMING_DURATION_FIELDS[number][0];
 type TimingField = DurationField | 'annual_harvest_window' | 'first_harvest_delay_years';
 
 export function CropTimingDetails({
-  cultivationTypes, cultivationSource, cultivationPin, isPerennial, annualWindow, delay, value, source, pin, locale, t, sx,
+  cultivationTypes, cultivationSource, cultivationPin, cultivationCaption, isPerennial, annualWindow, delay, value, source, pin, caption, locale, t, sx,
 }: {
   cultivationTypes: CultivationType[];
   cultivationSource?: ValueSource | null;
   cultivationPin?: ReactNode;
+  cultivationCaption?: ReactNode;
   isPerennial?: boolean;
   annualWindow?: string;
   delay?: number | null;
   value: (field: DurationField) => number | null | undefined;
   source?: (field: TimingField) => ValueSource | null;
   pin?: (field: TimingField) => ReactNode;
+  caption?: (field: TimingField) => ReactNode;
   locale: string;
   t: (key: string) => string;
   sx?: SxProps<Theme>;
 }) {
   const durations = isPerennial && annualWindow ? [PROPAGATION_DURATION_FIELD] : TIMING_DURATION_FIELDS;
-  const fieldValue = (content: ReactNode, origin?: ValueSource | null, marker?: ReactNode) =>
-    <ValueWithLibraryPin pin={marker}>
-      <Typography variant="body1" sx={origin === 'ownValue' ? varietySpecificValueHighlightSx : undefined}>{content}</Typography>
-    </ValueWithLibraryPin>;
+  const fieldValue = (content: ReactNode, origin?: ValueSource | null, marker?: ReactNode, extra?: ReactNode) => (
+    <>
+      <ValueWithLibraryPin pin={marker}>
+        <Typography variant="body1" sx={origin === 'ownValue' ? varietySpecificValueHighlightSx : undefined}>{content}</Typography>
+      </ValueWithLibraryPin>
+      {extra ? <Box sx={{ mt: 0.25 }}>{extra}</Box> : null}
+    </>
+  );
   return <Box sx={sx ?? { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
     {cultivationTypes.length ? <Box sx={{ minWidth: 0 }}>
       <Typography variant="body2" color="text.secondary">{t('form.cultivationType')}</Typography>
-      {fieldValue(cultivationTypes.map(type => t(type === 'pre_cultivation' ? 'form.cultivationTypePreCultivation' : 'form.cultivationTypeDirectSowing')).join(', '), cultivationSource, cultivationPin)}
+      {fieldValue(cultivationTypes.map(type => t(type === 'pre_cultivation' ? 'form.cultivationTypePreCultivation' : 'form.cultivationTypeDirectSowing')).join(', '), cultivationSource, cultivationPin, cultivationCaption)}
     </Box> : null}
     {isPerennial && annualWindow ? <Box>
       <Typography variant="body2" color="text.secondary">{t('annualHarvest.window')}</Typography>
-      {fieldValue(formatAnnualHarvestWindow(annualWindow, locale), source?.('annual_harvest_window'), pin?.('annual_harvest_window'))}
+      {fieldValue(formatAnnualHarvestWindow(annualWindow, locale), source?.('annual_harvest_window'), pin?.('annual_harvest_window'), caption?.('annual_harvest_window'))}
     </Box> : null}
     {isPerennial && delay != null ? <Box>
       <Typography variant="body2" color="text.secondary">{t('annualHarvest.delay')}</Typography>
-      {fieldValue(`${formatNumber(delay, t, locale)} ${t('detail.units.years')}`, source?.('first_harvest_delay_years'), pin?.('first_harvest_delay_years'))}
+      {fieldValue(`${formatNumber(delay, t, locale)} ${t('detail.units.years')}`, source?.('first_harvest_delay_years'), pin?.('first_harvest_delay_years'), caption?.('first_harvest_delay_years'))}
     </Box> : null}
     {durations.filter(([field]) => hasDetailValue(value(field))).map(([field, label]) => <Box key={field}>
       <Typography variant="body2" color="text.secondary">{t(label)}</Typography>
-      {fieldValue(`${formatNumber(value(field), t, locale)} ${t('detail.units.days')}`, source?.(field), pin?.(field))}
+      {fieldValue(`${formatNumber(value(field), t, locale)} ${t('detail.units.days')}`, source?.(field), pin?.(field), caption?.(field))}
     </Box>)}
   </Box>;
 }

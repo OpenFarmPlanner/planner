@@ -47,6 +47,9 @@ interface CropSeedDetailsProps {
   thousandKernelWeightG?: number | null;
   thousandKernelWeightSource?: ValueSource | null;
   thousandKernelWeightPin?: ReactNode;
+  seedRateCaption?: ReactNode;
+  seedingRequirementCaption?: ReactNode;
+  thousandKernelWeightCaption?: ReactNode;
   locale: string;
   t: (key: string) => string;
 }
@@ -98,6 +101,9 @@ export function CropSeedDetails({
   thousandKernelWeightG,
   thousandKernelWeightSource = null,
   thousandKernelWeightPin,
+  seedRateCaption,
+  seedingRequirementCaption,
+  thousandKernelWeightCaption,
   locale,
   t,
 }: CropSeedDetailsProps) {
@@ -119,6 +125,7 @@ export function CropSeedDetails({
           <ValueWithSource source={seedRateRows[0].valueSource}>
             {formatSeedRateNumber(seedRateRows[0].value, t, locale)} {formatSeedUnitLabel(seedRateRows[0].unit, t)}
           </ValueWithSource>
+          {seedRateCaption ? <Box sx={{ mt: 0.25 }}>{seedRateCaption}</Box> : null}
         </Box>
       )}
       {hasSingleSeedRate && showSeedSafetyMargin && hasSingleSafety && (
@@ -174,6 +181,7 @@ export function CropSeedDetails({
               ))}
             </TableBody>
           </Table>
+          {seedRateCaption ? <Box sx={{ mt: 0.5 }}>{seedRateCaption}</Box> : null}
         </Box>
       )}
       {seedRateRows.length === 0 && showSeedSafetyMargin && hasGeneralSafety && (
@@ -202,6 +210,7 @@ export function CropSeedDetails({
                 ? ` ${t('detail.seedingRequirementTypes.perPlant')}`
                 : ''}
           </ValueWithSource>
+          {seedingRequirementCaption ? <Box sx={{ mt: 0.25 }}>{seedingRequirementCaption}</Box> : null}
         </Box>
       )}
       {hasThousandKernelWeight && (
@@ -212,6 +221,7 @@ export function CropSeedDetails({
           <ValueWithSource source={thousandKernelWeightSource} pin={thousandKernelWeightPin}>
             {`${formatNumber(thousandKernelWeightG, t, locale)} ${t('detail.units.grams')}`}
           </ValueWithSource>
+          {thousandKernelWeightCaption ? <Box sx={{ mt: 0.25 }}>{thousandKernelWeightCaption}</Box> : null}
         </Box>
       )}
     </Box>

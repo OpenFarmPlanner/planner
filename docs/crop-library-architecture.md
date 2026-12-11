@@ -26,7 +26,8 @@ two disagree about what exists, this file wins.
 | Locally pinned fields of a linked crop ("Nur lokal", `Crop.library_pinned_fields`) | **implemented** — see "Locally pinned fields" in §0 |
 | Full library workspace at `/app/crop-library` (browse, import, discuss, edit, versions) | **implemented** |
 | Curated global plant-family list (`PlantFamily`) referenced by `crop_family` on project and public crops | **implemented** — see "Plant families" below |
-| `PublicCropChangeProposal` review workflow | **implemented** — queues contributions from new accounts and API tokens, reviewed in the contributions queue on the moderation page (see [account-trust-levels.md](./account-trust-levels.md)) |
+| `PublicCropChangeProposal` review workflow | **implemented** — queues contributions from new accounts, protected field-group edits (#2418), and API tokens, reviewed in the contributions queue on the moderation page (see [account-trust-levels.md](./account-trust-levels.md)) |
+| Field-level provenance, curation status (`community`/`reviewed`/`curated`) and write protection (`PublicCrop.field_provenance`, inherited species protection, moderator curation dialog & review comparison, #2418) | **implemented** |
 | `/api/crop-library/` as the *only* library surface; frontend switched off `/api/public-crops/` | **not done** — see §5 |
 | Unauthenticated public `/crops` route | **not done** — see §5 |
 | Separate `CropVariety` entity and species→variety attribute inheritance | **not done** — planned in public-crop-library-data-model.md §2 |

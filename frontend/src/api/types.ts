@@ -567,6 +567,10 @@ export interface PublicCrop {
   seed_packages?: SeedPackage[];
   /** Only on the species-level entry; see docs/crop-companions.md. */
   companions?: PublicCropCompanion[];
+  /** Own field-group provenance, curation status and protection metadata (#2418). */
+  field_provenance?: Record<string, PublicCropFieldProvenance>;
+  /** Effective provenance including inherited species-level curation (#2418). */
+  effective_field_provenance?: Record<string, PublicCropFieldProvenance>;
   version: number;
   published_at?: string | null;
   created_at?: string;
@@ -580,6 +584,51 @@ export interface PublicCrop {
   project_import_status?: PublicCropProjectImportStatus | null;
   /** Number of project crops (across all projects) currently linked to this entry. */
   imported_crops_count?: number;
+}
+
+export type PublicCropFieldProvenanceStatus = 'community' | 'reviewed' | 'curated';
+
+export type PublicCropProvenanceSourceKind =
+  | 'reference'
+  | 'extension'
+  | 'trial'
+  | 'seed_supplier'
+  | 'community'
+  | 'other';
+
+export interface PublicCropProvenanceSource {
+  url: string;
+  title: string;
+  kind?: PublicCropProvenanceSourceKind;
+  note?: string;
+}
+
+export interface PublicCropFieldProvenance {
+  status: PublicCropFieldProvenanceStatus;
+  protected: boolean;
+  sources: PublicCropProvenanceSource[];
+  scope: string;
+  author_label?: string;
+  reviewed_by_label?: string;
+  reviewed_at?: string | null;
+  revision?: number | null;
+  updated_at?: string | null;
+  source_provided?: boolean;
+  moderator_reviewed?: boolean;
+  inherited?: boolean;
+  inherited_from?: PublicCropEntryReference | null;
+}
+
+export interface PublicCropFieldProvenanceUpdate {
+  status: PublicCropFieldProvenanceStatus;
+  protected: boolean;
+  sources: PublicCropProvenanceSource[];
+  scope?: string;
+}
+
+export interface PublicCropProposedProvenance {
+  sources: PublicCropProvenanceSource[];
+  scope?: string;
 }
 
 export interface PublicCropUnavailableError {
@@ -645,6 +694,11 @@ export interface PublicCropSyncFieldChange {
   pin_blocked_reason?: PublicCropSyncPinBlockedReason | null;
   /** The local value is inherited from the project's general crop, not set on the variety: never shared by default. */
   local_inherited?: boolean;
+  /** Effectively protected on the entry or its species-level entry (#2418). */
+  protected?: boolean;
+  protected_inherited?: boolean;
+  requires_review_for_push?: boolean;
+  provenance?: PublicCropFieldProvenance | null;
 }
 
 /** `identity`: the fixed name or a variety this user may not rename; `empty`: no local value. */
@@ -911,6 +965,14 @@ export interface PublicCropProposalGroupReview {
   decidable: boolean;
   /** Whether the group may be rejected on its own (never a new entry's identity or a restore). */
   rejectable: boolean;
+  /** Whether the group is effectively protected directly or via its species entry (#2418). */
+  protected?: boolean;
+  /** Whether effective protection comes from the species entry rather than the variety itself (#2418). */
+  protected_inherited?: boolean;
+  /** Effective provenance currently attached to this field group (#2418). */
+  current_provenance?: PublicCropFieldProvenance | null;
+  /** Unreviewed source/context supplied with this proposal for this field group (#2418). */
+  proposed_provenance?: PublicCropFieldProvenance | null;
 }
 
 export type PublicCropProposalReviewStatus =
@@ -959,6 +1021,7 @@ export interface PublicCropChangeProposal {
   origin_declared_agent?: boolean;
   summary: string;
   proposed_data: Partial<PublicCrop>;
+  proposed_provenance?: Record<string, PublicCropFieldProvenance>;
   restore_version?: number | null;
   /** Current version of the entry; approval sends back the version that was reviewed. */
   public_crop_version?: number;
@@ -992,6 +1055,7 @@ export interface PublicCropRevision {
   version: number;
   action: 'created' | 'updated' | 'restored' | 'species_relinked';
   snapshot: Partial<PublicCrop>;
+  field_provenance?: Record<string, PublicCropFieldProvenance>;
   changed_fields: PublicCropRevisionChange[];
   restored_from_version?: number | null;
   created_by_label?: string;

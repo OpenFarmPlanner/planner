@@ -439,13 +439,24 @@ export default function PublicLibraryModerationPage() {
     try {
       const reviewed = reviewedProposalState(proposal, details.review);
       if (action === 'approve') {
-        await publicCropAPI.approveChangeProposal(
-          proposal.public_crop,
-          proposal.id,
-          reviewNote,
-          reviewed,
-          details.groupDecisions,
-        );
+        if (details.groupProvenance) {
+          await publicCropAPI.approveChangeProposal(
+            proposal.public_crop,
+            proposal.id,
+            reviewNote,
+            reviewed,
+            details.groupDecisions,
+            details.groupProvenance,
+          );
+        } else {
+          await publicCropAPI.approveChangeProposal(
+            proposal.public_crop,
+            proposal.id,
+            reviewNote,
+            reviewed,
+            details.groupDecisions,
+          );
+        }
       } else {
         await publicCropAPI.rejectChangeProposal(
           proposal.public_crop,

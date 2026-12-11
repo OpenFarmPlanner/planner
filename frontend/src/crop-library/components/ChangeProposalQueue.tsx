@@ -26,6 +26,7 @@ import MergeTypeOutlinedIcon from '@mui/icons-material/MergeTypeOutlined';
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
 import type {
   PublicCropChangeProposal,
+  PublicCropFieldProvenanceUpdate,
   PublicCropProposalGroupDecision,
   PublicCropProposalMergeCandidate,
   PublicCropProposalReview,
@@ -42,6 +43,10 @@ import {
   type GroupDecisionDrafts,
 } from '../changeProposalReview';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
+import {
+  buildGroupProvenancePayload,
+  type GroupProvenanceDrafts,
+} from '../provenanceGroups';
 
 /**
  * Approval metadata for new publications and version restores. These keys
@@ -52,12 +57,14 @@ const INTERNAL_PROPOSED_DATA_PREFIX = '_';
 /** The backend's bound for the moderator's note to the contributor (#2422). */
 const REVIEW_NOTE_MAX_LENGTH = 2000;
 
-/** What the moderator decided on beyond approve or reject (#2415). */
+/** What the moderator decided on beyond approve or reject (#2415, #2418). */
 export interface ChangeProposalReviewDetails {
   /** The field-group review the moderator saw, or `null` when it could not be loaded. */
   review: PublicCropProposalReview | null;
   /** Set when some groups were rejected; otherwise the whole proposal is decided. */
   groupDecisions?: PublicCropProposalGroupDecision[];
+  /** Optional per-group provenance updates set by the moderator during approval (#2418). */
+  groupProvenance?: Record<string, PublicCropFieldProvenanceUpdate>;
 }
 
 export interface ChangeProposalQueueProps {
@@ -127,6 +134,7 @@ export default function ChangeProposalQueue({
   const [groupReview, setGroupReview] = useState<PublicCropProposalReview | null>(null);
   const [groupReviewError, setGroupReviewError] = useState(false);
   const [decisions, setDecisions] = useState<GroupDecisionDrafts>({});
+  const [provenanceDrafts, setProvenanceDrafts] = useState<GroupProvenanceDrafts>({});
   const [reviewReloadToken, setReviewReloadToken] = useState(0);
 
   useEffect(() => {
@@ -137,6 +145,7 @@ export default function ChangeProposalQueue({
         if (cancelled) return;
         setGroupReview(review);
         setDecisions(initialGroupDecisions(review));
+        setProvenanceDrafts({});
       })
       .catch(() => {
         if (!cancelled) setGroupReviewError(true);
@@ -156,6 +165,7 @@ export default function ChangeProposalQueue({
     setGroupReview(null);
     setGroupReviewError(false);
     setDecisions({});
+    setProvenanceDrafts({});
   };
 
   const closeReview = (): void => {
@@ -169,6 +179,9 @@ export default function ChangeProposalQueue({
       review: groupReview,
       groupDecisions: action === 'approve' && groupReview
         ? groupDecisionsPayload(groupReview, decisions)
+        : undefined,
+      groupProvenance: action === 'approve' && groupReview
+        ? buildGroupProvenancePayload(groupReview, decisions, provenanceDrafts)
         : undefined,
     });
     setReviewing(null);
@@ -387,10 +400,19 @@ export default function ChangeProposalQueue({
                 <ChangeProposalGroupReview
                   review={groupReview}
                   decisions={decisions}
+                  provenanceDrafts={provenanceDrafts}
                   disabled={busyAction !== null}
                   onDecisionChange={(group, decision) => setDecisions((current) => ({
                     ...current, [group]: decision,
                   }))}
+                  onProvenanceChange={(group, draft) => setProvenanceDrafts((current) => {
+                    if (draft === null) {
+                      const next = { ...current };
+                      delete next[group];
+                      return next;
+                    }
+                    return { ...current, [group]: draft };
+                  })}
                 />
               ) : reviewLoading ? null : proposedFields.length === 0 ? (
                 isNewPublish ? null : (

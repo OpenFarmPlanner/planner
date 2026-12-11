@@ -3,16 +3,24 @@ import {
   Box,
   Button,
   Chip,
+  FormControl,
+  FormControlLabel,
+  InputLabel,
+  MenuItem,
   Paper,
+  Select,
   Stack,
+  Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import type { TFunction } from 'i18next';
 import type {
   PublicCropChangeProposalStatus,
+  PublicCropFieldProvenanceStatus,
   PublicCropProposalFieldState,
   PublicCropProposalGroupDecision,
   PublicCropProposalGroupDecisionValue,
@@ -35,6 +43,12 @@ import {
   type GroupDecisionDraft,
   type GroupDecisionDrafts,
 } from '../changeProposalReview';
+import {
+  hasVisibleProvenance,
+  type GroupProvenanceDraft,
+  type GroupProvenanceDrafts,
+} from '../provenanceGroups';
+import { FieldProvenanceIndicator } from './FieldProvenanceIndicator';
 
 /** The backend's bound for a note to the contributor (#2422). */
 const GROUP_NOTE_MAX_LENGTH = 2000;
@@ -56,6 +70,18 @@ const DECISION_TOGGLE_SX = {
 } as const;
 
 type Translate = TFunction<'crops'>;
+
+function initialProvenanceDraft(group: PublicCropProposalGroupReview): GroupProvenanceDraft {
+  const proposedSource = group.proposed_provenance?.sources?.[0];
+  return {
+    enabled: true,
+    status: 'reviewed',
+    protected: Boolean(group.protected),
+    sourceTitle: proposedSource?.title ?? '',
+    sourceUrl: proposedSource?.url ?? '',
+    scope: group.proposed_provenance?.scope ?? '',
+  };
+}
 
 function formatState(field: string, state: PublicCropProposalFieldState | undefined, t: Translate): string {
   if (!state) return t('history.emptyValue');
@@ -138,21 +164,25 @@ function resolveReadOnlyDecision(
 function GroupDecisionCard({
   group,
   decision,
+  provenanceDraft,
   recordedDecision,
   proposalStatus,
   readOnly = false,
   isNewEntry,
   disabled,
   onChange,
+  onProvenanceChange,
 }: {
   group: PublicCropProposalGroupReview;
   decision?: GroupDecisionDraft;
+  provenanceDraft?: GroupProvenanceDraft;
   recordedDecision?: PublicCropProposalGroupDecision;
   proposalStatus?: PublicCropChangeProposalStatus;
   readOnly?: boolean;
   isNewEntry: boolean;
   disabled: boolean;
   onChange?: (decision: GroupDecisionDraft) => void;
+  onProvenanceChange?: (draft: GroupProvenanceDraft | null) => void;
 }) {
   const { t } = useTranslation('crops');
   const headingId = useId();
@@ -162,6 +192,9 @@ function GroupDecisionCard({
   const singleField = fields.length === 1 ? fields[0] : null;
   const readOnlyDecision = readOnly ? resolveReadOnlyDecision(recordedDecision, proposalStatus) : null;
   const recordedNote = recordedDecision?.note?.trim() ?? '';
+  const showCurrentProvenance = hasVisibleProvenance(group.current_provenance);
+  const showProposedProvenance = hasVisibleProvenance(group.proposed_provenance);
+  const canCurateProvenance = !readOnly && value === 'accept' && canAcceptGroup(group) && Boolean(onProvenanceChange);
   const hint = readOnly
     ? null
     : !canAcceptGroup(group)
@@ -177,7 +210,15 @@ function GroupDecisionCard({
       aria-labelledby={headingId}
       variant="outlined"
       data-testid="proposal-group"
-      sx={{ p: 1.5, borderRadius: 1, borderColor: !readOnly && group.status === 'conflict' ? 'warning.main' : undefined }}
+      sx={{
+        p: 1.5,
+        borderRadius: 1,
+        borderColor: !readOnly && group.status === 'conflict'
+          ? 'warning.main'
+          : group.protected
+            ? 'primary.main'
+            : undefined,
+      }}
     >
       <Stack spacing={1}>
         <Stack
@@ -187,6 +228,20 @@ function GroupDecisionCard({
         >
           <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
             <Typography id={headingId} component="h3" variant="subtitle2">{label}</Typography>
+            {group.protected ? (
+              <Chip
+                size="small"
+                color="primary"
+                variant="outlined"
+                icon={<LockOutlinedIcon />}
+                label={t(
+                  group.protected_inherited
+                    ? 'library.provenance.protectedInherited'
+                    : 'library.provenance.protected',
+                )}
+                data-testid={`proposal-group-protected-${group.key}`}
+              />
+            ) : null}
             {singleField ? <ChangeChip change={group.changes[singleField]} t={t} /> : null}
             {(!readOnly || proposalStatus === 'pending') && (group.status === 'conflict' || group.status === 'unknown_base') ? (
               <Chip
@@ -244,6 +299,132 @@ function GroupDecisionCard({
             t={t}
           />
         ))}
+        {showCurrentProvenance || showProposedProvenance ? (
+          <Stack
+            spacing={0.75}
+            sx={{ pt: 0.75, borderTop: '1px dashed', borderColor: 'divider' }}
+            data-testid={`proposal-group-provenance-${group.key}`}
+          >
+            {showCurrentProvenance ? (
+              <Box>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 600 }}>
+                  {t('library.provenance.moderation.currentSource')}
+                </Typography>
+                <FieldProvenanceIndicator provenance={group.current_provenance} />
+              </Box>
+            ) : null}
+            {showProposedProvenance ? (
+              <Box>
+                <FieldProvenanceIndicator provenance={group.proposed_provenance} variant="proposed" />
+              </Box>
+            ) : null}
+          </Stack>
+        ) : null}
+        {!readOnly && group.protected && value === 'accept' ? (
+          <Typography variant="caption" color="text.secondary">
+            {t('library.provenance.moderation.protectedChangeHint')}
+          </Typography>
+        ) : null}
+        {canCurateProvenance ? (
+          <Box>
+            {!provenanceDraft?.enabled ? (
+              <Button
+                size="small"
+                variant="text"
+                disabled={disabled}
+                onClick={() => onProvenanceChange?.(initialProvenanceDraft(group))}
+              >
+                {t('library.provenance.moderation.curateAction')}
+              </Button>
+            ) : (
+              <Stack
+                spacing={1}
+                sx={{ p: 1.25, borderRadius: 1, bgcolor: 'action.hover' }}
+                data-testid={`proposal-group-curation-${group.key}`}
+              >
+                <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" sx={{ fontWeight: 600 }}>
+                    {t('library.provenance.moderation.curationHeading')}
+                  </Typography>
+                  <Button
+                    size="small"
+                    color="inherit"
+                    disabled={disabled}
+                    onClick={() => onProvenanceChange?.(null)}
+                  >
+                    {t('library.provenance.moderation.cancelCuration')}
+                  </Button>
+                </Stack>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' } }}>
+                  <FormControl size="small" sx={{ minWidth: 160 }}>
+                    <InputLabel id={`proposal-prov-status-${group.key}`}>
+                      {t('library.provenance.dialog.statusLabel')}
+                    </InputLabel>
+                    <Select
+                      labelId={`proposal-prov-status-${group.key}`}
+                      value={provenanceDraft.status}
+                      label={t('library.provenance.dialog.statusLabel')}
+                      disabled={disabled}
+                      onChange={(event) => {
+                        const nextStatus = event.target.value as PublicCropFieldProvenanceStatus;
+                        onProvenanceChange?.({
+                          ...provenanceDraft,
+                          status: nextStatus,
+                          protected: nextStatus === 'community' ? false : provenanceDraft.protected,
+                        });
+                      }}
+                    >
+                      <MenuItem value="community">{t('library.provenance.status.community')}</MenuItem>
+                      <MenuItem value="reviewed">{t('library.provenance.status.reviewed')}</MenuItem>
+                      <MenuItem value="curated">{t('library.provenance.status.curated')}</MenuItem>
+                    </Select>
+                  </FormControl>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        size="small"
+                        checked={provenanceDraft.status !== 'community' && provenanceDraft.protected}
+                        disabled={disabled || provenanceDraft.status === 'community'}
+                        onChange={(event) => onProvenanceChange?.({
+                          ...provenanceDraft,
+                          protected: event.target.checked,
+                        })}
+                      />
+                    }
+                    label={<Typography variant="body2">{t('library.provenance.dialog.protectedLabel')}</Typography>}
+                  />
+                </Stack>
+                <TextField
+                  label={t('library.provenance.dialog.sourceTitle')}
+                  value={provenanceDraft.sourceTitle}
+                  onChange={(event) => onProvenanceChange?.({ ...provenanceDraft, sourceTitle: event.target.value })}
+                  size="small"
+                  fullWidth
+                  disabled={disabled}
+                  slotProps={{ htmlInput: { maxLength: 200 } }}
+                />
+                <TextField
+                  label={t('library.provenance.dialog.sourceUrl')}
+                  value={provenanceDraft.sourceUrl}
+                  onChange={(event) => onProvenanceChange?.({ ...provenanceDraft, sourceUrl: event.target.value })}
+                  size="small"
+                  fullWidth
+                  disabled={disabled}
+                  slotProps={{ htmlInput: { maxLength: 500 } }}
+                />
+                <TextField
+                  label={t('library.provenance.dialog.scopeLabel')}
+                  value={provenanceDraft.scope}
+                  onChange={(event) => onProvenanceChange?.({ ...provenanceDraft, scope: event.target.value })}
+                  size="small"
+                  fullWidth
+                  disabled={disabled}
+                  slotProps={{ htmlInput: { maxLength: 300 } }}
+                />
+              </Stack>
+            )}
+          </Box>
+        ) : null}
         {readOnly && recordedNote ? (
           <Typography
             variant="body2"
@@ -305,25 +486,30 @@ function InheritedValues({ review, t }: { review: PublicCropProposalReview; t: T
 export interface ChangeProposalGroupReviewProps {
   review: PublicCropProposalReview;
   decisions?: GroupDecisionDrafts;
+  provenanceDrafts?: GroupProvenanceDrafts;
   disabled?: boolean;
   readOnly?: boolean;
   proposalStatus?: PublicCropChangeProposalStatus;
   onDecisionChange?: (group: string, decision: GroupDecisionDraft) => void;
+  onProvenanceChange?: (group: string, draft: GroupProvenanceDraft | null) => void;
 }
 
 /**
  * The field groups of one proposal with the moderator's decision on each
- * (#2415): base, proposed and current values side by side, no-op groups
- * and a new entry's inherited values folded away. In `readOnly` mode (#2502)
- * displays recorded per-group decisions and notes for contributors.
+ * (#2415, #2418): base, proposed and current values side by side, plus
+ * protection and source context, with no-op groups and a new entry's inherited
+ * values folded away. In `readOnly` mode (#2502) displays recorded per-group
+ * decisions and notes for contributors.
  */
 export default function ChangeProposalGroupReview({
   review,
   decisions = {},
+  provenanceDrafts = {},
   disabled = false,
   readOnly = false,
   proposalStatus,
   onDecisionChange,
+  onProvenanceChange,
 }: ChangeProposalGroupReviewProps) {
   const { t } = useTranslation('crops');
   const [showNoOps, setShowNoOps] = useState(false);
@@ -366,12 +552,14 @@ export default function ChangeProposalGroupReview({
           key={group.key}
           group={group}
           decision={decisions[group.key]}
+          provenanceDraft={provenanceDrafts[group.key]}
           recordedDecision={recordedByGroup.get(group.key)}
           proposalStatus={proposalStatus}
           readOnly={readOnly}
           isNewEntry={isNewEntry}
           disabled={disabled}
           onChange={onDecisionChange ? (decision) => onDecisionChange(group.key, decision) : undefined}
+          onProvenanceChange={onProvenanceChange ? (draft) => onProvenanceChange(group.key, draft) : undefined}
         />
       ))}
       {noOps.length > 0 ? (

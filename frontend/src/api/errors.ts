@@ -175,6 +175,7 @@ const backendMessageMap: Record<string, string> = {
   'area input value must be greater than 0.': 'common:validation.areaInputPositive',
   'crop must be selected to input area as plant count.': 'common:validation.areaInputPlantsCropRequired',
   [AREA_INPUT_SPACING_MISSING_MESSAGE]: 'common:validation.areaInputPlantsSpacingMissing',
+  public_crop_protected_field_requires_review: 'crops:library.provenance.errors.protectedRequiresReview',
 };
 
 /**
@@ -188,6 +189,12 @@ export const GUEST_DEMO_RESTRICTED_CODE = 'guest_demo_restricted';
  * users contribute from their own crops instead (`farm/crops/views/public.py`).
  */
 export const LIBRARY_EDITOR_MODERATOR_REQUIRED_CODE = 'library_editor_moderator_required';
+
+/**
+ * A non-moderator tried to modify or bypass a protected field group in the
+ * public crop library without moderation review (#2418).
+ */
+export const PUBLIC_CROP_PROTECTED_FIELD_CODE = 'public_crop_protected_field_requires_review';
 
 const authenticationExpiredDetails = new Set([
   'authentication credentials were not provided.',

@@ -2306,7 +2306,65 @@
       }
     },
     "publishPendingDraftUpdated": "Tu borrador pendiente para «{{name}}» se ha actualizado con los valores actuales.",
-    "publishPendingDraftUnchanged": "Tu borrador pendiente para «{{name}}» ya contiene estos valores."
+    "publishPendingDraftUnchanged": "Tu borrador pendiente para «{{name}}» ya contiene estos valores.",
+    "provenance": {
+      "manageAction": "Fuentes y protección",
+      "protected": "Protegido",
+      "protectedInherited": "Heredado · Protegido",
+      "inherited": "Heredado",
+      "proposedSourceLabel": "Fuente propuesta (sin revisar)",
+      "status": {
+        "community": "Comunidad",
+        "reviewed": "Revisado",
+        "curated": "Curado",
+        "sourceProvided": "Fuente indicada"
+      },
+      "sourceKinds": {
+        "reference": "Bibliografía técnica",
+        "extension": "Hoja técnica / asesoramiento",
+        "trial": "Ensayo / datos de campo",
+        "seed_supplier": "Proveedor de semillas",
+        "community": "Experiencia práctica",
+        "other": "Otra fuente"
+      },
+      "errors": {
+        "protectedRequiresReview": "Este valor está protegido y solo puede modificarse mediante una propuesta revisada."
+      },
+      "moderation": {
+        "currentSource": "Fuente actual",
+        "protectedChangeHint": "Valor protegido: al aprobar el cambio no se trasladará la fuente anterior al nuevo valor salvo que definas una nueva.",
+        "curateAction": "Definir fuente y estado",
+        "curationHeading": "Fuente y estado de este grupo de campos",
+        "cancelCuration": "Descartar"
+      },
+      "dialog": {
+        "title": "Gestionar fuentes y protección",
+        "intro": "Define para cada grupo de campos el estado de revisión, la protección frente a ediciones, las fuentes y el contexto.",
+        "noPopulatedGroups": "Esta ficha todavía no tiene grupos de campos con datos.",
+        "fieldGroupLabel": "Grupo de campos",
+        "speciesContext": "Fuente actual a nivel de especie de cultivo",
+        "statusLabel": "Estado",
+        "protectedLabel": "Proteger frente a cambios directos",
+        "protectedHint": "Las cuentas sin moderación solo pueden proponer cambios en valores protegidos para su revisión.",
+        "protectedRequiresReviewed": "La protección solo está disponible para valores revisados o curados.",
+        "scopeLabel": "Ámbito / contexto (opcional)",
+        "scopePlaceholder": "p. ej., Europa Central, aire libre",
+        "sourcesHeading": "Fuentes",
+        "addSource": "Añadir fuente",
+        "noSources": "Todavía no hay fuentes añadidas.",
+        "sourceTitle": "Título de la fuente",
+        "sourceUrl": "Enlace (opcional, https://…)",
+        "sourceKind": "Tipo de fuente",
+        "sourceNote": "Nota (opcional)",
+        "removeSource": "Eliminar fuente",
+        "sourceTitleRequired": "Introduce un título para cada fuente.",
+        "sourceUrlInvalid": "Introduce una dirección http o https válida.",
+        "clearAction": "Eliminar datos",
+        "saveAction": "Guardar",
+        "saveSuccess": "Se han guardado las fuentes y la protección.",
+        "saveError": "No se han podido guardar las fuentes y la protección."
+      }
+    }
   },
   "commands": {
     "focusSearch": "Ir a la búsqueda de cultivos (/)",

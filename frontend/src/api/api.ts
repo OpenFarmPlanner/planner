@@ -75,6 +75,7 @@ import type {
   ImportPublicCropResponse,
   MediaFileRef,
   PublicCrop,
+  PublicCropFieldProvenanceUpdate,
   CropLibraryContributionDetail,
   CropLibraryContributionsListResponse,
   CropLibraryContributionStatusFilter,
@@ -421,7 +422,13 @@ export const publicCropAPI = {
     return fetchAllPaginated<PublicCrop>(query ? `/public-crops/?${query}` : '/public-crops/');
   },
   get: (id: number) => http.get<PublicCrop>(`/public-crops/${id}/`),
-  update: (id: number, data: Partial<PublicCrop> & { base_version?: number }) =>
+  update: (
+    id: number,
+    data: Partial<Omit<PublicCrop, 'field_provenance'>> & {
+      base_version?: number;
+      field_provenance?: Record<string, PublicCropFieldProvenanceUpdate | null>;
+    },
+  ) =>
     http.patch<PublicCrop | PublicCropChangeProposal>(`/public-crops/${id}/`, data),
   match: (params: { name: string; variety: string }, signal?: AbortSignal) =>
     http.get<PublicCropMatchResponse>('/public-crops/match/', { params, signal }),
@@ -506,6 +513,7 @@ export const publicCropAPI = {
     reviewNote: string,
     reviewed: PublicCropChangeProposalReviewedState,
     groupDecisions?: PublicCropProposalGroupDecision[],
+    groupProvenance?: Record<string, PublicCropFieldProvenanceUpdate | null>,
   ) =>
     http.post<PublicCropChangeProposal>(
       `/public-crops/${id}/change-proposals/${proposalId}/approve/`,
@@ -513,6 +521,7 @@ export const publicCropAPI = {
         review_note: reviewNote,
         ...reviewed,
         ...(groupDecisions ? { group_decisions: groupDecisions } : {}),
+        ...(groupProvenance && Object.keys(groupProvenance).length > 0 ? { group_provenance: groupProvenance } : {}),
       },
     ),
   rejectChangeProposal: (
