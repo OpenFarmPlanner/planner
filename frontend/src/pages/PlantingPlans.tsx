@@ -471,6 +471,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     onClick: (target, helpers) => helpers.delete(target.id),
   }], [t]);
   const [isPlansLoading, setIsPlansLoading] = useState(true);
+  // Refreshes after the first load (e.g. after a quick harvest or loss) keep the
+  // list in place instead of pushing it down behind the loading placeholder.
+  const [hasLoadedPlans, setHasLoadedPlans] = useState(false);
   const [expandedCardIds, setExpandedCardIds] = useState<Set<number | string>>(
     new Set(),
   );
@@ -2896,7 +2899,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const shouldShowNoSeasonState = isMissingActiveSeason;
   const shouldShowPrerequisiteState = !canCreatePlan && !shouldShowNoSeasonState;
   const shouldShowNoPlansState = canCreatePlan && !hasPlans;
-  const isInitialLoading = !shouldShowProjectRequiredState && (isHierarchyLoading || (!shouldShowPrerequisiteState && isPlansLoading));
+  const isInitialLoading = !shouldShowProjectRequiredState && (isHierarchyLoading || (!shouldShowPrerequisiteState && !hasLoadedPlans));
   const prerequisiteActions = firstMissingRequirement
     ? getTranslatedProjectSetupActions(firstMissingRequirement, t)
     : [];
@@ -3291,6 +3294,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             onRowsStateChange={syncGridRows}
             onLoadStateChange={({ loading, dataFetched }) => {
               setIsPlansLoading(loading || !dataFetched);
+              if (dataFetched) setHasLoadedPlans(true);
             }}
             createNewRow={() => ({
               id: -Date.now(),

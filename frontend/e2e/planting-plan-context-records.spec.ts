@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { apiRequest, loginWithDeterministicProject } from './utils';
 
 test.use({ serviceWorkers: 'block' });
@@ -16,6 +16,16 @@ async function ensureSeasonActive(page: Page, label: string) {
     await page.getByRole('menuitem', { name: new RegExp(label) }).click();
     await expect(switcher).toContainText(label);
   }
+}
+
+// Focus + Enter like the other row-menu specs: the hover-revealed button can
+// lose its hover state while a click scrolls it into view.
+async function openRowMenu(page: Page, row: Locator) {
+  await row.hover();
+  const button = row.getByRole('button', { name: 'Aktionen', exact: true });
+  await button.focus();
+  await button.press('Enter');
+  await expect(page.getByRole('menu')).toBeVisible();
 }
 
 test('desktop planting-plan row menu records harvests and crop losses for annual, crop-less, and continuing perennial plans', async ({ page, request }) => {
@@ -89,8 +99,7 @@ test('desktop planting-plan row menu records harvests and crop losses for annual
   await expect(annualRow.locator('[data-field="actual_harvest"]')).toHaveText('—');
   await expect(annualRow.locator('[data-field="crop_loss_count"]')).toHaveText('—');
 
-  await annualRow.hover();
-  await annualRow.getByRole('button', { name: 'Aktionen', exact: true }).click();
+  await openRowMenu(page, annualRow);
   const menu = page.getByRole('menu');
   const labels = await menu.getByRole('menuitem').allTextContents();
   const detailsIdx = labels.findIndex(text => text.includes('Anbauplan-Details'));
@@ -126,8 +135,7 @@ test('desktop planting-plan row menu records harvests and crop losses for annual
   // Crop-less plan: harvest disabled with clear reason, loss enabled
   const noCropRow = page.locator(`[role="row"][data-id="${noCropPlan.id}"]`);
   await expect(noCropRow).toBeVisible();
-  await noCropRow.hover();
-  await noCropRow.getByRole('button', { name: 'Aktionen', exact: true }).click();
+  await openRowMenu(page, noCropRow);
   const noCropMenu = page.getByRole('menu');
   const disabledHarvest = noCropMenu.getByRole('menuitem', { name: 'Ernte erfassen' });
   await expect(disabledHarvest).toHaveAttribute('aria-disabled', 'true');
@@ -143,8 +151,7 @@ test('desktop planting-plan row menu records harvests and crop losses for annual
   await expect(noCropRow.locator('[data-field="crop_loss_count"]')).toHaveText('—');
 
   // Reopen, fail once to confirm input retention, then save
-  await noCropRow.hover();
-  await noCropRow.getByRole('button', { name: 'Aktionen', exact: true }).click();
+  await openRowMenu(page, noCropRow);
   await page.getByRole('menuitem', { name: 'Ausfall erfassen' }).click();
   await lossDialog.getByRole('combobox', { name: 'Ursache' }).click();
   await page.getByRole('option', { name: 'Frost', exact: true }).click();
@@ -166,8 +173,7 @@ test('desktop planting-plan row menu records harvests and crop losses for annual
   // Continuing perennial (carried over from 2025 into 2026): both harvest and loss work in 2026
   const perennialRow = page.locator(`[role="row"][data-id="${perennialPlan.id}"]`);
   await expect(perennialRow).toBeVisible();
-  await perennialRow.hover();
-  await perennialRow.getByRole('button', { name: 'Aktionen', exact: true }).click();
+  await openRowMenu(page, perennialRow);
   const perennialMenu = page.getByRole('menu');
   const pLabels = await perennialMenu.getByRole('menuitem').allTextContents();
   expect(pLabels.findIndex(text => text.includes('Ernte erfassen')))
@@ -244,11 +250,33 @@ test('mobile card menu records harvest and crop loss without navigating to detai
   await expect(lossDialog.getByTestId('crop-loss-plan-context')).toContainText('Salat (Kopfsalat)');
   await lossDialog.getByRole('combobox', { name: 'Ursache' }).click();
   await page.getByRole('option', { name: 'Schädlinge', exact: true }).click();
+
+  // Hold the list refresh so the check below sees the list while it reloads:
+  // it must stay in place rather than move below a loading placeholder.
+  let releaseReload = () => {};
+  const reloadHeld = new Promise<void>(resolve => { releaseReload = resolve; });
+  let reloadRequested = false;
+  await page.route(/\/api\/planting-plans\/(?:\?.*)?$/, async (route: Route) => {
+    if (route.request().method() === 'GET') {
+      reloadRequested = true;
+      await reloadHeld;
+    }
+    await route.fallback();
+  });
+  const card = page.locator('[data-mobile-card-id]');
+  const cardTop = (await card.boundingBox())?.y;
   await lossDialog.getByRole('button', { name: 'Speichern' }).click();
   await expect(lossDialog).toBeHidden();
+  await expect.poll(() => reloadRequested).toBe(true);
+  await expect(page.getByText('Anbaupläne werden geladen…')).toHaveCount(0);
+  expect((await card.boundingBox())?.y).toBe(cardTop);
+  releaseReload();
+  await page.unrouteAll({ behavior: 'wait' });
 
   // Expand card details and verify refreshed harvest total and loss count
-  await page.getByRole('button', { name: 'Details anzeigen' }).click();
+  const detailsToggle = page.getByRole('button', { name: 'Details anzeigen' });
+  await detailsToggle.click();
+  await expect(page.getByRole('button', { name: 'Details ausblenden' })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('10 Stück')).toBeVisible();
   await expect(page.getByText('1 Ausfall')).toBeVisible();
 });
