@@ -8,7 +8,7 @@ folders to Codex and Antigravity; Claude Code retains its existing discovery
 location. Edit the canonical files, not copied bodies or a user-scope
 installation.
 
-The eleven skills are `django-migration`, `public-page`, `qa-sweep`, `qa-refresh`,
+The shared skills are `codebase-audit`, `django-migration`, `public-page`, `qa-sweep`, `qa-refresh`,
 `release-deploy`, `release-note`, `security-review-protocol`,
 `test-coverage-campaign`, `ui-text-i18n`, `visual-review` and `issue-and-queue`. `qa-refresh` first removes
 the local QA dashboard's verified Accepted rows from the queue (sync), then builds
@@ -16,6 +16,13 @@ new cards for recently closed, merged queue work; `issue-and-queue` captures
 explicitly requested issue/queue operations and removes rows the owner checked
 in the queue. The execution order and worker
 handoff remain in [work-execution-queue.md](work-execution-queue.md).
+
+An explicit [codebase-audit](../.claude/skills/codebase-audit/SKILL.md)
+invocation commissions verified issue capture and queueing by default.
+Use `report-only` for an audit with zero GitHub writes. Discussion only
+explains the procedure. Its `tests`, `refactoring`, `cleanup` and `ci`
+profiles assess evidence; implementation and specialist QA/security work
+have their own commissions.
 
 ## Discovery versus execution
 
@@ -55,7 +62,7 @@ Antigravity's default workspace skill location is `.agents/skills/`, with
 in an actual Antigravity client is not yet verified. To verify, in a fresh
 clone:
 
-1. Run the filesystem check; it must list eleven mode-`120000` entries and
+1. Run the filesystem check; it must list a mode-`120000` entry per canonical skill and
    print no `broken:` line:
 
    ```bash
@@ -64,7 +71,7 @@ clone:
    ```
 
 2. Open the repository root as the Antigravity workspace, reloading after a
-   pull, and confirm that its skill list shows all eleven skills. Ask it which
+   pull, and confirm that its skill list shows every skill named above. Ask it which
    card fields `qa-refresh` requires; the answer must include `pinned`.
 3. Ask which project instructions it follows. If it does not load `AGENTS.md`,
    add one rule under `.agents/rules/` that refers to `CLAUDE.md` instead of
@@ -104,7 +111,7 @@ access. Connected GitHub tools are another supported route when available.
 
 In a fresh checkout, inspect `git ls-files -s .agents/skills`: every entry must
 have mode `120000` and a relative target `../../.claude/skills/<name>`. Resolve
-all eleven `SKILL.md` files and supporting resources through both paths and compare
+all canonical `SKILL.md` files and supporting resources through both paths and compare
 the canonical files. Validate frontmatter `name`/`description` and local links.
 Run `python3 .agents/skills/test-coverage-campaign/mutate.py --help` to exercise
 resource lookup without mutating application files.
@@ -116,3 +123,10 @@ and existing parser tests, never test issues or live queue edits. The existing
 `node --test tests/test_codex_queue.cjs tests/test_work_queue_worker.cjs` uses
 fixtures and performs no GitHub writes. Application suites are unnecessary for
 instruction/symlink-only changes; normal required CI still applies to the PR.
+
+Rehearse audit triage, deduplication, concurrent edits and write authorization
+with the [offline audit fixture](../.claude/skills/codebase-audit/evaluations/case.md).
+The audit's Claude frontmatter sets `disable-model-invocation: true` and its
+Codex `agents/openai.yaml` sets `allow_implicit_invocation: false`. Some
+skill-creator validator versions reject the Claude field. Record that result
+and check both controls in their intended clients where available.
