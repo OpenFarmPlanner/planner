@@ -74,11 +74,13 @@ export function getPlanHarvestUnavailableReason(
   plan: PlanRecordSource,
   season: Season | null | undefined,
   cropAvailable: boolean,
+  options: { requireGrowingArea?: boolean } = {},
 ): PlanHarvestUnavailableReason | null {
+  const requireGrowingArea = options.requireGrowingArea ?? true;
   if (!hasPersistedPlanId(plan)) return 'saveFirst';
   if (plan.crop === null || !cropAvailable) return 'missingCrop';
   if (isPlanCarriedOverInSeason(plan)
-    && (!hasPlanOccupancyInSeason(plan, season) || !hasAssignedGrowingArea(plan))) {
+    && (!hasPlanOccupancyInSeason(plan, season) || (requireGrowingArea && !hasAssignedGrowingArea(plan)))) {
     return 'unavailableInSeason';
   }
   return null;

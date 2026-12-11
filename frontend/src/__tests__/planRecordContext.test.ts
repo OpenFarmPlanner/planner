@@ -171,3 +171,13 @@ describe('planRecordContext', () => {
     });
   });
 });
+
+describe('getPlanHarvestUnavailableReason without growing-area requirement', () => {
+  it('keeps carried-over plans without an area eligible when the area is not required', () => {
+    const plan = { id: 1, crop: 1, bed: null, parcel: null, site: null, carried_over: true,
+      planting_date: '2025-09-01', occupancy_end_date: '2026-05-01' } as never;
+    const season = { id: 1, start_date: '2026-01-01', end_date: '2026-12-31' } as never;
+    expect(getPlanHarvestUnavailableReason(plan, season, true)).toBe('unavailableInSeason');
+    expect(getPlanHarvestUnavailableReason(plan, season, true, { requireGrowingArea: false })).toBeNull();
+  });
+});

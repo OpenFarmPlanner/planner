@@ -540,7 +540,9 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                   <DetailSection title={t('harvests:title')}>
                     <HarvestRecords key={recordScope} scope={recordScope} planId={loadedPlan.id} recordSeasonId={recordSeasonId}
                       initialDate={recordDate} planTotals={loadedPlan.actual_harvest}
-                      plan={getPlanHarvestUnavailableReason(loadedPlan, recordSeason, loadedPlan.crop_available) === null
+                      plan={getPlanHarvestUnavailableReason(
+                        loadedPlan, recordSeason, loadedPlan.crop_available, { requireGrowingArea: false },
+                      ) === null
                         && loadedPlan.crop !== null ? {
                         id: loadedPlan.id, crop: loadedPlan.crop, cropLabel: cropName,
                         label: buildPlanRecordDetailsLabel({
