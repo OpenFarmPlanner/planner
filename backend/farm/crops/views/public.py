@@ -1327,7 +1327,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         if (forbidden := self._moderator_required_response(request)) is not None:
             return forbidden
         raw_ids = [part.strip() for part in (request.query_params.get('ids') or '').split(',')]
-        if not any(raw_ids) or not all(part.isdigit() for part in raw_ids):
+        if not any(raw_ids) or not all(part.isascii() and part.isdigit() for part in raw_ids):
             return api_error_response(
                 code='invalid_query_parameter',
                 detail="Parameter 'ids' must be a comma-separated list of proposal ids.",

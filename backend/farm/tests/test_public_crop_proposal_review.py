@@ -1163,6 +1163,7 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
             'over_limit': self._bulk_approve(over_limit),
             'preview_over_limit': self.client.get(f'{self.BULK_REVIEW}?ids={ids}'),
             'preview_malformed': self.client.get(f'{self.BULK_REVIEW}?ids=1,x'),
+            'preview_unicode_digit': self.client.get(f'{self.BULK_REVIEW}?ids=1,%C2%B2'),
             'duplicate': self._bulk_approve([item, item]),
             'missing_revision': self._bulk_approve([
                 {key: value for key, value in item.items() if key != 'expected_proposal_revision'},
@@ -1180,6 +1181,7 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
             {name: response.status_code for name, response in responses.items()},
             {
                 'over_limit': 400, 'preview_over_limit': 400, 'preview_malformed': 400,
+                'preview_unicode_digit': 400,
                 'duplicate': 400, 'missing_revision': 400, 'empty': 400,
                 'contributor': 403, 'contributor_preview': 403,
                 'moderation_read_token': 403, 'moderator_write_token': 403,
