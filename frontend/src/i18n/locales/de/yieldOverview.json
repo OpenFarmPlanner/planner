@@ -30,7 +30,20 @@
     "sectionFilters": "Filter",
     "resetFilters": "Filter zurücksetzen",
     "activeFiltersAria": "Aktive Filter",
-    "removeFilterAria": "{{filter}} entfernen"
+    "removeFilterAria": "{{filter}} entfernen",
+    "harvestPeriod": "Erntezeitraum",
+    "harvestFrom": "Ernte ab",
+    "harvestTo": "Ernte bis",
+    "invalidDateRange": "Das Ende liegt vor dem Beginn.",
+    "dateOutsideSeason": "Wähle Daten innerhalb der Saison ({{period}}).",
+    "moreFiltersWithCount": "Weitere Filter ({{count}})",
+    "clearVarieties": "Sortenauswahl leeren"
+  },
+  "scope": {
+    "excludedUnassigned_one": "{{count}} Anbauplan ohne zugeordnete Anbaufläche ist nicht enthalten.",
+    "excludedUnassigned_other": "{{count}} Anbaupläne ohne zugeordnete Anbaufläche sind nicht enthalten.",
+    "excludedBroaderArea_one": "{{count}} Anbauplan ist nur einer übergeordneten Anbaufläche zugeordnet und nicht enthalten.",
+    "excludedBroaderArea_other": "{{count}} Anbaupläne sind nur einer übergeordneten Anbaufläche zugeordnet und nicht enthalten."
   },
   "chart": {
     "forecastTable": "Prognosedaten als Tabelle",
@@ -58,7 +71,11 @@
     "createPlanAction": "Anbauplan hinzufügen",
     "noYieldTitle": "Keine erwarteten Erträge in dieser Saison",
     "noYieldDescription": "Für die Prognose braucht jeder Anbauplan einen Erntezeitraum, einen erwarteten Ertrag mit Einheit und eine Anbaufläche oder Pflanzenzahl.",
-    "openPlansAction": "Anbaupläne öffnen"
+    "openPlansAction": "Anbaupläne öffnen",
+    "noMatchingPlansTitle": "Keine Anbaupläne passen zu den Filtern",
+    "noMatchingPlansDescription": "Ändere die Filter oder setze sie zurück.",
+    "zeroYieldTitle": "Kein Ertrag in diesem Zeitraum erwartet",
+    "zeroYieldDescription": "Die passenden Anbaupläne haben eine vollständige Prognose, aber keine Erntetage in diesem Zeitraum."
   },
   "diagnostics": {
     "summary": "{{count}} ohne Prognose",

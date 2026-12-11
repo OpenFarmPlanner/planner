@@ -3492,6 +3492,38 @@ export interface YieldForecastCropGroup extends Omit<YieldCalendarCrop, 'yield'>
   general_crop_name: string;
   effective_color: string;
   has_color_override: boolean;
+  /** The crop's effective tags (a Sorte without its own uses its Kultur's). */
+  tags?: string[];
+  /** Species names, synonyms and regional names for the crop search. */
+  search_names?: string[];
+}
+
+/** A planting plan with a complete forecast within the requested growing-area scope. */
+export interface YieldForecastPlan {
+  plan_id: number;
+  crop_id: number;
+}
+
+/** A plan left out by an area filter because it cannot be attributed to that area. */
+export interface YieldForecastExcludedPlan {
+  plan_id: number;
+  crop_id: number | null;
+  reason: 'unassigned' | 'broader_area';
+}
+
+export interface YieldGrowingAreaOptions {
+  locations: { id: number; name: string }[];
+  fields: { id: number; name: string; location_id: number }[];
+  beds: { id: number; name: string; field_id: number }[];
+}
+
+/** Server-side forecast scope: growing area and harvest dates (ISO, inclusive). */
+export interface YieldForecastQuery {
+  locationId: number | null;
+  fieldId: number | null;
+  bedId: number | null;
+  startDate: string | null;
+  endDate: string | null;
 }
 
 export interface IncompleteYieldPlan {
@@ -3520,6 +3552,9 @@ export interface YieldCalendarForecast {
   weeks: YieldCalendarWeek[];
   incomplete_plans: IncompleteYieldPlan[];
   crop_groups?: YieldForecastCropGroup[];
+  forecast_plans?: YieldForecastPlan[];
+  excluded_plans?: YieldForecastExcludedPlan[];
+  growing_areas?: YieldGrowingAreaOptions;
 }
 
 export type YieldComparisonCropTiming = Pick<PlantingPlan,
@@ -3544,7 +3579,7 @@ export interface YieldComparisonFilters {
   seasonWindow: '3' | '5' | 'all';
 }
 
-export interface YieldComparisonFilterOptions {
+export interface YieldComparisonFilterOptions extends YieldGrowingAreaOptions {
   crops: {
     id: number;
     name: string;
@@ -3554,9 +3589,6 @@ export interface YieldComparisonFilterOptions {
     variety: string;
     search_names: string[];
   }[];
-  locations: { id: number; name: string }[];
-  fields: { id: number; name: string; location_id: number }[];
-  beds: { id: number; name: string; field_id: number }[];
 }
 
 export interface YieldComparisonSeason {

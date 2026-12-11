@@ -5,7 +5,14 @@ import { FocusManagerProvider } from "../focus/FocusManager";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LONG_PRESS_THRESHOLD_MS } from "../utils/contextMenu";
 import YieldOverviewPage from "../pages/YieldOverview";
-import type { IncompleteYieldPlan, YieldForecastCropGroup } from "../api/types";
+import type {
+  IncompleteYieldPlan,
+  YieldForecastCropGroup,
+  YieldForecastExcludedPlan,
+  YieldForecastPlan,
+  YieldForecastQuery,
+  YieldGrowingAreaOptions,
+} from "../api/types";
 import { getYieldAxisLabelStep } from "../pages/yieldOverviewUtils";
 import i18n from "../i18n";
 
@@ -14,6 +21,10 @@ const mocks = vi.hoisted(() => ({
   yieldList: vi.fn(),
   incompletePlans: [] as IncompleteYieldPlan[],
   cropGroups: [] as YieldForecastCropGroup[],
+  forecastPlans: undefined as YieldForecastPlan[] | undefined,
+  excludedPlans: [] as YieldForecastExcludedPlan[],
+  growingAreas: undefined as YieldGrowingAreaOptions | undefined,
+  forecastQueries: [] as (YieldForecastQuery | undefined)[],
   navigate: vi.fn(),
 }));
 const projectRequirementState = vi.hoisted(() => ({
@@ -28,13 +39,19 @@ vi.mock("../api/api", async () => {
     ...actual,
     plantingPlanAPI: { list: mocks.planList, listAll: async () => (await mocks.planList()).data },
     yieldCalendarAPI: {
-      forecast: async () => ({
-        data: {
-          weeks: (await mocks.yieldList()).data,
-          incomplete_plans: mocks.incompletePlans,
-          crop_groups: mocks.cropGroups,
-        },
-      }),
+      forecast: async (query?: YieldForecastQuery) => {
+        mocks.forecastQueries.push(query);
+        return {
+          data: {
+            weeks: (await mocks.yieldList(query)).data,
+            incomplete_plans: mocks.incompletePlans,
+            crop_groups: mocks.cropGroups,
+            forecast_plans: mocks.forecastPlans,
+            excluded_plans: mocks.excludedPlans,
+            growing_areas: mocks.growingAreas,
+          },
+        };
+      },
     },
   };
 });
@@ -79,7 +96,32 @@ beforeEach(() => {
   mocks.yieldList.mockResolvedValue({ data: [] });
   mocks.incompletePlans = [];
   mocks.cropGroups = [];
+  mocks.forecastPlans = undefined;
+  mocks.excludedPlans = [];
+  mocks.growingAreas = undefined;
+  mocks.forecastQueries = [];
 });
+
+type TestUser = ReturnType<typeof userEvent.setup>;
+
+/** Adds an option to a multi-select filter and closes its list. */
+const pickOption = async (user: TestUser, field: string, option: string, root: HTMLElement = document.body) => {
+  await user.click(within(root).getByRole("combobox", { name: field, exact: true }));
+  await user.click(await screen.findByRole("option", { name: option, exact: true }));
+  await user.keyboard("{Escape}");
+};
+
+/** Removes the last selected option of a multi-select filter. */
+const removeLastOption = async (user: TestUser, field: string) => {
+  await user.click(screen.getByRole("combobox", { name: field, exact: true }));
+  await user.keyboard("{Backspace}{Escape}");
+};
+
+/** The visible selection of a multi-select filter (its chips and placeholder). */
+const selectionOf = (field: string, root: HTMLElement = document.body): HTMLElement => {
+  const input = within(root).getByRole("combobox", { name: field, exact: true });
+  return input.closest(".MuiAutocomplete-root") as HTMLElement;
+};
 
 describe("YieldOverviewPage", () => {
   it("shows the harvest forecast when a bedless plan stays in its planting season list", async () => {
@@ -217,7 +259,7 @@ describe("YieldOverviewPage", () => {
     expect(screen.getByTestId("yield-axis-column-2026-W13")).toHaveStyle({
       flex: "1 1 0",
     });
-    expect(screen.getByLabelText("Kultur")).toHaveTextContent("Alle Kulturen");
+    expect(screen.getByRole("combobox", { name: "Kultur" })).toHaveAttribute("placeholder", "Alle Kulturen");
     expect(screen.queryByLabelText("Jahr")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Woche" })).toHaveAttribute(
       "aria-pressed",
@@ -309,7 +351,7 @@ describe("YieldOverviewPage", () => {
 
     expect(await screen.findByTestId("yield-bar-2026-W13-1")).toHaveAccessibleName(/Broad bean/);
     expect(screen.getByRole("button", { name: "Broad bean 0,7 kg" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Kultur")).toHaveTextContent("Alle Kulturen");
+    expect(screen.getByRole("combobox", { name: "Kultur" })).toHaveAttribute("placeholder", "Alle Kulturen");
     expect(screen.queryByText("Ackerbohne")).not.toBeInTheDocument();
   });
 
@@ -551,7 +593,10 @@ describe("YieldOverviewPage", () => {
     );
 
     await screen.findByText("Keine erwarteten Erträge in dieser Saison");
-    expect(mocks.yieldList).toHaveBeenCalledWith();
+    // The season header scopes the request; without filters it carries no year, area or dates.
+    expect(mocks.forecastQueries).toEqual([
+      { locationId: null, fieldId: null, bedId: null, startDate: null, endDate: null },
+    ]);
   });
 
   describe("legend", () => {
@@ -602,7 +647,7 @@ describe("YieldOverviewPage", () => {
       await screen.findByRole("heading", { name: "Ertragsverteilung" });
       expect(screen.getByText("Kultur 1")).toBeInTheDocument();
       expect(screen.getByText("Kultur 12")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /Mehr anzeigen|Kulturen anzeigen|Weitere/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Mehr anzeigen|Kulturen anzeigen|Weitere \d+ anzeigen/ })).not.toBeInTheDocument();
     });
 
     it("shows the top 15 legend entries and can expand or collapse the remaining crops", async () => {
@@ -1434,7 +1479,7 @@ describe("YieldDistributionChart legend", () => {
     // The boundary: fifteen entries are all of them, so a "show more" button
     // would expand to the same list it is already showing.
     expect(screen.getByText("Kultur 15")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Weitere|Auf Top/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Weitere \d+ anzeigen|Auf Top/ })).not.toBeInTheDocument();
   });
 
   it("offers the toggle from one crop past the limit", async () => {
@@ -1677,18 +1722,39 @@ describe("YieldFilterBar", () => {
     renderPage();
     await screen.findByTestId("yield-bar-2026-W13-2");
 
-    await user.click(screen.getByRole("combobox", { name: "Kultur", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "Karotte" }));
+    await pickOption(user, "Kultur", "Karotte");
 
     await waitFor(() =>
       expect(screen.queryByTestId("yield-bar-2026-W13-1")).not.toBeInTheDocument(),
     );
     expect(screen.getByTestId("yield-bar-2026-W13-2")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("combobox", { name: "Kultur", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "Alle Kulturen" }));
+    await user.click(screen.getByRole("button", { name: "Kulturauswahl leeren" }));
 
     expect(await screen.findByTestId("yield-bar-2026-W13-1")).toBeInTheDocument();
+  });
+
+  it("selects several crops and finds a crop by a species synonym", async () => {
+    const user = userEvent.setup();
+    mocks.cropGroups = [
+      { crop_id: 1, crop_name: "Kohl", color: "#16a34a", general_crop_id: 1, general_crop_name: "Kohl",
+        effective_color: "#16a34a", has_color_override: false, search_names: ["Weißkraut"] },
+      { crop_id: 2, crop_name: "Karotte", color: "#f97316", general_crop_id: 2, general_crop_name: "Karotte",
+        effective_color: "#f97316", has_color_override: false, search_names: [] },
+    ];
+    renderPage();
+    await screen.findByTestId("yield-bar-2026-W13-2");
+
+    await user.click(screen.getByRole("combobox", { name: "Kultur", exact: true }));
+    await user.keyboard("weisskraut");
+    expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(["Kohl"]);
+    await user.click(screen.getByRole("option", { name: "Kohl" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTestId("yield-bar-2026-W13-2")).not.toBeInTheDocument();
+    await pickOption(user, "Kultur", "Karotte");
+    expect(screen.getByTestId("yield-bar-2026-W13-1")).toBeInTheDocument();
+    expect(screen.getByTestId("yield-bar-2026-W13-2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filter zurücksetzen" })).toBeVisible();
   });
 
   it('groups by crop, drills into named varieties and retains the selection when switching', async () => {
@@ -1726,6 +1792,7 @@ describe("YieldFilterBar", () => {
     await user.click(screen.getByRole('combobox', { name: 'Kultur', exact: true }));
     expect(await screen.findAllByRole('option', { name: 'Salat', exact: true })).toHaveLength(1);
     await user.click(screen.getByRole('option', { name: 'Salat', exact: true }));
+    await user.keyboard('{Escape}');
     expect(screen.getByRole('button', { name: '1 ohne Prognose' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Nach Sorte' }));
 
@@ -1737,21 +1804,22 @@ describe("YieldFilterBar", () => {
     const table = await screen.findByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(4);
     expect(within(table).getByRole('rowheader', { name: 'Salat (Lollo Bionda)' })).toBeVisible();
-    await user.click(screen.getByRole('combobox', { name: 'Sorte', exact: true }));
-    await user.click(await screen.findByRole('option', { name: 'Salat (Lollo Bionda)' }));
+    await pickOption(user, 'Sorte', 'Salat (Lollo Bionda)');
     expect(screen.queryByTestId('yield-bar-2026-W13-12')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '1 ohne Prognose' })).not.toBeInTheDocument();
     expect(within(table).getAllByRole('row')).toHaveLength(2);
+    await pickOption(user, 'Sorte', 'Salat (Maikönig)');
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
 
     await user.click(screen.getByRole('button', { name: 'Nach Kultur' }));
-    expect(screen.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveTextContent('Salat (Lollo Bionda)');
-    expect(screen.getByRole('button', { name: 'Salat 5 kg' })).toBeVisible();
+    expect(selectionOf('Sorte')).toHaveTextContent('Salat (Lollo Bionda)');
+    expect(screen.getByRole('button', { name: 'Salat 8 kg' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Salat 12 kg' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Nach Sorte' }));
-    expect(screen.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveTextContent('Salat (Lollo Bionda)');
     expect(screen.getByRole('button', { name: 'Salat (Lollo Bionda) 5 kg' })).toBeVisible();
-    await user.click(screen.getByRole('combobox', { name: 'Sorte', exact: true }));
-    await user.click(await screen.findByRole('option', { name: 'Salat (Ohne Einheit)' }));
+    expect(screen.getByRole('button', { name: 'Salat (Maikönig) 3 kg' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Sortenauswahl leeren' }));
+    await pickOption(user, 'Sorte', 'Salat (Ohne Einheit)');
     expect(screen.getByText('Keine Ertragsprognose für diese Auswahl')).toBeVisible();
     expect(screen.getByRole('button', { name: '1 ohne Prognose' })).toBeVisible();
   });
@@ -1773,31 +1841,26 @@ describe("YieldFilterBar", () => {
         general_crop_name: crop.crop_name,
         effective_color: crop.color,
         has_color_override: false,
+        tags: index === 3 ? ['Wurzel'] : ['Blatt', ...(index === 1 ? ['Markt'] : [])],
       }));
     });
-
-    const choose = async (user: ReturnType<typeof userEvent.setup>, field: string, option: string) => {
-      await user.click(screen.getByRole('combobox', { name: field, exact: true }));
-      await user.click(await screen.findByRole('option', { name: option, exact: true }));
-    };
 
     it('offers the variety filter in both groupings and restores the whole crop when cleared', async () => {
       const user = userEvent.setup();
       renderPage();
       expect(await screen.findByRole('button', { name: 'Salat 12 kg' })).toBeVisible();
-      const variety = screen.getByRole('combobox', { name: 'Sorte', exact: true });
-      expect(variety).toHaveTextContent('Alle Sorten');
+      expect(screen.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveAttribute('placeholder', 'Alle Sorten');
 
-      await choose(user, 'Sorte', 'Salat (Maikönig)');
+      await pickOption(user, 'Sorte', 'Salat (Maikönig)');
       expect(screen.getByRole('button', { name: 'Salat 3 kg' })).toBeVisible();
       expect(screen.queryByTestId('yield-bar-2026-W13-20')).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Nach Sorte' }));
       expect(screen.getByRole('button', { name: 'Salat (Maikönig) 3 kg' })).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Salat (Lollo Bionda) 5 kg' })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Nach Kultur' }));
-      expect(screen.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveTextContent('Salat (Maikönig)');
+      expect(selectionOf('Sorte')).toHaveTextContent('Salat (Maikönig)');
 
-      await choose(user, 'Sorte', 'Alle Sorten');
+      await user.click(screen.getByRole('button', { name: 'Sortenauswahl leeren' }));
       expect(screen.getByRole('button', { name: 'Salat 12 kg' })).toBeVisible();
       await user.click(screen.getByRole('button', { name: 'Nach Sorte' }));
       for (const label of ['Salat (ohne Sorte) 4 kg', 'Salat (Lollo Bionda) 5 kg', 'Salat (Maikönig) 3 kg']) {
@@ -1805,23 +1868,186 @@ describe("YieldFilterBar", () => {
       }
     });
 
-    it('keeps a compatible variety and resets an incompatible one when the crop changes', async () => {
+    it('keeps compatible varieties and drops incompatible ones when the crops change', async () => {
       const user = userEvent.setup();
       renderPage();
       await screen.findByRole('button', { name: 'Salat 12 kg' });
 
-      await choose(user, 'Kultur', 'Salat');
-      await choose(user, 'Sorte', 'Salat (Lollo Bionda)');
-      await choose(user, 'Kultur', 'Alle Kulturen');
-      expect(screen.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveTextContent('Salat (Lollo Bionda)');
+      await pickOption(user, 'Kultur', 'Salat');
+      await pickOption(user, 'Sorte', 'Salat (Lollo Bionda)');
+      // Another crop next to the narrowed one contributes all of its plans.
+      await pickOption(user, 'Kultur', 'Karotte');
+      expect(selectionOf('Sorte')).toHaveTextContent('Salat (Lollo Bionda)');
       expect(screen.getByRole('button', { name: 'Salat 5 kg' })).toBeVisible();
-
-      await choose(user, 'Kultur', 'Karotte');
-      expect(screen.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveTextContent('Alle Sorten');
       expect(screen.getByRole('button', { name: 'Karotte 2 kg' })).toBeVisible();
-      await choose(user, 'Kultur', 'Salat');
-      expect(screen.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveTextContent('Alle Sorten');
+
+      await user.click(screen.getByRole('button', { name: 'Kulturauswahl leeren' }));
+      expect(selectionOf('Sorte')).toHaveTextContent('Salat (Lollo Bionda)');
+      expect(screen.getByRole('button', { name: 'Salat 5 kg' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Karotte 2 kg' })).not.toBeInTheDocument();
+
+      await pickOption(user, 'Kultur', 'Karotte');
+      expect(screen.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveAttribute('placeholder', 'Alle Sorten');
+      expect(screen.getByRole('button', { name: 'Karotte 2 kg' })).toBeVisible();
+      await removeLastOption(user, 'Kultur');
+      await pickOption(user, 'Kultur', 'Salat');
+      expect(screen.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveAttribute('placeholder', 'Alle Sorten');
       expect(screen.getByRole('button', { name: 'Salat 12 kg' })).toBeVisible();
+    });
+
+    it('filters by every selected tag and counts it among the further filters', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByRole('button', { name: 'Salat 12 kg' });
+      const more = screen.getByRole('button', { name: 'Weitere Filter' });
+      expect(more).toHaveAttribute('aria-expanded', 'false');
+      await user.click(more);
+
+      await user.click(screen.getByRole('combobox', { name: 'Tags' }));
+      const listbox = await screen.findByRole('listbox');
+      expect(within(listbox).getAllByRole('option').map(option => option.textContent))
+        .toEqual(['Auswahl löschen', 'Blatt', 'Markt', 'Wurzel']);
+      await user.click(within(listbox).getByRole('option', { name: 'Blatt' }));
+      await user.keyboard('{Escape}');
+      expect(screen.getByRole('button', { name: 'Salat 12 kg' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Karotte 2 kg' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('combobox', { name: 'Tags' }));
+      await user.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Markt' }));
+      await user.keyboard('{Escape}');
+      expect(screen.getByRole('button', { name: 'Salat 5 kg' })).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Weitere Filter (1)' })).toBeVisible();
+
+      // Grouping is a display setting: the same plans remain.
+      await user.click(screen.getByRole('button', { name: 'Nach Sorte' }));
+      expect(screen.getByRole('button', { name: 'Salat (Lollo Bionda) 5 kg' })).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+      expect(screen.getByTestId('yield-bar-2026-W13-20')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Nach Sorte' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Weitere Filter' })).toBeVisible();
+    });
+  });
+
+  describe('growing area and harvest period', () => {
+    const areas: YieldGrowingAreaOptions = {
+      locations: [{ id: 1, name: 'Nord' }, { id: 2, name: 'Süd' }],
+      fields: [
+        { id: 11, name: 'Schlag A', location_id: 1 }, { id: 21, name: 'Schlag C', location_id: 2 },
+      ],
+      beds: [{ id: 111, name: 'Beet 1', field_id: 11 }, { id: 211, name: 'Beet 3', field_id: 21 }],
+    };
+
+    beforeEach(() => {
+      mocks.growingAreas = areas;
+      mocks.cropGroups = [
+        { crop_id: 1, crop_name: 'Kohl', color: '#16a34a', general_crop_id: 1, general_crop_name: 'Kohl',
+          effective_color: '#16a34a', has_color_override: false },
+        { crop_id: 2, crop_name: 'Karotte', color: '#f97316', general_crop_id: 2, general_crop_name: 'Karotte',
+          effective_color: '#f97316', has_color_override: false },
+      ];
+      outletContext.activeSeason = { id: 5, start_date: '2025-10-01', end_date: '2026-09-30' };
+    });
+
+    const lastQuery = () => mocks.forecastQueries[mocks.forecastQueries.length - 1];
+    const chooseArea = async (user: TestUser, field: string, option: string) => {
+      await user.click(screen.getByRole('combobox', { name: field }));
+      await user.click(await screen.findByRole('option', { name: option }));
+    };
+
+    it('cascades the area filters, requests their scope and discloses plans it cannot attribute', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByTestId('yield-bar-2026-W13-2');
+      await user.click(screen.getByRole('button', { name: 'Weitere Filter' }));
+      expect(lastQuery()).toEqual({
+        locationId: null, fieldId: null, bedId: null, startDate: null, endDate: null,
+      });
+
+      await chooseArea(user, 'Parzelle', 'Süd › Schlag C');
+      await waitFor(() => expect(lastQuery()?.fieldId).toBe(21));
+      mocks.excludedPlans = [
+        { plan_id: 7, crop_id: 1, reason: 'unassigned' },
+        { plan_id: 8, crop_id: 2, reason: 'broader_area' },
+        { plan_id: 9, crop_id: null, reason: 'unassigned' },
+      ];
+      await chooseArea(user, 'Standort', 'Nord');
+      await waitFor(() => expect(lastQuery()).toMatchObject({ locationId: 1, fieldId: null }));
+      expect(await screen.findByText('2 Anbaupläne ohne zugeordnete Anbaufläche sind nicht enthalten.'))
+        .toBeVisible();
+      expect(screen.getByText('1 Anbauplan ist nur einer übergeordneten Anbaufläche zugeordnet und nicht enthalten.'))
+        .toBeVisible();
+      await user.click(screen.getByRole('combobox', { name: 'Parzelle' }));
+      const parcels = await screen.findByRole('listbox');
+      expect(within(parcels).getAllByRole('option').map(option => option.textContent))
+        .toEqual(['Alle Parzellen', 'Schlag A']);
+      await user.click(within(parcels).getByRole('option', { name: 'Schlag A' }));
+      await chooseArea(user, 'Beet', 'Beet 1');
+      await waitFor(() => expect(lastQuery()).toMatchObject({ locationId: 1, fieldId: 11, bedId: 111 }));
+      expect(screen.getByRole('button', { name: 'Weitere Filter (3)' })).toBeVisible();
+
+      // Only the disclosures relevant to the selected crops remain.
+      await pickOption(user, 'Kultur', 'Karotte');
+      expect(screen.queryByText(/ohne zugeordnete Anbaufläche/)).not.toBeInTheDocument();
+      expect(screen.getByText('1 Anbauplan ist nur einer übergeordneten Anbaufläche zugeordnet und nicht enthalten.'))
+        .toBeVisible();
+
+      await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+      await waitFor(() => expect(lastQuery()).toEqual({
+        locationId: null, fieldId: null, bedId: null, startDate: null, endDate: null,
+      }));
+    });
+
+    it('requests a valid harvest period and explains an invalid one', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByTestId('yield-bar-2026-W13-2');
+      await user.click(screen.getByRole('button', { name: 'Weitere Filter' }));
+      const from = screen.getByLabelText('Ernte ab');
+      const until = screen.getByLabelText('Ernte bis');
+      expect(from).toHaveAttribute('min', '2025-10-01');
+      expect(until).toHaveAttribute('max', '2026-09-30');
+
+      fireEvent.change(from, { target: { value: '2026-03-01' } });
+      await waitFor(() => expect(lastQuery()).toMatchObject({ startDate: '2026-03-01', endDate: null }));
+      fireEvent.change(until, { target: { value: '2026-02-01' } });
+      expect(await screen.findByText('Das Ende liegt vor dem Beginn.')).toBeVisible();
+      expect(lastQuery()).toMatchObject({ startDate: null, endDate: null });
+      fireEvent.change(until, { target: { value: '2026-10-15' } });
+      expect(await screen.findByText(/Wähle Daten innerhalb der Saison/)).toBeVisible();
+      fireEvent.change(until, { target: { value: '2026-03-31' } });
+      await waitFor(() => expect(lastQuery()).toMatchObject({ startDate: '2026-03-01', endDate: '2026-03-31' }));
+      expect(screen.getByRole('button', { name: 'Weitere Filter (1)' })).toBeVisible();
+    });
+
+    it('tells no matching plans, missing forecasts and a valid zero apart', async () => {
+      const user = userEvent.setup();
+      mocks.forecastPlans = [{ plan_id: 1, crop_id: 1 }, { plan_id: 2, crop_id: 2 }];
+      mocks.yieldList.mockImplementation(async (query?: YieldForecastQuery) => ({
+        data: query?.startDate ? [] : [{
+          iso_week: '2026-W13', week_start: '2026-03-23',
+          crops: [{ crop_id: 1, crop_name: 'Kohl', yield: 4, color: '#16a34a' }],
+        }],
+      }));
+      renderPage();
+      await screen.findByTestId('yield-bar-2026-W13-1');
+      await user.click(screen.getByRole('button', { name: 'Weitere Filter' }));
+      fireEvent.change(screen.getByLabelText('Ernte ab'), { target: { value: '2026-08-01' } });
+      expect(await screen.findByText('Kein Ertrag in diesem Zeitraum erwartet')).toBeVisible();
+
+      mocks.forecastPlans = [];
+      fireEvent.change(screen.getByLabelText('Ernte ab'), { target: { value: '2026-08-02' } });
+      expect(await screen.findByText('Keine Anbaupläne passen zu den Filtern')).toBeVisible();
+
+      mocks.incompletePlans = [{
+        plan_id: 3, crop_id: 2, crop_name: 'Karotte', crop_display_name: null, crop_display_language_code: '',
+        crop_variety: null, bed_name: '', planting_date: null, calculation_blockers: ['missing_yield_rate'],
+      }];
+      fireEvent.change(screen.getByLabelText('Ernte ab'), { target: { value: '2026-08-03' } });
+      expect(await screen.findByText('Keine Ertragsprognose für diese Auswahl')).toBeVisible();
+      expect(screen.getByRole('button', { name: '1 ohne Prognose' })).toBeVisible();
+
+      // Clearing the period restores the whole season.
+      await user.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+      expect(await screen.findByTestId('yield-bar-2026-W13-1')).toBeInTheDocument();
     });
   });
 
@@ -1838,20 +2064,17 @@ describe("YieldFilterBar", () => {
     const rendered = renderPage();
     expect(await screen.findByRole("button", { name: "2 ohne Prognose" })).toBeVisible();
 
-    const selectCrop = async (name: string) => {
-      await user.click(screen.getByRole("combobox", { name: "Kultur", exact: true }));
-      await user.click(await screen.findByRole("option", { name }));
-    };
-    await selectCrop("Kohl");
+    await pickOption(user, "Kultur", "Kohl");
     expect(screen.getByRole("button", { name: "1 ohne Prognose" })).toBeVisible();
 
-    await selectCrop("Karotte");
+    await removeLastOption(user, "Kultur");
+    await pickOption(user, "Kultur", "Karotte");
     expect(screen.queryByRole("button", { name: /ohne Prognose/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("yield-bar-2026-W13-2")).toBeVisible();
 
-    await selectCrop("Alle Kulturen");
+    await user.click(screen.getByRole("button", { name: "Kulturauswahl leeren" }));
     expect(screen.getByRole("button", { name: "2 ohne Prognose" })).toBeVisible();
-    await selectCrop("Karotte");
+    await pickOption(user, "Kultur", "Karotte");
 
     const oldPlan = { ...mocks.incompletePlans[0], crop_id: undefined };
     mocks.incompletePlans = [oldPlan];
@@ -1865,8 +2088,7 @@ describe("YieldFilterBar", () => {
     renderPage();
     await screen.findByText("6,0 kg");
 
-    await user.click(screen.getByRole("combobox", { name: "Kultur", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "Karotte" }));
+    await pickOption(user, "Kultur", "Karotte");
 
     // Otherwise a single crop would sit in the bottom third of a chart still
     // scaled to a total it is no longer part of.
@@ -1969,12 +2191,10 @@ describe("YieldOverview mobile chart-first layout (#2215)", () => {
     expect(filterButton).toHaveAccessibleName("Filter");
 
     // Selecting Crop and Variety updates the active data-filter count.
-    await user.click(within(dialog).getByRole("combobox", { name: "Kultur", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "Salat", exact: true }));
+    await pickOption(user, "Kultur", "Salat", dialog);
     expect(filterButton).toHaveAccessibleName("Filter (1)");
 
-    await user.click(within(dialog).getByRole("combobox", { name: "Sorte", exact: true }));
-    await user.click(await screen.findByRole("option", { name: "Salat (Maikönig)", exact: true }));
+    await pickOption(user, "Sorte", "Salat (Maikönig)", dialog);
     expect(filterButton).toHaveAccessibleName("Filter (2)");
 
     // Closing via Escape preserves selections and switching Week/Month preserves active filter count.
@@ -1987,13 +2207,13 @@ describe("YieldOverview mobile chart-first layout (#2215)", () => {
     // Reopening preserves Crop, Variety and Grouping; resetting clears only data filters.
     await user.click(screen.getByRole("button", { name: "Filter (2)" }));
     const reopened = await screen.findByRole("dialog", { name: "Filter & Gruppierung" });
-    expect(within(reopened).getByRole("combobox", { name: "Kultur", exact: true })).toHaveTextContent("Salat");
-    expect(within(reopened).getByRole("combobox", { name: "Sorte", exact: true })).toHaveTextContent("Salat (Maikönig)");
+    expect(selectionOf("Kultur", reopened)).toHaveTextContent("Salat");
+    expect(selectionOf("Sorte", reopened)).toHaveTextContent("Salat (Maikönig)");
     expect(within(reopened).getByRole("button", { name: "Nach Sorte" })).toHaveAttribute("aria-pressed", "true");
 
     await user.click(within(reopened).getByRole("button", { name: "Filter zurücksetzen" }));
-    expect(within(reopened).getByRole("combobox", { name: "Kultur", exact: true })).toHaveTextContent("Alle Kulturen");
-    expect(within(reopened).getByRole("combobox", { name: "Sorte", exact: true })).toHaveTextContent("Alle Sorten");
+    expect(within(reopened).getByRole("combobox", { name: "Kultur", exact: true })).toHaveAttribute("placeholder", "Alle Kulturen");
+    expect(within(reopened).getByRole("combobox", { name: "Sorte", exact: true })).toHaveAttribute("placeholder", "Alle Sorten");
     expect(within(reopened).getByRole("button", { name: "Nach Sorte" })).toHaveAttribute("aria-pressed", "true");
     await user.click(within(reopened).getByRole("button", { name: "Schließen" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

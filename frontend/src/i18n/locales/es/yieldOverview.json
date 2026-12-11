@@ -30,7 +30,22 @@
     "sectionFilters": "Filtros",
     "resetFilters": "Restablecer filtros",
     "activeFiltersAria": "Filtros activos",
-    "removeFilterAria": "Quitar {{filter}}"
+    "removeFilterAria": "Quitar {{filter}}",
+    "harvestPeriod": "Periodo de cosecha",
+    "harvestFrom": "Cosecha desde",
+    "harvestTo": "Cosecha hasta",
+    "invalidDateRange": "El final es anterior al inicio.",
+    "dateOutsideSeason": "Elige fechas dentro de la temporada ({{period}}).",
+    "moreFiltersWithCount": "Más filtros ({{count}})",
+    "clearVarieties": "Borrar la selección de variedades"
+  },
+  "scope": {
+    "excludedUnassigned_one": "{{count}} serie sin superficie de cultivo asignada no está incluida.",
+    "excludedUnassigned_many": "{{count}} series sin superficie de cultivo asignada no están incluidas.",
+    "excludedUnassigned_other": "{{count}} series sin superficie de cultivo asignada no están incluidas.",
+    "excludedBroaderArea_one": "{{count}} serie asignada solo a una superficie de cultivo de nivel superior no está incluida.",
+    "excludedBroaderArea_many": "{{count}} series asignadas solo a una superficie de cultivo de nivel superior no están incluidas.",
+    "excludedBroaderArea_other": "{{count}} series asignadas solo a una superficie de cultivo de nivel superior no están incluidas."
   },
   "chart": {
     "forecastTable": "Tabla de previsiones",
@@ -58,7 +73,11 @@
     "createPlanAction": "Añadir serie",
     "noYieldTitle": "No hay rendimientos previstos en esta temporada",
     "noYieldDescription": "Cada previsión requiere un periodo de cosecha, un rendimiento previsto con unidad y una superficie cultivada o un número de plantas.",
-    "openPlansAction": "Abrir plan de cultivos"
+    "openPlansAction": "Abrir plan de cultivos",
+    "noMatchingPlansTitle": "Ninguna serie coincide con los filtros",
+    "noMatchingPlansDescription": "Cambia o restablece los filtros.",
+    "zeroYieldTitle": "No se espera rendimiento en este periodo",
+    "zeroYieldDescription": "Las series que coinciden tienen una previsión completa, pero ningún día de cosecha en este periodo."
   },
   "diagnostics": {
     "summary": "{{count}} sin previsión",

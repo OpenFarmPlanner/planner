@@ -50,6 +50,8 @@ interface YieldDistributionChartProps {
   showBreakdown: boolean;
   period: ChartPeriod;
   activeSeason: Season | null;
+  /** First day of a filtered harvest period; its partial first week belongs to its own month. */
+  rangeStart?: string | null;
 }
 
 export function YieldDistributionChart({
@@ -58,6 +60,7 @@ export function YieldDistributionChart({
   showBreakdown,
   period,
   activeSeason,
+  rangeStart = null,
 }: YieldDistributionChartProps) {
   const { t, i18n } = useTranslation(["yieldOverview", "common"]);
   const isCompact = useCompactMobileLayout();
@@ -72,6 +75,7 @@ export function YieldDistributionChart({
     ALL_CROPS,
     period,
     locale,
+    rangeStart,
   );
 
   // Only mark the calendar-year boundary when the active season deliberately

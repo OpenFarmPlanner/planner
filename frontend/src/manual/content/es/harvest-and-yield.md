@@ -9,7 +9,9 @@ El **resumen de rendimientos** calcula la cantidad esperada de cada serie de la 
 
 La cantidad se reparte entre los días del periodo de cosecha. Un aviso muestra las series con datos que faltan o no son válidos.
 
-- Filtra por cultivo o variedad, cambia la **Agrupación** (**Por cultivo** / **Por variedad**) o alterna entre **Semana** y **Mes**. En pantallas estrechas, los filtros y la agrupación están en **Filtrar**, y las leyendas largas se pliegan debajo del gráfico.
+- Elige uno o varios cultivos y variedades, cambia la **Agrupación** (**Por cultivo** / **Por variedad**) o alterna entre **Semana** y **Mes**. La agrupación y Semana/Mes solo cambian la vista.
+- **Más filtros** limita la previsión por **Etiquetas** (todas las etiquetas elegidas), **Ubicación**, **Parcela**, **Bancal** y un periodo de cosecha dentro de la temporada (**Cosecha desde** / **Cosecha hasta**). Una ubicación incluye sus parcelas y bancales; las series sin superficie de cultivo correspondiente se indican en un aviso. Un periodo de cosecha solo cuenta sus propios días de cosecha y nunca recalcula el rendimiento de una serie para el periodo más corto.
+- **Restablecer filtros** vuelve a mostrar toda la temporada. En pantallas estrechas, todos los filtros y la agrupación están en **Filtrar**, y las leyendas largas se pliegan debajo del gráfico.
 - Pasa el ratón sobre una barra, o pulsa `Espacio` cuando tenga el foco, para ver el periodo, el cultivo y la cantidad esperada.
 
 Los rendimientos previstos vienen de los datos del cultivo, consulta [Cultivos](manual:crops).

@@ -30,7 +30,22 @@
     "sectionFilters": "Filtros",
     "resetFilters": "Repor filtros",
     "activeFiltersAria": "Filtros ativos",
-    "removeFilterAria": "Remover {{filter}}"
+    "removeFilterAria": "Remover {{filter}}",
+    "harvestPeriod": "Período de colheita",
+    "harvestFrom": "Colheita a partir de",
+    "harvestTo": "Colheita até",
+    "invalidDateRange": "O fim é anterior ao início.",
+    "dateOutsideSeason": "Escolha datas dentro da época ({{period}}).",
+    "moreFiltersWithCount": "Mais filtros ({{count}})",
+    "clearVarieties": "Limpar a seleção de variedades"
+  },
+  "scope": {
+    "excludedUnassigned_one": "{{count}} série sem área de cultivo atribuída não está incluída.",
+    "excludedUnassigned_many": "{{count}} séries sem área de cultivo atribuída não estão incluídas.",
+    "excludedUnassigned_other": "{{count}} séries sem área de cultivo atribuída não estão incluídas.",
+    "excludedBroaderArea_one": "{{count}} série atribuída apenas a uma área de cultivo de nível superior não está incluída.",
+    "excludedBroaderArea_many": "{{count}} séries atribuídas apenas a uma área de cultivo de nível superior não estão incluídas.",
+    "excludedBroaderArea_other": "{{count}} séries atribuídas apenas a uma área de cultivo de nível superior não estão incluídas."
   },
   "chart": {
     "forecastTable": "Tabela de previsões",
@@ -58,7 +73,11 @@
     "createPlanAction": "Adicionar série",
     "noYieldTitle": "Sem rendimentos esperados nesta época",
     "noYieldDescription": "Cada previsão requer um período de colheita, um rendimento esperado com unidade e uma área cultivada ou um número de plantas.",
-    "openPlansAction": "Abrir plano de cultivo"
+    "openPlansAction": "Abrir plano de cultivo",
+    "noMatchingPlansTitle": "Nenhuma série corresponde aos filtros",
+    "noMatchingPlansDescription": "Altere ou reponha os filtros.",
+    "zeroYieldTitle": "Nenhum rendimento previsto neste período",
+    "zeroYieldDescription": "As séries correspondentes têm uma previsão completa, mas nenhum dia de colheita neste período."
   },
   "diagnostics": {
     "summary": "{{count}} sem previsão",

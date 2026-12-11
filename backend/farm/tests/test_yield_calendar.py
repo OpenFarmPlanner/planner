@@ -10,6 +10,7 @@ from farm.models import (
     Bed,
     Crop,
     Field,
+    GrowingAreaGeometryVersion,
     Location,
     PlantingPlan,
     Project,
@@ -679,6 +680,288 @@ class YieldCalendarAPITest(TestCase):
             )
         )
         self.assertAlmostEqual(total, 70.0, places=2)
+
+
+class YieldForecastFilterAPITest(TestCase):
+    """Area and date filters of the forecast calendar (#2216)."""
+
+    url = '/openfarmplanner/api/yield-calendar/'
+
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='forecastfilters', email='filters@example.com', password='testpass',
+            is_active=True,
+        )
+        self.project = Project.objects.create(name='Filter Project', slug='filter-project')
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        # A season spanning two calendar years.
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2025, 10, 1), end_date=date(2026, 9, 30),
+        )
+        self.client.defaults['HTTP_X_SEASON_ID'] = str(self.season.id)
+        self.north = Location.objects.create(name='North', project=self.project)
+        self.south = Location.objects.create(name='South', project=self.project)
+        self.parcel = Field.objects.create(
+            name='Parcel A', location=self.north, project=self.project,
+        )
+        self.other_parcel = Field.objects.create(
+            name='Parcel B', location=self.north, project=self.project,
+        )
+        self.south_parcel = Field.objects.create(
+            name='Parcel C', location=self.south, project=self.project,
+        )
+        self.bed = Bed.objects.create(name='Bed 1', field=self.parcel, project=self.project)
+        self.sibling_bed = Bed.objects.create(
+            name='Bed 2', field=self.parcel, project=self.project,
+        )
+        self.south_bed = Bed.objects.create(
+            name='Bed 3', field=self.south_parcel, project=self.project,
+        )
+        species = CropSpecies.objects.create(name='Filter lettuce')
+        self.lettuce = Crop.objects.create(
+            name='Lettuce', project=self.project, crop_species=species, expected_yield=1,
+            harvest_method='per_sqm', tags=['Leafy', 'Market'],
+        )
+        self.lollo = Crop.objects.create(
+            name='Lettuce', variety='Lollo', project=self.project, crop_species=species,
+            tags=['Leafy'],
+        )
+        self.kohlrabi = Crop.objects.create(
+            name='Kohlrabi', project=self.project, expected_yield=1, harvest_method='per_sqm',
+        )
+        self.plans = {
+            'bed': self._plan(self.lettuce, 10, bed=self.bed),
+            'sibling_bed': self._plan(self.lollo, 20, bed=self.sibling_bed),
+            'parcel': self._plan(self.kohlrabi, 30, parcel=self.parcel, direct_area=True),
+            'site': self._plan(self.lettuce, 40, site=self.north, direct_area=True),
+            'south': self._plan(self.lettuce, 50, bed=self.south_bed),
+            'unassigned': self._plan(self.lettuce, 60),
+        }
+
+    def _plan(
+        self, crop, area, *, start=date(2026, 6, 1), end=date(2026, 6, 11), **assignment,
+    ) -> PlantingPlan:
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=crop, planting_date=start,
+            area_usage_sqm=area, **assignment,
+        )
+        PlantingPlan.objects.filter(pk=plan.pk).update(harvest_date=start, harvest_end_date=end)
+        plan.refresh_from_db()
+        return plan
+
+    def _forecast(self, **params):
+        response = self.client.get(self.url, {'include_incomplete': 'true', **params})
+        self.assertEqual(response.status_code, 200, response.data)
+        return response.json()
+
+    @staticmethod
+    def _total(forecast: dict) -> float:
+        return round(sum(crop['yield'] for week in forecast['weeks'] for crop in week['crops']), 2)
+
+    def _ids(self, *names: str) -> list[int]:
+        return sorted(self.plans[name].pk for name in names)
+
+    def test_area_filters_keep_exactly_their_own_and_descendant_plans(self):
+        cases = (
+            ({}, ('bed', 'sibling_bed', 'parcel', 'site', 'south', 'unassigned'), {}),
+            (
+                {'location_id': self.north.pk}, ('bed', 'sibling_bed', 'parcel', 'site'),
+                {'unassigned': 'unassigned'},
+            ),
+            (
+                {'field_id': self.parcel.pk}, ('bed', 'sibling_bed', 'parcel'),
+                {'site': 'broader_area', 'unassigned': 'unassigned'},
+            ),
+            (
+                {'bed_id': self.bed.pk}, ('bed',),
+                {'parcel': 'broader_area', 'site': 'broader_area', 'unassigned': 'unassigned'},
+            ),
+            (
+                {'location_id': self.south.pk}, ('south',), {'unassigned': 'unassigned'},
+            ),
+            ({'field_id': self.other_parcel.pk}, (), {'site': 'broader_area',
+                                                      'unassigned': 'unassigned'}),
+        )
+        for params, included, excluded in cases:
+            with self.subTest(params=params):
+                forecast = self._forecast(**params)
+                self.assertEqual(
+                    sorted(plan['plan_id'] for plan in forecast['forecast_plans']),
+                    self._ids(*included),
+                )
+                areas = sum(self.plans[name].area_usage_sqm for name in included)
+                self.assertEqual(self._total(forecast), float(areas))
+                self.assertEqual(
+                    {plan['plan_id']: plan['reason'] for plan in forecast['excluded_plans']},
+                    {self.plans[name].pk: reason for name, reason in excluded.items()},
+                )
+                # The crop choices stay the season's, whatever the area.
+                self.assertEqual(
+                    {group['crop_id'] for group in forecast['crop_groups']},
+                    {self.lettuce.pk, self.lollo.pk, self.kohlrabi.pk},
+                )
+
+    def test_crop_groups_carry_effective_tags_and_search_names(self):
+        translation = CropSpeciesTranslation.objects.create(
+            species=self.lettuce.crop_species, language_code='de', common_name='Salat',
+            synonyms=['Pflücksalat'],
+        )
+        groups = {group['crop_id']: group for group in self._forecast()['crop_groups']}
+        self.assertEqual(groups[self.lettuce.pk]['tags'], ['Leafy', 'Market'])
+        self.assertEqual(groups[self.lollo.pk]['tags'], ['Leafy'])
+        self.assertEqual(groups[self.kohlrabi.pk]['tags'], [])
+        self.assertIn(translation.common_name, groups[self.lollo.pk]['search_names'])
+        self.assertIn('Pflücksalat', groups[self.lollo.pk]['search_names'])
+        self.lollo.tags = []
+        self.lollo.save(update_fields=['tags'])
+        inherited = {group['crop_id']: group for group in self._forecast()['crop_groups']}
+        self.assertEqual(inherited[self.lollo.pk]['tags'], ['Leafy', 'Market'])
+
+    def test_growing_area_options_leave_out_areas_removed_from_the_season(self):
+        GrowingAreaGeometryVersion.objects.create(
+            project=self.project, bed=self.sibling_bed, effective_from=self.season.start_date,
+            state=GrowingAreaGeometryVersion.STATE_RETIRED,
+            origin=GrowingAreaGeometryVersion.ORIGIN_RETIREMENT, parent_field=self.parcel,
+        )
+        areas = self._forecast()['growing_areas']
+        self.assertEqual(
+            {bed['id'] for bed in areas['beds']}, {self.bed.pk, self.south_bed.pk},
+        )
+        self.assertEqual(len(areas['fields']), 3)
+        # The retained plan still counts towards its present parcel.
+        parcel = self._forecast(field_id=self.parcel.pk)
+        self.assertIn(
+            self.plans['sibling_bed'].pk, [plan['plan_id'] for plan in parcel['forecast_plans']],
+        )
+
+    def test_other_projects_areas_never_match_or_appear(self):
+        foreign = Project.objects.create(name='Foreign', slug='foreign-forecast-filters')
+        foreign_location = Location.objects.create(name='Foreign', project=foreign)
+        forecast = self._forecast(location_id=foreign_location.pk)
+        self.assertEqual(forecast['weeks'], [])
+        self.assertEqual(forecast['forecast_plans'], [])
+        self.assertNotIn(
+            foreign_location.pk, [row['id'] for row in forecast['growing_areas']['locations']],
+        )
+
+    def test_rejects_invalid_filter_values(self):
+        for params in (
+            {'location_id': 'north'}, {'bed_id': 0}, {'start_date': '2026-13-01'},
+            {'start_date': '2026-06-10', 'end_date': '2026-06-01'},
+        ):
+            with self.subTest(params=params):
+                response = self.client.get(self.url, {'include_incomplete': 'true', **params})
+                self.assertEqual(response.status_code, 400)
+
+
+class YieldForecastDateRangeTest(TestCase):
+    """A date range keeps the harvest days within it, never rescaling the yield (#2216)."""
+
+    url = '/openfarmplanner/api/yield-calendar/'
+
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='forecastrange', email='range@example.com', password='testpass',
+            is_active=True,
+        )
+        self.project = Project.objects.create(name='Range Project', slug='range-project')
+        ProjectMembership.objects.create(user=self.user, project=self.project, role='admin')
+        self.client.force_authenticate(user=self.user)
+        self.client.defaults['HTTP_X_PROJECT_ID'] = str(self.project.id)
+        self.previous = Season.objects.create(
+            project=self.project, start_date=date(2024, 10, 1), end_date=date(2025, 9, 30),
+        )
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2025, 10, 1), end_date=date(2026, 9, 30),
+        )
+        self.client.defaults['HTTP_X_SEASON_ID'] = str(self.season.id)
+        location = Location.objects.create(name='Loc', project=self.project)
+        field = Field.objects.create(name='Field', location=location, project=self.project)
+        self.bed = Bed.objects.create(name='Bed', field=field, area_sqm=100, project=self.project)
+        self.crop = Crop.objects.create(
+            name='Spinach', project=self.project, expected_yield=1, harvest_method='per_sqm',
+        )
+
+    def _plan(self, *, season, start, end, area, crop=None) -> PlantingPlan:
+        plan = PlantingPlan.objects.create(
+            project=self.project, season=season, crop=crop or self.crop, bed=self.bed,
+            planting_date=start, area_usage_sqm=area,
+        )
+        PlantingPlan.objects.filter(pk=plan.pk).update(harvest_date=start, harvest_end_date=end)
+        return plan
+
+    def _weeks(self, **params) -> dict[str, float]:
+        response = self.client.get(self.url, {'include_incomplete': 'true', **params})
+        self.assertEqual(response.status_code, 200, response.data)
+        return {
+            week['week_start']: round(sum(crop['yield'] for crop in week['crops']), 2)
+            for week in response.json()['weeks']
+        }
+
+    def test_a_range_across_weeks_and_years_keeps_only_its_days(self):
+        # 14 harvest days (Dec 29 - Jan 11), 1 kg per day.
+        self._plan(season=self.season, start=date(2025, 12, 29), end=date(2026, 1, 12), area=14)
+        self.assertEqual(self._weeks(), {'2025-12-29': 7.0, '2026-01-05': 7.0})
+        ranged = self._weeks(start_date='2025-12-31', end_date='2026-01-07')
+        self.assertEqual(ranged, {'2025-12-29': 5.0, '2026-01-05': 3.0})
+        first = self._weeks(start_date='2025-12-01', end_date='2026-01-03')
+        second = self._weeks(start_date='2026-01-04', end_date='2026-01-31')
+        self.assertEqual(sum(first.values()) + sum(second.values()), 14.0)
+
+    def test_cumulative_rounding_reconciles_adjacent_ranges(self):
+        # 10 kg over 3 harvest days: no day is an exact hundredth.
+        self._plan(season=self.season, start=date(2026, 3, 3), end=date(2026, 3, 6), area=10)
+        parts = [
+            self._weeks(start_date=day, end_date=day)
+            for day in ('2026-03-03', '2026-03-04', '2026-03-05')
+        ]
+        self.assertEqual([sum(part.values()) for part in parts], [3.33, 3.34, 3.33])
+        self.assertEqual(round(sum(sum(part.values()) for part in parts), 2), 10.0)
+
+    def test_a_carried_over_harvest_keeps_its_share_of_the_range(self):
+        # Planted in the previous season, harvested Sep 21 - Oct 10 (20 days, 1 kg each).
+        self._plan(
+            season=self.previous, start=date(2025, 9, 21), end=date(2025, 10, 11), area=20,
+        )
+        self.assertEqual(sum(self._weeks().values()), 10.0)
+        self.assertEqual(sum(self._weeks(end_date='2025-10-03').values()), 3.0)
+
+    def test_diagnostics_and_forecast_plans_follow_the_range(self):
+        early = self._plan(season=self.season, start=date(2026, 3, 2), end=date(2026, 3, 6), area=4)
+        missing_rate = Crop.objects.create(
+            name='Chard', project=self.project, harvest_method='per_sqm',
+        )
+        late = self._plan(
+            season=self.season, start=date(2026, 7, 1), end=date(2026, 7, 5), area=4,
+            crop=missing_rate,
+        )
+        draft = PlantingPlan.objects.create(
+            project=self.project, season=self.season, bed=self.bed,
+        )
+        response = self.client.get(self.url, {
+            'include_incomplete': 'true', 'start_date': '2026-03-01', 'end_date': '2026-03-31',
+        }).json()
+        self.assertEqual([plan['plan_id'] for plan in response['incomplete_plans']], [draft.pk])
+        self.assertEqual([plan['plan_id'] for plan in response['forecast_plans']], [early.pk])
+        july = self.client.get(self.url, {
+            'include_incomplete': 'true', 'start_date': '2026-07-01', 'end_date': '2026-07-31',
+        }).json()
+        self.assertEqual(
+            sorted(plan['plan_id'] for plan in july['incomplete_plans']),
+            sorted([late.pk, draft.pk]),
+        )
+        # A valid plan with no harvest in the range: listed, but contributes nothing.
+        self.assertEqual([plan['plan_id'] for plan in july['forecast_plans']], [early.pk])
+        self.assertEqual(july['weeks'], [])
+
+    def test_a_range_outside_the_season_returns_no_weeks(self):
+        self._plan(season=self.season, start=date(2026, 3, 2), end=date(2026, 3, 6), area=4)
+        self.assertEqual(self._weeks(start_date='2027-01-01'), {})
+        self.assertEqual(self._weeks(end_date='2025-01-01'), {})
 
 
 class IsoWeekHelperTest(SimpleTestCase):

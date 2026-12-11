@@ -1949,6 +1949,20 @@ class YieldComparisonQuerySerializer(serializers.Serializer):
     bed_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
 
 
+class YieldForecastQuerySerializer(serializers.Serializer):
+    location_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+    field_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+    bed_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False)
+    start_date = serializers.DateField(required=False)
+    end_date = serializers.DateField(required=False)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        start, end = attrs.get('start_date'), attrs.get('end_date')
+        if start is not None and end is not None and start > end:
+            raise serializers.ValidationError({'end_date': 'Must not be before start_date.'})
+        return attrs
+
+
 class TaskSerializer(serializers.ModelSerializer):
     planting_plan_name = serializers.CharField(source='planting_plan.__str__', read_only=True)
 

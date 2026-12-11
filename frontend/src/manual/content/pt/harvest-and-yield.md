@@ -9,7 +9,9 @@ A **visão geral dos rendimentos** calcula a quantidade esperada de cada série 
 
 A quantidade é distribuída pelos dias do período de colheita. Um aviso indica as séries com dados em falta ou inválidos.
 
-- Filtre por cultura ou variedade, altere o **Agrupamento** (**Por cultura** / **Por variedade**) ou alterne entre **Semana** e **Mês**. Em ecrãs estreitos, os filtros e o agrupamento ficam em **Filtrar**, e as legendas longas recolhem-se por baixo do gráfico.
+- Escolha uma ou várias culturas e variedades, altere o **Agrupamento** (**Por cultura** / **Por variedade**) ou alterne entre **Semana** e **Mês**. O agrupamento e Semana/Mês só alteram a visualização.
+- **Mais filtros** restringe a previsão por **Etiquetas** (todas as etiquetas escolhidas), **Exploração**, **Parcela**, **Canteiro** e um período de colheita dentro da época (**Colheita a partir de** / **Colheita até**). Uma exploração inclui as suas parcelas e canteiros; as séries sem área de cultivo correspondente são indicadas num aviso. Um período de colheita conta apenas os seus próprios dias de colheita e nunca recalcula o rendimento de uma série para o período mais curto.
+- **Repor filtros** volta a mostrar toda a época. Em ecrãs estreitos, todos os filtros e o agrupamento ficam em **Filtrar**, e as legendas longas recolhem-se por baixo do gráfico.
 - Passe o rato sobre uma barra ou prima `Espaço` quando esta tiver o foco para ver o período, a cultura e a quantidade esperada.
 
 Os rendimentos esperados vêm dos dados das culturas, ver [Culturas](manual:crops).

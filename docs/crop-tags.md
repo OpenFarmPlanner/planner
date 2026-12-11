@@ -53,6 +53,9 @@ user's list, Kamille is tagged "Kräuter" and "Blumen").
   field shows the localized selection count. "Clear selection" clears only
   tags; "Reset filters" clears every filter. Mouse, keyboard and touch use
   the shared `TypeaheadSelect` behavior. Long labels wrap inside the menu.
+- The forecast calendar of the yield overview offers the same tag filter
+  under **More filters**, with the same AND rule on each plan's crop
+  ([seasons-architecture.md](./seasons-architecture.md)).
 - The existing `cropsDetailFiltersV1` session-storage key is preserved. The
   `selectedTagFilter` field now stores a list; the deprecated single-string
   shape remains readable as a one-item list until old sessions expire.

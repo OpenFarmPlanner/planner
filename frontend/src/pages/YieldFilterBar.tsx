@@ -1,136 +1,177 @@
 import { useId, useState, type ReactNode } from "react";
+import FilterListIcon from '@mui/icons-material/FilterList';
 import {
+  Button,
   Divider,
-  FormControl,
-  MenuItem,
   Stack,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
+import type { YieldGrowingAreaOptions } from "../api/types";
 import {
   segmentedToggleButtonGroupSx,
   segmentedToggleButtonSx,
 } from "../components/buttons/segmentedControlStyles";
 import { ActiveFilterChips, type ActiveFilterChip } from "../components/filters/ActiveFilterChips";
 import { CompactFilterButton } from "../components/filters/CompactFilterButton";
-import { FilterSelectField } from "../components/filters/FilterSelectField";
 import { ResponsiveFilterSheet } from "../components/filters/ResponsiveFilterSheet";
-import { TypeaheadSelect as Select } from "../components/inputs/TypeaheadSelect";
 import { useCompactMobileLayout } from "../hooks/useCompactMobileLayout";
 import { useTranslation } from "../i18n";
+import { formatSeasonPeriod } from "../seasons/formatSeasonDate";
 import {
-  ALL_CROPS,
-  type ChartPeriod,
-  type YieldCropMeta,
-} from "./yieldOverviewUtils";
-import type { YieldForecastGrouping } from './yieldForecastGrouping';
+  ForecastAreaSelect,
+  ForecastCropSelect,
+  ForecastDateRange,
+  ForecastTagSelect,
+  ForecastVarietySelect,
+} from "./YieldForecastFilterControls";
+import {
+  countActiveForecastFilters,
+  hasForecastDateRange,
+  resetForecastFilters,
+  type ForecastSeasonBounds,
+  type YieldForecastFilters,
+} from "./yieldForecastFilters";
+import type { ForecastVariety, YieldForecastGrouping } from './yieldForecastGrouping';
+import type { ChartPeriod, YieldCropMeta } from "./yieldOverviewUtils";
 
 interface YieldFilterBarProps {
-  crops: Pick<YieldCropMeta, 'id' | 'name'>[];
-  selectedCropId: string;
-  varieties: Pick<YieldCropMeta, 'id' | 'name'>[];
-  selectedVarietyId: string;
+  crops: YieldCropMeta[];
+  varieties: ForecastVariety[];
+  tags: string[];
+  areas: YieldGrowingAreaOptions;
+  season: ForecastSeasonBounds | null;
+  /** The filters in effect: selections the choices no longer offer are already dropped. */
+  filters: YieldForecastFilters;
   grouping: YieldForecastGrouping;
   period: ChartPeriod;
-  onCropChange: (cropId: string) => void;
-  onVarietyChange: (varietyId: string) => void;
+  onFiltersChange: (filters: YieldForecastFilters) => void;
   onGroupingChange: (grouping: YieldForecastGrouping) => void;
   onPeriodChange: (period: ChartPeriod) => void;
-  onResetFilters: () => void;
   children?: ReactNode;
 }
 
-const SHEET_SELECT_SX = {
-  width: '100%',
+const SHEET_FIELD_SX = { width: '100%', '& .MuiInputBase-root': { minHeight: 44 } } as const;
+const INLINE_SELECT_SX = {
+  flex: '1 1 10rem',
+  maxWidth: { xs: '100%', sm: '15rem' },
+  minWidth: 0,
   '& .MuiInputBase-root': { minHeight: 44 },
+  '& .MuiSelect-select.MuiSelect-select': {
+    whiteSpace: 'normal', overflowWrap: 'anywhere', textOverflow: 'clip',
+  },
 } as const;
+const INLINE_AUTOCOMPLETE_SX = { flex: '2 1 12rem', maxWidth: { xs: '100%', sm: '22rem' }, minWidth: 0 } as const;
 
-function YieldSeriesFilter({ id, label, allLabel, options, value, onChange }: {
-  id: string;
-  label: string;
-  allLabel: string;
-  options: Pick<YieldCropMeta, 'id' | 'name'>[];
-  value: string;
-  onChange: (id: string) => void;
+/** Filters outside the always visible crop and variety pickers. */
+const advancedFilterCount = (filters: YieldForecastFilters): number =>
+  countActiveForecastFilters({ ...filters, cropIds: [], varietyIds: [] });
+
+function summarize(names: string[]): string {
+  return names.length > 1 ? `${names[0]} (+${names.length - 1})` : names[0] ?? '';
+}
+
+function useActiveFilterChips(props: YieldFilterBarProps): {
+  chips: ActiveFilterChip[];
+  remove: (key: string) => void;
+} {
+  const { crops, varieties, areas, season, filters, onFiltersChange } = props;
+  const { t, i18n } = useTranslation(['yieldOverview', 'plantingPlans', 'crops']);
+  const chips: ActiveFilterChip[] = [];
+  const add = (key: string, filterLabel: string, value: string | undefined) => {
+    if (value) chips.push({ key, filterLabel, label: `${filterLabel}: ${value}` });
+  };
+  add('crops', t('filters.crop'), summarize(crops
+    .filter(crop => filters.cropIds.includes(crop.id)).map(crop => crop.name)));
+  add('varieties', t('filters.variety'), summarize(varieties
+    .filter(variety => filters.varietyIds.includes(variety.id)).map(variety => variety.name)));
+  add('tags', t('crops:filters.tag'), summarize(filters.tags));
+  add('location', t('plantingPlans:columns.location'),
+    areas.locations.find(location => location.id === filters.locationId)?.name);
+  add('field', t('plantingPlans:columns.field'),
+    areas.fields.find(field => field.id === filters.fieldId)?.name);
+  add('bed', t('plantingPlans:columns.bed'), areas.beds.find(bed => bed.id === filters.bedId)?.name);
+  if (hasForecastDateRange(filters) && season) {
+    add('dates', t('filters.harvestPeriod'), formatSeasonPeriod(
+      filters.startDate || season.start_date, filters.endDate || season.end_date,
+      i18n.resolvedLanguage ?? i18n.language,
+    ));
+  }
+  const remove = (key: string) => {
+    const cleared: Record<string, Partial<YieldForecastFilters>> = {
+      crops: { cropIds: [] },
+      varieties: { varietyIds: [] },
+      tags: { tags: [] },
+      location: { locationId: null, fieldId: null, bedId: null },
+      field: { fieldId: null, bedId: null },
+      bed: { bedId: null },
+      dates: { startDate: '', endDate: '' },
+    };
+    onFiltersChange({ ...filters, ...cleared[key] });
+  };
+  return { chips, remove };
+}
+
+function PeriodToggle({ period, onPeriodChange, compact }: {
+  period: ChartPeriod;
+  onPeriodChange: (period: ChartPeriod) => void;
+  compact: boolean;
 }) {
+  const { t } = useTranslation('yieldOverview');
+  const buttonSx = compact ? { ...segmentedToggleButtonSx, px: { xs: 1.25, sm: 1.5 } } : segmentedToggleButtonSx;
   return (
-    <Stack spacing={0.5} sx={{ width: { xs: '100%', sm: 'auto' }, minWidth: { sm: 220 }, maxWidth: '100%' }}>
-      <Typography id={id} variant="caption" color="text.secondary" sx={{ lineHeight: 1 }}>
-        {label}
-      </Typography>
-      <FormControl size="small" fullWidth>
-        <Select fullWidth labelId={id} value={value} sx={{ minHeight: 44 }}
-          onChange={event => onChange(String(event.target.value))}>
-          <MenuItem value={ALL_CROPS}>{allLabel}</MenuItem>
-          {options.map(option => (
-            <MenuItem key={option.id} value={String(option.id)} sx={{ whiteSpace: 'normal' }}>
-              {option.name}
-            </MenuItem>
-          ))}
-        </Select>
-      </FormControl>
-    </Stack>
+    <ToggleButtonGroup value={period} exclusive size="small" color="primary" aria-label={t('filters.period')}
+      sx={{ ...segmentedToggleButtonGroupSx, minHeight: 44 }}
+      onChange={(_, value: ChartPeriod | null) => { if (value !== null) onPeriodChange(value); }}>
+      <ToggleButton value="week" sx={buttonSx}>{t('filters.week')}</ToggleButton>
+      <ToggleButton value="month" sx={buttonSx}>{t('filters.month')}</ToggleButton>
+    </ToggleButtonGroup>
   );
 }
 
-function YieldMobileFilterToolbar({
-  crops,
-  selectedCropId,
-  varieties,
-  selectedVarietyId,
-  grouping,
-  period,
-  onCropChange,
-  onVarietyChange,
-  onGroupingChange,
-  onPeriodChange,
-  onResetFilters,
-  children,
-}: YieldFilterBarProps) {
+function GroupingToggle({ grouping, onGroupingChange, labelledBy, fullWidth }: {
+  grouping: YieldForecastGrouping;
+  onGroupingChange: (grouping: YieldForecastGrouping) => void;
+  labelledBy?: string;
+  fullWidth?: boolean;
+}) {
+  const { t } = useTranslation('yieldOverview');
+  return (
+    <ToggleButtonGroup fullWidth={fullWidth} value={grouping} exclusive size="small" color="primary"
+      aria-labelledby={labelledBy} aria-label={labelledBy ? undefined : t('filters.grouping')}
+      sx={{ ...segmentedToggleButtonGroupSx, minHeight: 44 }}
+      onChange={(_, value: YieldForecastGrouping | null) => { if (value) onGroupingChange(value); }}>
+      <ToggleButton value="crop" sx={segmentedToggleButtonSx}>{t('filters.byCrop')}</ToggleButton>
+      <ToggleButton value="variety" sx={segmentedToggleButtonSx}>{t('filters.byVariety')}</ToggleButton>
+    </ToggleButtonGroup>
+  );
+}
+
+function YieldMobileFilterToolbar(props: YieldFilterBarProps) {
+  const {
+    crops, varieties, tags, areas, season, filters, grouping, period,
+    onFiltersChange, onGroupingChange, onPeriodChange, children,
+  } = props;
   const { t } = useTranslation(["yieldOverview", "common"]);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const sheetId = useId();
   const filtersSectionId = useId();
   const groupingSectionId = useId();
+  const { chips, remove } = useActiveFilterChips(props);
 
   // Grouping and Week/Month are display settings, not data filters.
-  const activeDataFilterCount = (selectedCropId !== ALL_CROPS ? 1 : 0)
-    + (selectedVarietyId !== ALL_CROPS ? 1 : 0);
+  const activeDataFilterCount = countActiveForecastFilters(filters);
   const filterButtonLabel = activeDataFilterCount > 0
     ? t('filters.filterButtonWithCount', { count: activeDataFilterCount })
     : t('filters.filterButton');
-
-  const activeChips: ActiveFilterChip[] = [];
-  if (selectedCropId !== ALL_CROPS) {
-    const cropName = crops.find(crop => String(crop.id) === selectedCropId)?.name;
-    if (cropName) {
-      activeChips.push({
-        key: 'crop',
-        filterLabel: t('filters.crop'),
-        label: `${t('filters.crop')}: ${cropName}`,
-      });
-    }
-  }
-  if (selectedVarietyId !== ALL_CROPS) {
-    const varietyName = varieties.find(variety => String(variety.id) === selectedVarietyId)?.name;
-    if (varietyName) {
-      activeChips.push({
-        key: 'variety',
-        filterLabel: t('filters.variety'),
-        label: `${t('filters.variety')}: ${varietyName}`,
-      });
-    }
-  }
+  const resetFilters = () => onFiltersChange(resetForecastFilters());
+  const controlProps = { filters, onChange: onFiltersChange, sx: SHEET_FIELD_SX };
 
   return (
     <Stack spacing={1} sx={{ width: '100%' }}>
-      <Stack
-        direction="row"
-        spacing={1}
-        useFlexGap
-        sx={{ width: '100%', flexWrap: 'wrap', alignItems: 'center' }}
-      >
+      <Stack direction="row" spacing={1} useFlexGap
+        sx={{ width: '100%', flexWrap: 'wrap', alignItems: 'center' }}>
         <CompactFilterButton
           label={filterButtonLabel}
           activeCount={activeDataFilterCount}
@@ -138,37 +179,15 @@ function YieldMobileFilterToolbar({
           controlsId={sheetId}
           onClick={() => setFilterSheetOpen(true)}
         />
-        <ToggleButtonGroup
-          value={period}
-          exclusive
-          size="small"
-          color="primary"
-          aria-label={t("filters.period")}
-          sx={{ ...segmentedToggleButtonGroupSx, minHeight: 44 }}
-          onChange={(_, value: ChartPeriod | null) => {
-            if (value !== null) {
-              onPeriodChange(value);
-            }
-          }}
-        >
-          <ToggleButton value="week" sx={{ ...segmentedToggleButtonSx, px: { xs: 1.25, sm: 1.5 } }}>
-            {t("filters.week")}
-          </ToggleButton>
-          <ToggleButton value="month" sx={{ ...segmentedToggleButtonSx, px: { xs: 1.25, sm: 1.5 } }}>
-            {t("filters.month")}
-          </ToggleButton>
-        </ToggleButtonGroup>
+        <PeriodToggle period={period} onPeriodChange={onPeriodChange} compact />
         {children}
       </Stack>
 
       <ActiveFilterChips
-        chips={activeChips}
+        chips={chips}
         scrollable
-        onRemove={key => {
-          if (key === 'crop') onCropChange(ALL_CROPS);
-          if (key === 'variety') onVarietyChange(ALL_CROPS);
-        }}
-        onResetAll={onResetFilters}
+        onRemove={remove}
+        onResetAll={resetFilters}
         groupAriaLabel={t('filters.activeFiltersAria')}
         resetAllLabel={t('filters.resetFilters')}
         removeAriaLabel={filter => t('filters.removeFilterAria', { filter })}
@@ -180,7 +199,7 @@ function YieldMobileFilterToolbar({
         onClose={() => setFilterSheetOpen(false)}
         title={t('filters.sheetTitle')}
         historyKey="yieldForecastFilterSheet"
-        onReset={onResetFilters}
+        onReset={resetFilters}
         resetLabel={t('filters.resetFilters')}
         canReset={activeDataFilterCount > 0}
         doneLabel={t('common:actions.close')}
@@ -190,34 +209,13 @@ function YieldMobileFilterToolbar({
             <Typography id={filtersSectionId} variant="subtitle2" component="h3" color="text.secondary">
               {t('filters.sectionFilters')}
             </Typography>
-            <FilterSelectField
-              id="yield-mobile-crop-filter"
-              label={t('filters.crop')}
-              value={selectedCropId}
-              onChange={event => onCropChange(String(event.target.value))}
-              sx={SHEET_SELECT_SX}
-            >
-              <MenuItem value={ALL_CROPS}>{t('filters.allCrops')}</MenuItem>
-              {crops.map(option => (
-                <MenuItem key={option.id} value={String(option.id)} sx={{ whiteSpace: 'normal' }}>
-                  {option.name}
-                </MenuItem>
-              ))}
-            </FilterSelectField>
-            <FilterSelectField
-              id="yield-mobile-variety-filter"
-              label={t('filters.variety')}
-              value={selectedVarietyId}
-              onChange={event => onVarietyChange(String(event.target.value))}
-              sx={SHEET_SELECT_SX}
-            >
-              <MenuItem value={ALL_CROPS}>{t('filters.allVarieties')}</MenuItem>
-              {varieties.map(option => (
-                <MenuItem key={option.id} value={String(option.id)} sx={{ whiteSpace: 'normal' }}>
-                  {option.name}
-                </MenuItem>
-              ))}
-            </FilterSelectField>
+            <ForecastCropSelect {...controlProps} crops={crops} varieties={varieties} limitTags={2} />
+            <ForecastVarietySelect {...controlProps} varieties={varieties} limitTags={2} />
+            {tags.length > 0 && <ForecastTagSelect {...controlProps} tags={tags} />}
+            <ForecastAreaSelect {...controlProps} areas={areas} level="location" />
+            <ForecastAreaSelect {...controlProps} areas={areas} level="field" />
+            <ForecastAreaSelect {...controlProps} areas={areas} level="bed" />
+            <ForecastDateRange {...controlProps} season={season} />
           </Stack>
 
           <Divider />
@@ -226,25 +224,8 @@ function YieldMobileFilterToolbar({
             <Typography id={groupingSectionId} variant="subtitle2" component="h3" color="text.secondary">
               {t('filters.grouping')}
             </Typography>
-            <ToggleButtonGroup
-              fullWidth
-              value={grouping}
-              exclusive
-              size="small"
-              color="primary"
-              aria-labelledby={groupingSectionId}
-              sx={{ ...segmentedToggleButtonGroupSx, minHeight: 44 }}
-              onChange={(_, value: YieldForecastGrouping | null) => {
-                if (value) onGroupingChange(value);
-              }}
-            >
-              <ToggleButton value="crop" sx={segmentedToggleButtonSx}>
-                {t('filters.byCrop')}
-              </ToggleButton>
-              <ToggleButton value="variety" sx={segmentedToggleButtonSx}>
-                {t('filters.byVariety')}
-              </ToggleButton>
-            </ToggleButtonGroup>
+            <GroupingToggle grouping={grouping} onGroupingChange={onGroupingChange}
+              labelledBy={groupingSectionId} fullWidth />
           </Stack>
         </Stack>
       </ResponsiveFilterSheet>
@@ -254,79 +235,63 @@ function YieldMobileFilterToolbar({
 
 export function YieldFilterBar(props: YieldFilterBarProps) {
   const {
-    crops,
-    selectedCropId,
-    varieties,
-    selectedVarietyId,
-    grouping,
-    period,
-    onCropChange,
-    onVarietyChange,
-    onGroupingChange,
-    onPeriodChange,
-    children,
+    crops, varieties, tags, areas, season, filters, grouping, period,
+    onFiltersChange, onGroupingChange, onPeriodChange, children,
   } = props;
   const { t } = useTranslation("yieldOverview");
   const isCompact = useCompactMobileLayout();
+  const advancedId = useId();
+  const advancedCount = advancedFilterCount(filters);
+  const [advancedOpen, setAdvancedOpen] = useState(advancedCount > 0);
 
   if (isCompact) {
     return <YieldMobileFilterToolbar {...props} />;
   }
 
-  return (
-    <Stack
-      direction="row"
-      spacing={1.5}
-      useFlexGap
-      sx={{ width: "100%", flexWrap: "wrap", alignItems: "flex-end" }}
-    >
-      <YieldSeriesFilter id="yield-crop-filter-label" label={t('filters.crop')}
-        allLabel={t('filters.allCrops')} options={crops} value={selectedCropId} onChange={onCropChange} />
-      <YieldSeriesFilter id="yield-variety-filter-label" label={t('filters.variety')}
-        allLabel={t('filters.allVarieties')} options={varieties} value={selectedVarietyId}
-        onChange={onVarietyChange} />
-      <Stack spacing={0.5} sx={{ maxWidth: '100%' }}>
-        <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1 }}>
-          {t('filters.grouping')}
-        </Typography>
-        <ToggleButtonGroup value={grouping} exclusive size="small" color="primary"
-          aria-label={t('filters.grouping')} sx={{ ...segmentedToggleButtonGroupSx, minHeight: 44 }}
-          onChange={(_, value: YieldForecastGrouping | null) => { if (value) onGroupingChange(value); }}>
-          <ToggleButton value="crop" sx={segmentedToggleButtonSx}>{t('filters.byCrop')}</ToggleButton>
-          <ToggleButton value="variety" sx={segmentedToggleButtonSx}>{t('filters.byVariety')}</ToggleButton>
-        </ToggleButtonGroup>
-      </Stack>
+  const controlProps = { filters, onChange: onFiltersChange };
+  const label = (text: string) => (
+    <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1 }}>{text}</Typography>
+  );
 
-      <Stack spacing={0.5}>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ lineHeight: 1 }}
-        >
-          {t("filters.period")}
-        </Typography>
-        <ToggleButtonGroup
-          value={period}
-          exclusive
-          size="small"
-          color="primary"
-          aria-label={t("filters.period")}
-          sx={{ ...segmentedToggleButtonGroupSx, minHeight: 44 }}
-          onChange={(_, value: ChartPeriod | null) => {
-            if (value !== null) {
-              onPeriodChange(value);
-            }
-          }}
-        >
-          <ToggleButton value="week" sx={segmentedToggleButtonSx}>
-            {t("filters.week")}
-          </ToggleButton>
-          <ToggleButton value="month" sx={segmentedToggleButtonSx}>
-            {t("filters.month")}
-          </ToggleButton>
-        </ToggleButtonGroup>
+  return (
+    <Stack spacing={1} sx={{ width: '100%' }}>
+      <Stack direction="row" spacing={1.5} useFlexGap
+        sx={{ width: "100%", flexWrap: "wrap", alignItems: "flex-end" }}>
+        <ForecastCropSelect {...controlProps} crops={crops} varieties={varieties} limitTags={1}
+          sx={INLINE_AUTOCOMPLETE_SX} />
+        <ForecastVarietySelect {...controlProps} varieties={varieties} limitTags={1}
+          sx={INLINE_AUTOCOMPLETE_SX} />
+        <Stack spacing={0.5} sx={{ maxWidth: '100%' }}>
+          {label(t('filters.grouping'))}
+          <GroupingToggle grouping={grouping} onGroupingChange={onGroupingChange} />
+        </Stack>
+        <Stack spacing={0.5}>
+          {label(t('filters.period'))}
+          <PeriodToggle period={period} onPeriodChange={onPeriodChange} compact={false} />
+        </Stack>
+        <Button startIcon={<FilterListIcon />} aria-expanded={advancedOpen} aria-controls={advancedId}
+          variant={advancedCount > 0 ? 'outlined' : 'text'} sx={{ minHeight: 44 }}
+          onClick={() => setAdvancedOpen(open => !open)}>
+          {advancedCount > 0
+            ? t('filters.moreFiltersWithCount', { count: advancedCount })
+            : t('filters.moreFilters')}
+        </Button>
+        {countActiveForecastFilters(filters) > 0 && (
+          <Button sx={{ minHeight: 44 }} onClick={() => onFiltersChange(resetForecastFilters())}>
+            {t('filters.resetFilters')}
+          </Button>
+        )}
+        {children}
       </Stack>
-      {children}
+      <Stack id={advancedId} direction="row" spacing={1.5} useFlexGap
+        sx={{ display: advancedOpen ? 'flex' : 'none', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        {tags.length > 0 && <ForecastTagSelect {...controlProps} tags={tags} sx={INLINE_SELECT_SX} />}
+        <ForecastAreaSelect {...controlProps} areas={areas} level="location" sx={INLINE_SELECT_SX} />
+        <ForecastAreaSelect {...controlProps} areas={areas} level="field" sx={INLINE_SELECT_SX} />
+        <ForecastAreaSelect {...controlProps} areas={areas} level="bed" sx={INLINE_SELECT_SX} />
+        <ForecastDateRange {...controlProps} season={season}
+          sx={{ flex: '2 1 18rem', maxWidth: { sm: '24rem' }, minWidth: 0 }} />
+      </Stack>
     </Stack>
   );
 }
