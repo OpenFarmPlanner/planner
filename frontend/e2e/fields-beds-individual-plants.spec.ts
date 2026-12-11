@@ -1617,8 +1617,12 @@ for (const touch of [false, true]) {
       });
       expect(await shares()).toEqual([[plan.id, '3.333'], [created.id, '1.667']]);
 
-      // Redo reloads the plans; the plant can be dragged again once they are current.
-      await expect.poll(async () => (await shape(page, marker))?.movable).toBe(true);
+      // Redo reloads the plans; the plant can be dragged again once they are current. `movable` alone
+      // is already true on the stale marker, so also wait for the redone bed position and a quiet network.
+      const [redone] = created.individual_positions;
+      await expect.poll(() => shape(page, marker))
+        .toMatchObject({ x_m: redone.x_m, y_m: redone.y_m, movable: true });
+      await page.waitForLoadState('networkidle');
       const back = await move(home);
       expect(back.reassignment).toEqual({ split: false, merged: true, harvest_shares: false });
       expect(back.retired_plans).toEqual([created.id]);
