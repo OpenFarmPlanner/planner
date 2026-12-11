@@ -1108,6 +1108,29 @@ class PublicCropDiscussionTopicSerializer(serializers.ModelSerializer):
         return 1
 
 
+class PublicCropChangeProposalBulkApprovalItemSerializer(serializers.Serializer):
+    """One proposal of a bulk approval with the state the moderator reviewed (#2394)."""
+
+    proposal = serializers.IntegerField(min_value=1)
+    expected_version = serializers.IntegerField(min_value=0)
+    expected_proposal_updated_at = serializers.CharField()
+    expected_proposal_revision = serializers.IntegerField(min_value=1)
+
+
+class PublicCropChangeProposalBulkApprovalSerializer(serializers.Serializer):
+    """The explicitly selected proposals of a bulk approval (#2394)."""
+
+    items = serializers.ListField(
+        child=PublicCropChangeProposalBulkApprovalItemSerializer(), allow_empty=False,
+    )
+
+    def validate_items(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        ids = [item['proposal'] for item in value]
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError('Each proposal can be selected only once.')
+        return value
+
+
 class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     proposed_by_label = serializers.SerializerMethodField()
     reviewed_by_label = serializers.SerializerMethodField()
@@ -1117,6 +1140,8 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     # queryset must `select_related('public_crop')` — see
     # farm/tests/test_api_query_counts.py.
     public_crop_label = serializers.SerializerMethodField()
+    # The crop the entry belongs to, for the queue's crop filter (#2394).
+    public_crop_name = serializers.CharField(source='public_crop.name', read_only=True)
     # The entry version a moderator reviews, sent back on approval (#2414).
     public_crop_version = serializers.IntegerField(source='public_crop.version', read_only=True)
     base_status = serializers.SerializerMethodField()
@@ -1128,6 +1153,7 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'id',
             'public_crop',
             'public_crop_label',
+            'public_crop_name',
             'public_crop_version',
             'kind',
             'origin_api',
@@ -1152,6 +1178,7 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'id',
             'public_crop',
             'public_crop_label',
+            'public_crop_name',
             'public_crop_version',
             'kind',
             'origin_api',

@@ -47,7 +47,7 @@ from farm.models import (
     format_crop_display_name,
 )
 from farm.project_context import get_active_project_optional, get_active_project_or_400
-from farm.services import public_crop_proposals
+from farm.services import public_crop_proposal_bulk, public_crop_proposals
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.public_crop_import_selection import (
     import_public_crop_batch,
@@ -97,6 +97,7 @@ from ..serializers import (
 )
 from ..serializers.public import (
     PublicCropBatchImportSerializer,
+    PublicCropChangeProposalBulkApprovalSerializer,
     PublicCropChangeProposalSerializer,
     PublicCropDiscussionCommentSerializer,
     PublicCropDiscussionTopicSerializer,
@@ -1299,6 +1300,90 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
         if page is not None:
             return self.get_paginated_response(PublicCropChangeProposalSerializer(page, many=True).data)
         return Response(PublicCropChangeProposalSerializer(proposals, many=True).data)
+
+    @staticmethod
+    def _bulk_approval_limit_response() -> Response:
+        limit = public_crop_proposal_bulk.BULK_APPROVAL_LIMIT
+        return api_error_response(
+            code='bulk_approval_limit_exceeded',
+            detail=f'Select at most {limit} proposals at once.',
+            status_code=status.HTTP_400_BAD_REQUEST,
+            limit=limit,
+        )
+
+    @extend_schema(
+        responses={200: OpenApiResponse(description='Review and bulk eligibility per proposal.')},
+    )
+    @action(detail=False, methods=['get'], url_path='pending-change-proposals/bulk-review')
+    def bulk_review_change_proposals(self, request: Request) -> Response:
+        """Moderator-only: the review of each selected proposal before a bulk approval (#2394).
+
+        ``?ids=1,2,3`` names the selected proposals, at most
+        ``BULK_APPROVAL_LIMIT``. Each result carries the field-group review,
+        whether a bulk approval may take it (``eligible``) or why it stays in
+        single review (``blocker``), and the selected general entry a variety
+        waits for (``depends_on``). Nothing is written.
+        """
+        if (forbidden := self._moderator_required_response(request)) is not None:
+            return forbidden
+        raw_ids = [part.strip() for part in (request.query_params.get('ids') or '').split(',')]
+        if not any(raw_ids) or not all(part.isascii() and part.isdigit() for part in raw_ids):
+            return api_error_response(
+                code='invalid_query_parameter',
+                detail="Parameter 'ids' must be a comma-separated list of proposal ids.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        proposal_ids = list(dict.fromkeys(int(part) for part in raw_ids))
+        try:
+            previews = public_crop_proposal_bulk.preview_bulk_approval(proposal_ids)
+        except public_crop_proposal_bulk.BulkApprovalLimitExceeded:
+            return self._bulk_approval_limit_response()
+        return Response({
+            'limit': public_crop_proposal_bulk.BULK_APPROVAL_LIMIT,
+            'results': [preview.as_dict() for preview in previews],
+        })
+
+    @extend_schema(
+        request=PublicCropChangeProposalBulkApprovalSerializer,
+        responses={
+            200: OpenApiResponse(description='The outcome of each selected proposal.'),
+            400: ApiErrorSerializer,
+            403: ApiErrorSerializer,
+        },
+    )
+    @action(detail=False, methods=['post'], url_path='pending-change-proposals/bulk-approve')
+    def bulk_approve_change_proposals(self, request: Request) -> Response:
+        """Moderator-only: approve several reviewed proposals, each as reviewed (#2394).
+
+        Session moderators only: no API token reaches this action, a
+        moderation-read token included. Every item names the entry version and
+        proposal revision the moderator saw; each is approved in its own
+        transaction through the single-approval service, or skipped with a
+        reason when it changed, needs a decision of its own or is no longer
+        pending. One item never undoes another.
+        """
+        if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+            return forbidden
+        if (forbidden := self._moderator_required_response(request)) is not None:
+            return forbidden
+        items = request.data.get('items') if isinstance(request.data, Mapping) else None
+        if isinstance(items, list) and len(items) > public_crop_proposal_bulk.BULK_APPROVAL_LIMIT:
+            return self._bulk_approval_limit_response()
+        serializer = PublicCropChangeProposalBulkApprovalSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        outcomes = public_crop_proposal_bulk.bulk_approve_change_proposals(
+            items=[
+                public_crop_proposal_bulk.BulkApprovalItem(
+                    proposal_id=item['proposal'],
+                    expected_version=item['expected_version'],
+                    expected_proposal_updated_at=item['expected_proposal_updated_at'],
+                    expected_proposal_revision=item['expected_proposal_revision'],
+                )
+                for item in serializer.validated_data['items']
+            ],
+            user=request.user,
+        )
+        return Response(public_crop_proposal_bulk.bulk_approval_result(outcomes))
 
     @action(detail=True, methods=['get', 'post'], url_path='change-proposals')
     def change_proposals(self, request: Request, pk: int | None = None) -> Response:

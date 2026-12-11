@@ -1198,6 +1198,10 @@ Moderators review them in the contributions queue at the top of
 entries via `GET /public-crops/pending-change-proposals/` and opens a review
 dialog per row. See
 [`account-trust-levels.md`](./account-trust-levels.md#where-a-moderator-actually-reviews-them).
+The queue can be filtered, and a moderator can approve a selection of
+proposals that need no decision of their own at once, after a compact review
+of each; every item still goes through the single conflict-safe approval
+([bulk approval](./account-trust-levels.md#bulk-approval-2394), #2394).
 For external pre-assessment (for example by a moderator's AI client via MCP),
 `GET /api/public-crops/moderation-queue/` and
 `GET /api/public-crops/moderation-queue/{id}/` (and the matching MCP tools

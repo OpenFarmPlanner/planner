@@ -1547,6 +1547,60 @@
           "otherContributor": "Nog een openstaand voorstel (#{{id}}) van {{contributor}} voor hetzelfde item (afzonderlijk beoordelen).",
           "mergeSuccess": "De voorstellen zijn samengevoegd.",
           "mergeError": "De voorstellen konden niet worden samengevoegd."
+        },
+        "filters": {
+          "all": "Alle",
+          "contributor": "Ingediend door",
+          "crop": "Gewas",
+          "submitted": "Ingediend",
+          "submittedOptions": {
+            "last7": "Afgelopen 7 dagen",
+            "last30": "Afgelopen 30 dagen",
+            "older30": "Meer dan 30 dagen geleden"
+          },
+          "empty": "Geen openstaande bijdragen komen overeen met de filters."
+        },
+        "bulk": {
+          "approve_one": "{{count}} geselecteerde bijdrage goedkeuren",
+          "approve_other": "{{count}} geselecteerde bijdragen goedkeuren",
+          "hint": "Alleen bijdragen zonder openstaande beslissing worden samen goedgekeurd.",
+          "noneSelected": "Selecteer eerst bijdragen.",
+          "overLimit": "Selecteer maximaal {{limit}} bijdragen tegelijk.",
+          "select": "‘{{name}}’ selecteren",
+          "selectAll": "Alle getoonde bijdragen selecteren",
+          "dialogTitle": "Bijdragen samen goedkeuren",
+          "intro": "Alleen bijdragen zonder openstaande beslissing worden goedgekeurd, elk in de hier getoonde staat. De overige blijven open voor afzonderlijke beoordeling.",
+          "loading": "Samenvatting laden…",
+          "loadError": "De samenvatting kon niet worden geladen.",
+          "willApprove": "Wordt goedgekeurd",
+          "afterParent": "Na ‘{{name}}’",
+          "singleReview": "Afzonderlijk beoordelen",
+          "summary": {
+            "eligible": "Wordt goedgekeurd: {{number}}",
+            "blocked": "Afzonderlijk beoordelen: {{number}}"
+          },
+          "confirm_one": "{{count}} goedkeuren",
+          "confirm_other": "{{count}} goedkeuren",
+          "noneEligible": "Geen van de geselecteerde bijdragen kan samen worden goedgekeurd. Beoordeel ze afzonderlijk.",
+          "approveError": "De bijdragen konden niet worden goedgekeurd. Probeer het opnieuw.",
+          "resultSummary": "Goedgekeurd: {{approved}} · Overgeslagen: {{skipped}} · Mislukt: {{failed}}",
+          "outcome": {
+            "approved": "Goedgekeurd",
+            "skipped": "Overgeslagen",
+            "failed": "Mislukt"
+          },
+          "reasons": {
+            "not_pending": "Al beslist.",
+            "conflict": "Waarden zijn sinds het voorstel gewijzigd. Beoordeel het afzonderlijk.",
+            "invalid": "Geeft ongeldige waarden met het huidige item. Beoordeel het afzonderlijk.",
+            "unknown_base": "Ouder dan de conflictcontrole. Beoordeel het afzonderlijk.",
+            "identity_conflict": "Het item staat al in de bibliotheek. Beoordeel het afzonderlijk.",
+            "dependency_pending": "Wacht op de publicatie van het algemene item.",
+            "protected": "Wijzigt een beschermde waarde. Beslis hier afzonderlijk over.",
+            "possible_duplicate": "Een ander openstaand voorstel betreft hetzelfde item. Beoordeel beide afzonderlijk.",
+            "stale": "Gewijzigd sinds de samenvatting. Beoordeel het opnieuw.",
+            "failed": "Kon niet worden goedgekeurd. Beoordeel het afzonderlijk."
+          }
         }
       },
       "speciesAliases": {

@@ -1000,6 +1000,8 @@ export interface PublicCropProposalReview {
   base_version: number | null;
   current_version: number;
   bulk_eligible: boolean;
+  /** Why a bulk approval leaves the proposal to single review (#2394), or `null`. */
+  bulk_blocker?: PublicCropBulkApprovalBlocker | null;
   groups: PublicCropProposalGroupReview[];
   /** A new entry's values it would show from its species entry. */
   inherited: Record<string, PublicCropProposalFieldState>;
@@ -1009,11 +1011,63 @@ export interface PublicCropProposalReview {
   merge_candidates?: PublicCropProposalMergeCandidate[];
 }
 
+/** Why a bulk approval leaves a proposal to single review (#2394). */
+export type PublicCropBulkApprovalBlocker =
+  | 'not_pending'
+  | 'conflict'
+  | 'invalid'
+  | 'unknown_base'
+  | 'identity_conflict'
+  | 'dependency_pending'
+  | 'protected'
+  | 'possible_duplicate';
+
+/** One selected proposal in the bulk-approval preview (#2394). */
+export interface PublicCropBulkApprovalPreviewItem {
+  proposal: number;
+  eligible: boolean;
+  blocker: PublicCropBulkApprovalBlocker | null;
+  /** The selected general entry's proposal a variety is approved after. */
+  depends_on: number | null;
+  review: PublicCropProposalReview | null;
+}
+
+export interface PublicCropBulkApprovalPreview {
+  limit: number;
+  results: PublicCropBulkApprovalPreviewItem[];
+}
+
+export interface PublicCropBulkApprovalItem {
+  proposal: number;
+  expected_version: number;
+  expected_proposal_updated_at: string;
+  expected_proposal_revision: number;
+}
+
+export type PublicCropBulkApprovalOutcome = 'approved' | 'skipped' | 'failed';
+
+/** The outcome of one item; `reason` is a blocker, `stale` or a failure code. */
+export interface PublicCropBulkApprovalResultItem {
+  proposal: number;
+  outcome: PublicCropBulkApprovalOutcome;
+  reason: string | null;
+  status: PublicCropChangeProposalStatus | null;
+}
+
+export interface PublicCropBulkApprovalResult {
+  results: PublicCropBulkApprovalResultItem[];
+  approved: number;
+  skipped: number;
+  failed: number;
+}
+
 export interface PublicCropChangeProposal {
   id: number;
   public_crop: number;
   /** Display name of the entry, so the cross-entry queue can label a row. */
   public_crop_label?: string;
+  /** The crop name of the entry, for the queue's crop filter (#2394). */
+  public_crop_name?: string;
   kind?: PublicCropChangeProposalKind;
   /** Submitted through a ProjectApiToken. Derived from the credential. */
   origin_api?: boolean;

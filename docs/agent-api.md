@@ -193,7 +193,9 @@ access to the crop-library moderation queue:
   `can_merge: true` and privacy-safe cross-contributor/identity overlaps with
   `can_merge: false`), `curation_status`, `field_provenance`, and
   `available_actions` (the actions the caller could perform in the web UI, e.g.
-  `approve`, `approve_fields`, `reject`).
+  `approve`, `approve_fields`, `reject`). `review.bulk_eligible` and
+  `review.bulk_blocker` say whether the web UI's bulk approval would take the
+  proposal (#2394); the API itself never approves.
 
 Guard rails: the endpoints accept only `GET`/`HEAD`/`OPTIONS`; approving,
 rejecting, or merging through the API is rejected and stays in the web UI.

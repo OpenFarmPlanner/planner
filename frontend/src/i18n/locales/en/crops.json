@@ -1547,6 +1547,60 @@
           "otherContributor": "Another pending proposal (#{{id}}) by {{contributor}} for the same entry (review separately).",
           "mergeSuccess": "Proposals merged.",
           "mergeError": "Could not merge the proposals."
+        },
+        "filters": {
+          "all": "All",
+          "contributor": "Submitted by",
+          "crop": "Crop",
+          "submitted": "Submitted",
+          "submittedOptions": {
+            "last7": "Last 7 days",
+            "last30": "Last 30 days",
+            "older30": "More than 30 days ago"
+          },
+          "empty": "No open contributions match the filters."
+        },
+        "bulk": {
+          "approve_one": "Approve {{count}} selected contribution",
+          "approve_other": "Approve {{count}} selected contributions",
+          "hint": "Only contributions without an open decision are approved together.",
+          "noneSelected": "Select contributions first.",
+          "overLimit": "Select at most {{limit}} contributions at once.",
+          "select": "Select “{{name}}”",
+          "selectAll": "Select all shown contributions",
+          "dialogTitle": "Approve contributions together",
+          "intro": "Only contributions without an open decision are approved, each in the state shown here. The others stay open for individual review.",
+          "loading": "Loading summary…",
+          "loadError": "The summary could not be loaded.",
+          "willApprove": "Will be approved",
+          "afterParent": "After “{{name}}”",
+          "singleReview": "Review individually",
+          "summary": {
+            "eligible": "Will be approved: {{number}}",
+            "blocked": "Review individually: {{number}}"
+          },
+          "confirm_one": "Approve {{count}}",
+          "confirm_other": "Approve {{count}}",
+          "noneEligible": "None of the selected contributions can be approved together. Review them individually.",
+          "approveError": "The contributions could not be approved. Try again.",
+          "resultSummary": "Approved: {{approved}} · Skipped: {{skipped}} · Failed: {{failed}}",
+          "outcome": {
+            "approved": "Approved",
+            "skipped": "Skipped",
+            "failed": "Failed"
+          },
+          "reasons": {
+            "not_pending": "Already decided.",
+            "conflict": "Values changed since the proposal. Review it individually.",
+            "invalid": "Results in invalid values with the current entry. Review it individually.",
+            "unknown_base": "Older than the conflict check. Review it individually.",
+            "identity_conflict": "The entry is already in the library. Review it individually.",
+            "dependency_pending": "Waits for the general entry to be published.",
+            "protected": "Changes a protected value. Decide on it individually.",
+            "possible_duplicate": "Another open proposal concerns the same entry. Review both individually.",
+            "stale": "Changed since the summary. Review it again.",
+            "failed": "Could not be approved. Review it individually."
+          }
         }
       },
       "speciesAliases": {

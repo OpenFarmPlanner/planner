@@ -346,7 +346,7 @@ Both live on `PublicCropViewSet` as moderator-only actions
 A queued edit may wait while the entry changes, so approving it must never
 silently overwrite newer values. `farm/services/public_crop_proposals.py` is
 the one service for reviewing and approving a proposal; the single approval
-uses it, and a bulk approval (#2394) must too.
+and the bulk approval (#2394, see "Bulk approval") both use it.
 
 - **Base at submission.** Every edit proposal records `base_version` and
   `base_state`: for each proposed field group the stored value, the effective
@@ -385,8 +385,9 @@ uses it, and a bulk approval (#2394) must too.
 
 `GET .../change-proposals/<id>/review/` (moderators only) returns the review
 as data: the status (`approvable`, `conflict`, `unknown_base`, `invalid`,
-`identity_conflict`, `dependency_pending`, `not_pending`), `bulk_eligible`,
-and base, current and proposed values per group. The review dialog shows it
+`identity_conflict`, `dependency_pending`, `not_pending`), `bulk_eligible`
+with its `bulk_blocker` (see "Bulk approval"), and base, current and proposed
+values per group. The review dialog shows it
 (see "Field-group review").
 
 ### Field-group review (#2415)
@@ -501,6 +502,55 @@ the proposable fields store SI units, so a raw render shows `row_spacing_m:
 to the one person whose job is to judge whether the value is right. Keys
 prefixed `_` are approval plumbing (`_source_crop_id`,
 `_publish_as_general`) and are filtered out of the diff.
+
+### Bulk approval (#2394)
+
+The contributions queue lets a moderator approve several proposals at once.
+It adds no approval logic of its own: every item goes through
+`approve_change_proposal()` with the entry version and proposal revision the
+moderator saw, so all history, validation, attribution, decisions and
+notifications are those of a single approval
+(`farm/services/public_crop_proposal_bulk.py`).
+
+- **Selection.** The queue filters the loaded rows by contributor, kind,
+  crop and submission date; the header checkbox selects every shown row.
+  Only shown rows count as selected, so nothing hidden by a filter is
+  approved.
+- **Preview.** `GET /public-crops/pending-change-proposals/bulk-review/?ids=…`
+  (moderators only, read-only) returns, per selected proposal, its
+  field-group review with merge candidates, `eligible`, the `blocker` and,
+  for a variety waiting for its general entry, `depends_on`. The dialog shows
+  the compact review of every eligible proposal (base, proposed and current
+  values, protection and sources, every value of a new entry, the exact
+  revision) and the reason for every other one.
+- **Eligibility.** `ProposalReview.bulk_blocker` is the single rule; `None`
+  means eligible. A proposal stays in single review when it is not pending,
+  has a conflicting group (`conflict`), gives an invalid entry (`invalid`),
+  has no recorded base (`unknown_base`), duplicates a published identity
+  (`identity_conflict`), changes a protected group (`protected`, #2418), has
+  another pending proposal for the same entry or identity
+  (`possible_duplicate`, #2416) or waits for an unpublished general entry
+  (`dependency_pending`). A waiting variety is eligible when its general
+  entry's proposal is selected and eligible too. Nothing is ever approved in
+  part: a bulk approval sends no `group_decisions`, so proposals needing a
+  group decision stay in single review.
+- **Approval.** `POST /public-crops/pending-change-proposals/bulk-approve/`
+  takes `items` of `{proposal, expected_version,
+  expected_proposal_updated_at, expected_proposal_revision}`, all required,
+  at most `BULK_APPROVAL_LIMIT` (50, `400 bulk_approval_limit_exceeded`), each
+  proposal once. General entries are approved before the varieties waiting
+  for them. Each item is its own transaction (a savepoint of the request):
+  under the row locks, `require_bulk_eligible` reviews the proposal again
+  against everything written so far, earlier items of the same batch
+  included, and refuses it unless it is still eligible. A refused item is
+  `skipped` with its blocker or `stale` (the entry or proposal changed after
+  the preview); an unexpected error is `failed` and logged. Neither undoes
+  another item. A retried or concurrent batch finds decided proposals
+  `not_pending` and notifies nobody twice.
+- **Access.** Session moderators only. The action is in no token surface, so
+  every API token is refused, a moderation-read token (#2503) included; the
+  #1650 direct-edit token stays a separate path. Bulk rejection is not
+  offered.
 
 ### Why `PublicCropViewSet` lists `ApiTokenAccessPermission` explicitly
 
@@ -880,7 +930,8 @@ Stated plainly so nobody re-derives them from the code:
   the first page of `pending-change-proposals` and nothing else. At the
   default page size that is 100 waiting contributions before the 101st
   becomes unreachable from the UI, so a backlog that deep needs a "load more"
-  control (or a filter) before it can be worked through.
+  control before it can be worked through. The queue's filters (#2394) work
+  on the loaded page only.
 - **No grant or revocation UI.** Since #2413 every ordinary account stays
   moderated until someone calls `grant_established_trust()` for it; there is
   no admin screen for that yet, by design (see

@@ -1587,6 +1587,62 @@
           "otherContributor": "Outra proposta pendente (#{{id}}) de {{contributor}} para a mesma entrada (rever separadamente).",
           "mergeSuccess": "As propostas foram fundidas.",
           "mergeError": "Não foi possível fundir as propostas."
+        },
+        "filters": {
+          "all": "Todas",
+          "contributor": "Enviada por",
+          "crop": "Cultura",
+          "submitted": "Enviada",
+          "submittedOptions": {
+            "last7": "Últimos 7 dias",
+            "last30": "Últimos 30 dias",
+            "older30": "Há mais de 30 dias"
+          },
+          "empty": "Nenhuma contribuição pendente corresponde aos filtros."
+        },
+        "bulk": {
+          "approve_one": "Aprovar {{count}} contribuição selecionada",
+          "approve_many": "Aprovar {{count}} contribuições selecionadas",
+          "approve_other": "Aprovar {{count}} contribuições selecionadas",
+          "hint": "Só são aprovadas em conjunto as contribuições sem decisões pendentes.",
+          "noneSelected": "Seleciona primeiro as contribuições.",
+          "overLimit": "Seleciona no máximo {{limit}} contribuições de cada vez.",
+          "select": "Selecionar «{{name}}»",
+          "selectAll": "Selecionar todas as contribuições mostradas",
+          "dialogTitle": "Aprovar contribuições em conjunto",
+          "intro": "Só são aprovadas as contribuições sem decisões pendentes, cada uma no estado aqui mostrado. As restantes ficam pendentes para revisão individual.",
+          "loading": "A carregar o resumo…",
+          "loadError": "Não foi possível carregar o resumo.",
+          "willApprove": "Será aprovada",
+          "afterParent": "Depois de «{{name}}»",
+          "singleReview": "Rever individualmente",
+          "summary": {
+            "eligible": "Serão aprovadas: {{number}}",
+            "blocked": "Rever individualmente: {{number}}"
+          },
+          "confirm_one": "Aprovar {{count}}",
+          "confirm_many": "Aprovar {{count}}",
+          "confirm_other": "Aprovar {{count}}",
+          "noneEligible": "Nenhuma das contribuições selecionadas pode ser aprovada em conjunto. Revê-as individualmente.",
+          "approveError": "Não foi possível aprovar as contribuições. Tenta novamente.",
+          "resultSummary": "Aprovadas: {{approved}} · Ignoradas: {{skipped}} · Falhadas: {{failed}}",
+          "outcome": {
+            "approved": "Aprovada",
+            "skipped": "Ignorada",
+            "failed": "Falhada"
+          },
+          "reasons": {
+            "not_pending": "Já decidida.",
+            "conflict": "Alguns valores mudaram desde a proposta. Revê-a individualmente.",
+            "invalid": "Resulta em valores inválidos com o registo atual. Revê-a individualmente.",
+            "unknown_base": "É anterior à verificação de conflitos. Revê-a individualmente.",
+            "identity_conflict": "O registo já está na biblioteca. Revê-a individualmente.",
+            "dependency_pending": "Aguarda a publicação do registo geral.",
+            "protected": "Altera um valor protegido. Decide individualmente.",
+            "possible_duplicate": "Outra proposta pendente diz respeito ao mesmo registo. Revê ambas individualmente.",
+            "stale": "Mudou desde o resumo. Revê-a novamente.",
+            "failed": "Não foi possível aprová-la. Revê-a individualmente."
+          }
         }
       },
       "speciesAliases": {
