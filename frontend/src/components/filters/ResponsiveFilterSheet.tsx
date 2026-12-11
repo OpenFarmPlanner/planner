@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Box, Button, Drawer, Stack, Typography } from '@mui/material';
 
 import { useOverlayHistory } from '../../hooks/useOverlayHistory';
@@ -37,7 +37,44 @@ export function ResponsiveFilterSheet({
   children,
 }: ResponsiveFilterSheetProps) {
   const titleId = useId();
+  const paperRef = useRef<HTMLDivElement | null>(null);
   useOverlayHistory({ open, onClose, historyKey });
+
+  // Disabling or unmounting the focused control inside a MUI Drawer (such as
+  // the Reset button disabling once filters clear) drops focus to document.body,
+  // outside MUI Modal's React onKeyDown subtree. Keep Escape working whenever
+  // focus is on body/html and this sheet is the topmost open modal.
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const handleWindowKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) {
+        return;
+      }
+      const paper = paperRef.current;
+      const active = document.activeElement;
+      if (!paper || (active !== null && active !== document.body && active !== document.documentElement)) {
+        return;
+      }
+      const modals = document.querySelectorAll('.MuiModal-root:not(.MuiModal-hidden)');
+      const ownModal = paper.closest('.MuiModal-root');
+      if (ownModal && modals.length > 0 && modals[modals.length - 1] !== ownModal) {
+        return;
+      }
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', handleWindowKeyDown);
+    return () => window.removeEventListener('keydown', handleWindowKeyDown);
+  }, [onClose, open]);
+
+  const handleReset = (): void => {
+    // Move focus to the sheet paper before onReset disables the Reset button,
+    // so keyboard focus stays inside the dialog instead of dropping to body.
+    paperRef.current?.focus();
+    onReset?.();
+  };
 
   return (
     <Drawer
@@ -46,10 +83,12 @@ export function ResponsiveFilterSheet({
       onClose={onClose}
       slotProps={{
         paper: {
+          ref: paperRef,
           id,
           role: 'dialog',
           'aria-modal': true,
           'aria-labelledby': titleId,
+          tabIndex: -1,
           sx: {
             borderTopLeftRadius: (theme) => theme.spacing(2),
             borderTopRightRadius: (theme) => theme.spacing(2),
@@ -57,6 +96,7 @@ export function ResponsiveFilterSheet({
             display: 'flex',
             flexDirection: 'column',
             paddingBottom: SAFE_AREA_BOTTOM,
+            '&:focus': { outline: 'none' },
           },
         },
       }}
@@ -74,7 +114,7 @@ export function ResponsiveFilterSheet({
           {title}
         </Typography>
         {onReset && resetLabel ? (
-          <Button size="small" onClick={onReset} disabled={!canReset} sx={{ whiteSpace: 'nowrap', flexShrink: 0, px: 1 }}>
+          <Button size="small" onClick={handleReset} disabled={!canReset} sx={{ whiteSpace: 'nowrap', flexShrink: 0, px: 1 }}>
             {resetLabel}
           </Button>
         ) : null}

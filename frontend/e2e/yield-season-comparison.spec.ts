@@ -151,8 +151,12 @@ test.describe('forecast grouping', () => {
     // Pick Crop + Variety -> count becomes 2.
     await sheet.getByRole('combobox', { name: 'Kultur', exact: true }).tap();
     await page.getByRole('option', { name: 'Salat', exact: true }).tap();
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(sheet.getByRole('combobox', { name: 'Kultur', exact: true })).toHaveText('Salat');
     await sheet.getByRole('combobox', { name: 'Sorte', exact: true }).tap();
     await page.getByRole('option', { name: 'Salat (Maikönig)', exact: true }).tap();
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await expect(sheet.getByRole('combobox', { name: 'Sorte', exact: true })).toHaveText('Salat (Maikönig)');
 
     // Browser Back closes the filter overlay without leaving /app/yield-overview.
     await page.goBack();

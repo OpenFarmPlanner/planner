@@ -2001,6 +2001,25 @@ describe("YieldOverview mobile chart-first layout (#2215)", () => {
     expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
   });
 
+  it("closes the mobile filter sheet on Escape immediately after clicking Reset", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Filter" }));
+    const dialog = await screen.findByRole("dialog", { name: "Filter & Gruppierung" });
+    await user.click(within(dialog).getByRole("combobox", { name: "Kultur", exact: true }));
+    await user.click(await screen.findByRole("option", { name: "Salat", exact: true }));
+
+    const reset = within(dialog).getByRole("button", { name: "Filter zurücksetzen" });
+    expect(reset).toBeEnabled();
+    await user.click(reset);
+    expect(reset).toBeDisabled();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("closes the mobile filter sheet on browser Back before leaving the page", async () => {
     const user = userEvent.setup();
     renderPage();

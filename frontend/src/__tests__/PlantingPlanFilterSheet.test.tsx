@@ -179,6 +179,24 @@ describe('PlantingPlanFilterSheet', () => {
       await user.click(resetButton());
       expect(onClose).not.toHaveBeenCalled();
     });
+
+    it('keeps focus inside the sheet on reset so Escape still closes it', async () => {
+      const user = userEvent.setup();
+      const { onClose } = renderSheet({ filters: withFilters({ locationIds: [10] }) });
+      await user.click(resetButton());
+      expect(sheet().contains(document.activeElement)).toBe(true);
+      await user.keyboard('{Escape}');
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('still closes on Escape even if focus fell back to document.body', async () => {
+      const user = userEvent.setup();
+      const { onClose } = renderSheet();
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      expect(document.activeElement).toBe(document.body);
+      await user.keyboard('{Escape}');
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('the show-results button', () => {
