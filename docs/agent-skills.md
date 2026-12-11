@@ -4,8 +4,9 @@
 remain mandatory when applicable even if a client has no automatic skill loader.
 Canonical skill bodies and resources live under `.claude/skills/<name>/`.
 Tracked relative directory symlinks at `.agents/skills/<name>` expose the same
-folders to Codex; Claude Code retains its existing discovery location. Edit the
-canonical files, not copied bodies or a user-scope installation.
+folders to Codex and Antigravity; Claude Code retains its existing discovery
+location. Edit the canonical files, not copied bodies or a user-scope
+installation.
 
 The eleven skills are `django-migration`, `public-page`, `qa-sweep`, `qa-refresh`,
 `release-deploy`, `release-note`, `security-review-protocol`,
@@ -45,6 +46,31 @@ and open screenshots with the available image viewer.
 | QA | A configured synthetic test backend/frontend and browser, per `qa-strategy.md`; no separate `run` skill is required. |
 | Release/deploy | An authorized ops checkout and deployment access. The ops repository is an execution prerequisite, never a discovery dependency. Queue work alone does not authorize production deployment. |
 | Independent signed review | A configured constrained review service (no author shell/key/checkout access), base-matching launcher, subscription CLI, protected signing key and GitHub access, per `security-automation.md`. The key is not made available to Cloud by these links. |
+
+### Antigravity
+
+Antigravity's default workspace skill location is `.agents/skills/`, with
+`.agent/skills/` as its legacy fallback; this repository provides only
+`.agents/skills/`, which needs the same symlink-preserving checkout. Discovery
+in an actual Antigravity client is not yet verified. To verify, in a fresh
+clone:
+
+1. Run the filesystem check; it must list eleven mode-`120000` entries and
+   print no `broken:` line:
+
+   ```bash
+   git ls-files -s .agents/skills
+   for d in .agents/skills/*/; do test -f "$d/SKILL.md" || echo "broken: $d"; done
+   ```
+
+2. Open the repository root as the Antigravity workspace, reloading after a
+   pull, and confirm that its skill list shows all eleven skills. Ask it which
+   card fields `qa-refresh` requires; the answer must include `pinned`.
+3. Ask which project instructions it follows. If it does not load `AGENTS.md`,
+   add one rule under `.agents/rules/` that refers to `CLAUDE.md` instead of
+   copying it.
+
+Record the client, its version and the result of each step.
 
 ## GitHub CLI setup
 

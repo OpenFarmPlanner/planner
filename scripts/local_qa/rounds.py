@@ -9,6 +9,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from typing import Any
+
+from qa_pinned import is_pinned
 from qa_references import references, issue_links
 
 qa = Path(__file__).resolve().parents[2] / ".qa-review"
@@ -56,8 +59,20 @@ def live_queue():
     return queue, rows
 
 
-def metadata(numbers, files=False):
-    """Fetch lightweight implementation evidence. Codex resolves ambiguous links in the live preflight."""
+def label_names(number: int, labels: dict[str, Any]) -> list[str]:
+    """Read an issue's complete label list from its GraphQL connection."""
+    if labels["pageInfo"]["hasNextPage"]:
+        raise ValueError(f"Cannot verify all labels of issue #{number}.")
+    return [label["name"] for label in labels["nodes"]]
+
+
+def pinned(live: dict[str, Any]) -> bool:
+    """Labels are absent only for issues without live metadata in this run."""
+    return is_pinned(live.get("labels", ()))
+
+
+def metadata(numbers: list[int], files: bool = False) -> dict[int, dict[str, Any]]:
+    """Fetch lightweight implementation evidence and label names. Codex resolves ambiguous links in the live preflight."""
     out = {}
     changed = (
         " files(first:100) { pageInfo { hasNextPage } nodes { path changeType } }"
@@ -67,7 +82,7 @@ def metadata(numbers, files=False):
     for start in range(0, len(numbers), 25):
         chunk = numbers[start : start + 25]
         fields = " ".join(
-            f"i{n}: issue(number:{n}) {{ number state stateReason title closedByPullRequestsReferences(first:50,includeClosedPrs:true) {{ pageInfo {{ hasNextPage }} nodes {{ number state mergeCommit {{ oid }}{changed} }} }} }}"
+            f"i{n}: issue(number:{n}) {{ number state stateReason title labels(first:100) {{ pageInfo {{ hasNextPage }} nodes {{ name }} }} closedByPullRequestsReferences(first:50,includeClosedPrs:true) {{ pageInfo {{ hasNextPage }} nodes {{ number state mergeCommit {{ oid }}{changed} }} }} }}"
             for n in chunk
         )
         query = (
@@ -82,6 +97,7 @@ def metadata(numbers, files=False):
             issue = res["data"]["repository"][f"i{n}"]
             if not issue or issue["number"] != n:
                 raise ValueError(f"Cannot verify queue issue #{n}.")
+            issue["labels"] = label_names(n, issue["labels"])
             out[n] = issue
     return out
 
@@ -128,11 +144,18 @@ def documentation_only(live):
     return True
 
 
-def plan(mode, results, decisions, queue, rows, info):
+def plan(
+    mode: str,
+    results: dict[str, Any],
+    decisions: dict[str, Any],
+    queue: dict[str, Any],
+    rows: dict[int, dict[str, Any]],
+    info: dict[int, dict[str, Any]],
+) -> dict[str, Any]:
     active = {i["number"]: i for i in results["issues"]}
     entries = []
 
-    def entry(n, reason):
+    def entry(n: int, reason: str) -> dict[str, Any]:
         card, decision, live = (
             active.get(n, {}),
             decisions.get(str(n), {}),
@@ -143,6 +166,7 @@ def plan(mode, results, decisions, queue, rows, info):
             title=live.get("title", card.get("title")),
             reason=reason,
             position=rows.get(n, {}).get("position"),
+            pinned=pinned(live),
             reviewedPR=card.get("pr"),
             reviewedCommit=card.get("commit"),
             decisionRevision=decision.get("revision", 0),
@@ -209,6 +233,7 @@ def plan(mode, results, decisions, queue, rows, info):
             elif (
                 active[n]["queueRow"] != row["row"]
                 or active[n]["position"] != row["position"]
+                or active[n].get("pinned") != pinned(live)
             ):
                 entries.append(entry(n, "update queue position or manual hint"))
         for n in active:
@@ -225,6 +250,7 @@ def plan(mode, results, decisions, queue, rows, info):
         "queue": 1058,
         "mode": mode,
         "queueUpdatedAt": queue["updated_at"],
+        "pinnedIssues": sorted(n for n, live in info.items() if pinned(live)),
         "entries": entries,
     }
 
@@ -272,7 +298,7 @@ def launch(mode, preview=False, agent="auto"):
                 print("    Other referencing issues: " + ", ".join(related))
     if positional:
         print(
-            f"  {len(positional)} existing cards have updated queue positions or manual hints."
+            f"  {len(positional)} existing cards have updated queue positions, manual hints or pins."
         )
     if not job["entries"]:
         print("No changes to process.")

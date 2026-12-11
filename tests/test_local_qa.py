@@ -15,6 +15,7 @@ TOOLS = Path(__file__).resolve().parents[1] / "scripts/local_qa"
 with patch.object(sys, "path", [str(TOOLS), *sys.path]):
     import start as qa
     from qa_evidence import screenshot_evidence
+    from qa_pinned import PINNED_LABEL, order_cards
 
 
 class LocalQAScreenshotEvidenceTests(unittest.TestCase):
@@ -553,3 +554,127 @@ class DocumentationOnlySyncTests(unittest.TestCase):
         }
         results = {"issues": [{"number": 3, "pr": 1600, "commit": "merge-1600"}]}
         self.assertEqual(self.sync(info, rows, results), [])
+
+
+class PinnedCardTests(unittest.TestCase):
+    def live(self, *labels, merge="merge-1600"):
+        return {
+            "state": "CLOSED",
+            "stateReason": "COMPLETED",
+            "title": "Synthetic issue",
+            "labels": list(labels),
+            "closedByPullRequestsReferences": {
+                "pageInfo": {"hasNextPage": False},
+                "nodes": [{"state": "MERGED", "mergeCommit": {"oid": merge}}],
+            },
+        }
+
+    def refresh(self, info, cards=(), decisions=None):
+        rows = {
+            n: {"pr": False, "checked": False, "position": i + 1, "row": f"- [ ] #{n}"}
+            for i, n in enumerate(info)
+        }
+        return qa.rounds.plan(
+            "refresh",
+            {"issues": list(cards)},
+            decisions or {},
+            {"updated_at": "synthetic"},
+            rows,
+            info,
+        )
+
+    def card(self, number, position, **fields):
+        return {
+            "number": number,
+            "pr": 1600,
+            "commit": "merge-1600",
+            "position": position,
+            "queueRow": f"- [ ] #{number}",
+            **fields,
+        }
+
+    def test_metadata_returns_label_names_and_rejects_incomplete_label_lists(self):
+        def response(more):
+            return json.dumps({"data": {"repository": {"i7": {
+                "number": 7,
+                "state": "OPEN",
+                "stateReason": None,
+                "title": "Synthetic issue",
+                "labels": {
+                    "pageInfo": {"hasNextPage": more},
+                    "nodes": [{"name": "P1"}, {"name": PINNED_LABEL}],
+                },
+                "closedByPullRequestsReferences": {
+                    "pageInfo": {"hasNextPage": False}, "nodes": [],
+                },
+            }}}})
+
+        with patch.object(qa.rounds, "run", return_value=response(False)) as run:
+            info = qa.rounds.metadata([7])
+        self.assertIn("labels(first:100)", run.call_args.args[0][-1])
+        self.assertEqual(info[7]["labels"], ["P1", PINNED_LABEL])
+        self.assertTrue(qa.rounds.pinned(info[7]))
+        with (
+            patch.object(qa.rounds, "run", return_value=response(True)),
+            self.assertRaisesRegex(ValueError, "labels of issue #7"),
+        ):
+            qa.rounds.metadata([7])
+
+    def test_new_cards_record_whether_their_issue_carries_the_label(self):
+        job = self.refresh({1: self.live(PINNED_LABEL), 2: self.live("P1")})
+        self.assertEqual(
+            [(e["issue"], e["pinned"]) for e in job["entries"]], [(1, True), (2, False)]
+        )
+        self.assertEqual(job["pinnedIssues"], [1])
+
+    def test_label_changes_are_metadata_only_updates_that_keep_decisions(self):
+        decisions = {str(n): {"status": "Accepted", "revision": 3} for n in (1, 2, 3, 4)}
+        cards = [
+            self.card(1, 1),
+            self.card(2, 2, pinned=True),
+            self.card(3, 3, pinned=False),
+            self.card(4, 4, pinned=True),
+        ]
+        before = json.dumps([cards, decisions])
+        info = {
+            1: self.live(PINNED_LABEL),
+            2: self.live(),
+            3: self.live(PINNED_LABEL),
+            4: self.live(PINNED_LABEL),
+        }
+        entries = self.refresh(info, cards, decisions)["entries"]
+        self.assertEqual(
+            [(e["issue"], e["reason"], e["pinned"], e["decisionRevision"]) for e in entries],
+            [
+                (1, "update queue position or manual hint", True, 3),
+                (2, "update queue position or manual hint", False, 3),
+                (3, "update queue position or manual hint", True, 3),
+            ],
+        )
+        self.assertEqual(json.dumps([cards, decisions]), before)
+
+    def test_sync_manifest_lists_pinned_queue_issues(self):
+        job = qa.rounds.plan(
+            "sync", {"issues": []}, {}, {"updated_at": "synthetic"}, {},
+            {5: self.live(PINNED_LABEL), 6: self.live()},
+        )
+        self.assertEqual(job["pinnedIssues"], [5])
+
+    def test_order_puts_pinned_cards_first_and_keeps_queue_order_in_each_group(self):
+        cards = [
+            {"number": 10, "position": 4, "pinned": False},
+            {"number": 11, "position": 5, "pinned": True},
+            {"number": 12, "position": None, "pinned": False},
+            {"number": 13, "position": 1},
+            {"number": 14, "position": 2, "pinned": True},
+            {"number": 15, "position": None, "pinned": True},
+        ]
+        before = json.dumps(cards)
+        self.assertEqual(
+            [card["number"] for card in order_cards(cards)], [14, 11, 15, 13, 10, 12]
+        )
+        self.assertEqual(json.dumps(cards), before)
+
+    def test_order_rejects_a_non_boolean_pin(self):
+        with self.assertRaisesRegex(ValueError, "#9"):
+            order_cards([{"number": 9, "position": 1, "pinned": "yes"}])
