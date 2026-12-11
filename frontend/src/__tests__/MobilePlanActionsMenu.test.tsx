@@ -207,4 +207,101 @@ describe('MobilePlanActionsMenu', () => {
       },
     );
   });
+
+  describe('navigation and record action groups (#1518)', () => {
+    it('places Record harvest and Record loss in a distinct non-destructive group after navigation and before edit/copy', async () => {
+      const user = userEvent.setup();
+      const navActivate = vi.fn();
+      const harvestActivate = vi.fn();
+      const lossActivate = vi.fn();
+      const onClose = vi.fn();
+      const trigger = anchor();
+
+      render(
+        <ThemeProvider theme={theme}>
+          <MobilePlanActionsMenu
+            anchorEl={trigger}
+            row={row}
+            navigationActions={[
+              { id: 'plan-details', label: 'Anbauplan-Details', icon: <span />, activate: navActivate },
+            ]}
+            recordActions={[
+              { id: 'record-harvest', label: 'Ernte erfassen', icon: <span />, activate: harvestActivate },
+              { id: 'record-loss', label: 'Ausfall erfassen', icon: <span />, activate: lossActivate },
+            ]}
+            onClose={onClose}
+            onEdit={vi.fn()}
+            onDuplicate={vi.fn()}
+            onCopy={vi.fn()}
+            onDelete={vi.fn()}
+          />
+        </ThemeProvider>,
+      );
+
+      const items = screen.getAllByRole('menuitem');
+      expect(items.map(item => item.textContent)).toEqual([
+        'Anbauplan-Details',
+        'Ernte erfassen',
+        'Ausfall erfassen',
+        'Bearbeiten',
+        'Duplizieren',
+        'Anbauplan kopieren',
+        'Löschen',
+      ]);
+
+      const separators = screen.getAllByRole('separator');
+      expect(separators).toHaveLength(3);
+      expect(separators[0].compareDocumentPosition(items[0]) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+      expect(separators[0].compareDocumentPosition(items[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(separators[1].compareDocumentPosition(items[2]) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+      expect(separators[1].compareDocumentPosition(items[3]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const errorColor = 'rgb(211, 47, 47)';
+      expect(window.getComputedStyle(action('Ernte erfassen')).color).not.toBe(errorColor);
+      expect(window.getComputedStyle(action('Ausfall erfassen')).color).not.toBe(errorColor);
+
+      await user.click(action('Ernte erfassen'));
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(harvestActivate).toHaveBeenCalledWith(trigger);
+      expect(lossActivate).not.toHaveBeenCalled();
+    });
+
+    it('renders accessible disabled reasons without blocking valid loss when harvest is unavailable', () => {
+      const trigger = anchor();
+      render(
+        <ThemeProvider theme={theme}>
+          <MobilePlanActionsMenu
+            anchorEl={trigger}
+            row={row}
+            recordActions={[
+              {
+                id: 'record-harvest',
+                label: 'Ernte erfassen',
+                icon: <span />,
+                disabledReason: 'Die Kultur fehlt oder wurde gelöscht.',
+                activate: vi.fn(),
+              },
+              {
+                id: 'record-loss',
+                label: 'Ausfall erfassen',
+                icon: <span />,
+                activate: vi.fn(),
+              },
+            ]}
+            onClose={vi.fn()}
+            onEdit={vi.fn()}
+            onDuplicate={vi.fn()}
+            onCopy={vi.fn()}
+            onDelete={vi.fn()}
+          />
+        </ThemeProvider>,
+      );
+
+      const harvestItem = action('Ernte erfassen');
+      expect(harvestItem).toHaveAttribute('aria-disabled', 'true');
+      expect(harvestItem).toHaveAttribute('aria-description', 'Die Kultur fehlt oder wurde gelöscht.');
+      const lossItem = action('Ausfall erfassen');
+      expect(lossItem).not.toHaveAttribute('aria-disabled', 'true');
+    });
+  });
 });

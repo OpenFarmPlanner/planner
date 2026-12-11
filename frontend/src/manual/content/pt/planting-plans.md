@@ -56,3 +56,7 @@ Ao atribuir um canteiro, a rotação de culturas é verificada. Se a mesma famí
 ## Notas e fotografias
 
 O ícone de notas de uma linha guarda observações, fotografias e anexos diretamente na série.
+
+## Registar colheitas e perdas diretamente
+
+A partir do menu de ações de uma linha guardada (clique direito ou menu de três pontos) e do menu dos cartões no telemóvel, **Registar colheita** e **Registar perda** abrem diretamente a janela de registo sem passar pelos detalhes da série. A cultura, a atribuição e a data da época ficam pré-preenchidas; os registos existentes continuam editáveis nos detalhes ou em **Colheitas**.

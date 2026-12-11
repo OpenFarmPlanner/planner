@@ -25,7 +25,9 @@
     "useAvailableArea": "Utiliser la surface restante",
     "useBedArea": "Utiliser la surface de la planche",
     "copyPlantingPlan": "Copier la série",
-    "createPlantingPlan": "Créer une série"
+    "createPlantingPlan": "Créer une série",
+    "recordHarvest": "Enregistrer une récolte",
+    "harvestUnavailableInSeason": "Aucune récolte ne peut être enregistrée pour cette série cette saison."
   },
   "feedback": {
     "areaAutoFilled": "Surface restante disponible appliquée automatiquement : {{area}}"
@@ -80,7 +82,9 @@
   },
   "messages": {
     "deleted": "Série supprimée",
-    "plantingPlanCopied": "Série copiée."
+    "plantingPlanCopied": "Série copiée.",
+    "harvestRecorded": "Récolte enregistrée.",
+    "lossRecorded": "Perte enregistrée."
   },
   "validation": {
     "plantingDateRequired": "La date de plantation est obligatoire",
@@ -528,7 +532,10 @@
       "percent": "Saisis un pourcentage de 0 à 100 avec trois décimales au maximum.",
       "plants": "Saisis un nombre entier de plants, à partir de zéro.",
       "sqm": "Saisis une surface positive ou nulle avec trois décimales au maximum."
-    }
+    },
+    "applySelectedPlants_one": "Utiliser {{count}} plant sélectionné comme quantité perdue",
+    "applySelectedPlants_many": "Utiliser {{count}} plants sélectionnés comme quantité perdue",
+    "applySelectedPlants_other": "Utiliser {{count}} plants sélectionnés comme quantité perdue"
   },
   "fields": {
     "start_date": "Date réelle de début de récolte",

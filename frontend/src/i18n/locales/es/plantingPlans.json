@@ -25,7 +25,9 @@
     "useAvailableArea": "Usar la superficie restante",
     "useBedArea": "Usar la superficie del bancal",
     "copyPlantingPlan": "Copiar serie",
-    "createPlantingPlan": "Crear serie"
+    "createPlantingPlan": "Crear serie",
+    "recordHarvest": "Registrar cosecha",
+    "harvestUnavailableInSeason": "No se pueden registrar cosechas para esta serie en esta temporada."
   },
   "feedback": {
     "areaAutoFilled": "Superficie restante disponible aplicada automáticamente: {{area}}"
@@ -80,7 +82,9 @@
   },
   "messages": {
     "deleted": "Serie eliminada",
-    "plantingPlanCopied": "Serie copiada."
+    "plantingPlanCopied": "Serie copiada.",
+    "harvestRecorded": "Cosecha registrada.",
+    "lossRecorded": "Pérdida registrada."
   },
   "validation": {
     "plantingDateRequired": "La fecha de plantación es obligatoria",
@@ -528,7 +532,10 @@
       "percent": "Introduce un porcentaje de 0 a 100 con hasta tres decimales.",
       "plants": "Introduce un número entero de plantas, a partir de cero.",
       "sqm": "Introduce una superficie no negativa con hasta tres decimales."
-    }
+    },
+    "applySelectedPlants_one": "Usar {{count}} planta seleccionada como magnitud",
+    "applySelectedPlants_many": "Usar {{count}} plantas seleccionadas como magnitud",
+    "applySelectedPlants_other": "Usar {{count}} plantas seleccionadas como magnitud"
   },
   "fields": {
     "start_date": "Fecha real de inicio de la cosecha",

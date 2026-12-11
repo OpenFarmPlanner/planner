@@ -42,6 +42,8 @@ import PhotoCameraOutlinedIcon from "@mui/icons-material/PhotoCameraOutlined";
 import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import GrassOutlinedIcon from "@mui/icons-material/GrassOutlined";
 import GridViewOutlinedIcon from "@mui/icons-material/GridViewOutlined";
+import ReportProblemOutlinedIcon from "@mui/icons-material/ReportProblemOutlined";
+import ShoppingBasketOutlinedIcon from "@mui/icons-material/ShoppingBasketOutlined";
 import { useGridColumnSizing } from "../components/data-grid/useGridColumnSizing";
 import type { ColumnMeasurement, GridSizingContents } from "../components/data-grid/gridContentWidths";
 import { useTranslation } from "../i18n";
@@ -60,13 +62,27 @@ import { CultivationTypeEditCell } from "./CultivationTypeEditCell";
 import PageContainer from "../components/layout/PageContainer";
 import PageSurface from "../components/layout/PageSurface";
 import { AlertSnackbar } from "../components/feedback/AlertSnackbar";
+import { CONTEXT_MENU_INDICATOR_CLASS } from "../components/contextMenu/contextMenuIndicatorStyles";
 import {
   plantingPlanAPI,
   type PlantingPlan,
 } from "../api/api";
 import type { Crop, PlanActualHarvest, PlanCultivationType, SuccessionLimit, TimingWindowFinding } from "../api/types";
 import { extractApiErrorMessage, isAreaInputSpacingMissingError, translateApiWarningCode } from "../api/errors";
+import { HarvestDialog, type HarvestPlanContext } from "../harvests/HarvestDialog";
 import { formatHarvestQuantity, formatHarvestTotals } from "../harvests/harvestDisplay";
+import { CropLossDialog } from "../planting-plans/CropLossDialog";
+import {
+  buildCropLossPlanContext,
+  buildPlanAreaHierarchyLabel,
+  buildPlanRecordDetailsLabel,
+  getPlanHarvestUnavailableReason,
+  hasPersistedPlanId,
+  resolvePlanHarvestInitialDate,
+  resolvePlanLossInitialDate,
+  type CropLossPlanContext,
+} from "../planting-plans/planRecordContext";
+import { showGlobalSnackbar } from "../utils/globalSnackbar";
 import {
   formatLocalizedNumber,
   formatLocalizedNumberForInput,
@@ -475,6 +491,29 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const [mobileFormRows, setMobileFormRows] = useState<ExplicitRowFields | null>(null);
   const [mobileActionMenuAnchor, setMobileActionMenuAnchor] = useState<HTMLElement | null>(null);
   const [mobileActionMenuRow, setMobileActionMenuRow] = useState<PlantingPlanRow | null>(null);
+  const [quickHarvest, setQuickHarvest] = useState<{
+    plan: HarvestPlanContext;
+    initialDate: string;
+    returnFocusAnchor: HTMLElement | null;
+  } | null>(null);
+  const [quickLoss, setQuickLoss] = useState<{
+    planId: number;
+    initialDate: string;
+    planContext: CropLossPlanContext;
+    returnFocusAnchor: HTMLElement | null;
+  } | null>(null);
+  const restoreQuickRecordFocus = useCallback((planId: number, anchor: HTMLElement | null): void => {
+    window.requestAnimationFrame(() => {
+      if (anchor?.isConnected && anchor.getClientRects().length) {
+        anchor.focus({ preventScroll: true });
+        return;
+      }
+      const fallback = document.querySelector<HTMLElement>(
+        `[data-id="${planId}"] .${CONTEXT_MENU_INDICATOR_CLASS}`,
+      ) ?? document.querySelector<HTMLElement>(`[role="row"][data-id="${planId}"]`);
+      fallback?.focus({ preventScroll: true });
+    });
+  }, []);
   const mobilePrefillHandledRef = useRef(false);
   const {
     resetFromPlan: resetRotationAcceptance,
@@ -2343,6 +2382,75 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
     ];
   };
 
+  const getPlanRecordActions = (row: PlantingPlanRow): PlanMenuNavigationAction[] => {
+    const planId = hasPersistedPlanId(row) ? row.id : null;
+    const cropAvailable = row.crop !== null && cropById.has(row.crop);
+    const harvestUnavailable = getPlanHarvestUnavailableReason(row, activeSeason, cropAvailable);
+    const harvestDisabledReason = harvestUnavailable === 'saveFirst'
+      ? t('plantingPlans:details.saveFirst')
+      : harvestUnavailable === 'missingCrop'
+        ? t('plantingPlans:details.missingCrop')
+        : harvestUnavailable === 'unavailableInSeason'
+          ? t('plantingPlans:actions.harvestUnavailableInSeason')
+          : undefined;
+    const lossDisabledReason = planId ? undefined : t('plantingPlans:details.saveFirst');
+    const areaLabel = buildPlanAreaHierarchyLabel(row, {
+      includeLocation: hasMultipleLocationsWithBeds,
+    });
+    const planSeasonLabel = row.origin_season_label
+      ?? outletContext?.projectSeasons?.find(item => item.id === row.season)?.label
+      ?? activeSeason?.label;
+    const cropLabel = getCropLabel(row);
+
+    return [
+      {
+        id: 'record-harvest',
+        label: t('plantingPlans:actions.recordHarvest'),
+        icon: <ShoppingBasketOutlinedIcon fontSize="small" />,
+        disabledReason: harvestDisabledReason,
+        activate: anchor => {
+          if (!planId || row.crop === null || harvestUnavailable !== null) return;
+          setQuickHarvest({
+            plan: {
+              id: planId,
+              crop: row.crop,
+              cropLabel,
+              label: buildPlanRecordDetailsLabel({
+                areaLabel,
+                seasonLabel: planSeasonLabel,
+                plantingDate: row.planting_date,
+                locale: numberLocale,
+              }),
+            },
+            initialDate: resolvePlanHarvestInitialDate(row, activeSeason),
+            returnFocusAnchor: anchor ?? null,
+          });
+        },
+      },
+      {
+        id: 'record-loss',
+        label: t('plantingPlans:cropLosses.add'),
+        icon: <ReportProblemOutlinedIcon fontSize="small" />,
+        disabledReason: lossDisabledReason,
+        activate: anchor => {
+          if (!planId) return;
+          setQuickLoss({
+            planId,
+            initialDate: resolvePlanLossInitialDate(row, activeSeason),
+            planContext: buildCropLossPlanContext(row, {
+              cropLabel: cropLabel === '—' ? '' : cropLabel,
+              fallbackCropLabel: tHarvest('planNumber', { id: planId }),
+              areaLabel,
+              seasonLabel: planSeasonLabel,
+              locale: numberLocale,
+            }),
+            returnFocusAnchor: anchor ?? null,
+          });
+        },
+      },
+    ];
+  };
+
   const getDerivedAreaFromRow = (row: PlantingPlanRow): number | null => (
     derivePlanAreaSqm(row, getPlantsPerSqmForCrop(String(row.crop ?? "")))
   );
@@ -3052,6 +3160,18 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                       ? `${isIndividualPlacement(item) ? '' : '≈ '}${formatLocalizedNumber(Math.round(item.plants_count), numberLocale)}`
                       : "—"}
                   </Typography>
+                  {item.actual_harvest && (
+                    <Typography variant="body2">
+                      <strong>{tHarvest("tableColumn")}:</strong>{' '}
+                      {formatHarvestTotals(item.actual_harvest.quantities, numberLocale, tHarvest)}
+                    </Typography>
+                  )}
+                  {Boolean(item.crop_loss_count) && (
+                    <Typography variant="body2">
+                      <strong>{t("plantingPlans:cropLosses.title")}:</strong>{' '}
+                      {t("plantingPlans:cropLosses.incidentCount", { count: item.crop_loss_count })}
+                    </Typography>
+                  )}
                   <Typography variant="body2"><strong>{t("common:fields.notes")}:</strong> {item.notes?.trim() ? item.notes : "—"}</Typography>
                 </Stack>
               )}
@@ -3109,6 +3229,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               anchorEl={mobileActionMenuAnchor}
               row={mobileActionMenuRow}
               navigationActions={mobileActionMenuRow ? getPlanNavigationActions(mobileActionMenuRow) : undefined}
+              recordActions={mobileActionMenuRow ? getPlanRecordActions(mobileActionMenuRow) : undefined}
               onClose={closeMobileActionMenu}
               onEdit={openMobileEditDialog}
               onDuplicate={openMobileDuplicateDialog}
@@ -3501,6 +3622,15 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
               disabledReason: action.disabledReason,
               onClick: (_row: PlantingPlanRow, _helpers: unknown, anchor?: HTMLElement | null) => action.activate(anchor),
             })),
+            ...getPlanRecordActions(row).map((action, index) => ({
+              id: action.id,
+              separatorBefore: index === 0,
+              label: action.label,
+              icon: action.icon,
+              disabled: Boolean(action.disabledReason),
+              disabledReason: action.disabledReason,
+              onClick: (_row: PlantingPlanRow, _helpers: unknown, anchor?: HTMLElement | null) => action.activate(anchor),
+            })),
             {
               id: "create-planting-plan",
               separatorBefore: true,
@@ -3620,6 +3750,44 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           search={search}
         />
       ) : null}
+      {quickHarvest && (
+        <HarvestDialog
+          plan={quickHarvest.plan}
+          initialCrops={crops}
+          initialDate={quickHarvest.initialDate}
+          onClose={() => {
+            const { plan, returnFocusAnchor } = quickHarvest;
+            setQuickHarvest(null);
+            restoreQuickRecordFocus(plan.id, returnFocusAnchor);
+          }}
+          onSaved={() => {
+            const { plan, returnFocusAnchor } = quickHarvest;
+            setQuickHarvest(null);
+            restoreQuickRecordFocus(plan.id, returnFocusAnchor);
+            showGlobalSnackbar({ severity: 'success', message: t('plantingPlans:messages.harvestRecorded') });
+            void reloadPlans();
+          }}
+        />
+      )}
+      {quickLoss && (
+        <CropLossDialog
+          planId={quickLoss.planId}
+          initialDate={quickLoss.initialDate}
+          planContext={quickLoss.planContext}
+          onClose={() => {
+            const { planId, returnFocusAnchor } = quickLoss;
+            setQuickLoss(null);
+            restoreQuickRecordFocus(planId, returnFocusAnchor);
+          }}
+          onSaved={() => {
+            const { planId, returnFocusAnchor } = quickLoss;
+            setQuickLoss(null);
+            restoreQuickRecordFocus(planId, returnFocusAnchor);
+            showGlobalSnackbar({ severity: 'success', message: t('plantingPlans:messages.lossRecorded') });
+            void reloadPlans();
+          }}
+        />
+      )}
       <PlantingPlanImportDialog
         open={importDialogOpen}
         projectId={activeProjectId}

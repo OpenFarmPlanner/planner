@@ -13,7 +13,7 @@ La vue graphique montre vos surfaces de culture sous forme de plan à l’échel
 
 - Cliquez sur une planche, une parcelle ou une plantation pour voir ses détails et ses tâches dans le panneau latéral. Sur téléphone, ils s’affichent dans un panneau en bas de l’écran.
 - `Maj`, `Ctrl` ou `⌘` + clic ajoute un objet à la sélection ou l’en retire.
-- Tracez un rectangle de sélection depuis un espace vide et, dans **Modifier les surfaces**, aussi depuis l’intérieur d’une parcelle non sélectionnée ; avec `Maj`, il complète la sélection.
+- Tracez un rectangle de sélection depuis un espace vide et, dans **Modifier les surfaces**, aussi depuis l’intérieur d’une parcelle non sélectionnée ; avec `Maj`, il complète la sélection.
 - Sur écran tactile, appuyez longuement sur un objet, choisissez **Sélection multiple** et touchez d’autres objets. **Sélectionner avec un cadre** se trouve dans les outils du plan.
 
 ## Déplacer la vue et zoomer
@@ -33,7 +33,7 @@ La vue graphique montre vos surfaces de culture sous forme de plan à l’échel
 
 Des légumes tracés en zone dans une planche deviennent une disposition de plantation. Pour les plantes individuelles, le point indique la position du tronc et le cercle translucide le diamètre de la plante.
 
-Sélectionnez une disposition de plantation enregistrée pour la modifier directement : faites-la glisser pour la déplacer, tirez ses poignées pour la redimensionner ou saisissez des valeurs exactes dans le panneau latéral. La vue graphique enregistre au relâchement, avec `Entrée` ou quand vous quittez les champs ; `Échap` annule les valeurs saisies et `Ctrl` + `Z` (`⌘` + `Z` sur Mac) annule une modification enregistrée. **Valeurs de plantation** reste visible en haut du panneau latéral et montre l’évolution de la surface, des rangs, de la longueur totale des rangs et du nombre de plants (actuel → nouveau) ; la vue graphique ne demande confirmation que si des travaux ont déjà été enregistrés. Dans **Plus d'actions** pour la disposition sélectionnée, **Convertir en plants individuels** convertit au besoin un tracé en rangs.
+Sélectionnez une disposition de plantation enregistrée pour la modifier directement : faites-la glisser pour la déplacer, tirez ses poignées pour la redimensionner ou saisissez des valeurs exactes dans le panneau latéral. La vue graphique enregistre au relâchement, avec `Entrée` ou quand vous quittez les champs ; `Échap` annule les valeurs saisies et `Ctrl` + `Z` (`⌘` + `Z` sur Mac) annule une modification enregistrée. **Valeurs de plantation** reste visible en haut du panneau latéral et montre l’évolution de la surface, des rangs, de la longueur totale des rangs et du nombre de plants (actuel → nouveau) ; la vue graphique ne demande confirmation que si des travaux ont déjà été enregistrés. Dans **Plus d'actions** pour la disposition sélectionnée, **Convertir en plants individuels** convertit au besoin un tracé en rangs.
 
 ## Déplacer des plants enregistrés
 
@@ -47,3 +47,7 @@ En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, l
 - Si un site n’a pas encore de parcelles, la carte au-dessus du graphique propose **Ajouter une parcelle** et **Aller aux surfaces de culture**. Vous pouvez aussi planifier directement sur le site sans parcelles.
 - Le bleu clair montre l’espace libre hors des parcelles, le vert clair l’espace libre dans les parcelles hors des planches.
 - Un avertissement de disposition signale des passages trop étroits, un problème de disposition des chevauchements ou des surfaces hors limites.
+
+## Enregistrer une perte dans le graphique
+
+Pour un plant individuel ou une disposition sélectionnée, **Enregistrer une perte** est accessible directement dans le panneau latéral ainsi que dans le menu contextuel et le menu à trois points. La perte est enregistrée sur la série correspondante pour la saison active sans supprimer de repère ni modifier les quantités planifiées ; pour des plants individuels sélectionnés, vous pouvez reprendre explicitement leur nombre comme quantité perdue.

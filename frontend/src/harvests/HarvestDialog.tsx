@@ -34,6 +34,7 @@ interface AllocationDraft {
 interface HarvestDialogProps {
   record?: HarvestRecord;
   plan?: HarvestPlanContext;
+  initialCrops?: readonly Crop[];
   initialDate: string;
   onClose: () => void;
   onSaved: () => void;
@@ -49,7 +50,7 @@ const validPositiveDecimal = (value: number | null, max: number): value is numbe
   value !== null && value > 0 && value <= max && toUnits(value) / 1000 === value
 );
 
-export function HarvestDialog({ record, plan, initialDate, onClose, onSaved }: HarvestDialogProps) {
+export function HarvestDialog({ record, plan, initialCrops, initialDate, onClose, onSaved }: HarvestDialogProps) {
   const { t, i18n } = useTranslation(['harvests', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
   const inputNumber = (value: number | string | null | undefined): string => (
@@ -59,7 +60,7 @@ export function HarvestDialog({ record, plan, initialDate, onClose, onSaved }: H
   const titleId = useId();
   const initialCropId = record?.crop ?? plan?.crop ?? null;
   const [cropId, setCropId] = useState(initialCropId);
-  const [crops, setCrops] = useState<Crop[] | null>(null);
+  const [crops, setCrops] = useState<Crop[] | null>(() => (initialCrops?.length ? [...initialCrops] : null));
   const [cropError, setCropError] = useState(false);
   const [date, setDate] = useState(record?.date ?? initialDate);
   const [quantity, setQuantity] = useState(() => inputNumber(record?.quantity));
@@ -79,6 +80,9 @@ export function HarvestDialog({ record, plan, initialDate, onClose, onSaved }: H
     }))
     : plan ? [{ key: 0, planId: plan.id, label: plan.label, quantity: '', area: '', useTotal: true }] : []);
   const nextAllocation = useRef(allocations.length);
+  const quantityInputRef = useRef<HTMLInputElement | null>(null);
+  const quantityFocusedRef = useRef(false);
+  const hasInitialCropsRef = useRef(Boolean(initialCrops?.length));
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -101,16 +105,37 @@ export function HarvestDialog({ record, plan, initialDate, onClose, onSaved }: H
   const matchingPlans = suggestionState.key === suggestionKey ? suggestions : [];
   const showConversion = Boolean(conversionField) && (showOptional || Boolean(errors.factor));
   const hasHiddenOptional = !showOptional && (Boolean(conversionField) || allocations.some(row => !row.area));
+  const showPlanContext = Boolean(plan && !record && allocations.some(row => row.planId === plan.id));
 
   useEffect(() => {
     const controller = new AbortController();
     void cropAPI.listAll(controller.signal).then(({ results }) => {
-      if (!controller.signal.aborted) setCrops(results);
+      if (!controller.signal.aborted) {
+        setCrops(results);
+        setCropError(false);
+      }
     }).catch(() => {
-      if (!controller.signal.aborted) setCropError(true);
+      if (!controller.signal.aborted && !hasInitialCropsRef.current) setCropError(true);
     });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!plan || record || loadingCrops || quantityFocusedRef.current) return;
+    quantityFocusedRef.current = true;
+    const frame = window.requestAnimationFrame(() => {
+      const input = quantityInputRef.current;
+      if (!input || input.disabled) return;
+      const active = document.activeElement;
+      const dialog = input.closest('[role="dialog"]');
+      const userFocusedOtherControl = Boolean(
+        active && dialog?.contains(active) && active !== dialog && active !== input
+        && active.matches('input, textarea, select, button, [role="combobox"], [role="button"]'),
+      );
+      if (!userFocusedOtherControl) input.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [loadingCrops, plan, record]);
 
   useEffect(() => {
     if (cropId === null || !date) return;
@@ -202,6 +227,21 @@ export function HarvestDialog({ record, plan, initialDate, onClose, onSaved }: H
       <DialogTitle id={titleId}>{record ? t('edit') : t('add')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
+          {showPlanContext && plan && (
+            <Box
+              data-testid="harvest-plan-context"
+              sx={{ px: 1.5, py: 1, borderRadius: 1, bgcolor: 'action.hover', border: 1, borderColor: 'divider' }}
+            >
+              <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+                {plan.cropLabel}
+              </Typography>
+              {plan.label && (
+                <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+                  {plan.label}
+                </Typography>
+              )}
+            </Box>
+          )}
           {cropError && <Alert severity="error">{t('errors.crops')}</Alert>}
           <Autocomplete options={cropOptions} getOptionLabel={option => option.name}
             value={cropOptions.find(option => option.id === cropId) ?? null}
@@ -216,6 +256,8 @@ export function HarvestDialog({ record, plan, initialDate, onClose, onSaved }: H
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             <TextField fullWidth label={t('quantity')} value={quantity} onChange={event => setQuantity(event.target.value)}
               error={!!errors.quantity} helperText={errors.quantity} disabled={saving || loadingCrops}
+              autoFocus={Boolean(plan) && !record && !loadingCrops}
+              inputRef={quantityInputRef}
               slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
             <TextField fullWidth select label={t('unit')} value={unit} disabled={saving || loadingCrops}
               onChange={event => { setChosenUnit(event.target.value as HarvestUnit); setConversion(null); }}>

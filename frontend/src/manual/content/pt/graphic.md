@@ -47,3 +47,7 @@ No modo **Editar áreas**, adiciona parcelas e canteiros, move-os ou altera as s
 - Se uma exploração ainda não tiver parcelas, o cartão acima do gráfico oferece **Adicionar parcela** e **Ir para as áreas de cultivo**. Também pode planear diretamente na exploração sem parcelas.
 - O azul-claro indica a área livre fora das parcelas e o verde-claro a área livre dentro das parcelas, fora dos canteiros.
 - Um aviso de disposição assinala caminhos demasiado estreitos; um problema de disposição, sobreposições ou áreas fora do limite.
+
+## Registar uma perda na vista gráfica
+
+Para uma planta individual ou uma disposição selecionada, **Registar perda** está disponível diretamente no painel lateral e nos menus de contexto e de três pontos. A perda é guardada na série correspondente para a época ativa sem eliminar marcadores nem reduzir quantidades planeadas; com plantas individuais selecionadas, pode confirmar explicitamente o número selecionado como quantificação.

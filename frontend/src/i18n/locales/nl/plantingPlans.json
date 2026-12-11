@@ -25,7 +25,9 @@
     "useAvailableArea": "Resterende oppervlakte gebruiken",
     "useBedArea": "Bedoppervlakte gebruiken",
     "copyPlantingPlan": "Teelt kopiëren",
-    "createPlantingPlan": "Teelt maken"
+    "createPlantingPlan": "Teelt maken",
+    "recordHarvest": "Oogst registreren",
+    "harvestUnavailableInSeason": "Voor deze teelt kunnen in dit seizoen geen oogsten worden geregistreerd."
   },
   "feedback": {
     "areaAutoFilled": "Beschikbare resterende oppervlakte automatisch overgenomen: {{area}}"
@@ -79,7 +81,9 @@
   },
   "messages": {
     "deleted": "Teelt verwijderd",
-    "plantingPlanCopied": "Teelt gekopieerd."
+    "plantingPlanCopied": "Teelt gekopieerd.",
+    "harvestRecorded": "Oogst geregistreerd.",
+    "lossRecorded": "Uitval geregistreerd."
   },
   "validation": {
     "plantingDateRequired": "Plantdatum is verplicht",
@@ -516,7 +520,9 @@
       "percent": "Vul 0 tot 100 procent in met maximaal drie decimalen.",
       "plants": "Vul een geheel aantal planten in, vanaf nul.",
       "sqm": "Vul een niet-negatieve oppervlakte in met maximaal drie decimalen."
-    }
+    },
+    "applySelectedPlants_one": "{{count}} geselecteerde plant als omvang overnemen",
+    "applySelectedPlants_other": "{{count}} geselecteerde planten als omvang overnemen"
   },
   "fields": {
     "start_date": "Werkelijk begin van de oogst",

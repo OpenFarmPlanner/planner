@@ -47,3 +47,7 @@ In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o 
 - Se un sito non ha ancora appezzamenti, la scheda sopra il grafico offre **Aggiungi appezzamento** e **Vai alle superfici coltivate**. Puoi anche pianificare direttamente nel sito senza appezzamenti.
 - L’azzurro mostra lo spazio libero fuori dagli appezzamenti, il verde chiaro lo spazio libero negli appezzamenti fuori dalle aiuole.
 - Un avviso di disposizione segnala passaggi troppo stretti, un problema di disposizione sovrapposizioni o superfici fuori dal confine.
+
+## Registrare una perdita nella vista grafica
+
+Per una pianta singola o una disposizione selezionata, **Registra perdita** è disponibile direttamente nel pannello laterale e nei menu contestuale e a tre punti. La perdita viene salvata sulla relativa serie per la stagione attiva senza eliminare i segnaposto né ridurre le quantità pianificate; con piante singole selezionate puoi applicare esplicitamente il loro numero come entità.

@@ -288,6 +288,10 @@ export function focusContextMenuOrigin(origin: HTMLElement | null): void {
   }
 
   window.requestAnimationFrame(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('[role="dialog"]')) {
+      return;
+    }
     if (document.contains(origin)) {
       origin.focus({ preventScroll: true });
     }

@@ -25,7 +25,9 @@
     "useAvailableArea": "Utilizar área restante",
     "useBedArea": "Utilizar área do canteiro",
     "copyPlantingPlan": "Copiar série",
-    "createPlantingPlan": "Criar série"
+    "createPlantingPlan": "Criar série",
+    "recordHarvest": "Registar colheita",
+    "harvestUnavailableInSeason": "Não é possível registar colheitas para esta série nesta época."
   },
   "feedback": {
     "areaAutoFilled": "Área restante disponível aplicada automaticamente: {{area}}"
@@ -80,7 +82,9 @@
   },
   "messages": {
     "deleted": "Série eliminada",
-    "plantingPlanCopied": "Série copiada."
+    "plantingPlanCopied": "Série copiada.",
+    "harvestRecorded": "Colheita registada.",
+    "lossRecorded": "Perda registada."
   },
   "validation": {
     "plantingDateRequired": "A data de transplantação é obrigatória",
@@ -528,7 +532,10 @@
       "percent": "Introduz uma percentagem de 0 a 100 com até três casas decimais.",
       "plants": "Introduz um número inteiro de plantas, a partir de zero.",
       "sqm": "Introduz uma área não negativa com até três casas decimais."
-    }
+    },
+    "applySelectedPlants_one": "Utilizar {{count}} planta selecionada como quantificação",
+    "applySelectedPlants_many": "Utilizar {{count}} plantas selecionadas como quantificação",
+    "applySelectedPlants_other": "Utilizar {{count}} plantas selecionadas como quantificação"
   },
   "fields": {
     "start_date": "Data efetiva de início da colheita",

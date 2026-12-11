@@ -47,3 +47,7 @@ Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebs
 - Hat ein Standort noch keine Parzellen, bietet die Karte über der Grafik **Parzelle hinzufügen** und **Zu den Anbauflächen** an. Du kannst auch ohne Parzellen direkt am Standort planen.
 - Hellblau zeigt freie Fläche außerhalb von Parzellen, Hellgrün freie Fläche innerhalb von Parzellen außerhalb der Beete.
 - Eine Layoutwarnung weist auf zu geringe Wegabstände hin, ein Layoutproblem auf Überlappungen oder Flächen außerhalb der Grenze.
+
+## Ausfall in der Grafik erfassen
+
+Bei einer ausgewählten Einzelpflanze oder einem ausgewählten Pflanzmuster findest du **Ausfall erfassen** direkt in der Seitenleiste sowie im Kontext- und Dreipunktmenü. Der Ausfall wird am zugehörigen Anbauplan für die aktive Saison gespeichert, ohne Pflanzmarker zu löschen oder geplante Mengen zu ändern; bei ausgewählten Einzelpflanzen kannst du ihre Anzahl bei Bedarf ausdrücklich als Ausmaß übernehmen.

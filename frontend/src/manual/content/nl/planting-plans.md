@@ -56,3 +56,7 @@ Bij het toewijzen van een bed wordt de vruchtwisseling gecontroleerd. Komt dezel
 ## Notities en foto's
 
 Met het notitiepictogram van een rij bewaar je waarnemingen, foto's en bijlagen direct bij de teelt.
+
+## Oogsten en uitval direct registreren
+
+Via het actiemenu van een opgeslagen rij (rechtermuisklik of driepuntenmenu) en het kaartmenu op mobiel openen **Oogst registreren** en **Uitval registreren** het invoervenster direct zonder eerst de teeltdetails te openen. Gewas, toewijzing en seizoensdatum zijn vooraf ingevuld; bestaande registraties bewerk je in de details of onder **Oogsten**.
