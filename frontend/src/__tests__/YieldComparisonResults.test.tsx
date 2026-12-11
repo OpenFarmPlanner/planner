@@ -1,13 +1,15 @@
-import { render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { expect, it } from 'vitest';
-import type { YieldComparisonSeason } from '../api/types';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { YieldComparisonFilterOptions, YieldComparisonFilters, YieldComparisonSeason } from '../api/types';
+import { YieldComparisonFilterBar } from '../pages/YieldComparisonFilterBar';
 import { YieldComparisonResults } from '../pages/YieldComparisonResults';
 import { YieldComparisonSummaryPanel } from '../pages/YieldComparisonSummary';
 import { YieldCropMatrix } from '../pages/YieldCropMatrix';
 import { YieldSeasonDetails } from '../pages/YieldSeasonDetails';
-import { groupYieldComparisonCrops } from '../pages/yieldComparisonFilters';
+import { DEFAULT_YIELD_COMPARISON_FILTERS, groupYieldComparisonCrops } from '../pages/yieldComparisonFilters';
 import { yieldChartScale, yieldChartSeries, yieldChartUnits } from '../pages/yieldSeasonChartData';
 
 const missing: YieldComparisonSeason = {
@@ -178,4 +180,87 @@ it('shows partial scope, keeps harvest units separate, and reports an empty sele
   expect(screen.getByText('Nicht erfasst')).toBeVisible();
   expect(screen.getByText('Keine Kulturen im Filterbereich')).toBeVisible();
   expect(screen.queryByRole('meter')).not.toBeInTheDocument();
+});
+
+describe('YieldComparisonFilterBar mobile sheet (#2215)', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  const setCompactViewport = (compact: boolean): void => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: compact && (query.includes('max-width:599.95px') || query.includes('max-width: 599.95px')),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+  };
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it('keeps Seasons directly accessible, tracks only data filters in the badge, and preserves Seasons on reset', async () => {
+    setCompactViewport(true);
+    const user = userEvent.setup();
+    const options: YieldComparisonFilterOptions = {
+      crops: [
+        { id: 1, culture: 'Tomate', name: 'Tomate', crop_species: 10, culture_label: null, variety: '', search_names: ['Tomate'] },
+        { id: 2, culture: 'Tomate', name: 'Tomate (Roma)', crop_species: 10, culture_label: null, variety: 'Roma', search_names: ['Tomate', 'Roma'] },
+      ],
+      locations: [{ id: 10, name: 'Hofgarten' }],
+      fields: [{ id: 20, name: 'Feld A', location_id: 10 }],
+      beds: [{ id: 30, name: 'Beet 1', field_id: 20 }],
+    };
+    const groups = groupYieldComparisonCrops(options.crops, 'de');
+
+    function Harness() {
+      const [filters, setFilters] = useState<YieldComparisonFilters>(DEFAULT_YIELD_COMPARISON_FILTERS);
+      const selected = groups.filter(group => filters.cropKeys.includes(group.key));
+      return (
+        <YieldComparisonFilterBar
+          options={options}
+          groups={groups}
+          selected={selected}
+          filters={filters}
+          onChange={setFilters}
+        />
+      );
+    }
+
+    render(<Harness />);
+
+    const filterButton = screen.getByRole('button', { name: 'Filter' });
+    const seasonSelect = screen.getByRole('combobox', { name: 'Saisonen' });
+    expect(seasonSelect).toHaveTextContent('Letzte 3 Saisonen');
+    expect(screen.queryByRole('combobox', { name: 'Standort' })).not.toBeInTheDocument();
+
+    // Changing the timeframe selector must not count as an active data filter.
+    await user.click(seasonSelect);
+    await user.click(await screen.findByRole('option', { name: 'Alle Saisonen', exact: true }));
+    expect(seasonSelect).toHaveTextContent('Alle Saisonen');
+    expect(filterButton).toHaveAccessibleName('Filter');
+
+    // Open filter sheet and select Location + Variety.
+    await user.click(filterButton);
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Standort' }));
+    await user.click(await screen.findByRole('option', { name: 'Hofgarten', exact: true }));
+    expect(filterButton).toHaveAccessibleName('Filter (1)');
+
+    await user.click(within(dialog).getByRole('combobox', { name: 'Sorte' }));
+    await user.click(await screen.findByRole('option', { name: 'Tomate (Roma)', exact: true }));
+    expect(filterButton).toHaveAccessibleName('Filter (2)');
+
+    // Resetting clears data filters while preserving the Seasons selector.
+    await user.click(within(dialog).getByRole('button', { name: 'Filter zurücksetzen' }));
+    expect(filterButton).toHaveAccessibleName('Filter');
+    expect(seasonSelect).toHaveTextContent('Alle Saisonen');
+
+    // Browser Back closes the filter sheet.
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

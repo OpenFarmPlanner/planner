@@ -22,7 +22,15 @@
     "allCrops": "Alle gewassen",
     "period": "Weergave",
     "week": "Week",
-    "month": "Maand"
+    "month": "Maand",
+    "filterButton": "Filteren",
+    "filterButtonWithCount": "Filteren ({{count}})",
+    "sheetTitle": "Filters en groepering",
+    "comparisonSheetTitle": "Filters",
+    "sectionFilters": "Filters",
+    "resetFilters": "Filters herstellen",
+    "activeFiltersAria": "Actieve filters",
+    "removeFilterAria": "{{filter}} verwijderen"
   },
   "chart": {
     "forecastTable": "Tabel met prognosegegevens",
@@ -36,7 +44,9 @@
     "showAll": "Alle {{count}} gewassen tonen",
     "showMore": "Nog {{count}} tonen",
     "expand": "Meer tonen",
-    "collapse": "Terug naar de top {{count}}"
+    "collapse": "Terug naar de top {{count}}",
+    "showLegend": "Legenda tonen ({{count}})",
+    "hideLegend": "Legenda verbergen ({{count}})"
   },
   "contextMenu": {
     "openCrop": "Gewas openen"

@@ -22,7 +22,15 @@
     "allCrops": "Todos los cultivos",
     "period": "Vista",
     "week": "Semana",
-    "month": "Mes"
+    "month": "Mes",
+    "filterButton": "Filtrar",
+    "filterButtonWithCount": "Filtrar ({{count}})",
+    "sheetTitle": "Filtros y agrupación",
+    "comparisonSheetTitle": "Filtros",
+    "sectionFilters": "Filtros",
+    "resetFilters": "Restablecer filtros",
+    "activeFiltersAria": "Filtros activos",
+    "removeFilterAria": "Quitar {{filter}}"
   },
   "chart": {
     "forecastTable": "Tabla de previsiones",
@@ -36,7 +44,9 @@
     "showAll": "Mostrar los {{count}} cultivos",
     "showMore": "Mostrar {{count}} más",
     "expand": "Mostrar más",
-    "collapse": "Reducir a los {{count}} principales"
+    "collapse": "Reducir a los {{count}} principales",
+    "showLegend": "Mostrar leyenda ({{count}})",
+    "hideLegend": "Ocultar leyenda ({{count}})"
   },
   "contextMenu": {
     "openCrop": "Abrir cultivo"

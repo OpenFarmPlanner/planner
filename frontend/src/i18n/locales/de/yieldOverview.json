@@ -22,7 +22,15 @@
     "allCrops": "Alle Kulturen",
     "period": "Darstellung",
     "week": "Woche",
-    "month": "Monat"
+    "month": "Monat",
+    "filterButton": "Filter",
+    "filterButtonWithCount": "Filter ({{count}})",
+    "sheetTitle": "Filter & Gruppierung",
+    "comparisonSheetTitle": "Filter",
+    "sectionFilters": "Filter",
+    "resetFilters": "Filter zurücksetzen",
+    "activeFiltersAria": "Aktive Filter",
+    "removeFilterAria": "{{filter}} entfernen"
   },
   "chart": {
     "forecastTable": "Prognosedaten als Tabelle",
@@ -36,7 +44,9 @@
     "showAll": "Alle {{count}} Kulturen anzeigen",
     "showMore": "Weitere {{count}} anzeigen",
     "expand": "Mehr anzeigen",
-    "collapse": "Auf Top {{count}} reduzieren"
+    "collapse": "Auf Top {{count}} reduzieren",
+    "showLegend": "Legende anzeigen ({{count}})",
+    "hideLegend": "Legende ausblenden ({{count}})"
   },
   "contextMenu": {
     "openCrop": "Kultur öffnen"

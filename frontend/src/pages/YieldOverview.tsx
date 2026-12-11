@@ -204,6 +204,10 @@ export default function YieldOverviewPage() {
         onVarietyChange={setSelectedVarietyId}
         onGroupingChange={setGrouping}
         onPeriodChange={setPeriod}
+        onResetFilters={() => {
+          setSelectedCropId(ALL_CROPS);
+          setSelectedVarietyId(ALL_CROPS);
+        }}
       >
         {visibleIncompletePlans.length > 0 && (
           <YieldForecastWarning plans={visibleIncompletePlans} />
@@ -247,7 +251,7 @@ export default function YieldOverviewPage() {
   return (
     <PageContainer variant="workspacePage" mobileInset>
       <PageSurface variant="fullWorkspace">
-        <Stack spacing={2}>
+        <Stack spacing={{ xs: 1.5, sm: 2 }}>
           {view === 'comparison' ? (
             <YieldSeasonComparison key={activeProjectId}
               filters={comparisonFilterState.projectId === activeProjectId

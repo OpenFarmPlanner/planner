@@ -9,7 +9,7 @@ La **panoramica delle rese** calcola la quantità attesa per ogni serie della st
 
 La quantità viene distribuita sui giorni del periodo di raccolta. Un avviso elenca le serie con dati mancanti o non validi.
 
-- Filtra per coltura o passa da settimane a mesi in **Visualizzazione**.
+- Filtra per coltura o varietà, cambia il **Raggruppamento** (**Per coltura** / **Per varietà**) o passa da **Settimana** a **Mese**. Su schermi stretti filtri e raggruppamento si trovano in **Filtra**, e le legende lunghe si comprimono sotto il grafico.
 - Passa il puntatore su una barra, o premi `Spazio` quando ha il focus, per vedere periodo, coltura e quantità prevista.
 
 Le rese previste provengono dai dati della coltura, vedi [Colture](manual:crops).

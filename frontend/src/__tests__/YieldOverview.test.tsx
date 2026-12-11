@@ -1887,3 +1887,190 @@ describe("YieldFilterBar", () => {
     expect(screen.getByTestId("yield-bar-column-2026-W13")).toBeInTheDocument();
   });
 });
+
+describe("YieldOverview mobile chart-first layout (#2215)", () => {
+  const originalMatchMedia = window.matchMedia;
+
+  const setCompactViewport = (compact: boolean): void => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: compact && (query.includes("max-width:599.95px") || query.includes("max-width: 599.95px")),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+  };
+
+  const renderPage = () =>
+    render(
+      <FocusManagerProvider><MemoryRouter>
+        <YieldOverviewPage />
+      </MemoryRouter></FocusManagerProvider>,
+    );
+
+  beforeEach(() => {
+    setCompactViewport(true);
+    const lettuce = { crop_name: "Salat", color: "#226644" };
+    const rows = [
+      { ...lettuce, crop_id: 10, yield: 4 },
+      { ...lettuce, crop_id: 11, yield: 5 },
+      { ...lettuce, crop_id: 12, yield: 3 },
+      { crop_name: "Karotte", crop_id: 20, yield: 2, color: "#aa5511" },
+    ];
+    mocks.yieldList.mockResolvedValue({
+      data: [{
+        iso_week: "2026-W13",
+        week_start: "2026-03-23",
+        week_end: "2026-03-30",
+        crops: rows,
+      }],
+    });
+    mocks.cropGroups = rows.map((crop, index) => ({
+      ...crop,
+      crop_variety: ["", "Lollo Bionda", "Maikönig", ""][index],
+      general_crop_id: index === 3 ? crop.crop_id : 10,
+      general_crop_name: crop.crop_name,
+      effective_color: crop.color,
+      has_color_override: false,
+    }));
+  });
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it("shows compact Filter and Week/Month controls directly and moves Crop, Variety and Grouping into the filter sheet", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const filterButton = await screen.findByRole("button", { name: "Filter" });
+    expect(filterButton).toHaveAttribute("aria-haspopup", "dialog");
+    expect(filterButton).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Woche" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Monat" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("combobox", { name: "Kultur", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Sorte", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nach Kultur" })).not.toBeInTheDocument();
+
+    await user.click(filterButton);
+    const dialog = await screen.findByRole("dialog", { name: "Filter & Gruppierung" });
+    expect(filterButton).toHaveAttribute("aria-expanded", "true");
+    expect(within(dialog).getByRole("group", { name: "Filter" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("group", { name: "Gruppierung" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Filter zurücksetzen" })).toBeDisabled();
+
+    // Switching grouping does not increment the active data-filter count or enable data-filter reset.
+    await user.click(within(dialog).getByRole("button", { name: "Nach Sorte" }));
+    expect(within(dialog).getByRole("button", { name: "Nach Sorte" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).getByRole("button", { name: "Filter zurücksetzen" })).toBeDisabled();
+    expect(filterButton).toHaveAccessibleName("Filter");
+
+    // Selecting Crop and Variety updates the active data-filter count.
+    await user.click(within(dialog).getByRole("combobox", { name: "Kultur", exact: true }));
+    await user.click(await screen.findByRole("option", { name: "Salat", exact: true }));
+    expect(filterButton).toHaveAccessibleName("Filter (1)");
+
+    await user.click(within(dialog).getByRole("combobox", { name: "Sorte", exact: true }));
+    await user.click(await screen.findByRole("option", { name: "Salat (Maikönig)", exact: true }));
+    expect(filterButton).toHaveAccessibleName("Filter (2)");
+
+    // Closing via Escape preserves selections and switching Week/Month preserves active filter count.
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Monat" }));
+    expect(screen.getByRole("button", { name: "Monat" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Filter (2)" })).toBeInTheDocument();
+
+    // Reopening preserves Crop, Variety and Grouping; resetting clears only data filters.
+    await user.click(screen.getByRole("button", { name: "Filter (2)" }));
+    const reopened = await screen.findByRole("dialog", { name: "Filter & Gruppierung" });
+    expect(within(reopened).getByRole("combobox", { name: "Kultur", exact: true })).toHaveTextContent("Salat");
+    expect(within(reopened).getByRole("combobox", { name: "Sorte", exact: true })).toHaveTextContent("Salat (Maikönig)");
+    expect(within(reopened).getByRole("button", { name: "Nach Sorte" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(within(reopened).getByRole("button", { name: "Filter zurücksetzen" }));
+    expect(within(reopened).getByRole("combobox", { name: "Kultur", exact: true })).toHaveTextContent("Alle Kulturen");
+    expect(within(reopened).getByRole("combobox", { name: "Sorte", exact: true })).toHaveTextContent("Alle Sorten");
+    expect(within(reopened).getByRole("button", { name: "Nach Sorte" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(reopened).getByRole("button", { name: "Schließen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Monat" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
+  });
+
+  it("closes the mobile filter sheet on Escape immediately after clicking Reset", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Filter" }));
+    const dialog = await screen.findByRole("dialog", { name: "Filter & Gruppierung" });
+    await user.click(within(dialog).getByRole("combobox", { name: "Kultur", exact: true }));
+    await user.click(await screen.findByRole("option", { name: "Salat", exact: true }));
+
+    const reset = within(dialog).getByRole("button", { name: "Filter zurücksetzen" });
+    expect(reset).toBeEnabled();
+    await user.click(reset);
+    expect(reset).toBeDisabled();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("closes the mobile filter sheet on browser Back before leaving the page", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Filter" }));
+    expect(await screen.findByRole("dialog", { name: "Filter & Gruppierung" })).toBeInTheDocument();
+
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("renders a long legend below the chart collapsed by default and toggles via click and keyboard", async () => {
+    const user = userEvent.setup();
+    const crops = Array.from({ length: 14 }, (_, index) => ({
+      crop_id: index + 1,
+      crop_name: `Kultur ${index + 1}`,
+      yield: 14 - index,
+      color: "#16a34a",
+    }));
+    mocks.yieldList.mockResolvedValue({
+      data: [{ iso_week: "2026-W13", week_start: "2026-03-23", crops }],
+    });
+    mocks.cropGroups = [];
+    renderPage();
+
+    const plot = await screen.findByTestId("yield-chart-plot");
+    const mobileLegend = screen.getByTestId("yield-mobile-legend");
+    expect(Boolean(plot.compareDocumentPosition(mobileLegend) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    const toggle = within(mobileLegend).getByRole("button", { name: "Legende anzeigen (14)" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(within(mobileLegend).queryByRole("button", { name: "Kultur 1 14 kg" })).not.toBeInTheDocument();
+
+    // Expand via keyboard Enter.
+    toggle.focus();
+    await user.keyboard("{Enter}");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveAccessibleName("Legende ausblenden (14)");
+    expect(within(mobileLegend).getByRole("button", { name: "Kultur 1 14 kg" })).toBeVisible();
+    expect(within(mobileLegend).getByRole("button", { name: "Kultur 14 1 kg" })).toBeVisible();
+
+    // Clicking a legend item highlights it and dims other chart segments.
+    const firstCropButton = within(mobileLegend).getByRole("button", { name: "Kultur 1 14 kg" });
+    await user.click(firstCropButton);
+    expect(firstCropButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("yield-bar-2026-W13-2")).toHaveStyle({ opacity: "0.28" });
+
+    // Collapse via Space.
+    toggle.focus();
+    await user.keyboard(" ");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(within(mobileLegend).queryByRole("button", { name: "Kultur 1 14 kg" })).not.toBeInTheDocument());
+  });
+});

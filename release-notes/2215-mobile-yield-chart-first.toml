@@ -1,0 +1,25 @@
+id = "2215-mobile-yield-chart-first"
+category = "improved"
+highlight = false
+link = "/app/yield-overview"
+
+[text.de]
+summary = "Auf dem Smartphone rückt das Diagramm der Ertragsübersicht nach oben: Filter und Gruppierung öffnen per Button, längere Legenden klappen darunter aus."
+
+[text.en]
+summary = "On phones, the yield overview shows the chart first: filters and grouping open from a compact Filter button, and longer legends collapse below the chart."
+
+[text.fr]
+summary = "Sur smartphone, l’aperçu des rendements affiche d’abord le graphique : filtres et regroupement s’ouvrent via Filtrer, la légende se replie dessous."
+
+[text.es]
+summary = "En móviles, el resumen de rendimientos muestra primero el gráfico: filtros y agrupación se abren con Filtrar y las leyendas largas se pliegan debajo."
+
+[text.it]
+summary = "Su smartphone la panoramica delle rese mostra subito il grafico: filtri e raggruppamento si aprono da Filtra e le legende lunghe si comprimono sotto."
+
+[text.pt]
+summary = "Em telemóveis, a visão geral dos rendimentos mostra primeiro o gráfico: filtros e agrupamento abrem em Filtrar e legendas longas recolhem-se abaixo."
+
+[text.nl]
+summary = "Op smartphones toont het opbrengstoverzicht eerst de grafiek: filters en groepering openen via Filteren en langere legenda’s klappen eronder in."
