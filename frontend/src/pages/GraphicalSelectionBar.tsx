@@ -12,11 +12,12 @@ export type GraphicalSelectionTexts = 'individualPlants.selection' | 'graphical.
  * Compact on-canvas controls for a multi-selection of individual plants (#1727)
  * or of growing areas of one kind (#1637).
  */
-export function GraphicalSelectionBar({ count, onRemove, onClear, texts, testId, history, inline = false }: {
+export function GraphicalSelectionBar({ count, onRemove, onClear, texts, testId, history, extraAction, inline = false }: {
   count: number;
   /** In the sidebar (#1993) instead of floating over the canvas. */
   inline?: boolean;
   history?: ReactNode;
+  extraAction?: ReactNode;
   /** Absent for read-only access. */
   onRemove?: () => void;
   onClear: () => void;
@@ -40,6 +41,7 @@ export function GraphicalSelectionBar({ count, onRemove, onClear, texts, testId,
           {count ? t(`${texts}.count`, { count, formatted }) : t(`${texts}.hint`)}
         </Typography>
         {history}
+        {extraAction}
         {onRemove && (
           <Button size="small" color="error" startIcon={<DeleteOutlineIcon fontSize="small" />} disabled={!count}
             aria-keyshortcuts="Delete" onClick={onRemove} sx={{ minHeight: 44 }}>

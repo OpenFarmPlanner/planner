@@ -25,7 +25,9 @@
     "useAvailableArea": "Usa superficie rimanente",
     "useBedArea": "Usa superficie dell'aiuola",
     "copyPlantingPlan": "Copia serie",
-    "createPlantingPlan": "Crea serie"
+    "createPlantingPlan": "Crea serie",
+    "recordHarvest": "Registra raccolta",
+    "harvestUnavailableInSeason": "Non è possibile registrare raccolte per questa serie in questa stagione."
   },
   "feedback": {
     "areaAutoFilled": "Superficie rimanente disponibile applicata automaticamente: {{area}}"
@@ -80,7 +82,9 @@
   },
   "messages": {
     "deleted": "Serie eliminata",
-    "plantingPlanCopied": "Serie copiata."
+    "plantingPlanCopied": "Serie copiata.",
+    "harvestRecorded": "Raccolta registrata.",
+    "lossRecorded": "Perdita registrata."
   },
   "validation": {
     "plantingDateRequired": "La data di trapianto è obbligatoria",
@@ -528,7 +532,10 @@
       "percent": "Inserisci una percentuale da 0 a 100 con un massimo di tre decimali.",
       "plants": "Inserisci un numero intero di piante, a partire da zero.",
       "sqm": "Inserisci una superficie non negativa con un massimo di tre decimali."
-    }
+    },
+    "applySelectedPlants_one": "Usa {{count}} pianta selezionata come entità",
+    "applySelectedPlants_many": "Usa {{count}} piante selezionate come entità",
+    "applySelectedPlants_other": "Usa {{count}} piante selezionate come entità"
   },
   "fields": {
     "start_date": "Inizio effettivo della raccolta",

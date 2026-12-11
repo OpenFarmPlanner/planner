@@ -38,13 +38,17 @@ import type { RootLayoutOutletContext } from '../navigation/topbarTypes';
 import {
   DIRECT_SOWING, getPlanPropagationInfo, PRE_CULTIVATION, PURCHASED_TRANSPLANT,
 } from '../pages/planSowingDate';
-import { formatSeasonDate, formatSeasonPeriod, initialSeasonRecordDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
+import { formatSeasonPeriod, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import { formatLocalizedNumber } from '../utils/numberLocalization';
 import { PlantingPlanExecutionDates } from './PlantingPlanExecutionDates';
 import { PerennialPlanDates } from './PerennialPlanDates';
 import { PlannedHarvestDates } from './PlannedHarvestDates';
 import { PerennialHarvestWindows } from './PerennialHarvestWindows';
 import { CropLosses } from './CropLosses';
+import {
+  buildPlanRecordDetailsLabel, getPlanHarvestUnavailableReason, hasPlanOccupancyInSeason,
+  resolvePlanHarvestInitialDate, resolvePlanLossInitialDate,
+} from './planRecordContext';
 import { PreviousSeasonReference } from './PreviousSeasonReference';
 import { PlantingPlanTasks } from './PlantingPlanTasks';
 import { PlacedPlanRows } from './PlacedPlanRows';
@@ -180,7 +184,6 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   }, [attachmentRevision, hasPhotos, loadedPlanId]);
 
   const locale = resolveSeasonDateLocale(i18n);
-  const date = (value: string | null | undefined) => value ? formatSeasonDate(value, locale) : '';
   const season = context?.projectSeasons?.find(item => item.id === loadedPlan?.season) ?? (
     context?.activeSeason?.id === loadedPlan?.season ? context?.activeSeason ?? undefined : undefined
   );
@@ -226,25 +229,15 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
   const observedYear = scopedHarvests?.find(occurrence => observedHarvest
     && occurrence.planned_start_date && occurrence.planned_end_date
     && occurrence.planned_start_date <= observedHarvest && observedHarvest <= occurrence.planned_end_date)?.year;
-  let recordDate = initialSeasonRecordDate(
-    recordSeason, seasonalHarvest ? seasonalHarvest.periods[0]?.start_date : loadedPlan?.harvest_date,
-  );
-  const firstOccupiedDay = seasonalHarvest?.occupancy_start_date;
-  const lastOccupiedDay = loadedPlan?.occupancy_end_date;
-  const occupancyStart = firstOccupiedDay ?? loadedPlan?.planting_date;
-  const recordSeasonHasOccupancy = Boolean(recordSeason && occupancyStart && lastOccupiedDay
-    && occupancyStart <= recordSeason.end_date && lastOccupiedDay >= recordSeason.start_date);
+  const recordDate = loadedPlan ? resolvePlanHarvestInitialDate(loadedPlan, recordSeason) : '';
+  const recordSeasonHasOccupancy = Boolean(loadedPlan && hasPlanOccupancyInSeason(loadedPlan, recordSeason));
   const tasksEditable = recordSeasonId !== undefined && recordSeasonId === editSeasonId
     && (canEditPlan || (loadedPlan?.carried_over && recordSeasonHasOccupancy));
   const recordSeasonOptions = context?.projectSeasons?.filter(item => (
     item.id === recordSeasonId || item.id === loadedPlan?.season
     || loadedPlan?.record_season_ids?.includes(item.id)
-    || (occupancyStart && lastOccupiedDay && occupancyStart <= item.end_date && item.start_date <= lastOccupiedDay)
+    || Boolean(loadedPlan && hasPlanOccupancyInSeason(loadedPlan, item))
   )) ?? [];
-  if (loadedPlan?.carried_over && recordSeasonHasOccupancy) {
-    if (firstOccupiedDay && recordDate < firstOccupiedDay) recordDate = firstOccupiedDay;
-    if (lastOccupiedDay && recordDate > lastOccupiedDay) recordDate = lastOccupiedDay;
-  }
   const recordScope = `${activeProjectId ?? ''}:${recordSeason?.id ?? ''}:${loadedPlanId ?? ''}`;
   const propagation = loadedPlan && getPlanPropagationInfo(loadedPlan, undefined);
   const cultivation = loadedPlan?.cultivation_type || (propagation?.isPreCultivation
@@ -547,16 +540,22 @@ export function PlantingPlanDetails({ planId, sourceSeasonId, onBack, onChanged,
                   <DetailSection title={t('harvests:title')}>
                     <HarvestRecords key={recordScope} scope={recordScope} planId={loadedPlan.id} recordSeasonId={recordSeasonId}
                       initialDate={recordDate} planTotals={loadedPlan.actual_harvest}
-                      plan={loadedPlan.crop_available && loadedPlan.crop !== null
-                        && (!loadedPlan.carried_over || recordSeasonHasOccupancy) ? {
+                      plan={getPlanHarvestUnavailableReason(
+                        loadedPlan, recordSeason, loadedPlan.crop_available, { requireGrowingArea: false },
+                      ) === null
+                        && loadedPlan.crop !== null ? {
                         id: loadedPlan.id, crop: loadedPlan.crop, cropLabel: cropName,
-                        label: [loadedPlan.bed_name || loadedPlan.parcel_name || loadedPlan.site_name,
-                          season?.label, date(loadedPlan.planting_date)].filter(Boolean).join(' · '),
+                        label: buildPlanRecordDetailsLabel({
+                          areaLabel: loadedPlan.bed_name || loadedPlan.parcel_name || loadedPlan.site_name,
+                          seasonLabel: season?.label,
+                          plantingDate: loadedPlan.planting_date,
+                          locale,
+                        }),
                       } : undefined}
                       onChanged={() => { setAttempt(value => value + 1); onChanged(); }} />
                   </DetailSection>
                   <CropLosses key={recordScope} planId={loadedPlan.id} recordSeasonId={recordSeasonId}
-                    onChanged={onChanged} initialDate={initialSeasonRecordDate(recordSeason, loadedPlan.planting_date)} />
+                    onChanged={onChanged} initialDate={resolvePlanLossInitialDate(loadedPlan, recordSeason)} />
                   {activeProjectId !== null && <PlantingPlanTasks key={`tasks:${recordScope}`} plan={loadedPlan}
                     projectId={activeProjectId} recordSeasonId={recordSeasonId}
                     editableSeasonLabel={tasksEditable ? recordSeason?.label : undefined} />}

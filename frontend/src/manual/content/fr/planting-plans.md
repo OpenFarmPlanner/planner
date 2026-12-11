@@ -56,3 +56,7 @@ L’affectation d’une planche vérifie la rotation des cultures. Si la même f
 ## Notes et photos
 
 L’icône de notes d’une ligne conserve observations, photos et pièces jointes directement sur la série.
+
+## Enregistrer directement récoltes et pertes
+
+Depuis le menu d’actions d’une ligne enregistrée (clic droit ou menu à trois points) et le menu des cartes sur mobile, **Enregistrer une récolte** et **Enregistrer une perte** ouvrent directement la boîte de saisie sans passer par les détails de la série. La culture, l’affectation et la date adaptée à la saison sont préremplies ; les saisies existantes restent modifiables dans les détails ou sous **Récoltes**.

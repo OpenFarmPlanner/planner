@@ -22,6 +22,8 @@ interface MobilePlanActionsMenuProps {
   /** The row the menu was opened for; actions are no-ops while it is null. */
   row: PlantingPlanRow | null;
   navigationActions?: PlanMenuNavigationAction[];
+  /** Non-destructive operational recording actions (harvest, crop loss, etc.). */
+  recordActions?: PlanMenuNavigationAction[];
   onClose: () => void;
   onEdit: (row: PlantingPlanRow) => void;
   onDuplicate: (row: PlantingPlanRow) => void;
@@ -38,6 +40,7 @@ export function MobilePlanActionsMenu({
   anchorEl,
   row,
   navigationActions = [],
+  recordActions = [],
   onClose,
   onEdit,
   onDuplicate,
@@ -60,6 +63,10 @@ export function MobilePlanActionsMenu({
         icon={action.icon} disabled={Boolean(action.disabledReason)} disabledReason={action.disabledReason}
         onClick={() => { onClose(); action.activate(anchorEl); }} />)}
       {navigationActions.length > 0 && <Divider role="separator" />}
+      {recordActions.map(action => <ContextMenuActionItem key={action.id} label={action.label}
+        icon={action.icon} disabled={Boolean(action.disabledReason)} disabledReason={action.disabledReason}
+        onClick={() => { onClose(); action.activate(anchorEl); }} />)}
+      {recordActions.length > 0 && <Divider role="separator" />}
       {showAreaPlanActions && <ContextMenuActionItem
         label={t("common:actions.edit")}
         icon={<EditIcon fontSize="small" />}

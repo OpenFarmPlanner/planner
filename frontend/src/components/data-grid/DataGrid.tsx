@@ -2057,6 +2057,7 @@ export function EditableDataGrid<T extends EditableRow>({
   const {
     rowActionMenuState,
     longPressFeedbackRowId,
+    rowActionMenuOriginRef,
     rowActionMenuListRef,
     openRowActionMenuAt,
     openRowActionContextMenu,
@@ -3321,7 +3322,7 @@ export function EditableDataGrid<T extends EditableRow>({
             disabledReason={action.disabledReason}
             onClick={() => {
               if (!menuRow) return;
-              const anchor = rowActionMenuState?.anchorEl;
+              const anchor = rowActionMenuState?.anchorEl ?? rowActionMenuOriginRef.current;
               closeRowActionMenu();
               action.onClick(menuRow, rowActionHelpers, anchor);
             }}

@@ -56,3 +56,7 @@ Quando assegni un’aiuola viene verificata la rotazione colturale. Se la stessa
 ## Note e foto
 
 L’icona delle note di una riga conserva osservazioni, foto e allegati direttamente sulla serie.
+
+## Registrare direttamente raccolte e perdite
+
+Dal menu azioni di una riga salvata (clic destro o menu a tre punti) e dal menu delle schede su mobile, **Registra raccolta** e **Registra perdita** aprono direttamente la finestra di registrazione senza passare dai dettagli della serie. Coltura, assegnazione e data della stagione sono precompilate; le registrazioni esistenti si modificano nei dettagli o in **Raccolte**.

@@ -47,3 +47,7 @@ En el modo **Editar superficies** añades parcelas y bancales, los mueves o camb
 - Si una ubicación aún no tiene parcelas, la tarjeta sobre el gráfico ofrece **Añadir parcela** e **Ir a las superficies de cultivo**. También puedes planificar directamente en la ubicación sin parcelas.
 - El azul claro muestra el espacio libre fuera de las parcelas; el verde claro, el espacio libre dentro de las parcelas fuera de los bancales.
 - Un aviso de distribución señala pasillos demasiado estrechos; un problema de distribución, solapamientos o superficies fuera del límite.
+
+## Registrar una pérdida en el gráfico
+
+Para una planta individual o una disposición seleccionada, **Registrar pérdida** está disponible directamente en el panel lateral y en los menús contextual y de tres puntos. La pérdida se guarda en la serie correspondiente para la temporada activa sin borrar marcadores ni reducir cantidades planificadas; con plantas individuales seleccionadas puedes confirmar explícitamente su número como magnitud.

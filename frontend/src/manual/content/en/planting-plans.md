@@ -56,3 +56,7 @@ Assigning a bed checks the crop rotation. If the same crop family returns to the
 ## Notes and photos
 
 The notes icon of a row keeps observations, photos and attachments right on the planting plan.
+
+## Record harvests and crop losses directly
+
+From the row context menu (right-click or three-dot menu) and the mobile card menu of a saved planting plan, **Record harvest** and **Record loss** open the recording dialog directly without going through plan details. Crop, assignment and season-aware date are prefilled; existing records remain editable in plan details or under **Harvests**.

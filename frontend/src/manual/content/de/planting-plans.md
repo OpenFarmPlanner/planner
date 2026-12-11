@@ -56,3 +56,7 @@ Beim Zuordnen eines Beets wird die Fruchtfolge geprüft. Steht dieselbe Pflanzen
 ## Notizen und Fotos
 
 Über das Notizsymbol einer Zeile hältst du Beobachtungen, Fotos und Anhänge direkt am Anbauplan fest.
+
+## Ernten und Ausfälle direkt erfassen
+
+Über das Aktionsmenü einer gespeicherten Zeile (Rechtsklick oder Dreipunktmenü) sowie im Kartenmenü auf dem Handy erreichst du **Ernte erfassen** und **Ausfall erfassen** direkt, ohne vorher die Anbauplan-Details zu öffnen. Kultur, Zuordnung und Saison-Datum werden passend vorbelegt; bestehende Einträge bearbeitest du weiterhin in den Details oder unter **Ernten**.

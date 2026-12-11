@@ -330,16 +330,25 @@ describe("PlantingPlans save-time area validation", () => {
       "plan-details",
       "plan-crop",
       "plan-bed",
+      "record-harvest",
+      "record-loss",
       "create-planting-plan",
       "duplicate",
       "delete",
     ]);
     expect(rowActions[3]).toMatchObject({
+      label: "Ernte erfassen",
+      separatorBefore: true,
+    });
+    expect(rowActions[4]).toMatchObject({
+      label: "Ausfall erfassen",
+    });
+    expect(rowActions[5]).toMatchObject({
       label: "Anbauplan erstellen",
       color: "primary",
       separatorBefore: true,
     });
-    rowActions[3].onClick({ id: 9 }, {
+    rowActions[5].onClick({ id: 9 }, {
       duplicate: duplicateHelper,
       delete: deleteHelper,
     });

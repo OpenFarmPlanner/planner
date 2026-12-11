@@ -12,10 +12,17 @@ import {
 } from "@mui/material";
 import { Group, Layer, Rect, Stage, Text, Transformer, type KonvaNodeEvents } from "react-konva";
 import CloseIcon from '@mui/icons-material/Close';
+import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import type Konva from "konva";
 import { alpha } from "@mui/material/styles";
 import useEventCallback from '@mui/utils/useEventCallback';
 import type { KonvaEventObject } from "konva/lib/Node";
+import { CropLossDialog } from "../planting-plans/CropLossDialog";
+import {
+  buildCropLossPlanContext, buildPlanAreaHierarchyLabel, hasPersistedPlanId,
+  resolvePlanLossInitialDate, type CropLossPlanContext,
+} from "../planting-plans/planRecordContext";
+import { resolveSeasonDateLocale } from "../seasons/formatSeasonDate";
 import { trackGraphicalMouseBox } from './trackGraphicalMouseBox';
 import { useGraphicalExplicitPan } from './useGraphicalExplicitPan';
 import { createPlantingTools, resolveDrawingTarget, type PlantingTools, type ToolArea } from './graphicalPlantingTools';
@@ -339,7 +346,7 @@ export default function GraphicalFields({
   onCameraStateChange,
   onSaveStatusChange,
 }: GraphicalFieldsProps) {
-  const { t } = useTranslation(["fields", "common", "ganttChart", "plantingPlans"]);
+  const { t, i18n } = useTranslation(["fields", "common", "ganttChart", "plantingPlans", "harvests"]);
   const theme = useTheme();
   const getOutlineProps = (kind: OutlineKind | undefined, color: string, width: number, scale: number, approximate: boolean) => {
     const outline = kind ? graphicalGeometryOutline(theme, kind)
@@ -514,6 +521,14 @@ export default function GraphicalFields({
   const [cropLayoutRemoving, setCropLayoutRemoving] = useState(false);
   const [convertingCropLayout, setConvertingCropLayout] = useState<EditableCropLayoutPlan | null>(null);
   const [deletingCropLayoutPlan, setDeletingCropLayoutPlan] = useState<EditableCropLayoutPlan | null>(null);
+  const [recordingLoss, setRecordingLoss] = useState<{
+    planId: number;
+    initialDate: string;
+    planContext: CropLossPlanContext;
+    suggestedAffectedPlants?: number;
+    returnFocusTarget: HTMLElement | null;
+  } | null>(null);
+  const canRecordLoss = canCompleteTasks || canEditIndividualPlants;
   const cropLayoutScope = `${browsingMode}:${interactionMode}:${editableLocationId}:${activeLocationId}:${activeSeasonId}`;
   const [shownCropLayoutScope, setShownCropLayoutScope] = useState(cropLayoutScope);
   const [bedPlanningScope, setBedPlanningScope] = useState<string | null>(null);
@@ -524,6 +539,7 @@ export default function GraphicalFields({
     setRemovingPlants([]);
     setUnplacingLayouts([]);
     setDeletingCropLayoutPlan(null);
+    setRecordingLoss(null);
     if (cropLayout.edit) cropLayout.close();
   }
   const planningBed = bedPlanningScope === cropLayoutScope;
@@ -5963,6 +5979,46 @@ export default function GraphicalFields({
           const cropMenuKey = objects.menu?.cropLayoutIds?.length ? objects.menu.key : null;
           const cropMenuEntries = cropMenuKey === null ? [] : (cropLayoutsByParent.get(cropMenuKey) ?? [])
             .filter(entry => objects.menu?.cropLayoutIds?.includes(entry.plan.id));
+          const openPlanLossDialog = (
+            plan: PlantingPlan,
+            options?: { suggestedAffectedPlants?: number; trigger?: HTMLElement | null },
+          ) => {
+            if (!canRecordLoss || !hasPersistedPlanId(plan)) return;
+            const locale = resolveSeasonDateLocale(i18n);
+            const planBed = plan.bed != null ? beds.find(item => item.id === plan.bed) : undefined;
+            const planFieldId = planBed?.field ?? plan.parcel ?? undefined;
+            const planField = planFieldId != null ? fields.find(item => item.id === planFieldId) : undefined;
+            const planLocationId = planField?.location ?? plan.site ?? plan.parcel_location_id ?? activeLocationId ?? undefined;
+            const planLocation = planLocationId != null ? locations.find(item => item.id === planLocationId) : undefined;
+            const areaLabel = buildPlanAreaHierarchyLabel(plan, {
+              includeLocation: locations.length > 1,
+              locationName: planLocation?.name ?? plan.site_name,
+              fieldName: planField?.name ?? plan.parcel_name,
+              bedName: planBed?.name ?? plan.bed_name,
+            });
+            const returnFocusTarget = options?.trigger
+              ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+            setRecordingLoss({
+              planId: plan.id,
+              initialDate: resolvePlanLossInitialDate(plan, individualSeason),
+              planContext: buildCropLossPlanContext(plan, {
+                fallbackCropLabel: t('harvests:planNumber', { id: plan.id }),
+                areaLabel,
+                seasonLabel: plan.origin_season_label ?? individualSeason?.label,
+                locale,
+              }),
+              suggestedAffectedPlants: options?.suggestedAffectedPlants,
+              returnFocusTarget,
+            });
+          };
+          const closePlanLossDialog = (target: HTMLElement | null) => {
+            setRecordingLoss(null);
+            if (target) {
+              window.requestAnimationFrame(() => {
+                if (target.isConnected) target.focus({ preventScroll: true });
+              });
+            }
+          };
           const cropLayoutMenu = (() => {
             if (cropMenuKey === null || !cropMenuEntries.length || editingAreas) return;
             if (cropMenuEntries.length > 1) return {
@@ -5988,6 +6044,9 @@ export default function GraphicalFields({
               if (rect) actions.push({ id: 'zoom-crop', group: 'details',
                 label: t('fields:graphical.cropLayout.zoomToCrop'), icon: <ZoomInMapIcon fontSize="small" />,
                 onClick: () => zoomToArea(rect) });
+              if (canRecordLoss && hasPersistedPlanId(plan)) actions.push({ id: 'record-loss', group: 'records',
+                label: t('plantingPlans:cropLosses.add'), icon: <ReportProblemOutlinedIcon fontSize="small" />,
+                onClick: () => openPlanLossDialog(plan, { trigger: objects.menu?.trigger ?? null }) });
               // A saved layout is edited in its selection (#2349); only a proposal opens the placement editor.
               if (canManage && !editsCropLayoutDirectly(entry)) actions.push({ id: 'edit-layout', group: 'create',
                 label: t('fields:graphical.cropLayout.editAction'), icon: <OpenWithIcon fontSize="small" />,
@@ -6381,6 +6440,17 @@ export default function GraphicalFields({
                   {showPlantSelectionBar && (
                     <GraphicalSelectionBar inline={wideSidebar} texts="individualPlants.selection" testId="individual-plant-selection"
                       count={selectedPlantKeys.size} onClear={clearPlantSelection}
+                      extraAction={canRecordLoss && !cropDraftActive && compatibleStemGroup.length > 0
+                        && hasPersistedPlanId(compatibleStemGroup[0].plan) ? (
+                        <Button size="small" startIcon={<ReportProblemOutlinedIcon fontSize="small" />}
+                          onClick={event => openPlanLossDialog(compatibleStemGroup[0].plan, {
+                            suggestedAffectedPlants: compatibleStemGroup.length,
+                            trigger: event.currentTarget,
+                          })}
+                          sx={{ minHeight: 44 }}>
+                          {t('plantingPlans:cropLosses.add')}
+                        </Button>
+                      ) : undefined}
                       onRemove={individualPlants.canEdit ? () => requestPlantRemoval() : undefined} />
                   )}
                   {showAreaSelectionBar && (
@@ -6861,6 +6931,9 @@ export default function GraphicalFields({
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     editingAreas={editingAreas} hidePreview={Boolean(explicitCropEdit)} selectedEditPlant={graphicEditPlantKey}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
+                    onRecordPlantLoss={canRecordLoss && !cropDraftActive
+                      ? (plant, trigger) => openPlanLossDialog(plant.plan, { suggestedAffectedPlants: 1, trigger })
+                      : undefined}
                     editPositionAction={object => areaPositionBasis(object.key) ? {
                       id: 'edit-position', group: 'details', label: t('fields:graphical.position.title'),
                       icon: <OpenWithIcon fontSize="small" />, onClick: () => openAreaPosition(object.key),
@@ -6949,6 +7022,10 @@ export default function GraphicalFields({
                     cropLayout={selectedCropLayout} cropLayoutMenu={cropLayoutMenu} cropLayoutEditor={directCropLayoutEditor}
                     stickyCropLayoutInspector={stickyCropLayoutSummary}
                     onOpenCropLayoutPlan={onOpenIndividualPlan}
+                    onRecordCropLayoutLoss={canRecordLoss && !cropDraftActive && selectedCropLayout
+                      && hasPersistedPlanId(selectedCropLayout.plan)
+                      ? trigger => openPlanLossDialog(selectedCropLayout.plan, { trigger })
+                      : undefined}
                     onEditCropLayout={selectedCropLayout && canEditPlacedCropLayout(selectedCropLayout)
                       && !editsCropLayoutDirectly(selectedCropLayout) ? () => {
                         dismissInspection();
@@ -7045,6 +7122,25 @@ export default function GraphicalFields({
                   <IndividualPlantRemovalDialog plants={removingPlants}
                     layoutNames={unplacingLayouts.map(layout => formatCropDisplayName(layout))}
                     onCancel={cancelPlanningRemoval} onConfirm={mode => { void confirmPlanningRemoval(mode); }} />
+                )}
+                {recordingLoss && (
+                  <CropLossDialog
+                    planId={recordingLoss.planId}
+                    initialDate={recordingLoss.initialDate}
+                    planContext={recordingLoss.planContext}
+                    suggestedAffectedPlants={recordingLoss.suggestedAffectedPlants}
+                    container={getGraphicalPortalContainer()}
+                    onClose={() => closePlanLossDialog(recordingLoss.returnFocusTarget)}
+                    onSaved={() => {
+                      closePlanLossDialog(recordingLoss.returnFocusTarget);
+                      individualPlants.refresh();
+                      locationPlans.refresh();
+                      selectedPlans.refresh();
+                      bedTasks.refresh();
+                      selectedBedTasks.refresh();
+                      showGlobalSnackbar({ severity: 'success', message: t('plantingPlans:messages.lossRecorded') });
+                    }}
+                  />
                 )}
                 {!wideSidebar && individualPanel}
                 </Box>

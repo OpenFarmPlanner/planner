@@ -25,7 +25,9 @@
     "useAvailableArea": "Use remaining area",
     "useBedArea": "Use bed area",
     "copyPlantingPlan": "Copy planting plan",
-    "createPlantingPlan": "Create planting plan"
+    "createPlantingPlan": "Create planting plan",
+    "recordHarvest": "Record harvest",
+    "harvestUnavailableInSeason": "Harvests cannot be recorded for this plan in this season."
   },
   "feedback": {
     "areaAutoFilled": "Available remaining area applied automatically: {{area}}"
@@ -79,7 +81,9 @@
   },
   "messages": {
     "deleted": "Planting plan deleted",
-    "plantingPlanCopied": "Planting plan copied."
+    "plantingPlanCopied": "Planting plan copied.",
+    "harvestRecorded": "Harvest recorded.",
+    "lossRecorded": "Loss recorded."
   },
   "validation": {
     "plantingDateRequired": "Planting date is required",
@@ -516,7 +520,9 @@
       "percent": "Enter 0 to 100 percent with up to three decimal places.",
       "plants": "Enter a non-negative whole number of plants.",
       "sqm": "Enter a non-negative area with up to three decimal places."
-    }
+    },
+    "applySelectedPlants_one": "Use {{count}} selected plant as extent",
+    "applySelectedPlants_other": "Use {{count}} selected plants as extent"
   },
   "fields": {
     "start_date": "Actual harvest start",

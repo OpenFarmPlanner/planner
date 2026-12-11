@@ -56,3 +56,7 @@ Al asignar un bancal se comprueba la rotación de cultivos. Si la misma familia 
 ## Notas y fotos
 
 El icono de notas de una fila guarda observaciones, fotos y adjuntos directamente en la serie.
+
+## Registrar cosechas y pérdidas directamente
+
+Desde el menú de acciones de una fila guardada (clic derecho o menú de tres puntos) y desde el menú de tarjetas en móvil, **Registrar cosecha** y **Registrar pérdida** abren el diálogo de registro directamente sin pasar por los detalles de la serie. El cultivo, la asignación y la fecha de la temporada se preseleccionan; los registros existentes siguen editándose en los detalles o en **Cosechas**.

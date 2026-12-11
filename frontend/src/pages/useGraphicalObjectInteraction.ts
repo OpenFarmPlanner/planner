@@ -101,8 +101,15 @@ export function useGraphicalObjectInteraction(
     if (!menuOnly) setSelection({ key, scope, cropLayoutIds });
   };
 
-  const openMenu = (key: string, point: Point, trigger?: HTMLElement, gesture?: Device, cropLayoutIds?: readonly number[]) => {
-    if (!trigger || !cropLayoutIds?.length) setSelection(null);
+  const openMenu = (
+    key: string,
+    point: Point,
+    trigger?: HTMLElement,
+    gesture?: Device,
+    cropLayoutIds?: readonly number[],
+    preserveSelection = false,
+  ) => {
+    if (!preserveSelection && (!trigger || !cropLayoutIds?.length)) setSelection(null);
     setMenu({ key, point, trigger, gesture, cropLayoutIds });
     cancelPress();
   };

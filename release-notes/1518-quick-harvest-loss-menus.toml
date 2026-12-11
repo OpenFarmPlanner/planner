@@ -1,0 +1,25 @@
+id = "1518-quick-harvest-loss-menus"
+category = "new"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ernten und Ausfälle lassen sich jetzt direkt über das Zeilen- und Kartenmenü der Anbaupläne sowie für ausgewählte Pflanzungen in der Grafik erfassen."
+
+[text.en]
+summary = "Record harvests and crop losses directly from the planting-plan row and mobile card menus, and record crop losses for selected plantings in the Graphic."
+
+[text.fr]
+summary = "Enregistrez récoltes et pertes depuis le menu des lignes et cartes du plan de culture, ainsi que des pertes sur une plantation dans le graphique."
+
+[text.es]
+summary = "Registra cosechas y pérdidas directamente desde el menú de filas y tarjetas del plan de cultivos, y pérdidas desde una plantación seleccionada en el gráfico."
+
+[text.it]
+summary = "Registra raccolte e perdite direttamente dal menu delle righe e delle schede del piano colturale, e le perdite per le piante selezionate nella vista grafica."
+
+[text.pt]
+summary = "Registe colheitas e perdas diretamente no menu das linhas e cartões do plano de cultivo, bem como perdas a partir de plantações selecionadas na vista gráfica."
+
+[text.nl]
+summary = "Registreer oogsten en uitval direct vanuit het rij- en kaartmenu van het teeltplan, en registreer uitval voor geselecteerde teelten in de grafische weergave."

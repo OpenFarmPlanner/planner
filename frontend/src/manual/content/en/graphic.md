@@ -47,3 +47,7 @@ In **Edit areas** mode you add fields and beds, move them or change their dimens
 - If a location has no fields yet, the card above the graphic offers **Add field** and **Go to growing areas**. You can also plan directly at the location without fields.
 - Light blue shows free space outside fields, light green free space inside fields outside the beds.
 - A layout warning points to paths that are too narrow, a layout problem to overlaps or areas outside the boundary.
+
+## Record a crop loss in the Graphic
+
+For a selected individual plant or planting layout, **Record loss** is available directly in the sidebar as well as the context and three-dot menus. The incident is saved on the underlying planting plan for the active season without deleting plant markers or reducing planned quantities; for selected individual plants, you can explicitly apply the selected plant count as the loss extent.

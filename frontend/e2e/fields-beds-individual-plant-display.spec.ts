@@ -230,7 +230,7 @@ test('opens exact plan actions by keyboard and removes the selected plant direct
   await page.keyboard.press('Shift+F10');
   const menu = page.getByRole('menu');
   const labels = [
-    'Anbauplan-Details', 'Zur Kultur', 'Einzelpflanzen bearbeiten', 'Weitere Pflanze setzen',
+    'Anbauplan-Details', 'Zur Kultur', 'Ausfall erfassen', 'Einzelpflanzen bearbeiten', 'Weitere Pflanze setzen',
     'Mehrere auswählen', 'Pflanze entfernen',
   ];
   await expect(menu.getByRole('menuitem')).toHaveText(labels);

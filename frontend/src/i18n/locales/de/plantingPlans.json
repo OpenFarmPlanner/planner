@@ -25,7 +25,9 @@
     "useAvailableArea": "Restfläche übernehmen",
     "useBedArea": "Beetfläche übernehmen",
     "copyPlantingPlan": "Anbauplan kopieren",
-    "createPlantingPlan": "Anbauplan erstellen"
+    "createPlantingPlan": "Anbauplan erstellen",
+    "recordHarvest": "Ernte erfassen",
+    "harvestUnavailableInSeason": "In dieser Saison ist keine Ernte für diesen Anbauplan möglich."
   },
   "feedback": {
     "areaAutoFilled": "Verfügbare Restfläche automatisch verwendet: {{area}}"
@@ -79,7 +81,9 @@
   },
   "messages": {
     "deleted": "Anbauplan gelöscht",
-    "plantingPlanCopied": "Anbauplan kopiert."
+    "plantingPlanCopied": "Anbauplan kopiert.",
+    "harvestRecorded": "Ernte erfasst.",
+    "lossRecorded": "Ausfall erfasst."
   },
   "validation": {
     "plantingDateRequired": "Pflanztermin ist ein Pflichtfeld",
@@ -516,7 +520,9 @@
       "percent": "Gib 0 bis 100 Prozent mit bis zu drei Nachkommastellen ein.",
       "plants": "Gib eine ganze, nicht negative Pflanzenanzahl ein.",
       "sqm": "Gib eine nicht negative Fläche mit bis zu drei Nachkommastellen ein."
-    }
+    },
+    "applySelectedPlants_one": "{{count}} ausgewählte Pflanze als Ausmaß übernehmen",
+    "applySelectedPlants_other": "{{count}} ausgewählte Pflanzen als Ausmaß übernehmen"
   },
   "fields": {
     "start_date": "Ist-Erntebeginn",

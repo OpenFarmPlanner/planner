@@ -1,10 +1,16 @@
 import { forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Box, Button, IconButton, MenuItem, Stack, Typography } from '@mui/material';
+import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
 import useEventCallback from '@mui/utils/useEventCallback';
+import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import GrassOutlinedIcon from '@mui/icons-material/GrassOutlined';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
+import OpenWithIcon from '@mui/icons-material/OpenWith';
+import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import { AppTooltip } from '../components/AppTooltip';
 import ZoomInMapOutlinedIcon from '@mui/icons-material/ZoomInMapOutlined';
 import { ContextMenuHint } from '../components/data-grid/ContextMenuHint';
@@ -22,6 +28,7 @@ import type { GrowingAreaGeometry, Task } from '../api/types';
 import type { HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import type { MetricCoverage } from '../components/hierarchy/utils/growingAreaGeometry';
 import { useTranslation } from '../i18n';
+import { hasPersistedPlanId } from '../planting-plans/planRecordContext';
 import { formatDateToAPI } from '../utils/isoDate';
 import { formatLocalizedNumber, getActiveFormattingLocale } from '../utils/numberLocalization';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
@@ -94,10 +101,12 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
   });
   const dimensions = width !== null && length !== null
     && t('graphical.objects.dimensions', { width: numberText(width), length: numberText(length) });
+  const losses = plan.crop_loss_count
+    ? t('plantingPlans:cropLosses.incidentCount', { count: plan.crop_loss_count }) : null;
   if (editable) {
     return <SelectionLines lines={[
       joinFacts(crop.proposed ? t('graphical.cropLayout.automatic') : t('graphical.objects.layoutType'), bed, dimensions),
-      joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) })),
+      joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) }), losses),
     ]} />;
   }
   return <SelectionLines lines={[
@@ -107,7 +116,7 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
     joinFacts(plan.row_count != null && plan.planned_row_metres != null
       && t('graphical.cropLayout.allocationRows', { count: format(plan.row_count, 0), metres: format(plan.planned_row_metres) }),
     plants),
-    joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) })),
+    joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) }), losses),
   ]} />;
 }
 
@@ -169,6 +178,8 @@ interface OverlayProps {
   };
   canEditPlant: (plant: GraphicalIndividualPlant) => boolean;
   onEditPlant: (plant: GraphicalIndividualPlant, action: IndividualPlacementAction) => void;
+  /** Opens shared CropLossDialog for the selected individual plant's persisted plan. */
+  onRecordPlantLoss?: (plant: GraphicalIndividualPlant, trigger?: HTMLElement | null) => void;
   /** Starts the validated removal of the selected plant; absent for read-only access. */
   onRemovePlant?: (plant: GraphicalIndividualPlant) => boolean;
   /** Multi-selection of individual plants: Shift+Enter or, while active, Enter toggles a plant. */
@@ -196,6 +207,8 @@ interface OverlayProps {
   stickyCropLayoutInspector?: boolean;
   onEditCropLayout?: () => void;
   onOpenCropLayoutPlan?: (id: number) => void;
+  /** Opens shared CropLossDialog for the selected crop layout's persisted plan. */
+  onRecordCropLayoutLoss?: (trigger?: HTMLElement | null) => void;
   cropReference?: CropReference;
   /** Warnings of genuinely over-allocated beds, announced with the bed target (#2313). */
   bedCapacityWarnings?: ReadonlyMap<number, string>;
@@ -240,9 +253,9 @@ const objectTargetsSx = {
 export function GraphicalObjectOverlays({
   interaction, objects, viewport, stageWidth, stageHeight, openDetails, onOpenCrop, onStartCropPlan,
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
-  canEditPlant, onEditPlant, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
+  canEditPlant, onEditPlant, onRecordPlantLoss, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutMenu, cropLayoutEditor, stickyCropLayoutInspector = false,
-  onEditCropLayout, onOpenCropLayoutPlan, plantingLabels,
+  onEditCropLayout, onOpenCropLayoutPlan, onRecordCropLayoutLoss, plantingLabels,
   selectedEditPlant, inspectorTarget, bedCapacityWarnings, onDismiss,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
@@ -293,7 +306,7 @@ export function GraphicalObjectOverlays({
     const onPointerDown = (event: PointerEvent) => {
       if (!(event.target instanceof Element) || preview.current?.contains(event.target)) return;
       // Zooming, fitting, disclosing the navigation tools (#2300) and Undo or Redo (#2349) are no click away.
-      if (event.target.closest('[data-graphical-crop-time], [role="menu"], [role="dialog"], [data-graphical-sidebar], [data-graphical-camera]')) return;
+      if (event.target.closest('[data-graphical-crop-time], [role="menu"], [role="dialog"], [role="listbox"], .MuiModal-root, [data-graphical-sidebar], [data-graphical-camera]')) return;
       keyboardPreview.current = null;
       if (!event.target.closest('.konvajs-content, [data-graphical-object-target]')) dismiss();
     };
@@ -313,11 +326,16 @@ export function GraphicalObjectOverlays({
     };
   }, [selection, dismiss]);
 
-  const openMenuFromTarget = (trigger: HTMLButtonElement, key: string, cropLayoutId?: number) => {
+  const openMenuFromTarget = (
+    trigger: HTMLButtonElement,
+    key: string,
+    cropLayoutId?: number,
+    preserveSelection = false,
+  ) => {
     const anchor = trigger.getBoundingClientRect();
     keyboardPreview.current = null;
     interaction.openMenu(key, { x: anchor.left, y: anchor.bottom }, trigger, undefined,
-      cropLayoutId === undefined ? undefined : [cropLayoutId]);
+      cropLayoutId === undefined ? undefined : [cropLayoutId], preserveSelection);
   };
   const keyboardMenu = (event: KeyboardEvent<HTMLButtonElement>, key: string) => {
     if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
@@ -358,25 +376,40 @@ export function GraphicalObjectOverlays({
       <SiteSuitabilityHints findings={plant.plan.site_suitability_findings} scope={plant.parent.kind} />
     </>;
   };
+  const recordPlantLossFromMenu = useEventCallback((plant: GraphicalIndividualPlant) => {
+    onRecordPlantLoss?.(plant, menu?.trigger ?? targets.current.get(plant.key) ?? null);
+  });
   const plantMenuActions = (plant: GraphicalIndividualPlant) => {
     const editAllowed = canEditPlant(plant);
     const crop = plant.plan.crop;
 
     return [
-      { id: 'plan-details', group: 'details', label: t('plantingPlans:details.title'), activate: () => openDetails(plant) },
-      { id: 'view-crop', group: 'details', label: t('plantingPlans:details.openCrop'), disabled: crop === null || !onOpenCrop,
+      { id: 'plan-details', group: 'details', label: t('plantingPlans:details.title'),
+        icon: <InfoOutlinedIcon fontSize="small" />, activate: () => openDetails(plant) },
+      { id: 'view-crop', group: 'details', label: t('plantingPlans:details.openCrop'),
+        icon: <GrassOutlinedIcon fontSize="small" />, disabled: crop === null || !onOpenCrop,
         activate: () => { if (crop !== null) onOpenCrop?.(crop); } },
+      ...(onRecordPlantLoss && hasPersistedPlanId(plant.plan) ? [{
+        id: 'record-loss', group: 'records', label: t('plantingPlans:cropLosses.add'),
+        icon: <ReportProblemOutlinedIcon fontSize="small" />,
+        activate: () => { recordPlantLossFromMenu(plant); },
+      }] : []),
       ...(!editAllowed ? [] : [
-        { id: 'edit-stems', group: 'placement', label: t('individualPlants.editPlants'), activate: () => onEditPlant(plant, 'edit') },
-        { id: 'add-stem', group: 'placement', label: t('individualPlants.newPosition'), disabled: plant.count >= individualPositionLimit(plant.plan.individual_count),
+        { id: 'edit-stems', group: 'placement', label: t('individualPlants.editPlants'),
+          icon: <EditOutlinedIcon fontSize="small" />, activate: () => onEditPlant(plant, 'edit') },
+        { id: 'add-stem', group: 'placement', label: t('individualPlants.newPosition'),
+          icon: <AddIcon fontSize="small" />,
+          disabled: plant.count >= individualPositionLimit(plant.plan.individual_count),
           activate: () => onEditPlant(plant, 'add') },
       ]),
       ...(plantMultiSelect && (menu?.gesture === 'touch' || menu?.trigger) ? [{
         id: 'select-multiple', group: 'placement', label: t('graphical.areaSelection.start'),
+        icon: <OpenWithIcon fontSize="small" />,
         activate: () => { plantMultiSelect.start(plant.key); close(); },
       }] : []),
-      ...(editAllowed && onRemovePlant ? [{ id: 'remove-plant', group: 'remove', label: t('individualPlants.removal.title'),
-        activate: () => { close(); onRemovePlant(plant); } }] : []),
+      ...(editAllowed && onRemovePlant ? [{ id: 'remove-plant', group: 'remove',
+        label: t('individualPlants.removal.title'), icon: <DeleteOutlineIcon fontSize="small" />,
+        color: 'error' as const, activate: () => { close(); onRemovePlant(plant); } }] : []),
     ];
   };
 
@@ -467,11 +500,11 @@ export function GraphicalObjectOverlays({
             </IconButton>
           </AppTooltip>
         )}
-        {selection.type !== 'plant' && !(editingAreas && selection.type === 'location') && (
+        {!(editingAreas && selection.type === 'location') && (
           <AppTooltip title={t('common:actions.moreActions')}>
             <IconButton size="small" aria-label={t('common:actions.moreActions')} aria-haspopup="menu"
               aria-expanded={menuObject?.key === selection.key}
-              onClick={event => openMenuFromTarget(event.currentTarget, selection.key, cropLayout?.plan.id)}
+              onClick={event => openMenuFromTarget(event.currentTarget, selection.key, cropLayout?.plan.id, selection.type === 'plant')}
               sx={{ width: 36, height: 36 }}>
               <MoreVertIcon fontSize="small" />
             </IconButton>
@@ -494,10 +527,14 @@ export function GraphicalObjectOverlays({
       failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
       noOpenTasksLabel={noPlantTasks} compact />
   ) : null;
-  const cropLayoutActions = cropLayout && (onEditCropLayout || onOpenCropLayoutPlan) ? (
+  const cropLayoutActions = cropLayout && (onEditCropLayout || onOpenCropLayoutPlan || onRecordCropLayoutLoss) ? (
     <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
       {onEditCropLayout && <Button onClick={onEditCropLayout} size="small" variant="outlined"
         sx={{ minHeight: 44 }}>{t('graphical.cropLayout.editAction')}</Button>}
+      {onRecordCropLayoutLoss && <Button size="small" startIcon={<ReportProblemOutlinedIcon fontSize="small" />}
+        onClick={event => onRecordCropLayoutLoss(event.currentTarget)} sx={{ minHeight: 44 }}>
+        {t('plantingPlans:cropLosses.add')}
+      </Button>}
       {onOpenCropLayoutPlan && <Button size="small" onClick={() => onOpenCropLayoutPlan(cropLayout.plan.id)}
         sx={{ minHeight: 44 }}>{t('graphical.objects.openDetails.plan')}</Button>}
     </Stack>
@@ -538,6 +575,12 @@ export function GraphicalObjectOverlays({
                   {t('individualPlants.placePending')}</Button>
               )}
             </>}
+            {selection.type === 'plant' && onRecordPlantLoss && hasPersistedPlanId(selection.plan) && (
+              <Button size="small" startIcon={<ReportProblemOutlinedIcon fontSize="small" />}
+                onClick={event => onRecordPlantLoss(selection, event.currentTarget)} sx={{ minHeight: 44 }}>
+                {t('plantingPlans:cropLosses.add')}
+              </Button>
+            )}
             <Button size="small" onClick={() => openDetails(selection)} sx={{ minHeight: 44 }}>
               {t(`graphical.objects.openDetails.${selection.type === 'plant' ? 'plan' : selection.type}`)}
             </Button>
@@ -677,7 +720,13 @@ export function GraphicalObjectOverlays({
         }}
         listLabel={cropLayoutMenu?.name ?? menuObject?.name}>
         {menuObject?.type === 'plant' ? renderGroupedContextMenuActions(plantMenuActions(menuObject), action => (
-          <MenuItem key={action.id} disabled={action.disabled} onClick={action.activate}>{action.label}</MenuItem>
+          <ContextMenuActionItem key={action.id} label={action.label} icon={action.icon}
+            color={action.color === 'error' ? 'error' : undefined} disabled={action.disabled}
+            renderPlainWhenUnadorned
+            onClick={() => {
+              closeMenu();
+              action.activate();
+            }} />
         )) : menuObject ? renderGroupedContextMenuActions(cropLayoutMenu?.actions ?? areaMenuActions(menuObject), action => (
           <ContextMenuActionItem key={action.id} label={action.label} icon={action.icon}
             color={action.color === 'error' ? 'error' : undefined} emphasized={action.emphasized}
@@ -732,12 +781,14 @@ export const GraphicalOptionalPlanningHint = forwardRef<HTMLDivElement, { onClos
 );
 
 function PlantCounts({ plant }: { plant: GraphicalIndividualPlant }) {
-  const { t } = useTranslation('fields');
+  const { t } = useTranslation(['fields', 'plantingPlans']);
   const positioned = plant.plan.individual_positions?.length ?? plant.count;
   const total = plant.plan.individual_count ?? plant.plan.plants_count ?? positioned;
   const pending = plant.plan.pending_plants_count ?? Math.max(0, total - positioned);
   const canopy = Number(plant.plan.estimated_canopy_diameter_m ?? 0);
   const spacing = Number(plant.plan.recommended_plant_spacing_m ?? 0);
+  const losses = plant.plan.crop_loss_count
+    ? t('plantingPlans:cropLosses.incidentCount', { count: plant.plan.crop_loss_count }) : null;
   return <>
     <Typography variant="body2" color="text.secondary" data-testid="individual-plant-counts">
       {t('individualPlants.positionedOfTotal', { positioned: numberText(positioned), total: numberText(total) })}
@@ -746,6 +797,7 @@ function PlantCounts({ plant }: { plant: GraphicalIndividualPlant }) {
     <SelectionLines lines={[joinFacts(
       canopy > 0 && t('individualPlants.canopyValue', { distance: numberText(canopy) }),
       spacing > 0 && t('individualPlants.spacing', { distance: numberText(spacing) }),
+      losses,
     )]} />
   </>;
 }

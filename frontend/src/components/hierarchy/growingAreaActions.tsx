@@ -17,7 +17,7 @@ const HIERARCHY = { ns: "hierarchy" } as const;
 export interface HierarchyRowAction {
   id: string;
   label: string;
-  group: "details" | "create" | "destructive";
+  group: "details" | "records" | "create" | "destructive";
   color?: "default" | "error";
   onClick: () => void;
   emphasized?: boolean;

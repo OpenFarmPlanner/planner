@@ -47,3 +47,7 @@ In de modus **Oppervlakten bewerken** voeg je percelen en bedden toe, verplaats 
 - Heeft een locatie nog geen percelen, dan biedt de kaart boven de grafiek **Perceel toevoegen** en **Naar de teeltoppervlakken**. Je kunt ook zonder percelen direct op de locatie plannen.
 - Lichtblauw toont vrije oppervlakte buiten percelen, lichtgroen vrije oppervlakte binnen percelen buiten de bedden.
 - Een indelingswaarschuwing wijst op te smalle paden, een indelingsprobleem op overlappingen of oppervlakken buiten de grens.
+
+## Uitval registreren in de grafische weergave
+
+Bij een geselecteerde losse plant of een geselecteerd plantpatroon staat **Uitval registreren** direct in de zijbalk en in het context- en driepuntenmenu. De uitval wordt op de bijbehorende teelt voor het actieve seizoen opgeslagen zonder plantmarkeringen te verwijderen of geplande aantallen te verlagen; bij geselecteerde losse planten kun je dat aantal desgewenst uitdrukkelijk als omvang overnemen.
