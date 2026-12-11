@@ -10,7 +10,7 @@ import {
 
 import { useTranslation } from "../../i18n";
 import { formatAreaM2 } from "../../pages/plantingPlansUtils";
-import type { AreaValidationDialogState } from "../../pages/useAreaValidationDialog";
+import { areaValidationAcceptedArea, type AreaValidationDialogState } from "../../pages/useAreaValidationDialog";
 
 interface AreaValidationDialogProps {
   dialog: AreaValidationDialogState;
@@ -22,7 +22,8 @@ interface AreaValidationDialogProps {
 /**
  * Presentational dialog explaining why a requested planting area was clamped
  * and offering to apply the bed/remaining area instead. State and the commit
- * handler live in PlantingPlans.tsx; this component only renders.
+ * handler live with its callers, the planting-plan table and the Crop Calendar
+ * move (useCalendarMoveCapacity.ts); this component only renders.
  */
 export function AreaValidationDialog({
   dialog,
@@ -32,7 +33,8 @@ export function AreaValidationDialog({
 }: AreaValidationDialogProps) {
   const { t } = useTranslation(["plantingPlans", "common"]);
   const showRemainingArea = dialog.mode !== "bedLimit" && dialog.areaCapacityKnown !== false;
-  const canApply = dialog.mode === "bedLimit" || (showRemainingArea && dialog.mode !== "noRemainingArea");
+  const canApply = !dialog.reductionBlocker
+    && (dialog.mode === "bedLimit" || (showRemainingArea && dialog.mode !== "noRemainingArea"));
 
   return (
     <Dialog
@@ -83,13 +85,13 @@ export function AreaValidationDialog({
           {canApply && (
             <Typography sx={{ whiteSpace: "nowrap", fontWeight: 700 }}>
               {t("plantingPlans:areaValidation.acceptedArea", {
-                area: formatAreaM2(
-                  dialog.mode === "bedLimit"
-                    ? dialog.bedArea
-                    : dialog.availableArea,
-                  numberLocale,
-                ),
+                area: formatAreaM2(areaValidationAcceptedArea(dialog), numberLocale),
               })}
+            </Typography>
+          )}
+          {dialog.reductionBlocker && (
+            <Typography data-testid="area-validation-reduction-blocked">
+              {t(`plantingPlans:areaValidation.reductionBlocked.${dialog.reductionBlocker}`)}
             </Typography>
           )}
         </Stack>

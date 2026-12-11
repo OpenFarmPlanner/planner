@@ -168,6 +168,7 @@
     "total": "Planche de {{total}} m²",
     "unknownBed": "Surface de la planche inconnue",
     "incomplete": "Surface libre inconnue · {{total}} · {{used}}",
+    "moveShortage": "Il manque {{area}}",
     "status": {
       "free": "Entièrement libre",
       "partial": "Partiellement occupée",

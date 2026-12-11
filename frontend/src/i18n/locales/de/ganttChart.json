@@ -168,6 +168,7 @@
     "total": "{{total}} m² Beetfläche",
     "unknownBed": "Beetfläche unbekannt",
     "incomplete": "Freie Fläche unbekannt · {{total}} · {{used}}",
+    "moveShortage": "{{area}} zu wenig verfügbar",
     "status": {
       "free": "Ganz frei",
       "partial": "Teilweise belegt",

@@ -50,7 +50,14 @@
     "applyBedArea": "Usa superficie dell'aiuola",
     "successionLimit_one": "Superficie dell'aiuola superata. Una coltura successiva può seguire {{crop}} non prima di {{count}} giorno dall'inizio della raccolta ({{date}}).",
     "successionLimit_other": "Superficie dell'aiuola superata. Una coltura successiva può seguire {{crop}} non prima di {{count}} giorni dall'inizio della raccolta ({{date}}).",
-    "successionLimit_many": "Superficie dell'aiuola superata. Una coltura successiva può seguire {{crop}} non prima di {{count}} giorni dall'inizio della raccolta ({{date}})."
+    "successionLimit_many": "Superficie dell'aiuola superata. Una coltura successiva può seguire {{crop}} non prima di {{count}} giorni dall'inizio della raccolta ({{date}}).",
+    "reductionBlocked": {
+      "rows": "La superficie di questa serie deriva dalle sue file e qui non viene ridotta. Modifica le file nella serie.",
+      "layout": "Questa serie è posizionata nella Grafica; qui la sua superficie non viene ridotta. Modificala nella Grafica.",
+      "individual": "Questa serie è composta da piante singole; qui la sua superficie non viene ridotta.",
+      "recorded_work": "Per questa serie sono già registrate date, raccolte o perdite colturali; per questo la sua superficie non viene ridotta automaticamente.",
+      "unsupported": "Qui non è possibile ridurre la superficie di questa serie."
+    }
   },
   "placeholders": {
     "selectCrop": "Seleziona coltura",

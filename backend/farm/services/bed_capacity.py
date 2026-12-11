@@ -36,6 +36,7 @@ from django.db.models import Q, QuerySet
 from rest_framework.exceptions import APIException
 
 from farm.models import Bed, Crop, PlantingPlan, Project
+from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
     GeneralCropIdentityConflict,
     lock_crop_project,
@@ -60,6 +61,13 @@ LAYOUT_CAPACITY_ERRORS = {
     ),
 }
 
+PLANNED_CAPACITY_ERRORS = {
+    'bed_capacity_exceeded': 'The bed has insufficient area for this plan during this period.',
+    'bed_capacity_reduction_unsupported': (
+        'The area of this plan cannot be reduced here; change it in its own editor.'
+    ),
+}
+
 
 class CropLayoutCapacityConflict(APIException):
     """An indirect plan change would conflict with existing bed allocations."""
@@ -68,6 +76,20 @@ class CropLayoutCapacityConflict(APIException):
 
     def __init__(self, code: str) -> None:
         super().__init__({'code': code, 'detail': LAYOUT_CAPACITY_ERRORS[code]})
+
+
+class PlannedBedCapacityConflict(APIException):
+    """A checked prospective move does not fit its bed (#1519).
+
+    ``capacity`` keeps its JSON types: the API exception handler adds it to the
+    response next to ``code`` and ``detail``, which DRF turns into strings.
+    """
+
+    status_code = 409
+
+    def __init__(self, code: str, capacity: dict[str, Any]) -> None:
+        super().__init__({'code': code, 'detail': PLANNED_CAPACITY_ERRORS[code]})
+        self.capacity = capacity
 
 
 class CropLayoutAllocationBusy(APIException):
@@ -433,15 +455,114 @@ def calculate_bed_capacity(
     return capacities[bed.pk]
 
 
+def planned_occupancy_interval(
+    plan: PlantingPlan, rule: SuccessionRule,
+) -> tuple[date, date, date | None] | None:
+    """The start, last occupied day and soft-stage harvest start the save check uses."""
+    start = plan.operational_start_date
+    if not start:
+        return None
+    return start, max(start, plan.occupancy_end_date or start), occupancy_harvest_start(plan)
+
+
+def planned_area_shortage(plan: PlantingPlan, bed: Bed, rule: SuccessionRule) -> BedCapacity | None:
+    """The bed's capacity when the plan's measured area does not fit its firm stage, else None.
+
+    Applies the save check's rule to the dates and area that will be stored,
+    the plan itself excluded; individual plants with unknown area never count
+    as claimed or as free ground.
+    """
+    interval = planned_occupancy_interval(plan, rule)
+    if interval is None or plan.is_individual:
+        return None
+    start, end, harvest_start = interval
+    capacity = calculate_bed_capacity(
+        bed, start=start, end=end, harvest_start=harvest_start, exclude_plan_id=plan.pk, rule=rule,
+    )
+    return None if capacity.has_room_for(plan.area_usage_sqm) else capacity
+
+
+def succession_limit_payload(
+    capacity: BedCapacity,
+    rule: SuccessionRule,
+    *,
+    crop: Crop | None,
+    start: date,
+    harvest_start: date | None,
+    language_code: str,
+    region: str,
+) -> dict | None:
+    """When a follow-up may take over the bed, for the "Beetfläche überschritten" message.
+
+    Of the checked plan and the plan whose firm stage frees its area last, the
+    one that starts first is the predecessor; ``None`` when it has no harvest
+    start or the project does not allow a follow-up during the harvest phase.
+    """
+    blocker = capacity.last_ending_plan()
+    if blocker is None or not rule.allow_during_harvest:
+        return None
+    if blocker.start is not None and blocker.start <= start:
+        predecessor_crop = (
+            Crop.objects.filter(pk=blocker.crop_id)
+            .select_related('crop_species')
+            .prefetch_related('crop_species__translations')
+            .first()
+            if blocker.crop_id else None
+        )
+        predecessor_harvest_start = blocker.harvest_start
+    else:
+        predecessor_crop, predecessor_harvest_start = crop, harvest_start
+    if predecessor_harvest_start is None:
+        return None
+    min_days = rule.min_days_after_harvest_start
+    return {
+        'crop_label': (
+            format_crop_label(predecessor_crop, language_code, region) if predecessor_crop else ''
+        ),
+        'harvest_start_date': predecessor_harvest_start.isoformat(),
+        'min_days_after_harvest_start': min_days,
+        'earliest_date': (predecessor_harvest_start + timedelta(days=min_days)).isoformat(),
+    }
+
+
+def remaining_area_payload(
+    capacity: BedCapacity,
+    *,
+    start: date,
+    end: date,
+    harvest_start: date | None,
+    succession_limit: dict | None,
+) -> dict[str, Any]:
+    """The capacity fields of ``remaining-area``, also sent with a rejected calendar move."""
+    free_area = capacity.free_area_sqm
+    return {
+        'bed_id': capacity.bed_id,
+        'bed_area_sqm': float(capacity.bed_area_sqm or 0),
+        'has_bed_area': capacity.bed_area_sqm is not None,
+        'area_capacity_known': free_area is not None,
+        'overlapping_used_area_sqm': float(capacity.used_area_sqm),
+        'remaining_area_sqm': (
+            None if capacity.has_unmeasured_placement else float(free_area or 0)
+        ),
+        'unallocated_measured_area_sqm': (
+            float(capacity.unallocated_measured_area_sqm)
+            if capacity.bed_area_sqm is not None else None
+        ),
+        'start_date': start.isoformat(),
+        'end_date': end.isoformat(),
+        'harvest_start_date': harvest_start.isoformat() if harvest_start else None,
+        'succession_limit': succession_limit,
+    }
+
+
 def crop_layout_capacity_issue(
     plan: PlantingPlan, bed: Bed, rule: SuccessionRule, *, check_unplaced=False,
 ) -> str | None:
     """Check exclusive space and measured area against the same succession calendar."""
-    start = plan.operational_start_date
-    if not start:
+    interval = planned_occupancy_interval(plan, rule)
+    if interval is None:
         return None
-    end = max(start, plan.occupancy_end_date or start)
-    harvest_start = occupancy_harvest_start(plan)
+    start, end, harvest_start = interval
     firm_end = rule.firm_end(start, harvest_start, end)
     candidates = _occupancy_candidates_in_period(
         bed_ids=[bed.pk], start=start, end=firm_end, exclude_plan_id=plan.pk,

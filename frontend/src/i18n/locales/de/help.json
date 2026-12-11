@@ -232,7 +232,7 @@
     },
     "calendar": {
       "title": "Hilfe: Anbaukalender",
-      "intro": "Der Anbaukalender visualisiert die zeitliche Planung deiner Anbaupläne. So erkennst du Belegungen, Anzuchtphasen, Erntezeiträume und mögliche Überschneidungen.\n\nFahre über Einträge, um weitere Details anzuzeigen.\n\nMit „Zeitraum verschieben“ ziehst du einen Anbauplan nach links oder rechts. Alle Phasen des Anbauplans werden dabei gemeinsam verschoben.",
+      "intro": "Der Anbaukalender visualisiert die zeitliche Planung deiner Anbaupläne. So erkennst du Belegungen, Anzuchtphasen, Erntezeiträume und mögliche Überschneidungen.\n\nFahre über Einträge, um weitere Details anzuzeigen.\n\nMit „Zeitraum verschieben“ ziehst du einen Anbauplan nach links oder rechts. Alle Phasen des Anbauplans werden dabei gemeinsam verschoben. Reicht die freie Beetfläche nicht, wird der Balken rot umrandet und die fehlende Fläche angezeigt. Beim Loslassen kannst du die Restfläche übernehmen oder abbrechen.",
       "symbolsTitle": "Symbole und Bedienelemente",
       "symbols": {
         "tabs": "Zwischen Belegungs- und Anzuchtansicht wechseln",

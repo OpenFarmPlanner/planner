@@ -11,7 +11,8 @@ from decimal import Decimal
 from django.test import SimpleTestCase
 from rest_framework import status
 
-from farm.models import Bed, Crop, PlantingPlan, Season
+from farm.models import Bed, Crop, CropLoss, PlantingPlan, Season
+from farm.planning.crop_layout_consequences import area_reduction_blocker
 from farm.services.bed_capacity import (
     ROLE_PREDECESSOR,
     ROLE_SUCCESSOR,
@@ -361,3 +362,192 @@ class BedOccupancyApiTest(ProjectApiTestCase):
 
         response = self.client.patch(url, {'succession_min_days_after_harvest_start': -1}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class CalendarMoveCapacityApiTest(ProjectApiTestCase):
+    """A Crop Calendar move asks the server to enforce the bed's free area (#1519).
+
+    The crop grows 40 days and is harvested for 20: a plan planted on 1 April
+    is harvested from 11 May and occupies its bed firmly until 24 May.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        self.client.defaults['HTTP_X_SEASON_ID'] = str(self.season.id)
+        self.client.defaults['HTTP_ACCEPT_LANGUAGE'] = 'de'
+        self.bed_30 = Bed.objects.create(
+            name='Beet 30', field=self.field, area_sqm=30, project=self.project,
+        )
+        self.salad = Crop.objects.create(
+            name='Salat', project=self.project, growth_duration_days=40, harvest_duration_days=20,
+            row_spacing_m=Decimal('0.25'), distance_within_row_m=Decimal('0.25'),
+        )
+        self.moved = self.plan(date(2026, 8, 1), '20')
+
+    def plan(self, start: date, area: str, season: Season | None = None, **fields) -> PlantingPlan:
+        return PlantingPlan.objects.create(
+            crop=self.salad, bed=self.bed_30, planting_date=start, season=season or self.season,
+            project=self.project, area_usage_sqm=Decimal(area), cultivation_type='direct_sowing',
+            **fields,
+        )
+
+    def move(self, plan: PlantingPlan, start: str, *, checked: bool = True, **fields):
+        query = '?check_bed_area=true' if checked else ''
+        return self.client.patch(
+            f'/openfarmplanner/api/planting-plans/{plan.pk}/{query}',
+            {'planting_date': start, **fields}, format='json',
+        )
+
+    def assert_unchanged(self, plan: PlantingPlan) -> None:
+        stored = PlantingPlan.objects.get(pk=plan.pk)
+        self.assertEqual(
+            (
+                stored.planting_date,
+                stored.harvest_date,
+                stored.harvest_end_date,
+                stored.area_usage_sqm,
+            ),
+            (plan.planting_date, plan.harvest_date, plan.harvest_end_date, plan.area_usage_sqm),
+        )
+
+    def test_conflicting_move_is_rejected_with_the_remaining_area(self):
+        self.plan(date(2026, 4, 1), '10')
+        self.plan(date(2026, 4, 5), '8')
+
+        response = self.move(self.moved, '2026-04-10')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.data['code'], 'bed_capacity_exceeded')
+        capacity = response.data['capacity']
+        self.assertEqual(capacity['bed_area_sqm'], 30.0)
+        self.assertEqual(capacity['overlapping_used_area_sqm'], 18.0)
+        self.assertEqual(capacity['unallocated_measured_area_sqm'], 12.0)
+        self.assertEqual(capacity['requested_area_sqm'], 20.0)
+        self.assertTrue(capacity['area_capacity_known'])
+        self.assertIsNone(capacity['reduction_blocker'])
+        # The interval checked is the one the server derives for the stored plan.
+        self.assertEqual(
+            (capacity['start_date'], capacity['harvest_start_date'], capacity['end_date']),
+            ('2026-04-10', '2026-05-20', '2026-06-09'),
+        )
+        self.assert_unchanged(self.moved)
+
+    def test_using_the_remaining_area_saves_dates_and_area_together(self):
+        self.plan(date(2026, 4, 1), '10')
+        self.plan(date(2026, 4, 5), '8')
+
+        response = self.move(self.moved, '2026-04-10', area_input_value='12', area_input_unit='M2')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        stored = PlantingPlan.objects.get(pk=self.moved.pk)
+        self.assertEqual(stored.planting_date, date(2026, 4, 10))
+        self.assertEqual(stored.harvest_date, date(2026, 5, 20))
+        self.assertEqual(stored.area_usage_sqm, Decimal('12'))
+        # 16 plants per m² at 25 × 25 cm.
+        self.assertEqual(response.data['plants_count'], 192)
+
+    def test_the_remaining_area_is_revalidated_when_it_shrank_meanwhile(self):
+        self.plan(date(2026, 4, 1), '10')
+        neighbour = self.plan(date(2026, 4, 5), '8')
+        PlantingPlan.objects.filter(pk=neighbour.pk).update(area_usage_sqm=Decimal('14'))
+
+        response = self.move(self.moved, '2026-04-10', area_input_value='12', area_input_unit='M2')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.data['capacity']['unallocated_measured_area_sqm'], 6.0)
+        self.assert_unchanged(self.moved)
+
+    def test_without_remaining_area_the_move_is_rejected(self):
+        self.plan(date(2026, 4, 1), '30')
+
+        response = self.move(self.moved, '2026-04-10')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.data['capacity']['unallocated_measured_area_sqm'], 0.0)
+        self.assert_unchanged(self.moved)
+
+    def test_partial_overlap_and_an_exact_fit_save(self):
+        self.plan(date(2026, 4, 1), '10')
+
+        response = self.move(self.moved, '2026-04-10')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        stored = PlantingPlan.objects.get(pk=self.moved.pk)
+        self.assertEqual(stored.planting_date, date(2026, 4, 10))
+
+    def test_a_follow_up_in_the_soft_harvest_stage_saves(self):
+        self.plan(date(2026, 3, 1), '30')  # harvest from 10 April, firm until 23 April
+
+        response = self.move(self.moved, '2026-04-24')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+    def test_the_tightest_day_of_the_whole_interval_limits_the_area(self):
+        self.plan(date(2026, 3, 20), '12')  # firm until 12 May
+        self.plan(date(2026, 5, 20), '6')  # firm from 20 May
+
+        fits = self.move(self.moved, '2026-04-10', area_input_value='18', area_input_unit='M2')
+
+        self.assertEqual(fits.status_code, status.HTTP_200_OK, fits.data)
+        too_large = self.move(self.moved, '2026-04-10', area_input_value='19', area_input_unit='M2')
+        self.assertEqual(too_large.status_code, status.HTTP_409_CONFLICT, too_large.data)
+        self.assertEqual(too_large.data['capacity']['overlapping_used_area_sqm'], 12.0)
+
+    def test_a_plan_carried_over_from_another_season_counts(self):
+        previous = Season.objects.create(
+            project=self.project, start_date=date(2025, 1, 1), end_date=date(2025, 12, 31),
+        )
+        self.plan(date(2025, 12, 1), '15', season=previous, clearing_date=date(2026, 6, 30))
+
+        response = self.move(self.moved, '2026-04-10')
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.data['capacity']['unallocated_measured_area_sqm'], 15.0)
+
+    def test_an_unchecked_write_keeps_the_existing_behaviour(self):
+        self.plan(date(2026, 4, 1), '30')
+
+        response = self.move(self.moved, '2026-04-10', checked=False)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+    def test_explicit_rows_are_explained_and_never_resized(self):
+        PlantingPlan.objects.filter(pk=self.moved.pk).update(row_count=4, row_length_m=Decimal('5'))
+        self.moved.refresh_from_db()
+        self.plan(date(2026, 4, 1), '25')
+
+        rejected = self.move(self.moved, '2026-04-10')
+        resized = self.move(self.moved, '2026-04-10', area_input_value='5', area_input_unit='M2')
+
+        self.assertEqual(rejected.status_code, status.HTTP_409_CONFLICT, rejected.data)
+        self.assertEqual(rejected.data['capacity']['reduction_blocker'], 'rows')
+        self.assertEqual(resized.status_code, status.HTTP_409_CONFLICT, resized.data)
+        self.assertEqual(resized.data['code'], 'bed_capacity_reduction_unsupported')
+        self.assert_unchanged(self.moved)
+        self.assertEqual(PlantingPlan.objects.get(pk=self.moved.pk).row_count, 4)
+
+    def test_recorded_work_is_explained_and_never_resized(self):
+        CropLoss.objects.create(
+            project=self.project, planting_plan=self.moved, date=date(2026, 8, 20),
+            loss_type='partial', cause='frost',
+        )
+        self.plan(date(2026, 4, 1), '25')
+
+        rejected = self.move(self.moved, '2026-04-10')
+        resized = self.move(self.moved, '2026-04-10', area_input_value='5', area_input_unit='M2')
+
+        self.assertEqual(rejected.data['capacity']['reduction_blocker'], 'recorded_work')
+        self.assertEqual(resized.data['code'], 'bed_capacity_reduction_unsupported')
+        self.assert_unchanged(self.moved)
+
+
+class AreaReductionBlockerTest(SimpleTestCase):
+    """Representations whose quantity a capacity conflict never changes (#1519)."""
+
+    def test_placed_layouts_individual_plants_and_rows_block_a_reduction(self):
+        self.assertEqual(area_reduction_blocker(PlantingPlan(layout={'kind': 'area'})), 'layout')
+        self.assertEqual(area_reduction_blocker(PlantingPlan(individual_bed=True)), 'individual')
+        self.assertEqual(area_reduction_blocker(PlantingPlan(row_count=3)), 'rows')

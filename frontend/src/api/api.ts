@@ -793,7 +793,10 @@ export const plantingPlanAPI = {
     http.post<PlantingPlan & { undo_batch_id: number | null }>(`/planting-plans/${id}/layout-placement/`, {
       layout, expected_updated_at, confirmed_allocation, confirmation_token, graphic_scene, ...spacing,
     }),
-  update: (id: number, data: PlantingPlan) => http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data)),
+  /** `checkBedArea` makes the server reject a prospective change beyond the bed's free area (#1519). */
+  update: (id: number, data: PlantingPlan, options: { checkBedArea?: boolean } = {}) => (options.checkBedArea
+    ? http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data), { params: { check_bed_area: true } })
+    : http.put<PlantingPlan>(`/planting-plans/${id}/`, withActiveProject(data))),
   patch: (id: number, data: Partial<PlantingPlan>, sourceSeason?: number) => http.patch<PlantingPlan>(
     `/planting-plans/${id}/`, withActiveProject(data), seasonRequestConfig(sourceSeason),
   ),

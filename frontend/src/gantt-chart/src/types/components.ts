@@ -138,6 +138,10 @@ export interface GanttChartProps {
 
   // Event handlers
   onTaskUpdate?: (groupId: string, updatedTask: Task) => void;
+  /** The moved task's preview while a move drag runs, then null when it ends or is cancelled. */
+  onTaskDragPreview?: (groupId: string, task: Task | null) => void;
+  /** Task bars marked as conflicting, e.g. a move that exceeds its row's capacity. */
+  conflictTaskIds?: ReadonlySet<string>;
   onTaskClick?: (task: Task, group: TaskGroup) => void;
   onTaskSelect?: (task: Task, isSelected: boolean) => void;
   onTaskDoubleClick?: (task: Task, group: TaskGroup) => void;
@@ -183,6 +187,8 @@ export interface TaskRowProps {
   movementThreshold?: number;
   animationSpeed?: number;
   onTaskUpdate?: (groupId: string, updatedTask: Task) => void;
+  onTaskDragPreview?: (groupId: string, task: Task | null) => void;
+  conflictTaskIds?: ReadonlySet<string>;
   onTaskClick?: (task: Task, group: TaskGroup) => void;
   onTaskSelect?: (task: Task, isSelected: boolean) => void;
   onTaskDoubleClick?: (task: Task, group: TaskGroup) => void;
@@ -256,6 +262,7 @@ export interface TaskItemProps {
   phaseBands?: { timelineLeft: number; width: number; color: string }[];
   isHovered: boolean;
   isDragging: boolean;
+  isConflict?: boolean;
   editMode: boolean;
   allowProgressEdit?: boolean; // Allow progress editing
   allowTaskResize?: boolean; // Allow task resizing

@@ -50,7 +50,14 @@
     "applyBedArea": "Utiliser la surface de la planche",
     "successionLimit_one": "Surface de la planche dépassée. Une culture suivante peut succéder à {{crop}} au plus tôt {{count}} jour après le début de récolte ({{date}}).",
     "successionLimit_other": "Surface de la planche dépassée. Une culture suivante peut succéder à {{crop}} au plus tôt {{count}} jours après le début de récolte ({{date}}).",
-    "successionLimit_many": "Surface de la planche dépassée. Une culture suivante peut succéder à {{crop}} au plus tôt {{count}} jours après le début de récolte ({{date}})."
+    "successionLimit_many": "Surface de la planche dépassée. Une culture suivante peut succéder à {{crop}} au plus tôt {{count}} jours après le début de récolte ({{date}}).",
+    "reductionBlocked": {
+      "rows": "La surface de cette série découle de ses rangs et n’est pas réduite ici. Modifiez les rangs dans la série.",
+      "layout": "Cette série est placée dans le Graphique ; sa surface n’est pas réduite ici. Modifiez-la dans le Graphique.",
+      "individual": "Cette série se compose de plantes individuelles ; sa surface n’est pas réduite ici.",
+      "recorded_work": "Des dates, des récoltes ou des pertes de culture sont déjà enregistrées pour cette série ; sa surface n’est donc pas réduite automatiquement.",
+      "unsupported": "La surface de cette série ne peut pas être réduite ici."
+    }
   },
   "placeholders": {
     "selectCrop": "Choisir une culture",

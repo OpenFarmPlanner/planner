@@ -49,7 +49,14 @@
     "applyRemainingArea": "Use remaining area",
     "applyBedArea": "Use bed area",
     "successionLimit_one": "Bed area exceeded. A follow-up crop can follow {{crop}} no earlier than {{count}} day after its harvest start ({{date}}).",
-    "successionLimit_other": "Bed area exceeded. A follow-up crop can follow {{crop}} no earlier than {{count}} days after its harvest start ({{date}})."
+    "successionLimit_other": "Bed area exceeded. A follow-up crop can follow {{crop}} no earlier than {{count}} days after its harvest start ({{date}}).",
+    "reductionBlocked": {
+      "rows": "This planting plan's area comes from its rows and isn't reduced here. Change the rows in the planting plan.",
+      "layout": "This planting plan is placed in the Graphic, so its area isn't reduced here. Change it in the Graphic.",
+      "individual": "This planting plan consists of individual plants, so its area isn't reduced here.",
+      "recorded_work": "Dates, harvests or crop losses are already recorded for this planting plan, so its area isn't reduced automatically.",
+      "unsupported": "This planting plan's area can't be reduced here."
+    }
   },
   "placeholders": {
     "selectCrop": "Select crop",

@@ -14,6 +14,7 @@ const TaskItem: React.FC<TaskItemProps> = ({
   phaseBands,
   isHovered,
   isDragging,
+  isConflict = false,
   editMode,
   allowProgressEdit = true,
   allowTaskResize = true,
@@ -283,6 +284,7 @@ const TaskItem: React.FC<TaskItemProps> = ({
       data-task-id={task.id}
       data-instance-id={instanceId}
       data-dragging={isDragging ? "true" : "false"}
+      data-conflict={isConflict ? "true" : undefined}
       data-long-pressing={onContextMenu && isLongPressing ? "true" : undefined}
       data-rmg-component="task"
       aria-label={task.accessibleLabel}

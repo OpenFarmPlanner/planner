@@ -102,11 +102,12 @@ from farm.services.actual_harvest import (
     update_harvest_actuals,
 )
 from farm.services.bed_capacity import (
-    BedCapacity,
     HarvestOverlapIndex,
     SuccessionRule,
     calculate_bed_capacity,
     lock_crop_layout_project,
+    remaining_area_payload,
+    succession_limit_payload,
 )
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label
@@ -297,49 +298,6 @@ def _capacity_start(
     draft.actual_sowing_date = existing.actual_sowing_date
     draft.actual_transplanting_date = existing.actual_transplanting_date
     return recorded_field_start(draft, crop_index) or draft.planting_date
-
-
-def _succession_limit_payload(
-    capacity: BedCapacity,
-    rule: SuccessionRule,
-    *,
-    crop: Crop | None,
-    start: date,
-    harvest_start: date | None,
-    language_code: str,
-    region: str,
-) -> dict | None:
-    """When a follow-up may take over the bed, for the "Beetfläche überschritten" message.
-
-    Of the checked plan and the plan whose firm stage frees its area last, the
-    one that starts first is the predecessor; ``None`` when it has no harvest
-    start or the project does not allow a follow-up during the harvest phase.
-    """
-    blocker = capacity.last_ending_plan()
-    if blocker is None or not rule.allow_during_harvest:
-        return None
-    if blocker.start is not None and blocker.start <= start:
-        predecessor_crop = (
-            Crop.objects.filter(pk=blocker.crop_id)
-            .select_related('crop_species')
-            .prefetch_related('crop_species__translations')
-            .first()
-            if blocker.crop_id else None
-        )
-        predecessor_harvest_start = blocker.harvest_start
-    else:
-        predecessor_crop, predecessor_harvest_start = crop, harvest_start
-    if predecessor_harvest_start is None:
-        return None
-    min_days = rule.min_days_after_harvest_start
-    return {
-        'crop_label': (
-            format_crop_label(predecessor_crop, language_code, region) if predecessor_crop else ''
-        ),
-        'harvest_start_date': predecessor_harvest_start.isoformat(),
-        'min_days_after_harvest_start': min_days,
-        'earliest_date': (predecessor_harvest_start + timedelta(days=min_days)).isoformat(),
-    }
 
 
 def _timing_window_check_area(
@@ -1114,7 +1072,9 @@ class PlantingPlanViewSet(
         plan = serializer.instance
         if self.action in {'update', 'partial_update'}:
             self._require_checked_ordinary_layout(serializer)
-        serializer.check_layout_occupancy(self.request.active_project)
+        serializer.check_layout_occupancy(
+            self.request.active_project, check_bed_area=self._requests_bed_area_check(),
+        )
         if plan.direct_area and not plan.layout and data.get('layout'):
             pin_direct_layout_frame(
                 self.request.active_project, plan.crop_layout_parent, serializer.layout_scene,
@@ -1137,6 +1097,10 @@ class PlantingPlanViewSet(
         elif {'actual_sowing_date', 'actual_transplanting_date'} & serializer.validated_data.keys():
             synchronize_recurring_harvest_tasks(PlantingPlan.objects.filter(pk=instance.pk))
         self.record_revision(instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot)
+
+    def _requests_bed_area_check(self) -> bool:
+        """The Crop Calendar's moves ask for the bed's free area to be enforced (#1519)."""
+        return self.request.query_params.get('check_bed_area') in {'1', 'true'}
 
     @staticmethod
     def _require_checked_ordinary_layout(serializer: PlantingPlanSerializer) -> None:
@@ -1441,28 +1405,15 @@ class PlantingPlanViewSet(
             area_sqm=params['area_sqm'],
             exclude_plan_id=params['exclude_plan_id'],
         )
-        free_area = capacity.free_area_sqm
         return Response({
-            'bed_id': bed.pk,
-            'bed_area_sqm': float(capacity.bed_area_sqm or 0),
-            'has_bed_area': capacity.bed_area_sqm is not None,
-            'area_capacity_known': free_area is not None,
-            'overlapping_used_area_sqm': float(capacity.used_area_sqm),
-            'remaining_area_sqm': (
-                None if capacity.has_unmeasured_placement else float(free_area or 0)
+            **remaining_area_payload(
+                capacity, start=start_date, end=end_date, harvest_start=harvest_start_date,
+                succession_limit=succession_limit_payload(
+                    capacity, rule, crop=crop, start=occupancy_start,
+                    harvest_start=harvest_start_date, language_code=language_code, region=region,
+                ),
             ),
-            'unallocated_measured_area_sqm': (
-                float(capacity.unallocated_measured_area_sqm)
-                if capacity.bed_area_sqm is not None else None
-            ),
-            'start_date': start_date.isoformat(),
-            'end_date': end_date.isoformat(),
-            'harvest_start_date': harvest_start_date.isoformat() if harvest_start_date else None,
             'harvest_overlaps': [overlap.as_dict() for overlap in harvest_overlaps],
-            'succession_limit': _succession_limit_payload(
-                capacity, rule, crop=crop, start=occupancy_start, harvest_start=harvest_start_date,
-                language_code=language_code, region=region,
-            ),
         })
 
     def _rotation_request_context(self, request) -> tuple[dict, Crop, RotationService] | Response:

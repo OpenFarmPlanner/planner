@@ -51,6 +51,7 @@ L’affectation d’une planche vérifie la rotation des cultures. Si la même f
 - Basculez entre la vue occupation et la vue pépinière.
 - Survolez une entrée pour voir ses détails.
 - **Déplacer la période** fait glisser une série vers la gauche ou la droite. Toutes les phases se déplacent ensemble.
+- Si la surface libre de la planche ne suffit pas pour la nouvelle période, le calendrier entoure la barre en rouge et indique la surface manquante. Une fois la barre relâchée, **Utiliser la surface restante** enregistre ensemble la nouvelle période et la surface réduite ; **Annuler** laisse la série inchangée. Si aucune surface n’est libre, si la surface découle de rangs, du Graphique ou de plantes individuelles, ou si des dates, des récoltes ou des pertes sont déjà enregistrées, vous pouvez seulement annuler.
 - Si une barre commence par une date réelle, une ligne pointillée indique un début prévu différent. Une telle barre ne se déplace pas dans le calendrier : modifiez la date réelle dans le tableau.
 
 ## Notes et photos

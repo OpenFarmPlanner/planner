@@ -50,7 +50,14 @@
     "applyBedArea": "Utilizar área do canteiro",
     "successionLimit_one": "Área do canteiro excedida. Uma cultura seguinte apenas pode suceder a {{crop}}, no mínimo, {{count}} dia após o início da colheita ({{date}}).",
     "successionLimit_other": "Área do canteiro excedida. Uma cultura seguinte apenas pode suceder a {{crop}}, no mínimo, {{count}} dias após o início da colheita ({{date}}).",
-    "successionLimit_many": "Área do canteiro excedida. Uma cultura seguinte apenas pode suceder a {{crop}}, no mínimo, {{count}} dias após o início da colheita ({{date}})."
+    "successionLimit_many": "Área do canteiro excedida. Uma cultura seguinte apenas pode suceder a {{crop}}, no mínimo, {{count}} dias após o início da colheita ({{date}}).",
+    "reductionBlocked": {
+      "rows": "A área desta série resulta das suas linhas e não é reduzida aqui. Altere as linhas na série.",
+      "layout": "Esta série está posicionada no Gráfico; a sua área não é reduzida aqui. Altere-a no Gráfico.",
+      "individual": "Esta série é composta por plantas individuais; a sua área não é reduzida aqui.",
+      "recorded_work": "Esta série já tem datas, colheitas ou perdas na cultura registadas; por isso, a sua área não é reduzida automaticamente.",
+      "unsupported": "Não é possível reduzir aqui a área desta série."
+    }
   },
   "placeholders": {
     "selectCrop": "Selecionar cultura",

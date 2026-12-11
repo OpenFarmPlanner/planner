@@ -177,3 +177,21 @@ def assess_crop_layout(
         detail={'before_details': old_values, 'after_details': new_values, 'recorded_work': work},
         proof=proof, conflict=_incompatible_record(losses, harvests, new),
     )
+
+
+def area_reduction_blocker(plan: PlantingPlan) -> str | None:
+    """Why a capacity conflict must not shrink this plan's area automatically (#1519).
+
+    Explicit rows, a placed layout and individual plants define the quantity
+    themselves, and recorded work keeps the plan's history; each has its own
+    checked editor. ``None`` for an ordinary area allocation without records.
+    """
+    if plan.is_individual:
+        return 'individual'
+    if plan.layout:
+        return 'layout'
+    if plan.row_count:
+        return 'rows'
+    if _recorded_events(plan) or _harvest_records(plan) or _loss_records(plan):
+        return 'recorded_work'
+    return None

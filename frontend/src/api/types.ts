@@ -3470,6 +3470,13 @@ export interface RemainingAreaResponse {
   succession_limit?: SuccessionLimit | null;
 }
 
+/** The `capacity` of a 409 `bed_capacity_exceeded` answer to a checked Crop Calendar move (#1519). */
+export interface BedCapacityConflict extends Omit<RemainingAreaResponse, 'harvest_overlaps'> {
+  requested_area_sqm: number;
+  /** Why the plan's area is not reduced here; null for an ordinary area allocation. */
+  reduction_blocker: 'rows' | 'layout' | 'individual' | 'recorded_work' | null;
+}
+
 export interface YieldCalendarCrop {
   crop_id: number;
   crop_name: string;

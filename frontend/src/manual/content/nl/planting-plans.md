@@ -51,6 +51,7 @@ Bij het toewijzen van een bed wordt de vruchtwisseling gecontroleerd. Komt dezel
 - Wissel tussen de weergaven bezetting en opkweek.
 - Ga met de muis over een item om details te zien.
 - Met **Periode verschuiven** sleep je een teelt naar links of rechts. Alle fasen verschuiven samen.
+- Is de vrije oppervlakte van het bed in de nieuwe periode te klein, dan omlijnt de kalender de balk rood en toont hoeveel oppervlakte ontbreekt. Na het loslaten sla je met **Resterende oppervlakte gebruiken** de nieuwe periode en de kleinere oppervlakte samen op; met **Annuleren** blijft de teelt ongewijzigd. Is er geen oppervlakte vrij, volgt de oppervlakte uit rijen, Grafisch of losse planten, of zijn er al data, oogsten of uitval vastgelegd, dan kun je alleen annuleren.
 - Begint een balk met een werkelijke datum, dan markeert een stippellijn een afwijkende geplande start. Zo’n balk verschuif je niet in de kalender; wijzig de werkelijke datum in de tabel.
 
 ## Notities en foto's

@@ -232,7 +232,7 @@
     },
     "calendar": {
       "title": "Ayuda: Calendario de cultivos",
-      "intro": "El calendario de cultivos muestra la evolución en el tiempo de tus series. Te ayuda a ver la ocupación, las fases de semillero, los periodos de cosecha y los posibles solapamientos.\n\nPasa el ratón sobre las entradas para ver más detalles.\n\nCon «Mover periodo» arrastras una serie a la izquierda o a la derecha. Todas las fases de la serie se mueven juntas.",
+      "intro": "El calendario de cultivos muestra la evolución en el tiempo de tus series. Te ayuda a ver la ocupación, las fases de semillero, los periodos de cosecha y los posibles solapamientos.\n\nPasa el ratón sobre las entradas para ver más detalles.\n\nCon «Mover periodo» arrastras una serie a la izquierda o a la derecha. Todas las fases de la serie se mueven juntas. Si la superficie libre del bancal no basta, la barra se rodea en rojo y se muestra la superficie que falta. Al soltarla, puedes usar la superficie restante o cancelar.",
       "symbolsTitle": "Iconos y controles",
       "symbols": {
         "tabs": "Cambiar entre la vista de ocupación y la de semillero",

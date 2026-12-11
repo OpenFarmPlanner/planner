@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { SuccessionLimit } from "../api/types";
+import type { BedCapacityConflict, RemainingAreaResponse, SuccessionLimit } from "../api/types";
 
 /**
  * State and timer lifecycle for the planting-plan area-validation dialog.
@@ -28,6 +28,53 @@ export interface AreaValidationDialogState {
   mode: "bedLimit" | "remainingLimit" | "noRemainingArea";
   /** When a follow-up may take over the bed; named in the remaining-area modes. */
   successionLimit?: SuccessionLimit | null;
+  /** Why the plan's area must not be reduced here; the dialog then only explains (#1519). */
+  reductionBlocker?: AreaReductionBlocker | null;
+}
+
+export type AreaReductionBlocker = NonNullable<BedCapacityConflict["reduction_blocker"]>;
+
+/** A bed's capacity in the checked period, as the remaining-area check reports it. */
+export interface AreaCapacity {
+  bedArea: number;
+  occupiedArea: number;
+  availableArea: number;
+  areaCapacityKnown: boolean;
+  successionLimit?: SuccessionLimit | null;
+}
+
+/** Null when the bed has no recorded area: the check is skipped then. */
+export function areaCapacityFromResponse(data: RemainingAreaResponse): AreaCapacity | null {
+  if (!data.has_bed_area) {
+    return null;
+  }
+  return {
+    bedArea: data.bed_area_sqm,
+    occupiedArea: data.overlapping_used_area_sqm,
+    availableArea: data.unallocated_measured_area_sqm ?? data.remaining_area_sqm ?? 0,
+    areaCapacityKnown: data.area_capacity_known ?? true,
+    successionLimit: data.succession_limit ?? null,
+  };
+}
+
+/** Which limit a requested area exceeds; null when it fits. Shared by the table and the calendar. */
+export function areaValidationMode(
+  capacity: Pick<AreaCapacity, "availableArea" | "bedArea">,
+  requestedArea: number,
+): AreaValidationDialogState["mode"] | null {
+  const isRemainingAreaLimited = capacity.availableArea < capacity.bedArea;
+  if (isRemainingAreaLimited && capacity.availableArea <= 0) {
+    return "noRemainingArea";
+  }
+  if (isRemainingAreaLimited && requestedArea > capacity.availableArea) {
+    return "remainingLimit";
+  }
+  return requestedArea > capacity.bedArea ? "bedLimit" : null;
+}
+
+/** The area "Use remaining area" / "Use bed area" applies. */
+export function areaValidationAcceptedArea(dialog: Pick<AreaValidationDialogState, "mode" | "bedArea" | "availableArea">): number {
+  return dialog.mode === "bedLimit" ? dialog.bedArea : dialog.availableArea;
 }
 
 export interface UseAreaValidationDialogResult {

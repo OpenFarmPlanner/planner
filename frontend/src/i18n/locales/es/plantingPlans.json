@@ -50,7 +50,14 @@
     "applyBedArea": "Usar la superficie del bancal",
     "successionLimit_one": "Superficie del bancal superada. Un cultivo siguiente puede seguir a {{crop}} como pronto {{count}} día después del inicio de cosecha ({{date}}).",
     "successionLimit_other": "Superficie del bancal superada. Un cultivo siguiente puede seguir a {{crop}} como pronto {{count}} días después del inicio de cosecha ({{date}}).",
-    "successionLimit_many": "Superficie del bancal superada. Un cultivo siguiente puede seguir a {{crop}} como pronto {{count}} días después del inicio de cosecha ({{date}})."
+    "successionLimit_many": "Superficie del bancal superada. Un cultivo siguiente puede seguir a {{crop}} como pronto {{count}} días después del inicio de cosecha ({{date}}).",
+    "reductionBlocked": {
+      "rows": "La superficie de esta serie resulta de sus filas y no se reduce aquí. Cambia las filas en la serie.",
+      "layout": "Esta serie está colocada en el Gráfico; su superficie no se reduce aquí. Cámbiala en el Gráfico.",
+      "individual": "Esta serie consta de plantas individuales; su superficie no se reduce aquí.",
+      "recorded_work": "Esta serie ya tiene fechas, cosechas o pérdidas del cultivo registradas; por eso su superficie no se reduce automáticamente.",
+      "unsupported": "La superficie de esta serie no se puede reducir aquí."
+    }
   },
   "placeholders": {
     "selectCrop": "Seleccionar cultivo",

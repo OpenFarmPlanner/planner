@@ -51,6 +51,7 @@ Quando assegni un’aiuola viene verificata la rotazione colturale. Se la stessa
 - Passa dalla vista di occupazione a quella del vivaio.
 - Passa il puntatore su una voce per vederne i dettagli.
 - **Sposta periodo** trascina una serie a sinistra o a destra. Tutte le fasi si spostano insieme.
+- Se la superficie libera dell’aiuola non basta nel nuovo periodo, il calendario contorna la barra in rosso e indica quanta superficie manca. Quando la rilasci, **Usa superficie rimanente** salva insieme il nuovo periodo e la superficie ridotta; **Annulla** lascia la serie invariata. Se non c’è superficie libera, se la superficie deriva da file, dalla Grafica o da piante singole, oppure se sono già registrate date, raccolte o perdite, puoi solo annullare.
 - Se una barra inizia con una data effettiva, una linea tratteggiata indica un inizio pianificato diverso. Questa barra non si sposta nel calendario: modifica la data effettiva nella tabella.
 
 ## Note e foto
