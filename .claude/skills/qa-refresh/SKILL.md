@@ -73,9 +73,10 @@ confuse this with `issue-and-queue`'s cleanup, which removes rows the owner
    Originals stay in place so existing links keep working.
 6. Remove those cards and decisions from the active files. Re-read the live
    decisions first and never write back an earlier snapshot. Set the remaining
-   cards' `position` from the new queue, update `issueCounts`/`summary`, and
-   write atomically. Rebuild with the dashboard's `build()` and
-   `project-links.py` as in section 4. Run `start.py sync --preview` again and
+   cards' `position` from the new queue and `pinned` from the manifest's
+   `pinnedIssues`, update `issueCounts`/`summary`, and write atomically.
+   Rebuild with the dashboard's `build()` and `project-links.py` as in
+   section 4. Run `start.py sync --preview` again and
    verify that applied rows no longer appear. Report any remaining candidates.
 
 ## 1. Find candidates
@@ -100,8 +101,9 @@ confuse this with `issue-and-queue`'s cleanup, which removes rows the owner
 4. Reconcile existing cards listed in the manifest with the live queue and
    GitHub state. Recheck implementation evidence when requested and refresh a
    card's tests and screenshots if its verified implementation changed. For a
-   metadata-only update, update the queue row and position. Apply any changed
-   manual hint to the verified local walkthrough in section 4.
+   metadata-only update, update the queue row, position and `pinned` from the
+   entry and keep the decision. Apply any changed manual hint to the verified
+   local walkthrough in section 4.
    Archive a card that is now absent, checked, reopened or otherwise ineligible
    only after verifying the current state. Without a manifest, compare existing
    cards against those same states when inspecting the live queue.
@@ -190,12 +192,14 @@ the checked-out tree as arguments.
 
 Match the existing schema in `.qa-review/results.json` exactly (read an
 existing card first): `number`, `title`, `description`, `area`, `position`,
-`pr`, `commit`, `changedFiles`, `parent`, `priority`, `queueRow`,
+`pinned`, `pr`, `commit`, `changedFiles`, `parent`, `priority`, `queueRow`,
 `criteria[]` (`text`/`status`/`evidence`), `tests[]`
 (`name`/`layer`/`status`/`file`), `status`, `manual`, `project`, `app`,
-`problems[]`, `visualNote`, `screenshots[]`. Status is `Passed` only when you
-verify every acceptance criterion and each one passes. Use `Partial` when any
-criterion fails, is blocked or remains unchecked. Record the affected criteria
+`problems[]`, `visualNote`, `screenshots[]`. `pinned` is the entry's boolean:
+true while the issue carries the [pinning label](../../../docs/testing-and-ci.md#pinned-cards),
+which is its only switch; never set it by hand. Status is `Passed` only when
+you verify every acceptance criterion and each one passes. Use `Partial` when
+any criterion fails, is blocked or remains unchecked. Record the affected criteria
 and their reasons in `problems`.
 
 For new captures use the [screenshot evidence format](../../../docs/testing-and-ci.md#screenshot-evidence).

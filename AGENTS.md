@@ -11,8 +11,9 @@ visual review) live in
 [`.claude/skills/*/SKILL.md`](.claude/skills/). They are plain Markdown: follow
 the matching one even if your tool does not load skills automatically.
 
-Codex clients can discover the canonical folders through tracked relative directory
-symlinks under [`.agents/skills/`](.agents/skills/). Discovery depends on the
+Codex and Antigravity clients can discover the canonical folders through
+tracked relative directory symlinks under [`.agents/skills/`](.agents/skills/),
+Antigravity's default workspace skill location. Discovery depends on the
 client and checkout; these procedures still apply when automatic discovery is
 unavailable. Commands in skills run from the repository root unless specified
 otherwise. See [`docs/agent-skills.md`](docs/agent-skills.md) for discovery,

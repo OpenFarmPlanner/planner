@@ -1137,6 +1137,16 @@ QA cards use full-viewport screenshots at their original resolution. Open
 an image to review the layout, then use the viewer’s zoom to read labels,
 values and dialog text.
 
+### Pinned cards
+
+The GitHub label `pilot-onboarding` pins a card to the top of the dashboard,
+whatever its queue position. Every card records `pinned`: true while its issue
+carries the label. `metadata()` fetches the labels, and the next refresh
+(sync does not reconcile pins) updates the field as a metadata-only change that keeps the card's
+decision; removing the label unpins the card. The label name is defined only
+in `scripts/local_qa/qa_pinned.py`. Pinning never changes the queue order or
+issue priorities.
+
 ### Screenshot evidence
 
 Use two to four targeted captures when they cover the visual cases. Record a
@@ -1214,11 +1224,19 @@ owner's decision by itself.
    Check that the generated report and `/api` reflect the new evidence, rebuild
    once more to check for duplicates, and use `ofp-qa sync --preview` to verify
    the same existing decisions and queue candidates.
+4. Import `order_cards` from `scripts/local_qa/qa_pinned.py` where the
+   dashboard orders its cards. It returns pinned cards first, each group in
+   queue (`position`) order, and leaves the stored cards intact; a card without
+   `pinned` counts as unpinned. Show a visible text marker "Pinned" on pinned
+   cards, not colour alone. Check with `ofp-qa refresh` that labelled cards
+   lead with the marker, then remove the label from one issue, run `ofp-qa refresh` again and
+   check that the card returns to its queue position with its decision.
 
 Run the tracked projection tests with
 `python3 -m unittest discover -s tests -p test_local_qa.py`. The rendered-card
 and actual screenshot checks take place in the owner workspace. Without that
-workspace, record the dashboard integration and #2138 captures as pending.
+workspace, record the dashboard integration, the pinned ordering and the #2138
+captures as pending.
 
 ### Updating the QA release and cards
 
