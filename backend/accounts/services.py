@@ -16,6 +16,7 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 
 from accounts.models import AccountDeletionRequest, PendingActivation, PublicProfile
+from accounts.trust import detach_trust_audit_from_account
 from farm.models import (
     BatchOperation,
     EntityRevision,
@@ -182,6 +183,7 @@ def finalize_account_deletion(
         ProjectActiveUserDay.objects.filter(user=user).delete()
         EntityRevision.objects.filter(actor_account_id=user_id).update(actor_account=None)
         BatchOperation.objects.filter(initiated_by_id=user_id).update(initiated_by=None)
+        detach_trust_audit_from_account(user_id)
         ProjectMembership.objects.filter(user=user).delete()
         _ensure_remaining_projects_have_admin(project_ids=project_ids)
 

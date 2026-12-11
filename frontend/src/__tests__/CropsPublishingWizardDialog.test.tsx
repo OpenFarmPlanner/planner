@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import type { PublicCropSyncSubmitResult } from '../crops/publicCropSync';
 import i18n from '../i18n/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import { MemoryRouter } from 'react-router';
 import { CropsPublishingWizardDialog } from '../pages/CropsPublishingWizardDialog';
 import type { Crop, PublicCrop } from '../api/types';
 import { mockPopupLayout } from '../test-utils/mockPopupLayout';
+import { ContributorTrustActive } from './helpers/contributorTrust';
 
 // The species field now searches the (mocked) server on every keystroke with
 // a real 250ms debounce (see `useCropSpeciesSearch`) instead of filtering an
@@ -74,10 +76,11 @@ const renderWizard = (
     onLinkPublicCrop?: (data: unknown) => Promise<boolean>;
     onSyncPublicCrop?: (data: unknown) => Promise<PublicCropSyncSubmitResult>;
     termsAlreadyAccepted?: boolean;
+    contributorTrustActive?: boolean;
   } = {},
 ) => render(
   <MemoryRouter>
-    <CropsPublishingWizardDialog
+    {wrapContributorTrust(options.contributorTrustActive, <CropsPublishingWizardDialog
       open
       crop={crop}
       varieties={options.varieties}
@@ -88,9 +91,13 @@ const renderWizard = (
       onPublish={options.onPublish ?? vi.fn()}
       onLinkPublicCrop={options.onLinkPublicCrop ?? vi.fn().mockResolvedValue(true)}
       onSyncPublicCrop={options.onSyncPublicCrop ?? vi.fn().mockResolvedValue({ success: true })}
-    />
+    />)}
   </MemoryRouter>,
 );
+
+function wrapContributorTrust(active: boolean | undefined, children: ReactElement) {
+  return active ? <ContributorTrustActive>{children}</ContributorTrustActive> : children;
+}
 
 // The wizard keeps the publish button disabled until the public entries the
 // Sorten are matched against have arrived, so a Sorte is never offered as new
@@ -839,6 +846,28 @@ describe('CropsPublishingWizardDialog', () => {
         crop_id: 9, public_crop_id: 40, already_linked: true, expected_updated_at: updatedAt, base_version: 2,
       },
     })));
+  });
+
+  it.each([
+    [false, 'Dein Beitrag wird vor der Veröffentlichung geprüft.', 'Zur Prüfung einreichen'],
+    [true, 'Neue Einträge und fehlende Werte werden direkt veröffentlicht.', 'Beitragen'],
+  ])('explains a partly reviewed publication only while contributor trust is active=%s (#2419)', async (
+    contributorTrustActive, notice, button,
+  ) => {
+    const parent = { ...GENERAL_CROP, id: 9, source_public_crop: 40 };
+    const libraryEntry = { id: 40, name: 'Öffentliche Tomate', crop_species: 1, version: 2, available: true };
+    publishPreviewMock.mockResolvedValue({ data: {
+      can_publish: true, requires_moderation: true,
+      contribution_policy: { tier: 'ordinary', direct_publication_enabled: true, reviews_everything: false },
+      variety_parent: {
+        id: 9, name: 'Tomate', already_linked: true, updated_at: '2026-11-19T18:00:00+00:00', library_entry: libraryEntry,
+      },
+    } });
+    renderWizard({ ...CROP, general_crop: 9 }, { projectCrops: [parent], contributorTrustActive });
+
+    const dialog = await screen.findByRole('dialog', { name: 'Sorte „Roma“ veröffentlichen' });
+    expect(await within(dialog).findByText(notice, { exact: false })).toBeVisible();
+    await findEnabledPublishButton(button);
   });
 
   it('replaces the existing-parent comparison when the selected species needs a new entry', async () => {

@@ -31,7 +31,13 @@ CONTRIBUTION_STATUS_ORDER: tuple[str, ...] = (
     PublicCropChangeProposal.STATUS_REJECTED,
     PublicCropChangeProposal.STATUS_WITHDRAWN,
     PublicCropChangeProposal.STATUS_MERGED,
+    # Published directly without a moderator decision, and its undo (#2419).
+    PublicCropChangeProposal.STATUS_LIVE,
+    PublicCropChangeProposal.STATUS_REVERTED,
 )
+LIVE_CONTRIBUTION_STATUSES = frozenset({
+    PublicCropChangeProposal.STATUS_LIVE, PublicCropChangeProposal.STATUS_REVERTED,
+})
 CONTRIBUTION_STATUS_FILTER_CHOICES: tuple[str, ...] = (
     CONTRIBUTION_STATUS_ALL,
     *CONTRIBUTION_STATUS_ORDER,
@@ -48,6 +54,7 @@ def contributions_base_queryset() -> QuerySet[PublicCropChangeProposal]:
         'source_project',
         'merged_into',
         'merged_into__public_crop',
+        'paired_contribution',
     )
 
 
@@ -96,8 +103,16 @@ def apply_contribution_status_filter(
 
 
 def status_counts_for_queryset(queryset: QuerySet[PublicCropChangeProposal]) -> dict[str, int]:
-    """Compute counts per contribution status in a single GROUP BY query."""
-    counts: dict[str, int] = {status_key: 0 for status_key in CONTRIBUTION_STATUS_ORDER}
+    """Compute counts per contribution status in a single GROUP BY query.
+
+    The direct-publication statuses are counted only while #2419 is active.
+    """
+    from accounts.trust import contributor_trust_enabled
+
+    statuses = CONTRIBUTION_STATUS_ORDER if contributor_trust_enabled() else tuple(
+        key for key in CONTRIBUTION_STATUS_ORDER if key not in LIVE_CONTRIBUTION_STATUSES
+    )
+    counts: dict[str, int] = {status_key: 0 for status_key in statuses}
     total = 0
     rows = queryset.order_by().values('status').annotate(total=Count('id'))
     for row in rows:

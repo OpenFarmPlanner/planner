@@ -1217,11 +1217,17 @@ Contributors follow up on their own submissions under the **"My contributions"**
 tab in `/app/crop-library?view=contributions` (#2502), linked directly from
 contribution review notifications (`public_crop_change_proposal_reviewed`) and
 from the clickable "Vorschlag in Prüfung" chip on project crops. It lists all
-own proposals newest first across statuses (`pending`, `approved`,
-`partially_approved`, `rejected`, `withdrawn`, `merged`) with header status
+own proposals newest first across statuses (`pending`, `live`, `approved`,
+`partially_approved`, `rejected`, `reverted`, `withdrawn`, `merged`) with header status
 counts, status/crop filters, the #2415 field-group diff against the base
 revision (reusing `ChangeProposalGroupReview` in read-only mode), per-field
 outcomes, verbatim moderator comments, and a link to the live library entry.
+A `live` row is the part of a contribution the risk-based policy published
+directly (#2419, only once [activated](./account-trust-levels.md#activation)): it reads *Direkt veröffentlicht – nicht von der Moderation
+geprüft*, never shows a reviewer or decision, cannot be withdrawn, and names
+its queued half when the submission was split (`paired_contribution`); a
+moderator's revert turns it into `reverted`. See
+[account-trust-levels.md](./account-trust-levels.md#risk-based-contributions).
 Pending proposals can be withdrawn with explicit confirmation
 (`POST /api/public-crops/my-contributions/{id}/withdraw/`), which removes them
 from the moderation queue, non-destructively retires a still-draft new publish

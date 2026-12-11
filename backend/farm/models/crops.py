@@ -1497,6 +1497,7 @@ class PublicCrop(TimestampedModel):
     REMOVAL_REASON_SPECIES_REJECTED = 'species_rejected'
     REMOVAL_REASON_PROPOSAL_REJECTED = 'proposal_rejected'
     REMOVAL_REASON_PROPOSAL_WITHDRAWN = 'proposal_withdrawn'
+    REMOVAL_REASON_CONTRIBUTION_REVERTED = 'contribution_reverted'
     REMOVAL_REASON_OTHER = 'other'
     REMOVAL_REASON_CHOICES = [
         (REMOVAL_REASON_ACCIDENTAL, 'Accidental publication'),
@@ -1515,6 +1516,9 @@ class PublicCrop(TimestampedModel):
         # System-applied only: set when a contributor withdraws their own
         # still-draft new-publish PublicCropChangeProposal (#2502).
         (REMOVAL_REASON_PROPOSAL_WITHDRAWN, 'New-publish proposal withdrawn'),
+        # System-applied only: a moderator reverted the live contribution that
+        # published the entry (#2419), see farm.services.live_contributions.
+        (REMOVAL_REASON_CONTRIBUTION_REVERTED, 'Live contribution reverted'),
         (REMOVAL_REASON_OTHER, 'Other'),
     ]
 
@@ -2147,6 +2151,11 @@ class PublicCropChangeProposal(models.Model):
     STATUS_WITHDRAWN = 'withdrawn'
     # Merged into another proposal (#2416, displayed by #2502).
     STATUS_MERGED = 'merged'
+    # Published directly under the contribution policy, without a moderator
+    # decision (#2419); a record of the live write, never a pending review.
+    STATUS_LIVE = 'live'
+    # A live contribution a moderator reverted afterwards (#2419).
+    STATUS_REVERTED = 'reverted'
     STATUS_CHOICES = [
         (STATUS_PENDING, 'Pending'),
         (STATUS_APPROVED, 'Approved'),
@@ -2154,6 +2163,8 @@ class PublicCropChangeProposal(models.Model):
         (STATUS_REJECTED, 'Rejected'),
         (STATUS_WITHDRAWN, 'Withdrawn'),
         (STATUS_MERGED, 'Merged'),
+        (STATUS_LIVE, 'Published directly'),
+        (STATUS_REVERTED, 'Reverted'),
     ]
 
     KIND_EDIT = 'edit'
@@ -2265,6 +2276,60 @@ class PublicCropChangeProposal(models.Model):
         help_text='Target proposal this contribution was merged into (#2416).',
     )
     review_note = models.TextField(blank=True)
+    live_version = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Entry version a live contribution produced (#2419); empty for reviewed ones.',
+    )
+    paired_contribution = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        help_text=(
+            'The other half of one submission whose groups were split into a live and a '
+            'reviewed part (#2419).'
+        ),
+    )
+    routing = models.JSONField(
+        default=dict,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'Why the submission or each of its field groups went live or to review: '
+            '{whole_review_reason, groups: [{group, fields, route, reason}]} (#2419).'
+        ),
+    )
+    moderator_seen_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When a moderator marked a live contribution as seen; not a review (#2419).',
+    )
+    moderator_seen_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+    )
+    reverted_at = models.DateTimeField(null=True, blank=True)
+    reverted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+    )
+    revert_result = models.JSONField(
+        default=dict,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text=(
+            'Field groups a revert restored and those it left because a later edit changed '
+            'them (#2419).'
+        ),
+    )
     group_decisions = models.JSONField(
         default=list,
         blank=True,
@@ -2287,6 +2352,11 @@ class PublicCropChangeProposal(models.Model):
 
     class Meta:
         ordering = ['-created_at', '-id']
+        indexes = [
+            models.Index(
+                fields=['status', '-created_at'], name='crop_proposal_status_created',
+            ),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=['active_dedupe_key'],

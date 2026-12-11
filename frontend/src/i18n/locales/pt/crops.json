@@ -1414,7 +1414,8 @@
       "unlawful_content": "Conteúdo ilícito",
       "species_rejected": "Proposta de espécie cultivada rejeitada",
       "proposal_rejected": "Proposta de nova publicação rejeitada",
-      "other": "Outro"
+      "other": "Outro",
+      "contribution_reverted": "Publicação direta revertida"
     },
     "loadError": "Não foi possível carregar a biblioteca de culturas.",
     "versionLabel": "Versão",
@@ -1643,6 +1644,26 @@
             "stale": "Mudou desde o resumo. Revê-a novamente.",
             "failed": "Não foi possível aprová-la. Revê-a individualmente."
           }
+        },
+        "reviewReasons": "Em análise porque: {{reasons}}",
+        "pairedLive": "A parte sem risco desta contribuição já está publicada diretamente (n.º {{id}}).",
+        "reviewReason": {
+          "protected": "valor protegido",
+          "changes_existing_value": "altera um valor existente",
+          "overrides_inherited": "substitui um valor herdado",
+          "removes_value": "remove um valor",
+          "cultivation_methods": "altera os métodos de cultivo",
+          "risky_group": "valor que requer análise",
+          "sources_need_review": "fontes a verificar",
+          "identity": "altera o nome ou a atribuição",
+          "account_review_required": "conta com análise obrigatória",
+          "api_token": "enviada por API",
+          "declared_agent": "enviada por um agente",
+          "direct_publication_paused": "publicação direta suspensa",
+          "new_general_entry": "nova entrada geral",
+          "possible_duplicate": "possível duplicado",
+          "identity_ambiguous": "atribuição ambígua",
+          "entry_not_published": "entrada não publicada"
         }
       },
       "speciesAliases": {
@@ -1678,6 +1699,154 @@
         "loadError": "Não foi possível carregar as culturas removidas.",
         "reason": "Motivo",
         "removedOn": "Removida em {{date}}"
+      },
+      "live": {
+        "title": "Publicadas diretamente",
+        "intro": "Contribuições sem análise. «Vista» não é uma aprovação; é possível reverter o que não foi alterado depois.",
+        "filters": {
+          "status": "Estado",
+          "statusOptions": {
+            "live": "Publicadas",
+            "reverted": "Revertidas",
+            "all": "Todas"
+          },
+          "seen": "Vistas",
+          "seenOptions": {
+            "unseen": "Ainda não vistas",
+            "seen": "Vistas",
+            "all": "Todas"
+          },
+          "search": "Cultura ou variedade",
+          "since": "De",
+          "until": "Até",
+          "reported": "Apenas denunciadas"
+        },
+        "markShownSeen_one": "Marcar {{count}} contribuição apresentada como vista",
+        "markShownSeen_many": "Marcar {{count}} contribuições apresentadas como vistas",
+        "markShownSeen_other": "Marcar {{count}} contribuições apresentadas como vistas",
+        "markSeenSuccess_one": "{{count}} contribuição marcada como vista.",
+        "markSeenSuccess_many": "{{count}} contribuições marcadas como vistas.",
+        "markSeenSuccess_other": "{{count}} contribuições marcadas como vistas.",
+        "markSeenError": "Não foi possível marcar as contribuições como vistas.",
+        "loadError": "Não foi possível carregar as contribuições publicadas diretamente.",
+        "empty": "Nenhuma contribuição corresponde aos filtros.",
+        "unseen": "Nova",
+        "paired": "Restante: n.º {{id}}",
+        "reports_one": "{{count}} denúncia",
+        "reports_many": "{{count}} denúncias",
+        "reports_other": "{{count}} denúncias",
+        "byline": "De {{name}} em {{date}}",
+        "fields": "Campos: {{fields}}",
+        "revertedWithConflicts_one": "Foi mantido {{count}} grupo de campos alterado depois",
+        "revertedWithConflicts_many": "Foram mantidos {{count}} grupos de campos alterados depois",
+        "revertedWithConflicts_other": "Foram mantidos {{count}} grupos de campos alterados depois",
+        "markSeen": "Vista",
+        "revert": "Reverter",
+        "revertDialog": {
+          "title": "Reverter a contribuição para «{{name}}»?",
+          "introEdit": "Os grupos de campos que ainda mostram o valor contribuído recuperam o valor anterior e as respetivas fontes. Os grupos alterados depois ficam inalterados.",
+          "introNewEntry": "A entrada publicada diretamente é removida da biblioteca de culturas. As culturas de projeto associadas mantêm-se como culturas próprias.",
+          "blockers": {
+            "not_live": "Esta contribuição já não está publicada diretamente.",
+            "entry_not_published": "A entrada já não está publicada.",
+            "later_versions_one": "A entrada foi alterada {{count}} vez desde então. Verifique-a no histórico de versões.",
+            "later_versions_many": "A entrada foi alterada {{count}} vezes desde então. Verifique-a no histórico de versões.",
+            "later_versions_other": "A entrada foi alterada {{count}} vezes desde então. Verifique-a no histórico de versões.",
+            "has_varieties": "Há variedades publicadas sob esta entrada geral. Decida primeiro sobre essas.",
+            "paired_proposal_pending": "O resto desta contribuição ainda aguarda análise. Decida primeiro sobre isso.",
+            "already_reverted": "A entrada já volta a mostrar os valores anteriores.",
+            "conflict": "Todos os grupos de campos foram alterados desde então; mantêm-se os valores posteriores."
+          },
+          "groupStatus": {
+            "revertible": "Será revertido",
+            "conflict": "Alterado depois – mantém-se",
+            "already_reverted": "Já revertido"
+          },
+          "values": "Antes: {{previous}} · Agora: {{current}}",
+          "values_field": "{{field}} – antes: {{previous}} · agora: {{current}}",
+          "confirm": "Reverter",
+          "confirmRemove": "Remover entrada",
+          "success": "A contribuição foi revertida.",
+          "changed": "A entrada foi entretanto alterada. Verifique a pré-visualização atual.",
+          "error": "Não foi possível reverter a contribuição.",
+          "notRevertible": "Nada a reverter",
+          "loadError": "Não foi possível carregar a pré-visualização."
+        }
+      },
+      "trust": {
+        "levels": {
+          "new": "Padrão",
+          "established": "De confiança",
+          "review_required": "Análise obrigatória",
+          "contributions_disabled": "Contribuições bloqueadas"
+        },
+        "levelHelp": {
+          "new": "Os valores em falta e as novas variedades sem conflito aparecem diretamente; tudo o resto é analisado.",
+          "established": "Pode também alterar valores não protegidos e adicionar métodos de cultivo. Valores protegidos, remoções e atribuições continuam em análise. Sem direitos de moderação.",
+          "review_required": "Cada contribuição aguarda análise.",
+          "contributions_disabled": "Sem contribuições para a biblioteca de culturas. O próprio projeto continua totalmente utilizável."
+        },
+        "errors": {
+          "trust_level_changed": "Outro moderador alterou entretanto o nível. Verifique o estado atual.",
+          "trust_level_unchanged": "A conta já tem este nível.",
+          "trust_reason_required": "Indique um motivo.",
+          "trust_reason_too_long": "O motivo é demasiado longo.",
+          "cannot_change_own_trust": "Não é possível alterar o próprio nível.",
+          "trust_change_forbidden": "Apenas um administrador da biblioteca pode alterar o nível desta conta.",
+          "generic": "Não foi possível guardar o nível."
+        },
+        "manage": "Gerir nível",
+        "dialogTitle": "Nível de contribuição de {{name}}",
+        "current": "Nível atual:",
+        "isModerator": "Os direitos de moderação existem de forma independente.",
+        "noContributions": "Ainda sem contribuições.",
+        "levelLabel": "Nível",
+        "reason": "Motivo",
+        "reasonHint": "Visível apenas para a moderação.",
+        "reasonRequired": "Indique primeiro um motivo",
+        "chooseOtherLevel": "Escolha outro nível",
+        "cannotChange": "Não é possível alterar este nível.",
+        "save": "Guardar nível",
+        "saved": "{{name}} tem agora o nível «{{level}}».",
+        "loadError": "Não foi possível carregar o nível de contribuição.",
+        "history": "Histórico",
+        "noHistory": "Ainda sem alterações.",
+        "transition": "{{date}}: {{from}} → {{to}} ({{name}})",
+        "listTitle": "Níveis de contribuição",
+        "listIntro": "Contas com um nível diferente do padrão. As outras contas são acessíveis a partir das contribuições.",
+        "listEmpty": "Todas as contas têm o nível padrão.",
+        "listLoadError": "Não foi possível carregar os níveis de contribuição.",
+        "changedAt": "desde {{date}}"
+      },
+      "policy": {
+        "stats": {
+          "queued": "Por analisar",
+          "live": "Publicadas diretamente",
+          "partial_submissions": "Em parte diretas, em parte analisadas",
+          "accepted": "Aprovadas",
+          "partially_accepted": "Aprovadas em parte",
+          "rejected": "Rejeitadas",
+          "reverted": "Revertidas",
+          "conflict": "Com conflito"
+        },
+        "title": "Regras de contribuição",
+        "loadError": "Não foi possível carregar os números e as regras.",
+        "switchLabel": "Publicação direta para contas padrão",
+        "switchOnHelp": "Ativa: as contribuições sem risco aparecem sem análise.",
+        "switchOffHelp": "Suspensa: todas as contribuições de contas padrão são analisadas.",
+        "lastPaused": "Suspensa em {{date}} por {{name}}: {{reason}}",
+        "lastResumed": "Retomada em {{date}} por {{name}}: {{reason}}",
+        "pausedNotice": "A publicação direta está suspensa. As contas de confiança continuam a publicar diretamente.",
+        "pauseTitle": "Suspender a publicação direta?",
+        "resumeTitle": "Retomar a publicação direta?",
+        "pauseMessage": "A partir de agora, cada contribuição de contas padrão aguarda análise. As contribuições já publicadas mantêm-se.",
+        "resumeMessage": "As contribuições sem risco de contas padrão voltam a aparecer sem análise.",
+        "pauseConfirm": "Suspender",
+        "resumeConfirm": "Retomar",
+        "paused": "Publicação direta suspensa.",
+        "resumed": "Publicação direta retomada.",
+        "switchChanged": "Outro moderador alterou entretanto a definição.",
+        "switchError": "Não foi possível guardar a definição."
       }
     },
     "publishConfirm": {
@@ -1861,7 +2030,9 @@
       "pendingDraftNotice": "Já tens um rascunho de publicação pendente (revisão {{revision}}) para esta cultura. O envio atualiza esse rascunho.",
       "pendingDuplicatesNotice_one": "Já existe 1 proposta pendente para a mesma entrada. A moderação verificará eventuais sobreposições.",
       "pendingDuplicatesNotice_many": "Já existem {{count}} propostas pendentes para a mesma entrada. A moderação verificará eventuais sobreposições.",
-      "pendingDuplicatesNotice_other": "Já existem {{count}} propostas pendentes para a mesma entrada. A moderação verificará eventuais sobreposições."
+      "pendingDuplicatesNotice_other": "Já existem {{count}} propostas pendentes para a mesma entrada. A moderação verificará eventuais sobreposições.",
+      "reviewNoticeMixed": "As novas entradas e os valores em falta são publicados diretamente. As alterações a valores existentes ou protegidos são primeiro analisadas pela moderação.",
+      "contribute": "Contribuir"
     },
     "filters": {
       "variety": "Variedade",
@@ -2011,7 +2182,12 @@
       "proposalUpdated": "A tua proposta pendente foi atualizada com os novos valores.",
       "proposalUnchanged": "A tua proposta pendente já inclui estas alterações.",
       "proposalWithdrawn": "A tua proposta pendente foi retirada porque os valores voltam a coincidir com a entrada da biblioteca.",
-      "proposalNoOp": "Sem alterações para enviar — os valores já coincidem com a entrada da biblioteca."
+      "proposalNoOp": "Sem alterações para enviar — os valores já coincidem com a entrada da biblioteca.",
+      "goesToReview": "enviado para análise",
+      "summaryPushMixed_one": "Será partilhado {{count}} valor, {{review}} dos quais para análise",
+      "summaryPushMixed_many": "Serão partilhados {{count}} valores, {{review}} dos quais para análise",
+      "summaryPushMixed_other": "Serão partilhados {{count}} valores, {{review}} dos quais para análise",
+      "partlyPublished": "«{{name}}» foi sincronizada. Uma parte dos valores foi publicada diretamente; o resto aguarda a análise da moderação."
     },
     "unlink": {
       "menuItem": "Remover ligação",
@@ -2310,7 +2486,9 @@
         "partially_approved": "Parcialmente aprovada",
         "rejected": "Rejeitada",
         "withdrawn": "Retirada",
-        "merged": "Fundida"
+        "merged": "Fundida",
+        "live": "Publicada diretamente",
+        "reverted": "Revertida"
       },
       "kind": {
         "new_publish": "Nova entrada",
@@ -2359,7 +2537,16 @@
         "accepted": "Aceite",
         "rejected": "Não aceite",
         "note": "Nota: {{note}}"
-      }
+      },
+      "liveShort": "Não analisada pela moderação",
+      "revertedShort": "Revertida pela moderação",
+      "pairedPendingShort": "Restante em análise: n.º {{id}}",
+      "pairedShort": "Associada ao n.º {{id}}",
+      "liveMessage": "Esta contribuição foi publicada diretamente. Não foi analisada pela moderação, que a pode reverter.",
+      "revertedMessage": "A moderação reverteu esta contribuição publicada diretamente em {{date}}. As alterações posteriores de outras pessoas foram mantidas.",
+      "openPaired": "Abrir a outra parte",
+      "pairedQueuedMessage": "Os restantes valores desta contribuição aguardam análise como n.º {{id}}.",
+      "pairedLiveMessage": "A outra parte desta contribuição foi publicada diretamente como n.º {{id}}."
     },
     "publishPendingDraftUpdated": "O teu rascunho pendente para «{{name}}» foi atualizado com os valores atuais.",
     "publishPendingDraftUnchanged": "O teu rascunho pendente para «{{name}}» já contém estes valores.",
@@ -2420,6 +2607,13 @@
         "saveSuccess": "Fontes e proteção guardadas.",
         "saveError": "Não foi possível guardar as fontes e a proteção."
       }
+    },
+    "contributionOutcome": {
+      "mixed": "Uma parte foi publicada diretamente; o resto aguarda a análise da moderação."
+    },
+    "contributionErrors": {
+      "disabled": "As contribuições desta conta para a biblioteca de culturas estão bloqueadas de momento. As culturas do projeto continuam editáveis.",
+      "invalidValues": "Alguns valores são inválidos. Corrija-os na cultura e tente novamente."
     }
   },
   "commands": {

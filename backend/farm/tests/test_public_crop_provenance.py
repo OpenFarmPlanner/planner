@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
@@ -323,6 +324,105 @@ class PublicCropProvenanceTests(APITestCase):
         )
         self.assertEqual(approve_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(approve_resp.data['status'], 'partially_approved')
+
+        published_variety = PublicCrop.objects.get(pk=proposal.public_crop_id)
+        self.assertEqual(published_variety.status, PublicCrop.STATUS_PUBLISHED)
+        # Override was omitted so variety cleanly inherits general Spinach's protected range!
+        self.assertIsNone(published_variety.germination_temperature_optimal_min_c)
+        self.assertIsNone(published_variety.germination_temperature_optimal_max_c)
+
+        # Retrieving the variety exposes effective_field_provenance inherited from general Spinach!
+        detail = self.trusted_client.get(f'{PUBLIC_CROPS_URL}{published_variety.id}/')
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        eff = detail.data['effective_field_provenance']['germination_temperature_optimal']
+        self.assertTrue(eff['inherited'])
+        self.assertTrue(eff['protected'])
+        self.assertEqual(eff['status'], 'curated')
+        self.assertEqual(eff['inherited_from']['id'], self.spinach_general.id)
+
+    @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
+    def test_new_variety_goes_live_but_protected_override_waits_with_trust_on(self) -> None:
+        local_general = self._make_local_spinach(
+            source_public_crop=self.spinach_general,
+            source_public_version=self.spinach_general.version,
+        )
+        # Variety overrides protected general germination range 10-20 with 16-24.
+        local_variety = self._make_local_spinach(
+            variety='Matador',
+            germination_temperature_optimal_min_c=16.0,
+            germination_temperature_optimal_max_c=24.0,
+            growth_duration_days=49,
+        )
+        _ = local_general
+
+        response = self.trusted_client.post(
+            f'{CROPS_URL}{local_variety.id}/publish-public/',
+            {
+                'crop_species_id': self.spinach_species.id,
+                'original_language_code': 'de',
+                'publish_as_general': False,
+                'accepted_public_library_terms': True,
+                'proposed_provenance': {
+                    'germination_temperature_optimal': {
+                        'sources': [SUPPLIER_SOURCE],
+                        'scope': 'Seed packet',
+                    },
+                },
+            },
+            format='json',
+        )
+        # The new variety identity and its unprotected values are published
+        # directly; only the protected germination override waits (#2419).
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data['operation'], 'created')
+        contribution = response.data['contribution']
+        self.assertEqual(
+            [group['group'] for group in contribution['pending_groups']],
+            ['germination_temperature_optimal'],
+        )
+        self.assertEqual(contribution['pending_groups'][0]['reason'], 'protected')
+        proposal = PublicCropChangeProposal.objects.get(pk=response.data['change_proposal']['id'])
+        self.assertEqual(proposal.kind, PublicCropChangeProposal.KIND_EDIT)
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(proposal.public_crop.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(proposal.public_crop.growth_duration_days, 49)
+        self.assertIsNone(proposal.public_crop.germination_temperature_optimal_min_c)
+        self.assertEqual(
+            set(proposal.proposed_data),
+            {'germination_temperature_optimal_min_c', 'germination_temperature_optimal_max_c'},
+        )
+        live = proposal.paired_contribution
+        self.assertEqual(live.status, PublicCropChangeProposal.STATUS_LIVE)
+        self.assertEqual(live.kind, PublicCropChangeProposal.KIND_NEW_PUBLISH)
+
+        # Moderator review highlights inherited protection on the germination group.
+        review = review_change_proposal(proposal)
+        self.assertFalse(review.bulk_eligible)
+        germ_group = next(
+            g for g in review.groups if g.key == 'germination_temperature_optimal'
+        )
+        self.assertTrue(germ_group.protected)
+        self.assertTrue(germ_group.protected_inherited)
+        self.assertIsNotNone(germ_group.current_provenance)
+        self.assertTrue(germ_group.current_provenance['inherited'])
+
+        # The moderator rejects the germination override, the only queued group.
+        self.assertEqual(
+            [group.key for group in review.groups if group.decidable],
+            ['germination_temperature_optimal'],
+        )
+        reject_resp = self.mod_client.post(
+            f'{PUBLIC_CROPS_URL}{proposal.public_crop_id}/change-proposals/{proposal.pk}/reject/',
+            {
+                'review_note': 'Use general researched germination range.',
+                'expected_version': review.current_version,
+                'expected_proposal_updated_at': review.proposal_updated_at,
+                'expected_proposal_revision': review.proposal_revision,
+            },
+            format='json',
+        )
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK, reject_resp.data)
+        self.assertEqual(reject_resp.data['status'], 'rejected')
 
         published_variety = PublicCrop.objects.get(pk=proposal.public_crop_id)
         self.assertEqual(published_variety.status, PublicCrop.STATUS_PUBLISHED)

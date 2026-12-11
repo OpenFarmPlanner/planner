@@ -1,2 +1,3 @@
 public-crop-library.spec.ts › public crop library supports quick import, moderator edit, versions, discussion, and mobile layout
 registration-confirmation.spec.ts › login with an unconfirmed account offers the spam hint and resend
+public-crop-library.spec.ts › a fresh account publishes a new variety directly, its override waits, and a moderator grants trust (#2419)

@@ -31,6 +31,7 @@ from farm.crops.moderation import (
     ContributionOriginMixin,
     base_version_required_response,
     describe_contribution_origin,
+    library_contributions_disabled_for_request,
     requires_moderation_queue,
 )
 from farm.history.actors import ProjectHistoryActorMixin
@@ -426,6 +427,16 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             return guest_demo_forbidden_response()
         return None
 
+    @classmethod
+    def _library_contribution_forbidden(cls, request: Request) -> Response | None:
+        """Writes to library content; refused once a moderator disabled them (#2419).
+
+        Reports and discussions are not contributions and stay available.
+        """
+        if (forbidden := cls._guest_demo_write_forbidden(request)) is not None:
+            return forbidden
+        return library_contributions_disabled_for_request(request)
+
     @staticmethod
     def _crop_species_pending_forbidden(public_crop: PublicCrop) -> Response | None:
         """Block actions that treat an unreviewed species as settled reference data.
@@ -672,7 +683,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 ),
             })
 
-        if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+        if (forbidden := self._library_contribution_forbidden(request)) is not None:
             return forbidden
         serializer = PublicCropTranslationsUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -727,7 +738,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     def _trade_name_write_forbidden(
         self, request: Request, public_crop: PublicCrop,
     ) -> Response | None:
-        if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+        if (forbidden := self._library_contribution_forbidden(request)) is not None:
             return forbidden
         return self._crop_species_pending_forbidden(public_crop)
 
@@ -1231,7 +1242,7 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     def revert(self, request: Request, pk: int | None = None) -> Response:
         from farm.services.public_crop_proposal_dedupe import PendingProposalLimitExceededError
 
-        if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+        if (forbidden := self._library_contribution_forbidden(request)) is not None:
             return forbidden
         public_crop = self.get_object()
         serializer = PublicCropRevertSerializer(data=request.data)
@@ -1296,10 +1307,15 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             .select_related('public_crop', 'proposed_by__public_profile', 'reviewed_by__public_profile')
             .order_by('created_at', 'id')
         )
+        context = {'request': request}
         page = self.paginate_queryset(proposals)
         if page is not None:
-            return self.get_paginated_response(PublicCropChangeProposalSerializer(page, many=True).data)
-        return Response(PublicCropChangeProposalSerializer(proposals, many=True).data)
+            return self.get_paginated_response(
+                PublicCropChangeProposalSerializer(page, many=True, context=context).data,
+            )
+        return Response(
+            PublicCropChangeProposalSerializer(proposals, many=True, context=context).data,
+        )
 
     @staticmethod
     def _bulk_approval_limit_response() -> Response:

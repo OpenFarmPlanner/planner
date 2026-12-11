@@ -646,6 +646,15 @@ TURNSTILE_SITE_KEY = _env_str('TURNSTILE_SITE_KEY')
 TURNSTILE_SECRET_KEY = _env_str('TURNSTILE_SECRET_KEY')
 TURNSTILE_VERIFY_TIMEOUT_SECONDS = float(_env_str('TURNSTILE_VERIFY_TIMEOUT_SECONDS', '5') or '5')
 
+# Risk-based crop-library contributions and reversible contributor trust
+# (#2419). Off by default everywhere: contributions are then queued exactly as
+# before. Switch it on in production only once the privacy text and user notice
+# (#2528) and the retention rule (#2531) are live; see
+# docs/account-trust-levels.md#activation.
+CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED = _env_bool(
+    'CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED', 'False',
+)
+
 # Caps how many of one account's public-crop-library proposals may sit in
 # PublicCropChangeProposal.STATUS_PENDING at once — see
 # farm.crops.moderation.pending_queue_limit_exceeded and

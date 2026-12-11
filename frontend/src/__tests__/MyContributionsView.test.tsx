@@ -24,6 +24,7 @@ const authState = vi.hoisted(() => ({
     id: 10,
     email: 'grower@example.com',
     memberships: [{ project_id: 1, project_name: 'Pilot Farm', role: 'member' }],
+    crop_library_contributor_trust_enabled: true as boolean | undefined,
   },
   activeProjectId: 1 as number | null,
 }));
@@ -145,8 +146,24 @@ const LIST_RESPONSE: CropLibraryContributionsListResponse = {
     rejected: 0,
     withdrawn: 0,
     merged: 0,
+    live: 0,
+    reverted: 0,
   },
   results: [PENDING_CONTRIBUTION, PARTIAL_DETAIL],
+};
+
+/** The published half of a mixed submission (#2419): live, never reviewed. */
+const LIVE_DETAIL: CropLibraryContributionDetail = {
+  ...PENDING_CONTRIBUTION,
+  id: 103,
+  status: 'live',
+  kind: 'new_publish',
+  can_withdraw: false,
+  paired_contribution: { id: 104, status: 'pending' },
+  proposed_data: {},
+  group_decisions: [],
+  review: { ...PARTIAL_DETAIL.review, proposal: 103, groups: [], decisions: [] },
+  moderator_comments: [],
 };
 
 function renderView() {
@@ -166,6 +183,7 @@ describe('MyContributionsView', () => {
       id: 10,
       email: 'grower@example.com',
       memberships: [{ project_id: 1, project_name: 'Pilot Farm', role: 'member' }],
+      crop_library_contributor_trust_enabled: true,
     };
     authState.activeProjectId = 1;
     apiMocks.myContributions.mockResolvedValue({ data: LIST_RESPONSE });
@@ -236,5 +254,41 @@ describe('MyContributionsView', () => {
     const row = await screen.findByTestId('contribution-row-201');
     expect(within(row).getByText('Team Member')).toBeInTheDocument();
     expect(within(row).queryByTestId('contribution-withdraw-201')).not.toBeInTheDocument();
+  });
+
+  it('offers no direct-publication filters while contributor trust is inactive (#2419)', async () => {
+    authState.user.crop_library_contributor_trust_enabled = false;
+    renderView();
+
+    await waitFor(() => expect(screen.getByTestId('contributions-filter-pending')).toBeInTheDocument());
+    expect(screen.queryByTestId('contributions-filter-live')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contributions-filter-reverted')).not.toBeInTheDocument();
+  });
+
+  it('shows a direct publication as published but not reviewed, with its queued half (#2419)', async () => {
+    apiMocks.myContributions.mockResolvedValue({
+      data: {
+        ...LIST_RESPONSE,
+        count: 1,
+        status_counts: { ...LIST_RESPONSE.status_counts, all: 1, pending: 0, partially_approved: 0, live: 1 },
+        results: [LIVE_DETAIL],
+      },
+    });
+    apiMocks.myContribution.mockResolvedValue({ data: LIVE_DETAIL });
+    const user = userEvent.setup();
+    renderView();
+
+    await waitFor(() => expect(screen.getByTestId('contribution-row-103')).toBeInTheDocument());
+    expect(screen.getByTestId('contributions-filter-live')).toHaveTextContent('Direkt veröffentlicht (1)');
+    expect(screen.getByTestId('contribution-publication-note-103'))
+      .toHaveTextContent('Nicht von der Moderation geprüft · Rest in Prüfung: #104');
+    expect(screen.queryByRole('button', { name: 'Zurückziehen' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId('contribution-open-103'));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('contribution-live-notice'))
+      .toHaveTextContent('nicht von der Moderation geprüft');
+    expect(within(dialog).getByTestId('contribution-paired-notice')).toHaveTextContent('#104');
+    expect(within(dialog).queryByText(/Entschieden am/)).not.toBeInTheDocument();
   });
 });

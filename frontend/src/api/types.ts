@@ -698,6 +698,8 @@ export interface PublicCropSyncFieldChange {
   protected?: boolean;
   protected_inherited?: boolean;
   requires_review_for_push?: boolean;
+  /** Why a shared value of this field goes to review (#2419); null when it would publish directly. */
+  push_review_reason?: CropLibraryContributionRouteReason | null;
   provenance?: PublicCropFieldProvenance | null;
 }
 
@@ -711,9 +713,78 @@ export interface CropPublicSyncPreview {
   crop_updated_at?: string;
   public_crop_id: number;
   public_version: number;
-  /** The user's library contributions go to the moderation queue. */
+  /** Every shared value of the user goes to the moderation queue. */
   requires_moderation: boolean;
+  contribution_policy?: CropLibraryContributionPolicy;
   changes: PublicCropSyncFieldChange[];
+}
+
+/** Who a contribution policy applies to (#2419); derived from the account and credential. */
+export type CropLibraryContributionTier =
+  | 'moderator'
+  | 'direct_token'
+  | 'trusted'
+  | 'ordinary'
+  | 'review_required'
+  | 'contributions_disabled'
+  | 'api_token'
+  | 'declared_agent'
+  | 'legacy_live'
+  | 'legacy_reviewed';
+
+export interface CropLibraryContributionPolicy {
+  tier: CropLibraryContributionTier;
+  direct_publication_enabled: boolean;
+  /** No value of this caller publishes directly. */
+  reviews_everything: boolean;
+}
+
+/** Why a field group published directly or waits for review (#2419). */
+export type CropLibraryContributionRouteReason =
+  | 'missing_value'
+  | 'same_as_inherited'
+  | 'trusted_contributor'
+  | 'library_editor'
+  | 'new_identity'
+  | 'protected'
+  | 'changes_existing_value'
+  | 'overrides_inherited'
+  | 'removes_value'
+  | 'cultivation_methods'
+  | 'risky_group'
+  | 'sources_need_review'
+  | 'identity'
+  | 'account_review_required'
+  | 'api_token'
+  | 'declared_agent'
+  | 'direct_publication_paused'
+  | 'new_general_entry'
+  | 'possible_duplicate'
+  | 'identity_ambiguous'
+  | 'entry_not_published'
+  | 'moderated';
+
+export interface CropLibraryContributionGroupRoute {
+  group: string;
+  fields: string[];
+  route: 'live' | 'review';
+  reason: CropLibraryContributionRouteReason;
+}
+
+export type CropLibraryContributionRouting = {
+  whole_review_reason: CropLibraryContributionRouteReason | null;
+  whole_live_reason?: CropLibraryContributionRouteReason | null;
+  groups: CropLibraryContributionGroupRoute[];
+};
+
+/** Which field groups of one submission went live and which wait for review (#2419). */
+export interface CropLibraryContributionOutcome {
+  live_groups: CropLibraryContributionGroupRoute[];
+  pending_groups: CropLibraryContributionGroupRoute[];
+  whole_review_reason: CropLibraryContributionRouteReason | null;
+  whole_live_reason: CropLibraryContributionRouteReason | null;
+  /** The live record of the published part, if any. */
+  live_contribution: number | null;
 }
 
 export interface CropPublicSyncRequest {
@@ -743,6 +814,7 @@ export interface CropPublicSyncResponse {
   proposal_outcome?: ProposalSubmissionOutcome | null;
   crop: Crop;
   change_proposal: PublicCropChangeProposal | null;
+  contribution?: CropLibraryContributionOutcome | null;
 }
 
 export interface PublicCropProjectImportStatus {
@@ -770,7 +842,11 @@ export type PublicCropChangeProposalStatus =
   | 'partially_approved'
   | 'rejected'
   | 'withdrawn'
-  | 'merged';
+  | 'merged'
+  /** Published directly without a moderator's review (#2419). */
+  | 'live'
+  /** Published directly, then reverted by a moderator. */
+  | 'reverted';
 
 /** An edit to an existing entry, or a brand-new publish awaiting approval. */
 export type PublicCropChangeProposalKind = 'edit' | 'new_publish';
@@ -787,6 +863,9 @@ export interface CropLibraryContributionStatusCounts {
   rejected: number;
   withdrawn: number;
   merged: number;
+  /** Only while contributor trust is active (#2419). */
+  live?: number;
+  reverted?: number;
 }
 
 export interface CropLibraryContributionEntry {
@@ -882,6 +961,10 @@ export interface CropLibraryContribution {
   review_note: string;
   withdrawn_at: string | null;
   merged_into: CropLibraryContributionMergedTarget | null;
+  /** The other half of a mixed submission: the live record of a queued one, or the reverse. */
+  paired_contribution?: { id: number; status: PublicCropChangeProposalStatus } | null;
+  routing?: CropLibraryContributionRouting | null;
+  reverted_at?: string | null;
   can_withdraw: boolean;
   created_at: string;
   updated_at: string;
@@ -1087,6 +1170,11 @@ export interface PublicCropChangeProposal {
   consolidation_events?: ProposalConsolidationEvent[];
   status: PublicCropChangeProposalStatus;
   proposed_by_label?: string;
+  /** Account id of the contributor; only for a moderator's own session, to open the trust controls. */
+  contributor_id?: number | null;
+  /** The live record of a mixed submission's published part (#2419). */
+  paired_contribution?: number | null;
+  routing?: CropLibraryContributionRouting | null;
   reviewed_by_label?: string;
   review_note?: string;
   /** The decision on each field group, when the proposal was decided group by group. */
@@ -1226,6 +1314,8 @@ export type PublicCropRemovalReason =
   // rejected — never offered as a choice in the manual removal dialog.
   | 'species_rejected'
   | 'proposal_rejected'
+  // A moderator reverted a new entry that was published directly (#2419).
+  | 'contribution_reverted'
   | 'other';
 
 export interface PublicCropDuplicateCandidate {
@@ -1641,7 +1731,9 @@ export interface PublishPublicCropPreview {
   /** Neighbours of the crop's Kultur that stay in the project (free text, or no crop species). */
   unpublishable_companion_count?: number;
   unpublishable_plant_health_count?: number;
+  /** Not every value would publish directly; see `contribution_policy`. */
   requires_moderation?: boolean;
+  contribution_policy?: CropLibraryContributionPolicy;
   variety_parent?: VarietyPublicationParent | null;
   pending_draft_proposal?: PendingDraftProposalSummary | null;
   pending_duplicates?: PendingDuplicateCandidate[];
@@ -1659,6 +1751,156 @@ export interface PublishPublicCropResponse {
   change_proposal?: PublicCropChangeProposal | null;
   duplicates: PublicCropDuplicateCandidate[];
   varieties?: { published: number; linked: number; pending_moderation: number };
+  contribution?: CropLibraryContributionOutcome | null;
+}
+
+export type ContributorTrustLevel = 'new' | 'established' | 'review_required' | 'contributions_disabled';
+
+export interface ModeratedContributor {
+  /** `null` once the account is deleted. */
+  id: number | null;
+  display_name: string | null;
+  trust_level: ContributorTrustLevel | null;
+}
+
+export interface ModeratorActorReference {
+  display_name: string | null;
+}
+
+export type LiveContributionRevertBlocker =
+  | 'not_live'
+  | 'entry_not_published'
+  | 'later_versions'
+  | 'has_varieties'
+  | 'paired_proposal_pending'
+  | 'already_reverted'
+  | 'conflict';
+
+export interface LiveContributionRevertGroup {
+  group: string;
+  fields: string[];
+  /** `conflict`: a later edit changed the group, so the revert leaves it as it is. */
+  status: 'revertible' | 'already_reverted' | 'conflict';
+  live: Record<string, unknown>;
+  previous: Record<string, unknown>;
+  current: Record<string, unknown>;
+}
+
+export interface LiveContributionRevertPreview {
+  contribution: number;
+  kind: PublicCropChangeProposalKind;
+  current_version: number;
+  live_version: number | null;
+  groups: LiveContributionRevertGroup[];
+  /** Why nothing can be reverted; `null` when at least one group (or the new entry) can. */
+  blocker: LiveContributionRevertBlocker | null;
+  later_versions: number;
+}
+
+export interface LiveContributionRevertResult {
+  reverted_groups?: string[];
+  conflict_groups?: string[];
+  removed_entry?: boolean;
+  reverted_version?: number;
+}
+
+export interface LiveContributionRevertResponse {
+  contribution: LiveContribution;
+  preview: LiveContributionRevertPreview;
+}
+
+/** A contribution published directly, as the moderators' recent-live feed lists it (#2419). */
+export interface LiveContribution {
+  id: number;
+  status: 'live' | 'reverted';
+  kind: CropLibraryContributionKind;
+  proposal_kind: PublicCropChangeProposalKind;
+  summary: string;
+  origin_api: boolean;
+  origin_declared_agent: boolean;
+  public_crop: CropLibraryContributionEntry;
+  contributor: ModeratedContributor;
+  changed_fields: string[];
+  base_version: number | null;
+  live_version: number | null;
+  routing: CropLibraryContributionRouting | null;
+  paired_contribution: { id: number; status: PublicCropChangeProposalStatus } | null;
+  open_report_count: number;
+  moderator_seen_at: string | null;
+  seen_by: ModeratorActorReference | null;
+  reverted_at: string | null;
+  reverted_by: ModeratorActorReference | null;
+  revert_result: LiveContributionRevertResult | null;
+  created_at: string;
+}
+
+export interface LiveContributionFilters {
+  status?: 'live' | 'reverted' | 'all';
+  seen?: 'unseen' | 'seen' | 'all';
+  kind?: PublicCropChangeProposalKind;
+  since?: string;
+  until?: string;
+  /** Part of the contributor's public display name. */
+  contributor?: string;
+  search?: string;
+  reported?: boolean;
+  page?: number;
+  page_size?: number;
+}
+
+/** Library-wide counts on the moderation page (#2419). */
+export interface CropLibraryContributionStats {
+  queued: number;
+  live: number;
+  /** Submissions split into a published and a queued half. */
+  partial_submissions: number;
+  accepted: number;
+  partially_accepted: number;
+  rejected: number;
+  reverted: number;
+  /** Queued edits whose entry changed after they were submitted. */
+  conflict: number;
+  unseen_live: number;
+}
+
+export interface ContributorTrustTransition {
+  from_level: ContributorTrustLevel;
+  to_level: ContributorTrustLevel;
+  reason: string;
+  actor: ModeratorActorReference | null;
+  created_at: string;
+}
+
+export interface ContributorTrustSummary {
+  user_id: number;
+  display_name: string | null;
+  trust_level: ContributorTrustLevel;
+  updated_at: string;
+}
+
+export interface ContributorTrustDetail {
+  user_id: number;
+  display_name: string | null;
+  trust_level: ContributorTrustLevel;
+  is_moderator: boolean;
+  can_change: boolean;
+  /** The account's contributions by status. */
+  contribution_counts: Partial<Record<PublicCropChangeProposalStatus, number>>;
+  transitions: ContributorTrustTransition[];
+}
+
+export interface DirectPublicationSwitchEvent {
+  direct_publication_enabled: boolean;
+  reason: string;
+  actor: ModeratorActorReference | null;
+  created_at: string;
+}
+
+export interface DirectPublicationSwitch {
+  direct_publication_enabled: boolean;
+  changed_at: string | null;
+  reason: string;
+  history: DirectPublicationSwitchEvent[];
 }
 
 export type YoungPlantDemandBlocker = 'missing_area' | 'missing_plant_spacing';
@@ -3895,7 +4137,9 @@ export type NotificationType =
   | 'public_crop_removed'
   | 'public_crop_change_proposal_submitted'
   | 'public_crop_change_proposal_reviewed'
-  | 'public_crop_trade_name_reported';
+  | 'public_crop_trade_name_reported'
+  /** One summary per moderator of queued and unseen live contributions (#2419). */
+  | 'crop_library_moderation_summary';
 
 export type NotificationTargetType = 'crop' | 'public_crop' | 'crop_species' | 'public_library_moderation' | '';
 

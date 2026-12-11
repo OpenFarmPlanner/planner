@@ -17,10 +17,11 @@ from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import connection
+from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from accounts.models import UserProjectSettings
+from accounts.models import AccountTrustProfile, PublicProfile, UserProjectSettings
 from crops.models import (
     CropSpecies,
     CropSpeciesTranslation,
@@ -1702,6 +1703,44 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
 
         self.assert_list_query_count(
             '/openfarmplanner/api/public-crops/moderation-queue/', 7,
+        )
+
+    @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
+    def test_live_contribution_feed_list_query_count(self):
+        """The recent-live feed (#2419) resolves entry, species, the contributor's
+        public and trust profiles, who saw or reverted it, its reviewed half
+        and the entry's open reports in constant queries."""
+        grant_public_library_moderator_access(self.user)
+        species = CropSpecies.objects.create(
+            name='LiveFeed species', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        for index in range(ROW_COUNT):
+            entry = PublicCrop.objects.create(
+                name=f'LiveFeed crop {index}', variety=f'Sorte {index}', status='published',
+                crop_species=species, created_by=self.user, version=2,
+            )
+            author = User.objects.create_user(
+                username=f'livefeed-author-{index}', email=f'livefeed-{index}@example.com',
+                password='pw',
+            )
+            AccountTrustProfile.objects.create(user=author)
+            PublicProfile.objects.create(user=author, public_display_name=f'Live author {index}')
+            pending = PublicCropChangeProposal.objects.create(
+                public_crop=entry, proposed_by=author, summary=f'Pending {index}',
+                proposed_data={'notes': f'note {index}'}, **edit_proposal_base(entry, ['notes']),
+            )
+            PublicCropChangeProposal.objects.create(
+                public_crop=entry, proposed_by=author, summary=f'Live {index}',
+                status=PublicCropChangeProposal.STATUS_LIVE, live_version=2,
+                paired_contribution=pending, moderator_seen_by=self.user,
+                moderator_seen_at=timezone.now(),
+                proposed_data={'row_spacing_m': 0.3},
+                **edit_proposal_base(entry, ['row_spacing_m']),
+            )
+            PublicCropReport.objects.create(public_crop=entry, reported_by=author, reason='spam')
+
+        self.assert_list_query_count(
+            '/openfarmplanner/api/public-crops/live-contributions/', 6,
         )
 
     def test_my_contributions_list_query_count(self):

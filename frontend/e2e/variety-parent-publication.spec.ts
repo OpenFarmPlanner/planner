@@ -67,7 +67,7 @@ for (const { language, text, height } of [
       };
       const dialog = await openWizard(variety);
       const picker = dialog.getByRole('combobox', { name: text.library.speciesPicker.label });
-      const publish = dialog.getByRole('button', { name: text.library.publishWizard.publishNow, exact: true });
+      const publish = dialog.getByRole('button', { name: text.library.publishWizard.contribute, exact: true });
       const choose = async (name: string) => {
         await picker.fill(name);
         await dialog.getByRole('option', { name, exact: true }).click();
@@ -128,7 +128,7 @@ for (const { language, text, height } of [
       const fixed = await openWizard(otherVariety);
       await expect(fixed.getByText(text.library.publishWizard.parent.linkedSpecies.replace('{{name}}', publicParent.name), { exact: true })).toBeVisible();
       await expect(fixed.getByRole('combobox')).toHaveCount(0);
-      await expect(fixed.getByRole('button', { name: text.library.publishWizard.publishNow, exact: true })).toBeEnabled();
+      await expect(fixed.getByRole('button', { name: text.library.publishWizard.contribute, exact: true })).toBeEnabled();
       await expectNoHorizontalPageOverflow(page);
       await page.screenshot({ path: testInfo.outputPath('fixed-parent.png'), animations: 'disabled' });
     } finally {

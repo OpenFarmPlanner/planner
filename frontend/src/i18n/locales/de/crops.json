@@ -1378,7 +1378,8 @@
       "unlawful_content": "Unzulässiger Inhalt",
       "species_rejected": "Kulturart-Vorschlag abgelehnt",
       "proposal_rejected": "Veröffentlichungsvorschlag abgelehnt",
-      "other": "Sonstiges"
+      "other": "Sonstiges",
+      "contribution_reverted": "Direkte Veröffentlichung zurückgenommen"
     },
     "loadError": "Die Kulturbibliothek konnte nicht geladen werden.",
     "versionLabel": "Version",
@@ -1601,6 +1602,26 @@
             "stale": "Hat sich seit der Zusammenfassung geändert. Prüfe ihn erneut.",
             "failed": "Konnte nicht angenommen werden. Prüfe ihn einzeln."
           }
+        },
+        "reviewReasons": "Zur Prüfung, weil: {{reasons}}",
+        "pairedLive": "Der unkritische Teil dieses Beitrags ist bereits direkt veröffentlicht (#{{id}}).",
+        "reviewReason": {
+          "protected": "geschützter Wert",
+          "changes_existing_value": "ändert einen bestehenden Wert",
+          "overrides_inherited": "überschreibt einen geerbten Wert",
+          "removes_value": "entfernt einen Wert",
+          "cultivation_methods": "ändert Anbaumethoden",
+          "risky_group": "Wert mit Prüfpflicht",
+          "sources_need_review": "Quellen zu prüfen",
+          "identity": "ändert Name oder Zuordnung",
+          "account_review_required": "Konto mit Prüfpflicht",
+          "api_token": "über API eingereicht",
+          "declared_agent": "von einem Agenten eingereicht",
+          "direct_publication_paused": "direkte Veröffentlichung pausiert",
+          "new_general_entry": "neuer allgemeiner Eintrag",
+          "possible_duplicate": "mögliches Duplikat",
+          "identity_ambiguous": "Zuordnung nicht eindeutig",
+          "entry_not_published": "Eintrag nicht veröffentlicht"
         }
       },
       "speciesAliases": {
@@ -1636,6 +1657,149 @@
         "loadError": "Die entfernten Kulturen konnten nicht geladen werden.",
         "reason": "Grund",
         "removedOn": "Entfernt am {{date}}"
+      },
+      "live": {
+        "title": "Direkt veröffentlicht",
+        "intro": "Beiträge ohne Prüfung. „Gesehen“ ist keine Freigabe; zurücknehmen lässt sich, was nicht später geändert wurde.",
+        "filters": {
+          "status": "Status",
+          "statusOptions": {
+            "live": "Veröffentlicht",
+            "reverted": "Zurückgenommen",
+            "all": "Alle"
+          },
+          "seen": "Gesichtet",
+          "seenOptions": {
+            "unseen": "Noch nicht gesehen",
+            "seen": "Gesehen",
+            "all": "Alle"
+          },
+          "search": "Kultur oder Sorte",
+          "since": "Von",
+          "until": "Bis",
+          "reported": "Nur gemeldete"
+        },
+        "markShownSeen_one": "{{count}} angezeigten Beitrag als gesehen markieren",
+        "markShownSeen_other": "{{count}} angezeigte Beiträge als gesehen markieren",
+        "markSeenSuccess_one": "{{count}} Beitrag als gesehen markiert.",
+        "markSeenSuccess_other": "{{count}} Beiträge als gesehen markiert.",
+        "markSeenError": "Die Beiträge konnten nicht als gesehen markiert werden.",
+        "loadError": "Direkt veröffentlichte Beiträge konnten nicht geladen werden.",
+        "empty": "Keine Beiträge passen zu den Filtern.",
+        "unseen": "Neu",
+        "paired": "Rest: #{{id}}",
+        "reports_one": "{{count}} Meldung",
+        "reports_other": "{{count}} Meldungen",
+        "byline": "Von {{name}} am {{date}}",
+        "fields": "Felder: {{fields}}",
+        "revertedWithConflicts_one": "{{count}} später geänderte Feldgruppe blieb erhalten",
+        "revertedWithConflicts_other": "{{count}} später geänderte Feldgruppen blieben erhalten",
+        "markSeen": "Gesehen",
+        "revert": "Zurücknehmen",
+        "revertDialog": {
+          "title": "Beitrag zu „{{name}}“ zurücknehmen?",
+          "introEdit": "Feldgruppen, die noch den beigetragenen Wert zeigen, erhalten ihren vorherigen Wert und dessen Quellen zurück. Später geänderte Gruppen bleiben unverändert.",
+          "introNewEntry": "Der direkt veröffentlichte Eintrag wird aus der Kulturbibliothek entfernt. Verknüpfte Projektkulturen bleiben als eigene Kulturen erhalten.",
+          "blockers": {
+            "not_live": "Dieser Beitrag ist nicht mehr direkt veröffentlicht.",
+            "entry_not_published": "Der Eintrag ist nicht mehr veröffentlicht.",
+            "later_versions_one": "Der Eintrag wurde danach {{count}}-mal geändert. Prüfe ihn im Versionsverlauf.",
+            "later_versions_other": "Der Eintrag wurde danach {{count}}-mal geändert. Prüfe ihn im Versionsverlauf.",
+            "has_varieties": "Unter diesem allgemeinen Eintrag sind Sorten veröffentlicht. Entscheide zuerst über diese.",
+            "paired_proposal_pending": "Der übrige Teil dieses Beitrags wartet noch auf Prüfung. Entscheide zuerst darüber.",
+            "already_reverted": "Der Eintrag zeigt bereits wieder die vorherigen Werte.",
+            "conflict": "Alle Feldgruppen wurden danach geändert; die späteren Werte bleiben."
+          },
+          "groupStatus": {
+            "revertible": "Wird zurückgesetzt",
+            "conflict": "Später geändert – bleibt",
+            "already_reverted": "Bereits zurückgesetzt"
+          },
+          "values": "Vorher: {{previous}} · Jetzt: {{current}}",
+          "values_field": "{{field}} – vorher: {{previous}} · jetzt: {{current}}",
+          "confirm": "Zurücknehmen",
+          "confirmRemove": "Eintrag entfernen",
+          "success": "Der Beitrag wurde zurückgenommen.",
+          "changed": "Der Eintrag hat sich inzwischen geändert. Prüfe die aktuelle Vorschau.",
+          "error": "Der Beitrag konnte nicht zurückgenommen werden.",
+          "notRevertible": "Nichts zurückzunehmen",
+          "loadError": "Die Vorschau konnte nicht geladen werden."
+        }
+      },
+      "trust": {
+        "levels": {
+          "new": "Standard",
+          "established": "Vertrauenswürdig",
+          "review_required": "Prüfung erforderlich",
+          "contributions_disabled": "Beiträge gesperrt"
+        },
+        "levelHelp": {
+          "new": "Fehlende Werte und neue Sorten ohne Konflikt erscheinen direkt, alles andere wird geprüft.",
+          "established": "Darf zusätzlich ungeschützte Werte ändern und Anbaumethoden ergänzen. Geschützte Werte, Entfernungen und Zuordnungen bleiben in Prüfung. Keine Moderationsrechte.",
+          "review_required": "Jeder Beitrag wartet auf Prüfung.",
+          "contributions_disabled": "Keine Beiträge zur Kulturbibliothek. Das eigene Projekt bleibt voll nutzbar."
+        },
+        "errors": {
+          "trust_level_changed": "Eine andere Moderator:in hat die Stufe inzwischen geändert. Prüfe den aktuellen Stand.",
+          "trust_level_unchanged": "Das Konto hat diese Stufe bereits.",
+          "trust_reason_required": "Gib einen Grund an.",
+          "trust_reason_too_long": "Der Grund ist zu lang.",
+          "cannot_change_own_trust": "Deine eigene Stufe kannst du nicht ändern.",
+          "trust_change_forbidden": "Die Stufe dieses Kontos kann nur eine Bibliotheks-Administrator:in ändern.",
+          "generic": "Die Stufe konnte nicht gespeichert werden."
+        },
+        "manage": "Stufe verwalten",
+        "dialogTitle": "Beitragsstufe von {{name}}",
+        "current": "Aktuelle Stufe:",
+        "isModerator": "Moderationsrechte bestehen unabhängig davon.",
+        "noContributions": "Noch keine Beiträge.",
+        "levelLabel": "Stufe",
+        "reason": "Grund",
+        "reasonHint": "Nur für die Moderation sichtbar.",
+        "reasonRequired": "Gib zuerst einen Grund an",
+        "chooseOtherLevel": "Wähle eine andere Stufe",
+        "cannotChange": "Diese Stufe kannst du nicht ändern.",
+        "save": "Stufe speichern",
+        "saved": "{{name}} hat jetzt die Stufe „{{level}}“.",
+        "loadError": "Die Beitragsstufe konnte nicht geladen werden.",
+        "history": "Verlauf",
+        "noHistory": "Noch keine Änderungen.",
+        "transition": "{{date}}: {{from}} → {{to}} ({{name}})",
+        "listTitle": "Beitragsstufen",
+        "listIntro": "Konten mit einer anderen als der Standardstufe. Andere Konten erreichst du über ihre Beiträge.",
+        "listEmpty": "Alle Konten haben die Standardstufe.",
+        "listLoadError": "Die Beitragsstufen konnten nicht geladen werden.",
+        "changedAt": "seit {{date}}"
+      },
+      "policy": {
+        "stats": {
+          "queued": "Zu prüfen",
+          "live": "Direkt veröffentlicht",
+          "partial_submissions": "Teils direkt, teils in Prüfung",
+          "accepted": "Angenommen",
+          "partially_accepted": "Teilweise angenommen",
+          "rejected": "Abgelehnt",
+          "reverted": "Zurückgenommen",
+          "conflict": "Mit Konflikt"
+        },
+        "title": "Beitragsregeln",
+        "loadError": "Zahlen und Regeln konnten nicht geladen werden.",
+        "switchLabel": "Direkte Veröffentlichung für Standardkonten",
+        "switchOnHelp": "Aktiv: unkritische Beiträge erscheinen ohne Prüfung.",
+        "switchOffHelp": "Pausiert: alle Beiträge von Standardkonten werden geprüft.",
+        "lastPaused": "Pausiert am {{date}} von {{name}}: {{reason}}",
+        "lastResumed": "Fortgesetzt am {{date}} von {{name}}: {{reason}}",
+        "pausedNotice": "Die direkte Veröffentlichung ist pausiert. Vertrauenswürdige Konten veröffentlichen weiter direkt.",
+        "pauseTitle": "Direkte Veröffentlichung pausieren?",
+        "resumeTitle": "Direkte Veröffentlichung fortsetzen?",
+        "pauseMessage": "Ab sofort wartet jeder Beitrag von Standardkonten auf Prüfung. Bereits veröffentlichte Beiträge bleiben.",
+        "resumeMessage": "Unkritische Beiträge von Standardkonten erscheinen wieder ohne Prüfung.",
+        "pauseConfirm": "Pausieren",
+        "resumeConfirm": "Fortsetzen",
+        "paused": "Direkte Veröffentlichung pausiert.",
+        "resumed": "Direkte Veröffentlichung fortgesetzt.",
+        "switchChanged": "Eine andere Moderator:in hat die Einstellung inzwischen geändert.",
+        "switchError": "Die Einstellung konnte nicht gespeichert werden."
       }
     },
     "publishConfirm": {
@@ -1818,7 +1982,9 @@
       },
       "pendingDraftNotice": "Du hast bereits einen offenen Veröffentlichungsentwurf (Revision {{revision}}) für diese Kultur. Beim Absenden wird dieser Entwurf aktualisiert.",
       "pendingDuplicatesNotice_one": "Es liegt bereits 1 offener Vorschlag für denselben Eintrag vor. Die Moderation prüft mögliche Überschneidungen.",
-      "pendingDuplicatesNotice_other": "Es liegen bereits {{count}} offene Vorschläge für denselben Eintrag vor. Die Moderation prüft mögliche Überschneidungen."
+      "pendingDuplicatesNotice_other": "Es liegen bereits {{count}} offene Vorschläge für denselben Eintrag vor. Die Moderation prüft mögliche Überschneidungen.",
+      "reviewNoticeMixed": "Neue Einträge und fehlende Werte werden direkt veröffentlicht. Änderungen an bestehenden oder geschützten Werten prüft zuerst die Moderation.",
+      "contribute": "Beitragen"
     },
     "filters": {
       "variety": "Sorte",
@@ -1963,7 +2129,11 @@
       "proposalUpdated": "Dein offener Vorschlag wurde mit den neuen Werten aktualisiert.",
       "proposalUnchanged": "Dein offener Vorschlag enthält diese Änderungen bereits.",
       "proposalWithdrawn": "Dein offener Vorschlag wurde zurückgezogen, da die Werte wieder dem Bibliothekseintrag entsprechen.",
-      "proposalNoOp": "Keine Änderungen einzureichen – die Werte entsprechen bereits dem Bibliothekseintrag."
+      "proposalNoOp": "Keine Änderungen einzureichen – die Werte entsprechen bereits dem Bibliothekseintrag.",
+      "goesToReview": "wird zur Prüfung eingereicht",
+      "summaryPushMixed_one": "{{count}} Wert wird geteilt, davon {{review}} zur Prüfung",
+      "summaryPushMixed_other": "{{count}} Werte werden geteilt, davon {{review}} zur Prüfung",
+      "partlyPublished": "„{{name}}“ wurde abgeglichen. Ein Teil deiner Werte ist direkt veröffentlicht, der Rest wartet auf Prüfung durch die Moderation."
     },
     "unlink": {
       "menuItem": "Verknüpfung aufheben",
@@ -2244,7 +2414,9 @@
         "partially_approved": "Teilweise angenommen",
         "rejected": "Abgelehnt",
         "withdrawn": "Zurückgezogen",
-        "merged": "Zusammengeführt"
+        "merged": "Zusammengeführt",
+        "live": "Direkt veröffentlicht",
+        "reverted": "Zurückgenommen"
       },
       "kind": {
         "new_publish": "Neuer Eintrag",
@@ -2293,7 +2465,16 @@
         "accepted": "Übernommen",
         "rejected": "Nicht übernommen",
         "note": "Hinweis: {{note}}"
-      }
+      },
+      "liveShort": "Nicht von der Moderation geprüft",
+      "revertedShort": "Von der Moderation zurückgenommen",
+      "pairedPendingShort": "Rest in Prüfung: #{{id}}",
+      "pairedShort": "Gehört zu #{{id}}",
+      "liveMessage": "Dieser Beitrag wurde direkt veröffentlicht. Er wurde nicht von der Moderation geprüft und kann von ihr zurückgenommen werden.",
+      "revertedMessage": "Die Moderation hat diesen direkt veröffentlichten Beitrag am {{date}} zurückgenommen. Spätere Änderungen anderer blieben erhalten.",
+      "openPaired": "Anderen Teil öffnen",
+      "pairedQueuedMessage": "Die übrigen Werte dieses Beitrags warten als #{{id}} auf Prüfung.",
+      "pairedLiveMessage": "Der übrige Teil dieses Beitrags wurde als #{{id}} direkt veröffentlicht."
     },
     "publishPendingDraftUpdated": "Dein offener Entwurf für „{{name}}“ wurde mit den aktuellen Werten aktualisiert.",
     "publishPendingDraftUnchanged": "Dein offener Entwurf für „{{name}}“ ist bereits auf diesem Stand.",
@@ -2354,6 +2535,13 @@
         "saveSuccess": "Quellen und Schutz wurden gespeichert.",
         "saveError": "Quellen und Schutz konnten nicht gespeichert werden."
       }
+    },
+    "contributionOutcome": {
+      "mixed": "Ein Teil wurde direkt veröffentlicht, der Rest wartet auf Prüfung durch die Moderation."
+    },
+    "contributionErrors": {
+      "disabled": "Deine Beiträge zur Kulturbibliothek sind derzeit gesperrt. Deine Kulturen im Projekt kannst du weiter bearbeiten.",
+      "invalidValues": "Einige Werte sind ungültig. Korrigiere sie in der Kultur und versuche es erneut."
     }
   },
   "commands": {

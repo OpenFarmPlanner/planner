@@ -47,6 +47,13 @@ class ContributionMergedTargetSerializer(serializers.Serializer):
     public_crop_label = serializers.CharField(read_only=True)
 
 
+class PairedContributionSerializer(serializers.Serializer):
+    """The other half of a submission split into a live and a reviewed part (#2419)."""
+
+    id = serializers.IntegerField(read_only=True)
+    status = serializers.CharField(read_only=True)
+
+
 class ContributionStatusCountsSerializer(serializers.Serializer):
     """Header counts per contribution status."""
 
@@ -57,6 +64,8 @@ class ContributionStatusCountsSerializer(serializers.Serializer):
     rejected = serializers.IntegerField(read_only=True)
     withdrawn = serializers.IntegerField(read_only=True)
     merged = serializers.IntegerField(read_only=True)
+    live = serializers.IntegerField(read_only=True)
+    reverted = serializers.IntegerField(read_only=True)
 
 
 class ContributionCommentSerializer(serializers.Serializer):
@@ -84,6 +93,8 @@ class ContributionListSerializer(serializers.ModelSerializer):
     reviewer = serializers.SerializerMethodField()
     merged_into = serializers.SerializerMethodField()
     can_withdraw = serializers.SerializerMethodField()
+    # A submission split into a live and a reviewed half links both (#2419).
+    paired_contribution = serializers.SerializerMethodField()
 
     class Meta:
         model = PublicCropChangeProposal
@@ -108,6 +119,9 @@ class ContributionListSerializer(serializers.ModelSerializer):
             'withdrawn_at',
             'merged_into',
             'can_withdraw',
+            'paired_contribution',
+            'routing',
+            'reverted_at',
             'created_at',
             'updated_at',
         ]
@@ -149,6 +163,13 @@ class ContributionListSerializer(serializers.ModelSerializer):
     @extend_schema_field(ContributionMergedTargetSerializer(allow_null=True))
     def get_merged_into(self, obj: PublicCropChangeProposal) -> dict[str, Any] | None:
         return contributions.serialize_merged_into(obj)
+
+    @extend_schema_field(PairedContributionSerializer(allow_null=True))
+    def get_paired_contribution(self, obj: PublicCropChangeProposal) -> dict[str, Any] | None:
+        paired = obj.paired_contribution
+        if paired is None:
+            return None
+        return {'id': paired.pk, 'status': paired.status}
 
     def get_can_withdraw(self, obj: PublicCropChangeProposal) -> bool:
         if self.context.get('is_project_view'):

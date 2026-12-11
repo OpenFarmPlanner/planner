@@ -605,7 +605,7 @@ and exact-commit release suite. The PR smoke manifest is unchanged.
 
 ## Required PR smoke journeys
 
-Application PRs run seven existing journeys in three isolated production-build
+Application PRs run eight existing journeys in three isolated production-build
 Chrome/Django jobs. Each numbered Playwright test list under
 [`scripts/ci/pr-smoke/`](../scripts/ci/pr-smoke) identifies a file and exact
 title path. Review a roster change together with the persistence assertion it
@@ -614,7 +614,7 @@ roster, skipped case, duplicate or unexpected result fails the shard.
 
 | Shard | Journeys | Evidence |
 |---|---|---|
-| 1 | Registration and public crop library writes | A newly registered account reaches the unconfirmed-login flow. The library journey imports into a project, edits the published entry as a library moderator and inspects its versions. |
+| 1 | Registration and public crop library writes | A newly registered account reaches the unconfirmed-login flow. The library journey imports into a project, edits the published entry as a library moderator and inspects its versions. The #2419 journey publishes a fresh account's new variety directly, queues its own notes and records a moderator's trust decision (the E2E backend activates `CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED`). |
 | 2 | First project and harvest recording | The newly created demo project supplies real records on multiple routes. A harvest save recovers after an interrupted request, splits allocations and survives reload. |
 | 3 | Planting plan, import/restore and export | Creating a mobile plan persists the selected bed. Restoring a project snapshot reverses spreadsheet and library imports. The downloaded JSON and database agree on localized companion notes. |
 

@@ -344,7 +344,7 @@ test('publication returns keyboard focus to the crop row when its status changes
     await page.keyboard.press('Enter');
 
     const dialog = page.getByRole('dialog', { name: `Sorte „${variety}“ veröffentlichen` });
-    const submit = dialog.getByRole('button', { name: /Jetzt veröffentlichen|Zur Prüfung einreichen/ });
+    const submit = dialog.getByRole('button', { name: 'Beitragen', exact: true });
     await expect(submit).toBeEnabled();
     const [published] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith(`/api/crops/${crop.id}/publish-public/`)
@@ -683,8 +683,10 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     expect(syncPush.operation).toBe('pending_moderation');
     const syncProposalId = syncPush.change_proposal.id;
 
-    const speciesList = await apiRequest<{ results: CropSpecies[] }>(memberPage, 'GET', '/crop-species/');
-    const extraSpecies = speciesList.results[0];
+    // A Sorte of a species without a published general entry would also create that entry, which an
+    // ordinary account submits for review as a whole (#2419); its own species keeps this independent
+    // of what other specs published.
+    const extraSpecies = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name: `Synthetic draft species ${scenarioId}` });
     const draftCrop = await apiRequest<Crop>(memberPage, 'POST', '/crops/', {
       name: extraSpecies.name,
       variety: `E2E Entwurf ${Date.now()}`,
@@ -1064,6 +1066,124 @@ test('a moderator approves several reviewed contributions at once and keeps a st
     await expectNoHorizontalPageOverflow(page);
     await page.screenshot({ path: testInfo.outputPath('bulk-preview-800x375.png'), animations: 'disabled' });
     await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+  } finally {
+    await memberContext.close();
+    await resetE2EScenario(request, scenarioId);
+  }
+});
+
+test('a fresh account publishes a new variety directly, its override waits, and a moderator grants trust (#2419)', async ({ page, browser, request }, testInfo) => {
+  test.setTimeout(150_000);
+  const scenarioId = `live-contributions-${Date.now()}`;
+  const memberContext = await browser.newContext({ locale: 'de-DE' });
+  const memberPage = await memberContext.newPage();
+
+  try {
+    await invokeE2EAction(request, 'reset', { scenario_id: scenarioId });
+    const fixture = await invokeE2EAction(request, 'setup', {
+      scenario_id: scenarioId,
+      invitation_state: 'pending',
+      library_moderator: true,
+      invitee_new_trust: true,
+    }) as {
+      inviteUrl: string;
+      admin: { email: string; password: string };
+      invitee: { email: string; password: string };
+    };
+
+    // 1. The moderator publishes an entry, which also publishes its general entry.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/login');
+    await fillLoginForm(page, fixture.admin);
+    await submitLoginFormAndAwaitApp(page, fixture.admin);
+    const stamp = Date.now();
+    const published = await publishUniquePublicCrop(page, `E2E Basis ${stamp}`);
+    const species = (await apiRequest<{ results: CropSpecies[] }>(page, 'GET', '/crop-species/'))
+      .results.find((row) => row.name === published.name);
+    expect(species).toBeTruthy();
+
+    // 2. A fresh account publishes a new variety: the identity and the missing sowing depth go
+    //    live, its own notes wait for review as one proposal on the published variety.
+    await memberPage.setViewportSize({ width: 1440, height: 900 });
+    await memberPage.goto(fixture.inviteUrl);
+    await fillLoginForm(memberPage, fixture.invitee);
+    await submitLoginFormAndAwaitApp(memberPage, fixture.invitee);
+    const variety = `E2E Direkt ${stamp}`;
+    const crop = await apiRequest<Crop>(memberPage, 'POST', '/crops/', {
+      name: species?.name,
+      variety,
+      crop_species: species?.id,
+      cultivation_type: 'pre_cultivation',
+      cultivation_types: ['pre_cultivation'],
+      growth_duration_days: 42,
+      harvest_duration_days: 14,
+      sowing_depth_m: 0.02,
+      sowing_depth_max_m: 0.03,
+      notes: 'Eigene Beobachtung vom Versuchsbeet.',
+    });
+    const result = await apiRequest<{
+      operation: string;
+      public_crop: { id: number };
+      change_proposal: { id: number; status: string } | null;
+      contribution: { live_groups: Array<{ group: string }>; pending_groups: Array<{ group: string }> };
+    }>(memberPage, 'POST', `/crops/${crop.id}/publish-public/`, {
+      accepted_public_library_terms: true,
+      crop_species_id: species?.id,
+      original_language_code: 'de',
+    });
+    expect(result.operation).toBe('created');
+    expect(result.change_proposal?.status).toBe('pending');
+    expect(result.contribution.pending_groups.map((group) => group.group)).toContain('notes');
+    const entry = await apiRequest<{ status: string; notes: string }>(
+      memberPage, 'GET', `/public-crops/${result.public_crop.id}/`,
+    );
+    expect(entry.status).toBe('published');
+    expect(entry.notes ?? '').not.toContain('Versuchsbeet');
+
+    // 3. My contributions shows the live half as not reviewed and names its queued half.
+    await memberPage.goto('/app/crop-library?view=contributions');
+    await expect(memberPage.getByTestId('my-contributions-view')).toBeVisible();
+    await expect(memberPage.getByTestId('contributions-filter-live')).toContainText('(1)');
+    await expect(memberPage.getByTestId('contributions-filter-pending')).toContainText('(1)');
+    await expect(memberPage.getByText(/Nicht von der Moderation geprüft · Rest in Prüfung: #/).first()).toBeVisible();
+    await memberPage.screenshot({ path: testInfo.outputPath('live-my-contributions-1440x900.png'), animations: 'disabled' });
+
+    // 4. The moderator sees the direct publication outside the queue and grants trust from it.
+    await page.goto('/app/public-library-moderation');
+    await waitForPageStable(page);
+    const feed = page.getByTestId('live-contributions-panel');
+    const row = feed.locator('li', { hasText: variety });
+    await expect(row).toBeVisible();
+    await expect(page.getByTestId('contribution-stat-partial_submissions')).not.toHaveText('0');
+    await page.screenshot({ path: testInfo.outputPath('live-moderation-1440x900.png'), animations: 'disabled', fullPage: true });
+    await row.getByRole('button', { name: 'Stufe verwalten' }).click();
+    const dialog = page.getByRole('dialog', { name: /^Beitragsstufe von / });
+    await dialog.getByRole('radio', { name: /^Vertrauenswürdig/ }).check();
+    await dialog.getByRole('textbox', { name: /Grund/ }).fill('Verlässliche Sortenangaben');
+    await dialog.getByRole('button', { name: 'Stufe speichern' }).click();
+    await expect(dialog.getByText('Verlässliche Sortenangaben')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    const feedRows = await apiRequest<{ results: Array<{ public_crop: { id: number }; contributor: { id: number } }> }>(
+      page, 'GET', '/public-crops/live-contributions/?seen=all',
+    );
+    const contributorId = feedRows.results.find((item) => item.public_crop.id === result.public_crop.id)?.contributor.id;
+    const trust = await apiRequest<{ trust_level: string; transitions: Array<{ reason: string }> }>(
+      page, 'GET', `/public-crops/contributor-trust/${contributorId}/`,
+    );
+    expect(trust.trust_level).toBe('established');
+    expect(trust.transitions[0]?.reason).toBe('Verlässliche Sortenangaben');
+
+    // 5. "Seen" is recorded separately from a review, and the phone layout keeps every control reachable.
+    await row.getByRole('button', { name: 'Gesehen' }).click();
+    await expect(feed.locator('li', { hasText: variety })).toHaveCount(0);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await waitForPageStable(page);
+    await expectNoHorizontalPageOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath('live-moderation-375x800.png'), animations: 'disabled', fullPage: true });
+    await memberPage.setViewportSize({ width: 375, height: 800 });
+    await waitForPageStable(memberPage);
+    await expectNoHorizontalPageOverflow(memberPage);
+    await memberPage.screenshot({ path: testInfo.outputPath('live-my-contributions-375x800.png'), animations: 'disabled', fullPage: true });
   } finally {
     await memberContext.close();
     await resetE2EScenario(request, scenarioId);

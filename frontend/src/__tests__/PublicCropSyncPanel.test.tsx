@@ -13,6 +13,7 @@ import {
   syncColumnAccent,
   syncColumnTextColor,
 } from '../crops/publicCropSyncStyles';
+import { ContributorTrustActive } from './helpers/contributorTrust';
 
 /**
  * `-webkit-line-clamp` truncation is detected via `scrollHeight` vs.
@@ -69,6 +70,11 @@ const CHANGES: PublicCropSyncFieldChange[] = [
   { field: 'growth_duration_days', local_value: 60, public_value: 50, pushable: true },
   { field: 'harvest_duration_days', local_value: 20, public_value: 25, pushable: true },
   { field: 'notes', local_value: 'Mein Text', public_value: '', pushable: true },
+];
+
+const MIXED_REVIEW_CHANGES: PublicCropSyncFieldChange[] = [
+  { field: 'growth_duration_days', local_value: 60, public_value: null, pushable: true },
+  { field: 'germination_temperature_optimal', local_value: 30, public_value: 20, pushable: true, requires_review_for_push: true },
 ];
 
 function Harness({
@@ -160,6 +166,24 @@ describe('PublicCropSyncPanel', () => {
     render(<Harness requiresModeration />);
 
     expect(summary()).toHaveTextContent('1 Wert wird zur Prüfung eingereicht.');
+  });
+
+  it('says which shared values go to review when the others publish directly (#2419)', () => {
+    render(<ContributorTrustActive><Harness changes={MIXED_REVIEW_CHANGES} /></ContributorTrustActive>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alle meine Werte' }));
+    expect(summary()).toHaveTextContent('2 Werte werden geteilt, davon 1 zur Prüfung.');
+    expect(screen.getByTestId('public-crop-sync-review-hint-germination_temperature_optimal'))
+      .toHaveTextContent('wird zur Prüfung eingereicht');
+    expect(screen.queryByTestId('public-crop-sync-review-hint-growth_duration_days')).not.toBeInTheDocument();
+  });
+
+  it('keeps the earlier wording while contributor trust is inactive (#2419)', () => {
+    render(<Harness changes={MIXED_REVIEW_CHANGES} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alle meine Werte' }));
+    expect(summary()).toHaveTextContent('2 Werte werden in der Kulturbibliothek aktualisiert');
+    expect(screen.queryByTestId('public-crop-sync-review-hint-germination_temperature_optimal')).not.toBeInTheDocument();
   });
 
   it('keeps a field that cannot be pushed on the library side', () => {

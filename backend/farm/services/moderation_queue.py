@@ -102,8 +102,14 @@ def classify_contribution_kind(proposal: PublicCropChangeProposal) -> str:
 
 
 def moderation_queue_base_queryset() -> QuerySet[PublicCropChangeProposal]:
-    """Return proposals with all relations needed for constant-query list serialization."""
-    return PublicCropChangeProposal.objects.select_related(
+    """Return proposals with all relations needed for constant-query list serialization.
+
+    Contributions published directly (#2419) are no decisions: they live in
+    the recent-live feed, never in this queue.
+    """
+    return PublicCropChangeProposal.objects.exclude(status__in=(
+        PublicCropChangeProposal.STATUS_LIVE, PublicCropChangeProposal.STATUS_REVERTED,
+    )).select_related(
         'public_crop',
         'public_crop__crop_species',
         'proposed_by__public_profile',

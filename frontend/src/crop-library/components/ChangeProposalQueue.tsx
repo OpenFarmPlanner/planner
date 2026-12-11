@@ -26,8 +26,10 @@ import {
 import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 import MergeTypeOutlinedIcon from '@mui/icons-material/MergeTypeOutlined';
+import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
 import type {
+  CropLibraryContributionRouteReason,
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
   PublicCropBulkApprovalResult,
@@ -100,6 +102,29 @@ export interface ChangeProposalQueueProps {
   /** With `onBulkApprove`, lets a moderator select and approve several proposals (#2394). */
   loadBulkPreview?: (proposalIds: number[]) => Promise<PublicCropBulkApprovalPreview>;
   onBulkApprove?: (items: PublicCropBulkApprovalItem[]) => Promise<PublicCropBulkApprovalResult>;
+  /** Opens the contributor's trust controls (#2419). */
+  onManageContributor?: (userId: number) => void;
+  /** Explains the policy's review reasons and the published half (#2419, only once active). */
+  showRoutingDetails?: boolean;
+}
+
+/** Review reasons a moderator gets explained; others are not shown (#2419). */
+const REVIEW_REASONS = new Set<CropLibraryContributionRouteReason>([
+  'protected', 'changes_existing_value', 'overrides_inherited', 'removes_value', 'cultivation_methods',
+  'risky_group', 'sources_need_review', 'identity', 'account_review_required', 'api_token', 'declared_agent',
+  'direct_publication_paused', 'new_general_entry', 'possible_duplicate', 'identity_ambiguous',
+  'entry_not_published',
+]);
+
+/** Why the policy queued a proposal instead of publishing it, once per reason. */
+function proposalReviewReasons(proposal: PublicCropChangeProposal): CropLibraryContributionRouteReason[] {
+  const routing = proposal.routing;
+  if (!routing) return [];
+  const reasons = [
+    ...(routing.whole_review_reason ? [routing.whole_review_reason] : []),
+    ...routing.groups.filter((group) => group.route === 'review').map((group) => group.reason),
+  ];
+  return [...new Set(reasons)].filter((reason) => REVIEW_REASONS.has(reason));
 }
 
 /** Why a review cannot be approved, as the dialog states it. */
@@ -145,6 +170,8 @@ export default function ChangeProposalQueue({
   onMerge,
   loadBulkPreview,
   onBulkApprove,
+  onManageContributor,
+  showRoutingDetails = false,
 }: ChangeProposalQueueProps) {
   const { t, i18n } = useTranslation('crops');
   const theme = useTheme();
@@ -266,6 +293,7 @@ export default function ChangeProposalQueue({
           ? t('library.moderation.contributions.groups.rejectOnly')
           : '';
   const reviewStatusMessage = groupReview ? REVIEW_STATUS_MESSAGES[groupReview.status] : undefined;
+  const reviewReasons = reviewing && showRoutingDetails ? proposalReviewReasons(reviewing) : [];
 
   return (
     <Paper component="section" aria-labelledby={titleId} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
@@ -426,12 +454,38 @@ export default function ChangeProposalQueue({
                     })
                     : t('library.moderation.contributions.dialogIntroEdit', { name: entryLabel(reviewing) })}
               </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {t('library.moderation.contributions.proposedBy', {
-                  name: reviewing.proposed_by_label || t('library.anonymousAuthor'),
-                  date: formatDate(reviewing.created_at),
-                })}
-              </Typography>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                <Typography variant="body2" color="text.secondary">
+                  {t('library.moderation.contributions.proposedBy', {
+                    name: reviewing.proposed_by_label || t('library.anonymousAuthor'),
+                    date: formatDate(reviewing.created_at),
+                  })}
+                </Typography>
+                {onManageContributor && typeof reviewing.contributor_id === 'number' ? (
+                  <Button
+                    size="small"
+                    startIcon={<ManageAccountsOutlinedIcon />}
+                    disabled={busyAction !== null}
+                    onClick={() => onManageContributor(reviewing.contributor_id as number)}
+                  >
+                    {t('library.moderation.trust.manage')}
+                  </Button>
+                ) : null}
+              </Stack>
+              {reviewReasons.length > 0 ? (
+                <Typography variant="body2" color="text.secondary" data-testid="proposal-review-reasons">
+                  {t('library.moderation.contributions.reviewReasons', {
+                    reasons: reviewReasons
+                      .map((reason) => t(`library.moderation.contributions.reviewReason.${reason}`))
+                      .join(', '),
+                  })}
+                </Typography>
+              ) : null}
+              {showRoutingDetails && reviewing.paired_contribution ? (
+                <Alert severity="info" data-testid="proposal-paired-live">
+                  {t('library.moderation.contributions.pairedLive', { id: reviewing.paired_contribution })}
+                </Alert>
+              ) : null}
               <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
                 <Chip
                   size="small"

@@ -35,7 +35,9 @@
     "public_crop_change_proposal_reviewed_partially_approved": "Your contribution to \"{{name}}\" was partially approved.",
     "public_crop_change_proposal_reviewed_rejected": "Your contribution to \"{{name}}\" was rejected.",
     "public_crop_change_proposal_reviewed": "Your contribution to \"{{name}}\" was reviewed.",
-    "public_crop_trade_name_reported": "The trade name \"{{name}}\" of the variety \"{{variety}}\" was reported."
+    "public_crop_trade_name_reported": "The trade name \"{{name}}\" of the variety \"{{variety}}\" was reported.",
+    "crop_library_moderation_summary": "Crop library – pending review: {{pending}} · published directly, not yet seen: {{unseen_live}}",
+    "public_crop_change_proposal_reviewed_reverted": "Your directly published contribution to \"{{name}}\" was reverted by the moderation team."
   },
   "reviewFeedback": {
     "label": "Moderator feedback",

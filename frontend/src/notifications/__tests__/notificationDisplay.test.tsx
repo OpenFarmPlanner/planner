@@ -189,3 +189,43 @@ describe('partial review decision notification (#2415)', () => {
     expect(screen.queryByTestId('notification-group-outcomes')).not.toBeInTheDocument();
   });
 });
+
+describe('crop library contribution policy notifications (#2419)', () => {
+  it('summarizes queued and unseen direct publications in one moderator notification', () => {
+    const summary = {
+      id: 30,
+      notification_type: 'crop_library_moderation_summary',
+      message: '3 crop-library contributions await review; 2 published directly are not yet seen.',
+      context: { pending: 3, unseen_live: 2 },
+      target_type: 'public_library_moderation',
+      target_id: null,
+      is_read: false,
+      created_at: new Date().toISOString(),
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={summary} />);
+
+    expect(screen.getByText(
+      'Kulturbibliothek – zu prüfen: 3 · direkt veröffentlicht und noch nicht gesehen: 2',
+    )).toBeInTheDocument();
+    expect(getNotificationLink(summary)).toBe('/app/public-library-moderation');
+  });
+
+  it('tells a contributor that a direct publication was reverted, not reviewed', () => {
+    const reverted = {
+      id: 31,
+      notification_type: 'public_crop_change_proposal_reviewed',
+      message: 'Your contribution to "Spinat (Matador)" was reverted.',
+      context: { name: 'Spinat (Matador)', status: 'reverted', kind: 'edit', proposal: '21' },
+      target_type: 'public_crop',
+      target_id: 7,
+      is_read: false,
+      created_at: new Date().toISOString(),
+    } as unknown as AppNotification;
+
+    render(<NotificationItemContent notification={reverted} />);
+
+    expect(screen.getByText(/direkt veröffentlichter Beitrag zu „Spinat \(Matador\)“ wurde von der Moderation zurückgenommen/))
+      .toBeInTheDocument();
+  });
+});

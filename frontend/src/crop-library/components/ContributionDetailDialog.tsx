@@ -177,6 +177,38 @@ export function ContributionDetailDialog({
               ) : null}
             </Stack>
 
+            {detail.status === 'live' || detail.status === 'reverted' ? (
+              <Alert severity="info" data-testid="contribution-live-notice">
+                {detail.status === 'live'
+                  ? t('library.contributions.liveMessage')
+                  : t('library.contributions.revertedMessage', {
+                    date: detail.reverted_at ? formatDate(detail.reverted_at) : '',
+                  })}
+              </Alert>
+            ) : null}
+            {detail.paired_contribution ? (
+              <Alert
+                severity="info"
+                data-testid="contribution-paired-notice"
+                action={onOpenContribution ? (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => onOpenContribution(detail.paired_contribution!.id)}
+                  >
+                    {t('library.contributions.openPaired')}
+                  </Button>
+                ) : undefined}
+              >
+                {t(
+                  detail.status === 'live' || detail.status === 'reverted'
+                    ? 'library.contributions.pairedQueuedMessage'
+                    : 'library.contributions.pairedLiveMessage',
+                  { id: detail.paired_contribution.id },
+                )}
+              </Alert>
+            ) : null}
+
             {detail.status === 'merged' && detail.merged_into ? (
               <Alert
                 severity="info"

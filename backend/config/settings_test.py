@@ -19,6 +19,10 @@ ADMINS: list[tuple[str, str]] = []
 TURNSTILE_SITE_KEY = ''
 TURNSTILE_SECRET_KEY = ''
 
+# Off as in every deployment, whatever a local .env says; tests of the
+# risk-based contribution flow (#2419) enable it with override_settings.
+CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED = False
+
 # Tests run on in-memory SQLite by default. TEST_DB_ENGINE=postgres runs them
 # against PostgreSQL instead (connection from the DB_* variables, as in
 # settings.py), which the CI job for PostgreSQL-only behavior uses: row locks

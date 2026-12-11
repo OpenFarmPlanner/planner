@@ -5,38 +5,53 @@ contributions go live or are reviewed first, and how fast any account may
 write.
 
 This is anti-abuse plumbing, not a permission system. Trust level never
-decides *whether* someone may do something; project membership and the
-moderator/admin roles still do that. It only decides whether a crop-library
-contribution applies immediately or waits in a queue. Write rates are the
-same for every account ([Rate limits](#rate-limits)).
+decides *whether* someone may do something in their project; project
+membership and the moderator/admin roles still do that. It only decides how a
+crop-library contribution is routed: which field groups apply immediately,
+which wait in a queue, and (for a restricted account) whether the account
+contributes at all. Trust never grants a moderator role, token decision
+permissions or the moderator-only library editor. Write rates are the same
+for every account ([Rate limits](#rate-limits)).
 
 ## Contents
 
-- [The two levels](#the-two-levels)
+- [The levels](#the-levels)
 - [No automatic promotion](#no-automatic-promotion)
 - [Rate limits](#rate-limits)
 - [Data-growth guard rails](#data-growth-guard-rails)
 - [What the "new" level restricts](#what-the-new-level-restricts)
 - [Moderated crop-library contributions](#moderated-crop-library-contributions)
+- [Risk-based contributions](#risk-based-contributions) (#2419)
+  - [Activation](#activation)
 - [Provenance flags](#provenance-flags)
 - [Registration hardening](#registration-hardening) (incl. activation email resend)
 - [Settings reference](#settings-reference)
 - [Known gaps](#known-gaps)
 
-## The two levels
+## The levels
 
 `accounts.models.AccountTrustProfile` holds one row per user, created lazily.
+The stored values `new` and `established` keep their spelling; the UI calls
+them *Standard* and *Vertrauenswürdig*.
 
 | Level | Constant | Meaning |
 |---|---|---|
-| `new` | `AccountTrustProfile.TRUST_NEW` | The default for every account. Crop-library contributions are queued for review. |
-| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | Granted explicitly only: own-crop publications and contributions to the crop library apply live. |
+| `new` | `AccountTrustProfile.TRUST_NEW` | The default for every account (*ordinary contributor*). Low-risk, genuinely missing values and new non-conflicting varieties publish directly; everything else is reviewed ([Risk-based contributions](#risk-based-contributions)). |
+| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | *Trusted contributor*, granted explicitly only. May additionally change unprotected values and add cultivation methods; protected values, removals and identity changes stay reviewed. Together with the moderator role it makes a library editor whose contributions publish completely. |
+| `review_required` | `AccountTrustProfile.TRUST_REVIEW_REQUIRED` | Restricted: every contribution is queued, whatever it changes. |
+| `contributions_disabled` | `AccountTrustProfile.TRUST_CONTRIBUTIONS_DISABLED` | Restricted: publish, the push part of a sync or link, trade names, translations and restores of library entries are refused with `403 library_contributions_disabled`. The account's own projects, imports and private crops are unaffected. |
 
-There is deliberately no third level. `accounts.trust.
-grant_established_trust()` is the only way to make an account established;
-tests, E2E fixtures and local development data use it. There is no grant or
-revocation UI yet: that, and any risk-based direct publication, belong to a
-later policy issue.
+Moderators change a level in the moderation page (*Beitragsstufe*), always
+with a reason; `accounts.trust.set_contributor_trust()` records each change
+as an `AccountTrustTransition` (subject, actor, from, to, reason, time) and
+refuses a stale decision (`409 trust_level_changed`), an unchanged level and a
+change of the moderator's own level. Changing the level of another moderator,
+staff member or superuser needs a library admin. A decision takes effect on
+the account's next request: the policy reads the stored level every time.
+`grant_established_trust()` remains for tests, E2E fixtures and local
+development data. Deleting an account detaches it from the transitions it
+made (actor) and clears the reason of those about it, so the history stays
+neutral (#2307).
 
 ## No automatic promotion
 
@@ -53,7 +68,10 @@ moderator deciding it.
 Now `accounts.trust.resolve_trust_level(user)` only reads the stored level
 and never changes it (nor creates the profile row), so the GET preview that
 asks "will this publish be moderated?" no longer writes. An account becomes
-established only through `grant_established_trust()`.
+established only through a moderator's explicit decision
+(`set_contributor_trust()`) or, in tests and fixtures,
+`grant_established_trust()`. Nothing in #2419 counts contributions, age or
+activity towards a level.
 
 Migration `accounts/0022_no_automatic_library_trust` revoked the automatic
 promotions that already existed. Production had no other way to become
@@ -194,7 +212,9 @@ the projects with the most rows, with their crops and history size.
 
 ## What the "new" level restricts
 
-**1. Crop-library contributions go through moderation.** See below.
+**1. Crop-library contributions are routed by risk.** Only low-risk,
+genuinely missing values and new non-conflicting varieties publish directly;
+see [Risk-based contributions](#risk-based-contributions).
 
 **2. A cap on standing moderation backlog per account.**
 `farm.crops.moderation.pending_queue_limit_exceeded()` rejects a new
@@ -247,16 +267,22 @@ decision point. It returns true for:
 - any session-authenticated user still at the `new` trust level, however
   old or active the account is.
 
-Explicitly established users on a normal session keep the live
-publish/contribution behavior.
+Explicitly established moderators on a normal session keep the live editor
+behavior; trust alone never opens the editor (#2417).
 
-| Caller | Crop-library write |
+| Caller | Editor write, restore (`requires_moderation_queue`) |
 |---|---|
-| Session, `established` (explicit grant) | Applies live |
+| Moderator session, `established` | Applies live |
 | Session, `new` (including revoked automatic promotions) | Queued as a `PublicCropChangeProposal` |
 | API token, any trust level | Queued as a `PublicCropChangeProposal` |
 | Superuser's token with `library_direct_edit` | Applies live; `base_version` required, origin recorded in the version |
 | Anonymous | Rejected earlier by authentication, never reaches this check |
+
+Since #2419 this decision only covers the moderator-only editor and
+`revert/`. Contributions from a project crop (`publish-public`, the push part
+of `public-sync` and of `link-public-crop`) are routed per field group by the
+contribution policy described in
+[Risk-based contributions](#risk-based-contributions).
 
 Queued edits and explicit change proposals both validate the proposed fields
 against the published target and use the submitting request's language for
@@ -574,6 +600,144 @@ writes the library live is a superuser's opted-in direct library edit token
 `api_token_library_admin_actions` and granted by `ApiTokenAccessPermission`
 only while `edits_library_directly()` holds. Widening that exception needs an
 owner decision.
+
+## Risk-based contributions
+
+### Activation
+
+Everything in this section is behind `CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED`
+(`backend/config/settings.py`). It is **off by default** in every
+environment, production included. While it is off:
+
+- every contribution is queued or published live exactly as before #2419
+  (`ContributionPolicy.legacy` from `requires_moderation_queue`): no direct
+  publication by standard accounts, no live/queued split, no live rows;
+- moderators get one notification per pending proposal as before, never the
+  grouped summary;
+- the trust, emergency-switch, live-feed, revert and counts endpoints answer
+  `404`, and the trust services refuse with `contributor_trust_inactive`, so
+  no `AccountTrustTransition` or switch event is written;
+- the user payload (`/auth/me/`) reports
+  `crop_library_contributor_trust_enabled: false`, and the frontend hides the
+  new moderation panels, the trust dialog, the "Direkt veröffentlicht" status
+  and the routing hints, keeping the earlier wording.
+
+The schema migrations ship either way. The owner decided (#2528) that the
+boundary is production processing, not merge order: switch the setting on in
+production only after the privacy text and the timely user notice (#2528)
+and the retention rule for the new records (#2531) are live. The user
+release note and the user-manual chapter ship with that activation, not
+before. Tests and the E2E backend (`frontend/playwright.webservers.ts`)
+enable it explicitly where they cover the activated flow.
+
+### The policy
+
+Issue #2419 replaced "the whole contribution is live or queued" for
+contributions from a project crop with a decision per coherent field group,
+against the entry's actual effective value and provenance. The policy lives
+in `farm/services/public_crop_contribution_policy.py`; the writes, the
+recent-live feed, the conflict-aware revert, the counts and the summary
+notification live in `farm/services/live_contributions.py`.
+
+**Who contributes** (`resolve_contribution_policy(request)`, read on every
+request):
+
+| Tier | Who | Routing |
+|---|---|---|
+| `moderator` | Moderator session with `established` trust | Everything live (library editor) |
+| `direct_token` | Superuser's token with `library_direct_edit` (#1650) | Everything live, unchanged |
+| `trusted` | Session, `established`, no moderator role | Live: missing values, unprotected changes, cultivation-method additions, new unambiguous entries. Reviewed: protected or inherited-protected values, removals, identity changes, ambiguous identities |
+| `ordinary` | Session, `new` | Live: missing values in the low-risk groups (`ORDINARY_LOW_RISK_GROUPS`), a value equal to the inherited one, a new non-conflicting variety identity under an existing published general entry. Reviewed: everything else |
+| `review_required` | Restricted account | Everything reviewed |
+| `contributions_disabled` | Restricted account | Refused (`403 library_contributions_disabled`) |
+| `api_token` | Any other project token | Everything reviewed |
+| `declared_agent` | `X-Client-Declared-Type: agent` on a session | Everything reviewed (a declaration only ever makes routing stricter) |
+
+**What is reviewed for an ordinary contributor:** a change to an existing
+effective value, a local value overriding an inherited one, a removal (only
+possible through renewed publication of an own entry; a sync push of an empty
+value is refused), any protected group, cultivation-method additions or
+removals, free text, sources, plant health, neighbours, quantities outside the
+low-risk list, a new general entry for an existing crop species, a possible
+duplicate and an ambiguous identity. Trade names keep their own live policy
+(D4 below). Invalid values fail validation with `400
+invalid_contribution_values` for every account before anything is published
+or queued.
+
+**Mixed submissions.** The live groups are applied first, in the same
+transaction, and recorded as a `PublicCropChangeProposal` with status `live`
+(`live_version`, `routing`); the reviewed groups become one consolidated
+pending proposal on the entry. Both rows point at each other through
+`paired_contribution`, so My contributions shows the published half as
+*Direkt veröffentlicht – nicht von der Moderation geprüft* and the queued half
+as *In Prüfung*, and the moderator's review dialog names the published half.
+Example: a fresh account publishes the new variety *Spinat (Matador)*: the
+variety goes live and inherits the general entry's values; its own growth
+duration fills a gap and goes live too, while its override of the protected
+germination temperature waits as an edit proposal. No intermediate state is
+invalid: the variety exists only once its identity is accepted, and an
+override that is not yet accepted is simply inherited.
+
+**Duplicates without fuzzy detection.** #2421 (fuzzy duplicate detection) is
+not available yet, so identity checks are exact (normalized name and
+variety); an existing pending identity, an exact duplicate or an unresolved
+general entry sends the whole publication to review.
+
+**Budgets.** The #2376 write budgets apply to every route
+(`is_library_write` now also counts `link-public-crop` with shared fields).
+The pending cap of `PUBLIC_CROP_MAX_PENDING_PROPOSALS_PER_USER` is checked
+before any live part of a mixed submission is written, so a full queue
+returns `429` and publishes nothing.
+
+**Emergency switch.** `accounts.trust.set_direct_publication_enabled()`
+pauses direct publication for ordinary contributors (`CropLibraryPublicationSwitchEvent`,
+with actor, reason and time; stale toggles get `409
+publication_switch_changed`). While it is off, ordinary contributions are
+reviewed completely; trusted contributors, moderators and the #1650 token are
+unaffected. The moderation page shows the switch and its last change.
+
+**Moderator surfaces** (`farm/crops/views/library_contribution_moderation.py`,
+moderator browser sessions only; every token, including the read-only
+moderation token of #2503, and MCP are refused, so trust can never be
+granted or used through a token):
+
+- `GET /public-crops/live-contributions/` — the recent-live feed, filtered by
+  status (`live`, `reverted`, `all`), seen state, kind, date range,
+  contributor's public name, entry and open reports. `POST .../mark-seen/`
+  records that a moderator looked at rows; *seen* is separate from
+  *reviewed* and never approves anything. Live rows never enter the
+  moderation queue.
+- `GET .../<id>/revert-preview/` and `POST .../<id>/revert/` — the
+  conflict-aware revert through the existing version history. Only groups
+  that still show the contributed value are restored, together with the
+  provenance the restored version had (none if it had none); a group a later
+  edit changed is reported as a conflict and stays. A live new entry is
+  removed (`removal_reason=contribution_reverted`) unless it has later
+  versions, published varieties or a pending paired proposal. The revert
+  confirms the previewed entry version (`409 live_contribution_revert_stale`).
+  The contributor gets the reviewed notification with status `reverted`.
+- `GET /public-crops/contribution-stats/` — queued, live, partial submissions,
+  accepted, partially accepted, rejected, reverted and conflict counts.
+- `GET/POST /public-crops/contribution-policy/` — the emergency switch.
+- `GET /public-crops/contributor-trust/` and `GET/POST
+  .../contributor-trust/<user_id>/` — accounts with a non-default level, and
+  one account's level, counts and history.
+
+**Notifications without Cron/Celery.** Instead of one notification per
+submission, each moderator keeps one unread
+`crop_library_moderation_summary` with the current queued and unseen-live
+counts; a new submission updates and bumps it in the request that caused it,
+a decision or "seen" only updates the counts, and it is marked read once
+nothing is left. Reports (trade names, entries) keep their own, separate
+notifications.
+
+**Role and policy regression matrix** (`farm/tests/test_live_crop_library_contributions.py`):
+ordinary vs. protected spinach germination, missing vs. changed values, free
+text, removals, trusted unprotected vs. protected, trust never re-enabling the
+moderator-only editor (#2417), API token and declared agent, restricted
+levels (private project writes still allowed), the emergency switch, invalid
+values, the pending cap, grant/revoke audit and authorization, the feed,
+"seen", the revert with conflicts and provenance, and the grouped summary.
 
 ## Provenance flags
 
@@ -901,6 +1065,7 @@ All are read from the environment in `backend/config/settings.py`.
 | `TRUSTED_PROXY_UPSTREAM_CIDRS` | *(empty)* | Additional proxy hops skipped only behind a trusted immediate peer |
 | `TRUSTED_PROXY_IP_HEADER` | `HTTP_CF_CONNECTING_IP` | Deprecated compatibility setting; ignored for identity |
 | `CACHE_REDIS_URL` | *(empty)* | Redis used for rate limits and registration counters, shared by all Gunicorn workers. Required as soon as more than one worker runs, otherwise every limit is multiplied by the worker count. If Redis is unreachable, limits lapse and the app keeps working (`config.cache.FailOpenRedisCache`). Empty uses Django's per-process cache (development, tests) |
+| `CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED` | `False` | Activates [risk-based contributions and contributor trust](#activation) (#2419); production only after #2528 and #2531 |
 | `TURNSTILE_SITE_KEY` | *(empty)* | This deployment's Turnstile widget key; must match the frontend's `VITE_TURNSTILE_SITE_KEY` |
 | `TURNSTILE_SECRET_KEY` | *(empty)* | Turnstile secret; when set, registration requires a verified token |
 | `TURNSTILE_VERIFY_TIMEOUT_SECONDS` | `5` | Timeout for the `siteverify` call before answering `turnstile_unavailable` |
@@ -932,10 +1097,13 @@ Stated plainly so nobody re-derives them from the code:
   becomes unreachable from the UI, so a backlog that deep needs a "load more"
   control before it can be worked through. The queue's filters (#2394) work
   on the loaded page only.
-- **No grant or revocation UI.** Since #2413 every ordinary account stays
-  moderated until someone calls `grant_established_trust()` for it; there is
-  no admin screen for that yet, by design (see
-  [No automatic promotion](#no-automatic-promotion)).
+- **Exact duplicate detection only.** Until #2421 adds fuzzy matching, a
+  near-duplicate spelling of an existing entry is not recognized as a
+  possible duplicate and can publish directly as a new variety; moderators
+  catch it in the recent-live feed and revert it.
+- **The live feed is a review aid, not a queue.** Unseen live contributions
+  are counted in the summary notification, but nothing forces a moderator to
+  look at them.
 - **Write budgets are per user, not per project.** A member of several
   projects shares one budget across all of them, and a project's members
   each bring their own.

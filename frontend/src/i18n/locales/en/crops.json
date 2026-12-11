@@ -1378,7 +1378,8 @@
       "unlawful_content": "Unlawful content",
       "species_rejected": "Crop species proposal rejected",
       "proposal_rejected": "New-publish proposal rejected",
-      "other": "Other"
+      "other": "Other",
+      "contribution_reverted": "Direct publication reverted"
     },
     "loadError": "The crop library could not be loaded.",
     "versionLabel": "Version",
@@ -1601,6 +1602,26 @@
             "stale": "Changed since the summary. Review it again.",
             "failed": "Could not be approved. Review it individually."
           }
+        },
+        "reviewReasons": "Queued because: {{reasons}}",
+        "pairedLive": "The low-risk part of this contribution is already published directly (#{{id}}).",
+        "reviewReason": {
+          "protected": "protected value",
+          "changes_existing_value": "changes an existing value",
+          "overrides_inherited": "overrides an inherited value",
+          "removes_value": "removes a value",
+          "cultivation_methods": "changes cultivation methods",
+          "risky_group": "value that needs review",
+          "sources_need_review": "sources to check",
+          "identity": "changes name or assignment",
+          "account_review_required": "account requires review",
+          "api_token": "submitted via API",
+          "declared_agent": "submitted by an agent",
+          "direct_publication_paused": "direct publication paused",
+          "new_general_entry": "new general entry",
+          "possible_duplicate": "possible duplicate",
+          "identity_ambiguous": "assignment not unique",
+          "entry_not_published": "entry not published"
         }
       },
       "speciesAliases": {
@@ -1636,6 +1657,149 @@
         "loadError": "The removed crops could not be loaded.",
         "reason": "Reason",
         "removedOn": "Removed on {{date}}"
+      },
+      "live": {
+        "title": "Published directly",
+        "intro": "Contributions without review. \"Seen\" is not an approval; you can revert what was not changed later.",
+        "filters": {
+          "status": "Status",
+          "statusOptions": {
+            "live": "Published",
+            "reverted": "Reverted",
+            "all": "All"
+          },
+          "seen": "Seen",
+          "seenOptions": {
+            "unseen": "Not seen yet",
+            "seen": "Seen",
+            "all": "All"
+          },
+          "search": "Crop or variety",
+          "since": "From",
+          "until": "To",
+          "reported": "Reported only"
+        },
+        "markShownSeen_one": "Mark {{count}} shown contribution as seen",
+        "markShownSeen_other": "Mark {{count}} shown contributions as seen",
+        "markSeenSuccess_one": "{{count}} contribution marked as seen.",
+        "markSeenSuccess_other": "{{count}} contributions marked as seen.",
+        "markSeenError": "The contributions could not be marked as seen.",
+        "loadError": "Directly published contributions could not be loaded.",
+        "empty": "No contributions match the filters.",
+        "unseen": "New",
+        "paired": "Rest: #{{id}}",
+        "reports_one": "{{count}} report",
+        "reports_other": "{{count}} reports",
+        "byline": "By {{name}} on {{date}}",
+        "fields": "Fields: {{fields}}",
+        "revertedWithConflicts_one": "{{count}} field group changed later was kept",
+        "revertedWithConflicts_other": "{{count}} field groups changed later were kept",
+        "markSeen": "Seen",
+        "revert": "Revert",
+        "revertDialog": {
+          "title": "Revert contribution to \"{{name}}\"?",
+          "introEdit": "Field groups that still show the contributed value get their previous value and its sources back. Groups changed later stay as they are.",
+          "introNewEntry": "The directly published entry is removed from the crop library. Linked project crops are kept as their own crops.",
+          "blockers": {
+            "not_live": "This contribution is no longer published directly.",
+            "entry_not_published": "The entry is no longer published.",
+            "later_versions_one": "The entry was changed {{count}} time since. Check it in the version history.",
+            "later_versions_other": "The entry was changed {{count}} times since. Check it in the version history.",
+            "has_varieties": "Varieties are published under this general entry. Decide on those first.",
+            "paired_proposal_pending": "The rest of this contribution is still awaiting review. Decide on it first.",
+            "already_reverted": "The entry already shows the previous values again.",
+            "conflict": "All field groups were changed since; the later values stay."
+          },
+          "groupStatus": {
+            "revertible": "Will be reverted",
+            "conflict": "Changed later – stays",
+            "already_reverted": "Already reverted"
+          },
+          "values": "Before: {{previous}} · Now: {{current}}",
+          "values_field": "{{field}} – before: {{previous}} · now: {{current}}",
+          "confirm": "Revert",
+          "confirmRemove": "Remove entry",
+          "success": "The contribution was reverted.",
+          "changed": "The entry has changed in the meantime. Check the current preview.",
+          "error": "The contribution could not be reverted.",
+          "notRevertible": "Nothing to revert",
+          "loadError": "The preview could not be loaded."
+        }
+      },
+      "trust": {
+        "levels": {
+          "new": "Standard",
+          "established": "Trusted",
+          "review_required": "Review required",
+          "contributions_disabled": "Contributions blocked"
+        },
+        "levelHelp": {
+          "new": "Missing values and new varieties without conflicts appear directly; everything else is reviewed.",
+          "established": "May also change unprotected values and add cultivation methods. Protected values, removals and assignments stay reviewed. No moderation rights.",
+          "review_required": "Every contribution awaits review.",
+          "contributions_disabled": "No contributions to the crop library. The own project stays fully usable."
+        },
+        "errors": {
+          "trust_level_changed": "Another moderator changed the level in the meantime. Check the current state.",
+          "trust_level_unchanged": "The account already has this level.",
+          "trust_reason_required": "Enter a reason.",
+          "trust_reason_too_long": "The reason is too long.",
+          "cannot_change_own_trust": "You cannot change your own level.",
+          "trust_change_forbidden": "Only a library administrator can change this account's level.",
+          "generic": "The level could not be saved."
+        },
+        "manage": "Manage level",
+        "dialogTitle": "Contribution level of {{name}}",
+        "current": "Current level:",
+        "isModerator": "Moderation rights exist independently of this.",
+        "noContributions": "No contributions yet.",
+        "levelLabel": "Level",
+        "reason": "Reason",
+        "reasonHint": "Visible to the moderation team only.",
+        "reasonRequired": "Enter a reason first",
+        "chooseOtherLevel": "Choose a different level",
+        "cannotChange": "You cannot change this level.",
+        "save": "Save level",
+        "saved": "{{name}} now has the level \"{{level}}\".",
+        "loadError": "The contribution level could not be loaded.",
+        "history": "History",
+        "noHistory": "No changes yet.",
+        "transition": "{{date}}: {{from}} → {{to}} ({{name}})",
+        "listTitle": "Contribution levels",
+        "listIntro": "Accounts with a level other than standard. Reach other accounts through their contributions.",
+        "listEmpty": "All accounts have the standard level.",
+        "listLoadError": "The contribution levels could not be loaded.",
+        "changedAt": "since {{date}}"
+      },
+      "policy": {
+        "stats": {
+          "queued": "Pending review",
+          "live": "Published directly",
+          "partial_submissions": "Partly direct, partly reviewed",
+          "accepted": "Approved",
+          "partially_accepted": "Partially approved",
+          "rejected": "Rejected",
+          "reverted": "Reverted",
+          "conflict": "With conflict"
+        },
+        "title": "Contribution rules",
+        "loadError": "Counts and rules could not be loaded.",
+        "switchLabel": "Direct publication for standard accounts",
+        "switchOnHelp": "On: low-risk contributions appear without review.",
+        "switchOffHelp": "Paused: every contribution from standard accounts is reviewed.",
+        "lastPaused": "Paused on {{date}} by {{name}}: {{reason}}",
+        "lastResumed": "Resumed on {{date}} by {{name}}: {{reason}}",
+        "pausedNotice": "Direct publication is paused. Trusted accounts keep publishing directly.",
+        "pauseTitle": "Pause direct publication?",
+        "resumeTitle": "Resume direct publication?",
+        "pauseMessage": "From now on, every contribution from standard accounts awaits review. Contributions already published stay.",
+        "resumeMessage": "Low-risk contributions from standard accounts appear without review again.",
+        "pauseConfirm": "Pause",
+        "resumeConfirm": "Resume",
+        "paused": "Direct publication paused.",
+        "resumed": "Direct publication resumed.",
+        "switchChanged": "Another moderator changed the setting in the meantime.",
+        "switchError": "The setting could not be saved."
       }
     },
     "publishConfirm": {
@@ -1818,7 +1982,9 @@
       },
       "pendingDraftNotice": "You already have a pending publication draft (revision {{revision}}) for this crop. Submitting updates that draft.",
       "pendingDuplicatesNotice_one": "There is already 1 pending proposal for the same entry. Moderators will review any overlap.",
-      "pendingDuplicatesNotice_other": "There are already {{count}} pending proposals for the same entry. Moderators will review any overlap."
+      "pendingDuplicatesNotice_other": "There are already {{count}} pending proposals for the same entry. Moderators will review any overlap.",
+      "reviewNoticeMixed": "New entries and missing values are published directly. Changes to existing or protected values are reviewed by the moderation team first.",
+      "contribute": "Contribute"
     },
     "filters": {
       "variety": "Variety",
@@ -1963,7 +2129,11 @@
       "proposalUpdated": "Your pending proposal has been updated with the new values.",
       "proposalUnchanged": "Your pending proposal already includes these changes.",
       "proposalWithdrawn": "Your pending proposal was withdrawn because all proposed values now match the library entry.",
-      "proposalNoOp": "Nothing to submit — the values already match the library entry."
+      "proposalNoOp": "Nothing to submit — the values already match the library entry.",
+      "goesToReview": "goes to review",
+      "summaryPushMixed_one": "{{count}} value will be shared, {{review}} of them for review",
+      "summaryPushMixed_other": "{{count}} values will be shared, {{review}} of them for review",
+      "partlyPublished": "\"{{name}}\" was synced. Some of your values were published directly; the rest await review by the moderation team."
     },
     "unlink": {
       "menuItem": "Remove link",
@@ -2244,7 +2414,9 @@
         "partially_approved": "Partially approved",
         "rejected": "Rejected",
         "withdrawn": "Withdrawn",
-        "merged": "Merged"
+        "merged": "Merged",
+        "live": "Published directly",
+        "reverted": "Reverted"
       },
       "kind": {
         "new_publish": "New entry",
@@ -2293,7 +2465,16 @@
         "accepted": "Accepted",
         "rejected": "Not accepted",
         "note": "Note: {{note}}"
-      }
+      },
+      "liveShort": "Not reviewed by the moderation team",
+      "revertedShort": "Reverted by the moderation team",
+      "pairedPendingShort": "Rest pending review: #{{id}}",
+      "pairedShort": "Belongs to #{{id}}",
+      "liveMessage": "This contribution was published directly. It was not reviewed by the moderation team, which can revert it.",
+      "revertedMessage": "The moderation team reverted this directly published contribution on {{date}}. Later changes by others were kept.",
+      "openPaired": "Open other part",
+      "pairedQueuedMessage": "The remaining values of this contribution await review as #{{id}}.",
+      "pairedLiveMessage": "The other part of this contribution was published directly as #{{id}}."
     },
     "publishPendingDraftUpdated": "Your pending draft for “{{name}}” has been updated with the latest values.",
     "publishPendingDraftUnchanged": "Your pending draft for “{{name}}” already contains these values.",
@@ -2354,6 +2535,13 @@
         "saveSuccess": "Sources and protection saved.",
         "saveError": "Could not save sources and protection."
       }
+    },
+    "contributionOutcome": {
+      "mixed": "Part of it was published directly; the rest awaits review by the moderation team."
+    },
+    "contributionErrors": {
+      "disabled": "Your contributions to the crop library are currently blocked. You can still edit your crops in the project.",
+      "invalidValues": "Some values are invalid. Correct them in the crop and try again."
     }
   },
   "commands": {

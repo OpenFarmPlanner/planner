@@ -50,6 +50,9 @@ export const e2eWebServers: NonNullable<PlaywrightTestConfig['webServer']> = [
       // Fixture emails all share one domain, so the registration domain bucket
       // is a single bucket for the whole suite.
       THROTTLE_AUTH_REGISTER_DOMAIN: '100000/hour',
+      // Off by default in every deployment until #2528/#2531 are live; the
+      // suite covers the activated flow, including the #2419 smoke journey.
+      CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED: 'True',
     },
   },
   {
