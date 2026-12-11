@@ -10,6 +10,7 @@ const authUser = vi.hoisted(() => ({
   is_public_library_moderator: true,
   is_staff: true,
   is_superuser: false,
+  crop_library_contributor_trust_enabled: true,
 }));
 
 const apiMocks = vi.hoisted(() => ({
@@ -26,7 +27,62 @@ const apiMocks = vi.hoisted(() => ({
   changeProposalReview: vi.fn(),
   approveChangeProposal: vi.fn(),
   rejectChangeProposal: vi.fn(),
+  liveContributions: vi.fn(),
+  markLiveContributionsSeen: vi.fn(),
+  liveContributionRevertPreview: vi.fn(),
+  revertLiveContribution: vi.fn(),
+  contributionStats: vi.fn(),
+  contributionPolicy: vi.fn(),
+  setDirectPublication: vi.fn(),
+  contributorTrustList: vi.fn(),
+  contributorTrust: vi.fn(),
+  setContributorTrust: vi.fn(),
 }));
+
+/** A new spinach variety an ordinary account published directly (#2419). */
+const liveContribution = (overrides: Record<string, unknown> = {}) => ({
+  id: 21,
+  status: 'live',
+  kind: 'sync_push',
+  proposal_kind: 'edit',
+  summary: 'Live contribution',
+  origin_api: false,
+  origin_declared_agent: false,
+  public_crop: {
+    id: 42, label: 'Spinat (Matador)', name: 'Spinat', variety: 'Matador', status: 'published', version: 6,
+    crop_species_id: 3, crop_species_name: 'Spinat',
+  },
+  contributor: { id: 77, display_name: 'Mara', trust_level: 'new' },
+  changed_fields: ['growth_duration_days'],
+  base_version: 5,
+  live_version: 6,
+  routing: null,
+  paired_contribution: { id: 22, status: 'pending' },
+  open_report_count: 1,
+  moderator_seen_at: null,
+  seen_by: null,
+  reverted_at: null,
+  reverted_by: null,
+  revert_result: null,
+  created_at: '2026-12-09T08:00:00Z',
+  ...overrides,
+});
+
+const contributionStats = {
+  queued: 1, live: 1, partial_submissions: 1, accepted: 4, partially_accepted: 0, rejected: 2, reverted: 0,
+  conflict: 1, unseen_live: 1,
+};
+
+const trustDetail = (overrides: Record<string, unknown> = {}) => ({
+  user_id: 77,
+  display_name: 'Mara',
+  trust_level: 'new',
+  is_moderator: false,
+  can_change: true,
+  contribution_counts: { live: 1, pending: 1 },
+  transitions: [],
+  ...overrides,
+});
 
 /** The field-group review of the queued proposal: one changed growth duration. */
 const growthReview = (overrides: Record<string, unknown> = {}) => ({
@@ -80,6 +136,16 @@ vi.mock('../api/api', () => ({
     changeProposalReview: apiMocks.changeProposalReview,
     approveChangeProposal: apiMocks.approveChangeProposal,
     rejectChangeProposal: apiMocks.rejectChangeProposal,
+    liveContributions: apiMocks.liveContributions,
+    markLiveContributionsSeen: apiMocks.markLiveContributionsSeen,
+    liveContributionRevertPreview: apiMocks.liveContributionRevertPreview,
+    revertLiveContribution: apiMocks.revertLiveContribution,
+    contributionStats: apiMocks.contributionStats,
+    contributionPolicy: apiMocks.contributionPolicy,
+    setDirectPublication: apiMocks.setDirectPublication,
+    contributorTrustList: apiMocks.contributorTrustList,
+    contributorTrust: apiMocks.contributorTrust,
+    setContributorTrust: apiMocks.setContributorTrust,
   },
 }));
 
@@ -89,6 +155,7 @@ describe('PublicLibraryModerationPage', () => {
     authUser.is_public_library_moderator = true;
     authUser.is_staff = true;
     authUser.is_superuser = false;
+    authUser.crop_library_contributor_trust_enabled = true;
     // The proposal queue and the alias curation section read the same
     // endpoint; only the queue asks for `status: 'proposed'`, so the alias
     // table stays empty unless a test fills it.
@@ -157,6 +224,14 @@ describe('PublicLibraryModerationPage', () => {
     apiMocks.changeProposalReview.mockResolvedValue({ data: growthReview() });
     apiMocks.approveChangeProposal.mockResolvedValue({ data: { id: 11, status: 'approved' } });
     apiMocks.rejectChangeProposal.mockResolvedValue({ data: { id: 11, status: 'rejected' } });
+    apiMocks.liveContributions.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
+    apiMocks.markLiveContributionsSeen.mockResolvedValue({ data: { updated: 1 } });
+    apiMocks.contributionStats.mockResolvedValue({ data: contributionStats });
+    apiMocks.contributionPolicy.mockResolvedValue({
+      data: { direct_publication_enabled: true, changed_at: null, reason: '', history: [] },
+    });
+    apiMocks.contributorTrustList.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
+    apiMocks.contributorTrust.mockResolvedValue({ data: trustDetail() });
   });
 
   it('approves a queued crop library contribution with a review note', async () => {
@@ -736,7 +811,7 @@ describe('PublicLibraryModerationPage', () => {
       await act(async () => { await loadLanguages(['it']); await i18n.changeLanguage('it'); });
       const translated = await screen.findByRole('row', { name: /All seven/ });
       expect(within(translated).getByRole('checkbox')).toBeChecked();
-      await user.click(screen.getByRole('switch'));
+      await user.click(screen.getByRole('switch', { name: 'Mostra tutte le lingue' }));
       const current = screen.getByRole('row', { name: /All seven/ });
       expect(current.querySelectorAll('[lang]')).toHaveLength(1);
       expect(within(current).getByText('it name')).toBeInTheDocument();
@@ -848,5 +923,160 @@ describe('PublicLibraryModerationPage', () => {
     expect(await screen.findByText('Kulturart-Vorschläge')).toBeInTheDocument();
     expect(screen.queryByText('Moderator-Anfragen')).not.toBeInTheDocument();
     expect(apiMocks.moderatorRequestList).not.toHaveBeenCalled();
+  });
+
+  it('keeps the earlier moderation page while contributor trust is inactive (#2419)', async () => {
+    authUser.crop_library_contributor_trust_enabled = false;
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    render(<PublicLibraryModerationPage />);
+
+    expect(await screen.findByText('Beiträge zur Kulturbibliothek')).toBeInTheDocument();
+    expect(screen.queryByTestId('live-contributions-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contribution-policy-panel')).not.toBeInTheDocument();
+    expect(apiMocks.liveContributions).not.toHaveBeenCalled();
+    expect(apiMocks.contributionPolicy).not.toHaveBeenCalled();
+    expect(apiMocks.contributionStats).not.toHaveBeenCalled();
+  });
+
+  it('lists direct publications apart from the queue and marks them as seen', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const feed = await screen.findByTestId('live-contributions-panel');
+    const row = await within(feed).findByTestId('live-contribution-row-21');
+    expect(row).toHaveTextContent('Spinat (Matador)');
+    expect(row).toHaveTextContent('Rest: #22');
+    expect(row).toHaveTextContent('1 Meldung');
+    // The feed asks for unseen live contributions first; "seen" is not a review.
+    expect(apiMocks.liveContributions).toHaveBeenCalledWith(expect.objectContaining({ status: 'live', seen: 'unseen' }));
+
+    await user.click(within(row).getByRole('button', { name: 'Gesehen' }));
+    await waitFor(() => expect(apiMocks.markLiveContributionsSeen).toHaveBeenCalledWith([21]));
+    expect(screen.getByTestId('contribution-stat-conflict')).toHaveTextContent('1');
+  });
+
+  it('reverts only the field groups no later edit changed, against the previewed version', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution({ paired_contribution: null })] },
+    });
+    apiMocks.liveContributionRevertPreview.mockResolvedValue({
+      data: {
+        contribution: 21,
+        kind: 'edit',
+        current_version: 7,
+        live_version: 6,
+        blocker: null,
+        later_versions: 0,
+        groups: [
+          {
+            group: 'growth_duration_days', fields: ['growth_duration_days'], status: 'revertible',
+            live: { growth_duration_days: 49 }, previous: { growth_duration_days: null },
+            current: { growth_duration_days: 49 },
+          },
+          {
+            group: 'notes', fields: ['notes'], status: 'conflict',
+            live: { notes: 'A' }, previous: { notes: '' }, current: { notes: 'B' },
+          },
+        ],
+      },
+    });
+    apiMocks.revertLiveContribution.mockResolvedValue({
+      data: { contribution: liveContribution({ status: 'reverted' }), preview: {} },
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Zurücknehmen' }));
+    const dialog = await screen.findByRole('dialog', { name: /Beitrag zu „Spinat \(Matador\)“ zurücknehmen/ });
+    expect(await within(dialog).findByTestId('live-contribution-revert-group-notes')).toHaveTextContent('Später geändert – bleibt');
+    expect(within(dialog).getByTestId('live-contribution-revert-group-growth_duration_days')).toHaveTextContent('Wird zurückgesetzt');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Zurücknehmen' }));
+    await waitFor(() => expect(apiMocks.revertLiveContribution).toHaveBeenCalledWith(21, 7));
+  });
+
+  it('grants and records contributor trust with a reason, from a live contribution', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    apiMocks.setContributorTrust.mockResolvedValue({
+      data: trustDetail({
+        trust_level: 'established',
+        transitions: [{
+          from_level: 'new', to_level: 'established', reason: 'Verlässliche Quellen',
+          actor: { display_name: 'Moderation' }, created_at: '2026-12-10T08:00:00Z',
+        }],
+      }),
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    expect(await within(dialog).findByText('Keine Moderationsrechte.', { exact: false })).toBeInTheDocument();
+    const save = within(dialog).getByRole('button', { name: 'Stufe speichern' });
+    expect(save).toBeDisabled();
+
+    await user.click(within(dialog).getByRole('radio', { name: /^Vertrauenswürdig/ }));
+    expect(save).toBeDisabled();
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
+    await user.click(save);
+
+    await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
+      level: 'established', reason: 'Verlässliche Quellen', expected_level: 'new',
+    }));
+    expect(await within(dialog).findByText('Verlässliche Quellen')).toBeInTheDocument();
+  });
+
+  it('shows the trust level as read-only when the moderator may not change it', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    apiMocks.contributorTrust.mockResolvedValue({ data: trustDetail({ can_change: false, is_moderator: true }) });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    expect(await within(dialog).findByText('Diese Stufe kannst du nicht ändern.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Stufe speichern' })).not.toBeInTheDocument();
+  });
+
+  it('pauses ordinary direct publication only with a reason', async () => {
+    apiMocks.setDirectPublication.mockResolvedValue({
+      data: {
+        direct_publication_enabled: false,
+        changed_at: '2026-12-10T08:00:00Z',
+        reason: 'Spamwelle',
+        history: [{
+          direct_publication_enabled: false, reason: 'Spamwelle', actor: { display_name: 'Moderation' },
+          created_at: '2026-12-10T08:00:00Z',
+        }],
+      },
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const panel = await screen.findByTestId('contribution-policy-panel');
+    await user.click(await within(panel).findByRole('switch', { name: /Direkte Veröffentlichung für Standardkonten/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Direkte Veröffentlichung pausieren?' });
+    const confirm = within(dialog).getByRole('button', { name: 'Pausieren' });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Spamwelle');
+    await user.click(confirm);
+
+    await waitFor(() => expect(apiMocks.setDirectPublication).toHaveBeenCalledWith({
+      direct_publication_enabled: false, reason: 'Spamwelle', expected_enabled: true,
+    }));
+    expect(await within(panel).findByTestId('direct-publication-paused')).toBeInTheDocument();
   });
 });

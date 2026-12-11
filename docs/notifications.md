@@ -141,7 +141,23 @@ the situation rather than in `crops.services`:
   rather than adding another. See
   [account-trust-levels.md](./account-trust-levels.md#feedback-to-the-contributor).
 
-The two moderation-queue producers both use
+- `farm.services.live_contributions.refresh_moderation_summary()` (#2419)
+  replaces the per-submission `public_crop_change_proposal_submitted` rows
+  for crop-library contributions once
+  [`CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED`](./account-trust-levels.md#activation)
+  is on; while it is off (the default), the per-submission rows stay. Each *public-library moderator* keeps at
+  most one unread `crop_library_moderation_summary` whose `context` holds the
+  current `pending` and `unseen_live` counts. A new submission or direct
+  publication updates the counts and moves the summary to the top (or starts
+  a new one once the previous was read), except for the moderator who caused
+  it; a decision, a revert or "seen" only updates the counts, and the summary
+  is marked read once nothing is left. It runs inside the request, so no Cron
+  or Celery job is involved. The summary has no target row and always opens
+  the moderation page. Reports (`public_crop_trade_name_reported`) keep their
+  own notification. `notify_change_proposal_reviewed` also tells a
+  contributor about a reverted direct publication (`status` `reverted`).
+
+The moderation-queue producers all use
 `target_type = Notification.TARGET_PUBLIC_LIBRARY_MODERATION`,
 which the frontend resolves to `/app/public-library-moderation` — the
 moderation queue has no per-item detail route, so every notification of this

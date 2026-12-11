@@ -1146,6 +1146,11 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
     public_crop_version = serializers.IntegerField(source='public_crop.version', read_only=True)
     base_status = serializers.SerializerMethodField()
     proposed_provenance = serializers.JSONField(required=False, default=dict)
+    # The account behind the proposal, for a moderator's trust decision
+    # (#2419); ``None`` for everyone else and for every API token.
+    contributor_id = serializers.SerializerMethodField()
+    paired_contribution = serializers.PrimaryKeyRelatedField(read_only=True)
+    routing = serializers.JSONField(read_only=True)
 
     class Meta:
         model = PublicCropChangeProposal
@@ -1171,6 +1176,9 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
             'review_note',
             'group_decisions',
             'reviewed_at',
+            'contributor_id',
+            'paired_contribution',
+            'routing',
             'created_at',
             'updated_at',
         ]
@@ -1244,6 +1252,16 @@ class PublicCropChangeProposalSerializer(serializers.ModelSerializer):
 
     def get_proposed_by_label(self, obj: PublicCropChangeProposal) -> str:
         return get_public_user_label(obj.proposed_by)
+
+    def get_contributor_id(self, obj: PublicCropChangeProposal) -> int | None:
+        from farm.agent_api.permissions import get_request_api_token
+
+        request = self.context.get('request')
+        if request is None or get_request_api_token(request) is not None:
+            return None
+        if not is_public_library_moderator(getattr(request, 'user', None)):
+            return None
+        return obj.proposed_by_id
 
     def get_reviewed_by_label(self, obj: PublicCropChangeProposal) -> str:
         return get_public_user_label(obj.reviewed_by)

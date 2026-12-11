@@ -149,6 +149,10 @@ export function getNotificationLink(notification: AppNotification): string | nul
       return `/app/crop-library?view=contributions&contributionId=${rawProposal}`;
     }
   }
+  // One summary per moderator, about the queue as a whole: it has no target row (#2419).
+  if (notification.notification_type === 'crop_library_moderation_summary') {
+    return '/app/public-library-moderation';
+  }
   if (notification.target_id === null) {
     return null;
   }

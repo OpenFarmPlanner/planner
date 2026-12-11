@@ -27,6 +27,7 @@ from rest_framework.response import Response
 from accounts.consent import has_accepted_current, record_acceptance
 from accounts.demo_access import guest_demo_forbidden_response, is_active_guest_demo_user
 from accounts.models import DocumentConsent
+from accounts.trust import contributor_trust_enabled
 from config.responses import api_error_response
 from farm.agent_api.permissions import get_request_api_token
 from farm.agent_api.schema_serializers import (
@@ -45,7 +46,7 @@ from farm.crops.moderation import (
     ContributionOriginMixin,
     base_version_required_response,
     describe_contribution_origin,
-    requires_moderation_queue,
+    library_contributions_disabled_response,
 )
 from farm.history import (
     _current_actor_label,
@@ -90,6 +91,12 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_plant_health import map_crop_plant_health
 from farm.services.data_ceilings import crop_capacity
+from farm.services.live_contributions import record_contribution_routing
+from farm.services.public_crop_contribution_policy import (
+    ContributionOutcome,
+    ContributionPolicy,
+    resolve_contribution_policy,
+)
 from farm.services.public_crop_proposal_dedupe import (
     OUTCOME_NO_OP,
     OUTCOME_WITHDRAWN,
@@ -158,6 +165,25 @@ def _invalid_sync_fields_response(
         status_code=status.HTTP_400_BAD_REQUEST,
         fields=fields or [],
     )
+
+
+def _public_reference_fields(
+    data: Mapping[str, Any], *, establish_link: bool,
+) -> tuple[list[str] | None, list[str], list[str]] | None:
+    """``(pull, pin, push)`` field lists of a link or copy request, or None when malformed.
+
+    ``pull`` stays None when the request leaves it out; only a link may share values.
+    """
+    pull_fields: list[str] | None = None
+    if 'pull_fields' in data:
+        pull_fields = _request_field_list(data.get('pull_fields'))
+        if pull_fields is None:
+            return None
+    pin_fields = _request_field_list(data.get('pin_fields', []))
+    push_fields = _request_field_list(data.get('push_fields', []))
+    if pin_fields is None or push_fields is None or (push_fields and not establish_link):
+        return None
+    return pull_fields, pin_fields, push_fields
 
 
 def _request_boolean(value: object) -> bool:
@@ -264,10 +290,11 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         'duplicate_check',
         'seed_rate_constraints',
         'history',
-        # Safe to opt in: requires_moderation_queue() forces any ordinary
-        # token-authenticated publish into the moderation queue as a draft
-        # PublicCrop, never live (see farm/crops/moderation.py). Only a
-        # superuser's opted-in direct-edit token publishes live (#1650).
+        # Safe to opt in: the contribution policy reviews every group of an
+        # ordinary token-authenticated publish, whatever the owner's trust,
+        # so it is queued and never live (farm/services/
+        # public_crop_contribution_policy.py). Only a superuser's opted-in
+        # direct-edit token publishes live (#1650).
         'publish_public',
         'undelete',
     }
@@ -353,11 +380,17 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         }
 
     def is_library_write(self, request: Request) -> bool:
-        """Publishing and the push part of a sync draw on the library write scope (#2376)."""
+        """Publishing and every push draw on the library write scope (#2376).
+
+        The push while linking counts too once it can publish live (#2419).
+        """
         if self.action == 'publish_public':
             return True
         data = request.data if isinstance(request.data, Mapping) else {}
-        if self.action != 'public_sync' or data.get('preview_only') is True:
+        push_actions = (
+            {'public_sync', 'link_public_crop'} if contributor_trust_enabled() else {'public_sync'}
+        )
+        if self.action not in push_actions or data.get('preview_only') is True:
             return False
         return bool(_request_field_list(data.get('push_fields', [])))
 
@@ -984,9 +1017,14 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         has_library_consent = has_accepted_current(
             request.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY,
         )
-        moderated = requires_moderation_queue(request)
+        policy = resolve_contribution_policy(request)
+        if (disabled := library_contributions_disabled_response(policy)) is not None:
+            return disabled
+        moderated = policy.reviews_everything
+        # A full pending queue (#2376) blocks every reviewable contribution
+        # early, before a mixed submission could publish its live part.
         if (error := self._crop_publication_precondition_error(
-            request, crop, has_library_consent, moderated=moderated,
+            request, crop, has_library_consent, moderated=not policy.publishes_everything,
         )) is not None:
             return error
         origin_api, origin_declared_agent = describe_contribution_origin(request)
@@ -1007,6 +1045,7 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 pending_parent_id=pending_parent_id,
                 proposal_reason=proposal_reason,
                 proposed_provenance=proposed_provenance,
+                contribution_policy=policy,
             )
         except (
             PendingProposalLimitExceededError,
@@ -1037,10 +1076,19 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             if operation == 'created'
             else status.HTTP_200_OK
         )
+        # A new variety published live can carry the reviewed half of its values (#2419).
+        submission = getattr(public_crop, '_pending_proposal_result', None)
+        proposal = submission.proposal if submission is not None else None
+        outcome = getattr(public_crop, '_contribution_outcome', None)
         return Response({
             'operation': operation,
             'public_crop': serializer.data,
             'duplicates': self._serialize_duplicates(duplicates),
+            'proposal_outcome': submission.outcome if submission is not None else None,
+            'change_proposal': (
+                PublicCropChangeProposalSerializer(proposal).data if proposal else None
+            ),
+            'contribution': outcome.as_payload(proposal) if outcome is not None else None,
         }, status=response_status)
 
     def _publish_crop_error_response(self, error: Exception) -> Response:
@@ -1116,6 +1164,13 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                     and field in VARIETY_ONLY_COPY_FIELDS
                 )
             }
+            review_fields = getattr(public_crop, '_review_fields', None)
+            if review_fields is not None:
+                # The policy already published the other groups live (#2419).
+                proposed_data = {
+                    field: value for field, value in proposed_data.items()
+                    if field in review_fields
+                }
             synced_version = (
                 crop.source_public_version
                 if crop.source_public_crop_id == public_crop.id else None
@@ -1142,12 +1197,15 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 )
             except PendingProposalLimitExceededError:
                 return self._pending_queue_limit_response()
+            outcome = getattr(public_crop, '_contribution_outcome', None)
             if submission.outcome == OUTCOME_NO_OP:
+                live_only = outcome is not None and outcome.live_contribution is not None
                 return Response({
-                    'operation': OUTCOME_NO_OP,
+                    'operation': 'updated' if live_only else OUTCOME_NO_OP,
                     'proposal_outcome': OUTCOME_NO_OP,
                     'change_proposal': None,
                     'duplicates': self._serialize_duplicates(duplicates),
+                    'contribution': outcome.as_payload(None) if outcome is not None else None,
                 }, status=status.HTTP_200_OK)
             if submission.outcome == OUTCOME_WITHDRAWN:
                 return Response({
@@ -1162,6 +1220,10 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             submission = getattr(public_crop, '_pending_proposal_result', None)
             proposal = submission.proposal
             proposal_outcome = submission.outcome
+            outcome = getattr(public_crop, '_contribution_outcome', None)
+        if outcome is None:
+            outcome = ContributionOutcome()
+        record_contribution_routing(proposal, outcome.routing, paired=outcome.live_contribution)
 
         return Response({
             # One operation on the wire: the client's concern is "queued,
@@ -1170,6 +1232,7 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             'proposal_outcome': proposal_outcome,
             'change_proposal': PublicCropChangeProposalSerializer(proposal).data,
             'duplicates': self._serialize_duplicates(duplicates),
+            'contribution': outcome.as_payload(proposal),
         }, status=status.HTTP_202_ACCEPTED)
 
     @action(detail=True, methods=['post'], url_path='link-public-crop')
@@ -1213,16 +1276,10 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         if base_version is not None and type(base_version) is not int:
             return api_error_response(code='invalid_base_version',
                                       detail='base_version must be an integer.', status_code=400)
-        pull_fields: list[str] | None = None
-        if 'pull_fields' in request.data:
-            pull_fields = _request_field_list(request.data.get('pull_fields'))
-            if pull_fields is None:
-                return _invalid_sync_fields_response()
-
-        pin_fields = _request_field_list(request.data.get('pin_fields', []))
-        push_fields = _request_field_list(request.data.get('push_fields', []))
-        if pin_fields is None or push_fields is None or (push_fields and not establish_link):
+        fields = _public_reference_fields(request.data, establish_link=establish_link)
+        if fields is None:
             return _invalid_sync_fields_response()
+        pull_fields, pin_fields, push_fields = fields
         public_crop = get_object_or_404(
             PublicCrop.objects.filter(status=PublicCrop.STATUS_PUBLISHED),
             pk=public_crop_id,
@@ -1230,20 +1287,11 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         has_library_consent = not push_fields or has_accepted_current(
             request.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY,
         )
-        if push_fields:
-            if is_active_guest_demo_user(request.user):
-                return guest_demo_forbidden_response()
-            if requires_moderation_queue(request):
-                return api_error_response(
-                    code='public_library_direct_edit_required',
-                    detail='This account cannot share values directly while establishing a link.',
-                    status_code=status.HTTP_403_FORBIDDEN,
-                )
-            error = self._public_sync_push_precondition_error(
-                request, public_crop, has_library_consent=has_library_consent, moderated=False,
-            )
-            if error is not None:
-                return error
+        policy, error = self._link_push_preconditions(
+            request, public_crop, push_fields=push_fields, has_library_consent=has_library_consent,
+        )
+        if error is not None:
+            return error
         try:
             with transaction.atomic():
                 linked = link_project_crop_to_public_reference(
@@ -1253,21 +1301,53 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                     pin_fields=pin_fields, push_fields=push_fields,
                     establish_link=establish_link, user=request.user,
                     companion_note_language=note_language({'request': request}),
+                    contribution_policy=policy,
                 )
                 if not has_library_consent:
                     record_acceptance(request.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY)
         except CropLinkConflictError as error:
             return api_error_response(code=error.code, detail=str(error), status_code=409)
-        except PublicCropEditConflictError as error:
-            return self._public_sync_error_response(error)
-        except LibraryPinnedFieldsError as error:
-            return self._public_sync_error_response(error)
         except PublicCropSyncFieldsError as error:
             return _invalid_sync_fields_response(error.fields, code=error.code)
-        except (PublicCropPermissionError, PublicCropIdentityConflictError) as error:
+        except (
+            PublicCropEditConflictError,
+            LibraryPinnedFieldsError,
+            PublicCropPermissionError,
+            PublicCropIdentityConflictError,
+        ) as error:
             return self._public_sync_error_response(error)
         serializer = self.get_serializer(linked)
         return Response(serializer.data)
+
+    def _link_push_preconditions(
+        self, request: Request, public_crop: PublicCrop, *, push_fields: list[str],
+        has_library_consent: bool,
+    ) -> tuple[ContributionPolicy | None, Response | None]:
+        """The policy for the values shared while linking, or why they may not be shared."""
+        if not push_fields:
+            return None, None
+        policy, error = self._link_push_policy(request)
+        if error is None:
+            error = self._public_sync_push_precondition_error(
+                request, public_crop, has_library_consent=has_library_consent, moderated=False,
+            )
+        return policy, error
+
+    @staticmethod
+    def _link_push_policy(request: Request) -> tuple[ContributionPolicy, Response | None]:
+        """The caller's policy for sharing while linking, or why it may not share now."""
+        policy = resolve_contribution_policy(request)
+        if is_active_guest_demo_user(request.user):
+            return policy, guest_demo_forbidden_response()
+        if (disabled := library_contributions_disabled_response(policy)) is not None:
+            return policy, disabled
+        if policy.reviews_everything:
+            return policy, api_error_response(
+                code='public_library_direct_edit_required',
+                detail='This account cannot share values directly while establishing a link.',
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        return policy, None
 
     @action(detail=True, methods=['post'], url_path='unlink-public-crop')
     def unlink_public_crop(self, request: Request, pk: str | None = None) -> Response:
@@ -1427,15 +1507,18 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         )
         if isinstance(target, Response):
             return target
-        moderated = requires_moderation_queue(request)
+        policy = resolve_contribution_policy(request)
+        moderated = policy.reviews_everything
         changes = build_public_crop_sync_preview(
             crop=crop, public_crop=target, user=request.user, require_moderation=moderated,
+            contribution_policy=policy,
         )
         return Response({
             'public_crop_id': target.id,
             'public_version': target.version,
             'crop_updated_at': crop.updated_at.isoformat(),
             'requires_moderation': moderated,
+            'contribution_policy': policy.as_payload(),
             'changes': [
                 {
                     'field': change.field,
@@ -1450,6 +1533,7 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                     'protected': change.protected,
                     'protected_inherited': change.protected_inherited,
                     'requires_review_for_push': change.requires_review_for_push,
+                    'push_review_reason': change.push_review_reason,
                     'provenance': change.provenance,
                 }
                 for change in changes
@@ -1476,12 +1560,15 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         if push_fields and base_version is None and get_request_api_token(request) is not None:
             return base_version_required_response()
 
-        moderated = requires_moderation_queue(request)
+        policy = resolve_contribution_policy(request)
+        moderated = policy.reviews_everything
         has_library_consent = not push_fields or has_accepted_current(
             request.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY,
         )
         if push_fields:
-            precondition_error = self._public_sync_push_precondition_error(
+            precondition_error = library_contributions_disabled_response(
+                policy,
+            ) or self._public_sync_push_precondition_error(
                 request, target, has_library_consent=has_library_consent, moderated=moderated,
             )
             if precondition_error is not None:
@@ -1505,6 +1592,7 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
                 companion_note_language=note_language({'request': request}),
                 proposal_reason=proposal_reason,
                 proposed_provenance=proposed_provenance,
+                contribution_policy=policy,
             )
         except PendingProposalLimitExceededError:
             return self._pending_queue_limit_response()
@@ -1527,6 +1615,9 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             'crop': self.get_serializer(refreshed).data,
             'change_proposal': (
                 PublicCropChangeProposalSerializer(proposal).data if proposal else None
+            ),
+            'contribution': (
+                result.contribution.as_payload(proposal) if result.contribution else None
             ),
         })
 
@@ -1616,7 +1707,9 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
             publish_as_general=publish_as_general,
         )
         payload = self._serialize_publishing_check_result(result)
-        payload['requires_moderation'] = requires_moderation_queue(request)
+        policy = resolve_contribution_policy(request)
+        payload['requires_moderation'] = not policy.publishes_everything
+        payload['contribution_policy'] = policy.as_payload()
         resolved_species_id = result.crop_species.id if result.crop_species else crop_species_id
         own_draft, pending_duplicates = privacy_safe_pending_preview_matches(
             crop=crop,

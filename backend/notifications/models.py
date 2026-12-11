@@ -29,6 +29,8 @@ class Notification(models.Model):
     TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED = 'public_crop_change_proposal_submitted'
     TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED = 'public_crop_change_proposal_reviewed'
     TYPE_PUBLIC_CROP_TRADE_NAME_REPORTED = 'public_crop_trade_name_reported'
+    # One updated row per moderator instead of one per contribution (#2419).
+    TYPE_CROP_LIBRARY_MODERATION_SUMMARY = 'crop_library_moderation_summary'
     TYPE_CHOICES = [
         (TYPE_CROP_SPECIES_PROPOSAL_ACCEPTED, 'Crop species proposal accepted'),
         (TYPE_CROP_SPECIES_PROPOSAL_REJECTED, 'Crop species proposal rejected'),
@@ -40,6 +42,7 @@ class Notification(models.Model):
         (TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_SUBMITTED, 'Public crop change proposal submitted'),
         (TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED, 'Public crop change proposal reviewed'),
         (TYPE_PUBLIC_CROP_TRADE_NAME_REPORTED, 'Public crop trade name reported'),
+        (TYPE_CROP_LIBRARY_MODERATION_SUMMARY, 'Crop library moderation summary'),
     ]
 
     TARGET_CROP = 'crop'

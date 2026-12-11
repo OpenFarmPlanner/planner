@@ -238,6 +238,51 @@ describe('usePublicCropLibrary field-by-field sync', () => {
       'success',
     );
   });
+
+  it('says which part of a mixed sync was published and which waits for review (#2419)', async () => {
+    const group = (name: string, route: 'live' | 'review') => ({ group: name, fields: [name], route, reason: route === 'live' ? 'missing_value' : 'protected' });
+    publicSyncMock.mockResolvedValue({
+      data: {
+        operation: 'pending_moderation', crop: {}, change_proposal: { id: 1 },
+        contribution: {
+          live_groups: [group('notes', 'live')], pending_groups: [group('germination_temperature_optimal', 'review')],
+          whole_review_reason: null, whole_live_reason: null, live_contribution: 5,
+        },
+      },
+    });
+    const showSnackbar = vi.fn();
+    const { result } = renderLibraryHook(showSnackbar);
+
+    await expect(result.current.handleSyncPublicCrop({
+      acceptedPublicLibraryTerms: false,
+      publicCropId: 77,
+      baseVersion: 4,
+      pullFields: [],
+      pushFields: ['notes', 'germination_temperature_optimal'],
+    })).resolves.toEqual({ success: true });
+
+    expect(showSnackbar).toHaveBeenCalledWith(
+      '„Tomate“ wurde abgeglichen. Ein Teil deiner Werte ist direkt veröffentlicht, der Rest wartet auf Prüfung durch die Moderation.',
+      'success',
+    );
+  });
+
+  it('explains a refused contribution of an account whose contributions are blocked', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    publicSyncMock.mockRejectedValue({ isAxiosError: true, response: { status: 403, data: { code: 'library_contributions_disabled' } } });
+    const { result } = renderLibraryHook(vi.fn());
+
+    await expect(result.current.handleSyncPublicCrop({
+      acceptedPublicLibraryTerms: false,
+      publicCropId: 77,
+      baseVersion: 4,
+      pullFields: [],
+      pushFields: ['notes'],
+    })).resolves.toEqual(expect.objectContaining({
+      success: false,
+      error: expect.stringContaining('Beiträge zur Kulturbibliothek sind derzeit gesperrt'),
+    }));
+  });
 });
 
 describe('usePublicCropLibrary unlink', () => {

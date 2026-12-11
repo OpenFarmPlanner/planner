@@ -35,7 +35,9 @@
     "public_crop_change_proposal_reviewed_partially_approved": "Dein Beitrag zu „{{name}}“ wurde teilweise angenommen.",
     "public_crop_change_proposal_reviewed_rejected": "Dein Beitrag zu „{{name}}“ wurde abgelehnt.",
     "public_crop_change_proposal_reviewed": "Dein Beitrag zu „{{name}}“ wurde geprüft.",
-    "public_crop_trade_name_reported": "Der Handelsname „{{name}}“ der Sorte „{{variety}}“ wurde gemeldet."
+    "public_crop_trade_name_reported": "Der Handelsname „{{name}}“ der Sorte „{{variety}}“ wurde gemeldet.",
+    "crop_library_moderation_summary": "Kulturbibliothek – zu prüfen: {{pending}} · direkt veröffentlicht und noch nicht gesehen: {{unseen_live}}",
+    "public_crop_change_proposal_reviewed_reverted": "Dein direkt veröffentlichter Beitrag zu „{{name}}“ wurde von der Moderation zurückgenommen."
   },
   "reviewFeedback": {
     "label": "Rückmeldung der Moderation",

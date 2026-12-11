@@ -15,9 +15,13 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from accounts.models import AccountTrustProfile
-from accounts.trust import resolve_trust_level
+from accounts.trust import contributor_trust_enabled, resolve_trust_level
 from config.responses import api_error_response
 from farm.agent_api.permissions import client_declared_as_agent, get_request_api_token
+from farm.services.public_crop_contribution_policy import (
+    TIER_CONTRIBUTIONS_DISABLED,
+    ContributionPolicy,
+)
 from farm.services.public_crops import public_crop_revision_origin
 
 if TYPE_CHECKING:
@@ -26,6 +30,10 @@ if TYPE_CHECKING:
 
 def requires_moderation_queue(request: Request) -> bool:
     """Whether this request's crop-library contribution must be queued for review.
+
+    Used by the moderator-only library editor and version restores; project
+    contributions are routed per field group by
+    ``farm.services.public_crop_contribution_policy`` instead (#2419).
 
     True for any API-token-authenticated write (regardless of scope — a
     project's own established members still queue when writing through a
@@ -43,7 +51,34 @@ def requires_moderation_queue(request: Request) -> bool:
     user = getattr(request, 'user', None)
     if user is None or not user.is_authenticated:
         return False
-    return resolve_trust_level(user) == AccountTrustProfile.TRUST_NEW
+    # Restricted accounts (#2419) are queued like every other non-trusted one.
+    return resolve_trust_level(user) != AccountTrustProfile.TRUST_ESTABLISHED
+
+
+def library_contributions_disabled_response(policy: ContributionPolicy) -> Response | None:
+    """Refuse a library contribution of an account a moderator disabled (#2419).
+
+    Private project work, reports and discussions stay available.
+    """
+    if not policy.contributions_disabled:
+        return None
+    return api_error_response(
+        code='library_contributions_disabled',
+        detail='Crop-library contributions are disabled for this account.',
+        status_code=status.HTTP_403_FORBIDDEN,
+    )
+
+
+def library_contributions_disabled_for_request(request: Request) -> Response | None:
+    """``library_contributions_disabled_response`` for the request's caller."""
+    user = getattr(request, 'user', None)
+    if user is None or not user.is_authenticated or not contributor_trust_enabled():
+        return None
+    if resolve_trust_level(user) != AccountTrustProfile.TRUST_CONTRIBUTIONS_DISABLED:
+        return None
+    return library_contributions_disabled_response(
+        ContributionPolicy(tier=TIER_CONTRIBUTIONS_DISABLED, user=user),
+    )
 
 
 def describe_contribution_origin(request: Request) -> tuple[bool, bool]:

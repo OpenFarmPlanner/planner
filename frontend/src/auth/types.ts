@@ -33,6 +33,8 @@ export interface AuthUser {
   public_library_terms_accepted: boolean;
   /** Whether the user may review public crop library moderation queues. */
   is_public_library_moderator?: boolean;
+  /** Server-wide: risk-based crop-library contributions and contributor trust are active (#2419). */
+  crop_library_contributor_trust_enabled?: boolean;
   is_guest_demo: boolean;
   guest_demo_session_id: number | null;
   /** False for accounts that sign in only through Google/Microsoft. */

@@ -59,6 +59,8 @@ interface RenderOptions {
   ) => Promise<PublicCropChangeProposal | null>;
   loadBulkPreview?: (ids: number[]) => Promise<PublicCropBulkApprovalPreview>;
   onBulkApprove?: (items: PublicCropBulkApprovalItem[]) => Promise<PublicCropBulkApprovalResult>;
+  onManageContributor?: (userId: number) => void;
+  showRoutingDetails?: boolean;
 }
 
 const renderQueue = ({
@@ -69,6 +71,8 @@ const renderQueue = ({
   onMerge,
   loadBulkPreview,
   onBulkApprove,
+  onManageContributor,
+  showRoutingDetails,
 }: RenderOptions = {}) => {
   const onReview = vi.fn().mockResolvedValue(undefined);
   const formatDate = (value?: string | null) => (value ? '23.03.2026' : '');
@@ -83,6 +87,8 @@ const renderQueue = ({
       onMerge={onMerge}
       loadBulkPreview={loadBulkPreview}
       onBulkApprove={onBulkApprove}
+      onManageContributor={onManageContributor}
+      showRoutingDetails={showRoutingDetails}
     />,
   );
   return { ...view, onReview };
@@ -971,5 +977,66 @@ describe('ChangeProposalQueue field-group review', () => {
       expect(await within(panel).findByText('Ändert einen geschützten Wert. Entscheide ihn einzeln.')).toBeVisible();
       expect(within(panel).getByRole('button', { name: '0 annehmen' })).toBeDisabled();
     });
+  });
+});
+
+describe('ChangeProposalQueue risk-based routing (#2419)', () => {
+  it('explains why the policy queued a proposal and points to its published half', async () => {
+    const user = userEvent.setup();
+    const onManageContributor = vi.fn();
+    renderQueue({
+      onManageContributor,
+      showRoutingDetails: true,
+      proposals: [proposal({
+        contributor_id: 77,
+        paired_contribution: 9,
+        routing: {
+          whole_review_reason: null,
+          groups: [
+            { group: 'germination_temperature_optimal', fields: ['germination_temperature_optimal'], route: 'review', reason: 'protected' },
+            { group: 'notes', fields: ['notes'], route: 'review', reason: 'changes_existing_value' },
+            { group: 'growth_duration_days', fields: ['growth_duration_days'], route: 'live', reason: 'missing_value' },
+          ],
+        },
+      })],
+    });
+
+    const panel = await openReview(user);
+    expect(within(panel).getByTestId('proposal-review-reasons'))
+      .toHaveTextContent('Zur Prüfung, weil: geschützter Wert, ändert einen bestehenden Wert');
+    expect(within(panel).getByTestId('proposal-paired-live')).toHaveTextContent('#9');
+
+    await user.click(within(panel).getByRole('button', { name: 'Stufe verwalten' }));
+    expect(onManageContributor).toHaveBeenCalledWith(77);
+  });
+
+  it('shows neither reasons nor trust controls while contributor trust is inactive', async () => {
+    const user = userEvent.setup();
+    renderQueue({
+      proposals: [proposal({
+        contributor_id: 77,
+        paired_contribution: 9,
+        routing: {
+          whole_review_reason: null,
+          groups: [
+            { group: 'germination_temperature_optimal', fields: ['germination_temperature_optimal'], route: 'review', reason: 'protected' },
+          ],
+        },
+      })],
+    });
+
+    const panel = await openReview(user);
+    expect(within(panel).queryByTestId('proposal-review-reasons')).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId('proposal-paired-live')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Stufe verwalten' })).not.toBeInTheDocument();
+  });
+
+  it('offers no trust controls without a contributor id', async () => {
+    const user = userEvent.setup();
+    renderQueue({ onManageContributor: vi.fn() });
+
+    const panel = await openReview(user);
+    expect(within(panel).queryByRole('button', { name: 'Stufe verwalten' })).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId('proposal-review-reasons')).not.toBeInTheDocument();
   });
 });

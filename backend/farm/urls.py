@@ -48,6 +48,13 @@ from .crops.views.contributions import (
     MyContributionsViewSet,
     ProjectContributionsViewSet,
 )
+from .crops.views.library_contribution_moderation import (
+    ContributionPolicyView,
+    ContributionStatsView,
+    ContributorTrustDetailView,
+    ContributorTrustListView,
+    LiveContributionViewSet,
+)
 from .crops.views.moderation_queue import PublicCropModerationQueueViewSet
 from .crops.views.task_templates import CropTaskTemplateViewSet
 from .feedback.views import FeedbackView
@@ -170,6 +177,47 @@ urlpatterns = [
         'public-crops/moderation-queue/<int:pk>/',
         PublicCropModerationQueueViewSet.as_view({'get': 'retrieve'}),
         name='public-crop-moderation-queue-detail',
+    ),
+    # Moderator-only, session-only (#2419).
+    path(
+        'public-crops/live-contributions/',
+        LiveContributionViewSet.as_view({'get': 'list'}),
+        name='public-crop-live-contributions-list',
+    ),
+    path(
+        'public-crops/live-contributions/mark-seen/',
+        LiveContributionViewSet.as_view({'post': 'mark_seen'}),
+        name='public-crop-live-contributions-mark-seen',
+    ),
+    path(
+        'public-crops/live-contributions/<int:pk>/revert-preview/',
+        LiveContributionViewSet.as_view({'get': 'revert_preview'}),
+        name='public-crop-live-contributions-revert-preview',
+    ),
+    path(
+        'public-crops/live-contributions/<int:pk>/revert/',
+        LiveContributionViewSet.as_view({'post': 'revert'}),
+        name='public-crop-live-contributions-revert',
+    ),
+    path(
+        'public-crops/contribution-stats/',
+        ContributionStatsView.as_view(),
+        name='public-crop-contribution-stats',
+    ),
+    path(
+        'public-crops/contribution-policy/',
+        ContributionPolicyView.as_view(),
+        name='public-crop-contribution-policy',
+    ),
+    path(
+        'public-crops/contributor-trust/',
+        ContributorTrustListView.as_view(),
+        name='public-crop-contributor-trust-list',
+    ),
+    path(
+        'public-crops/contributor-trust/<int:user_id>/',
+        ContributorTrustDetailView.as_view(),
+        name='public-crop-contributor-trust-detail',
     ),
     path(
         'public-crops/my-contributions/',

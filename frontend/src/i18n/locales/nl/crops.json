@@ -1378,7 +1378,8 @@
       "unlawful_content": "Onrechtmatige inhoud",
       "species_rejected": "Gewassoortvoorstel afgewezen",
       "proposal_rejected": "Voorstel voor nieuwe publicatie afgewezen",
-      "other": "Anders"
+      "other": "Anders",
+      "contribution_reverted": "Directe publicatie teruggedraaid"
     },
     "loadError": "De gewassenbibliotheek kon niet worden geladen.",
     "versionLabel": "Versie",
@@ -1601,6 +1602,26 @@
             "stale": "Gewijzigd sinds de samenvatting. Beoordeel het opnieuw.",
             "failed": "Kon niet worden goedgekeurd. Beoordeel het afzonderlijk."
           }
+        },
+        "reviewReasons": "Ter beoordeling omdat: {{reasons}}",
+        "pairedLive": "Het risicoloze deel van deze bijdrage is al direct gepubliceerd (#{{id}}).",
+        "reviewReason": {
+          "protected": "beschermde waarde",
+          "changes_existing_value": "wijzigt een bestaande waarde",
+          "overrides_inherited": "overschrijft een overgenomen waarde",
+          "removes_value": "verwijdert een waarde",
+          "cultivation_methods": "wijzigt teeltmethoden",
+          "risky_group": "waarde die beoordeling vereist",
+          "sources_need_review": "bronnen te controleren",
+          "identity": "wijzigt naam of toewijzing",
+          "account_review_required": "account met verplichte beoordeling",
+          "api_token": "via API ingediend",
+          "declared_agent": "door een agent ingediend",
+          "direct_publication_paused": "directe publicatie gepauzeerd",
+          "new_general_entry": "nieuwe algemene vermelding",
+          "possible_duplicate": "mogelijk duplicaat",
+          "identity_ambiguous": "toewijzing niet eenduidig",
+          "entry_not_published": "vermelding niet gepubliceerd"
         }
       },
       "speciesAliases": {
@@ -1636,6 +1657,149 @@
         "loadError": "De verwijderde gewassen konden niet worden geladen.",
         "reason": "Reden",
         "removedOn": "Verwijderd op {{date}}"
+      },
+      "live": {
+        "title": "Direct gepubliceerd",
+        "intro": "Bijdragen zonder beoordeling. ‘Gezien’ is geen goedkeuring; je kunt terugdraaien wat later niet is gewijzigd.",
+        "filters": {
+          "status": "Status",
+          "statusOptions": {
+            "live": "Gepubliceerd",
+            "reverted": "Teruggedraaid",
+            "all": "Alle"
+          },
+          "seen": "Gezien",
+          "seenOptions": {
+            "unseen": "Nog niet gezien",
+            "seen": "Gezien",
+            "all": "Alle"
+          },
+          "search": "Gewas of ras",
+          "since": "Van",
+          "until": "Tot",
+          "reported": "Alleen gemeld"
+        },
+        "markShownSeen_one": "{{count}} getoonde bijdrage als gezien markeren",
+        "markShownSeen_other": "{{count}} getoonde bijdragen als gezien markeren",
+        "markSeenSuccess_one": "{{count}} bijdrage als gezien gemarkeerd.",
+        "markSeenSuccess_other": "{{count}} bijdragen als gezien gemarkeerd.",
+        "markSeenError": "De bijdragen konden niet als gezien worden gemarkeerd.",
+        "loadError": "Direct gepubliceerde bijdragen konden niet worden geladen.",
+        "empty": "Geen bijdragen komen overeen met de filters.",
+        "unseen": "Nieuw",
+        "paired": "Rest: #{{id}}",
+        "reports_one": "{{count}} melding",
+        "reports_other": "{{count}} meldingen",
+        "byline": "Door {{name}} op {{date}}",
+        "fields": "Velden: {{fields}}",
+        "revertedWithConflicts_one": "{{count}} later gewijzigde veldgroep is behouden",
+        "revertedWithConflicts_other": "{{count}} later gewijzigde veldgroepen zijn behouden",
+        "markSeen": "Gezien",
+        "revert": "Terugdraaien",
+        "revertDialog": {
+          "title": "Bijdrage aan ‘{{name}}’ terugdraaien?",
+          "introEdit": "Veldgroepen die nog de bijgedragen waarde tonen, krijgen hun vorige waarde en bronnen terug. Later gewijzigde groepen blijven ongewijzigd.",
+          "introNewEntry": "De direct gepubliceerde vermelding wordt uit de gewassenbibliotheek verwijderd. Gekoppelde projectgewassen blijven als eigen gewassen behouden.",
+          "blockers": {
+            "not_live": "Deze bijdrage is niet meer direct gepubliceerd.",
+            "entry_not_published": "De vermelding is niet meer gepubliceerd.",
+            "later_versions_one": "De vermelding is sindsdien {{count}} keer gewijzigd. Controleer haar in de versiegeschiedenis.",
+            "later_versions_other": "De vermelding is sindsdien {{count}} keer gewijzigd. Controleer haar in de versiegeschiedenis.",
+            "has_varieties": "Onder deze algemene vermelding zijn rassen gepubliceerd. Beslis eerst daarover.",
+            "paired_proposal_pending": "De rest van deze bijdrage wacht nog op beoordeling. Beslis daar eerst over.",
+            "already_reverted": "De vermelding toont de vorige waarden al weer.",
+            "conflict": "Alle veldgroepen zijn sindsdien gewijzigd; de latere waarden blijven."
+          },
+          "groupStatus": {
+            "revertible": "Wordt teruggezet",
+            "conflict": "Later gewijzigd – blijft",
+            "already_reverted": "Al teruggezet"
+          },
+          "values": "Eerder: {{previous}} · Nu: {{current}}",
+          "values_field": "{{field}} – eerder: {{previous}} · nu: {{current}}",
+          "confirm": "Terugdraaien",
+          "confirmRemove": "Vermelding verwijderen",
+          "success": "De bijdrage is teruggedraaid.",
+          "changed": "De vermelding is intussen gewijzigd. Controleer het huidige voorbeeld.",
+          "error": "De bijdrage kon niet worden teruggedraaid.",
+          "notRevertible": "Niets terug te draaien",
+          "loadError": "Het voorbeeld kon niet worden geladen."
+        }
+      },
+      "trust": {
+        "levels": {
+          "new": "Standaard",
+          "established": "Vertrouwd",
+          "review_required": "Beoordeling verplicht",
+          "contributions_disabled": "Bijdragen geblokkeerd"
+        },
+        "levelHelp": {
+          "new": "Ontbrekende waarden en nieuwe rassen zonder conflict verschijnen direct; al het andere wordt beoordeeld.",
+          "established": "Mag ook onbeschermde waarden wijzigen en teeltmethoden toevoegen. Beschermde waarden, verwijderingen en toewijzingen blijven in beoordeling. Geen moderatierechten.",
+          "review_required": "Elke bijdrage wacht op beoordeling.",
+          "contributions_disabled": "Geen bijdragen aan de gewassenbibliotheek. Het eigen project blijft volledig bruikbaar."
+        },
+        "errors": {
+          "trust_level_changed": "Een andere moderator heeft het niveau intussen gewijzigd. Controleer de huidige stand.",
+          "trust_level_unchanged": "Het account heeft dit niveau al.",
+          "trust_reason_required": "Geef een reden op.",
+          "trust_reason_too_long": "De reden is te lang.",
+          "cannot_change_own_trust": "Je kunt je eigen niveau niet wijzigen.",
+          "trust_change_forbidden": "Alleen een bibliotheekbeheerder kan het niveau van dit account wijzigen.",
+          "generic": "Het niveau kon niet worden opgeslagen."
+        },
+        "manage": "Niveau beheren",
+        "dialogTitle": "Bijdrageniveau van {{name}}",
+        "current": "Huidig niveau:",
+        "isModerator": "Moderatierechten bestaan daar los van.",
+        "noContributions": "Nog geen bijdragen.",
+        "levelLabel": "Niveau",
+        "reason": "Reden",
+        "reasonHint": "Alleen zichtbaar voor de moderatie.",
+        "reasonRequired": "Geef eerst een reden op",
+        "chooseOtherLevel": "Kies een ander niveau",
+        "cannotChange": "Je kunt dit niveau niet wijzigen.",
+        "save": "Niveau opslaan",
+        "saved": "{{name}} heeft nu het niveau ‘{{level}}’.",
+        "loadError": "Het bijdrageniveau kon niet worden geladen.",
+        "history": "Geschiedenis",
+        "noHistory": "Nog geen wijzigingen.",
+        "transition": "{{date}}: {{from}} → {{to}} ({{name}})",
+        "listTitle": "Bijdrageniveaus",
+        "listIntro": "Accounts met een ander niveau dan standaard. Andere accounts bereik je via hun bijdragen.",
+        "listEmpty": "Alle accounts hebben het standaardniveau.",
+        "listLoadError": "De bijdrageniveaus konden niet worden geladen.",
+        "changedAt": "sinds {{date}}"
+      },
+      "policy": {
+        "stats": {
+          "queued": "Te beoordelen",
+          "live": "Direct gepubliceerd",
+          "partial_submissions": "Deels direct, deels beoordeeld",
+          "accepted": "Goedgekeurd",
+          "partially_accepted": "Gedeeltelijk goedgekeurd",
+          "rejected": "Afgewezen",
+          "reverted": "Teruggedraaid",
+          "conflict": "Met conflict"
+        },
+        "title": "Bijdrageregels",
+        "loadError": "Aantallen en regels konden niet worden geladen.",
+        "switchLabel": "Directe publicatie voor standaardaccounts",
+        "switchOnHelp": "Aan: risicoloze bijdragen verschijnen zonder beoordeling.",
+        "switchOffHelp": "Gepauzeerd: alle bijdragen van standaardaccounts worden beoordeeld.",
+        "lastPaused": "Gepauzeerd op {{date}} door {{name}}: {{reason}}",
+        "lastResumed": "Hervat op {{date}} door {{name}}: {{reason}}",
+        "pausedNotice": "Directe publicatie is gepauzeerd. Vertrouwde accounts blijven direct publiceren.",
+        "pauseTitle": "Directe publicatie pauzeren?",
+        "resumeTitle": "Directe publicatie hervatten?",
+        "pauseMessage": "Vanaf nu wacht elke bijdrage van standaardaccounts op beoordeling. Al gepubliceerde bijdragen blijven.",
+        "resumeMessage": "Risicoloze bijdragen van standaardaccounts verschijnen weer zonder beoordeling.",
+        "pauseConfirm": "Pauzeren",
+        "resumeConfirm": "Hervatten",
+        "paused": "Directe publicatie gepauzeerd.",
+        "resumed": "Directe publicatie hervat.",
+        "switchChanged": "Een andere moderator heeft de instelling intussen gewijzigd.",
+        "switchError": "De instelling kon niet worden opgeslagen."
       }
     },
     "publishConfirm": {
@@ -1818,7 +1982,9 @@
       },
       "pendingDraftNotice": "Je hebt al een openstaand publicatieconcept (revisie {{revision}}) voor dit gewas. Bij indienen wordt dit concept bijgewerkt.",
       "pendingDuplicatesNotice_one": "Er staat al 1 openstaand voorstel voor hetzelfde item. De moderatie controleert mogelijke overlap.",
-      "pendingDuplicatesNotice_other": "Er staan al {{count}} openstaande voorstellen voor hetzelfde item. De moderatie controleert mogelijke overlap."
+      "pendingDuplicatesNotice_other": "Er staan al {{count}} openstaande voorstellen voor hetzelfde item. De moderatie controleert mogelijke overlap.",
+      "reviewNoticeMixed": "Nieuwe vermeldingen en ontbrekende waarden worden direct gepubliceerd. Wijzigingen aan bestaande of beschermde waarden beoordeelt eerst de moderatie.",
+      "contribute": "Bijdragen"
     },
     "filters": {
       "variety": "Ras",
@@ -1963,7 +2129,11 @@
       "proposalUpdated": "Je openstaande voorstel is bijgewerkt met de nieuwe waarden.",
       "proposalUnchanged": "Je openstaande voorstel bevat deze wijzigingen al.",
       "proposalWithdrawn": "Je openstaande voorstel is ingetrokken omdat de waarden weer overeenkomen met het bibliotheekitem.",
-      "proposalNoOp": "Geen wijzigingen om in te dienen — de waarden komen al overeen met het bibliotheekitem."
+      "proposalNoOp": "Geen wijzigingen om in te dienen — de waarden komen al overeen met het bibliotheekitem.",
+      "goesToReview": "gaat ter beoordeling",
+      "summaryPushMixed_one": "{{count}} waarde wordt gedeeld, waarvan {{review}} ter beoordeling",
+      "summaryPushMixed_other": "{{count}} waarden worden gedeeld, waarvan {{review}} ter beoordeling",
+      "partlyPublished": "‘{{name}}’ is gesynchroniseerd. Een deel van je waarden is direct gepubliceerd, de rest wacht op beoordeling door de moderatie."
     },
     "unlink": {
       "menuItem": "Koppeling verwijderen",
@@ -2244,7 +2414,9 @@
         "partially_approved": "Deels goedgekeurd",
         "rejected": "Afgewezen",
         "withdrawn": "Ingetrokken",
-        "merged": "Samengevoegd"
+        "merged": "Samengevoegd",
+        "live": "Direct gepubliceerd",
+        "reverted": "Teruggedraaid"
       },
       "kind": {
         "new_publish": "Nieuw item",
@@ -2293,7 +2465,16 @@
         "accepted": "Overgenomen",
         "rejected": "Niet overgenomen",
         "note": "Opmerking: {{note}}"
-      }
+      },
+      "liveShort": "Niet beoordeeld door de moderatie",
+      "revertedShort": "Teruggedraaid door de moderatie",
+      "pairedPendingShort": "Rest in beoordeling: #{{id}}",
+      "pairedShort": "Hoort bij #{{id}}",
+      "liveMessage": "Deze bijdrage is direct gepubliceerd. Ze is niet beoordeeld door de moderatie, die haar kan terugdraaien.",
+      "revertedMessage": "De moderatie heeft deze direct gepubliceerde bijdrage op {{date}} teruggedraaid. Latere wijzigingen van anderen zijn behouden.",
+      "openPaired": "Ander deel openen",
+      "pairedQueuedMessage": "De overige waarden van deze bijdrage wachten op beoordeling als #{{id}}.",
+      "pairedLiveMessage": "Het andere deel van deze bijdrage is direct gepubliceerd als #{{id}}."
     },
     "publishPendingDraftUpdated": "Je openstaande concept voor ‘{{name}}’ is bijgewerkt met de huidige waarden.",
     "publishPendingDraftUnchanged": "Je openstaande concept voor ‘{{name}}’ bevat deze waarden al.",
@@ -2354,6 +2535,13 @@
         "saveSuccess": "Bronnen en bescherming opgeslagen.",
         "saveError": "Kon bronnen en bescherming niet opslaan."
       }
+    },
+    "contributionOutcome": {
+      "mixed": "Een deel is direct gepubliceerd, de rest wacht op beoordeling door de moderatie."
+    },
+    "contributionErrors": {
+      "disabled": "Je bijdragen aan de gewassenbibliotheek zijn op dit moment geblokkeerd. Je kunt je gewassen in het project nog steeds bewerken.",
+      "invalidValues": "Sommige waarden zijn ongeldig. Corrigeer ze in het gewas en probeer het opnieuw."
     }
   },
   "commands": {

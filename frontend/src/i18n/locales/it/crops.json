@@ -1414,7 +1414,8 @@
       "unlawful_content": "Contenuto illecito",
       "species_rejected": "Proposta di specie coltivata rifiutata",
       "proposal_rejected": "Proposta di nuova pubblicazione rifiutata",
-      "other": "Altro"
+      "other": "Altro",
+      "contribution_reverted": "Pubblicazione diretta annullata"
     },
     "loadError": "Impossibile caricare la biblioteca delle colture.",
     "versionLabel": "Versione",
@@ -1643,6 +1644,26 @@
             "stale": "È cambiato dopo il riepilogo. Esaminalo di nuovo.",
             "failed": "Impossibile approvarlo. Esaminalo singolarmente."
           }
+        },
+        "reviewReasons": "In esame perché: {{reasons}}",
+        "pairedLive": "La parte senza rischi di questo contributo è già pubblicata direttamente (n. {{id}}).",
+        "reviewReason": {
+          "protected": "valore protetto",
+          "changes_existing_value": "modifica un valore esistente",
+          "overrides_inherited": "sostituisce un valore ereditato",
+          "removes_value": "rimuove un valore",
+          "cultivation_methods": "modifica i metodi di coltivazione",
+          "risky_group": "valore che richiede esame",
+          "sources_need_review": "fonti da verificare",
+          "identity": "modifica il nome o l'assegnazione",
+          "account_review_required": "account con esame obbligatorio",
+          "api_token": "inviato tramite API",
+          "declared_agent": "inviato da un agente",
+          "direct_publication_paused": "pubblicazione diretta sospesa",
+          "new_general_entry": "nuova voce generale",
+          "possible_duplicate": "possibile duplicato",
+          "identity_ambiguous": "assegnazione ambigua",
+          "entry_not_published": "voce non pubblicata"
         }
       },
       "speciesAliases": {
@@ -1678,6 +1699,154 @@
         "loadError": "Impossibile caricare le colture rimosse.",
         "reason": "Motivo",
         "removedOn": "Rimossa il {{date}}"
+      },
+      "live": {
+        "title": "Pubblicati direttamente",
+        "intro": "Contributi senza esame. «Visto» non è un'approvazione; puoi annullare ciò che non è stato modificato in seguito.",
+        "filters": {
+          "status": "Stato",
+          "statusOptions": {
+            "live": "Pubblicati",
+            "reverted": "Annullati",
+            "all": "Tutti"
+          },
+          "seen": "Visti",
+          "seenOptions": {
+            "unseen": "Non ancora visti",
+            "seen": "Visti",
+            "all": "Tutti"
+          },
+          "search": "Coltura o varietà",
+          "since": "Dal",
+          "until": "Al",
+          "reported": "Solo segnalati"
+        },
+        "markShownSeen_one": "Segna {{count}} contributo mostrato come visto",
+        "markShownSeen_many": "Segna {{count}} contributi mostrati come visti",
+        "markShownSeen_other": "Segna {{count}} contributi mostrati come visti",
+        "markSeenSuccess_one": "{{count}} contributo segnato come visto.",
+        "markSeenSuccess_many": "{{count}} contributi segnati come visti.",
+        "markSeenSuccess_other": "{{count}} contributi segnati come visti.",
+        "markSeenError": "Non è stato possibile segnare i contributi come visti.",
+        "loadError": "Non è stato possibile caricare i contributi pubblicati direttamente.",
+        "empty": "Nessun contributo corrisponde ai filtri.",
+        "unseen": "Nuovo",
+        "paired": "Resto: n. {{id}}",
+        "reports_one": "{{count}} segnalazione",
+        "reports_many": "{{count}} segnalazioni",
+        "reports_other": "{{count}} segnalazioni",
+        "byline": "Di {{name}} il {{date}}",
+        "fields": "Campi: {{fields}}",
+        "revertedWithConflicts_one": "{{count}} gruppo di campi modificato in seguito è stato mantenuto",
+        "revertedWithConflicts_many": "{{count}} gruppi di campi modificati in seguito sono stati mantenuti",
+        "revertedWithConflicts_other": "{{count}} gruppi di campi modificati in seguito sono stati mantenuti",
+        "markSeen": "Visto",
+        "revert": "Annulla",
+        "revertDialog": {
+          "title": "Annullare il contributo a «{{name}}»?",
+          "introEdit": "I gruppi di campi che mostrano ancora il valore contribuito riprendono il valore precedente e le sue fonti. I gruppi modificati in seguito restano invariati.",
+          "introNewEntry": "La voce pubblicata direttamente viene rimossa dalla biblioteca delle colture. Le colture di progetto collegate restano come colture proprie.",
+          "blockers": {
+            "not_live": "Questo contributo non è più pubblicato direttamente.",
+            "entry_not_published": "La voce non è più pubblicata.",
+            "later_versions_one": "La voce è stata modificata {{count}} volta da allora. Controllala nella cronologia delle versioni.",
+            "later_versions_many": "La voce è stata modificata {{count}} volte da allora. Controllala nella cronologia delle versioni.",
+            "later_versions_other": "La voce è stata modificata {{count}} volte da allora. Controllala nella cronologia delle versioni.",
+            "has_varieties": "Sotto questa voce generale sono pubblicate delle varietà. Decidi prima su quelle.",
+            "paired_proposal_pending": "Il resto di questo contributo è ancora in attesa di esame. Decidi prima su quello.",
+            "already_reverted": "La voce mostra già di nuovo i valori precedenti.",
+            "conflict": "Tutti i gruppi di campi sono stati modificati da allora; restano i valori successivi."
+          },
+          "groupStatus": {
+            "revertible": "Verrà ripristinato",
+            "conflict": "Modificato in seguito – resta",
+            "already_reverted": "Già ripristinato"
+          },
+          "values": "Prima: {{previous}} · Ora: {{current}}",
+          "values_field": "{{field}} – prima: {{previous}} · ora: {{current}}",
+          "confirm": "Annulla contributo",
+          "confirmRemove": "Rimuovi voce",
+          "success": "Il contributo è stato annullato.",
+          "changed": "Nel frattempo la voce è cambiata. Controlla l'anteprima attuale.",
+          "error": "Non è stato possibile annullare il contributo.",
+          "notRevertible": "Niente da annullare",
+          "loadError": "Non è stato possibile caricare l'anteprima."
+        }
+      },
+      "trust": {
+        "levels": {
+          "new": "Standard",
+          "established": "Affidabile",
+          "review_required": "Esame obbligatorio",
+          "contributions_disabled": "Contributi bloccati"
+        },
+        "levelHelp": {
+          "new": "I valori mancanti e le nuove varietà senza conflitti compaiono direttamente; tutto il resto viene esaminato.",
+          "established": "Può anche modificare valori non protetti e aggiungere metodi di coltivazione. Valori protetti, rimozioni e assegnazioni restano in esame. Nessun diritto di moderazione.",
+          "review_required": "Ogni contributo attende l'esame.",
+          "contributions_disabled": "Nessun contributo alla biblioteca delle colture. Il proprio progetto resta pienamente utilizzabile."
+        },
+        "errors": {
+          "trust_level_changed": "Nel frattempo un altro moderatore ha modificato il livello. Controlla lo stato attuale.",
+          "trust_level_unchanged": "L'account ha già questo livello.",
+          "trust_reason_required": "Indica un motivo.",
+          "trust_reason_too_long": "Il motivo è troppo lungo.",
+          "cannot_change_own_trust": "Non puoi modificare il tuo livello.",
+          "trust_change_forbidden": "Solo un amministratore della biblioteca può modificare il livello di questo account.",
+          "generic": "Non è stato possibile salvare il livello."
+        },
+        "manage": "Gestisci livello",
+        "dialogTitle": "Livello di contributo di {{name}}",
+        "current": "Livello attuale:",
+        "isModerator": "I diritti di moderazione esistono indipendentemente.",
+        "noContributions": "Ancora nessun contributo.",
+        "levelLabel": "Livello",
+        "reason": "Motivo",
+        "reasonHint": "Visibile solo alla moderazione.",
+        "reasonRequired": "Indica prima un motivo",
+        "chooseOtherLevel": "Scegli un altro livello",
+        "cannotChange": "Non puoi modificare questo livello.",
+        "save": "Salva livello",
+        "saved": "{{name}} ha ora il livello «{{level}}».",
+        "loadError": "Non è stato possibile caricare il livello di contributo.",
+        "history": "Cronologia",
+        "noHistory": "Ancora nessuna modifica.",
+        "transition": "{{date}}: {{from}} → {{to}} ({{name}})",
+        "listTitle": "Livelli di contributo",
+        "listIntro": "Account con un livello diverso da quello standard. Gli altri account si raggiungono dai loro contributi.",
+        "listEmpty": "Tutti gli account hanno il livello standard.",
+        "listLoadError": "Non è stato possibile caricare i livelli di contributo.",
+        "changedAt": "dal {{date}}"
+      },
+      "policy": {
+        "stats": {
+          "queued": "Da esaminare",
+          "live": "Pubblicati direttamente",
+          "partial_submissions": "In parte diretti, in parte esaminati",
+          "accepted": "Approvati",
+          "partially_accepted": "Approvati in parte",
+          "rejected": "Rifiutati",
+          "reverted": "Annullati",
+          "conflict": "In conflitto"
+        },
+        "title": "Regole dei contributi",
+        "loadError": "Non è stato possibile caricare numeri e regole.",
+        "switchLabel": "Pubblicazione diretta per gli account standard",
+        "switchOnHelp": "Attiva: i contributi senza rischi compaiono senza esame.",
+        "switchOffHelp": "Sospesa: tutti i contributi degli account standard vengono esaminati.",
+        "lastPaused": "Sospesa il {{date}} da {{name}}: {{reason}}",
+        "lastResumed": "Ripresa il {{date}} da {{name}}: {{reason}}",
+        "pausedNotice": "La pubblicazione diretta è sospesa. Gli account affidabili continuano a pubblicare direttamente.",
+        "pauseTitle": "Sospendere la pubblicazione diretta?",
+        "resumeTitle": "Riprendere la pubblicazione diretta?",
+        "pauseMessage": "Da subito, ogni contributo degli account standard attende l'esame. I contributi già pubblicati restano.",
+        "resumeMessage": "I contributi senza rischi degli account standard compaiono di nuovo senza esame.",
+        "pauseConfirm": "Sospendi",
+        "resumeConfirm": "Riprendi",
+        "paused": "Pubblicazione diretta sospesa.",
+        "resumed": "Pubblicazione diretta ripresa.",
+        "switchChanged": "Nel frattempo un altro moderatore ha modificato l'impostazione.",
+        "switchError": "Non è stato possibile salvare l'impostazione."
       }
     },
     "publishConfirm": {
@@ -1861,7 +2030,9 @@
       "pendingDraftNotice": "Hai già una bozza di pubblicazione in attesa (revisione {{revision}}) per questa coltura. L'invio aggiornerà quella bozza.",
       "pendingDuplicatesNotice_one": "C'è già 1 proposta in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni.",
       "pendingDuplicatesNotice_many": "Ci sono già {{count}} proposte in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni.",
-      "pendingDuplicatesNotice_other": "Ci sono già {{count}} proposte in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni."
+      "pendingDuplicatesNotice_other": "Ci sono già {{count}} proposte in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni.",
+      "reviewNoticeMixed": "Le nuove voci e i valori mancanti vengono pubblicati direttamente. Le modifiche a valori esistenti o protetti vengono prima esaminate dalla moderazione.",
+      "contribute": "Contribuisci"
     },
     "filters": {
       "variety": "Varietà",
@@ -2011,7 +2182,12 @@
       "proposalUpdated": "La tua proposta in attesa è stata aggiornata con i nuovi valori.",
       "proposalUnchanged": "La tua proposta in attesa include già queste modifiche.",
       "proposalWithdrawn": "La tua proposta in attesa è stata ritirata perché i valori corrispondono di nuovo alla voce della biblioteca.",
-      "proposalNoOp": "Nessuna modifica da inviare: i valori corrispondono già alla voce della biblioteca."
+      "proposalNoOp": "Nessuna modifica da inviare: i valori corrispondono già alla voce della biblioteca.",
+      "goesToReview": "inviato per l'esame",
+      "summaryPushMixed_one": "{{count}} valore verrà condiviso, di cui {{review}} per l'esame",
+      "summaryPushMixed_many": "{{count}} valori verranno condivisi, di cui {{review}} per l'esame",
+      "summaryPushMixed_other": "{{count}} valori verranno condivisi, di cui {{review}} per l'esame",
+      "partlyPublished": "«{{name}}» è stata sincronizzata. Una parte dei tuoi valori è stata pubblicata direttamente, il resto attende l'esame della moderazione."
     },
     "unlink": {
       "menuItem": "Rimuovi collegamento",
@@ -2310,7 +2486,9 @@
         "partially_approved": "Parzialmente approvato",
         "rejected": "Respinto",
         "withdrawn": "Ritirato",
-        "merged": "Unito"
+        "merged": "Unito",
+        "live": "Pubblicato direttamente",
+        "reverted": "Annullato"
       },
       "kind": {
         "new_publish": "Nuova voce",
@@ -2359,7 +2537,16 @@
         "accepted": "Accettato",
         "rejected": "Non accettato",
         "note": "Nota: {{note}}"
-      }
+      },
+      "liveShort": "Non esaminato dalla moderazione",
+      "revertedShort": "Annullato dalla moderazione",
+      "pairedPendingShort": "Resto in esame: n. {{id}}",
+      "pairedShort": "Collegato al n. {{id}}",
+      "liveMessage": "Questo contributo è stato pubblicato direttamente. Non è stato esaminato dalla moderazione, che può annullarlo.",
+      "revertedMessage": "La moderazione ha annullato questo contributo pubblicato direttamente il {{date}}. Le modifiche successive di altre persone sono state mantenute.",
+      "openPaired": "Apri l'altra parte",
+      "pairedQueuedMessage": "Gli altri valori di questo contributo attendono l'esame come n. {{id}}.",
+      "pairedLiveMessage": "L'altra parte di questo contributo è stata pubblicata direttamente come n. {{id}}."
     },
     "publishPendingDraftUpdated": "La tua bozza in attesa per «{{name}}» è stata aggiornata con i valori attuali.",
     "publishPendingDraftUnchanged": "La tua bozza in attesa per «{{name}}» contiene già questi valori.",
@@ -2420,6 +2607,13 @@
         "saveSuccess": "Fonti e protezione salvate.",
         "saveError": "Impossibile salvare fonti e protezione."
       }
+    },
+    "contributionOutcome": {
+      "mixed": "Una parte è stata pubblicata direttamente, il resto attende l'esame della moderazione."
+    },
+    "contributionErrors": {
+      "disabled": "I tuoi contributi alla biblioteca delle colture sono al momento bloccati. Puoi continuare a modificare le tue colture nel progetto.",
+      "invalidValues": "Alcuni valori non sono validi. Correggili nella coltura e riprova."
     }
   },
   "commands": {

@@ -6,7 +6,7 @@ import re
 # Application bridge between project-owned crops and the public library.
 # Transactions and domain policy stay here; model-free value comparison lives
 # in public_crop_values so callers do not need this orchestration dependency.
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -22,6 +22,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from accounts.public_identity import get_public_user_label
+from accounts.trust import contributor_trust_enabled
 from config.languages import SUPPORTED_LANGUAGE_CODES, normalize_language_tag
 from crops.models import CropSpecies
 from crops.permissions import (
@@ -105,6 +106,18 @@ from farm.services.crop_inheritance import (
 )
 from farm.services.crop_library_usage import record_crop_library_outcome
 from farm.services.crop_plant_health import canonical_public_plant_health, publication_plant_health
+from farm.services.public_crop_contribution_policy import (
+    REASON_ENTRY_NOT_PUBLISHED,
+    REASON_NEW_GENERAL_ENTRY,
+    REASON_PROTECTED,
+    REASON_TRUSTED_CONTRIBUTOR,
+    ROUTE_REVIEW,
+    TIER_TRUSTED,
+    ContributionOutcome,
+    ContributionPolicy,
+    ContributionRouting,
+    GroupRoute,
+)
 from farm.services.public_crop_trade_names import (
     find_variety_identity_conflict,
     matched_trade_name,
@@ -1688,6 +1701,7 @@ def link_project_crop_to_public_reference(
     push_fields: Sequence[str] = (),
     user: User | None = None,
     companion_note_language: str | None = None,
+    contribution_policy: ContributionPolicy | None = None,
 ) -> Crop:
     """Resolve a private crop's explicit initial decisions and establish its link.
 
@@ -1783,6 +1797,7 @@ def link_project_crop_to_public_reference(
                 pull_fields=pull_fields, push_fields=push_fields, pin_fields=pin_fields,
                 base_version=base_version, initial_link=True,
                 companion_note_language=companion_note_language,
+                contribution_policy=contribution_policy,
             )
             return result.crop
         validate_library_pinned_fields(crop, pin_fields, is_linked=True)
@@ -1956,6 +1971,28 @@ class PublicCropSyncFieldsError(Exception):
         self.code = code
 
 
+def validate_contributed_values(crop: Crop, fields: Iterable[str]) -> None:
+    """Refuse a contribution whose local values the crop's own validation rejects.
+
+    The same for every account and every route (#2419): an invalid value is
+    neither published nor queued. Only the contributed fields count, so an
+    unrelated legacy value of the crop does not block sharing another one.
+    ``Crop.clean`` normalizes values in place, so it runs on a copy: checking
+    must not change what is published. Part of #2419, so inactive with it.
+    """
+    from django.core.exceptions import ValidationError as DjangoValidationError
+
+    if not contributor_trust_enabled():
+        return
+
+    try:
+        copy.deepcopy(crop).clean()
+    except DjangoValidationError as error:
+        invalid = sorted(set(getattr(error, 'error_dict', {})) & set(fields))
+        if invalid:
+            raise PublicCropSyncFieldsError(invalid, code='invalid_contribution_values') from error
+
+
 @dataclass(frozen=True)
 class PublicCropSyncField:
     """One differing field of a linked crop and its public entry."""
@@ -1979,6 +2016,9 @@ class PublicCropSyncField:
     protected: bool = False
     protected_inherited: bool = False
     requires_review_for_push: bool = False
+    # Why sharing this value would wait for review (``REASON_*`` of the
+    # contribution policy, #2419); ``None`` when it would publish directly.
+    push_review_reason: str | None = None
     provenance: dict[str, Any] | None = None
 
 
@@ -1990,6 +2030,8 @@ class PublicCropSyncResult:
     operation: str
     proposal: PublicCropChangeProposal | None = None
     proposal_outcome: str | None = None
+    # Which pushed groups went live and which wait for review (#2419).
+    contribution: ContributionOutcome | None = None
 
 
 def _sync_comparison_crop(crop: Crop, public_crop: PublicCrop) -> Crop:
@@ -2121,6 +2163,7 @@ def build_public_crop_sync_preview(
     public_crop: PublicCrop,
     user: User | None,
     require_moderation: bool,
+    contribution_policy: ContributionPolicy | None = None,
 ) -> list[PublicCropSyncField]:
     """Every compared field where ``crop`` and ``public_crop`` differ.
 
@@ -2142,18 +2185,30 @@ def build_public_crop_sync_preview(
         is_group_effectively_protected,
     )
 
+    policy = contribution_policy or ContributionPolicy.legacy(
+        require_moderation=require_moderation, user=user,
+    )
     pushable = public_crop_pushable_sync_fields(
-        crop=crop, public_crop=public_crop, user=user, require_moderation=require_moderation,
+        crop=crop, public_crop=public_crop, user=user,
+        require_moderation=require_moderation or not policy.publishes_everything,
     )
     pinned = effective_library_pinned_fields(crop)
     explicit_pins = get_library_pinned_fields(crop)
     inherited = set(build_inherited_crop_values(_sync_comparison_crop(crop, public_crop)))
     species_entry = find_published_species_entry(public_crop)
     can_edit_protected = can_write_protected_public_crop(user)
+    sync_changes = list(_public_crop_sync_changes(crop, public_crop, include_pinned=True))
+    # Inactive (#2419 activation): only protected values are flagged, as before.
+    trust_active = contributor_trust_enabled()
+    routing = _preview_push_routing(
+        policy, public_crop=public_crop, species_entry=species_entry,
+        values={
+            field: local_value for field, local_value, _public in sync_changes
+            if field in pushable and not is_unset_crop_value(local_value)
+        },
+    )
     preview = []
-    for field, local_value, public_value in _public_crop_sync_changes(
-        crop, public_crop, include_pinned=True,
-    ):
+    for field, local_value, public_value in sync_changes:
         if field == 'germination_types' and not any(
             sum(kind in (value or []) for kind in axis.values()) > 1
             for value in (local_value, public_value)
@@ -2190,11 +2245,53 @@ def build_public_crop_sync_preview(
             protected=is_protected,
             protected_inherited=protected_inherited,
             requires_review_for_push=bool(
-                is_protected and not can_edit_protected and push_blocked_reason is None
+                push_blocked_reason is None and (
+                    (trust_active and routing.route_of(field) == ROUTE_REVIEW)
+                    or (is_protected and not can_edit_protected)
+                )
+            ),
+            push_review_reason=(
+                _preview_review_reason(routing, field)
+                if trust_active and push_blocked_reason is None else None
             ),
             provenance=provenance,
         ))
     return preview
+
+
+def _preview_push_routing(
+    policy: ContributionPolicy,
+    *,
+    public_crop: PublicCrop,
+    species_entry: PublicCrop | None,
+    values: Mapping[str, Any],
+) -> ContributionRouting:
+    """How sharing ``values`` would be routed; a preview, the push routes again."""
+    from farm.services.public_crop_contribution_policy import route_entry_edit
+
+    if policy.reviews_everything:
+        return ContributionRouting.build(
+            (
+                GroupRoute(group=field, fields=(field,), route=ROUTE_REVIEW,
+                           reason=policy.review_reason or '')
+                for field in values
+            ),
+            whole_review_reason=policy.review_reason,
+        )
+    try:
+        prepared = prepare_public_crop_edit_values(public_crop, values)
+    except ApiValidationError:
+        prepared = dict(values)
+    return route_entry_edit(
+        policy, public_crop=public_crop, species_entry=species_entry, changes=prepared,
+    )
+
+
+def _preview_review_reason(routing: ContributionRouting, field: str) -> str | None:
+    for route in routing.routes:
+        if field in route.fields:
+            return route.reason if route.route == ROUTE_REVIEW else None
+    return None
 
 
 def _set_project_library_value(
@@ -2308,22 +2405,28 @@ def _apply_sync_push(
     user: User | None,
     push_fields: Sequence[str],
     pushable: set[str],
-    require_moderation: bool,
+    policy: ContributionPolicy,
     initial_link: bool,
     origin_api: bool,
     origin_declared_agent: bool,
     companion_note_language: str | None,
     proposal_reason: str,
     proposed_provenance: Mapping[str, Any] | None,
-) -> tuple[PublicCrop, PublicCropChangeProposal | None, str | None]:
+) -> tuple[PublicCrop, PublicCropChangeProposal | None, str | None, ContributionOutcome]:
+    """Write the pushed values: live groups as a new version, the rest as one proposal.
+
+    The groups are routed by :mod:`farm.services.public_crop_contribution_policy`
+    against the locked entry, so a mixed push publishes its low-risk groups and
+    queues the others in the same transaction (#2419).
+    """
+    from farm.services.public_crop_contribution_policy import route_entry_edit
     from farm.services.public_crop_provenance import (
-        can_write_protected_public_crop,
         find_published_species_entry,
-        protected_groups_touched,
         validate_contributor_proposed_provenance,
     )
 
     cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
+    validate_contributed_values(crop, push_fields)
     payload = build_public_crop_payload(
         crop, companion_note_language=companion_note_language, retained_public_crop=locked,
         explicit_fields=push_fields,
@@ -2332,39 +2435,125 @@ def _apply_sync_push(
     species_entry = find_published_species_entry(locked, lock=True)
     previous_snapshot = build_public_crop_snapshot(locked)
     prepared = prepare_public_crop_edit_values(locked, data)
-    changing = [
-        field for field, value in prepared.items()
+    changes = {
+        field: value for field, value in prepared.items()
         if previous_snapshot.get(field) != _json_safe(value)
-    ]
-    protected = protected_groups_touched(locked, changing, species_entry=species_entry)
-    must_queue = require_moderation
-    if protected and not can_write_protected_public_crop(user):
-        if initial_link:
-            raise PublicCropProtectedFieldError(protected)
-        must_queue = True
+    }
+    if policy.reviews_everything:
+        routing = ContributionRouting.build(
+            (), whole_review_reason=policy.review_reason,
+        )
+        live_data, review_data = {}, dict(data)
+    else:
+        routing = route_entry_edit(
+            policy, public_crop=locked, species_entry=species_entry, changes=changes,
+            sourced_groups=set(cleaned_provenance),
+        )
+        live_data, review_data = routing.split(data)
+    if initial_link and review_data:
+        _raise_link_review_required(routing)
 
-    if must_queue:
-        submission = _queue_public_crop_edit_proposal(
-            public_crop=locked,
+    outcome = ContributionOutcome(routing=routing)
+    updated = locked
+    if live_data:
+        updated, outcome.live_contribution = _publish_live_edit(
+            crop=crop,
+            locked=locked,
             user=user,
-            data=data,
+            data=live_data,
+            routing=routing,
+            policy=policy,
+            allow_variety_rename='variety' in pushable,
+            proposed_provenance=_provenance_for_fields(cleaned_provenance, live_data),
             origin_api=origin_api,
             origin_declared_agent=origin_declared_agent,
-            source_project=crop.project,
-            source_crop=crop,
-            proposal_reason=proposal_reason,
-            proposed_provenance=cleaned_provenance,
         )
-        return locked, submission.proposal, submission.outcome
+    if not review_data:
+        return updated, None, None, outcome
+    submission = _queue_public_crop_edit_proposal(
+        public_crop=updated,
+        user=user,
+        data=review_data,
+        origin_api=origin_api,
+        origin_declared_agent=origin_declared_agent,
+        source_project=crop.project,
+        source_crop=crop,
+        proposal_reason=proposal_reason,
+        proposed_provenance=_provenance_for_fields(cleaned_provenance, review_data),
+    )
+    if submission.proposal is not None:
+        from farm.services.live_contributions import record_contribution_routing
 
+        record_contribution_routing(
+            submission.proposal, routing, paired=outcome.live_contribution,
+        )
+    return updated, submission.proposal, submission.outcome, outcome
+
+
+def _raise_link_review_required(routing: ContributionRouting) -> None:
+    """Linking shares only what may go live; everything else waits for a sync."""
+    from farm.services.public_crop_contribution_policy import REASON_PROTECTED
+
+    reviewed = [route for route in routing.routes if route.route == 'review']
+    if reviewed and all(route.reason == REASON_PROTECTED for route in reviewed):
+        raise PublicCropProtectedFieldError([route.group for route in reviewed])
+    raise PublicCropPermissionError(
+        'Some shared values need review; link first and share them through the sync.',
+        code='public_library_direct_edit_required',
+    )
+
+
+def _provenance_for_fields(
+    provenance: Mapping[str, Any] | None, data: Mapping[str, Any],
+) -> dict[str, Any]:
+    from farm.services.public_crop_provenance import field_group_key
+
+    if not provenance:
+        return {}
+    groups = {field_group_key(field) for field in data}
+    return {group: meta for group, meta in provenance.items() if group in groups}
+
+
+def _publish_live_edit(
+    *,
+    crop: Crop | None,
+    locked: PublicCrop,
+    user: User | None,
+    data: dict[str, Any],
+    routing: ContributionRouting,
+    policy: ContributionPolicy,
+    allow_variety_rename: bool,
+    proposed_provenance: Mapping[str, Any] | None,
+    origin_api: bool,
+    origin_declared_agent: bool,
+) -> tuple[PublicCrop, PublicCropChangeProposal | None]:
+    """Apply the live groups as one version and record them for the moderators' feed."""
+    from farm.services.live_contributions import record_live_edit
+    from farm.services.public_crop_proposals import edit_proposal_base
+
+    base_info = edit_proposal_base(locked, data.keys())
+    previous_version = locked.version
     updated = update_public_crop_directly(
         public_crop=locked,
         user=user,
         data=data,
-        allow_variety_rename='variety' in pushable,
-        proposed_provenance=cleaned_provenance or None,
+        allow_variety_rename=allow_variety_rename,
+        proposed_provenance=proposed_provenance or None,
     )
-    return updated, None, None
+    if updated.version == previous_version or not policy.records_live_contributions:
+        return updated, None
+    live = record_live_edit(
+        public_crop=updated,
+        user=user,
+        data=data,
+        base_info=base_info,
+        routing=routing,
+        source_crop=crop,
+        origin_api=origin_api,
+        origin_declared_agent=origin_declared_agent,
+        proposed_provenance=proposed_provenance,
+    )
+    return updated, live
 
 
 def _validate_and_compute_sync_pins(
@@ -2435,6 +2624,7 @@ def sync_crop_with_public_entry(
     initial_link: bool = False,
     proposal_reason: str = '',
     proposed_provenance: Mapping[str, Any] | None = None,
+    contribution_policy: ContributionPolicy | None = None,
 ) -> PublicCropSyncResult:
     """Resolve every difference between a linked crop and its entry in one step.
 
@@ -2453,6 +2643,12 @@ def sync_crop_with_public_entry(
     the project history. ``initial_link`` also saves the caller's new link,
     species and origin metadata when there are no pulls or changed pins.
     """
+    policy = contribution_policy or ContributionPolicy.legacy(
+        require_moderation=require_moderation, user=user,
+    )
+    # Renaming the variety is an identity change: only library editors make it
+    # live, and proposals never carry it.
+    require_moderation = require_moderation or not policy.publishes_everything
     previous_pins, next_pins = _validate_and_compute_sync_pins(
         crop, public_crop, pull_fields, push_fields, pin_fields,
     )
@@ -2465,6 +2661,7 @@ def sync_crop_with_public_entry(
 
     proposal: PublicCropChangeProposal | None = None
     proposal_outcome: str | None = None
+    contribution: ContributionOutcome | None = None
     pins_changed = False
     with crop_identity_write(crop.project_id), revision_actor(user):
         before = _serialize_instance(crop)
@@ -2485,13 +2682,13 @@ def sync_crop_with_public_entry(
                 raise ApiValidationError(errors)
             crop.save(record_history=False)
         if push_fields:
-            locked, proposal, proposal_outcome = _apply_sync_push(
+            locked, proposal, proposal_outcome, contribution = _apply_sync_push(
                 crop=crop,
                 locked=locked,
                 user=user,
                 push_fields=push_fields,
                 pushable=pushable,
-                require_moderation=require_moderation,
+                policy=policy,
                 initial_link=initial_link,
                 origin_api=origin_api,
                 origin_declared_agent=origin_declared_agent,
@@ -2543,6 +2740,7 @@ def sync_crop_with_public_entry(
         operation=operation,
         proposal=proposal,
         proposal_outcome=proposal_outcome,
+        contribution=contribution,
     )
 
 
@@ -4184,7 +4382,12 @@ def publish_crop_to_public_library(
     pending_parent_id: int | None = None,
     proposal_reason: str = '',
     proposed_provenance: Mapping[str, Any] | None = None,
+    contribution_policy: ContributionPolicy | None = None,
 ) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
+    policy = contribution_policy or ContributionPolicy.legacy(
+        require_moderation=require_moderation, user=user,
+    )
+    require_moderation = require_moderation or policy.reviews_everything
     # Resolve the private group and its link after the project lock, before any
     # species change can move the variety to another group.
     lock_crop_project(crop.project_id)
@@ -4218,6 +4421,7 @@ def publish_crop_to_public_library(
     # update of the caller's own entry), so only the other blockers fail here.
     if any(reason != PUBLISH_BLOCKER_DUPLICATES for reason in check_result.blocking_reasons):
         raise PublicCropPublishingValidationError(check_result=check_result)
+    validate_contributed_values(crop, PUBLIC_CROP_EDITABLE_FIELDS)
     target = check_result.variety_parent
     if parent_decision is not None:
         if publish_as_general or update_target:
@@ -4233,6 +4437,9 @@ def publish_crop_to_public_library(
             crop, user, check_result, update_target,
             publish_as_general, require_moderation, companion_note_language,
             proposed_provenance=proposed_provenance,
+            policy=policy,
+            origin_api=origin_api,
+            origin_declared_agent=origin_declared_agent,
         )
 
     if duplicates:
@@ -4253,6 +4460,7 @@ def publish_crop_to_public_library(
         pending_parent_id=pending_parent_id,
         proposal_reason=proposal_reason,
         proposed_provenance=proposed_provenance,
+        policy=policy,
     )
 
 
@@ -4270,72 +4478,45 @@ def _publish_new_crop(
     pending_parent_id: int | None = None,
     proposal_reason: str = '',
     proposed_provenance: Mapping[str, Any] | None = None,
+    policy: ContributionPolicy,
 ) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
-    from farm.services.public_crop_provenance import (
-        can_write_protected_public_crop,
-        new_variety_overrides_protected_general_groups,
-        validate_contributor_proposed_provenance,
-    )
+    from farm.services.public_crop_provenance import validate_contributor_proposed_provenance
 
     cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
     public_variety = _resolve_public_variety(publish_as_general)
     before = _serialize_instance(crop)
-    draft_payload: dict[str, Any] | None = None
-    if (
-        not publish_as_general
-        and not require_moderation
-        and not can_write_protected_public_crop(user)
+    split = _route_new_crop_publication(
+        crop=crop, checks=checks, target=target, parent_decision=parent_decision,
+        public_variety=public_variety, user=user, policy=policy,
+        publish_as_general=publish_as_general, pending_parent_id=pending_parent_id,
+        sourced_groups=set(cleaned_provenance), require_moderation=require_moderation,
+    )
+    whole_reason = split.whole_review_reason if split is not None else None
+    whole_live = split is not None and split.whole_live_reason is not None
+    if split is not None and whole_reason is None and not whole_live:
+        return _publish_new_variety_split(
+            crop=crop, user=user, checks=checks, target=target, parent_decision=parent_decision,
+            public_variety=public_variety, routing=split, before=before,
+            origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+            proposal_reason=proposal_reason, cleaned_provenance=cleaned_provenance,
+        )
+    require_moderation = whole_reason is not None
+    if not (publish_as_general or require_moderation) and _new_variety_overrides_protected(
+        crop=crop, checks=checks, target=target, parent_decision=parent_decision,
+        public_variety=public_variety, user=user,
     ):
-        candidate_payload = _preview_variety_draft_payload(
-            crop=crop, checks=checks, target=target, parent_decision=parent_decision,
-            public_variety=public_variety, user=user,
-        )
-        if new_variety_overrides_protected_general_groups(checks.crop_species, candidate_payload):
-            # Fall through to the moderated path below so the private link and
-            # species preparation stay identical to an ordinary queued publish.
-            require_moderation = True
+        # Fall through to the moderated path below so the private link and
+        # species preparation stay identical to an ordinary queued publish.
+        require_moderation = True
+        whole_reason = REASON_PROTECTED
     if require_moderation:
-        if draft_payload is None:
-            draft_payload = _preview_variety_draft_payload(
-                crop=crop, checks=checks, target=target, parent_decision=parent_decision,
-                public_variety=public_variety, user=user,
-            )
-            if parent_decision is None:
-                with revision_actor(user):
-                    _prepare_variety_publication(
-                        crop, checks.crop_species, target, parent_decision, user,
-                    )
-                draft_payload = build_public_crop_payload(
-                    crop,
-                    public_variety=public_variety,
-                    crop_species=checks.crop_species,
-                    original_language_code=checks.original_language_code,
-                )
-        from farm.services.public_crop_proposal_dedupe import (
-            OUTCOME_UNCHANGED,
-            submit_new_publish_proposal,
+        return _queue_new_crop_publication(
+            crop=crop, user=user, checks=checks, target=target, parent_decision=parent_decision,
+            publish_as_general=publish_as_general, public_variety=public_variety, before=before,
+            origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+            pending_parent_id=pending_parent_id, proposal_reason=proposal_reason,
+            cleaned_provenance=cleaned_provenance, whole_reason=whole_reason,
         )
-
-        submission = submit_new_publish_proposal(
-            crop=crop,
-            user=user,
-            crop_species=checks.crop_species,
-            original_language_code=checks.original_language_code,
-            draft_payload=draft_payload or {},
-            publish_as_general=publish_as_general,
-            origin_api=origin_api,
-            origin_declared_agent=origin_declared_agent,
-            parent_decision=parent_decision,
-            pending_parent_id=pending_parent_id,
-            proposed_provenance=cleaned_provenance,
-            proposal_reason=proposal_reason,
-        )
-        draft_public_crop = submission.proposal.public_crop
-        draft_public_crop._pending_proposal_result = submission  # type: ignore[attr-defined]
-        if parent_decision is None and submission.outcome != OUTCOME_UNCHANGED:
-            with revision_actor(user):
-                _record_library_crop_revision(crop, before, force=True)
-        return draft_public_crop, checks.duplicates, 'pending_moderation'
 
     with revision_actor(user):
         _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
@@ -4391,7 +4572,425 @@ def _publish_new_crop(
         before=before,
         created_general_entry=created_general_entry,
     )
+    if whole_live and split is not None:
+        _record_trusted_new_entries(
+            public_crop=public_crop, created_general_entry=created_general_entry, user=user,
+            crop=crop, routing=split, origin_api=origin_api,
+            origin_declared_agent=origin_declared_agent, cleaned_provenance=cleaned_provenance,
+        )
     return public_crop, checks.duplicates, 'created'
+
+
+def _queue_new_crop_publication(
+    *,
+    crop: Crop,
+    user: User | None,
+    checks: PublishingCheckResult,
+    target: VarietyPublicationParent | None,
+    parent_decision: dict[str, Any] | None,
+    publish_as_general: bool,
+    public_variety: str | None,
+    before: dict[str, Any],
+    origin_api: bool,
+    origin_declared_agent: bool,
+    pending_parent_id: int | None,
+    proposal_reason: str,
+    cleaned_provenance: Mapping[str, Any],
+    whole_reason: str | None,
+) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
+    """Queue a whole new publication as a draft and one new-publish proposal."""
+    draft_payload = _preview_variety_draft_payload(
+        crop=crop, checks=checks, target=target, parent_decision=parent_decision,
+        public_variety=public_variety, user=user,
+    )
+    if parent_decision is None:
+        with revision_actor(user):
+            _prepare_variety_publication(
+                crop, checks.crop_species, target, parent_decision, user,
+            )
+        draft_payload = build_public_crop_payload(
+            crop,
+            public_variety=public_variety,
+            crop_species=checks.crop_species,
+            original_language_code=checks.original_language_code,
+        )
+    from farm.services.public_crop_proposal_dedupe import (
+        OUTCOME_UNCHANGED,
+        submit_new_publish_proposal,
+    )
+
+    submission = submit_new_publish_proposal(
+        crop=crop,
+        user=user,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+        draft_payload=draft_payload or {},
+        publish_as_general=publish_as_general,
+        origin_api=origin_api,
+        origin_declared_agent=origin_declared_agent,
+        parent_decision=parent_decision,
+        pending_parent_id=pending_parent_id,
+        proposed_provenance=cleaned_provenance,
+        proposal_reason=proposal_reason,
+    )
+    draft_public_crop = submission.proposal.public_crop
+    draft_public_crop._pending_proposal_result = submission  # type: ignore[attr-defined]
+    draft_public_crop._contribution_outcome = ContributionOutcome(  # type: ignore[attr-defined]
+        routing=ContributionRouting.build((), whole_review_reason=whole_reason),
+    )
+    if parent_decision is None and submission.outcome != OUTCOME_UNCHANGED:
+        with revision_actor(user):
+            _record_library_crop_revision(crop, before, force=True)
+    return draft_public_crop, checks.duplicates, 'pending_moderation'
+
+
+def _record_trusted_new_entries(
+    *,
+    public_crop: PublicCrop,
+    created_general_entry: PublicCrop | None,
+    user: User | None,
+    crop: Crop,
+    routing: ContributionRouting,
+    origin_api: bool,
+    origin_declared_agent: bool,
+    cleaned_provenance: Mapping[str, Any],
+) -> None:
+    """Record a trusted contributor's live new entries for the moderators' feed."""
+    from farm.services.live_contributions import record_live_new_publish
+
+    live = record_live_new_publish(
+        public_crop=public_crop, user=user, routing=routing, source_crop=crop,
+        origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+        proposed_provenance=cleaned_provenance,
+    )
+    if created_general_entry is not None:
+        record_live_new_publish(
+            public_crop=created_general_entry, user=user, routing=routing, source_crop=crop,
+            origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+        )
+    public_crop._contribution_outcome = ContributionOutcome(  # type: ignore[attr-defined]
+        routing=routing, live_contribution=live,
+    )
+
+
+def _new_variety_overrides_protected(
+    *,
+    crop: Crop,
+    checks: PublishingCheckResult,
+    target: VarietyPublicationParent | None,
+    parent_decision: dict[str, Any] | None,
+    public_variety: str | None,
+    user: User | None,
+) -> bool:
+    """Whether a library editor without moderator rights would override a protected value."""
+    from farm.services.public_crop_provenance import (
+        can_write_protected_public_crop,
+        new_variety_overrides_protected_general_groups,
+    )
+
+    if can_write_protected_public_crop(user):
+        return False
+    candidate_payload = _preview_variety_draft_payload(
+        crop=crop, checks=checks, target=target, parent_decision=parent_decision,
+        public_variety=public_variety, user=user,
+    )
+    return bool(
+        new_variety_overrides_protected_general_groups(checks.crop_species, candidate_payload),
+    )
+
+
+def _new_variety_identity_review_reason(
+    *,
+    crop: Crop,
+    checks: PublishingCheckResult,
+    target: VarietyPublicationParent | None,
+    parent_decision: dict[str, Any] | None,
+    general_entry: PublicCrop | None,
+    user: User | None,
+    variety: str,
+    policy: ContributionPolicy,
+) -> str | None:
+    """Why the exact identity safeguards leave a new variety's identity to a moderator.
+
+    There is no fuzzy duplicate detection yet (#2421): only the existing exact
+    checks decide, and whatever they cannot settle is reviewed.
+    """
+    from farm.services.public_crop_contribution_policy import (
+        REASON_IDENTITY_AMBIGUOUS,
+        REASON_POSSIBLE_DUPLICATE,
+    )
+    from farm.services.public_crop_proposal_dedupe import pending_exact_identity_matches
+
+    # Explicit choices on how the private Kultur joins the library entry are
+    # left to a moderator unless a moderator trusts the contributor.
+    if parent_decision is not None and policy.tier != TIER_TRUSTED:
+        return REASON_IDENTITY_AMBIGUOUS
+    parent_entry = target.entry if target is not None else None
+    if (
+        parent_entry is not None and general_entry is not None
+        and parent_entry.pk != general_entry.pk
+    ):
+        return REASON_IDENTITY_AMBIGUOUS
+    matches = pending_exact_identity_matches(
+        crop_species_id=checks.crop_species.id if checks.crop_species else None,
+        variety=variety,
+    )
+    if any(match.proposed_by_id != getattr(user, 'pk', None) for match in matches):
+        return REASON_POSSIBLE_DUPLICATE
+    return None
+
+
+def _route_new_crop_publication(
+    *,
+    crop: Crop,
+    checks: PublishingCheckResult,
+    target: VarietyPublicationParent | None,
+    parent_decision: dict[str, Any] | None,
+    public_variety: str | None,
+    user: User | None,
+    policy: ContributionPolicy,
+    publish_as_general: bool,
+    pending_parent_id: int | None,
+    sourced_groups: set[str],
+    require_moderation: bool,
+) -> ContributionRouting | None:
+    """How a new entry is routed, or ``None`` for a library editor's own publication.
+
+    A new general entry for an existing species is reviewed for an ordinary
+    contributor and published live for a trusted one, unless the exact
+    identity checks leave it ambiguous.
+    """
+    from farm.services.public_crop_contribution_policy import (
+        REASON_LEGACY_REVIEWED,
+        route_new_variety,
+    )
+
+    if require_moderation:
+        return ContributionRouting.build(
+            (), whole_review_reason=policy.review_reason or REASON_LEGACY_REVIEWED,
+        )
+    if policy.publishes_everything:
+        return None
+    general_entry = (
+        find_general_public_crop(checks.crop_species) if checks.crop_species is not None else None
+    )
+    if pending_parent_id is not None:
+        return ContributionRouting.build((), whole_review_reason=REASON_NEW_GENERAL_ENTRY)
+    creates_general_entry = publish_as_general or general_entry is None
+    identity_reason = _new_variety_identity_review_reason(
+        crop=crop, checks=checks, target=target, parent_decision=parent_decision,
+        general_entry=general_entry, user=user,
+        variety='' if publish_as_general else crop.variety_normalized, policy=policy,
+    )
+    if identity_reason is not None:
+        return ContributionRouting.build((), whole_review_reason=identity_reason)
+    if creates_general_entry:
+        # A new general entry has nothing inherited or protected to guard yet;
+        # only a moderator's explicit trust lets it go live (#2419).
+        if policy.tier == TIER_TRUSTED:
+            return ContributionRouting.build((), whole_live_reason=REASON_TRUSTED_CONTRIBUTOR)
+        return ContributionRouting.build((), whole_review_reason=REASON_NEW_GENERAL_ENTRY)
+    payload = _preview_variety_draft_payload(
+        crop=crop, checks=checks, target=target, parent_decision=parent_decision,
+        public_variety=public_variety, user=user,
+    )
+    return route_new_variety(
+        policy, payload=payload, general_entry=general_entry, sourced_groups=sourced_groups,
+    )
+
+
+def _publish_new_variety_split(
+    *,
+    crop: Crop,
+    user: User | None,
+    checks: PublishingCheckResult,
+    target: VarietyPublicationParent | None,
+    parent_decision: dict[str, Any] | None,
+    public_variety: str | None,
+    routing: ContributionRouting,
+    before: dict[str, Any],
+    origin_api: bool,
+    origin_declared_agent: bool,
+    proposal_reason: str,
+    cleaned_provenance: Mapping[str, Any],
+) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
+    """Publish a new variety's identity live and queue its values that need review (#2419).
+
+    The entry is created with its live values only, so it inherits the general
+    entry's value for every reviewed group in the meantime; the reviewed
+    values become one edit proposal on the new entry, in the same
+    transaction. The contributor's crop keeps them locally and shows the
+    pending contribution.
+    """
+    from farm.services.live_contributions import (
+        record_contribution_routing,
+        record_live_new_publish,
+    )
+    from farm.services.public_crop_proposal_dedupe import submit_edit_proposal
+    from farm.services.public_crop_proposals import _unset_value
+
+    with revision_actor(user):
+        _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
+    payload = build_public_crop_payload(
+        crop,
+        public_variety=public_variety,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+    )
+    live_payload, review_data = routing.split(payload)
+    entry_payload = {
+        name: (_unset_value(name) if name in review_data else value)
+        for name, value in payload.items()
+    }
+    public_crop = PublicCrop.objects.create(
+        created_by=user,
+        status=PublicCrop.STATUS_PUBLISHED,
+        version=1,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+        **crop_model_kwargs(entry_payload),
+    )
+    live_provenance = _provenance_for_fields(cleaned_provenance, live_payload)
+    if live_provenance:
+        initial_prov = _initial_field_provenance_for_new_entry(
+            public_crop=public_crop, user=user, proposed_provenance=live_provenance,
+        )
+        if initial_prov:
+            public_crop.field_provenance = initial_prov
+            public_crop.save(update_fields=['field_provenance', 'updated_at'])
+    sync_original_language_translation(public_crop)
+    _record_public_crop_status_event(
+        public_crop=public_crop, from_status='', to_status=PublicCrop.STATUS_PUBLISHED, user=user,
+    )
+    create_public_crop_revision(
+        public_crop=public_crop, user=user, action=PublicCropRevision.ACTION_CREATED,
+    )
+    _link_owned_entry_to_project_rows(
+        crop=crop, entry=public_crop, publish_as_general=False, user=user, before=before,
+    )
+    live = record_live_new_publish(
+        public_crop=public_crop,
+        user=user,
+        routing=routing,
+        source_crop=crop,
+        origin_api=origin_api,
+        origin_declared_agent=origin_declared_agent,
+        proposed_provenance=live_provenance,
+    )
+    outcome = ContributionOutcome(routing=routing, live_contribution=live)
+    public_crop._contribution_outcome = outcome  # type: ignore[attr-defined]
+    if review_data:
+        label = format_crop_display_name(public_crop.name, public_crop.variety)
+        reason = (proposal_reason or '').strip()
+        submission = submit_edit_proposal(
+            public_crop=public_crop,
+            user=user,
+            data=review_data,
+            summary=(
+                f'Update awaiting moderation: {label} — {reason}'
+                if reason else f'Update awaiting moderation: {label}'
+            ),
+            origin_api=origin_api,
+            origin_declared_agent=origin_declared_agent,
+            source_project=crop.project,
+            source_crop=crop,
+            proposed_provenance=_provenance_for_fields(cleaned_provenance, review_data),
+        )
+        if submission.proposal is not None:
+            record_contribution_routing(submission.proposal, routing, paired=live)
+        public_crop._pending_proposal_result = submission  # type: ignore[attr-defined]
+    return public_crop, checks.duplicates, 'created'
+
+
+def owned_entry_edit_data(
+    crop: Crop,
+    public_crop: PublicCrop,
+    *,
+    publish_as_general: bool,
+    companion_note_language: str | None,
+) -> dict[str, Any]:
+    """The values a renewed publish of ``crop`` proposes for its own entry ``public_crop``."""
+    from farm.crops.serializers.public import PUBLIC_CROP_PROPOSABLE_FIELDS
+
+    payload = build_public_crop_payload(
+        crop, public_variety=None if publish_as_general else crop.variety,
+        companion_note_language=companion_note_language,
+        retained_public_crop=public_crop,
+    )
+    return {
+        field: value for field, value in payload.items()
+        if field in PUBLIC_CROP_PROPOSABLE_FIELDS
+        and not (is_species_level_entry(public_crop) and field in VARIETY_ONLY_COPY_FIELDS)
+    }
+
+
+def _publish_owned_entry_split(
+    *,
+    crop: Crop,
+    user: User | None,
+    update_target: PublicCrop,
+    publish_as_general: bool,
+    companion_note_language: str | None,
+    duplicates: list[DuplicateCandidate],
+    policy: ContributionPolicy,
+    proposed_provenance: Mapping[str, Any] | None,
+    origin_api: bool,
+    origin_declared_agent: bool,
+) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
+    """Renewed publish of an own entry: live groups now, the rest for the view to queue (#2419)."""
+    from farm.services.public_crop_contribution_policy import route_entry_edit
+    from farm.services.public_crop_provenance import (
+        find_published_species_entry,
+        validate_contributor_proposed_provenance,
+    )
+
+    cleaned_provenance = validate_contributor_proposed_provenance(proposed_provenance)
+    locked = PublicCrop.objects.select_for_update().get(pk=update_target.pk)
+    species_entry = find_published_species_entry(locked, lock=True)
+    data = owned_entry_edit_data(
+        crop, locked, publish_as_general=publish_as_general,
+        companion_note_language=companion_note_language,
+    )
+    previous_snapshot = build_public_crop_snapshot(locked)
+    prepared = prepare_public_crop_edit_values(locked, data)
+    changes = {
+        field: value for field, value in prepared.items()
+        if previous_snapshot.get(field) != _json_safe(value)
+    }
+    routing = route_entry_edit(
+        policy, public_crop=locked, species_entry=species_entry, changes=changes,
+        sourced_groups=set(cleaned_provenance),
+    )
+    live_data, review_data = routing.split(data)
+    outcome = ContributionOutcome(routing=routing)
+    updated = locked
+    if live_data:
+        with revision_actor(user):
+            before = _serialize_instance(crop)
+        updated, outcome.live_contribution = _publish_live_edit(
+            crop=crop, locked=locked, user=user, data=live_data, routing=routing, policy=policy,
+            allow_variety_rename=False,
+            proposed_provenance=_provenance_for_fields(cleaned_provenance, live_data),
+            origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+        )
+        # The crop that published the live part now owns the entry, as on the
+        # editor path; a queued-only publish leaves the ownership unchanged.
+        updated.source_project_crop = crop
+        updated.source_project = crop.project
+        PublicCrop.objects.filter(pk=updated.pk).update(
+            source_project_crop=crop, source_project=crop.project,
+        )
+        _link_owned_entry_to_project_rows(
+            crop=crop, entry=updated, publish_as_general=publish_as_general,
+            user=user, before=before,
+        )
+    updated._contribution_outcome = outcome  # type: ignore[attr-defined]
+    remaining = [item for item in duplicates if item.id != update_target.id]
+    if review_data or not live_data:
+        # The view queues exactly these fields; nothing to share is a no-op there.
+        updated._review_fields = set(review_data)  # type: ignore[attr-defined]
+        return updated, remaining, 'pending_moderation_edit'
+    return updated, remaining, 'updated'
 
 
 def _publish_existing_crop(
@@ -4400,9 +4999,34 @@ def _publish_existing_crop(
     companion_note_language: str | None,
     *,
     proposed_provenance: Mapping[str, Any] | None = None,
+    policy: ContributionPolicy | None = None,
+    origin_api: bool = False,
+    origin_declared_agent: bool = False,
 ) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
     public_variety = _resolve_public_variety(publish_as_general)
     duplicates = checks.duplicates
+    policy = policy or ContributionPolicy.legacy(require_moderation=require_moderation, user=user)
+    whole_reason = policy.review_reason if require_moderation else None
+    # A trusted contributor may bring back an entry they withdrew themselves;
+    # an entry a moderator removed, or anyone else's, stays reviewed (#2419).
+    republishes_live = (
+        not require_moderation
+        and policy.tier == TIER_TRUSTED
+        and update_target.status == PublicCrop.STATUS_WITHDRAWN
+    )
+    if not require_moderation and not policy.publishes_everything and not republishes_live:
+        if update_target.status != PublicCrop.STATUS_PUBLISHED:
+            require_moderation = True
+            whole_reason = REASON_ENTRY_NOT_PUBLISHED
+        else:
+            return _publish_owned_entry_split(
+                crop=crop, user=user, update_target=update_target,
+                publish_as_general=publish_as_general,
+                companion_note_language=companion_note_language,
+                duplicates=duplicates, policy=policy,
+                proposed_provenance=proposed_provenance,
+                origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+            )
     if not require_moderation and _existing_publish_requires_protection_review(
         crop=crop,
         user=user,
@@ -4412,7 +5036,11 @@ def _publish_existing_crop(
         companion_note_language=companion_note_language,
     ):
         require_moderation = True
+        whole_reason = REASON_PROTECTED
     if require_moderation:
+        update_target._contribution_outcome = ContributionOutcome(  # type: ignore[attr-defined]
+            routing=ContributionRouting.build((), whole_review_reason=whole_reason),
+        )
         # Must come before any mutation below: an untrusted contributor who
         # already owns a published entry (or a trusted contributor whose edit
         # touches a protected field group) must go through moderation review.
@@ -4454,6 +5082,13 @@ def _publish_existing_crop(
         user=user,
         before=before,
     )
+    if republishes_live:
+        _record_trusted_new_entries(
+            public_crop=updated_public_crop, created_general_entry=None, user=user, crop=crop,
+            routing=ContributionRouting.build((), whole_live_reason=REASON_TRUSTED_CONTRIBUTOR),
+            origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+            cleaned_provenance=proposed_provenance or {},
+        )
     non_target_duplicates = [item for item in duplicates if item.id != update_target.id]
     return updated_public_crop, non_target_duplicates, 'updated'
 
@@ -4602,11 +5237,24 @@ def notify_moderators_of_change_proposal(
     *,
     updated: bool = False,
 ) -> None:
-    """Tell every public library moderator that a change proposal is waiting for review.
+    """Tell every public library moderator that contributions are waiting for review.
 
-    Aggregates updates onto each moderator's existing notification for the same
-    pending proposal instead of creating duplicate notification rows (#2416).
+    One updated summary per moderator instead of one notification per
+    contribution (#2419); a new or updated proposal moves it to the top.
+    While contributor trust is inactive, one notification per proposal as before.
     """
+    from farm.services.live_contributions import refresh_moderation_summary
+
+    if not contributor_trust_enabled():
+        _notify_moderators_per_proposal(proposal, updated=updated)
+        return
+    refresh_moderation_summary(bump=True, exclude_user_id=proposal.proposed_by_id)
+
+
+def _notify_moderators_per_proposal(
+    proposal: PublicCropChangeProposal, *, updated: bool,
+) -> None:
+    """One notification per pending proposal and moderator, updated in place (#2416)."""
     from notifications.models import Notification
     from notifications.realtime import schedule_notification_update
     from notifications.services import create_notification
@@ -4664,6 +5312,9 @@ def dismiss_change_proposal_notifications(proposal: PublicCropChangeProposal) ->
         target_id=proposal.id,
         is_read=False,
     )
+    from farm.services.live_contributions import refresh_moderation_summary
+
+    refresh_moderation_summary(bump=False)
     recipient_ids = list(unread_qs.values_list('recipient_id', flat=True).distinct())
     if not recipient_ids:
         return

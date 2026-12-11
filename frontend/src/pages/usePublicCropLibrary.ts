@@ -17,6 +17,7 @@ import type { PublishVarietySelection } from '../crops/publishVarieties';
 import { describePublishChecksFailure, extractPublishChecks } from '../crops/publishChecks';
 import { describeLibraryPinError } from '../crops/libraryFieldPin';
 import { withProjectImportStatus } from '../crop-library/publicCropListMerge';
+import { isMixedContributionOutcome } from '../crop-library/contributionOutcome';
 
 interface UsePublicCropLibraryConfig {
   shouldShowProjectRequiredState: boolean;
@@ -199,6 +200,12 @@ export function usePublicCropLibrary({
   // snackbar holds one message at a time, so a second call would replace the
   // confirmation the user has not read yet. Everything that happened is
   // reported in a single sentence instead.
+  // Refusals of the contribution policy (#2419), the same for publish and sync.
+  const describeContributionError = (code: string | null | undefined): string | null => {
+    if (code === 'library_contributions_disabled') return t('library.contributionErrors.disabled');
+    if (code === 'invalid_contribution_values') return t('library.contributionErrors.invalidValues');
+    return null;
+  };
   const describePublicSyncError = (error: unknown): string => {
     const code = extractApiErrorCode(error);
     if (code === 'crop_name_conflict') {
@@ -210,6 +217,8 @@ export function usePublicCropLibrary({
     if (code === 'pending_proposal_limit_exceeded') {
       return t('library.sync.proposalLimitError');
     }
+    const contributionError = describeContributionError(code);
+    if (contributionError) return contributionError;
     return describeLibraryPinError(code, t) ?? t('library.sync.error');
   };
 
@@ -341,7 +350,9 @@ export function usePublicCropLibrary({
           syncMessageKey = 'library.sync.proposalNoOp';
           syncSeverity = 'info';
         } else {
-          syncMessageKey = 'library.sync.pendingModeration';
+          syncMessageKey = isMixedContributionOutcome(result.contribution)
+            ? 'library.sync.partlyPublished'
+            : 'library.sync.pendingModeration';
         }
       }
       showSnackbar(t(syncMessageKey, { name }), syncSeverity);
@@ -424,6 +435,7 @@ export function usePublicCropLibrary({
       if (outcomes?.published) messages.push(t('library.publishVarietiesSuccess', { count: outcomes.published }));
       if (outcomes?.linked) messages.push(t('library.publishVarietiesLinked', { count: outcomes.linked }));
       if (outcomes?.pending_moderation) messages.push(t('library.publishVarietiesPendingModeration', { count: outcomes.pending_moderation }));
+      if (isMixedContributionOutcome(response.data.contribution)) messages.push(t('library.contributionOutcome.mixed'));
       showSnackbar(messages.join(' '), 'success');
       if (acceptedPublicLibraryTerms) await refreshUser();
       await refreshPublicCropStatusContext();
@@ -452,6 +464,8 @@ export function usePublicCropLibrary({
         message = t('library.publishWizard.varieties.changed');
       } else if (code === 'linked_variety_parent_species_conflict') {
         message = t('library.publishWizard.parent.linkedVarietiesConflict');
+      } else if (describeContributionError(code)) {
+        message = describeContributionError(code) ?? '';
       } else {
         message = extractApiErrorMessage(error, t, t('library.publishError'));
       }

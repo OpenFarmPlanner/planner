@@ -1,23 +1,62 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.utils import timezone
 
-from .models import AccountTrustProfile
+from .models import AccountTrustProfile, AccountTrustTransition, CropLibraryPublicationSwitchEvent
 
 User = get_user_model()
+
+TRUST_REASON_MAX_LENGTH = 500
+VALID_TRUST_LEVELS = frozenset(level for level, _label in AccountTrustProfile.TRUST_LEVEL_CHOICES)
+
+
+class TrustChangeError(Exception):
+    """A moderator's trust decision that cannot be applied, with a stable code."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass(frozen=True)
+class DirectPublicationSwitchState:
+    enabled: bool
+    changed_at: datetime | None
+    reason: str
+    actor_id: int | None
+
+
+def contributor_trust_enabled() -> bool:
+    """Whether risk-based contributions and reversible trust (#2419) are active.
+
+    Off, every contribution is routed as before #2419, moderators cannot
+    change trust levels and nothing is recorded for the live feed.
+    """
+    return bool(getattr(settings, 'CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED', False))
+
+
+def _require_contributor_trust() -> None:
+    if not contributor_trust_enabled():
+        raise TrustChangeError(
+            'contributor_trust_inactive', 'Contributor trust is not active on this server.',
+        )
 
 
 def resolve_trust_level(user: User) -> str:
     """Return the account's crop-library trust level without changing it.
 
-    Nothing promotes an account automatically any more (#2413): age and
-    project activity are not evidence of contribution quality, and project
-    templates satisfy the activity count on their own. Only an explicit grant
-    (`grant_established_trust`) makes an account established. See
-    docs/account-trust-levels.md.
+    Nothing promotes an account automatically (#2413): age and project
+    activity are not evidence of contribution quality, and project templates
+    satisfy the activity count on their own. Only an explicit decision
+    (`set_contributor_trust`, `grant_established_trust`) changes the level.
+    See docs/account-trust-levels.md.
     """
     profiles = AccountTrustProfile.objects.filter(user=user)
     level = profiles.values_list('trust_level', flat=True).first()
@@ -25,10 +64,10 @@ def resolve_trust_level(user: User) -> str:
 
 
 def grant_established_trust(user: User, *, now: datetime | None = None) -> AccountTrustProfile:
-    """Explicitly make an account established, so its library contributions apply live.
+    """Make an account a trusted contributor without a moderator decision.
 
-    The only way an account becomes established. Used by tests, E2E fixtures
-    and local development data; there is no grant UI yet (#2413).
+    For tests, E2E fixtures and local development data only; moderators use
+    `set_contributor_trust`, which records the decision (#2419).
     """
     resolved_now = now or timezone.now()
     profile, _created = AccountTrustProfile.objects.get_or_create(user=user)
@@ -36,3 +75,110 @@ def grant_established_trust(user: User, *, now: datetime | None = None) -> Accou
     profile.established_at = resolved_now
     profile.save(update_fields=['trust_level', 'established_at', 'updated_at'])
     return profile
+
+
+def clean_trust_reason(value: object) -> str:
+    """The moderator's reason as stored: plain text, required, bounded."""
+    if not isinstance(value, str):
+        raise TrustChangeError('trust_reason_required', 'A reason is required.')
+    reason = value.strip()
+    if not reason:
+        raise TrustChangeError('trust_reason_required', 'A reason is required.')
+    if len(reason) > TRUST_REASON_MAX_LENGTH:
+        raise TrustChangeError('trust_reason_too_long', 'The reason is too long.')
+    return reason
+
+
+@transaction.atomic
+def set_contributor_trust(
+    *,
+    subject: User,
+    level: str,
+    actor: User,
+    reason: object,
+    expected_level: str | None = None,
+) -> AccountTrustTransition:
+    """Apply a moderator's trust decision to ``subject`` and record it.
+
+    The level takes effect on the subject's next request; nothing is cached.
+    Trust never grants a role: it only decides how the subject's crop-library
+    contributions are routed. ``expected_level`` guards against two
+    moderators deciding on the same account at once.
+    """
+    _require_contributor_trust()
+    if level not in VALID_TRUST_LEVELS:
+        raise TrustChangeError('invalid_trust_level', 'Unknown trust level.')
+    if subject.pk == actor.pk:
+        raise TrustChangeError(
+            'cannot_change_own_trust', 'Moderators cannot change their own trust.',
+        )
+    cleaned_reason = clean_trust_reason(reason)
+    # Lock the account row so concurrent decisions on it are serialized.
+    User.objects.select_for_update().filter(pk=subject.pk).first()
+    profile, _created = AccountTrustProfile.objects.get_or_create(user=subject)
+    previous = profile.trust_level or AccountTrustProfile.TRUST_NEW
+    if expected_level is not None and expected_level != previous:
+        raise TrustChangeError('trust_level_changed', 'The trust level changed in the meantime.')
+    if previous == level:
+        raise TrustChangeError('trust_level_unchanged', 'The account already has this trust level.')
+    profile.trust_level = level
+    update_fields = ['trust_level', 'updated_at']
+    if level == AccountTrustProfile.TRUST_ESTABLISHED:
+        profile.established_at = timezone.now()
+        update_fields.append('established_at')
+    profile.save(update_fields=update_fields)
+    return AccountTrustTransition.objects.create(
+        subject=subject,
+        actor=actor,
+        from_level=previous,
+        to_level=level,
+        reason=cleaned_reason,
+    )
+
+
+def direct_publication_switch_state() -> DirectPublicationSwitchState:
+    """The emergency switch for ordinary direct publication; enabled until first changed."""
+    latest = CropLibraryPublicationSwitchEvent.objects.order_by('-created_at', '-id').first()
+    if latest is None:
+        return DirectPublicationSwitchState(enabled=True, changed_at=None, reason='', actor_id=None)
+    return DirectPublicationSwitchState(
+        enabled=latest.direct_publication_enabled,
+        changed_at=latest.created_at,
+        reason=latest.reason,
+        actor_id=latest.actor_id,
+    )
+
+
+def is_direct_publication_enabled() -> bool:
+    return direct_publication_switch_state().enabled
+
+
+@transaction.atomic
+def set_direct_publication_enabled(
+    *, enabled: bool, actor: User, reason: object, expected_enabled: bool | None = None,
+) -> CropLibraryPublicationSwitchEvent:
+    """Pause or resume ordinary direct publication; takes effect on the next request."""
+    _require_contributor_trust()
+    cleaned_reason = clean_trust_reason(reason)
+    # The newest event is the state; locking it serializes concurrent switches.
+    latest = (
+        CropLibraryPublicationSwitchEvent.objects.select_for_update()
+        .order_by('-created_at', '-id').first()
+    )
+    current = True if latest is None else latest.direct_publication_enabled
+    if expected_enabled is not None and expected_enabled != current:
+        raise TrustChangeError('publication_switch_changed', 'The switch changed in the meantime.')
+    if current == enabled:
+        raise TrustChangeError(
+            'publication_switch_unchanged', 'Direct publication already has this state.',
+        )
+    return CropLibraryPublicationSwitchEvent.objects.create(
+        direct_publication_enabled=enabled, actor=actor, reason=cleaned_reason,
+    )
+
+
+def detach_trust_audit_from_account(user_id: int) -> None:
+    """Keep the neutral trust history of a deleted account without personal references."""
+    AccountTrustTransition.objects.filter(subject_id=user_id).update(subject=None, reason='')
+    AccountTrustTransition.objects.filter(actor_id=user_id).update(actor=None)
+    CropLibraryPublicationSwitchEvent.objects.filter(actor_id=user_id).update(actor=None)

@@ -79,6 +79,15 @@ import type {
   PublicCropFieldProvenanceUpdate,
   CropLibraryContributionDetail,
   CropLibraryContributionsListResponse,
+  ContributorTrustDetail,
+  ContributorTrustLevel,
+  ContributorTrustSummary,
+  CropLibraryContributionStats,
+  DirectPublicationSwitch,
+  LiveContribution,
+  LiveContributionFilters,
+  LiveContributionRevertPreview,
+  LiveContributionRevertResponse,
   CropLibraryContributionStatusFilter,
   PublicCropChangeProposal,
   PublicCropChangeProposalReviewedState,
@@ -560,6 +569,30 @@ export const publicCropAPI = {
       `/public-crops/${id}/change-proposals/${proposalId}/merge/`,
       { source_proposal_id: sourceProposalId, ...reviewed },
     ),
+  // Moderator-only (#2419): contributions published without review, their
+  // conflict-aware revert, the counts, contributor trust and the emergency switch.
+  liveContributions: (params?: LiveContributionFilters) =>
+    http.get<PaginatedResponse<LiveContribution>>('/public-crops/live-contributions/', { params }),
+  markLiveContributionsSeen: (ids: number[]) =>
+    http.post<{ updated: number }>('/public-crops/live-contributions/mark-seen/', { ids }),
+  liveContributionRevertPreview: (id: number) =>
+    http.get<LiveContributionRevertPreview>(`/public-crops/live-contributions/${id}/revert-preview/`),
+  revertLiveContribution: (id: number, expectedVersion: number) =>
+    http.post<LiveContributionRevertResponse>(
+      `/public-crops/live-contributions/${id}/revert/`, { expected_version: expectedVersion },
+    ),
+  contributionStats: () => http.get<CropLibraryContributionStats>('/public-crops/contribution-stats/'),
+  contributionPolicy: () => http.get<DirectPublicationSwitch>('/public-crops/contribution-policy/'),
+  setDirectPublication: (data: { direct_publication_enabled: boolean; reason: string; expected_enabled: boolean }) =>
+    http.post<DirectPublicationSwitch>('/public-crops/contribution-policy/', data),
+  contributorTrustList: (params?: { level?: ContributorTrustLevel; search?: string; page?: number; page_size?: number }) =>
+    http.get<PaginatedResponse<ContributorTrustSummary>>('/public-crops/contributor-trust/', { params }),
+  contributorTrust: (userId: number) =>
+    http.get<ContributorTrustDetail>(`/public-crops/contributor-trust/${userId}/`),
+  setContributorTrust: (
+    userId: number,
+    data: { level: ContributorTrustLevel; reason: string; expected_level: ContributorTrustLevel },
+  ) => http.post<ContributorTrustDetail>(`/public-crops/contributor-trust/${userId}/`, data),
   myContributions: (params?: {
     status?: CropLibraryContributionStatusFilter;
     crop_species?: number;

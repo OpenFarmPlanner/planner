@@ -54,6 +54,10 @@ import { AppTooltip } from '../../components/AppTooltip';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
 import ChangeProposalQueue, { type ChangeProposalReviewDetails } from '../components/ChangeProposalQueue';
+import ContributionPolicyPanel from '../components/ContributionPolicyPanel';
+import ContributorTrustDialog from '../components/ContributorTrustDialog';
+import LiveContributionsPanel from '../components/LiveContributionsPanel';
+import { isContributorTrustEnabled } from '../contributorTrust';
 import { PlantHealthCataloguePanel } from '../plant-health/PlantHealthCataloguePanel';
 import { EppoCodeLink } from '../components/EppoCodeLink';
 import { SpeciesApprovalFields } from '../components/SpeciesApprovalFields';
@@ -209,7 +213,11 @@ export default function PublicLibraryModerationPage() {
     errorKey: EppoValidationErrorKey;
   } | null>(null);
 
+  const [trustUserId, setTrustUserId] = useState<number | null>(null);
+  const [contributionRefreshToken, setContributionRefreshToken] = useState(0);
+
   const canModerate = Boolean(user?.is_public_library_moderator || user?.is_staff || user?.is_superuser);
+  const contributorTrustEnabled = isContributorTrustEnabled(user);
   const canManageRequests = Boolean(user?.is_staff || user?.is_superuser);
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage);
   const speciesLanguages = showAllSpeciesLanguages
@@ -682,7 +690,26 @@ export default function PublicLibraryModerationPage() {
               onMerge={mergeChangeProposal}
               loadBulkPreview={loadBulkPreview}
               onBulkApprove={bulkApproveChangeProposals}
+              onManageContributor={contributorTrustEnabled ? setTrustUserId : undefined}
+              showRoutingDetails={contributorTrustEnabled}
             />
+
+            {/* Contributions published without review (#2419); "seen" is not a review.
+                Absent until the server activates contributor trust. */}
+            {contributorTrustEnabled ? (
+              <>
+                <LiveContributionsPanel
+                  formatDate={formatDate}
+                  onManageContributor={setTrustUserId}
+                  onChanged={() => setContributionRefreshToken((value) => value + 1)}
+                />
+                <ContributionPolicyPanel
+                  formatDate={formatDate}
+                  onManageContributor={setTrustUserId}
+                  refreshToken={contributionRefreshToken}
+                />
+              </>
+            ) : null}
 
             <PlantHealthCataloguePanel />
 
@@ -1199,6 +1226,14 @@ export default function PublicLibraryModerationPage() {
           </DisabledActionTooltip>
         </DialogActions>
       </Dialog>
+      {contributorTrustEnabled && trustUserId !== null ? (
+        <ContributorTrustDialog
+          userId={trustUserId}
+          formatDate={formatDate}
+          onClose={() => setTrustUserId(null)}
+          onChanged={() => setContributionRefreshToken((value) => value + 1)}
+        />
+      ) : null}
     </PageContainer>
   );
 }

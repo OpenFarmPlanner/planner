@@ -222,20 +222,28 @@ class PublicProfile(models.Model):
 class AccountTrustProfile(models.Model):
     """Tracks the anti-abuse trust level of an account.
 
-    Every account starts at ``TRUST_NEW``: its public crop-library
-    contributions go through the moderation queue (see
-    ``farm.crops.moderation.requires_moderation_queue``). Only an explicit
-    grant (``accounts.trust.grant_established_trust``) sets
-    ``TRUST_ESTABLISHED``; age and project activity never do (#2413). Write
-    rates do not depend on the level: every account has the same per-user
-    write budget (#2376). See docs/account-trust-levels.md.
+    Every account starts at ``TRUST_NEW`` (ordinary contributor): genuinely
+    missing, low-risk values publish directly, everything else is reviewed
+    (``farm.services.public_crop_contribution_policy``). Only a moderator's
+    explicit decision (``accounts.trust.set_contributor_trust``) sets another
+    level; age and project activity never do (#2413, #2419). Write rates do
+    not depend on the level: every account has the same per-user write
+    budget (#2376). See docs/account-trust-levels.md.
     """
 
+    # The stored values stay `new`/`established` (persisted enum); the roles
+    # they stand for are the ordinary and the trusted contributor (#2419).
     TRUST_NEW = 'new'
     TRUST_ESTABLISHED = 'established'
+    # Restricted contributors (#2419): every contribution is reviewed, or
+    # library contributions are disabled. Private project work is unaffected.
+    TRUST_REVIEW_REQUIRED = 'review_required'
+    TRUST_CONTRIBUTIONS_DISABLED = 'contributions_disabled'
     TRUST_LEVEL_CHOICES = [
-        (TRUST_NEW, 'New'),
-        (TRUST_ESTABLISHED, 'Established'),
+        (TRUST_NEW, 'Ordinary contributor'),
+        (TRUST_ESTABLISHED, 'Trusted contributor'),
+        (TRUST_REVIEW_REQUIRED, 'Restricted: review required'),
+        (TRUST_CONTRIBUTIONS_DISABLED, 'Restricted: library contributions disabled'),
     ]
 
     user = models.OneToOneField(
@@ -243,7 +251,7 @@ class AccountTrustProfile(models.Model):
         on_delete=models.CASCADE,
         related_name='trust_profile',
     )
-    trust_level = models.CharField(max_length=20, choices=TRUST_LEVEL_CHOICES, default=TRUST_NEW)
+    trust_level = models.CharField(max_length=30, choices=TRUST_LEVEL_CHOICES, default=TRUST_NEW)
     established_at = models.DateTimeField(
         null=True,
         blank=True,
@@ -271,6 +279,68 @@ class AccountTrustProfile(models.Model):
     def __str__(self) -> str:
         identifier = getattr(self.user, 'email', '') or getattr(self.user, 'username', '')
         return f'{identifier} ({self.trust_level})'
+
+
+class AccountTrustTransition(models.Model):
+    """Append-only audit record of one moderator decision on a contributor's trust (#2419).
+
+    Both account references are deletion-safe: deleting or finalizing an
+    account (``accounts.services.finalize_account_deletion``) clears them
+    and the reason of the subject's records, so the neutral history of
+    levels and timestamps stays.
+    """
+
+    subject = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='trust_transitions',
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='trust_transitions_decided',
+    )
+    from_level = models.CharField(max_length=30, choices=AccountTrustProfile.TRUST_LEVEL_CHOICES)
+    to_level = models.CharField(max_length=30, choices=AccountTrustProfile.TRUST_LEVEL_CHOICES)
+    reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['subject', '-created_at'])]
+
+    def __str__(self) -> str:
+        return f'{self.subject_id}: {self.from_level} -> {self.to_level}'
+
+
+class CropLibraryPublicationSwitchEvent(models.Model):
+    """One change of the emergency switch for ordinary direct publication (#2419).
+
+    The newest row is the current state; no row means direct publication is
+    enabled. Rows are never edited, so the table is the switch's audit trail.
+    """
+
+    direct_publication_enabled = models.BooleanField()
+    reason = models.TextField(blank=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self) -> str:
+        state = 'enabled' if self.direct_publication_enabled else 'paused'
+        return f'Direct publication {state} at {self.created_at:%Y-%m-%d %H:%M}'
 
 
 class AccountEmailChangeRequest(models.Model):

@@ -36,6 +36,7 @@ import {
 } from './publicCropSync';
 import { getActiveFormattingLocale } from '../utils/numberLocalization';
 import { syncColumnAccent, syncColumnTextColor, syncColumnTint } from './publicCropSyncStyles';
+import { useContributorTrustEnabled } from '../crop-library/contributorTrust';
 
 interface PublicCropSyncPanelProps {
   /** Null while the differences are loading. */
@@ -406,12 +407,16 @@ interface SyncFieldRowProps {
   allowLocal: boolean;
   keepMineLocally: boolean;
   libraryOrOwn: boolean;
+  /** Shared values of this field go to review although the user's other values publish directly (#2419). */
+  showsReviewHint: boolean;
   t: TFunction;
   locale: string;
   onChoiceChange: (choice: PublicCropSyncChoice) => void;
 }
 
-function SyncFieldRow({ change, choice, disabled, allowLocal, keepMineLocally, libraryOrOwn, t, locale, onChoiceChange }: SyncFieldRowProps) {
+function SyncFieldRow({
+  change, choice, disabled, allowLocal, keepMineLocally, libraryOrOwn, showsReviewHint, t, locale, onChoiceChange,
+}: SyncFieldRowProps) {
   const label = getPublicCropFormUnitFieldLabel(change.field, t);
   const isRichText = isRichTextSyncField(change.field);
   const [expanded, setExpanded] = useState(false);
@@ -510,6 +515,17 @@ function SyncFieldRow({ change, choice, disabled, allowLocal, keepMineLocally, l
             {t('library.sync.inheritedFromCrop')}
           </Typography>
         ) : null}
+        {showsReviewHint && choice === 'mine' ? (
+          <Typography
+            component="span"
+            variant="caption"
+            color="text.secondary"
+            data-testid={`public-crop-sync-review-hint-${change.field}`}
+            sx={{ ml: 1, fontWeight: 400 }}
+          >
+            {t('library.sync.goesToReview')}
+          </Typography>
+        ) : null}
       </Typography>
       <Box
         component="dd"
@@ -590,6 +606,7 @@ export function PublicCropSyncPanel({
   libraryOrOwn = false,
 }: PublicCropSyncPanelProps) {
   const { t } = useTranslation(['crops', 'common']);
+  const contributorTrustEnabled = useContributorTrustEnabled();
   const locale = getActiveFormattingLocale();
 
   if (loadError) {
@@ -613,12 +630,23 @@ export function PublicCropSyncPanel({
   const setChoice = (field: string, choice: PublicCropSyncChoice) => {
     onChoicesChange({ ...choices, [field]: choice });
   };
-  const mineSummaryKey = keepMineLocally
-    ? 'library.sync.summaryKeep'
-    : (requiresModeration ? 'library.sync.summaryPropose' : 'library.sync.summaryPush');
+  const showsReviewHints = contributorTrustEnabled && !keepMineLocally && !requiresModeration;
+  const reviewedPushCount = showsReviewHints
+    ? pushFields.filter(field => changes.find(change => change.field === field)?.requires_review_for_push).length
+    : 0;
+  const mineSummary = () => {
+    if (keepMineLocally) return t('library.sync.summaryKeep', { count: pushFields.length });
+    if (requiresModeration || reviewedPushCount === pushFields.length) {
+      return t('library.sync.summaryPropose', { count: pushFields.length });
+    }
+    if (reviewedPushCount > 0) {
+      return t('library.sync.summaryPushMixed', { count: pushFields.length, review: reviewedPushCount });
+    }
+    return t('library.sync.summaryPush', { count: pushFields.length });
+  };
   const summaryParts = [
     pullFields.length ? t('library.sync.summaryPull', { count: pullFields.length }) : null,
-    pushFields.length ? t(mineSummaryKey, { count: pushFields.length }) : null,
+    pushFields.length ? mineSummary() : null,
     pinFields.length ? t('library.sync.summaryLocal', { count: pinFields.length }) : null,
   ].filter((part): part is string => part !== null);
   const summary = summaryParts.length === 3
@@ -709,6 +737,7 @@ export function PublicCropSyncPanel({
               allowLocal={allowLocal}
               keepMineLocally={keepMineLocally}
               libraryOrOwn={libraryOrOwn}
+              showsReviewHint={showsReviewHints && Boolean(change.requires_review_for_push)}
               t={t}
               locale={locale}
               onChoiceChange={(choice) => setChoice(change.field, choice)}

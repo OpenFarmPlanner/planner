@@ -25,6 +25,7 @@ from .consent import get_pending_consent_documents, has_accepted_current, record
 from .disposable_domains import is_disposable_email_domain
 from .models import AccountDeletionRequest, DocumentConsent, PublicProfile, UserProjectSettings
 from .table_edit_hint import TABLE_EDIT_HINT_EVENTS, TableEditHintState, serialize_table_edit_hint
+from .trust import contributor_trust_enabled
 
 User = get_user_model()
 _username_validator = UnicodeUsernameValidator()
@@ -77,6 +78,7 @@ class UserSerializer(serializers.ModelSerializer):
     pending_consents = serializers.SerializerMethodField()
     public_library_terms_accepted = serializers.SerializerMethodField()
     is_public_library_moderator = serializers.SerializerMethodField()
+    crop_library_contributor_trust_enabled = serializers.SerializerMethodField()
     is_guest_demo = serializers.SerializerMethodField()
     guest_demo_session_id = serializers.SerializerMethodField()
     has_password = serializers.SerializerMethodField()
@@ -106,6 +108,7 @@ class UserSerializer(serializers.ModelSerializer):
             'pending_consents',
             'public_library_terms_accepted',
             'is_public_library_moderator',
+            'crop_library_contributor_trust_enabled',
             'is_guest_demo',
             'guest_demo_session_id',
             'has_password',
@@ -216,6 +219,10 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_is_public_library_moderator(self, obj: User) -> bool:
         return is_public_library_moderator(obj)
+
+    def get_crop_library_contributor_trust_enabled(self, obj: User) -> bool:
+        """Server-wide: risk-based contributions and contributor trust are active (#2419)."""
+        return contributor_trust_enabled()
 
 
 class ConsentAcceptSerializer(serializers.Serializer):

@@ -47,6 +47,7 @@ import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { ContributionDetailDialog } from './ContributionDetailDialog';
 import { contributionStatusColor } from './contributionStatus';
+import { isContributorTrustEnabled } from '../contributorTrust';
 
 export type ContributionsScope = 'mine' | 'project';
 
@@ -61,17 +62,49 @@ const EMPTY_COUNTS: CropLibraryContributionStatusCounts = {
   rejected: 0,
   withdrawn: 0,
   merged: 0,
+  live: 0,
+  reverted: 0,
 };
 
 const STATUS_FILTER_ORDER: readonly CropLibraryContributionStatusFilter[] = [
   'all',
   'pending',
+  'live',
   'approved',
   'partially_approved',
   'rejected',
+  'reverted',
   'withdrawn',
   'merged',
 ];
+/** Statuses that exist only while contributor trust is active (#2419). */
+const LIVE_STATUS_FILTERS = new Set<CropLibraryContributionStatusFilter>(['live', 'reverted']);
+
+/**
+ * Says what a live contribution is (published, but never reviewed) and links a
+ * mixed submission's two halves, so a direct publication never reads as a
+ * moderator's approval (#2419).
+ */
+function ContributionPublicationNote({ item }: { item: CropLibraryContribution }) {
+  const { t } = useTranslation('crops');
+  const notes: string[] = [];
+  if (item.status === 'live') notes.push(t('library.contributions.liveShort'));
+  if (item.status === 'reverted') notes.push(t('library.contributions.revertedShort'));
+  if (item.paired_contribution) {
+    notes.push(t(
+      item.paired_contribution.status === 'pending'
+        ? 'library.contributions.pairedPendingShort'
+        : 'library.contributions.pairedShort',
+      { id: item.paired_contribution.id },
+    ));
+  }
+  if (notes.length === 0) return null;
+  return (
+    <Typography variant="caption" color="text.secondary" data-testid={`contribution-publication-note-${item.id}`}>
+      {notes.join(' · ')}
+    </Typography>
+  );
+}
 
 export interface MyContributionsViewProps {
   initialScope?: ContributionsScope;
@@ -93,6 +126,9 @@ export function MyContributionsView({
   onPendingCountChange,
 }: MyContributionsViewProps) {
   const { user, activeProjectId } = useAuth();
+  const statusFilters = isContributorTrustEnabled(user)
+    ? STATUS_FILTER_ORDER
+    : STATUS_FILTER_ORDER.filter((statusKey) => !LIVE_STATUS_FILTERS.has(statusKey));
   const { t, i18n } = useTranslation('crops');
   const theme = useTheme();
   const isCompactLayout = useMediaQuery(theme.breakpoints.down('lg'));
@@ -375,7 +411,7 @@ export function MyContributionsView({
           aria-label={t('library.contributions.statusFilterLabel')}
           data-testid="contributions-status-filters"
         >
-          {STATUS_FILTER_ORDER.map((statusKey) => {
+          {statusFilters.map((statusKey) => {
             const count = statusCounts[statusKey] ?? 0;
             const selected = statusFilter === statusKey;
             return (
@@ -539,6 +575,7 @@ export function MyContributionsView({
                     {t('library.contributions.mergedShort', { id: item.merged_into.id })}
                   </Typography>
                 ) : null}
+                <ContributionPublicationNote item={item} />
                 <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                   {!isProjectView && item.can_withdraw ? (
                     <Button
@@ -613,6 +650,7 @@ export function MyContributionsView({
                           {t('library.contributions.mergedShort', { id: item.merged_into.id })}
                         </Typography>
                       ) : null}
+                      <ContributionPublicationNote item={item} />
                     </Stack>
                   </TableCell>
                   <TableCell>

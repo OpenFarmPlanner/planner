@@ -5639,7 +5639,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             format='json',
         )
 
-        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS, response.data)
         self.assertEqual(response.data['code'], 'pending_proposal_limit_exceeded')
         self.assertFalse(PublicCrop.objects.filter(name='Carrot', variety='Nantaise').exists())
 
@@ -7587,6 +7587,22 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
         self.assertEqual(response.data['public_publish_blocked_reason'], 'no_local_changes')
         self.assertFalse(PublicCropChangeProposal.objects.filter(public_crop=self.entry).exists())
 
+    @override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True)
+    def test_initial_link_share_is_recorded_as_a_live_contribution_with_trust_on(self):
+        self.kultur.harvest_duration_days = 27
+        self.kultur.save()
+        response = self._initial_resolution()
+        self.assertEqual(response.status_code, 200, response.data)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.harvest_duration_days, 27)
+        # A trusted contributor's change to an unprotected value is published
+        # directly and recorded as a live contribution, never queued (#2419).
+        proposals = PublicCropChangeProposal.objects.filter(public_crop=self.entry)
+        self.assertEqual(
+            list(proposals.values_list('status', 'proposed_data')),
+            [(PublicCropChangeProposal.STATUS_LIVE, {'harvest_duration_days': 27})],
+        )
+
     def test_initial_share_requires_consent_and_keeps_both_rows_unchanged_on_failure(self):
         DocumentConsent.objects.filter(user=self.user).delete()
         original_version = self.entry.version
@@ -7617,6 +7633,11 @@ class PublicCropFieldSyncApiTest(DRFAPITestCase):
         ).exists())
         restricted = User.objects.create_user(username='restricted-link', password='testpass')
         ProjectMembership.objects.create(user=restricted, project=self.project, role='admin')
+        # An account a moderator restricted to review never shares directly,
+        # whether or not risk-based contributions are active (#2419).
+        AccountTrustProfile.objects.create(
+            user=restricted, trust_level=AccountTrustProfile.TRUST_REVIEW_REQUIRED,
+        )
         self.client.force_authenticate(user=restricted)
         # A separate unlinked target ensures permission, rather than its prior
         # link, is what refuses the attempted publication.

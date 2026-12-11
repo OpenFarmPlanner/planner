@@ -51,6 +51,7 @@ import {
   getCropSpeciesSearchNames,
   normalizeCropSpeciesSearchValue,
 } from '../crops/cropSpeciesMatching';
+import { useContributorTrustEnabled } from '../crop-library/contributorTrust';
 
 interface CropsPublishingWizardDialogProps {
   open: boolean;
@@ -143,6 +144,7 @@ export function CropsPublishingWizardDialog({
   onSyncPublicCrop,
 }: CropsPublishingWizardDialogProps) {
   const { t, i18n } = useTranslation(['crops', 'common']);
+  const contributorTrustEnabled = useContributorTrustEnabled();
   const dialogProps = { open, maxWidth: 'sm' as const, fullWidth: true, slotProps: { transition: { onExited } } };
   const originalLanguageCode = normalizeLanguageTag(i18n.resolvedLanguage ?? i18n.language) ?? FALLBACK_LANGUAGE;
   const [selectedSpecies, setSelectedSpecies] = useState<CropSpecies | null>(null);
@@ -824,7 +826,13 @@ export function CropsPublishingWizardDialog({
     ? t('library.publishWizard.title')
     : t('library.publishWizard.varietyTitle', { variety: crop?.variety?.trim() });
   const parentUnavailable = parentAlreadyLinked && !verifyingParent && (!parentEntry?.available || !parentSpeciesId);
-  const requiresReview = currentParentContext?.preview?.requires_moderation ?? validationResult?.requires_moderation;
+  // `requires_moderation`: not every value would publish directly (#2419);
+  // `reviews_everything`: none would, e.g. for a restricted account or an API token.
+  const publishPreview = currentParentContext?.preview ?? validationResult;
+  const requiresReview = publishPreview?.requires_moderation;
+  const reviewsEverything = contributorTrustEnabled
+    ? publishPreview?.contribution_policy?.reviews_everything ?? requiresReview
+    : requiresReview;
   const waitingToPublish = publishing || validationLoading || healthMappingBusy || proposingSpecies;
   const publishDisabledReason = waitingToPublish
     ? t('common:disabledReasons.busy')
@@ -1006,7 +1014,7 @@ export function CropsPublishingWizardDialog({
           }>{t('library.publishWizard.parent.loadError')}</Alert> : null}
           {parentUnavailable ? <Alert severity="error">{t('library.publishWizard.parent.unavailable')}</Alert> : null}
           {requiresReview ? <Typography variant="body2" color="text.secondary">
-            {t('library.publishWizard.reviewNotice')}
+            {t(reviewsEverything ? 'library.publishWizard.reviewNotice' : 'library.publishWizard.reviewNoticeMixed')}
           </Typography> : null}
           {healthMappingPanel}
           <Stack spacing={2}>
@@ -1177,7 +1185,9 @@ export function CropsPublishingWizardDialog({
                     ? t('library.publishWizard.proposeSpeciesSubmit')
                     : selectedPublicCrop
                       ? t('library.publishWizard.continueToComparison')
-                      : t(requiresReview ? 'library.publishWizard.submitForReview' : 'library.publishWizard.publishNow')}
+                      : t(reviewsEverything
+                        ? 'library.publishWizard.submitForReview'
+                        : requiresReview ? 'library.publishWizard.contribute' : 'library.publishWizard.publishNow')}
           </Button>
         </DisabledActionTooltip>
       </DialogActions>

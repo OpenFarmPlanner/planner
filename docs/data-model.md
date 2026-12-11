@@ -778,11 +778,20 @@ erDiagram
   `withdrawn`/`removed` transition, which is what makes contributor withdrawal
   and moderator removal auditable instead of destructive.
 - **`PublicCropChangeProposal`** is the moderation queue for crop-library
-  contributions that may not apply live: those from accounts at the `new`
-  trust level (every account without an explicit grant; age and activity
-  never promote since #2413), any non-moderator change touching an effectively
-  protected field group (#2418), and those made with a `ProjectApiToken`,
-  except a superuser's token with `library_direct_edit` (#1650). `kind`
+  contributions that may not apply live, and since #2419 (once
+  [activated](./account-trust-levels.md#activation)) also the record of
+  those that did. The contribution policy routes each field group: reviewed
+  groups (changes to existing values, protected groups (#2418), removals,
+  everything from a `ProjectApiToken` except a superuser's token with
+  `library_direct_edit` (#1650), restricted accounts; see
+  [account-trust-levels.md](./account-trust-levels.md#risk-based-contributions))
+  become a `pending` row, while the groups that went live are recorded as a
+  `live` row with `live_version` and `routing`; a mixed submission links its
+  two rows through `paired_contribution`. A moderator's "seen" sets
+  `moderator_seen_at`/`moderator_seen_by` (not a review), and a
+  conflict-aware revert sets `status='reverted'`, `reverted_at`,
+  `reverted_by` and `revert_result`. `live`/`reverted` rows never appear in
+  the moderation queue. `kind`
   distinguishes an edit from a new publish, the latter pointing at a
   still-`draft` `PublicCrop`. An edit records the entry version it was
   submitted against (`base_version`), the base of its field groups
@@ -809,6 +818,14 @@ erDiagram
   [account-trust-levels.md](./account-trust-levels.md). Moderators review
   them in the contributions queue on the moderation page; contributors follow
   their outcomes under "My contributions" in the crop library.
+- **`AccountTrustTransition`** (accounts app, #2419) is the audit trail of a
+  moderator's contributor-trust decisions: subject, actor (both `SET_NULL`, so
+  deleting an account keeps a neutral history), `from_level`, `to_level`,
+  `reason` and time. `AccountTrustProfile.trust_level` now also takes
+  `review_required` and `contributions_disabled`.
+  **`CropLibraryPublicationSwitchEvent`** records each toggle of the emergency
+  switch for ordinary direct publication; the newest row is the current
+  state (on when there is none).
 - **`PublicLibraryModeratorRequest`** backs the "request moderator access"
   flow. Approval only adds the user to the `Public Library Moderators` group
   (permission `crops.moderate_crop_species`) — it never grants staff or Django

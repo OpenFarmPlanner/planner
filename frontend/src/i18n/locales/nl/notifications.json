@@ -35,7 +35,9 @@
     "public_crop_change_proposal_reviewed_partially_approved": "Je bijdrage aan ‘{{name}}’ is gedeeltelijk goedgekeurd.",
     "public_crop_change_proposal_reviewed_rejected": "Je bijdrage aan ‘{{name}}’ is afgewezen.",
     "public_crop_change_proposal_reviewed": "Je bijdrage aan ‘{{name}}’ is beoordeeld.",
-    "public_crop_trade_name_reported": "De handelsnaam ‘{{name}}’ van het ras ‘{{variety}}’ is gemeld."
+    "public_crop_trade_name_reported": "De handelsnaam ‘{{name}}’ van het ras ‘{{variety}}’ is gemeld.",
+    "crop_library_moderation_summary": "Gewassenbibliotheek – te beoordelen: {{pending}} · direct gepubliceerd, nog niet gezien: {{unseen_live}}",
+    "public_crop_change_proposal_reviewed_reverted": "Je direct gepubliceerde bijdrage aan ‘{{name}}’ is door de moderatie teruggedraaid."
   },
   "reviewFeedback": {
     "label": "Feedback van de moderatie",
