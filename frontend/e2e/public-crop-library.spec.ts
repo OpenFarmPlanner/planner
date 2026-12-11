@@ -344,7 +344,7 @@ test('publication returns keyboard focus to the crop row when its status changes
     await page.keyboard.press('Enter');
 
     const dialog = page.getByRole('dialog', { name: `Sorte „${variety}“ veröffentlichen` });
-    const submit = dialog.getByRole('button', { name: /Jetzt veröffentlichen|Zur Prüfung einreichen/ });
+    const submit = dialog.getByRole('button', { name: 'Beitragen', exact: true });
     await expect(submit).toBeEnabled();
     const [published] = await Promise.all([
       page.waitForResponse(response => response.url().endsWith(`/api/crops/${crop.id}/publish-public/`)
