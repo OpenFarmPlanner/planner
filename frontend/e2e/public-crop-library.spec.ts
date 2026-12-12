@@ -58,6 +58,7 @@ async function publishUniquePublicCrop(
     crop_species_id: species.id,
     original_language_code: 'de',
   });
+  expect(published.public_crop, 'the crop was published live, not queued for moderation').toBeTruthy();
   return published.public_crop;
 }
 
@@ -65,7 +66,11 @@ test('selected nutrient demand stays readable in both French filters', async ({ 
   const scenarioId = `nutrient-demand-filters-${Date.now()}`;
   try {
     await page.setViewportSize({ width: 768, height: 900 });
-    await loginWithDeterministicProject(page, request, scenarioId, { loginAsAdmin: true, languageCode: 'de' });
+    // A publication on a proposed species is reviewed as a whole unless a library moderator
+    // publishes it (#2578), and this spec needs the published entry, not a pending proposal.
+    await loginWithDeterministicProject(page, request, scenarioId, {
+      loginAsAdmin: true, languageCode: 'de', libraryModerator: true,
+    });
     // Only the species-level public entry carries the nutrient demand. Its own species makes this
     // Sorte's publish create that entry, even after other specs published the shared first species (#2288).
     const species = await apiRequest<CropSpecies>(page, 'POST', '/crop-species/', { name: `Synthetic nutrient species ${scenarioId}` });
