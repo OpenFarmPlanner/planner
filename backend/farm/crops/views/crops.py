@@ -872,10 +872,13 @@ class CropViewSet(
         if not field_updates:
             return None
         expected_raw = request.data.get('expected_updated_at')
-        if expected_raw:
-            expected = parse_datetime(expected_raw) if isinstance(expected_raw, str) else None
-            crop.refresh_from_db()
-            if expected != crop.updated_at:
+        with crop_identity_write(crop.project_id):
+            locked = (
+                Crop.objects.select_for_update()
+                .filter(pk=crop.pk, project_id=crop.project_id)
+                .first()
+            )
+            if locked is None:
                 return api_error_response(
                     code='crop_changed',
                     detail=(
@@ -884,10 +887,23 @@ class CropViewSet(
                     ),
                     status_code=status.HTTP_409_CONFLICT,
                 )
-        crop_serializer = self.get_serializer(crop, data=field_updates, partial=True)
-        crop_serializer.is_valid(raise_exception=True)
-        crop_serializer.save()
-        self._set_latest_revision_actor(crop)
+            if expected_raw:
+                expected = (
+                    parse_datetime(expected_raw) if isinstance(expected_raw, str) else None
+                )
+                if expected != locked.updated_at:
+                    return api_error_response(
+                        code='crop_changed',
+                        detail=(
+                            'This crop changed since the dialog opened. '
+                            'Review it again before publishing.'
+                        ),
+                        status_code=status.HTTP_409_CONFLICT,
+                    )
+            crop_serializer = self.get_serializer(locked, data=field_updates, partial=True)
+            crop_serializer.is_valid(raise_exception=True)
+            crop_serializer.save()
+            self._set_latest_revision_actor(locked)
         crop.refresh_from_db()
         return None
 
