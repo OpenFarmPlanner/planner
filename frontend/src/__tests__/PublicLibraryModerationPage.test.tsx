@@ -27,6 +27,7 @@ const apiMocks = vi.hoisted(() => ({
   changeProposalReview: vi.fn(),
   approveChangeProposal: vi.fn(),
   rejectChangeProposal: vi.fn(),
+  undoRejectChangeProposal: vi.fn(),
   liveContributions: vi.fn(),
   markLiveContributionsSeen: vi.fn(),
   liveContributionRevertPreview: vi.fn(),
@@ -136,6 +137,7 @@ vi.mock('../api/api', () => ({
     changeProposalReview: apiMocks.changeProposalReview,
     approveChangeProposal: apiMocks.approveChangeProposal,
     rejectChangeProposal: apiMocks.rejectChangeProposal,
+    undoRejectChangeProposal: apiMocks.undoRejectChangeProposal,
     liveContributions: apiMocks.liveContributions,
     markLiveContributionsSeen: apiMocks.markLiveContributionsSeen,
     liveContributionRevertPreview: apiMocks.liveContributionRevertPreview,
@@ -223,7 +225,20 @@ describe('PublicLibraryModerationPage', () => {
     });
     apiMocks.changeProposalReview.mockResolvedValue({ data: growthReview() });
     apiMocks.approveChangeProposal.mockResolvedValue({ data: { id: 11, status: 'approved' } });
-    apiMocks.rejectChangeProposal.mockResolvedValue({ data: { id: 11, status: 'rejected' } });
+    apiMocks.rejectChangeProposal.mockResolvedValue({
+      data: {
+        id: 11,
+        status: 'rejected',
+        revision: 1,
+        updated_at: '2026-07-27T09:00:00.123456Z',
+        rejection_undo: {
+          token: 'undo-token-11',
+          expires_at: '2026-07-27T09:00:12.123456Z',
+          window_seconds: 12,
+        },
+      },
+    });
+    apiMocks.undoRejectChangeProposal.mockResolvedValue({ data: { id: 11, status: 'pending' } });
     apiMocks.liveContributions.mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
     apiMocks.markLiveContributionsSeen.mockResolvedValue({ data: { updated: 1 } });
     apiMocks.contributionStats.mockResolvedValue({ data: contributionStats });
@@ -373,6 +388,103 @@ describe('PublicLibraryModerationPage', () => {
     }));
     // Two calls: the initial load and the reload after the decision.
     await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('contribution-reject-undo-snackbar')).toBeInTheDocument();
+  });
+
+  it('undoes an accidental rejection from the snackbar and reloads the pending queue', async () => {
+    const user = userEvent.setup();
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      render(<PublicLibraryModerationPage />);
+
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await user.click(within(dialog).getByRole('button', { name: 'Ablehnen' }));
+
+      const snackbar = await screen.findByTestId('contribution-reject-undo-snackbar');
+      expect(within(snackbar).getByText('Der Beitrag wurde abgelehnt.')).toBeInTheDocument();
+
+      await user.click(within(snackbar).getByRole('button', { name: /Rückgängig/ }));
+
+      await waitFor(() => expect(apiMocks.undoRejectChangeProposal).toHaveBeenCalledWith(42, 11, {
+        undo_token: 'undo-token-11',
+        expected_proposal_updated_at: '2026-07-27T09:00:00.123456Z',
+        expected_proposal_revision: 1,
+      }));
+      // Initial load + reload after reject + reload after undo.
+      await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(3));
+      expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'success',
+        message: 'Die Ablehnung wurde rückgängig gemacht. Der Beitrag ist wieder offen.',
+      }));
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
+  it('shows a localized error when a concurrent moderator action blocks undoing a rejection', async () => {
+    const user = userEvent.setup();
+    apiMocks.undoRejectChangeProposal.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'rejection_undo_conflict' } },
+    });
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      render(<PublicLibraryModerationPage />);
+
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await user.click(within(dialog).getByRole('button', { name: 'Ablehnen' }));
+
+      const snackbar = await screen.findByTestId('contribution-reject-undo-snackbar');
+      await user.click(within(snackbar).getByRole('button', { name: /Rückgängig/ }));
+
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'error',
+        message: 'Die Ablehnung kann nicht rückgängig gemacht werden, weil dieser Beitrag inzwischen anderweitig bearbeitet wurde.',
+      })));
+      await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledTimes(3));
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
+  });
+
+  it('shows a localized error when the rejection undo window has expired', async () => {
+    const user = userEvent.setup();
+    apiMocks.undoRejectChangeProposal.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'rejection_undo_expired' } },
+    });
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const recordSnackbar = (event: Event) => {
+      snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    };
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    try {
+      render(<PublicLibraryModerationPage />);
+
+      await user.click(await screen.findByRole('button', { name: 'Prüfen' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Beitrag prüfen' });
+      await user.click(within(dialog).getByRole('button', { name: 'Ablehnen' }));
+
+      const snackbar = await screen.findByTestId('contribution-reject-undo-snackbar');
+      await user.click(within(snackbar).getByRole('button', { name: /Rückgängig/ }));
+
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        severity: 'error',
+        message: 'Die Zeit zum Rückgängigmachen dieser Ablehnung ist abgelaufen.',
+      })));
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, recordSnackbar);
+    }
   });
 
   it('shows the new-publish wording for a queued brand-new entry', async () => {

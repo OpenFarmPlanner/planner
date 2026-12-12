@@ -2347,6 +2347,31 @@ class PublicCropChangeProposal(models.Model):
             'awaiting moderator review; never carries review or protection status (#2418).'
         ),
     )
+    rejection_undo_token = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        help_text=(
+            'Opaque token returned only to the rejecting moderator to undo an accidental '
+            'single rejection during the undo window; cleared on undo or later decisions (#2380).'
+        ),
+    )
+    rejection_undo_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            'Deadline until which the active rejection can be undone; matches the delayed '
+            'rejection notification visibility timestamp (#2380).'
+        ),
+    )
+    rejection_notification_id = models.IntegerField(
+        null=True,
+        blank=True,
+        help_text=(
+            'ID of the held rejection notification created for this rejection, so undoing '
+            'deletes that exact pending notification before it becomes visible (#2380).'
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

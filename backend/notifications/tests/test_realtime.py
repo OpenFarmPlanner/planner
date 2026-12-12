@@ -97,6 +97,29 @@ class NotificationWebSocketTests(TransactionTestCase):
         self.assertFalse(connected)
         self.assertEqual(close_code, 4401)
 
+    def test_delayed_notification_does_not_broadcast_while_hidden(self) -> None:
+        async_to_sync(self._assert_delayed_not_broadcast)()
+
+    async def _assert_delayed_not_broadcast(self) -> None:
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        communicator = self._communicator(authenticated=True)
+        self.assertTrue((await communicator.connect())[0])
+
+        notification = await sync_to_async(create_notification)(
+            recipient=self.user,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+            message='Held rejection',
+            visible_at=timezone.now() + timedelta(seconds=30),
+        )
+        self.assertTrue(await communicator.receive_nothing(timeout=0.1))
+
+        await sync_to_async(notification.delete)()
+        self.assertTrue(await communicator.receive_nothing(timeout=0.1))
+        await communicator.disconnect()
+
     def _communicator(self, *, authenticated: bool) -> WebsocketCommunicator:
         headers = [(b'host', b'localhost'), (b'origin', b'http://localhost')]
         if authenticated:

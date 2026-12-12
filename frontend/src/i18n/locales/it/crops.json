@@ -1529,6 +1529,11 @@
         "reviewNoteHint": "Viene mostrato con la decisione. Se rifiuti, indica brevemente il motivo.",
         "approveSuccess": "Il contributo è stato approvato ed è ora nella biblioteca.",
         "rejectSuccess": "Il contributo è stato rifiutato.",
+        "undoReject": "Annulla",
+        "undoRejectSuccess": "Il rifiuto è stato annullato. Il contributo è di nuovo in attesa.",
+        "undoRejectConflict": "Impossibile annullare il rifiuto perché questo contributo è già stato gestito in altro modo.",
+        "undoRejectExpired": "Il tempo per annullare questo rifiuto è scaduto.",
+        "undoRejectError": "Impossibile annullare il rifiuto.",
         "groups": {
           "inheritedValue": "{{value}} (ereditato)",
           "current": "Attuale",

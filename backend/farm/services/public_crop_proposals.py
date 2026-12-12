@@ -39,12 +39,14 @@ every group decision.
 from __future__ import annotations
 
 import copy
+import secrets
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
+from datetime import timedelta
 from typing import Any
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import ValidationError as ApiValidationError
@@ -82,6 +84,7 @@ from farm.services.public_crops import (
     public_crop_restore_base_version,
     public_crop_revision_values,
     reject_new_publish_proposal,
+    restore_rejected_new_publish_draft,
     update_public_crop_directly,
     withdraw_new_publish_proposal,
 )
@@ -149,6 +152,11 @@ BULK_BLOCKER_POSSIBLE_DUPLICATE = 'possible_duplicate'
 # The moderator's feedback to the contributor (#2422): long enough for a
 # reasoned rejection, short enough to read in a notification.
 REVIEW_NOTE_MAX_LENGTH = 2000
+
+# Short grace window during which a single rejection can be undone and its
+# proposer notification is held before becoming visible (#2380). Slightly longer
+# than the 10 s snackbar so a click right before auto-hide still succeeds.
+REJECTION_UNDO_WINDOW_SECONDS = 12
 
 
 class ChangeProposalReviewError(Exception):
@@ -1215,9 +1223,14 @@ def _record_decision(
     proposal.reviewed_at = timezone.now()
     proposal.review_note = review_note
     proposal.group_decisions = group_decisions or []
+    proposal.rejection_undo_token = None
+    proposal.rejection_undo_expires_at = None
+    proposal.rejection_notification_id = None
     update_fields = [
         'status', 'active_dedupe_key', 'reviewed_by', 'reviewed_at',
-        'review_note', 'group_decisions', 'updated_at',
+        'review_note', 'group_decisions',
+        'rejection_undo_token', 'rejection_undo_expires_at', 'rejection_notification_id',
+        'updated_at',
     ]
     if save_proposed_data:
         update_fields.append('proposed_data')
@@ -1463,7 +1476,34 @@ def _reject_locked(
     )
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         reject_new_publish_proposal(public_crop=locked, user=user)
-    _record_decision(proposal, PublicCropChangeProposal.STATUS_REJECTED, user, review_note)
+        proposal.public_crop = locked
+    now = timezone.now()
+    undo_expires_at = now + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS)
+    undo_token = secrets.token_urlsafe(32)
+    proposal.status = PublicCropChangeProposal.STATUS_REJECTED
+    proposal.active_dedupe_key = None
+    proposal.reviewed_by = user
+    proposal.reviewed_at = now
+    proposal.review_note = review_note
+    proposal.group_decisions = []
+    proposal.rejection_undo_token = undo_token
+    proposal.rejection_undo_expires_at = undo_expires_at
+    # Hold the rejection notification until the undo window expires so the
+    # contributor never sees a misleading rejection that is undone (#2380).
+    notification = notify_change_proposal_reviewed(proposal, visible_at=undo_expires_at)
+    proposal.rejection_notification_id = notification.pk if notification is not None else None
+    proposal.save(update_fields=[
+        'status',
+        'active_dedupe_key',
+        'reviewed_by',
+        'reviewed_at',
+        'review_note',
+        'group_decisions',
+        'rejection_undo_token',
+        'rejection_undo_expires_at',
+        'rejection_notification_id',
+        'updated_at',
+    ])
     return proposal
 
 
@@ -1477,7 +1517,7 @@ def reject_change_proposal(
     expected_proposal_updated_at: str | None = None,
     expected_proposal_revision: int | None = None,
 ) -> PublicCropChangeProposal:
-    """Reject one pending proposal; the contributor is notified with the note after it."""
+    """Reject one pending proposal; the contributor's notice is held during the undo window."""
     from farm.services.public_crops import dismiss_change_proposal_notifications
 
     proposal = _reject_locked(
@@ -1490,7 +1530,221 @@ def reject_change_proposal(
         expected_proposal_revision=expected_proposal_revision,
     )
     dismiss_change_proposal_notifications(proposal)
-    notify_change_proposal_reviewed(proposal)
+    return proposal
+
+
+def _restorable_active_dedupe_key(
+    proposal: PublicCropChangeProposal,
+    locked: PublicCrop,
+) -> str | None:
+    """Compute the active_dedupe_key to restore when returning a proposal to pending (#2380)."""
+    if proposal.proposed_by_id is None:
+        return None
+    from farm.services.public_crop_proposal_dedupe import (
+        edit_dedupe_key,
+        new_publish_dedupe_key,
+        restore_dedupe_key,
+    )
+
+    if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+        return new_publish_dedupe_key(
+            user_id=proposal.proposed_by_id,
+            source_crop_id=proposal.source_crop_id,
+            publish_as_general=bool((proposal.proposed_data or {}).get('_publish_as_general')),
+            source_project_id=proposal.source_project_id,
+            crop_species_id=locked.crop_species_id,
+            variety_normalized=locked.variety_normalized,
+        )
+    if public_crop_proposed_restore_version(proposal) is not None:
+        return restore_dedupe_key(proposal.proposed_by_id, locked.pk)
+    return edit_dedupe_key(proposal.proposed_by_id, locked.pk)
+
+
+def _rejection_undo_conflict() -> ChangeProposalReviewError:
+    return ChangeProposalReviewError(
+        'rejection_undo_conflict',
+        'This rejection cannot be undone because the contribution was acted on afterwards.',
+        status_code=409,
+    )
+
+
+def _validate_rejection_undo_target(
+    proposal: PublicCropChangeProposal,
+    locked: PublicCrop,
+    *,
+    user: Any,
+    undo_token: str,
+    expected_proposal_updated_at: str | None,
+    expected_proposal_revision: int | None,
+) -> None:
+    """Verify the locked proposal still matches the rejecting moderator's active rejection."""
+    if (
+        proposal.status != PublicCropChangeProposal.STATUS_REJECTED
+        or bool(proposal.group_decisions)
+        or proposal.reviewed_by_id != getattr(user, 'pk', None)
+        or not proposal.rejection_undo_token
+        or not secrets.compare_digest(proposal.rejection_undo_token, undo_token)
+    ):
+        raise _rejection_undo_conflict()
+
+    if (
+        expected_proposal_revision is not None
+        and expected_proposal_revision != (proposal.revision or 1)
+    ):
+        raise _rejection_undo_conflict()
+
+    if expected_proposal_updated_at is not None:
+        try:
+            expected_ts = parse_datetime(str(expected_proposal_updated_at))
+        except ValueError:
+            expected_ts = None
+        if expected_ts is None or expected_ts != proposal.updated_at:
+            raise _rejection_undo_conflict()
+
+    if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+        draft_changed_after_rejection = (
+            proposal.reviewed_at is not None
+            and locked.status_changed_at is not None
+            and locked.status_changed_at > proposal.reviewed_at
+        )
+        if (
+            locked.status != PublicCrop.STATUS_REMOVED
+            or locked.removal_reason != PublicCrop.REMOVAL_REASON_PROPOSAL_REJECTED
+            or locked.status_changed_by_id != getattr(user, 'pk', None)
+            or draft_changed_after_rejection
+        ):
+            raise _rejection_undo_conflict()
+
+    now = timezone.now()
+    if proposal.rejection_undo_expires_at is None or now >= proposal.rejection_undo_expires_at:
+        raise ChangeProposalReviewError(
+            'rejection_undo_expired',
+            'The undo window for this rejection has expired.',
+            status_code=409,
+        )
+
+
+def _available_active_dedupe_key(
+    proposal: PublicCropChangeProposal,
+    locked: PublicCrop,
+) -> str | None:
+    candidate = _restorable_active_dedupe_key(proposal, locked)
+    if candidate is None:
+        return None
+    taken = (
+        PublicCropChangeProposal.objects
+        .select_for_update()
+        .filter(status=PublicCropChangeProposal.STATUS_PENDING, active_dedupe_key=candidate)
+        .exclude(pk=proposal.pk)
+        .exists()
+    )
+    return None if taken else candidate
+
+
+@transaction.atomic
+def _undo_reject_locked(
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    undo_token: Any,
+    expected_proposal_updated_at: str | None = None,
+    expected_proposal_revision: int | None = None,
+) -> PublicCropChangeProposal:
+    from farm.services.public_crop_proposal_dedupe import _advance_updated_at
+    from notifications.models import Notification
+
+    if not isinstance(undo_token, str) or not undo_token.strip():
+        raise ChangeProposalReviewError(
+            'undo_token_required',
+            'Send the rejection undo token.',
+            status_code=400,
+        )
+
+    proposal = (
+        PublicCropChangeProposal.objects
+        .select_for_update(of=('self',))
+        .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
+        .filter(public_crop=public_crop, pk=proposal_id)
+        .first()
+    )
+    if proposal is None:
+        raise PublicCropChangeProposal.DoesNotExist()
+    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+
+    _validate_rejection_undo_target(
+        proposal,
+        locked,
+        user=user,
+        undo_token=undo_token.strip(),
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+    )
+
+    if proposal.rejection_notification_id is not None:
+        Notification.objects.filter(
+            pk=proposal.rejection_notification_id,
+            recipient_id=proposal.proposed_by_id,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+        ).delete()
+
+    if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+        restore_rejected_new_publish_draft(public_crop=locked, user=user)
+        proposal.public_crop = locked
+
+    previous_updated_at = proposal.updated_at
+    proposal.status = PublicCropChangeProposal.STATUS_PENDING
+    proposal.active_dedupe_key = _available_active_dedupe_key(proposal, locked)
+    proposal.reviewed_by = None
+    proposal.reviewed_at = None
+    proposal.review_note = ''
+    proposal.group_decisions = []
+    proposal.rejection_undo_token = None
+    proposal.rejection_undo_expires_at = None
+    proposal.rejection_notification_id = None
+    update_fields = [
+        'status',
+        'active_dedupe_key',
+        'reviewed_by',
+        'reviewed_at',
+        'review_note',
+        'group_decisions',
+        'rejection_undo_token',
+        'rejection_undo_expires_at',
+        'rejection_notification_id',
+        'updated_at',
+    ]
+    try:
+        with transaction.atomic():
+            proposal.save(update_fields=update_fields)
+    except IntegrityError:
+        proposal.active_dedupe_key = None
+        proposal.save(update_fields=update_fields)
+    _advance_updated_at(proposal, previous_updated_at)
+    return proposal
+
+
+def undo_reject_change_proposal(
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    undo_token: Any,
+    expected_proposal_updated_at: str | None = None,
+    expected_proposal_revision: int | None = None,
+) -> PublicCropChangeProposal:
+    """Undo a recent single rejection before its proposer notification becomes visible (#2380)."""
+    from farm.services.live_contributions import refresh_moderation_summary
+
+    proposal = _undo_reject_locked(
+        public_crop=public_crop,
+        proposal_id=proposal_id,
+        user=user,
+        undo_token=undo_token,
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+    )
+    refresh_moderation_summary(bump=False)
     return proposal
 
 

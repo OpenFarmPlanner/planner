@@ -1,0 +1,25 @@
+id = "2380-undo-contribution-rejection"
+category = "improved"
+highlight = false
+link = "/app/public-library-moderation"
+
+[text.de]
+summary = "Versehentlich abgelehnte Beiträge zur Kulturbibliothek lassen sich direkt danach per „Rückgängig“ wieder öffnen, ohne eine Ablehnung zu melden."
+
+[text.en]
+summary = "Accidental rejections of crop library contributions can now be undone right afterwards via Undo, without sending a rejection notification."
+
+[text.fr]
+summary = "Un refus par erreur d’une contribution à la bibliothèque de cultures peut aussitôt être annulé, sans envoyer de notification de refus."
+
+[text.es]
+summary = "Un rechazo por error de una contribución a la biblioteca de cultivos puede deshacerse justo después sin enviar ninguna notificación de rechazo."
+
+[text.it]
+summary = "Un rifiuto per errore di un contributo alla biblioteca delle colture può essere annullato subito dopo senza inviare una notifica di rifiuto."
+
+[text.pt]
+summary = "Uma rejeição por engano de uma contribuição para a biblioteca de culturas pode ser anulada logo de seguida, sem enviar notificação de rejeição."
+
+[text.nl]
+summary = "Een per ongeluk afgewezen bijdrage aan de gewassenbibliotheek kan direct daarna ongedaan worden gemaakt zonder een afwijzingsmelding te sturen."

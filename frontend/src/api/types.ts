@@ -1185,6 +1185,22 @@ export interface PublicCropChangeProposal {
   updated_at?: string;
 }
 
+export interface PublicCropChangeProposalRejectionUndo {
+  token: string;
+  expires_at: string;
+  window_seconds: number;
+}
+
+export interface PublicCropChangeProposalRejectionResponse extends PublicCropChangeProposal {
+  rejection_undo?: PublicCropChangeProposalRejectionUndo;
+}
+
+export interface PublicCropChangeProposalUndoRejectionPayload {
+  undo_token: string;
+  expected_proposal_updated_at?: string;
+  expected_proposal_revision?: number;
+}
+
 export interface PublicCropRevisionChange {
   field: string;
   old_value: unknown;

@@ -74,6 +74,14 @@ class Notification(models.Model):
     target_type = models.CharField(max_length=32, choices=TARGET_TYPE_CHOICES, blank=True)
     target_id = models.IntegerField(null=True, blank=True)
     is_read = models.BooleanField(default=False)
+    visible_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=(
+            'Earliest timestamp when this notification becomes visible to the '
+            'recipient; null means immediately visible (#2380).'
+        ),
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -86,3 +94,4 @@ class Notification(models.Model):
 
     def __str__(self) -> str:
         return f'{self.notification_type} → {self.recipient_id}'
+

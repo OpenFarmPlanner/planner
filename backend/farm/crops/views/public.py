@@ -141,6 +141,7 @@ _PROPOSAL_REVIEW_ACTIONS = frozenset({
     'change_proposal_review',
     'approve_change_proposal',
     'reject_change_proposal',
+    'undo_reject_change_proposal',
     'merge_change_proposal',
 })
 
@@ -1552,6 +1553,45 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 user=request.user,
                 review_note=request.data.get('review_note'),
                 expected_version=_optional_int(request.data.get('expected_version')),
+                expected_proposal_updated_at=request.data.get('expected_proposal_updated_at'),
+                expected_proposal_revision=_optional_int(
+                    request.data.get('expected_proposal_revision'),
+                ),
+            )
+        except PublicCropChangeProposal.DoesNotExist:
+            raise Http404('No PublicCropChangeProposal matches the given query.') from None
+        except public_crop_proposals.ChangeProposalReviewError as error:
+            return self._proposal_review_error_response(error)
+        data = dict(PublicCropChangeProposalSerializer(proposal).data)
+        if proposal.rejection_undo_token and proposal.rejection_undo_expires_at:
+            data['rejection_undo'] = {
+                'token': proposal.rejection_undo_token,
+                'expires_at': proposal.rejection_undo_expires_at.isoformat(),
+                'window_seconds': public_crop_proposals.REJECTION_UNDO_WINDOW_SECONDS,
+            }
+        return Response(data)
+
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path=r'change-proposals/(?P<proposal_id>[^/.]+)/undo-reject',
+    )
+    def undo_reject_change_proposal(
+        self, request: Request, pk: int | None = None, proposal_id: str | None = None,
+    ) -> Response:
+        """Undo an accidental single rejection during its short undo window (#2380)."""
+        if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+            return forbidden
+        if (forbidden := self._moderator_required_response(request)) is not None:
+            return forbidden
+
+        public_crop = self.get_object()
+        try:
+            proposal = public_crop_proposals.undo_reject_change_proposal(
+                public_crop=public_crop,
+                proposal_id=proposal_id,
+                user=request.user,
+                undo_token=request.data.get('undo_token'),
                 expected_proposal_updated_at=request.data.get('expected_proposal_updated_at'),
                 expected_proposal_revision=_optional_int(
                     request.data.get('expected_proposal_revision'),

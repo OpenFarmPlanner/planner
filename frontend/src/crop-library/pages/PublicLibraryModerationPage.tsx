@@ -51,6 +51,7 @@ import { getLanguageDisplayName, normalizeLanguageTag, SUPPORTED_LANGUAGES } fro
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { AppTooltip } from '../../components/AppTooltip';
+import { DeleteUndoSnackbar } from '../../components/data-grid/DeleteUndoSnackbar';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
 import ChangeProposalQueue, { type ChangeProposalReviewDetails } from '../components/ChangeProposalQueue';
@@ -215,6 +216,14 @@ export default function PublicLibraryModerationPage() {
 
   const [trustUserId, setTrustUserId] = useState<number | null>(null);
   const [contributionRefreshToken, setContributionRefreshToken] = useState(0);
+  const [pendingRejectionUndo, setPendingRejectionUndo] = useState<{
+    publicCropId: number;
+    proposalId: number;
+    token: string;
+    updatedAt?: string;
+    revision?: number;
+  } | null>(null);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
 
   const canModerate = Boolean(user?.is_public_library_moderator || user?.is_staff || user?.is_superuser);
   const contributorTrustEnabled = isContributorTrustEnabled(user);
@@ -468,20 +477,34 @@ export default function PublicLibraryModerationPage() {
             details.groupDecisions,
           );
         }
+        showGlobalSnackbar({
+          message: t(details.groupDecisions
+            ? 'library.moderation.contributions.groups.partialSuccess'
+            : 'library.moderation.contributions.approveSuccess'),
+          severity: 'success',
+        });
       } else {
-        await publicCropAPI.rejectChangeProposal(
+        const { data } = await publicCropAPI.rejectChangeProposal(
           proposal.public_crop,
           proposal.id,
           reviewNote,
           reviewed,
         );
+        if (data.rejection_undo?.token) {
+          setPendingRejectionUndo({
+            publicCropId: proposal.public_crop,
+            proposalId: proposal.id,
+            token: data.rejection_undo.token,
+            updatedAt: data.updated_at,
+            revision: data.revision,
+          });
+        } else {
+          showGlobalSnackbar({
+            message: t('library.moderation.contributions.rejectSuccess'),
+            severity: 'success',
+          });
+        }
       }
-      showGlobalSnackbar({
-        message: t(action === 'approve' && details.groupDecisions
-          ? 'library.moderation.contributions.groups.partialSuccess'
-          : `library.moderation.contributions.${action}Success`),
-        severity: 'success',
-      });
       await loadQueues();
     } catch (error) {
       const code = (error as { response?: { data?: { code?: string } } }).response?.data?.code;
@@ -492,6 +515,44 @@ export default function PublicLibraryModerationPage() {
       showGlobalSnackbar({ message: t(message), severity: 'error' });
       // The queue shows the state the next review has to confirm.
       if (PROPOSAL_REVIEW_RELOAD_CODES.has(code ?? '')) await loadQueues();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const undoRejectedProposal = async (): Promise<void> => {
+    const pending = pendingRejectionUndo;
+    if (!pending || busyAction !== null) return;
+    setPendingRejectionUndo(null);
+    setBusyAction(`proposal-${pending.proposalId}-undo-reject`);
+    try {
+      await publicCropAPI.undoRejectChangeProposal(
+        pending.publicCropId,
+        pending.proposalId,
+        {
+          undo_token: pending.token,
+          ...(pending.updatedAt ? { expected_proposal_updated_at: pending.updatedAt } : {}),
+          ...(pending.revision !== undefined ? { expected_proposal_revision: pending.revision } : {}),
+        },
+      );
+      showGlobalSnackbar({
+        message: t('library.moderation.contributions.undoRejectSuccess'),
+        severity: 'success',
+      });
+      setContributionRefreshToken((value) => value + 1);
+      await loadQueues();
+    } catch (undoError) {
+      const code = extractApiErrorCode(undoError)
+        ?? (undoError as { response?: { data?: { code?: string } } }).response?.data?.code;
+      const messageKey = code === 'rejection_undo_conflict'
+        ? 'library.moderation.contributions.undoRejectConflict'
+        : code === 'rejection_undo_expired'
+          ? 'library.moderation.contributions.undoRejectExpired'
+          : 'library.moderation.contributions.undoRejectError';
+      showGlobalSnackbar({ message: t(messageKey), severity: 'error' });
+      if (code === 'rejection_undo_conflict' || code === 'rejection_undo_expired') {
+        await loadQueues();
+      }
     } finally {
       setBusyAction(null);
     }
@@ -692,6 +753,7 @@ export default function PublicLibraryModerationPage() {
               onBulkApprove={bulkApproveChangeProposals}
               onManageContributor={contributorTrustEnabled ? setTrustUserId : undefined}
               showRoutingDetails={contributorTrustEnabled}
+              onReviewDialogOpenChange={setReviewDialogOpen}
             />
 
             {/* Contributions published without review (#2419); "seen" is not a review.
@@ -1234,6 +1296,19 @@ export default function PublicLibraryModerationPage() {
           onChanged={() => setContributionRefreshToken((value) => value + 1)}
         />
       ) : null}
+      <DeleteUndoSnackbar
+        key={pendingRejectionUndo?.token ?? 'closed'}
+        open={pendingRejectionUndo !== null}
+        message={t('library.moderation.contributions.rejectSuccess')}
+        undoLabel={t('library.moderation.contributions.undoReject')}
+        testId="contribution-reject-undo-snackbar"
+        disabled={busyAction !== null}
+        anchorOrigin={reviewDialogOpen
+          ? { vertical: 'top', horizontal: 'center' }
+          : { vertical: 'bottom', horizontal: 'center' }}
+        onClose={() => setPendingRejectionUndo(null)}
+        onUndo={() => { void undoRejectedProposal(); }}
+      />
     </PageContainer>
   );
 }

@@ -5216,6 +5216,15 @@ def reject_new_publish_proposal(*, public_crop: PublicCrop, user: User | None) -
     )
 
 
+def restore_rejected_new_publish_draft(*, public_crop: PublicCrop, user: User | None) -> PublicCrop:
+    """Restore a rejected `KIND_NEW_PUBLISH` draft from `removed` back to `draft` (#2380)."""
+    return _set_public_crop_status(
+        public_crop=public_crop,
+        status=PublicCrop.STATUS_DRAFT,
+        user=user,
+    )
+
+
 def withdraw_new_publish_proposal(*, public_crop: PublicCrop, user: User | None) -> PublicCrop:
     """Non-destructively retire a still-draft `KIND_NEW_PUBLISH` entry withdrawn by its author.
 
@@ -5332,13 +5341,17 @@ def _recipient_language(user: User) -> str:
     return '' if language == 'auto' else language
 
 
-def notify_change_proposal_reviewed(proposal: PublicCropChangeProposal) -> None:
+def notify_change_proposal_reviewed(
+    proposal: PublicCropChangeProposal,
+    *,
+    visible_at: Any = None,
+) -> Any:
     """Tell the proposer how their proposal was decided, with the moderator's notes."""
     from notifications.models import Notification
     from notifications.services import create_notification
 
     if proposal.proposed_by_id is None:
-        return
+        return None
     public_crop = proposal.public_crop
     # The crop named in the contributor's own language; the variety name is
     # never translated.
@@ -5368,13 +5381,14 @@ def notify_change_proposal_reviewed(proposal: PublicCropChangeProposal) -> None:
     # A rejected draft or an entry no longer in the library cannot be opened;
     # the notification itself then carries the whole decision.
     linked = public_crop.status == PublicCrop.STATUS_PUBLISHED
-    create_notification(
+    return create_notification(
         recipient=proposal.proposed_by,
         notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
         message=message,
         context=context,
         target_type=Notification.TARGET_PUBLIC_CROP if linked else '',
         target_id=proposal.public_crop_id if linked else None,
+        visible_at=visible_at,
     )
 
 

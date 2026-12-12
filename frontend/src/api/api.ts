@@ -90,7 +90,9 @@ import type {
   LiveContributionRevertResponse,
   CropLibraryContributionStatusFilter,
   PublicCropChangeProposal,
+  PublicCropChangeProposalRejectionResponse,
   PublicCropChangeProposalReviewedState,
+  PublicCropChangeProposalUndoRejectionPayload,
   PublicCropProposalGroupDecision,
   PublicCropProposalReview,
   PublicCropBulkApprovalItem,
@@ -552,9 +554,18 @@ export const publicCropAPI = {
       'expected_version' | 'expected_proposal_updated_at' | 'expected_proposal_revision'
     >,
   ) =>
-    http.post<PublicCropChangeProposal>(
+    http.post<PublicCropChangeProposalRejectionResponse>(
       `/public-crops/${id}/change-proposals/${proposalId}/reject/`,
       { review_note: reviewNote, ...(reviewed ?? {}) },
+    ),
+  undoRejectChangeProposal: (
+    id: number,
+    proposalId: number,
+    payload: PublicCropChangeProposalUndoRejectionPayload,
+  ) =>
+    http.post<PublicCropChangeProposal>(
+      `/public-crops/${id}/change-proposals/${proposalId}/undo-reject/`,
+      payload,
     ),
   mergeChangeProposal: (
     id: number,

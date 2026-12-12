@@ -1489,6 +1489,11 @@
         "reviewNoteHint": "Wird mit der Entscheidung angezeigt. Nenne bei einer Ablehnung kurz den Grund.",
         "approveSuccess": "Der Beitrag wurde angenommen und ist jetzt in der Bibliothek.",
         "rejectSuccess": "Der Beitrag wurde abgelehnt.",
+        "undoReject": "Rückgängig",
+        "undoRejectSuccess": "Die Ablehnung wurde rückgängig gemacht. Der Beitrag ist wieder offen.",
+        "undoRejectConflict": "Die Ablehnung kann nicht rückgängig gemacht werden, weil dieser Beitrag inzwischen anderweitig bearbeitet wurde.",
+        "undoRejectExpired": "Die Zeit zum Rückgängigmachen dieser Ablehnung ist abgelaufen.",
+        "undoRejectError": "Die Ablehnung konnte nicht rückgängig gemacht werden.",
         "groups": {
           "inheritedValue": "{{value}} (geerbt)",
           "current": "Aktuell",

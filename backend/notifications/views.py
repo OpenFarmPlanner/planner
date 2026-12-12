@@ -15,7 +15,7 @@ from rest_framework.response import Response
 
 from .models import Notification
 from .serializers import NotificationSerializer
-from .services import mark_all_notifications_read
+from .services import mark_all_notifications_read, visible_notifications_query
 
 _BOOLEAN_QUERY_VALUES = {'true': True, 'false': False, '1': True, '0': False}
 
@@ -25,7 +25,9 @@ class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def _recipient_queryset(self) -> QuerySet[Notification]:
-        return Notification.objects.filter(recipient=self.request.user)
+        return Notification.objects.filter(recipient=self.request.user).filter(
+            visible_notifications_query(),
+        )
 
     def get_queryset(self) -> QuerySet[Notification]:
         """The user's own notifications, optionally narrowed by ``is_read``.

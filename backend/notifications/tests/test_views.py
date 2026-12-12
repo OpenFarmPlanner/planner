@@ -190,6 +190,45 @@ class NotificationViewSetTest(DRFAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertFalse(Notification.objects.filter(message='Injected').exists())
 
+    def test_delayed_notification_is_hidden_until_visible_at(self):
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        base = timezone.now()
+        visible_at = base + timedelta(seconds=12)
+        held = create_notification(
+            recipient=self.user,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+            message='Delayed rejection.',
+            context={'status': 'rejected'},
+            visible_at=visible_at,
+        )
+        self.client.force_authenticate(user=self.user)
+
+        with mock.patch('django.utils.timezone.now', return_value=base + timedelta(seconds=5)):
+            list_before = self.client.get('/openfarmplanner/api/notifications/')
+            mark_one_before = self.client.post(
+                f'/openfarmplanner/api/notifications/{held.id}/read/',
+            )
+            mark_all_before = self.client.post('/openfarmplanner/api/notifications/read-all/')
+
+        self.assertEqual(list_before.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_before.data['results'], [])
+        self.assertEqual(list_before.data['unread_count'], 0)
+        self.assertEqual(mark_one_before.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(mark_all_before.data, {'marked_read': 0})
+        held.refresh_from_db()
+        self.assertFalse(held.is_read)
+
+        with mock.patch('django.utils.timezone.now', return_value=visible_at):
+            list_after = self.client.get('/openfarmplanner/api/notifications/')
+
+        self.assertEqual(list_after.status_code, status.HTTP_200_OK)
+        self.assertEqual([item['id'] for item in list_after.data['results']], [held.id])
+        self.assertEqual(list_after.data['unread_count'], 1)
+
 
 class CreateNotificationServiceTest(DRFAPITestCase):
     def test_skips_missing_and_inactive_recipients(self):

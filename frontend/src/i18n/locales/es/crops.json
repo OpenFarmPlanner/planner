@@ -1531,6 +1531,11 @@
         "reviewNoteHint": "Se muestran con la decisión. Si la rechazas, indica brevemente el motivo.",
         "approveSuccess": "La contribución se ha aprobado y ya está en la biblioteca.",
         "rejectSuccess": "Se ha rechazado la contribución.",
+        "undoReject": "Deshacer",
+        "undoRejectSuccess": "Se ha deshecho el rechazo. La contribución vuelve a estar pendiente.",
+        "undoRejectConflict": "No se puede deshacer el rechazo porque ya se ha actuado sobre esta contribución.",
+        "undoRejectExpired": "Ha expirado el plazo para deshacer este rechazo.",
+        "undoRejectError": "No se pudo deshacer el rechazo.",
         "groups": {
           "inheritedValue": "{{value}} (heredado)",
           "current": "Actual",
