@@ -1,0 +1,25 @@
+id = "2576-publish-dialog-required-gaps"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Für die Kulturbibliothek ist nur noch die Wachstumsdauer (bzw. das Erntefenster) Pflicht; fehlende Angaben lassen sich direkt im Dialog ergänzen."
+
+[text.en]
+summary = "Crop-library publishing now requires only growth duration (or a perennial harvest window), and missing fields can be filled directly in the dialog."
+
+[text.fr]
+summary = "Publier dans la bibliothèque ne requiert plus que la durée de croissance (ou la fenêtre de récolte) ; les champs manquants se complètent dans le dialogue."
+
+[text.es]
+summary = "Publicar en la biblioteca solo exige la duración de crecimiento (o la ventana de cosecha); los campos que faltan se completan en el mismo diálogo."
+
+[text.it]
+summary = "Pubblicare nella biblioteca richiede solo la durata di crescita (o la finestra di raccolta); i campi mancanti si compilano direttamente nella finestra."
+
+[text.pt]
+summary = "Publicar na biblioteca exige apenas a duração de crescimento (ou a janela de colheita); os campos em falta preenchem-se diretamente no diálogo."
+
+[text.nl]
+summary = "Publiceren naar de bibliotheek vereist alleen de groeitijd (of het oogstvenster); ontbrekende velden vul je direct in het dialoogvenster in."

@@ -1734,11 +1734,19 @@ export interface PendingDuplicateCandidate {
   created_at: string;
 }
 
+export interface PublishInlineFieldUpdates {
+  growth_duration_days?: number;
+  harvest_duration_days?: number;
+  standing_time_years?: number;
+  annual_harvest_window?: string;
+}
+
 export interface PublishPublicCropPreview {
   crop_species: Pick<CropSpecies, 'id' | 'name'> | null;
   original_language_code: string;
   available_language_codes: string[];
   missing_required_fields: Array<{ field: string; label_key: string }>;
+  missing_recommended_fields?: Array<{ field: string; label_key: string }>;
   duplicates: PublicCropDuplicateCandidate[];
   can_publish: boolean;
   /** Empty exactly when `can_publish` is true. */

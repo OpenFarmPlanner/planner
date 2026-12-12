@@ -378,6 +378,7 @@ export function usePublicCropLibrary({
       varieties?: PublishVarietySelection[];
       varietyParent?: VarietyParentPublicationDecision;
       healthMappings?: StagedPlantHealthMapping[];
+      fieldUpdates?: import('../api/types').PublishInlineFieldUpdates;
       cropUpdatedAt?: string;
       onError?: (message: string, code?: string) => void;
     },
@@ -394,12 +395,14 @@ export function usePublicCropLibrary({
       const healthMappings = [...new Map([
         ...(publishingData?.healthMappings ?? []), ...varieties.flatMap(variety => variety.healthMappings ?? []),
       ].map(mapping => [mapping.crop_id, mapping])).values()];
+      const hasFieldUpdates = Boolean(publishingData?.fieldUpdates && Object.keys(publishingData.fieldUpdates).length > 0);
       const response = await cropAPI.publishPublic(selectedCrop.id, {
         accepted_public_library_terms: acceptedPublicLibraryTerms,
         ...(publishingData ? {
           crop_species_id: publishingData.cropSpeciesId,
-          ...(healthMappings.length ? {
-            plant_health_mappings: healthMappings,
+          ...(healthMappings.length ? { plant_health_mappings: healthMappings } : {}),
+          ...(hasFieldUpdates ? { field_updates: publishingData.fieldUpdates } : {}),
+          ...(healthMappings.length || hasFieldUpdates ? {
             expected_updated_at: publishingData.cropUpdatedAt ?? selectedCrop.updated_at,
           } : {}),
           original_language_code: publishingData.originalLanguageCode,

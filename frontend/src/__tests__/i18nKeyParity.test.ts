@@ -179,6 +179,7 @@ const THIRD_PERSON_PHRASES: Readonly<Record<string, string>> = {
   'crops:import.help.notes.legacy': 'Sie gehören dann zum Namen direkt vor dem Strich.',
   'crops:import.help.notes.keepQuotes': 'Sie sorgen dafür, dass Trennzeichen und Zeilenumbrüche in Notizen erhalten bleiben.',
   'crops:library.translation.sectionGeneralHint': 'Sie gelten für alle Sprachen und werden nicht übersetzt.',
+  'crops:library.publishWizard.recommendedFieldsInfo': 'Sie helfen anderen bei der Planung, du kannst aber auch ohne sie veröffentlichen.',
   'crops:library.sync.localInfo': 'Sie werden nicht geteilt und bei Updates der Kulturbibliothek nicht überschrieben.',
   'crops:colorReset.confirm_one': 'Sie übernimmt die Farbe ihrer Kultur.',
   'crops:colorReset.confirm_other': 'Sie übernehmen die Farben ihrer Kulturen.',
