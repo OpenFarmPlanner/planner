@@ -10,13 +10,13 @@ permissions:
 
 jobs:
   regression:
-    name: Full Chromium (shard ${{ matrix.shard }}/3)
+    name: Full Chromium (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout dispatch or scheduled commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -61,7 +61,7 @@ jobs:
         run: npm run build
 
       - name: Run and verify full Playwright partition
-        run: node scripts/ci/run_e2e_shard.cjs ${{ matrix.shard }}/3 --verify-full
+        run: node scripts/ci/run_e2e_shard.cjs ${{ matrix.shard }}/4 --verify-full
 
       - name: Record passing checkout
         run: git rev-parse HEAD > "shard-${{ matrix.shard }}.sha"
@@ -101,10 +101,12 @@ jobs:
           pattern: release-shard-*-attempt-${{ github.run_attempt }}
           path: receipts
 
-      - name: Require three passing checkouts at the run SHA
+      - name: Require four passing checkouts at the run SHA
         run: |
-          for shard in 1 2 3; do
+          checkouts=(receipts/*)
+          test "${#checkouts[@]}" -eq 4
+          for shard in 1 2 3 4; do
             printf '%s\n' "$GITHUB_SHA" | cmp - "receipts/release-shard-${shard}-attempt-${GITHUB_RUN_ATTEMPT}/shard-${shard}.sha"
           done
-          printf 'All three full partitions passed for %s at %s (%s, run %s, attempt %s).\n' \
+          printf 'All four full partitions passed for %s at %s (%s, run %s, attempt %s).\n' \
             "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_EVENT_NAME" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"

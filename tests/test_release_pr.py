@@ -488,6 +488,7 @@ class HotfixPublicationTests(unittest.TestCase):
 
     def test_live_required_checks_keep_their_app_and_require_reviewed_browser_coverage(self):
         rules = [*self.rules, {'context': 'new required check', 'app_id': 12345},
+                 {'context': 'e2e (shard 2/3)', 'app_id': 12345},
                  {'context': 'e2e (shard 2/3)', 'app_id': 15368}]
         approved = hashlib.sha256(b'reviewed smoke workflow').hexdigest()
         with (
@@ -496,9 +497,13 @@ class HotfixPublicationTests(unittest.TestCase):
             patch.object(self.hotfix, 'require_checks') as required,
         ):
             self.hotfix.require_hotfix_checks(self.pr, rules, ('Full release E2E result',))
-            self.assertIn({'context': 'new required check', 'app_id': 12345}, required.call_args.args[1])
-            self.assertIn({'context': 'Full Chromium (shard 2/3)', 'app_id': 15368}, required.call_args.args[1])
-            self.assertNotIn(rules[-1], required.call_args.args[1])
+            contexts = {(rule['context'], rule['app_id']) for rule in required.call_args.args[1]}
+            self.assertIn(('new required check', 12345), contexts)
+            self.assertIn(('e2e (shard 2/3)', 12345), contexts)
+            self.assertNotIn(('e2e (shard 2/3)', 15368), contexts)
+            self.assertEqual({rule for rule in contexts if rule[0].startswith('Full Chromium')},
+                             {(f'Full Chromium (shard {i}/4)', 15368) for i in range(1, 5)})
+            self.assertIn(('Full release E2E result', 15368), contexts)
             blob.return_value = b'changed smoke workflow'
             with self.assertRaisesRegex(ValueError, 'changed its PR smoke workflow'):
                 self.hotfix.require_hotfix_checks(self.pr, rules, ())

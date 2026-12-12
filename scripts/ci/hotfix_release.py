@@ -23,9 +23,9 @@ CHECKS = ('quality', 'security-review-completion', 'backend-tests',
 # This reviewed CI workflow predates the required PostgreSQL matrix.
 LEGACY_CI_SHA256 = '876ceb8522d49df2bf01a8bf7f787f371bc710353fac5c67ed88436937dca92c'
 GITHUB_ACTIONS_APP = 15368
-# The normal smoke workflow only runs for PRs targeting main. Its three
-# browser shards are covered by the pinned full Chromium release workflow.
-SMOKE_TO_FULL = {f'e2e (shard {i}/3)': f'Full Chromium (shard {i}/3)' for i in range(1, 4)}
+# The three main-only smoke journeys are covered by the entire full matrix.
+PR_SMOKE_CHECKS = frozenset(f'e2e (shard {i}/3)' for i in range(1, 4))
+FULL_RELEASE_SHARDS = tuple(f'Full Chromium (shard {i}/4)' for i in range(1, 5))
 PR_SMOKE_SHA256 = 'b0fed6978d540746db2544f5298648c01f8f43fdebb53aac2d81e9722410dfde'
 SHA = re.compile(r'[0-9a-f]{40}')
 TAG = re.compile(rf'v({VERSION})-hotfix\.([1-9][0-9]*)')
@@ -102,16 +102,14 @@ def require_hotfix_checks(pr: dict, rules: list[dict], supplemental: tuple[str, 
     if not rules or any(not rule.get('context') or type(rule.get('app_id')) is not int
                         or rule['app_id'] <= 0 for rule in rules):
         raise ValueError('Main must have app-bound required checks.')
-    if any(rule['app_id'] == GITHUB_ACTIONS_APP and rule['context'] in SMOKE_TO_FULL for rule in rules):
+    contexts = {(rule['context'], rule['app_id']) for rule in rules}
+    smoke_contexts = {(name, GITHUB_ACTIONS_APP) for name in PR_SMOKE_CHECKS}
+    if contexts & smoke_contexts:
         smoke = blob('HEAD', '.github/workflows/e2e.yml')
         if hashlib.sha256(smoke).hexdigest() != PR_SMOKE_SHA256:
             raise ValueError('Main changed its PR smoke workflow. Review the full Chromium check mapping.')
-    contexts = {
-        (SMOKE_TO_FULL.get(rule['context'], rule['context']) if rule['app_id'] == GITHUB_ACTIONS_APP
-         else rule['context'], rule['app_id'])
-        for rule in rules
-    }
-    contexts.update((context, GITHUB_ACTIONS_APP) for context in supplemental)
+        contexts.difference_update(smoke_contexts)
+    contexts.update((name, GITHUB_ACTIONS_APP) for name in (*FULL_RELEASE_SHARDS, *supplemental))
     require_checks(pr, [{'context': context, 'app_id': app_id} for context, app_id in sorted(contexts)],
                    passing_conclusions=frozenset({'success'}))
 

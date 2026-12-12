@@ -664,14 +664,13 @@ against the spec inventory and compares the completed tests with the discovered
 IDs and projects. Each test must pass once. Missing tests, skips, focused tests
 and empty partitions fail the run.
 
-Allow roughly 16–21 minutes per browser job based on the November 23 PR audit,
-plus queue and cold-install time. The release jobs allow 45 minutes for setup,
-the full build, tests and artifact upload. Each shard retains timings, failure
-screenshots and traces for seven days. The final job checks all three passing
-checkout records for its own run attempt. GitHub's workflow, event, run ID,
+The four full release jobs each allow 45 minutes for setup, production build,
+tests and artifact upload. Each shard retains timings, failure screenshots and
+traces for seven days. The final job downloads the four checkout records for
+its own run attempt and compares each one with the event SHA. GitHub's workflow, event, run ID,
 attempt, head SHA, jobs and steps provide the machine-readable evidence.
 See [release instructions](releases.md#full-browser-regression-evidence) for
-tag dispatch and reruns. Supplemental cross-browser PR checks use their own
+tag dispatch and fresh runs. Supplemental cross-browser PR checks use their own
 workflow. The live-site smoke configuration targets a running environment.
 
 ## E2E: sharded across runners, serial inside one
@@ -773,7 +772,7 @@ compare cache conditions and retries, not estimates alone.
 ### Duration-aware file partitions
 
 `.github/workflows/release-e2e.yml` calls
-`node scripts/ci/run_e2e_shard.cjs INDEX/3 --verify-full` from the repository root. The runner
+`node scripts/ci/run_e2e_shard.cjs INDEX/4 --verify-full` from the repository root. The runner
 first discovers all tests with Playwright's normal configuration and JSON list
 reporter, then assigns whole files longest-first to the currently lightest
 partition. `scripts/ci/e2e_timings.json` records the measured source run, file
@@ -794,17 +793,27 @@ new/changed files, project variants, literal filters and fail-closed inputs.
 `frontend/e2e/*.spec.ts` file has no entry in the profile, or when the profile
 lists a deleted file. A new spec therefore lands with either a refreshed
 profile or an estimated `{ tests, duration_ms }` entry until the next refresh.
-The latest refresh uses [run 48300316548](https://github.com/OpenFarmPlanner/planner/actions/runs/48300316548)
-(123 files, 824 tests, zero retries). Partitioned with the previous profile,
-its Playwright steps took about 1877, 2401 and 1730 seconds, and the 2,401-second
-partition left too little of the job's 45 minutes for setup and artifact upload:
-two later runs had that partition cancelled at the limit. The refreshed
-weights estimate about 1960 seconds for each partition of the same suite.
-Runner variability still applies, so compare the actual slowest partition after
-a refresh. [#1406](https://github.com/OpenFarmPlanner/planner/issues/1406)
+The four-shard profile uses the complete, retry-free three-shard
+[run 48855932566](https://github.com/OpenFarmPlanner/planner/actions/runs/48855932566)
+at `9d6d925f`. Its timing artifacts account for 127 files and 854 distinct
+test/project pairs (846 `chromium`, 8 `chromium-scrollbars`). Discovery of the
+same suite across four partitions produced 211, 211, 232 and 200 tests.
+The measured file durations predict 1,589–1,594 seconds per partition,
+excluding setup, build and finalization.
+
+| Three-shard baseline, seconds | Job | npm ci | Chrome install | Production build | Partition step | Playwright reporter | After partition |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 2341 | 13 | 1 | 177 | 2135 | 2130 | 5 |
+| 2 | 2289 | 16 | 10 | 184 | 2060 | 2056 | 5 |
+| 3 | 2580 | 18 | 6 | 203 | 2338 | 2332 | 6 |
+
+The slowest job finished with 120 seconds left. The partition step includes
+discovery, Playwright and result verification. Compare the same intervals and
+the union of passing test/project pairs in the four-shard
+[validation for #1406](https://github.com/OpenFarmPlanner/planner/issues/1406).
 
 To refresh the profile, combine `E2E_TIMING_FILE` durations and counts from
-all three successful, retry-free jobs of one comparable run. Use the selected
+all full-release shards of one successful, retry-free run. Use the selected
 manifest to confirm every test appears exactly once before replacing weights;
 record that run and head in `source`. Do not mix failed/retried attempts into
 scheduling weights. Compare actual slowest-shard and total runner time after
