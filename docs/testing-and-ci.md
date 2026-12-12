@@ -576,7 +576,7 @@ its HTTP 200 echoes the edited note while a fresh GET returns the original.
 | Locations, parcels and beds | The [hierarchy save tests](../frontend/src/__tests__/useHierarchyRowUpdate.test.tsx) and [structure API](../backend/farm/tests/test_structure_api.py) share [synthetic location values](../tests/fixtures/location_form_round_trip.json) for unchanged, decimal and cleared widths. They retain a zero coordinate, length, notes and address. Existing cases cover parcel/bed area derivation, name validation and dimension clears. |
 | Tasks and harvests | The [task dashboard](../frontend/e2e/task-dashboard.spec.ts) reloads manual edits and checks generated task identity. [Harvest recording](../frontend/e2e/harvest-recording.spec.ts) exercises rejected input, assignment and allocation. |
 | Supplier offers | [Supplier data API](../backend/farm/tests/test_crop_supplier_data.py) covers free, missing and legacy prices and atomic rejection. The [ODS round trip](../frontend/e2e/crop-supplier-round-trip.spec.ts) reads the original offer and its identities after reimport. |
-| Project and season settings | [Project API](../backend/farm/tests/test_projects_api.py) verifies the currency default, explicit override and reset with the stored region retained. [Seasons](../backend/farm/tests/test_seasons.py) checks date edits, rejected creation and pattern preservation. First-project and trash/restore gaps are tracked in [#1495](https://github.com/OpenFarmPlanner/planner/issues/1495) and [#1496](https://github.com/OpenFarmPlanner/planner/issues/1496). |
+| Project and season settings | [Project API](../backend/farm/tests/test_projects_api.py) verifies the currency default, explicit override and reset with the stored region retained. Its `test_live_project_delete_and_restore_round_trip_keeps_child_records` covers trash and restoration of a live project with its location ([#1495](https://github.com/OpenFarmPlanner/planner/issues/1495), [#2101](https://github.com/OpenFarmPlanner/planner/issues/2101)). [First-project onboarding](../frontend/e2e/onboarding-demo-project.spec.ts) checks empty project creation, selection after reload and the first location ([#1496](https://github.com/OpenFarmPlanner/planner/issues/1496)). [Seasons](../backend/farm/tests/test_seasons.py) checks date edits, rejected creation and pattern preservation. |
 
 New localization keys go through [key parity](../frontend/src/__tests__/i18nKeyParity.test.ts).
 The [central resolver tests](../frontend/src/__tests__/errors.test.ts) exercise known validation
@@ -619,9 +619,8 @@ roster, skipped case, duplicate or unexpected result fails the shard.
 | 3 | Planting plan, import/restore and export | Creating a mobile plan persists the selected bed. Restoring a project snapshot reverses spreadsheet and library imports. The downloaded JSON and database agree on localized companion notes. |
 
 Django and Vitest continue covering validation, permissions and moderation.
-The browser gaps for project trash/restore (#1495) and empty-project
-submission (#1496) remain tracked in the
-[coverage audit](test-coverage-audit-2026-11-23.md). The full release suite
+PR smoke covers the demo branch of onboarding. The full nightly and manual
+Chromium suite also covers the empty-project branch. The full release suite
 continues to exercise responsive layout, localization variants, batch limits,
 recovery paths and the other complete specs. The supplemental six-project
 cross-browser workflow retains its PR triggers and failure artifacts.
