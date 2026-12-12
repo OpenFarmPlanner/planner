@@ -810,6 +810,17 @@ test('my contributions shows status, field diff, moderator comment, withdraw, an
     await waitForPageStable(memberPage);
     await expect(memberPage.getByTestId('contributions-card-list')).toBeVisible();
     await expectNoHorizontalPageOverflow(memberPage);
+
+    // 8. The view is opened from a topbar button (no tab row) and left through the back link.
+    await memberPage.goto(`/app/crop-library?cropId=${publicCrop.id}`);
+    await waitForPageStable(memberPage);
+    await expect(memberPage.getByRole('tab', { name: 'Meine Beiträge' })).toHaveCount(0);
+    await memberPage.getByRole('button', { name: 'Meine Beiträge' }).click();
+    await expect(memberPage.getByTestId('my-contributions-view')).toBeVisible();
+    await expect(memberPage.getByRole('button', { name: 'Meine Beiträge' })).toHaveCount(0);
+    await memberPage.getByTestId('my-contributions-back').click();
+    await expect(memberPage).toHaveURL(new RegExp(`/app/crop-library\\?cropId=${publicCrop.id}$`));
+    await expect(memberPage.getByTestId('my-contributions-view')).toHaveCount(0);
   } finally {
     await memberContext.close();
     await resetE2EScenario(request, scenarioId);

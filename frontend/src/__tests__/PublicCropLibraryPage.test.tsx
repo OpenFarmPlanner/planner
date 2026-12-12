@@ -29,6 +29,7 @@ const publicCropApiMocks = vi.hoisted(() => ({
   updateTranslations: vi.fn(),
   remove: vi.fn(),
   restore: vi.fn(),
+  myContributions: vi.fn(),
 }));
 
 const authMocks = vi.hoisted(() => ({
@@ -91,6 +92,7 @@ vi.mock('../api/api', async () => {
     publicCropAPI: {
       ...actual.publicCropAPI,
       list: publicCropApiMocks.list,
+      myContributions: publicCropApiMocks.myContributions,
       listAll: publicCropApiMocks.list,
       get: publicCropApiMocks.get,
       discussionTopics: publicCropApiMocks.discussionTopics,
@@ -291,6 +293,17 @@ const paginated = <T,>(results: T[]) => ({
 describe('PublicCropLibraryPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    publicCropApiMocks.myContributions.mockReset().mockResolvedValue({
+      data: {
+        count: 0,
+        next: null,
+        previous: null,
+        results: [],
+        status_counts: {
+          all: 0, pending: 0, approved: 0, partially_approved: 0, rejected: 0, withdrawn: 0, merged: 0, live: 0, reverted: 0,
+        },
+      },
+    });
     publicCropApiMocks.importPreview.mockReset().mockResolvedValue({ data: { candidates: [] } });
     authMocks.user.is_public_library_moderator = false;
     authMocks.user.is_staff = false;
@@ -354,6 +367,42 @@ describe('PublicCropLibraryPage', () => {
       expect(screen.queryByRole('heading', { name: 'Standort und Pflanzengesundheit' })).not.toBeInTheDocument();
       expect(screen.queryByText(/Synthetic inherited pathogen/)).not.toBeInTheDocument();
     }
+  });
+
+  it('opens My contributions from a topbar button instead of a tab row and returns to the library state', async () => {
+    const user = userEvent.setup();
+    renderPage(['/app/crop-library?cropId=1']);
+
+    await screen.findByRole('heading', { level: 2, name: 'Tomate' });
+    expect(screen.queryByRole('tablist', { name: /Ansichten der Kulturbibliothek/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('crop-library-tab-contributions')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Meine Beiträge' }));
+    await screen.findByTestId('my-contributions-view');
+    expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crop-library?view=contributions');
+    expect(screen.queryByRole('button', { name: 'Meine Beiträge' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Zurück zur Kulturbibliothek' }));
+    await screen.findByRole('heading', { level: 2, name: 'Tomate' });
+    expect(screen.getByLabelText('current route')).toHaveTextContent('/app/crop-library?cropId=1');
+    expect(screen.getByRole('button', { name: 'Meine Beiträge' })).toBeInTheDocument();
+  });
+
+  it('returns to the library start when the contributions view was opened by a deep link', async () => {
+    const user = userEvent.setup();
+    renderPage(['/app/crop-library?view=contributions&scope=project']);
+
+    await screen.findByTestId('my-contributions-view');
+    await user.click(screen.getByRole('button', { name: 'Zurück zur Kulturbibliothek' }));
+    await waitFor(() => expect(screen.getByLabelText('current route')).toHaveTextContent(/^\/app\/crop-library$/));
+  });
+
+  it('shows no My contributions button in the guest demo', async () => {
+    authMocks.user.is_guest_demo = true;
+    renderPage(['/app/crop-library?cropId=1']);
+
+    await screen.findByRole('heading', { level: 2, name: 'Tomate' });
+    expect(screen.queryByRole('button', { name: 'Meine Beiträge' })).not.toBeInTheDocument();
   });
 
   it('hides the global moderation action completely for users without moderation rights', async () => {

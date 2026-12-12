@@ -1262,6 +1262,9 @@
           "approved": "Applicata",
           "rejected": "Rifiutata"
         }
+      },
+      "myContributions": {
+        "open": "I miei contributi"
       }
     },
     "searchLabel": "Cerca colture",
@@ -2471,11 +2474,6 @@
       }
     },
     "contributions": {
-      "tabs": {
-        "ariaLabel": "Viste della biblioteca delle colture",
-        "library": "Biblioteca delle colture",
-        "myContributions": "I miei contributi"
-      },
       "myHeading": "I miei contributi",
       "projectHeading": "Contributi di questo progetto",
       "readOnlyBadge": "Solo lettura",
@@ -2558,7 +2556,8 @@
       "revertedMessage": "La moderazione ha annullato questo contributo pubblicato direttamente il {{date}}. Le modifiche successive di altre persone sono state mantenute.",
       "openPaired": "Apri l'altra parte",
       "pairedQueuedMessage": "Gli altri valori di questo contributo attendono l'esame come n. {{id}}.",
-      "pairedLiveMessage": "L'altra parte di questo contributo è stata pubblicata direttamente come n. {{id}}."
+      "pairedLiveMessage": "L'altra parte di questo contributo è stata pubblicata direttamente come n. {{id}}.",
+      "backToLibrary": "Torna alla biblioteca delle colture"
     },
     "publishPendingDraftUpdated": "La tua bozza in attesa per «{{name}}» è stata aggiornata con i valori attuali.",
     "publishPendingDraftUnchanged": "La tua bozza in attesa per «{{name}}» contiene già questi valori.",

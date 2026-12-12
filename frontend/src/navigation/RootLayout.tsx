@@ -44,6 +44,7 @@ import LocalFloristOutlinedIcon from '@mui/icons-material/LocalFloristOutlined';
 import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import GavelIcon from '@mui/icons-material/Gavel';
+import ListAltOutlinedIcon from '@mui/icons-material/ListAltOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import { ProjectMenu } from './ProjectMenu';
@@ -527,6 +528,10 @@ function RootLayout() {
     () => topbarContextActions.find((action) => action.id === 'public-crop-library-moderation'),
     [topbarContextActions],
   );
+  const publicLibraryContributionsAction = useMemo(
+    () => topbarContextActions.find((action) => action.id === 'public-crop-library-my-contributions'),
+    [topbarContextActions],
+  );
   const cropImportExportActions = useMemo(
     () => topbarContextActions.filter((action) => action.id !== 'crops-open-library'),
     [topbarContextActions],
@@ -551,6 +556,7 @@ function RootLayout() {
         // third) "Standort hinzufügen" button.
         action.id !== HIERARCHY_CREATE_LOCATION_ACTION_ID
         && action.id !== 'public-crop-library-moderation'
+        && action.id !== 'public-crop-library-my-contributions'
         && action.id !== 'public-crop-library-remove'
       ))),
     [isCropsPage, topbarContextActions],
@@ -1068,6 +1074,22 @@ function RootLayout() {
             ))}
           </Menu>
         </>
+      ) : null}
+      {isPublicCropLibraryPage && publicLibraryContributionsAction ? (
+        <Button
+          size="medium"
+          variant="outlined"
+          onClick={publicLibraryContributionsAction.onClick}
+          aria-label={publicLibraryContributionsAction.ariaLabel ?? publicLibraryContributionsAction.label}
+          disabled={publicLibraryContributionsAction.disabled}
+          sx={{
+            ...getStandardActionButtonSx(false),
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {publicLibraryContributionsAction.label}
+        </Button>
       ) : null}
       {isPublicCropLibraryPage && publicLibraryModerationAction ? (
         <>
@@ -1640,6 +1662,27 @@ function RootLayout() {
                     ))}
                   </Menu>
                 </>
+              ) : null}
+              {isPublicCropLibraryPage && publicLibraryContributionsAction ? (
+                <AppTooltip title={publicLibraryContributionsAction.label} enterTouchDelay={0}>
+                  <Box component="span" sx={{ display: 'inline-flex' }}>
+                    <IconButton
+                      size="small"
+                      onClick={publicLibraryContributionsAction.onClick}
+                      aria-label={publicLibraryContributionsAction.ariaLabel ?? publicLibraryContributionsAction.label}
+                      sx={{
+                        width: COMPACT_TOPBAR_TOGGLE_SIZE,
+                        height: COMPACT_TOPBAR_TOGGLE_SIZE,
+                        flexShrink: 0,
+                        color: 'text.primary',
+                        '& .MuiSvgIcon-root': { fontSize: 24 },
+                      }}
+                      disabled={publicLibraryContributionsAction.disabled}
+                    >
+                      <ListAltOutlinedIcon />
+                    </IconButton>
+                  </Box>
+                </AppTooltip>
               ) : null}
               {isPublicCropLibraryPage && publicLibraryModerationAction ? (
                 <>
