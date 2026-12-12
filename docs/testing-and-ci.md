@@ -571,7 +571,7 @@ its HTTP 200 echoes the edited note while a fresh GET returns the original.
 | Editing flow | Main risk and representative coverage |
 | --- | --- |
 | Local cultures and varieties | A displayed parent or family value can become a stored override. [Draft and payload tests](../frontend/src/__tests__/cropFormDraft.test.ts) cover null, zero, an explicit integer and a notes edit. The [DRF inheritance cases](../backend/farm/tests/test_crops_api.py) check accepted and rejected writes. The [German seed/rotation journey](../frontend/e2e/crop-rotation-break-save.spec.ts) exercises invalid integer input, decimal entry, a linked variety, a family default, an explicit value and an unset value. It reopens the saved forms and checks the linked variety's unchanged save. |
-| Public crop library | A full edit can overwrite a translated field or publish a proposed edit immediately. The [adapter](../frontend/src/__tests__/publicCropFormAdapter.test.ts), [live library edits](../frontend/e2e/public-crop-library.spec.ts) and [moderation API](../backend/farm/tests/test_public_crops_api.py) cover different boundaries. The low-trust browser handoff is tracked in [#1494](https://github.com/OpenFarmPlanner/planner/issues/1494). |
+| Public crop library | A full edit can overwrite a translated field or publish a proposed edit immediately. The [adapter](../frontend/src/__tests__/publicCropFormAdapter.test.ts), [live library edits](../frontend/e2e/public-crop-library.spec.ts) and [moderation API](../backend/farm/tests/test_public_crops_api.py) cover different boundaries. The sync journey checks that a new contributor's proposed harvest duration reaches moderation and that the public value and version stay unchanged after submission and revision ([#1494](https://github.com/OpenFarmPlanner/planner/issues/1494)). |
 | Planting plans | The [desktop date editor](../frontend/e2e/planting-plans-sowing-date-edit.spec.ts) checks a no-op, the next one-field PUT and the saved date with the original bed, crop, season and notes. The mobile immediate-reopen race is tracked in [#2017](https://github.com/OpenFarmPlanner/planner/issues/2017). |
 | Locations, parcels and beds | The [hierarchy save tests](../frontend/src/__tests__/useHierarchyRowUpdate.test.tsx) and [structure API](../backend/farm/tests/test_structure_api.py) share [synthetic location values](../tests/fixtures/location_form_round_trip.json) for unchanged, decimal and cleared widths. They retain a zero coordinate, length, notes and address. Existing cases cover parcel/bed area derivation, name validation and dimension clears. |
 | Tasks and harvests | The [task dashboard](../frontend/e2e/task-dashboard.spec.ts) reloads manual edits and checks generated task identity. [Harvest recording](../frontend/e2e/harvest-recording.spec.ts) exercises rejected input, assignment and allocation. |
@@ -619,8 +619,8 @@ roster, skipped case, duplicate or unexpected result fails the shard.
 | 3 | Planting plan, import/restore and export | Creating a mobile plan persists the selected bed. Restoring a project snapshot reverses spreadsheet and library imports. The downloaded JSON and database agree on localized companion notes. |
 
 Django and Vitest continue covering validation, permissions and moderation.
-The browser gaps for low-trust moderation (#1494), project trash/restore
-(#1495) and empty-project submission (#1496) remain tracked in the
+The browser gaps for project trash/restore (#1495) and empty-project
+submission (#1496) remain tracked in the
 [coverage audit](test-coverage-audit-2026-11-23.md). The full release suite
 continues to exercise responsive layout, localization variants, batch limits,
 recovery paths and the other complete specs. The supplemental six-project

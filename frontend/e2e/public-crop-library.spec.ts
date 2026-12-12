@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { PublicCrop, PublicCropChangeProposal } from '../src/api/types';
 import {
   apiRequest,
   expectNoHorizontalPageOverflow,
@@ -842,6 +843,17 @@ test('updating a crop with a pending proposal updates the single open proposal i
     const variety = `E2E Dedupe ${Date.now()}`;
     const publicCrop = await publishUniquePublicCrop(page, variety);
 
+    // Read through the moderator's API session, independently of the contributor's UI cache (#1494).
+    const readPublicHarvest = async () => {
+      const response = await page.request.get(`/api/public-crops/${publicCrop.id}/`);
+      expect(response.status()).toBe(200);
+      const { version, harvest_duration_days }: PublicCrop = await response.json();
+      return { version, harvest_duration_days };
+    };
+    const baseline = await readPublicHarvest();
+    expect(baseline.harvest_duration_days).toBe(14);
+    expect(baseline.version).toBeGreaterThan(0);
+
     // 2. Ordinary new-trust contributor imports the crop into a separate project and edits harvest_duration_days -> 72.
     await memberPage.setViewportSize({ width: 1440, height: 900 });
     await memberPage.goto(contributorFixture.inviteUrl);
@@ -858,6 +870,39 @@ test('updating a crop with a pending proposal updates the single open proposal i
       harvest_duration_days: 72,
     });
 
+    const submitForModeration = async (dialog: Locator, harvestDays: number, revision: number) => {
+      const [response] = await Promise.all([
+        memberPage.waitForResponse(response => response.url().endsWith(`/api/crops/${imported.crop.id}/public-sync/`)
+          && response.request().method() === 'POST' && !response.request().postDataJSON().preview_only),
+        dialog.getByRole('button', { name: 'Abgleichen', exact: true }).click(),
+      ]);
+      expect(response.request().postDataJSON()).toMatchObject({
+        public_crop_id: publicCrop.id,
+        base_version: baseline.version,
+        push_fields: ['harvest_duration_days'],
+        pull_fields: [],
+      });
+      expect(response.status()).toBe(200);
+      const result = await response.json();
+      expect(result).toMatchObject({ operation: 'pending_moderation', change_proposal: { id: expect.any(Number) } });
+      await expect(dialog).toBeHidden();
+
+      const pending = await apiRequest<{ results: PublicCropChangeProposal[] }>(
+        page, 'GET', '/public-crops/pending-change-proposals/',
+      );
+      const forEntry = pending.results.filter(row => row.public_crop === publicCrop.id);
+      expect(forEntry).toHaveLength(1);
+      expect(forEntry[0]).toMatchObject({
+        id: result.change_proposal.id,
+        status: 'pending',
+        base_version: baseline.version,
+        revision,
+        proposed_data: { harvest_duration_days: harvestDays },
+      });
+      expect(await readPublicHarvest()).toEqual(baseline);
+      return forEntry[0].id;
+    };
+
     await memberPage.goto('/app/crops');
     await waitForPageStable(memberPage);
     await memberPage.getByLabel('Kulturen suchen', { exact: true }).fill(variety);
@@ -870,12 +915,8 @@ test('updating a crop with a pending proposal updates the single open proposal i
     await syncDialog1.getByRole('button', { name: 'Alle teilen', exact: true }).click();
     await syncDialog1.getByRole('button', { name: 'Abgleichen', exact: true }).click();
     // First-time contributor sees the contribution terms consent step.
-    const consentCheckbox = syncDialog1.getByRole('checkbox');
-    if (await consentCheckbox.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await consentCheckbox.first().check();
-      await syncDialog1.getByRole('button', { name: 'Abgleichen', exact: true }).click();
-    }
-    await expect(syncDialog1).toBeHidden();
+    await syncDialog1.getByRole('checkbox').check();
+    const proposalId = await submitForModeration(syncDialog1, 72, 1);
 
     // After submitting 72, only the "Vorschlag in Prüfung" chip is shown.
     await expect(memberPage.getByTestId('crop-detail-library-status')).toHaveText('Vorschlag in Prüfung');
@@ -921,21 +962,12 @@ test('updating a crop with a pending proposal updates the single open proposal i
     await expect(syncDialog2).toBeVisible();
     await expect(syncDialog2).toContainText('Du hast bereits einen offenen Vorschlag');
     await syncDialog2.getByRole('button', { name: 'Alle teilen', exact: true }).click();
-    await syncDialog2.getByRole('button', { name: 'Abgleichen', exact: true }).click();
-    await expect(syncDialog2).toBeHidden();
+    expect(await submitForModeration(syncDialog2, 74, 2)).toBe(proposalId);
 
     await expect(memberPage.getByTestId('crop-detail-library-status')).toHaveText('Vorschlag in Prüfung');
     await expect(memberPage.getByTestId('crop-detail-publish-action')).toHaveCount(0);
 
     // 5. Moderator sees ONE consolidated pending proposal at Rev. 2 with harvest_duration_days = 74.
-    const pending = await apiRequest<{
-      results: Array<{ id: number; public_crop: number; revision?: number; proposed_data: { harvest_duration_days?: number } }>;
-    }>(page, 'GET', '/public-crops/pending-change-proposals/');
-    const forEntry = pending.results.filter((row) => row.public_crop === publicCrop.id);
-    expect(forEntry).toHaveLength(1);
-    expect(forEntry[0].revision).toBe(2);
-    expect(forEntry[0].proposed_data.harvest_duration_days).toBe(74);
-
     await page.goto('/app/public-library-moderation');
     await waitForPageStable(page);
     const queueRow = page.locator('tr', { hasText: variety });
