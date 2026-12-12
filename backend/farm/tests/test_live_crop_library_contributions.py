@@ -37,6 +37,7 @@ from farm.models import (
     ProjectMembership,
     PublicCrop,
     PublicCropChangeProposal,
+    PublicCropRevision,
 )
 from farm.services.public_crops import (
     PUBLIC_CROP_EDITABLE_FIELDS,
@@ -236,6 +237,7 @@ class ContributionPolicyMatrixTests(LiveContributionTestBase):
         self.assertEqual(self._live(self.general), [])
 
     def test_removing_a_published_value_is_reviewed_for_every_contributor(self) -> None:
+        other_project = Project.objects.create(name='Other farm', slug='other-farm-removal')
         for user in (self.ordinary, self.trusted):
             with self.subTest(user=user.username):
                 variety_name = f'Removal {user.username}'
@@ -246,6 +248,12 @@ class ContributionPolicyMatrixTests(LiveContributionTestBase):
                 self.assertEqual(self._publish(client, variety).status_code, 201)
                 entry = PublicCrop.objects.get(variety=variety_name)
                 self.assertAlmostEqual(entry.sowing_depth_m, 0.02)
+                # Once another project relies on the entry, removing a value is reviewed (#2578).
+                Crop.objects.create(
+                    project=other_project, name='Spinat', variety=variety_name,
+                    crop_species=self.species, source_public_crop=entry,
+                    source_public_version=entry.version,
+                )
                 Crop.objects.filter(pk=variety.pk).update(
                     sowing_depth_m=None, sowing_depth_max_m=None,
                 )
@@ -850,3 +858,631 @@ class ContributorTrustInactiveTests(LiveContributionTestBase):
         with override_settings(CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED=True):
             response = self._client(self.moderator).get(f'{API}/auth/me/')
         self.assertTrue(response.data['crop_library_contributor_trust_enabled'])
+
+    def test_new_general_entry_and_own_unused_edit_queue_as_before_when_inactive(self) -> None:
+        species = CropSpecies.objects.create(
+            name='Pastinake Inactive', name_normalized='pastinake-inactive',
+            status=CropSpecies.STATUS_PUBLISHED,
+        )
+        local = Crop.objects.create(
+            project=self.project, name='Pastinake Inactive', variety='', crop_species=species,
+            cultivation_types=['direct_sowing'], cultivation_type='direct_sowing',
+            growth_duration_days=120, harvest_duration_days=40,
+        )
+        client = self._client(self.ordinary)
+
+        publish = client.post(f'{API}/crops/{local.id}/publish-public/', {
+            'crop_species_id': species.id, 'original_language_code': 'de',
+            'publish_as_general': True, 'accepted_public_library_terms': True,
+        }, format='json')
+        self.assertEqual(publish.status_code, status.HTTP_202_ACCEPTED, publish.data)
+        self.assertEqual(publish.data['operation'], 'pending_moderation')
+        self.assertFalse(
+            PublicCrop.objects.filter(
+                crop_species=species, status=PublicCrop.STATUS_PUBLISHED,
+            ).exists(),
+        )
+
+        # Even on an own published entry, flag-off queues edits as before and emits no live reason.
+        own_entry = PublicCrop.objects.create(
+            name='Pastinake', variety='', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=species, original_language_code='de', created_by=self.ordinary,
+            version=1, growth_duration_days=120,
+        )
+        ensure_public_crop_revision(own_entry)
+        Crop.objects.filter(pk=local.pk).update(
+            source_public_crop=own_entry, source_public_version=own_entry.version,
+            growth_duration_days=135,
+        )
+        preview = client.get(
+            f'{API}/crops/{local.id}/public-sync/', {'public_crop_id': own_entry.id},
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        by_field = {row['field']: row for row in preview.data['changes']}
+        self.assertIsNone(by_field['growth_duration_days']['push_live_reason'])
+        sync = client.post(f'{API}/crops/{local.id}/public-sync/', {
+            'public_crop_id': own_entry.id, 'base_version': own_entry.version,
+            'pull_fields': [], 'push_fields': ['growth_duration_days'],
+        }, format='json')
+        self.assertEqual(sync.status_code, status.HTTP_200_OK, sync.data)
+        self.assertEqual(sync.data['operation'], 'pending_moderation')
+        own_entry.refresh_from_db()
+        self.assertEqual(own_entry.growth_duration_days, 120)
+
+
+class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
+    """Direct new general entries and own unused entry edits (#2578)."""
+
+    def _fresh_species(
+        self, slug: str, *, status_value: str = CropSpecies.STATUS_PUBLISHED,
+    ) -> CropSpecies:
+        return CropSpecies.objects.create(
+            name=f'Pastinake {slug}',
+            name_normalized=f'pastinake-{slug}',
+            status=status_value,
+        )
+
+    def _local_crop(
+        self,
+        species: CropSpecies,
+        *,
+        variety: str = '',
+        project: Project | None = None,
+        **values: Any,
+    ) -> Crop:
+        defaults: dict[str, Any] = {
+            'project': project or self.project,
+            'name': species.name,
+            'variety': variety,
+            'crop_species': species,
+            'cultivation_types': ['direct_sowing'],
+            'cultivation_type': 'direct_sowing',
+            'growth_duration_days': 120,
+            'harvest_duration_days': 45,
+            'sowing_depth_m': 0.02,
+            'sowing_depth_max_m': 0.03,
+            'notes': 'Parsnip notes',
+        }
+        defaults.update(values)
+        return Crop.objects.create(**defaults)
+
+    def _publish_species(
+        self,
+        client: APIClient,
+        crop: Crop,
+        species: CropSpecies,
+        *,
+        as_general: bool,
+        **extra: Any,
+    ):
+        return client.post(f'{API}/crops/{crop.id}/publish-public/', {
+            'crop_species_id': species.id,
+            'original_language_code': 'de',
+            'publish_as_general': as_general,
+            'accepted_public_library_terms': True,
+            **extra,
+        }, format='json')
+
+    def _sync_entry(
+        self, client: APIClient, crop: Crop, entry: PublicCrop, fields: list[str], **extra: Any,
+    ):
+        entry.refresh_from_db()
+        return client.post(f'{API}/crops/{crop.id}/public-sync/', {
+            'public_crop_id': entry.id,
+            'base_version': entry.version,
+            'pull_fields': [],
+            'push_fields': fields,
+            **extra,
+        }, format='json')
+
+    def _publish_own_general(
+        self, user: Any, slug: str, **crop_values: Any,
+    ) -> tuple[Crop, PublicCrop]:
+        species = self._fresh_species(slug)
+        local = self._local_crop(
+            species,
+            cultivation_types=[],
+            cultivation_type='',
+            notes='',
+            **crop_values,
+        )
+        response = self._publish_species(self._client(user), local, species, as_general=True)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='')
+        local.refresh_from_db()
+        return local, entry
+
+    def test_ordinary_publishes_new_general_entry_directly_with_paired_proposal(self) -> None:
+        species = self._fresh_species('ordinary-general')
+        local = self._local_crop(species, life_cycle='annual')
+
+        response = self._publish_species(
+            self._client(self.ordinary), local, species, as_general=True,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='')
+        self.assertEqual(entry.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(entry.growth_duration_days, 120)
+        self.assertEqual(entry.harvest_duration_days, 45)
+        self.assertAlmostEqual(entry.sowing_depth_m, 0.02)
+        # Non-low-risk groups wait in one paired proposal instead of going live.
+        self.assertEqual(entry.notes, '')
+        self.assertEqual(entry.cultivation_types, [])
+        self.assertEqual(entry.life_cycle, '')
+        [live] = self._live(entry)
+        pending = self._pending(entry)
+        self.assertIsNotNone(pending)
+        self.assertEqual(live.kind, PublicCropChangeProposal.KIND_NEW_PUBLISH)
+        self.assertEqual(live.paired_contribution_id, pending.pk)
+        self.assertEqual(pending.paired_contribution_id, live.pk)
+        self.assertEqual(pending.proposed_data['notes'], 'Parsnip notes')
+        self.assertEqual(pending.proposed_data['cultivation_types'], ['direct_sowing'])
+        self.assertEqual(pending.proposed_data['life_cycle'], 'annual')
+        pending_reasons = {
+            group['group']: group['reason']
+            for group in response.data['contribution']['pending_groups']
+        }
+        self.assertEqual(pending_reasons['notes'], 'risky_group')
+        self.assertEqual(pending_reasons['cultivation'], 'cultivation_methods')
+        self.assertEqual(pending_reasons['life_cycle'], 'risky_group')
+
+    def test_trusted_publishes_new_general_entry_completely_live(self) -> None:
+        species = self._fresh_species('trusted-general')
+        local = self._local_crop(species, life_cycle='annual')
+
+        response = self._publish_species(
+            self._client(self.trusted), local, species, as_general=True,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='')
+        self.assertEqual(entry.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(entry.growth_duration_days, 120)
+        self.assertEqual(entry.notes, 'Parsnip notes')
+        self.assertEqual(entry.cultivation_types, ['direct_sowing'])
+        self.assertIsNone(self._pending(entry))
+        self.assertEqual(len(self._live(entry)), 1)
+
+    def test_proposed_species_stays_reviewed_as_a_whole_for_ordinary_and_trusted(self) -> None:
+        for user in (self.ordinary, self.trusted):
+            with self.subTest(user=user.username):
+                species = self._fresh_species(
+                    f'proposed-{user.username}', status_value=CropSpecies.STATUS_PROPOSED,
+                )
+                local = self._local_crop(
+                    species, notes='', cultivation_types=[], cultivation_type='',
+                )
+
+                response = self._publish_species(
+                    self._client(user), local, species, as_general=True,
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+                self.assertEqual(
+                    response.data['contribution']['whole_review_reason'], 'species_pending',
+                )
+                entry = PublicCrop.objects.get(crop_species=species, variety='')
+                self.assertEqual(entry.status, PublicCrop.STATUS_DRAFT)
+
+    def test_pending_general_duplicate_and_ambiguous_identity_stay_reviewed(self) -> None:
+        species = self._fresh_species('pending-dup')
+        draft = PublicCrop.objects.create(
+            name=species.name, variety='', status=PublicCrop.STATUS_DRAFT,
+            crop_species=species, created_by=self.trusted,
+        )
+        PublicCropChangeProposal.objects.create(
+            public_crop=draft, kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            status=PublicCropChangeProposal.STATUS_PENDING, summary='Pending general',
+            proposed_data={}, proposed_by=self.trusted,
+        )
+        local = self._local_crop(species, notes='', cultivation_types=[], cultivation_type='')
+
+        dup_response = self._publish_species(
+            self._client(self.ordinary), local, species, as_general=True,
+        )
+        self.assertEqual(dup_response.status_code, status.HTTP_202_ACCEPTED, dup_response.data)
+        self.assertEqual(
+            dup_response.data['contribution']['whole_review_reason'], 'possible_duplicate',
+        )
+
+        # Publishing a variety when a pending general draft already exists also stays reviewed.
+        variety = self._local_crop(
+            species, variety='Halblange', notes='', cultivation_types=[], cultivation_type='',
+        )
+        var_response = self._publish_species(
+            self._client(self.ordinary), variety, species, as_general=False,
+        )
+        self.assertEqual(var_response.status_code, status.HTTP_202_ACCEPTED, var_response.data)
+        self.assertEqual(
+            var_response.data['contribution']['whole_review_reason'], 'possible_duplicate',
+        )
+
+    def test_new_variety_published_with_new_general_entry_routes_under_it(self) -> None:
+        species = self._fresh_species('variety-with-general')
+        parent = self._local_crop(
+            species, growth_duration_days=120, harvest_duration_days=45, notes='General note',
+        )
+        variety = self._local_crop(
+            species, variety='Halblange', growth_duration_days=135, harvest_duration_days=45,
+            sowing_depth_m=0.02, sowing_depth_max_m=0.03,
+            thousand_kernel_weight_g=4.5, notes='Variety note',
+        )
+
+        response = self._publish_species(
+            self._client(self.ordinary), variety, species, as_general=False,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        general_entry = PublicCrop.objects.get(crop_species=species, variety='')
+        variety_entry = PublicCrop.objects.get(crop_species=species, variety='Halblange')
+        self.assertEqual(general_entry.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertEqual(general_entry.growth_duration_days, 120)
+        self.assertEqual(general_entry.notes, '')
+        self.assertEqual(self._pending(general_entry).proposed_data['notes'], 'General note')
+        self.assertEqual(variety_entry.status, PublicCrop.STATUS_PUBLISHED)
+        # Missing low-risk value on the variety goes live; override of the new
+        # general entry's growth duration and variety notes wait in one proposal.
+        self.assertAlmostEqual(variety_entry.thousand_kernel_weight_g, 4.5)
+        self.assertIsNone(variety_entry.growth_duration_days)
+        self.assertEqual(variety_entry.notes, '')
+        pending_reasons = {
+            group['group']: group['reason']
+            for group in response.data['contribution']['pending_groups']
+        }
+        self.assertEqual(pending_reasons['growth_duration_days'], 'overrides_inherited')
+        self.assertEqual(pending_reasons['notes'], 'risky_group')
+        parent.refresh_from_db()
+        self.assertEqual(parent.source_public_crop_id, general_entry.pk)
+        self.assertEqual(len(self._live(general_entry)), 1)
+        self.assertEqual(len(self._live(variety_entry)), 1)
+
+    def test_copublished_general_and_variety_publish_live_together(self) -> None:
+        species = self._fresh_species('copublish')
+        parent = self._local_crop(
+            species, notes='', cultivation_types=[], cultivation_type='',
+            growth_duration_days=110, harvest_duration_days=30,
+        )
+        variety = self._local_crop(
+            species, variety='Tender', notes='', cultivation_types=[], cultivation_type='',
+            growth_duration_days=110, harvest_duration_days=30, thousand_kernel_weight_g=4.2,
+        )
+
+        response = self._publish_species(
+            self._client(self.ordinary), parent, species, as_general=True,
+            varieties=[{
+                'crop_id': variety.id,
+                'expected_updated_at': variety.updated_at.isoformat(),
+                'public_crop_id': None,
+            }],
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data['varieties']['published'], 1)
+        self.assertEqual(response.data['varieties']['pending_moderation'], 0)
+        variety_entry = PublicCrop.objects.get(crop_species=species, variety='Tender')
+        self.assertEqual(variety_entry.status, PublicCrop.STATUS_PUBLISHED)
+        self.assertAlmostEqual(float(variety_entry.thousand_kernel_weight_g), 4.2)
+
+    def test_own_unused_entry_changes_and_removals_apply_live_and_appear_in_feed(self) -> None:
+        local, entry = self._publish_own_general(self.ordinary, 'own-unused')
+        client = self._client(self.ordinary)
+
+        # Sync preview reports live routing with reason own_unused_entry.
+        Crop.objects.filter(pk=local.pk).update(growth_duration_days=130)
+        preview = client.get(
+            f'{API}/crops/{local.id}/public-sync/', {'public_crop_id': entry.id},
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        by_field = {row['field']: row for row in preview.data['changes']}
+        self.assertFalse(by_field['growth_duration_days']['requires_review_for_push'])
+        self.assertEqual(by_field['growth_duration_days']['push_live_reason'], 'own_unused_entry')
+
+        # Changing growth_duration_days via sync goes live and records a live contribution.
+        sync = self._sync_entry(client, local, entry, ['growth_duration_days'])
+        self.assertEqual(sync.status_code, status.HTTP_200_OK, sync.data)
+        self.assertEqual(sync.data['operation'], 'synced')
+        entry.refresh_from_db()
+        self.assertEqual(entry.growth_duration_days, 130)
+        self.assertEqual(
+            sync.data['contribution']['live_groups'][0]['reason'], 'own_unused_entry',
+        )
+        live_edit_id = sync.data['contribution']['live_contribution']
+        self.assertIsNotNone(live_edit_id)
+
+        # Removing sowing_depth on own unused entry via renewed publish also goes live.
+        Crop.objects.filter(pk=local.pk).update(sowing_depth_m=None, sowing_depth_max_m=None)
+        republish = self._publish_species(client, local, entry.crop_species, as_general=True)
+        self.assertEqual(republish.status_code, status.HTTP_200_OK, republish.data)
+        entry.refresh_from_db()
+        self.assertIsNone(entry.sowing_depth_m)
+        self.assertEqual(
+            republish.data['contribution']['live_groups'][0]['reason'], 'own_unused_entry',
+        )
+
+        # Moderator sees live entries in feed, summary notification and can revert cleanly.
+        moderator = self._client(self.moderator)
+        feed = moderator.get(f'{API}/public-crops/live-contributions/', {'seen': 'unseen'})
+        feed_ids = [row['id'] for row in feed.data['results']]
+        self.assertIn(live_edit_id, feed_ids)
+        summary = Notification.objects.get(
+            recipient=self.moderator,
+            notification_type=Notification.TYPE_CROP_LIBRARY_MODERATION_SUMMARY,
+        )
+        self.assertGreaterEqual(summary.context['unseen_live'], 2)
+
+        revert = moderator.post(
+            f'{API}/public-crops/live-contributions/{live_edit_id}/revert/',
+            {'expected_version': entry.version}, format='json',
+        )
+        self.assertEqual(revert.status_code, status.HTTP_200_OK, revert.data)
+        entry.refresh_from_db()
+        self.assertEqual(entry.growth_duration_days, 120)
+
+    def test_own_unused_bypass_attempts_stay_reviewed(self) -> None:
+        from farm.services.public_crop_contribution_policy import (
+            TIER_ORDINARY,
+            TIER_TRUSTED,
+            ContributionPolicy,
+            route_entry_edit,
+        )
+
+        # 1. Publish minimal general entry, then attempt to fill reviewed groups as owner.
+        local, entry = self._publish_own_general(self.ordinary, 'bypass-check')
+        client = self._client(self.ordinary)
+        Crop.objects.filter(pk=local.pk).update(
+            notes='Promotional text',
+            cultivation_types=['direct_sowing'],
+            cultivation_type='direct_sowing',
+            expected_yield=3.5,
+            harvest_method='weight',
+            thousand_kernel_weight_g=5.0,
+        )
+
+        response = self._sync_entry(
+            client, local, entry,
+            ['notes', 'cultivation_types', 'expected_yield', 'thousand_kernel_weight_g'],
+            proposed_provenance={'thousand_kernel_weight_g': {'sources': [SOURCE], 'scope': ''}},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['operation'], 'pending_moderation')
+        entry.refresh_from_db()
+        self.assertEqual(entry.notes, '')
+        self.assertEqual(entry.cultivation_types, [])
+        self.assertIsNone(entry.expected_yield)
+        self.assertIsNone(entry.thousand_kernel_weight_g)
+        pending_reasons = {
+            group['group']: group['reason']
+            for group in response.data['contribution']['pending_groups']
+        }
+        self.assertEqual(pending_reasons['notes'], 'risky_group')
+        self.assertEqual(pending_reasons['cultivation'], 'cultivation_methods')
+        self.assertEqual(pending_reasons['expected_yield'], 'risky_group')
+        self.assertEqual(pending_reasons['thousand_kernel_weight_g'], 'sources_need_review')
+
+        # 2. Protected inherited group (spinach germination) and identity change stay reviewed
+        #    on an own unused variety for both ordinary and trusted contributors.
+        for user, tier in ((self.ordinary, TIER_ORDINARY), (self.trusted, TIER_TRUSTED)):
+            with self.subTest(user=user.username):
+                variety_name = f'ProtectedOwn {user.username}'
+                variety = self._local_spinach(
+                    variety=variety_name, sowing_depth_m=0.02, sowing_depth_max_m=0.03,
+                )
+                user_client = self._client(user)
+                self.assertEqual(self._publish(user_client, variety).status_code, 201)
+                var_entry = PublicCrop.objects.get(variety=variety_name)
+                Crop.objects.filter(pk=variety.pk).update(
+                    germination_temperature_optimal_min_c=16.0,
+                    germination_temperature_optimal_max_c=24.0,
+                )
+                protected_push = self._sync_entry(
+                    user_client,
+                    variety,
+                    var_entry,
+                    [
+                        'germination_temperature_optimal_min_c',
+                        'germination_temperature_optimal_max_c',
+                    ],
+                )
+                self.assertEqual(protected_push.data['operation'], 'pending_moderation')
+                self.assertEqual(
+                    protected_push.data['contribution']['pending_groups'][0]['reason'], 'protected',
+                )
+                var_entry.refresh_from_db()
+                self.assertEqual(var_entry.germination_temperature_optimal_min_c, 10.0)
+                identity_routing = route_entry_edit(
+                    ContributionPolicy(tier=tier, user=user),
+                    public_crop=var_entry,
+                    species_entry=self.general,
+                    changes={'variety': f'{variety_name} Renamed'},
+                )
+                self.assertEqual(identity_routing.live_groups, [])
+                self.assertEqual(identity_routing.routes[0].reason, 'identity')
+
+    def test_each_used_by_someone_else_condition_switches_back_to_normal_routing(self) -> None:
+        other_user = self._user('live-other', 'Other Grower')
+        other_project = Project.objects.create(name='Other farm', slug='other-farm-used')
+        ProjectMembership.objects.create(
+            project=other_project, user=other_user, role=ProjectMembership.ROLE_ADMIN,
+        )
+        # Condition 1: crop in a project the contributor is not a member of links the entry.
+        local, entry = self._publish_own_general(self.ordinary, 'used-linked')
+        # A second project the contributor IS a member of does NOT make the entry used.
+        own_second_project = Project.objects.create(name='Second farm', slug='own-second-farm')
+        ProjectMembership.objects.create(
+            project=own_second_project, user=self.ordinary, role=ProjectMembership.ROLE_ADMIN,
+        )
+        Crop.objects.create(
+            project=own_second_project, name=entry.name, variety='',
+            crop_species=entry.crop_species, source_public_crop=entry,
+            source_public_version=entry.version,
+        )
+        Crop.objects.filter(pk=local.pk).update(growth_duration_days=125)
+        still_live = self._sync_entry(
+            self._client(self.ordinary), local, entry, ['growth_duration_days'],
+        )
+        self.assertEqual(still_live.data['operation'], 'synced')
+        # Now another project (not a member) links it -> switches back to review.
+        Crop.objects.create(
+            project=other_project, name=entry.name, variety='',
+            crop_species=entry.crop_species, source_public_crop=entry,
+            source_public_version=entry.version,
+        )
+        Crop.objects.filter(pk=local.pk).update(growth_duration_days=140)
+        linked_push = self._sync_entry(
+            self._client(self.ordinary), local, entry, ['growth_duration_days'],
+        )
+        self.assertEqual(linked_push.data['operation'], 'pending_moderation')
+        self.assertEqual(
+            linked_push.data['contribution']['pending_groups'][0]['reason'],
+            'changes_existing_value',
+        )
+
+        # Condition 2a: another account has a revision on the entry.
+        local_rev, entry_rev = self._publish_own_general(self.ordinary, 'used-revision')
+        PublicCropRevision.objects.create(
+            public_crop=entry_rev, version=entry_rev.version + 1,
+            action=PublicCropRevision.ACTION_UPDATED, snapshot={}, created_by=other_user,
+        )
+        Crop.objects.filter(pk=local_rev.pk).update(growth_duration_days=140)
+        rev_push = self._sync_entry(
+            self._client(self.ordinary), local_rev, entry_rev, ['growth_duration_days'],
+        )
+        self.assertEqual(rev_push.data['operation'], 'pending_moderation')
+
+        # Condition 2b: another account has an approved proposal on the entry.
+        local_prop, entry_prop = self._publish_own_general(self.ordinary, 'used-proposal')
+        PublicCropChangeProposal.objects.create(
+            public_crop=entry_prop, kind=PublicCropChangeProposal.KIND_EDIT,
+            status=PublicCropChangeProposal.STATUS_APPROVED, summary='Approved',
+            proposed_data={'harvest_duration_days': 50}, proposed_by=other_user,
+        )
+        Crop.objects.filter(pk=local_prop.pk).update(growth_duration_days=140)
+        prop_push = self._sync_entry(
+            self._client(self.ordinary), local_prop, entry_prop, ['growth_duration_days'],
+        )
+        self.assertEqual(prop_push.data['operation'], 'pending_moderation')
+
+        # Condition 3: a field group has reviewed or curated provenance.
+        local_prov, entry_prov = self._publish_own_general(self.ordinary, 'used-provenance')
+        PublicCrop.objects.filter(pk=entry_prov.pk).update(
+            field_provenance={'harvest_duration_days': {'status': 'reviewed', 'protected': False}},
+        )
+        Crop.objects.filter(pk=local_prov.pk).update(growth_duration_days=140)
+        prov_push = self._sync_entry(
+            self._client(self.ordinary), local_prov, entry_prov, ['growth_duration_days'],
+        )
+        self.assertEqual(prov_push.data['operation'], 'pending_moderation')
+
+        # Condition 4: for a general entry, a published variety from another account inherits it.
+        local_var, entry_var = self._publish_own_general(self.ordinary, 'used-variety')
+        # Own published variety does NOT disable own-unused.
+        PublicCrop.objects.create(
+            name=entry_var.name, variety='OwnVar', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=entry_var.crop_species, created_by=self.ordinary,
+        )
+        Crop.objects.filter(pk=local_var.pk).update(growth_duration_days=126)
+        own_var_push = self._sync_entry(
+            self._client(self.ordinary), local_var, entry_var, ['growth_duration_days'],
+        )
+        self.assertEqual(own_var_push.data['operation'], 'synced')
+        # Another account's published variety switches it back to review.
+        PublicCrop.objects.create(
+            name=entry_var.name, variety='OtherVar', status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=entry_var.crop_species, created_by=other_user,
+        )
+        Crop.objects.filter(pk=local_var.pk).update(growth_duration_days=140)
+        other_var_push = self._sync_entry(
+            self._client(self.ordinary), local_var, entry_var, ['growth_duration_days'],
+        )
+        self.assertEqual(other_var_push.data['operation'], 'pending_moderation')
+
+    def test_restrictions_tokens_agents_and_emergency_switch_override_own_unused_and_new_general(
+        self,
+    ) -> None:
+        local, entry = self._publish_own_general(self.ordinary, 'restricted-own')
+        Crop.objects.filter(pk=local.pk).update(growth_duration_days=145)
+
+        # API token stays reviewed even on own unused entry (renewed publish-public).
+        _token, raw = ProjectApiToken.create_token(
+            user=self.ordinary, project=self.project, name='OwnToken',
+            scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        token_client = APIClient()
+        token_client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        token_res = self._publish_species(
+            token_client, local, entry.crop_species, as_general=True,
+        )
+        self.assertEqual(token_res.status_code, status.HTTP_202_ACCEPTED, token_res.data)
+        self.assertEqual(token_res.data['contribution']['whole_review_reason'], 'api_token')
+        PublicCropChangeProposal.objects.filter(
+            public_crop=entry, status=PublicCropChangeProposal.STATUS_PENDING,
+        ).delete()
+
+        # Declared agent stays reviewed even on own unused entry.
+        agent_client = self._client(self.ordinary, HTTP_X_CLIENT_DECLARED_TYPE='agent')
+        agent_res = self._sync_entry(agent_client, local, entry, ['growth_duration_days'])
+        self.assertEqual(agent_res.data['operation'], 'pending_moderation')
+        self.assertEqual(agent_res.data['contribution']['whole_review_reason'], 'declared_agent')
+        PublicCropChangeProposal.objects.filter(
+            public_crop=entry, status=PublicCropChangeProposal.STATUS_PENDING,
+        ).delete()
+
+        # Emergency switch pauses ordinary new general entry and own unused edits.
+        self._client(self.moderator).post(f'{API}/public-crops/contribution-policy/', {
+            'direct_publication_enabled': False, 'reason': 'Pause', 'expected_enabled': True,
+        }, format='json')
+        paused_edit = self._sync_entry(
+            self._client(self.ordinary), local, entry, ['growth_duration_days'],
+        )
+        self.assertEqual(
+            paused_edit.data['contribution']['whole_review_reason'], 'direct_publication_paused',
+        )
+        paused_species = self._fresh_species('paused-general')
+        paused_local = self._local_crop(
+            paused_species, notes='', cultivation_types=[], cultivation_type='',
+        )
+        paused_new = self._publish_species(
+            self._client(self.ordinary), paused_local, paused_species, as_general=True,
+        )
+        self.assertEqual(paused_new.status_code, status.HTTP_202_ACCEPTED, paused_new.data)
+        self.assertEqual(
+            paused_new.data['contribution']['whole_review_reason'], 'direct_publication_paused',
+        )
+        self._client(self.moderator).post(f'{API}/public-crops/contribution-policy/', {
+            'direct_publication_enabled': True, 'reason': 'Resume', 'expected_enabled': False,
+        }, format='json')
+
+        # review_required and contributions_disabled still apply on own unused entry.
+        self._set_trust(self.ordinary, 'review_required')
+        rr = self._sync_entry(self._client(self.ordinary), local, entry, ['growth_duration_days'])
+        self.assertEqual(
+            rr.data['contribution']['whole_review_reason'], 'account_review_required',
+        )
+        self._set_trust(self.ordinary, 'contributions_disabled')
+        disabled = self._sync_entry(
+            self._client(self.ordinary), local, entry, ['growth_duration_days'],
+        )
+        self.assertEqual(disabled.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(disabled.data['code'], 'library_contributions_disabled')
+
+    def test_reverting_a_live_new_general_entry_removes_it_cleanly(self) -> None:
+        species = self._fresh_species('revert-general')
+        local = self._local_crop(species, notes='', cultivation_types=[], cultivation_type='')
+        response = self._publish_species(
+            self._client(self.ordinary), local, species, as_general=True,
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='')
+        live_id = response.data['contribution']['live_contribution']
+
+        reverted = self._client(self.moderator).post(
+            f'{API}/public-crops/live-contributions/{live_id}/revert/',
+            {'expected_version': entry.version}, format='json',
+        )
+
+        self.assertEqual(reverted.status_code, status.HTTP_200_OK, reverted.data)
+        entry.refresh_from_db()
+        self.assertEqual(entry.status, PublicCrop.STATUS_REMOVED)
+        self.assertEqual(entry.removal_reason, PublicCrop.REMOVAL_REASON_CONTRIBUTION_REVERTED)

@@ -291,4 +291,61 @@ describe('MyContributionsView', () => {
     expect(within(dialog).getByTestId('contribution-paired-notice')).toHaveTextContent('#104');
     expect(within(dialog).queryByText(/Entschieden am/)).not.toBeInTheDocument();
   });
+
+  it('shows own_unused_entry and species_pending labels without leaking internal trust reasons (#2578)', async () => {
+    const ownUnusedLive: CropLibraryContributionDetail = {
+      ...LIVE_DETAIL,
+      id: 105,
+      kind: 'edit',
+      paired_contribution: null,
+      routing: {
+        whole_review_reason: null,
+        groups: [
+          { group: 'growth_duration_days', fields: ['growth_duration_days'], route: 'live', reason: 'own_unused_entry' },
+        ],
+      },
+    };
+    const pendingSpecies: CropLibraryContributionDetail = {
+      ...PARTIAL_DETAIL,
+      id: 106,
+      status: 'pending',
+      kind: 'new_publish',
+      can_withdraw: true,
+      routing: {
+        whole_review_reason: 'species_pending',
+        groups: [
+          { group: 'growth_duration_days', fields: ['growth_duration_days'], route: 'review', reason: 'account_review_required' },
+        ],
+      },
+    };
+    apiMocks.myContributions.mockResolvedValue({
+      data: {
+        ...LIST_RESPONSE,
+        count: 2,
+        status_counts: { ...LIST_RESPONSE.status_counts, all: 2, pending: 1, live: 1 },
+        results: [ownUnusedLive, pendingSpecies],
+      },
+    });
+    apiMocks.myContribution.mockImplementation((id: number) =>
+      Promise.resolve({ data: id === 105 ? ownUnusedLive : pendingSpecies }),
+    );
+    const user = userEvent.setup();
+    renderView();
+
+    await waitFor(() => expect(screen.getByTestId('contribution-row-105')).toBeInTheDocument());
+    expect(screen.getByTestId('contribution-publication-note-105'))
+      .toHaveTextContent('Nicht von der Moderation geprüft · eigener ungenutzter Eintrag');
+
+    await user.click(screen.getByTestId('contribution-open-105'));
+    const liveDialog = await screen.findByRole('dialog');
+    expect(await within(liveDialog).findByTestId('contribution-live-reasons'))
+      .toHaveTextContent('Direkt veröffentlicht, weil: eigener ungenutzter Eintrag');
+    await user.click(within(liveDialog).getAllByRole('button', { name: 'Schließen' })[0]);
+
+    await user.click(screen.getByTestId('contribution-open-106'));
+    const pendingDialog = await screen.findByRole('dialog');
+    const reviewLine = await within(pendingDialog).findByTestId('contribution-review-reasons');
+    expect(reviewLine).toHaveTextContent('Zur Prüfung, weil: Kulturart noch in Prüfung');
+    expect(reviewLine).not.toHaveTextContent('Konto mit Prüfpflicht');
+  });
 });

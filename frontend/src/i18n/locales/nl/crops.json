@@ -1624,6 +1624,7 @@
           "declared_agent": "door een agent ingediend",
           "direct_publication_paused": "directe publicatie gepauzeerd",
           "new_general_entry": "nieuwe algemene vermelding",
+          "species_pending": "gewassoort nog in beoordeling",
           "possible_duplicate": "mogelijk duplicaat",
           "identity_ambiguous": "toewijzing niet eenduidig",
           "entry_not_published": "vermelding niet gepubliceerd"
@@ -2137,6 +2138,7 @@
       "proposalWithdrawn": "Je openstaande voorstel is ingetrokken omdat de waarden weer overeenkomen met het bibliotheekitem.",
       "proposalNoOp": "Geen wijzigingen om in te dienen — de waarden komen al overeen met het bibliotheekitem.",
       "goesToReview": "gaat ter beoordeling",
+      "ownUnusedEntryHint": "direct (eigen ongebruikte vermelding)",
       "summaryPushMixed_one": "{{count}} waarde wordt gedeeld, waarvan {{review}} ter beoordeling",
       "summaryPushMixed_other": "{{count}} waarden worden gedeeld, waarvan {{review}} ter beoordeling",
       "partlyPublished": "‘{{name}}’ is gesynchroniseerd. Een deel van je waarden is direct gepubliceerd, de rest wacht op beoordeling door de moderatie."
@@ -2473,6 +2475,10 @@
         "note": "Opmerking: {{note}}"
       },
       "liveShort": "Niet beoordeeld door de moderatie",
+      "liveReasons": "Direct gepubliceerd omdat: {{reasons}}",
+      "liveReason": {
+        "own_unused_entry": "eigen ongebruikte vermelding"
+      },
       "revertedShort": "Teruggedraaid door de moderatie",
       "pairedPendingShort": "Rest in beoordeling: #{{id}}",
       "pairedShort": "Hoort bij #{{id}}",

@@ -1617,6 +1617,7 @@ class CropViewSet(
                     'protected_inherited': change.protected_inherited,
                     'requires_review_for_push': change.requires_review_for_push,
                     'push_review_reason': change.push_review_reason,
+                    'push_live_reason': change.push_live_reason,
                     'provenance': change.provenance,
                 }
                 for change in changes

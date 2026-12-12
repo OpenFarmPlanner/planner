@@ -186,6 +186,33 @@ describe('PublicCropSyncPanel', () => {
     expect(screen.queryByTestId('public-crop-sync-review-hint-germination_temperature_optimal')).not.toBeInTheDocument();
   });
 
+  it('shows the own unused entry hint when a changed field publishes directly (#2578)', () => {
+    const ownUnusedChanges: PublicCropSyncFieldChange[] = [
+      {
+        field: 'growth_duration_days',
+        local_value: 55,
+        public_value: 45,
+        pushable: true,
+        requires_review_for_push: false,
+        push_live_reason: 'own_unused_entry',
+      },
+    ];
+    const { unmount } = render(
+      <ContributorTrustActive><Harness changes={ownUnusedChanges} /></ContributorTrustActive>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alle meine Werte' }));
+    expect(screen.getByTestId('public-crop-sync-own-unused-hint-growth_duration_days'))
+      .toHaveTextContent('direkt (eigener ungenutzter Eintrag)');
+    expect(screen.queryByTestId('public-crop-sync-review-hint-growth_duration_days')).not.toBeInTheDocument();
+    unmount();
+
+    // Flag off hides the routing hint.
+    render(<Harness changes={ownUnusedChanges} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Alle meine Werte' }));
+    expect(screen.queryByTestId('public-crop-sync-own-unused-hint-growth_duration_days')).not.toBeInTheDocument();
+  });
+
   it('keeps a field that cannot be pushed on the library side', () => {
     render(<Harness changes={[{ field: 'name', local_value: 'Tomate', public_value: 'Tomato', pushable: false }]} />);
 

@@ -1223,10 +1223,22 @@ counts, status/crop filters, the #2415 field-group diff against the base
 revision (reusing `ChangeProposalGroupReview` in read-only mode), per-field
 outcomes, verbatim moderator comments, and a link to the live library entry.
 A `live` row is the part of a contribution the risk-based policy published
-directly (#2419, only once [activated](./account-trust-levels.md#activation)): it reads *Direkt veröffentlicht – nicht von der Moderation
+directly (#2419, #2578, only once [activated](./account-trust-levels.md#activation)): it reads *Direkt veröffentlicht – nicht von der Moderation
 geprüft*, never shows a reviewer or decision, cannot be withdrawn, and names
-its queued half when the submission was split (`paired_contribution`); a
-moderator's revert turns it into `reverted`. See
+its queued half when the submission was split (`paired_contribution`) and
+explicit live reasons such as `own_unused_entry`; a moderator's revert turns it
+into `reverted`. New general entries for official `CropSpecies` without an
+existing published general entry publish directly under the same split rules
+(and a variety published alongside its new general entry routes under that
+general entry instead of being reviewed as a whole), while proposed species
+(`species_pending`) and exact identity safeguards stay reviewed. On a
+contributor's own published entry that nobody else uses yet (no other project
+linked, no other account's revision or approved proposal, no `reviewed`/
+`curated` provenance, and no published variety from another account for a
+general entry), changes and removals in the tier's live groups apply live
+(`own_unused_entry`), while protected/inherited-protected groups, identity
+changes, non-live groups and restricted/token/agent/paused callers stay
+reviewed. See
 [account-trust-levels.md](./account-trust-levels.md#risk-based-contributions).
 Pending proposals can be withdrawn with explicit confirmation
 (`POST /api/public-crops/my-contributions/{id}/withdraw/`), which removes them

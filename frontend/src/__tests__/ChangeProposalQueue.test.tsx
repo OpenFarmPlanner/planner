@@ -1039,4 +1039,21 @@ describe('ChangeProposalQueue risk-based routing (#2419)', () => {
     expect(within(panel).queryByRole('button', { name: 'Stufe verwalten' })).not.toBeInTheDocument();
     expect(within(panel).queryByTestId('proposal-review-reasons')).not.toBeInTheDocument();
   });
+
+  it('explains when a proposal waits because its crop species is still pending (#2578)', async () => {
+    const user = userEvent.setup();
+    renderQueue({
+      showRoutingDetails: true,
+      proposals: [proposal({
+        routing: {
+          whole_review_reason: 'species_pending',
+          groups: [],
+        },
+      })],
+    });
+
+    const panel = await openReview(user);
+    expect(within(panel).getByTestId('proposal-review-reasons'))
+      .toHaveTextContent('Zur Prüfung, weil: Kulturart noch in Prüfung');
+  });
 });

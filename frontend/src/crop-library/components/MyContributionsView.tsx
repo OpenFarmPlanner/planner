@@ -48,6 +48,7 @@ import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { ContributionDetailDialog } from './ContributionDetailDialog';
 import { contributionStatusColor } from './contributionStatus';
 import { isContributorTrustEnabled } from '../contributorTrust';
+import { LIVE_ROUTING_REASONS, extractRoutingReasons } from '../routingReasons';
 
 export type ContributionsScope = 'mine' | 'project';
 
@@ -83,13 +84,18 @@ const LIVE_STATUS_FILTERS = new Set<CropLibraryContributionStatusFilter>(['live'
 /**
  * Says what a live contribution is (published, but never reviewed) and links a
  * mixed submission's two halves, so a direct publication never reads as a
- * moderator's approval (#2419).
+ * moderator's approval (#2419, #2578).
  */
 function ContributionPublicationNote({ item }: { item: CropLibraryContribution }) {
   const { t } = useTranslation('crops');
   const notes: string[] = [];
   if (item.status === 'live') notes.push(t('library.contributions.liveShort'));
   if (item.status === 'reverted') notes.push(t('library.contributions.revertedShort'));
+  if (item.status === 'live' || item.status === 'reverted') {
+    for (const reason of extractRoutingReasons(item.routing, LIVE_ROUTING_REASONS, 'live')) {
+      notes.push(t(`library.contributions.liveReason.${reason}`));
+    }
+  }
   if (item.paired_contribution) {
     notes.push(t(
       item.paired_contribution.status === 'pending'
@@ -726,6 +732,7 @@ export function MyContributionsView({
         error={detailError}
         isProjectView={isProjectView}
         withdrawing={withdrawing}
+        showRoutingDetails={isContributorTrustEnabled(user)}
         formatDate={formatDate}
         onClose={handleCloseDetail}
         onRetry={() => setDetailReloadToken((value) => value + 1)}

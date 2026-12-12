@@ -26,6 +26,7 @@ import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { getCropFieldLabel } from '../../pages/cropsHistoryUtils';
 import { ContributorTrustChip } from './ContributorTrustChip';
 import LiveContributionRevertDialog from './LiveContributionRevertDialog';
+import { LIVE_ROUTING_REASONS, extractRoutingReasons } from '../routingReasons';
 
 const PAGE_SIZE = 20;
 const ALL = '__all__';
@@ -353,6 +354,15 @@ function LiveContributionRow({
               <Chip size="small" color="info" variant="outlined" label={t(`${prefix}.unseen`)} />
             ) : null}
             <ContributorTrustChip level={row.contributor.trust_level} />
+            {extractRoutingReasons(row.routing, LIVE_ROUTING_REASONS, 'live').map((reason) => (
+              <Chip
+                key={reason}
+                size="small"
+                variant="outlined"
+                data-testid={`live-contribution-reason-${reason}-${row.id}`}
+                label={t(`library.contributions.liveReason.${reason}`)}
+              />
+            ))}
             {row.paired_contribution ? (
               <Chip
                 size="small"
