@@ -1866,4 +1866,50 @@ class ContributorSourcesTests(LiveContributionTestBase):
             SOURCE['title'],
         )
 
+    def test_approving_queued_variety_propagates_provenance_to_generated_general_entry(
+        self,
+    ) -> None:
+        species = self._fresh_species('approved-variety-general-prov')
+        variety = self._local_crop(
+            species,
+            variety='QueuedVar',
+            growth_duration_days=90,
+            harvest_duration_days=30,
+        )
+        # Force whole-entry moderation by restricting contributor to review_required.
+        set_contributor_trust(
+            subject=self.ordinary,
+            level=AccountTrustProfile.TRUST_REVIEW_REQUIRED,
+            actor=self.moderator,
+            reason='Force whole-entry moderation for provenance propagation test',
+        )
+        queued = self._publish_species(
+            self._client(self.ordinary),
+            variety,
+            species,
+            as_general=False,
+            proposed_provenance={
+                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
+            },
+        )
+        self.assertEqual(queued.status_code, status.HTTP_202_ACCEPTED, queued.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='QueuedVar')
+        [proposal] = PublicCropChangeProposal.objects.filter(public_crop=entry)
 
+        approved = self._client(self.moderator).post(
+            f'{API}/public-crops/{proposal.public_crop_id}/change-proposals/{proposal.pk}/approve/',
+            {
+                'expected_version': proposal.public_crop.version,
+                'expected_proposal_updated_at': proposal.updated_at.isoformat(),
+                'expected_proposal_revision': proposal.revision,
+            },
+            format='json',
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        general_entry = PublicCrop.objects.get(crop_species=species, variety='')
+        self.assertIn('growth_duration_days', general_entry.field_provenance)
+        prov = general_entry.field_provenance['growth_duration_days']
+        self.assertEqual(prov['status'], 'community')
+        self.assertFalse(prov['protected'])
+        self.assertEqual(prov['sources'][0]['title'], SOURCE['title'])
+        self.assertEqual(prov['scope'], 'Farm 2026')

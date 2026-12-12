@@ -5423,6 +5423,7 @@ def approve_new_publish_proposal(
             original_language_code=public_crop.original_language_code,
             user=public_crop.created_by or user,
             parent=parent,
+            proposed_provenance=proposed_provenance or None,
         )
     _sync_single_public_crop_name_if_stale(public_crop, record_revision=False)
     initial_prov = _initial_field_provenance_for_new_entry(
