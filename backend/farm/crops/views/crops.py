@@ -41,6 +41,7 @@ from farm.agent_api.schema_serializers import (
     VarietyParentPublicationSerializer,
 )
 from farm.common.mixins import ProjectScopedMixin
+from farm.common.validation_codes import SaveValidationMixin
 from farm.companion_notes import note_language, validate_notes
 from farm.crops.moderation import (
     ContributionOriginMixin,
@@ -258,7 +259,9 @@ def _crop_color_reset_conflict():
     update=extend_schema(responses={200: CropSerializer, **_CROP_WRITE_ERROR_RESPONSES}),
     partial_update=extend_schema(responses={200: CropSerializer, **_CROP_WRITE_ERROR_RESPONSES}),
 )
-class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelViewSet):
+class CropViewSet(
+    SaveValidationMixin, ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelViewSet,
+):
     """ViewSet for Crop model providing CRUD operations.
     
     Provides list, create, retrieve, update, and delete operations
@@ -274,6 +277,7 @@ class CropViewSet(ContributionOriginMixin, ProjectScopedMixin, viewsets.ModelVie
         .prefetch_related('crop_species__translations')
     )
     serializer_class = CropSerializer
+    save_resource = 'crop'
 
     # Actions reachable with a project-bound API token (see
     # farm/agent_api/permissions.py). `destroy` and `undelete` additionally

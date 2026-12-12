@@ -1,0 +1,49 @@
+{
+  "actions": {
+    "crop_create": "POST /api/crops/",
+    "crop_update": "PUT /api/crops/{id}/",
+    "crop_partial_update": "PATCH /api/crops/{id}/",
+    "plan_create": "POST /api/planting-plans/",
+    "plan_update": "PUT /api/planting-plans/{id}/",
+    "plan_partial_update": "PATCH /api/planting-plans/{id}/"
+  },
+  "fields": [
+    "name", "variety", "botanical_name", "crop_species", "crop_family", "seed_type",
+    "seed_supplier", "supplier", "supplier_product_url", "display_color", "display_color_override",
+    "rotation_break_years", "cultivation_types", "cultivation_type", "growth_duration_days",
+    "harvest_duration_days", "annual_harvest_window", "first_harvest_delay_years",
+    "propagation_duration_days", "germination_days_min", "germination_days_max",
+    "germination_temperature_optimal_min_c", "germination_temperature_optimal_max_c",
+    "germination_temperature_min_c", "germination_temperature_requirement",
+    "germination_light_requirement", "stratification_days_min", "stratification_days_max",
+    "stratification_temperature_min_c", "stratification_temperature_max_c",
+    "germination_types", "germination_pretreatment", "specific_properties", "plant_health",
+    "pests_diseases", "light_requirement", "water_requirement", "nutrient_demand",
+    "life_cycle", "standing_time_years", "estimated_canopy_diameter_m", "winter_hardiness",
+    "harvest_method", "expected_yield", "default_harvest_unit", "average_harvest_piece_weight_g",
+    "average_harvest_bunch_weight_g", "allow_deviation_delivery_weeks", "distance_within_row_cm",
+    "row_spacing_cm", "sowing_depth_cm", "sowing_depth_max_cm", "seed_rate_value", "seed_rate_unit",
+    "seed_rate_by_cultivation", "sowing_calculation_safety_percent", "seed_rate_direct_value",
+    "seed_rate_direct_unit", "sowing_calculation_safety_percent_direct",
+    "seed_rate_pre_cultivation_value", "seed_rate_pre_cultivation_unit",
+    "sowing_calculation_safety_percent_pre_cultivation", "thousand_kernel_weight_g",
+    "crop", "bed", "site", "parcel", "season", "individual_count", "individual_positions",
+    "area_input_value", "area_input_unit", "area_usage_sqm", "quantity", "layout",
+    "row_count", "row_length_m", "row_spacing_m", "in_row_spacing_m", "planting_date",
+    "planned_propagation_start_date", "planned_sowing_date", "planned_harvest_start_date",
+    "planned_harvest_end_date", "harvest_date", "harvest_end_date", "clearing_date",
+    "actual_propagation_start_date", "actual_sowing_date", "actual_transplanting_date",
+    "notes", "non_field_errors"
+  ],
+  "rules": [
+    "required", "null", "blank", "invalid", "invalid_choice", "incorrect_type", "unique",
+    "min_length", "max_length", "min_value", "max_value", "max_digits", "max_whole_digits",
+    "max_decimal_places", "does_not_exist", "project_mismatch", "not_a_list", "empty",
+    "perennial_planting_date_required", "clearing_date_required", "clearing_before_planting",
+    "clearing_date_out_of_range", "productive_lifespan_missing", "harvest_needs_crop_and_planting",
+    "perennial_harvest_seasonal", "active_season_required", "growing_area_unavailable",
+    "area_input_positive", "area_input_crop_required", "area_input_spacing_missing",
+    "rows_need_row_count", "rows_not_for_individual_plants", "planting_date_outside_season",
+    "crop_or_bed_required", "individual_planting_date_required"
+  ]
+}

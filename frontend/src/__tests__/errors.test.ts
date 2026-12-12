@@ -21,12 +21,13 @@ function createT(translations: TranslationMap) {
   return (key: string) => translations[key] ?? key;
 }
 
-function createAxiosError(status: number, data: unknown) {
+function createAxiosError(status: number, data: unknown, validation?: string) {
   return {
     isAxiosError: true,
     response: {
       status,
       data,
+      headers: { 'x-save-validation': validation },
     },
   };
 }
@@ -496,6 +497,52 @@ describe('extractApiErrorMessage', () => {
       expect(send).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('samples the first unresolved field only and keeps localized writes quiet', async () => {
+    await loadLanguages(['en']);
+    const t = i18n.getFixedT('en', 'plantingPlans');
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const rejected = (entries: Record<string, unknown>, header: string) => createAxiosError(400, {
+      code: 'validation_error', field_errors: entries,
+    }, header);
+    const known = { row_count: [{ code: 'min_value', limit: 1 }] };
+    const header = 'plan_update row_count:min_value cultivation_type:invalid_choice';
+    extractApiErrorMessage(rejected(known, header), t, fallbackMessage, 'grid_save');
+    expect(send).not.toHaveBeenCalled();
+    const failure = rejected({ ...known, cultivation_type: [{ code: 'invalid_choice' }] }, header);
+    extractApiErrorMessage(failure, t, fallbackMessage, 'grid_save');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toMatchObject({
+      field: 'unknown', code: 'unknown', action: 'plan_update',
+      source_field: 'cultivation_type', rule: 'invalid_choice',
+    });
+  });
+
+  it('never sends unregistered sources, rule text, request URLs or object IDs', () => {
+    const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const sample = (field: string, header: string) => {
+      const error = createAxiosError(400, { [field]: ['private value 918273'] }, header);
+      const config = { url: '/api/crops/918273/?private', method: 'PUT' };
+      extractApiErrorMessage({ ...error, config }, createT({}), fallbackMessage, 'crop_save');
+      return JSON.parse(String(send.mock.calls.at(-1)?.[1]?.body));
+    };
+    expect(sample('private key', 'crop_update unmapped:required')).toMatchObject({
+      action: 'crop_update', source_field: 'unmapped', rule: 'unavailable',
+    });
+    expect(sample('botanical_name', 'crop_update botanical_name:private')).toMatchObject({
+      action: 'crop_update', source_field: 'botanical_name', rule: 'unavailable',
+    });
+    const nested = createAxiosError(400, {
+      layout: { name: ['private input'] }, name: ['This field is required.'],
+    }, 'plan_update name:required');
+    extractApiErrorMessage(nested, createT({}), fallbackMessage, 'grid_save');
+    expect(JSON.parse(String(send.mock.calls.at(-1)?.[1]?.body))).toMatchObject({
+      action: 'plan_update', source_field: 'layout', rule: 'unavailable',
+    });
+    expect(sample('name', 'private/918273 name:required')).not.toHaveProperty('action');
+    expect(sample('name', 'crop_update ' + 'name:required '.repeat(9))).not.toHaveProperty('action');
+    expect(JSON.stringify(send.mock.calls)).not.toMatch(/private|918273|\/api\/crops/);
+  });
 
   it('keeps uncoded planting-plan prose on the generic message with one incident', async () => {
     await loadLanguages(['en']);

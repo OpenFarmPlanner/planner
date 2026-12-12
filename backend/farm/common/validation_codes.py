@@ -17,6 +17,8 @@ from rest_framework.exceptions import ErrorDetail
 from rest_framework.fields import Field
 from rest_framework.response import Response
 
+from .save_diagnostics import SAVE_FIELDS, SAVE_ROUTES, SAVE_RULES
+
 VALIDATION_ERROR_CODE = 'validation_error'
 LIMIT_ATTRIBUTES = {
     'max_value': 'max_value',
@@ -77,10 +79,32 @@ def _is_own_message(detail: Any, field: Field | None) -> bool:
     return template is not None and str(detail).startswith(str(template).split('{', 1)[0])
 
 
-class StructuredValidationErrorsMixin:
-    """Add ``field_errors`` codes to a write's 400 response, keeping its fields."""
+def _validation_header(action: str, detail: object, serializer: Field | None) -> str:
+    """Keep only unambiguous top-level rules. Never serialize messages or parameters."""
+    tokens = [action]
+    if not isinstance(detail, Mapping):
+        return action
+    fields = _child_fields(serializer)
+    for name, value in detail.items():
+        if name not in SAVE_FIELDS:
+            continue
+        if isinstance(value, list) and len(value) == 1:
+            value = value[0]
+        if not isinstance(value, ErrorDetail):
+            continue
+        entry = _entry(value, fields.get(name), {})
+        if isinstance(entry, dict) and entry['code'] in SAVE_RULES:
+            tokens.append(f"{name}:{entry['code']}")
+            if len(tokens) == 9:  # At most eight field/rule pairs.
+                break
+    return ' '.join(tokens)
 
-    structured_validation_actions = frozenset({'create', 'update', 'partial_update'})
+
+class SaveValidationMixin:
+    """Preserve DRF rule IDs before rendering, independently of the response body."""
+
+    save_resource: str
+    include_field_errors = False
 
     def get_serializer(self, *args: Any, **kwargs: Any) -> serializers.BaseSerializer:
         serializer = super().get_serializer(*args, **kwargs)  # type: ignore[misc]
@@ -90,14 +114,17 @@ class StructuredValidationErrorsMixin:
     def handle_exception(self, exc: Exception) -> Response:
         response = super().handle_exception(exc)  # type: ignore[misc]
         data = response.data
+        action = f"{self.save_resource}_{getattr(self, 'action', '')}"
+        if not isinstance(exc, serializers.ValidationError) or action not in SAVE_ROUTES:
+            return response
+        serializer = getattr(self, '_validated_serializer', None)
+        response['X-Save-Validation'] = _validation_header(action, exc.detail, serializer)
         if (
-            isinstance(exc, serializers.ValidationError)
-            and getattr(self, 'action', None) in self.structured_validation_actions
+            self.include_field_errors
             and isinstance(data, dict)
             and 'code' not in data
             and 'field_errors' not in data
         ):
-            serializer = getattr(self, '_validated_serializer', None)
             response.data = {
                 **data,
                 'code': VALIDATION_ERROR_CODE,

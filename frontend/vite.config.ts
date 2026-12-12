@@ -204,7 +204,11 @@ export default defineConfig({
   },
   server: {
     fs: {
-      allow: [import.meta.dirname, path.resolve(import.meta.dirname, '../backend/crops/specific_properties.v1.json')],
+      allow: [
+        import.meta.dirname,
+        path.resolve(import.meta.dirname, '../backend/crops/specific_properties.v1.json'),
+        path.resolve(import.meta.dirname, '../backend/farm/common/save_diagnostics.json'),
+      ],
     },
     watch: {
       ignored: [

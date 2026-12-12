@@ -41,6 +41,6 @@ export function reportRuntimeIncident(
   if (category === 'application_error' || category === 'application_rejection') {
     if (!hasApplicationErrorSite(error, filename)) return false;
   }
-  reportApplicationIncident(error, category, 'app_runtime', 0, 'unknown', 'unknown', routeArea);
+  reportApplicationIncident(error, category, 'app_runtime', 0, 'unknown', 'unknown', { routeArea });
   return true;
 }

@@ -463,8 +463,10 @@ test('opening details keeps an edit visible if the grid cannot save it', async (
   await input.fill('02.04.2026');
 
   const updatePath = `**/api/planting-plans/${plan.id}/`;
+  // Simulate an out-of-date option on the wire. Django validates the full grid write.
   await page.route(updatePath, route => route.request().method() === 'PUT'
-    ? route.fulfill({ status: 400, json: { detail: 'Test write rejected' } }) : route.continue());
+    ? route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), cultivation_type: 'private-option' }) })
+    : route.continue());
   const otherRow = page.locator(`[role="row"][data-id="${noBed.id}"]`);
   const menuTrigger = otherRow.getByRole('button', { name: 'Aktionen', exact: true });
   const openMenu = async () => {
@@ -474,8 +476,18 @@ test('opening details keeps an edit visible if the grid cannot save it', async (
   await openMenu();
   const failure = page.waitForResponse(response => response.status() === 400
     && response.url().endsWith(`/planting-plans/${plan.id}/`));
+  const incident = page.waitForResponse(response => response.url().endsWith('/api/client-errors/application/'));
   await page.getByRole('menuitem', { name: 'Anbauplan-Details' }).click();
-  await failure;
+  expect(await (await failure).json()).toMatchObject({
+    code: 'validation_error', field_errors: { cultivation_type: [{ code: 'invalid_choice' }] },
+  });
+  const received = await incident;
+  expect(received.status()).toBe(204);
+  expect(received.request().postDataJSON()).toEqual({
+    category: 'unknown_code', operation: 'grid_save', field: 'unknown',
+    code: 'unknown', status: 400, locale: 'de',
+    action: 'plan_update', source_field: 'cultivation_type', rule: 'invalid_choice',
+  });
   await expect(page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' })).toBeVisible();
   await expect(input).toHaveValue('02.04.2026');
   await expect(page.getByRole('dialog', { name: 'Anbauplan-Details' })).toHaveCount(0);
