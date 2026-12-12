@@ -24,6 +24,13 @@ start remains the growth task's endpoint, while no separate harvest-period bar
 is rendered. This keeps partially configured crops visible without inventing
 an end date for a missing harvest duration.
 
+Both builders use `buildOccupancyTasks` for the same annual phase dates, linked
+IDs, colors and translated labels. The tree marks the growth endpoint as
+exclusive when a separate harvest bar follows. For annual plans carried over
+from an earlier season, it also marks both phases read-only and records their
+season of origin. The flat format omits these fields. Perennial plans still
+use `buildPerennialOccupancyTask` in both formats.
+
 `GanttChart.tsx` turns this into the rows the Gantt library actually renders:
 
 1. Apply the "Nur belegte Beete" structural filter (removes empty beds and any now-childless field/location ancestors) — independent of expand/collapse state.
