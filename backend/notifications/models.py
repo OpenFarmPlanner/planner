@@ -94,4 +94,3 @@ class Notification(models.Model):
 
     def __str__(self) -> str:
         return f'{self.notification_type} → {self.recipient_id}'
-

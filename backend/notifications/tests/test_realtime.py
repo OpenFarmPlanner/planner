@@ -129,3 +129,24 @@ class NotificationWebSocketTests(TransactionTestCase):
             '/ws/notifications/',
             headers=headers,
         )
+
+
+class DelayedNotificationBroadcastTests(TransactionTestCase):
+    def test_held_notification_schedules_push_when_visible(self) -> None:
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from notifications.services import create_notification
+
+        user = get_user_model().objects.create_user(username='held', password='x')
+        with mock.patch('notifications.services.schedule_delayed_notification_update') as sched:
+            note = create_notification(
+                recipient=user,
+                notification_type='public_crop_change_proposal_reviewed',
+                message='m',
+                visible_at=timezone.now() + timedelta(seconds=12),
+            )
+        sched.assert_called_once()
+        self.assertEqual(sched.call_args.args[:2], (user.pk, note.pk))

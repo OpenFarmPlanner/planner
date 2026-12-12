@@ -14,7 +14,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .models import Notification
-from .realtime import schedule_notification_update
+from .realtime import schedule_delayed_notification_update, schedule_notification_update
 
 
 def visible_notifications_query(now: datetime | None = None) -> Q:
@@ -42,7 +42,7 @@ def create_notification(
     """
     if recipient is None or not getattr(recipient, 'is_active', True):
         return None
-    return Notification.objects.create(
+    notification = Notification.objects.create(
         recipient=recipient,
         notification_type=notification_type,
         message=message,
@@ -51,6 +51,9 @@ def create_notification(
         target_id=target_id,
         visible_at=visible_at,
     )
+    if visible_at is not None and visible_at > timezone.now():
+        schedule_delayed_notification_update(recipient.pk, notification.pk, visible_at)
+    return notification
 
 
 def mark_all_notifications_read(recipient: AbstractBaseUser) -> int:

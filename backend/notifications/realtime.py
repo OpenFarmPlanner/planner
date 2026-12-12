@@ -1,6 +1,10 @@
+import threading
+from datetime import datetime
+
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
+from django.utils import timezone
 
 
 def user_notifications_group(user_id: int) -> str:
@@ -30,3 +34,26 @@ def schedule_notification_update(recipient_id: int, notification_id: int | None)
         lambda: broadcast_notification_update(recipient_id, notification_id),
         robust=True,
     )
+
+
+def schedule_delayed_notification_update(
+    recipient_id: int,
+    notification_id: int | None,
+    visible_at: datetime,
+) -> None:
+    """Invalidate the recipient's streams once a held notification becomes visible (#2380).
+
+    The row creation push is suppressed while the notification is held, so
+    without this the recipient would only see it on the next refetch.
+    """
+    delay = max((visible_at - timezone.now()).total_seconds(), 0) + 0.5
+
+    def _fire() -> None:
+        broadcast_notification_update(recipient_id, notification_id)
+
+    def _arm() -> None:
+        timer = threading.Timer(delay, _fire)
+        timer.daemon = True
+        timer.start()
+
+    transaction.on_commit(_arm, robust=True)
