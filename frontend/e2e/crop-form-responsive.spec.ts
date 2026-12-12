@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { apiRequest, expectNoHorizontalElementOverflow, loginWithDeterministicProject, waitForPageStable } from './utils';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
+import frAuth from '../src/i18n/locales/fr/auth.json' with { type: 'json' };
 import fr from '../src/i18n/locales/fr/crops.json' with { type: 'json' };
 import frSuppliers from '../src/i18n/locales/fr/suppliers.json' with { type: 'json' };
 
@@ -661,18 +662,26 @@ test('supplier editor identifies an invalid product link and saves the corrected
   await apiRequest(page, 'PUT', '/auth/account/language/', { ui_language: 'fr' });
   const supplier = await apiRequest<{ id: number; name: string }>(page, 'POST', '/suppliers/', { name: 'Link supplier' });
   const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
-    name: 'Link crop', supplier_data_input: [{ supplier_id: supplier.id }],
+    name: 'Link crop', supplier_data_input: [{ supplier_id: supplier.id, supplier_product_name: 'Original' }],
   });
+  const readCrop = () => apiRequest<{ supplier_data: { supplier_product_name: string; supplier_product_url: string }[] }>(
+    page, 'GET', `/crops/${crop.id}/`,
+  );
+  const original = await readCrop();
   await page.goto(`/app/crops?cropId=${crop.id}`);
   await selectSupplierOfferAction(page, supplier.name, fr.supplierData.editNamed.replace('{{supplier}}', supplier.name));
   const dialog = page.getByRole('dialog', { name: fr.form.supplierDataSectionTitle });
   const productLink = dialog.getByRole('textbox', { name: fr.form.supplierProductUrl, exact: true });
+  const productName = dialog.getByRole('textbox', { name: fr.form.supplierProductNameLabel, exact: true });
   const save = dialog.getByRole('button', { name: 'Enregistrer', exact: true });
+  const submit = async () => {
+    const response = page.waitForResponse(res => res.url().endsWith(`/api/crops/${crop.id}/`)
+      && res.request().method() === 'PATCH');
+    await save.click();
+    return response;
+  };
   await productLink.fill('seeds.example/carrot');
-  const rejected = page.waitForResponse(response => response.url().endsWith(`/api/crops/${crop.id}/`)
-    && response.request().method() === 'PATCH');
-  await save.click();
-  const response = await rejected;
+  const response = await submit();
   expect(response.status()).toBe(400);
   expect(await response.json()).toHaveProperty('supplier_product_url');
 
@@ -689,10 +698,25 @@ test('supplier editor identifies an invalid product link and saves the corrected
 
   const validLink = 'https://seeds.example/carrot';
   await productLink.fill(validLink);
-  await save.click();
+  const validName = 'A'.repeat(255);
+  await productName.fill(`${validName}B`);
+  const rejectedName = await submit();
+  expect(rejectedName.status()).toBe(400);
+  expect(await rejectedName.json()).toMatchObject({
+    supplier_product_name: ['Ensure this field has no more than 255 characters.'],
+  });
+  await expect(alert).toContainText(fr.form.supplierProductNameLabel);
+  await expect(alert).toContainText(frAuth.error.messages.maxLength.replace('{{count}}', '255'));
+  await expect(productName).toHaveValue(`${validName}B`);
+  await expect(productLink).toHaveValue(validLink);
+  expect(await readCrop()).toEqual(original);
+
+  await productName.fill(validName);
+  expect((await submit()).status()).toBe(200);
   await expect(dialog).toBeHidden();
-  const saved = await apiRequest<{ supplier_data: { supplier_product_url: string }[] }>(page, 'GET', `/crops/${crop.id}/`);
-  expect(saved.supplier_data[0].supplier_product_url).toBe(validLink);
+  expect((await readCrop()).supplier_data).toEqual([
+    expect.objectContaining({ supplier_product_url: validLink, supplier_product_name: validName }),
+  ]);
 });
 
 // The production service worker's NetworkOnly request bypasses page.route.
