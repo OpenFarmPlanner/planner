@@ -1,0 +1,6 @@
+interface:
+  display_name: "Codebase audit"
+  short_description: "Verify and capture actionable codebase improvements"
+  default_prompt: "Use $codebase-audit to review the requested profile and scope."
+policy:
+  allow_implicit_invocation: false

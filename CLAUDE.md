@@ -534,6 +534,10 @@ build a throwaway local integration branch; never a shared branch:
   [issue-and-queue skill](.claude/skills/issue-and-queue/SKILL.md) and
   [personal acceptance and cleanup](docs/work-execution-queue.md#personal-acceptance-and-queue-cleanup).
   Checkboxes belong to the owner, not the implementation agent.
+- An explicit [codebase-audit](.claude/skills/codebase-audit/SKILL.md)
+  invocation commissions evidence review and issue/queue capture by default.
+  Use `report-only` for zero GitHub writes. This skill ends after the report or
+  capture; ordinary QA follows its own issue and queue authorization.
 - Prepare [guarded local test data and handoff](docs/work-execution-queue.md#local-test-data-handoff)
   with implemented user-facing flows when needed.
 - When discussing how to approach a non-trivial task (architecture redesign, risky refactor, planning work), proactively recommend a reasoning-effort/model level (e.g. low/medium/high/xhigh, or a specific model) with a short rationale, before being asked.
