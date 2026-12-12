@@ -221,6 +221,7 @@ function isAuthenticationExpiredDetail(detail: string | null): boolean {
 const canonicalFields: Record<string, string> = {
   rotation_break_years: 'crops:form.rotationBreakYears',
   homepage_url: 'suppliers:homepage',
+  supplier_product_name: 'crops:form.supplierProductNameLabel',
   supplier_product_url: 'crops:form.supplierProductUrl',
   source_url: 'crops:form.supplierSourceUrl',
 };
@@ -319,7 +320,8 @@ function validationToken(value: unknown, field: string, operation: SaveOperation
   }
   const match = /^ensure this field has at least (\d{1,8}) characters\.$/i.exec(value);
   if (match) return { key: 'validation.minLength', count: Number(match[1]), code: 'min_length' };
-  if (operation === 'supplier_save' && (field === 'name' || field === 'homepage_url')) {
+  if ((operation === 'supplier_save' && (field === 'name' || field === 'homepage_url'))
+    || (operation === 'crop_save' && field === 'supplier_product_name')) {
     const limit = /^ensure this field has no more than (\d{1,8}) characters\.$/i.exec(value);
     if (limit) return { key: 'auth:error.messages.maxLength', count: Number(limit[1]), code: 'max_length' };
   }

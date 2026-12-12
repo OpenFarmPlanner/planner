@@ -236,6 +236,27 @@ describe('extractApiErrorMessage', () => {
     },
   );
 
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'explains the supplier product name limit in %s without reporting a known rejection', async language => {
+      await i18n.changeLanguage(language);
+      const t = i18n.getFixedT(language, 'crops');
+      const send = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+      const limit = ['Ensure this field has no more than 255 characters.'];
+      const error = createAxiosError(400, { supplier_product_name: limit });
+      const message = extractApiErrorMessage(error, t, fallbackMessage, 'crop_save');
+      expect(message).toBe(`${t('form.supplierProductNameLabel')}: ${t('auth:error.messages.maxLength', { count: 255 })}`);
+      expect(message).toContain('255');
+      expect(send).not.toHaveBeenCalled();
+
+      const unknown = createAxiosError(400, { private_field: limit });
+      expect(extractApiErrorMessage(unknown, t, fallbackMessage, 'crop_save')).toBe(t('common:errors.generic'));
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(send.mock.calls[0][1]?.body))).toEqual({
+        category: 'unknown_field', operation: 'crop_save', field: 'unknown', code: 'unknown', status: 400, locale: language,
+      });
+    },
+  );
+
   it('maps duplicate supplier-data backend codes to localized text', () => {
     const t = createT({
       'fields.supplier_id': 'Lieferant',

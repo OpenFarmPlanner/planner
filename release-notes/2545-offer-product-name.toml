@@ -1,0 +1,25 @@
+id = "2545-offer-product-name"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Ist die Artikelbezeichnung beim Lieferanten zu lang, zeigt das Angebot jetzt die Grenze von 255 Zeichen. Deine Eingabe bleibt erhalten."
+
+[text.en]
+summary = "If a supplier product name is too long, the offer now shows the 255-character limit and keeps your draft."
+
+[text.es]
+summary = "Si el nombre del producto en el proveedor es demasiado largo, la oferta indica el límite de 255 caracteres y conserva el borrador."
+
+[text.fr]
+summary = "Si le nom du produit chez le fournisseur est trop long, l’offre indique la limite de 255 caractères et conserve votre saisie."
+
+[text.it]
+summary = "Se il nome del prodotto presso il fornitore è troppo lungo, l’offerta indica il limite di 255 caratteri e conserva la bozza."
+
+[text.nl]
+summary = "Is de productnaam bij de leverancier te lang? De aanbieding toont nu de limiet van 255 tekens en bewaart je invoer."
+
+[text.pt]
+summary = "Se o nome do produto no fornecedor for demasiado longo, a oferta indica o limite de 255 caracteres e mantém o rascunho."
