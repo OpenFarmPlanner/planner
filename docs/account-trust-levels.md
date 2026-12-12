@@ -36,8 +36,8 @@ them *Standard* and *Vertrauenswürdig*.
 
 | Level | Constant | Meaning |
 |---|---|---|
-| `new` | `AccountTrustProfile.TRUST_NEW` | The default for every account (*ordinary contributor*). Low-risk, genuinely missing values and new non-conflicting varieties publish directly; everything else is reviewed ([Risk-based contributions](#risk-based-contributions)). |
-| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | *Trusted contributor*, granted explicitly only. May additionally change unprotected values and add cultivation methods; protected values, removals and identity changes stay reviewed. Together with the moderator role it makes a library editor whose contributions publish completely. |
+| `new` | `AccountTrustProfile.TRUST_NEW` | The default for every account (*ordinary contributor*). Low-risk, genuinely missing values, new non-conflicting entries (varieties and general entries for official species), and changes or removals in low-risk groups on the contributor's own unused entries publish directly; everything else is reviewed ([Risk-based contributions](#risk-based-contributions)). |
+| `established` | `AccountTrustProfile.TRUST_ESTABLISHED` | *Trusted contributor*, granted explicitly only. May additionally change unprotected values, add cultivation methods, and remove own values on own unused entries; protected values, removals on used entries and identity changes stay reviewed. Together with the moderator role it makes a library editor whose contributions publish completely. |
 | `review_required` | `AccountTrustProfile.TRUST_REVIEW_REQUIRED` | Restricted: every contribution is queued, whatever it changes. |
 | `contributions_disabled` | `AccountTrustProfile.TRUST_CONTRIBUTIONS_DISABLED` | Restricted: publish, the push part of a sync or link, trade names, translations and restores of library entries are refused with `403 library_contributions_disabled`. The account's own projects, imports and private crops are unaffected. |
 
@@ -213,8 +213,10 @@ the projects with the most rows, with their crops and history size.
 ## What the "new" level restricts
 
 **1. Crop-library contributions are routed by risk.** Only low-risk,
-genuinely missing values and new non-conflicting varieties publish directly;
-see [Risk-based contributions](#risk-based-contributions).
+genuinely missing values, new non-conflicting entries (varieties and general
+entries for official species) and low-risk changes/removals on the
+contributor's own unused entries publish directly; see
+[Risk-based contributions](#risk-based-contributions).
 
 **2. A cap on standing moderation backlog per account.**
 `farm.crops.moderation.pending_queue_limit_exceeded()` rejects a new
@@ -313,13 +315,18 @@ report action that notifies moderators, and the per-user
 the per-user write budget). `ProjectApiToken` cannot reach these
 actions at all.
 
-**Owning the entry is not a way around this.** `publish_crop_to_public_library`
+**Owning the entry is not a blanket bypass.** `publish_crop_to_public_library`
 resolves `find_owned_public_crop_for_update` before it publishes, and that
 branch used to return `'updated'` without ever consulting `require_moderation`
 — so a contributor who had already published an entry could overwrite the live
-row on the next publish, token included. The gate now runs before any
-mutation in that branch and the publish is queued as a `KIND_EDIT` proposal
-carrying the crop's proposable fields.
+row on the next publish, token included. The contribution gate runs before any
+mutation in that branch. While `CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED` is off,
+a moderated caller's renewed publish is queued as a `KIND_EDIT` proposal. Once
+risk-based contributions are active (#2578), the contributor may change or
+remove values they already set in their tier's live groups **only while nobody
+else relies on the entry** ([Risk-based contributions](#risk-based-contributions));
+protected groups, identity changes, non-live groups, tokens, declared agents
+and restricted accounts stay reviewed regardless of ownership.
 
 The field-by-field sync of a linked crop (`public-sync`, see
 crop-library-architecture.md §0 and §7) follows the same rule: for a moderated
@@ -646,23 +653,49 @@ request):
 |---|---|---|
 | `moderator` | Moderator session with `established` trust | Everything live (library editor) |
 | `direct_token` | Superuser's token with `library_direct_edit` (#1650) | Everything live, unchanged |
-| `trusted` | Session, `established`, no moderator role | Live: missing values, unprotected changes, cultivation-method additions, new unambiguous entries. Reviewed: protected or inherited-protected values, removals, identity changes, ambiguous identities |
-| `ordinary` | Session, `new` | Live: missing values in the low-risk groups (`ORDINARY_LOW_RISK_GROUPS`), a value equal to the inherited one, a new non-conflicting variety identity under an existing published general entry. Reviewed: everything else |
+| `trusted` | Session, `established`, no moderator role | Live: missing values, unprotected changes, cultivation-method additions, new unambiguous entries (varieties and general entries for official species), and removals of own values on own unused entries (`own_unused_entry`). Reviewed: protected or inherited-protected values, removals on used entries, proposed species (`species_pending`), identity changes, ambiguous identities |
+| `ordinary` | Session, `new` | Live: missing values in the low-risk groups (`ORDINARY_LOW_RISK_GROUPS`), a value equal to the inherited one, new non-conflicting entries for official species (both general entries and varieties — including a variety published alongside its new general entry), and changes or removals of own values in low-risk groups on own unused entries (`own_unused_entry`). Reviewed: everything else |
 | `review_required` | Restricted account | Everything reviewed |
 | `contributions_disabled` | Restricted account | Refused (`403 library_contributions_disabled`) |
 | `api_token` | Any other project token | Everything reviewed |
 | `declared_agent` | `X-Client-Declared-Type: agent` on a session | Everything reviewed (a declaration only ever makes routing stricter) |
 
 **What is reviewed for an ordinary contributor:** a change to an existing
-effective value, a local value overriding an inherited one, a removal (only
-possible through renewed publication of an own entry; a sync push of an empty
-value is refused), any protected group, cultivation-method additions or
-removals, free text, sources, plant health, neighbours, quantities outside the
-low-risk list, a new general entry for an existing crop species, a possible
-duplicate and an ambiguous identity. Trade names keep their own live policy
-(D4 below). Invalid values fail validation with `400
-invalid_contribution_values` for every account before anything is published
-or queued.
+effective value on a used entry, a local value overriding an inherited one, a
+removal on a used entry (only possible through renewed publication of an own
+entry; a sync push of an empty value is refused), any protected or
+inherited-protected group, cultivation-method additions or removals, free text,
+sources, plant health, neighbours, quantities outside the low-risk list, a
+proposed/pending crop species (`species_pending`), a variety waiting for a
+queued general entry (`new_general_entry`), a possible duplicate and an
+ambiguous identity. Trade names keep their own live policy (D4 below). Invalid
+values fail validation with `400 invalid_contribution_values` for every account
+before anything is published or queued.
+
+**New general entries and own unused entries (#2578).** A brand-new general
+entry for an official `CropSpecies` without an existing published general entry
+publishes directly under the same field-group split as a new variety: identity
+plus the tier's live groups go live, while non-live groups wait in one paired
+pending proposal. A variety published together with its new general entry
+(standalone or co-published) is then routed as a new variety under that general
+entry instead of being reviewed as a whole; proposed `CropSpecies` stay
+moderated (`species_pending`). On a contributor's own published entry, values
+they already set count like missing values while nobody else relies on the
+entry (`own_unused_entry`), evaluated on every request with no time window:
+
+- no active crop in a project the contributor is not a member of links to it
+  (`source_public_crop`),
+- no other account (or erased author) has a revision or an approved /
+  partially-approved proposal on the entry,
+- no field group of the entry has `reviewed` or `curated` provenance,
+- for a general entry: no published variety from another account (or erased
+  author) inherits from it.
+
+As soon as any of those conditions stops holding, normal routing applies again.
+The own-unused rule never covers protected or inherited-protected groups,
+identity changes, groups the tier cannot publish live (so publishing an empty
+entry and then filling reviewed groups as owner stays reviewed), restricted
+levels, API tokens, declared agents or the emergency switch.
 
 **Mixed submissions.** The live groups are applied first, in the same
 transaction, and recorded as a `PublicCropChangeProposal` with status `live`
@@ -680,8 +713,9 @@ override that is not yet accepted is simply inherited.
 
 **Duplicates without fuzzy detection.** #2421 (fuzzy duplicate detection) is
 not available yet, so identity checks are exact (normalized name and
-variety); an existing pending identity, an exact duplicate or an unresolved
-general entry sends the whole publication to review.
+variety); an existing pending identity, an exact duplicate, a proposed crop
+species (`species_pending`) or an ambiguous identity sends the whole
+publication to review.
 
 **Budgets.** The #2376 write budgets apply to every route
 (`is_library_write` now also counts `link-public-crop` with shared fields).
@@ -1099,8 +1133,9 @@ Stated plainly so nobody re-derives them from the code:
   on the loaded page only.
 - **Exact duplicate detection only.** Until #2421 adds fuzzy matching, a
   near-duplicate spelling of an existing entry is not recognized as a
-  possible duplicate and can publish directly as a new variety; moderators
-  catch it in the recent-live feed and revert it.
+  possible duplicate and can publish directly as a new entry (general or
+  variety for an official species); moderators catch it in the recent-live
+  feed and revert it.
 - **The live feed is a review aid, not a queue.** Unseen live contributions
   are counted in the summary notification, but nothing forces a moderator to
   look at them.

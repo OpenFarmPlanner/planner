@@ -1666,6 +1666,7 @@
           "declared_agent": "inviato da un agente",
           "direct_publication_paused": "pubblicazione diretta sospesa",
           "new_general_entry": "nuova voce generale",
+          "species_pending": "specie colturale ancora in esame",
           "possible_duplicate": "possibile duplicato",
           "identity_ambiguous": "assegnazione ambigua",
           "entry_not_published": "voce non pubblicata"
@@ -2190,6 +2191,7 @@
       "proposalWithdrawn": "La tua proposta in attesa è stata ritirata perché i valori corrispondono di nuovo alla voce della biblioteca.",
       "proposalNoOp": "Nessuna modifica da inviare: i valori corrispondono già alla voce della biblioteca.",
       "goesToReview": "inviato per l'esame",
+      "ownUnusedEntryHint": "subito (propria voce non utilizzata)",
       "summaryPushMixed_one": "{{count}} valore verrà condiviso, di cui {{review}} per l'esame",
       "summaryPushMixed_many": "{{count}} valori verranno condivisi, di cui {{review}} per l'esame",
       "summaryPushMixed_other": "{{count}} valori verranno condivisi, di cui {{review}} per l'esame",
@@ -2545,6 +2547,10 @@
         "note": "Nota: {{note}}"
       },
       "liveShort": "Non esaminato dalla moderazione",
+      "liveReasons": "Pubblicato subito perché: {{reasons}}",
+      "liveReason": {
+        "own_unused_entry": "propria voce non utilizzata"
+      },
       "revertedShort": "Annullato dalla moderazione",
       "pairedPendingShort": "Resto in esame: n. {{id}}",
       "pairedShort": "Collegato al n. {{id}}",

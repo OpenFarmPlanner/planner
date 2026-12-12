@@ -1624,6 +1624,7 @@
           "declared_agent": "submitted by an agent",
           "direct_publication_paused": "direct publication paused",
           "new_general_entry": "new general entry",
+          "species_pending": "crop species still in review",
           "possible_duplicate": "possible duplicate",
           "identity_ambiguous": "assignment not unique",
           "entry_not_published": "entry not published"
@@ -2137,6 +2138,7 @@
       "proposalWithdrawn": "Your pending proposal was withdrawn because all proposed values now match the library entry.",
       "proposalNoOp": "Nothing to submit — the values already match the library entry.",
       "goesToReview": "goes to review",
+      "ownUnusedEntryHint": "direct (own unused entry)",
       "summaryPushMixed_one": "{{count}} value will be shared, {{review}} of them for review",
       "summaryPushMixed_other": "{{count}} values will be shared, {{review}} of them for review",
       "partlyPublished": "\"{{name}}\" was synced. Some of your values were published directly; the rest await review by the moderation team."
@@ -2473,6 +2475,10 @@
         "note": "Note: {{note}}"
       },
       "liveShort": "Not reviewed by the moderation team",
+      "liveReasons": "Published directly because: {{reasons}}",
+      "liveReason": {
+        "own_unused_entry": "own unused entry"
+      },
       "revertedShort": "Reverted by the moderation team",
       "pairedPendingShort": "Rest pending review: #{{id}}",
       "pairedShort": "Belongs to #{{id}}",

@@ -111,7 +111,9 @@ from farm.services.public_crop_contribution_policy import (
     REASON_ENTRY_NOT_PUBLISHED,
     REASON_NEW_GENERAL_ENTRY,
     REASON_PROTECTED,
+    REASON_SPECIES_PENDING,
     REASON_TRUSTED_CONTRIBUTOR,
+    ROUTE_LIVE,
     ROUTE_REVIEW,
     TIER_TRUSTED,
     ContributionOutcome,
@@ -2041,6 +2043,9 @@ class PublicCropSyncField:
     # Why sharing this value would wait for review (``REASON_*`` of the
     # contribution policy, #2419); ``None`` when it would publish directly.
     push_review_reason: str | None = None
+    # Why sharing this value would publish directly (``REASON_*``, #2578);
+    # ``None`` when it would wait for review or contributor trust is inactive.
+    push_live_reason: str | None = None
     provenance: dict[str, Any] | None = None
 
 
@@ -2276,6 +2281,10 @@ def build_public_crop_sync_preview(
                 _preview_review_reason(routing, field)
                 if trust_active and push_blocked_reason is None else None
             ),
+            push_live_reason=(
+                _preview_live_reason(routing, field)
+                if trust_active and push_blocked_reason is None else None
+            ),
             provenance=provenance,
         ))
     return preview
@@ -2313,6 +2322,13 @@ def _preview_review_reason(routing: ContributionRouting, field: str) -> str | No
     for route in routing.routes:
         if field in route.fields:
             return route.reason if route.route == ROUTE_REVIEW else None
+    return None
+
+
+def _preview_live_reason(routing: ContributionRouting, field: str) -> str | None:
+    for route in routing.routes:
+        if field in route.fields:
+            return route.reason if route.route == ROUTE_LIVE else None
     return None
 
 
@@ -4479,6 +4495,7 @@ def publish_crop_to_public_library(
         crop=crop, user=user, checks=check_result, target=target,
         parent_decision=parent_decision, publish_as_general=publish_as_general,
         require_moderation=require_moderation,
+        companion_note_language=companion_note_language,
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
         pending_parent_id=pending_parent_id,
@@ -4497,6 +4514,7 @@ def _publish_new_crop(
     parent_decision: dict[str, Any] | None,
     publish_as_general: bool,
     require_moderation: bool,
+    companion_note_language: str | None = None,
     origin_api: bool = False,
     origin_declared_agent: bool = False,
     pending_parent_id: int | None = None,
@@ -4513,14 +4531,17 @@ def _publish_new_crop(
         crop=crop, checks=checks, target=target, parent_decision=parent_decision,
         public_variety=public_variety, user=user, policy=policy,
         publish_as_general=publish_as_general, pending_parent_id=pending_parent_id,
+        companion_note_language=companion_note_language,
         sourced_groups=set(cleaned_provenance), require_moderation=require_moderation,
     )
     whole_reason = split.whole_review_reason if split is not None else None
     whole_live = split is not None and split.whole_live_reason is not None
     if split is not None and whole_reason is None and not whole_live:
-        return _publish_new_variety_split(
+        return _publish_new_entry_split(
             crop=crop, user=user, checks=checks, target=target, parent_decision=parent_decision,
-            public_variety=public_variety, routing=split, before=before,
+            publish_as_general=publish_as_general, public_variety=public_variety,
+            companion_note_language=companion_note_language,
+            policy=policy, routing=split, before=before,
             origin_api=origin_api, origin_declared_agent=origin_declared_agent,
             proposal_reason=proposal_reason, cleaned_provenance=cleaned_provenance,
         )
@@ -4732,12 +4753,14 @@ def _new_variety_identity_review_reason(
     general_entry: PublicCrop | None,
     user: User | None,
     variety: str,
+    publish_as_general: bool,
     policy: ContributionPolicy,
 ) -> str | None:
-    """Why the exact identity safeguards leave a new variety's identity to a moderator.
+    """Why the exact identity safeguards leave a new entry's identity to a moderator.
 
     There is no fuzzy duplicate detection yet (#2421): only the existing exact
-    checks decide, and whatever they cannot settle is reviewed.
+    checks and official-species requirement decide, and whatever they cannot
+    settle is reviewed as a whole.
     """
     from farm.services.public_crop_contribution_policy import (
         REASON_IDENTITY_AMBIGUOUS,
@@ -4745,6 +4768,8 @@ def _new_variety_identity_review_reason(
     )
     from farm.services.public_crop_proposal_dedupe import pending_exact_identity_matches
 
+    if checks.crop_species is None or checks.crop_species.status != CropSpecies.STATUS_PUBLISHED:
+        return REASON_SPECIES_PENDING
     # Explicit choices on how the private Kultur joins the library entry are
     # left to a moderator unless a moderator trusts the contributor.
     if parent_decision is not None and policy.tier != TIER_TRUSTED:
@@ -4755,12 +4780,12 @@ def _new_variety_identity_review_reason(
         and parent_entry.pk != general_entry.pk
     ):
         return REASON_IDENTITY_AMBIGUOUS
-    matches = pending_exact_identity_matches(
-        crop_species_id=checks.crop_species.id if checks.crop_species else None,
-        variety=variety,
-    )
-    if any(match.proposed_by_id != getattr(user, 'pk', None) for match in matches):
+    species_id = checks.crop_species.id
+    if pending_exact_identity_matches(crop_species_id=species_id, variety=variety):
         return REASON_POSSIBLE_DUPLICATE
+    if not publish_as_general and general_entry is None:
+        if pending_exact_identity_matches(crop_species_id=species_id, variety=''):
+            return REASON_POSSIBLE_DUPLICATE
     return None
 
 
@@ -4775,17 +4800,20 @@ def _route_new_crop_publication(
     policy: ContributionPolicy,
     publish_as_general: bool,
     pending_parent_id: int | None,
+    companion_note_language: str | None,
     sourced_groups: set[str],
     require_moderation: bool,
 ) -> ContributionRouting | None:
     """How a new entry is routed, or ``None`` for a library editor's own publication.
 
-    A new general entry for an existing species is reviewed for an ordinary
-    contributor and published live for a trusted one, unless the exact
-    identity checks leave it ambiguous.
+    A new general entry for an official species without a published general
+    entry publishes directly under the same field-group rules as a new variety,
+    and a variety published together with its new general entry is routed under
+    that general entry instead of being reviewed as a whole (#2578).
     """
     from farm.services.public_crop_contribution_policy import (
         REASON_LEGACY_REVIEWED,
+        route_new_general_entry,
         route_new_variety,
     )
 
@@ -4800,20 +4828,27 @@ def _route_new_crop_publication(
     )
     if pending_parent_id is not None:
         return ContributionRouting.build((), whole_review_reason=REASON_NEW_GENERAL_ENTRY)
-    creates_general_entry = publish_as_general or general_entry is None
     identity_reason = _new_variety_identity_review_reason(
         crop=crop, checks=checks, target=target, parent_decision=parent_decision,
         general_entry=general_entry, user=user,
-        variety='' if publish_as_general else crop.variety_normalized, policy=policy,
+        variety='' if publish_as_general else crop.variety_normalized,
+        publish_as_general=publish_as_general, policy=policy,
     )
     if identity_reason is not None:
         return ContributionRouting.build((), whole_review_reason=identity_reason)
-    if creates_general_entry:
-        # A new general entry has nothing inherited or protected to guard yet;
-        # only a moderator's explicit trust lets it go live (#2419).
-        if policy.tier == TIER_TRUSTED:
-            return ContributionRouting.build((), whole_live_reason=REASON_TRUSTED_CONTRIBUTOR)
-        return ContributionRouting.build((), whole_review_reason=REASON_NEW_GENERAL_ENTRY)
+    if publish_as_general:
+        payload = build_public_crop_payload(
+            crop,
+            public_variety='',
+            crop_species=checks.crop_species,
+            original_language_code=checks.original_language_code,
+            companion_note_language=companion_note_language,
+        )
+        return route_new_general_entry(policy, payload=payload, sourced_groups=sourced_groups)
+    if general_entry is None:
+        # The new general entry is published first in `_publish_new_entry_split`,
+        # then this variety is routed against the published general entry.
+        return ContributionRouting.build(())
     payload = _preview_variety_draft_payload(
         crop=crop, checks=checks, target=target, parent_decision=parent_decision,
         public_variety=public_variety, user=user,
@@ -4823,29 +4858,21 @@ def _route_new_crop_publication(
     )
 
 
-def _publish_new_variety_split(
+def _create_split_public_entry(
     *,
     crop: Crop,
     user: User | None,
-    checks: PublishingCheckResult,
-    target: VarietyPublicationParent | None,
-    parent_decision: dict[str, Any] | None,
-    public_variety: str | None,
+    crop_species: CropSpecies,
+    original_language_code: str,
+    payload: Mapping[str, Any],
     routing: ContributionRouting,
-    before: dict[str, Any],
     origin_api: bool,
     origin_declared_agent: bool,
     proposal_reason: str,
     cleaned_provenance: Mapping[str, Any],
-) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
-    """Publish a new variety's identity live and queue its values that need review (#2419).
-
-    The entry is created with its live values only, so it inherits the general
-    entry's value for every reviewed group in the meantime; the reviewed
-    values become one edit proposal on the new entry, in the same
-    transaction. The contributor's crop keeps them locally and shows the
-    pending contribution.
-    """
+    link_project_rows: Any | None = None,
+) -> tuple[PublicCrop, Any, Any]:
+    """Create one live entry with its live groups and queue its reviewed groups (#2419, #2578)."""
     from farm.services.live_contributions import (
         record_contribution_routing,
         record_live_new_publish,
@@ -4853,14 +4880,6 @@ def _publish_new_variety_split(
     from farm.services.public_crop_proposal_dedupe import submit_edit_proposal
     from farm.services.public_crop_proposals import _unset_value
 
-    with revision_actor(user):
-        _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
-    payload = build_public_crop_payload(
-        crop,
-        public_variety=public_variety,
-        crop_species=checks.crop_species,
-        original_language_code=checks.original_language_code,
-    )
     live_payload, review_data = routing.split(payload)
     entry_payload = {
         name: (_unset_value(name) if name in review_data else value)
@@ -4870,8 +4889,8 @@ def _publish_new_variety_split(
         created_by=user,
         status=PublicCrop.STATUS_PUBLISHED,
         version=1,
-        crop_species=checks.crop_species,
-        original_language_code=checks.original_language_code,
+        crop_species=crop_species,
+        original_language_code=original_language_code,
         **crop_model_kwargs(entry_payload),
     )
     live_provenance = _provenance_for_fields(cleaned_provenance, live_payload)
@@ -4889,9 +4908,8 @@ def _publish_new_variety_split(
     create_public_crop_revision(
         public_crop=public_crop, user=user, action=PublicCropRevision.ACTION_CREATED,
     )
-    _link_owned_entry_to_project_rows(
-        crop=crop, entry=public_crop, publish_as_general=False, user=user, before=before,
-    )
+    if link_project_rows is not None:
+        link_project_rows(public_crop)
     live = record_live_new_publish(
         public_crop=public_crop,
         user=user,
@@ -4901,8 +4919,7 @@ def _publish_new_variety_split(
         origin_declared_agent=origin_declared_agent,
         proposed_provenance=live_provenance,
     )
-    outcome = ContributionOutcome(routing=routing, live_contribution=live)
-    public_crop._contribution_outcome = outcome  # type: ignore[attr-defined]
+    submission = None
     if review_data:
         label = format_crop_display_name(public_crop.name, public_crop.variety)
         reason = (proposal_reason or '').strip()
@@ -4922,7 +4939,168 @@ def _publish_new_variety_split(
         )
         if submission.proposal is not None:
             record_contribution_routing(submission.proposal, routing, paired=live)
-        public_crop._pending_proposal_result = submission  # type: ignore[attr-defined]
+    return public_crop, live, submission
+
+
+def _create_live_general_entry_split(
+    *,
+    crop: Crop,
+    parent: Crop | None,
+    checks: PublishingCheckResult,
+    user: User | None,
+    policy: ContributionPolicy,
+    companion_note_language: str | None,
+    origin_api: bool,
+    origin_declared_agent: bool,
+    proposal_reason: str,
+    cleaned_provenance: Mapping[str, Any],
+) -> tuple[PublicCrop, ContributionRouting, Any]:
+    """Create the species-level general entry directly with split live/reviewed groups (#2578)."""
+    from farm.services.public_crop_contribution_policy import route_new_general_entry
+
+    parent = parent or find_variety_publication_parent(crop)
+    if parent is not None:
+        parent.refresh_from_db()
+    source = parent or crop
+    general_payload = build_public_crop_payload(
+        source,
+        public_variety='',
+        source_crop=parent,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+        include_specific_properties=False,
+        companion_note_language=companion_note_language,
+    )
+    general_routing = route_new_general_entry(
+        policy,
+        payload=general_payload,
+        sourced_groups=set(cleaned_provenance),
+    )
+    general_entry, _live, general_submission = _create_split_public_entry(
+        crop=source,
+        user=user,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+        payload=general_payload,
+        routing=general_routing,
+        origin_api=origin_api,
+        origin_declared_agent=origin_declared_agent,
+        proposal_reason=proposal_reason,
+        cleaned_provenance=cleaned_provenance,
+    )
+    return general_entry, general_routing, general_submission
+
+
+def _combine_variety_and_general_routing(
+    variety_routing: ContributionRouting,
+    general_routing: ContributionRouting | None,
+) -> ContributionRouting:
+    """Include pending groups from an implicitly created general entry in the response outcome."""
+    if general_routing is None:
+        return variety_routing
+    existing_review = {
+        route.group for route in variety_routing.routes if route.route == ROUTE_REVIEW
+    }
+    extra_review = [
+        route for route in general_routing.routes
+        if route.route == ROUTE_REVIEW and route.group not in existing_review
+    ]
+    if not extra_review:
+        return variety_routing
+    return ContributionRouting.build(
+        (*variety_routing.routes, *extra_review),
+        whole_review_reason=variety_routing.whole_review_reason,
+        whole_live_reason=variety_routing.whole_live_reason,
+    )
+
+
+def _publish_new_entry_split(
+    *,
+    crop: Crop,
+    user: User | None,
+    checks: PublishingCheckResult,
+    target: VarietyPublicationParent | None,
+    parent_decision: dict[str, Any] | None,
+    publish_as_general: bool,
+    public_variety: str | None,
+    companion_note_language: str | None,
+    policy: ContributionPolicy,
+    routing: ContributionRouting,
+    before: dict[str, Any],
+    origin_api: bool,
+    origin_declared_agent: bool,
+    proposal_reason: str,
+    cleaned_provenance: Mapping[str, Any],
+) -> tuple[PublicCrop, list[DuplicateCandidate], str]:
+    """Publish a new general or variety entry live and queue its reviewed values (#2419, #2578).
+
+    When a variety is published before a general entry exists for its official
+    species, the general entry is created first under the same split rules and
+    the variety is then routed as a new variety under that general entry.
+    """
+    from farm.services.public_crop_contribution_policy import route_new_variety
+
+    with revision_actor(user):
+        _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
+    created_general_entry: PublicCrop | None = None
+    general_routing: ContributionRouting | None = None
+    general_submission: Any = None
+    if not publish_as_general and find_general_public_crop(checks.crop_species) is None:
+        created_general_entry, general_routing, general_submission = (
+            _create_live_general_entry_split(
+                crop=crop,
+                parent=target.crop if target else None,
+                checks=checks,
+                user=user,
+                policy=policy,
+                companion_note_language=companion_note_language,
+                origin_api=origin_api,
+                origin_declared_agent=origin_declared_agent,
+                proposal_reason=proposal_reason,
+                cleaned_provenance=cleaned_provenance,
+            )
+        )
+    payload = build_public_crop_payload(
+        crop,
+        public_variety=public_variety,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+        companion_note_language=companion_note_language,
+    )
+    if created_general_entry is not None:
+        routing = route_new_variety(
+            policy,
+            payload=payload,
+            general_entry=created_general_entry,
+            sourced_groups=set(cleaned_provenance),
+        )
+    public_crop, live, submission = _create_split_public_entry(
+        crop=crop,
+        user=user,
+        crop_species=checks.crop_species,
+        original_language_code=checks.original_language_code,
+        payload=payload,
+        routing=routing,
+        origin_api=origin_api,
+        origin_declared_agent=origin_declared_agent,
+        proposal_reason=proposal_reason,
+        cleaned_provenance=cleaned_provenance,
+        link_project_rows=lambda entry: _link_owned_entry_to_project_rows(
+            crop=crop,
+            entry=entry,
+            publish_as_general=publish_as_general,
+            user=user,
+            before=before,
+            created_general_entry=created_general_entry,
+        ),
+    )
+    effective_submission = submission if submission is not None else general_submission
+    outcome_routing = _combine_variety_and_general_routing(routing, general_routing)
+    public_crop._contribution_outcome = ContributionOutcome(  # type: ignore[attr-defined]
+        routing=outcome_routing, live_contribution=live,
+    )
+    if effective_submission is not None:
+        public_crop._pending_proposal_result = effective_submission  # type: ignore[attr-defined]
     return public_crop, checks.duplicates, 'created'
 
 

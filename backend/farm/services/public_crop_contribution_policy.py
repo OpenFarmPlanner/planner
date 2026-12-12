@@ -20,6 +20,8 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from django.db.models import Q
+
 from accounts.models import AccountTrustProfile
 from accounts.trust import (
     contributor_trust_enabled,
@@ -55,6 +57,7 @@ REASON_SAME_AS_INHERITED = 'same_as_inherited'
 REASON_TRUSTED_CONTRIBUTOR = 'trusted_contributor'
 REASON_LIBRARY_EDITOR = 'library_editor'
 REASON_NEW_IDENTITY = 'new_identity'
+REASON_OWN_UNUSED_ENTRY = 'own_unused_entry'
 REASON_PROTECTED = 'protected'
 REASON_CHANGES_EXISTING_VALUE = 'changes_existing_value'
 REASON_OVERRIDES_INHERITED = 'overrides_inherited'
@@ -68,6 +71,7 @@ REASON_API_TOKEN = 'api_token'
 REASON_DECLARED_AGENT = 'declared_agent'
 REASON_DIRECT_PUBLICATION_PAUSED = 'direct_publication_paused'
 REASON_NEW_GENERAL_ENTRY = 'new_general_entry'
+REASON_SPECIES_PENDING = 'species_pending'
 REASON_POSSIBLE_DUPLICATE = 'possible_duplicate'
 REASON_IDENTITY_AMBIGUOUS = 'identity_ambiguous'
 REASON_ENTRY_NOT_PUBLISHED = 'entry_not_published'
@@ -309,6 +313,89 @@ def _group_has_effective_value(
     )
 
 
+def _group_has_inherited_value(
+    group_fields: Iterable[str], states: Mapping[str, Mapping[str, Any]],
+) -> bool:
+    return any(
+        states.get(name, {}).get('inherited_from') is not None
+        and not is_unset_crop_value(states.get(name, {}).get('effective'))
+        for name in group_fields
+    )
+
+
+def _has_reviewed_or_curated_provenance(public_crop: PublicCrop) -> bool:
+    from farm.services.public_crop_provenance import PROVENANCE_REVIEWED_STATUSES
+
+    provenance = public_crop.field_provenance
+    if not isinstance(provenance, Mapping):
+        return False
+    return any(
+        isinstance(meta, Mapping) and meta.get('status') in PROVENANCE_REVIEWED_STATUSES
+        for meta in provenance.values()
+    )
+
+
+def is_own_unused_entry(public_crop: PublicCrop, user: Any) -> bool:
+    """Whether ``public_crop`` is ``user``'s own published entry nobody else relies on (#2578).
+
+    Evaluated on every request without a time window. All four conditions must
+    hold:
+    - no active crop in a project ``user`` is not a member of links to it;
+    - no other account (or erased author) has a revision or an approved /
+      partially-approved proposal on the entry;
+    - no field group of the entry has ``reviewed`` or ``curated`` provenance;
+    - for a general entry: no published variety from another account (or
+      erased author) inherits from it.
+    """
+    from farm.models import (
+        Crop,
+        ProjectMembership,
+        PublicCropChangeProposal,
+        PublicCropRevision,
+    )
+    from farm.models import PublicCrop as PublicCropModel
+
+    user_id = getattr(user, 'pk', None)
+    if (
+        user_id is None
+        or public_crop.status != PublicCropModel.STATUS_PUBLISHED
+        or public_crop.created_by_id != user_id
+        or _has_reviewed_or_curated_provenance(public_crop)
+    ):
+        return False
+    other_actor = Q(created_by_id__isnull=True) | ~Q(created_by_id=user_id)
+    if PublicCropRevision.objects.filter(
+        public_crop_id=public_crop.pk,
+    ).filter(other_actor).exists():
+        return False
+    other_proposer = Q(proposed_by_id__isnull=True) | ~Q(proposed_by_id=user_id)
+    if PublicCropChangeProposal.objects.filter(
+        public_crop_id=public_crop.pk,
+        status__in=(
+            PublicCropChangeProposal.STATUS_APPROVED,
+            PublicCropChangeProposal.STATUS_PARTIALLY_APPROVED,
+        ),
+    ).filter(other_proposer).exists():
+        return False
+    member_projects = ProjectMembership.objects.filter(user_id=user_id).values('project_id')
+    if Crop.objects.filter(
+        source_public_crop_id=public_crop.pk,
+    ).exclude(project_id__in=member_projects).exists():
+        return False
+    is_general = not (public_crop.variety_normalized or (public_crop.variety or '').strip())
+    if is_general and public_crop.crop_species_id is not None:
+        return not (
+            PublicCropModel.objects.filter(
+                crop_species_id=public_crop.crop_species_id,
+                status=PublicCropModel.STATUS_PUBLISHED,
+            )
+            .exclude(variety_normalized='')
+            .filter(other_actor)
+            .exists()
+        )
+    return True
+
+
 def _changes_of(
     proposed_fields: tuple[str, ...],
     values: Mapping[str, Any],
@@ -334,6 +421,17 @@ def _removes_value(
     return group == _CULTIVATION_GROUP and _removes_cultivation_method(states, values)
 
 
+def _ordinary_group_restriction(group: str, *, sourced: bool) -> str | None:
+    """Why an ordinary contributor may never publish ``group`` live, or ``None``."""
+    if group == _CULTIVATION_GROUP:
+        return REASON_CULTIVATION_METHODS
+    if sourced:
+        return REASON_SOURCES_NEED_REVIEW
+    if group not in ORDINARY_LOW_RISK_GROUPS:
+        return REASON_RISKY_GROUP
+    return None
+
+
 def _ordinary_addition_reason(
     group: str,
     group_fields: tuple[str, ...],
@@ -341,6 +439,7 @@ def _ordinary_addition_reason(
     states: Mapping[str, Mapping[str, Any]],
     *,
     sourced: bool,
+    own_unused: bool = False,
 ) -> tuple[str, str]:
     """``(route, reason)`` of a group an ordinary contributor adds or changes."""
     from farm.services.public_crop_proposals import (
@@ -350,21 +449,51 @@ def _ordinary_addition_reason(
         CHANGE_UNCHANGED,
     )
 
-    if CHANGE_CHANGED in changes:
-        return ROUTE_REVIEW, REASON_CHANGES_EXISTING_VALUE
     if CHANGE_OVERRIDES_INHERITED in changes:
         return ROUTE_REVIEW, REASON_OVERRIDES_INHERITED
     if changes <= {CHANGE_SAME_AS_INHERITED, CHANGE_UNCHANGED}:
         return ROUTE_LIVE, REASON_SAME_AS_INHERITED
-    if _group_has_effective_value(group_fields, states):
+    if own_unused:
+        if _group_has_inherited_value(group_fields, states):
+            return ROUTE_REVIEW, REASON_OVERRIDES_INHERITED
+        restriction = _ordinary_group_restriction(group, sourced=sourced)
+        if restriction is not None:
+            return ROUTE_REVIEW, restriction
+        if _group_has_effective_value(group_fields, states):
+            return ROUTE_LIVE, REASON_OWN_UNUSED_ENTRY
+        return ROUTE_LIVE, REASON_MISSING_VALUE
+    if CHANGE_CHANGED in changes or _group_has_effective_value(group_fields, states):
         return ROUTE_REVIEW, REASON_CHANGES_EXISTING_VALUE
-    if group == _CULTIVATION_GROUP:
-        return ROUTE_REVIEW, REASON_CULTIVATION_METHODS
-    if sourced:
-        return ROUTE_REVIEW, REASON_SOURCES_NEED_REVIEW
-    if group not in ORDINARY_LOW_RISK_GROUPS:
-        return ROUTE_REVIEW, REASON_RISKY_GROUP
+    restriction = _ordinary_group_restriction(group, sourced=sourced)
+    if restriction is not None:
+        return ROUTE_REVIEW, restriction
     return ROUTE_LIVE, REASON_MISSING_VALUE
+
+
+def _ordinary_removal_reason(
+    group: str,
+    group_fields: tuple[str, ...],
+    changes: set[str],
+    states: Mapping[str, Mapping[str, Any]],
+    *,
+    sourced: bool,
+    own_unused: bool,
+) -> tuple[str, str]:
+    from farm.services.public_crop_proposals import (
+        CHANGE_INHERITS,
+        CHANGE_OVERRIDES_INHERITED,
+        CHANGE_REMOVED,
+        CHANGE_UNCHANGED,
+    )
+
+    if not own_unused or _ordinary_group_restriction(group, sourced=sourced) is not None:
+        return ROUTE_REVIEW, REASON_REMOVES_VALUE
+    pure_removal = changes <= {CHANGE_REMOVED, CHANGE_INHERITS, CHANGE_UNCHANGED}
+    if CHANGE_OVERRIDES_INHERITED in changes or (
+        _group_has_inherited_value(group_fields, states) and not pure_removal
+    ):
+        return ROUTE_REVIEW, REASON_OVERRIDES_INHERITED
+    return ROUTE_LIVE, REASON_OWN_UNUSED_ENTRY
 
 
 def _route_group(
@@ -377,6 +506,7 @@ def _route_group(
     fallbacks: Mapping[str, Any],
     protected: bool,
     sourced: bool,
+    own_unused: bool = False,
 ) -> GroupRoute:
     from farm.services.public_crop_provenance import can_write_protected_public_crop
 
@@ -393,11 +523,21 @@ def _route_group(
     if reason is not None:
         return _review(group, proposed_fields, reason)
     changes = _changes_of(proposed_fields, values, states, fallbacks)
-    if _removes_value(group, changes, states, values):
-        return _review(group, proposed_fields, REASON_REMOVES_VALUE)
+    removes = _removes_value(group, changes, states, values)
     if policy.tier == TIER_TRUSTED:
+        if removes:
+            if own_unused:
+                return _live(group, proposed_fields, REASON_OWN_UNUSED_ENTRY)
+            return _review(group, proposed_fields, REASON_REMOVES_VALUE)
         return _live(group, proposed_fields, REASON_TRUSTED_CONTRIBUTOR)
-    route, reason = _ordinary_addition_reason(group, group_fields, changes, states, sourced=sourced)
+    if removes:
+        route, reason = _ordinary_removal_reason(
+            group, group_fields, changes, states, sourced=sourced, own_unused=own_unused,
+        )
+    else:
+        route, reason = _ordinary_addition_reason(
+            group, group_fields, changes, states, sourced=sourced, own_unused=own_unused,
+        )
     return GroupRoute(group=group, fields=proposed_fields, route=route, reason=reason)
 
 
@@ -409,6 +549,7 @@ def route_field_groups(
     fallbacks: Mapping[str, Any],
     protected_groups: Collection[str] = (),
     sourced_groups: Collection[str] = (),
+    own_unused: bool = False,
 ) -> ContributionRouting:
     """Route every field group ``values`` touches.
 
@@ -428,6 +569,7 @@ def route_field_groups(
             fallbacks=fallbacks,
             protected=group in protected_groups,
             sourced=group in sourced_groups,
+            own_unused=own_unused,
         )
         for group, group_fields in proposal_field_groups(values.keys())
     ]
@@ -456,6 +598,11 @@ def route_entry_edit(
         name: _fallback_value(name, species_entry, species_snapshot) for name in states
     }
     protected = protected_groups_touched(public_crop, changes.keys(), species_entry=species_entry)
+    own_unused = (
+        not policy.publishes_everything
+        and policy.review_reason is None
+        and is_own_unused_entry(public_crop, policy.user)
+    )
     return route_field_groups(
         policy,
         values=changes,
@@ -463,6 +610,30 @@ def route_entry_edit(
         fallbacks=fallbacks,
         protected_groups=set(protected),
         sourced_groups=sourced_groups,
+        own_unused=own_unused,
+    )
+
+
+def route_new_general_entry(
+    policy: ContributionPolicy,
+    *,
+    payload: Mapping[str, Any],
+    sourced_groups: Collection[str] = (),
+    identity_review_reason: str | None = None,
+) -> ContributionRouting:
+    """Route a brand-new general (species-level) entry for an official species (#2578).
+
+    Every populated field group is a missing value on an empty entry: the
+    caller's tier publishes its live groups with the identity (ordinary:
+    ``ORDINARY_LOW_RISK_GROUPS``; trusted: all unprotected groups) and queues
+    everything else into one paired pending proposal.
+    """
+    return route_new_variety(
+        policy,
+        payload=payload,
+        general_entry=None,
+        sourced_groups=sourced_groups,
+        identity_review_reason=identity_review_reason,
     )
 
 
@@ -474,14 +645,14 @@ def route_new_variety(
     sourced_groups: Collection[str] = (),
     identity_review_reason: str | None = None,
 ) -> ContributionRouting:
-    """Route a new variety entry that would inherit from ``general_entry``.
+    """Route a new entry (variety inheriting from ``general_entry``, or new general entry).
 
-    The variety's identity goes live only for a caller who may publish
-    directly, when the published general entry exists and no exact identity
-    safeguard found an ambiguity (``identity_review_reason``). Then each of
-    its own values is judged as a change of an entry that inherits
-    everything, so overriding a meaningful general value is reviewed while a
-    genuinely missing low-risk value goes live with the identity.
+    The entry's identity goes live for a caller who may publish directly once
+    no exact identity safeguard or species-status check found a blocker
+    (``identity_review_reason``). Each populated value is judged against what
+    the entry inherits (empty for a new general entry), so overriding a
+    meaningful general value is reviewed while a genuinely missing low-risk
+    value goes live with the identity.
     """
     from farm.services.public_crop_proposals import _fallback_value, _field_states, _group_fields
     from farm.services.public_crop_provenance import field_group_key, is_group_protected_on_entry
@@ -491,8 +662,6 @@ def route_new_variety(
         whole_reason = None
     elif policy.review_reason is not None:
         whole_reason = policy.review_reason
-    elif general_entry is None:
-        whole_reason = REASON_NEW_GENERAL_ENTRY
     else:
         whole_reason = identity_review_reason
     if whole_reason is not None:

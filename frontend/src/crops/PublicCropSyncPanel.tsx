@@ -409,13 +409,16 @@ interface SyncFieldRowProps {
   libraryOrOwn: boolean;
   /** Shared values of this field go to review although the user's other values publish directly (#2419). */
   showsReviewHint: boolean;
+  /** Shared values of this field publish directly because nobody else uses the own entry (#2578). */
+  showsOwnUnusedHint: boolean;
   t: TFunction;
   locale: string;
   onChoiceChange: (choice: PublicCropSyncChoice) => void;
 }
 
 function SyncFieldRow({
-  change, choice, disabled, allowLocal, keepMineLocally, libraryOrOwn, showsReviewHint, t, locale, onChoiceChange,
+  change, choice, disabled, allowLocal, keepMineLocally, libraryOrOwn,
+  showsReviewHint, showsOwnUnusedHint, t, locale, onChoiceChange,
 }: SyncFieldRowProps) {
   const label = getPublicCropFormUnitFieldLabel(change.field, t);
   const isRichText = isRichTextSyncField(change.field);
@@ -524,6 +527,17 @@ function SyncFieldRow({
             sx={{ ml: 1, fontWeight: 400 }}
           >
             {t('library.sync.goesToReview')}
+          </Typography>
+        ) : null}
+        {showsOwnUnusedHint && choice === 'mine' ? (
+          <Typography
+            component="span"
+            variant="caption"
+            color="text.secondary"
+            data-testid={`public-crop-sync-own-unused-hint-${change.field}`}
+            sx={{ ml: 1, fontWeight: 400 }}
+          >
+            {t('library.sync.ownUnusedEntryHint')}
           </Typography>
         ) : null}
       </Typography>
@@ -738,6 +752,7 @@ export function PublicCropSyncPanel({
               keepMineLocally={keepMineLocally}
               libraryOrOwn={libraryOrOwn}
               showsReviewHint={showsReviewHints && Boolean(change.requires_review_for_push)}
+              showsOwnUnusedHint={showsReviewHints && !change.requires_review_for_push && change.push_live_reason === 'own_unused_entry'}
               t={t}
               locale={locale}
               onChoiceChange={(choice) => setChoice(change.field, choice)}

@@ -700,6 +700,8 @@ export interface PublicCropSyncFieldChange {
   requires_review_for_push?: boolean;
   /** Why a shared value of this field goes to review (#2419); null when it would publish directly. */
   push_review_reason?: CropLibraryContributionRouteReason | null;
+  /** Why a shared value of this field publishes directly (#2578); null when reviewed or inactive. */
+  push_live_reason?: CropLibraryContributionRouteReason | null;
   provenance?: PublicCropFieldProvenance | null;
 }
 
@@ -739,13 +741,14 @@ export interface CropLibraryContributionPolicy {
   reviews_everything: boolean;
 }
 
-/** Why a field group published directly or waits for review (#2419). */
+/** Why a field group published directly or waits for review (#2419, #2578). */
 export type CropLibraryContributionRouteReason =
   | 'missing_value'
   | 'same_as_inherited'
   | 'trusted_contributor'
   | 'library_editor'
   | 'new_identity'
+  | 'own_unused_entry'
   | 'protected'
   | 'changes_existing_value'
   | 'overrides_inherited'
@@ -759,6 +762,7 @@ export type CropLibraryContributionRouteReason =
   | 'declared_agent'
   | 'direct_publication_paused'
   | 'new_general_entry'
+  | 'species_pending'
   | 'possible_duplicate'
   | 'identity_ambiguous'
   | 'entry_not_published'

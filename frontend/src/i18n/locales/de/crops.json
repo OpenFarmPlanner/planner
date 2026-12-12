@@ -1624,6 +1624,7 @@
           "declared_agent": "von einem Agenten eingereicht",
           "direct_publication_paused": "direkte Veröffentlichung pausiert",
           "new_general_entry": "neuer allgemeiner Eintrag",
+          "species_pending": "Kulturart noch in Prüfung",
           "possible_duplicate": "mögliches Duplikat",
           "identity_ambiguous": "Zuordnung nicht eindeutig",
           "entry_not_published": "Eintrag nicht veröffentlicht"
@@ -2137,6 +2138,7 @@
       "proposalWithdrawn": "Dein offener Vorschlag wurde zurückgezogen, da die Werte wieder dem Bibliothekseintrag entsprechen.",
       "proposalNoOp": "Keine Änderungen einzureichen – die Werte entsprechen bereits dem Bibliothekseintrag.",
       "goesToReview": "wird zur Prüfung eingereicht",
+      "ownUnusedEntryHint": "direkt (eigener ungenutzter Eintrag)",
       "summaryPushMixed_one": "{{count}} Wert wird geteilt, davon {{review}} zur Prüfung",
       "summaryPushMixed_other": "{{count}} Werte werden geteilt, davon {{review}} zur Prüfung",
       "partlyPublished": "„{{name}}“ wurde abgeglichen. Ein Teil deiner Werte ist direkt veröffentlicht, der Rest wartet auf Prüfung durch die Moderation."
@@ -2473,6 +2475,10 @@
         "note": "Hinweis: {{note}}"
       },
       "liveShort": "Nicht von der Moderation geprüft",
+      "liveReasons": "Direkt veröffentlicht, weil: {{reasons}}",
+      "liveReason": {
+        "own_unused_entry": "eigener ungenutzter Eintrag"
+      },
       "revertedShort": "Von der Moderation zurückgenommen",
       "pairedPendingShort": "Rest in Prüfung: #{{id}}",
       "pairedShort": "Gehört zu #{{id}}",

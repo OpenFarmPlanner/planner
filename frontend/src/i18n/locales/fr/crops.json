@@ -1668,6 +1668,7 @@
           "declared_agent": "soumise par un agent",
           "direct_publication_paused": "publication directe suspendue",
           "new_general_entry": "nouvelle entrée générale",
+          "species_pending": "espèce de culture encore en cours d’examen",
           "possible_duplicate": "doublon possible",
           "identity_ambiguous": "affectation ambiguë",
           "entry_not_published": "entrée non publiée"
@@ -2192,6 +2193,7 @@
       "proposalWithdrawn": "Votre proposition en attente a été retirée car les valeurs correspondent à nouveau à la fiche de la bibliothèque.",
       "proposalNoOp": "Aucune modification à envoyer : les valeurs correspondent déjà à la fiche de la bibliothèque.",
       "goesToReview": "soumis à examen",
+      "ownUnusedEntryHint": "direct (propre entrée non utilisée)",
       "summaryPushMixed_one": "{{count}} valeur sera partagée, dont {{review}} soumise à examen",
       "summaryPushMixed_many": "{{count}} valeurs seront partagées, dont {{review}} soumises à examen",
       "summaryPushMixed_other": "{{count}} valeurs seront partagées, dont {{review}} soumises à examen",
@@ -2545,6 +2547,10 @@
         "note": "Remarque : {{note}}"
       },
       "liveShort": "Non examinée par la modération",
+      "liveReasons": "Publié directement car : {{reasons}}",
+      "liveReason": {
+        "own_unused_entry": "propre entrée non utilisée"
+      },
       "revertedShort": "Annulée par la modération",
       "pairedPendingShort": "Reste en cours d'examen : n° {{id}}",
       "pairedShort": "Liée au n° {{id}}",

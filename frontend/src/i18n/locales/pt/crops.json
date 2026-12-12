@@ -1666,6 +1666,7 @@
           "declared_agent": "enviada por um agente",
           "direct_publication_paused": "publicação direta suspensa",
           "new_general_entry": "nova entrada geral",
+          "species_pending": "espécie de cultura ainda em análise",
           "possible_duplicate": "possível duplicado",
           "identity_ambiguous": "atribuição ambígua",
           "entry_not_published": "entrada não publicada"
@@ -2190,6 +2191,7 @@
       "proposalWithdrawn": "A tua proposta pendente foi retirada porque os valores voltam a coincidir com a entrada da biblioteca.",
       "proposalNoOp": "Sem alterações para enviar — os valores já coincidem com a entrada da biblioteca.",
       "goesToReview": "enviado para análise",
+      "ownUnusedEntryHint": "direto (entrada própria não utilizada)",
       "summaryPushMixed_one": "Será partilhado {{count}} valor, {{review}} dos quais para análise",
       "summaryPushMixed_many": "Serão partilhados {{count}} valores, {{review}} dos quais para análise",
       "summaryPushMixed_other": "Serão partilhados {{count}} valores, {{review}} dos quais para análise",
@@ -2545,6 +2547,10 @@
         "note": "Nota: {{note}}"
       },
       "liveShort": "Não analisada pela moderação",
+      "liveReasons": "Publicado diretamente porque: {{reasons}}",
+      "liveReason": {
+        "own_unused_entry": "entrada própria não utilizada"
+      },
       "revertedShort": "Revertida pela moderação",
       "pairedPendingShort": "Restante em análise: n.º {{id}}",
       "pairedShort": "Associada ao n.º {{id}}",

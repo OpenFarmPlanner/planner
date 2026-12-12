@@ -63,6 +63,7 @@ import {
   buildGroupProvenancePayload,
   type GroupProvenanceDrafts,
 } from '../provenanceGroups';
+import { MODERATOR_REVIEW_REASONS, extractRoutingReasons } from '../routingReasons';
 
 /**
  * Approval metadata for new publications and version restores. These keys
@@ -110,23 +111,9 @@ export interface ChangeProposalQueueProps {
   onReviewDialogOpenChange?: (open: boolean) => void;
 }
 
-/** Review reasons a moderator gets explained; others are not shown (#2419). */
-const REVIEW_REASONS = new Set<CropLibraryContributionRouteReason>([
-  'protected', 'changes_existing_value', 'overrides_inherited', 'removes_value', 'cultivation_methods',
-  'risky_group', 'sources_need_review', 'identity', 'account_review_required', 'api_token', 'declared_agent',
-  'direct_publication_paused', 'new_general_entry', 'possible_duplicate', 'identity_ambiguous',
-  'entry_not_published',
-]);
-
 /** Why the policy queued a proposal instead of publishing it, once per reason. */
 function proposalReviewReasons(proposal: PublicCropChangeProposal): CropLibraryContributionRouteReason[] {
-  const routing = proposal.routing;
-  if (!routing) return [];
-  const reasons = [
-    ...(routing.whole_review_reason ? [routing.whole_review_reason] : []),
-    ...routing.groups.filter((group) => group.route === 'review').map((group) => group.reason),
-  ];
-  return [...new Set(reasons)].filter((reason) => REVIEW_REASONS.has(reason));
+  return extractRoutingReasons(proposal.routing, MODERATOR_REVIEW_REASONS, 'review');
 }
 
 /** Why a review cannot be approved, as the dialog states it. */

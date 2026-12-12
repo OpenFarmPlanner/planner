@@ -23,6 +23,11 @@ import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
 import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined';
 import type { CropLibraryContributionDetail } from '../../api/types';
 import { useTranslation } from '../../i18n';
+import {
+  CONTRIBUTOR_REVIEW_REASONS,
+  LIVE_ROUTING_REASONS,
+  extractRoutingReasons,
+} from '../routingReasons';
 import ChangeProposalGroupReview from './ChangeProposalGroupReview';
 import { contributionStatusColor } from './contributionStatus';
 
@@ -33,6 +38,7 @@ export interface ContributionDetailDialogProps {
   error: boolean;
   isProjectView: boolean;
   withdrawing: boolean;
+  showRoutingDetails?: boolean;
   formatDate: (value?: string | null) => string;
   onClose: () => void;
   onRetry: () => void;
@@ -47,6 +53,7 @@ export function ContributionDetailDialog({
   error,
   isProjectView,
   withdrawing,
+  showRoutingDetails = false,
   formatDate,
   onClose,
   onRetry,
@@ -60,6 +67,12 @@ export function ContributionDetailDialog({
 
   const canOpenLibraryEntry = detail?.public_crop.status === 'published';
   const showWithdrawButton = Boolean(detail && !isProjectView && detail.can_withdraw);
+  const liveReasons = showRoutingDetails && (detail?.status === 'live' || detail?.status === 'reverted')
+    ? extractRoutingReasons(detail.routing, LIVE_ROUTING_REASONS, 'live')
+    : [];
+  const reviewReasons = showRoutingDetails && detail?.status === 'pending'
+    ? extractRoutingReasons(detail.routing, CONTRIBUTOR_REVIEW_REASONS, 'review')
+    : [];
 
   return (
     <Dialog
@@ -185,6 +198,24 @@ export function ContributionDetailDialog({
                     date: detail.reverted_at ? formatDate(detail.reverted_at) : '',
                   })}
               </Alert>
+            ) : null}
+            {liveReasons.length > 0 ? (
+              <Typography variant="body2" color="text.secondary" data-testid="contribution-live-reasons">
+                {t('library.contributions.liveReasons', {
+                  reasons: liveReasons
+                    .map((reason) => t(`library.contributions.liveReason.${reason}`))
+                    .join(', '),
+                })}
+              </Typography>
+            ) : null}
+            {reviewReasons.length > 0 ? (
+              <Typography variant="body2" color="text.secondary" data-testid="contribution-review-reasons">
+                {t('library.moderation.contributions.reviewReasons', {
+                  reasons: reviewReasons
+                    .map((reason) => t(`library.moderation.contributions.reviewReason.${reason}`))
+                    .join(', '),
+                })}
+              </Typography>
             ) : null}
             {detail.paired_contribution ? (
               <Alert
