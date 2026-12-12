@@ -102,6 +102,96 @@ class CropApiTest(ProjectApiTestCase):
         supplier_names = {entry['supplier']['name'] for entry in response.data['supplier_data']}
         self.assertEqual(supplier_names, {'Supplier A', 'Supplier B'})
 
+    def test_crop_list_reuses_supplier_data_serializer_for_empty_single_and_multiple_offers(
+        self,
+    ) -> None:
+        from unittest.mock import patch
+
+        from farm.crops.serializers.suppliers import CropSupplierDataSerializer
+
+        supplier_a = Supplier.objects.create(
+            name='Supplier Alpha',
+            homepage_url='https://alpha.example',
+            project=self.project,
+        )
+        supplier_b = Supplier.objects.create(
+            name='Supplier Beta',
+            homepage_url='https://beta.example',
+            project=self.project,
+        )
+        crop_single = Crop.objects.create(name='Single Offer Crop', project=self.project)
+        crop_multi = Crop.objects.create(name='Multi Offer Crop', project=self.project)
+
+        # Zero offers across all crops: never constructs the nested offer serializer.
+        with patch(
+            'farm.crops.serializers.crops.CropSupplierDataSerializer',
+            wraps=CropSupplierDataSerializer,
+        ) as wrapped:
+            empty_response = self.client.get('/openfarmplanner/api/crops/')
+        self.assertEqual(empty_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(wrapped.call_count, 0)
+        self.assertTrue(
+            all(row['supplier_data'] == [] for row in empty_response.data['results'])
+        )
+
+        # Populate single and multiple offers while self.crop stays empty.
+        offer_single = CropSupplierData.objects.create(
+            crop=crop_single,
+            supplier=supplier_a,
+            project=self.project,
+            supplier_product_name='Single Product',
+            packaging_sizes=[{'size_value': 5, 'size_unit': 'g'}],
+        )
+        CropSupplierData.objects.create(
+            crop=crop_multi,
+            supplier=supplier_a,
+            project=self.project,
+            supplier_product_name='Multi Product A',
+            packaging_sizes=[{'size_value': 10, 'size_unit': 'g'}],
+        )
+        CropSupplierData.objects.create(
+            crop=crop_multi,
+            supplier=supplier_b,
+            project=self.project,
+            supplier_product_name='Multi Product B',
+            packaging_sizes=[{'size_value': 25, 'size_unit': 'g'}],
+        )
+
+        with patch(
+            'farm.crops.serializers.crops.CropSupplierDataSerializer',
+            wraps=CropSupplierDataSerializer,
+        ) as wrapped:
+            list_response = self.client.get('/openfarmplanner/api/crops/')
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(wrapped.call_count, 1)
+
+        rows_by_id = {row['id']: row['supplier_data'] for row in list_response.data['results']}
+        for crop in (self.crop, crop_single, crop_multi):
+            expected = CropSupplierDataSerializer(
+                crop.supplier_data.select_related('supplier').all(), many=True
+            ).data
+            self.assertEqual(rows_by_id[crop.id], list(expected))
+
+        # Writes and subsequent reads must reflect updated offers without stale caching.
+        patch_response = self.client.patch(
+            f'/openfarmplanner/api/crops/{crop_single.id}/',
+            {
+                'supplier_data_input': [
+                    {
+                        'id': offer_single.id,
+                        'supplier_id': supplier_a.id,
+                        'supplier_product_name': 'Updated Single Product',
+                    },
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(patch_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            patch_response.data['supplier_data'][0]['supplier_product_name'],
+            'Updated Single Product',
+        )
+
     def test_crop_create(self):
         data = {
             'name': 'New Crop',
