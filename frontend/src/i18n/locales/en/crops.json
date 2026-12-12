@@ -1489,6 +1489,11 @@
         "reviewNoteHint": "Shown with the decision. When rejecting, briefly give the reason.",
         "approveSuccess": "The contribution was approved and is now in the library.",
         "rejectSuccess": "The contribution was rejected.",
+        "undoReject": "Undo",
+        "undoRejectSuccess": "The rejection was undone. The contribution is pending again.",
+        "undoRejectConflict": "The rejection cannot be undone because this contribution has already been acted on.",
+        "undoRejectExpired": "The time to undo this rejection has expired.",
+        "undoRejectError": "The rejection could not be undone.",
         "groups": {
           "inheritedValue": "{{value}} (inherited)",
           "current": "Current",

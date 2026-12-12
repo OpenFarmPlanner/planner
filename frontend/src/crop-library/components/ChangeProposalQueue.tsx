@@ -106,6 +106,8 @@ export interface ChangeProposalQueueProps {
   onManageContributor?: (userId: number) => void;
   /** Explains the policy's review reasons and the published half (#2419, only once active). */
   showRoutingDetails?: boolean;
+  /** Reports whether the review dialog is open so overlapping snackbars stay clear of its actions (#2380). */
+  onReviewDialogOpenChange?: (open: boolean) => void;
 }
 
 /** Review reasons a moderator gets explained; others are not shown (#2419). */
@@ -172,6 +174,7 @@ export default function ChangeProposalQueue({
   onBulkApprove,
   onManageContributor,
   showRoutingDetails = false,
+  onReviewDialogOpenChange,
 }: ChangeProposalQueueProps) {
   const { t, i18n } = useTranslation('crops');
   const theme = useTheme();
@@ -212,6 +215,13 @@ export default function ChangeProposalQueue({
   const toggleAllShown = (): void => {
     setSelectedIds(allShownSelected ? new Set() : new Set(shown.map((proposal) => proposal.id)));
   };
+
+  useEffect(() => {
+    onReviewDialogOpenChange?.(reviewing !== null);
+    return () => {
+      if (reviewing !== null) onReviewDialogOpenChange?.(false);
+    };
+  }, [reviewing, onReviewDialogOpenChange]);
 
   useEffect(() => {
     if (!reviewing) return undefined;

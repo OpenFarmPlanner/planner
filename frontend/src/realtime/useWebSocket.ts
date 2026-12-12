@@ -14,6 +14,7 @@ interface UseWebSocketOptions {
   path: string | null;
   onEvent: (event: WebSocketEvent) => void;
   onFallbackPoll?: () => void;
+  onReconnect?: () => void;
   heartbeatMs?: number;
   fallbackPollMs?: number;
 }
@@ -59,15 +60,18 @@ export function useWebSocket({
   path,
   onEvent,
   onFallbackPoll,
+  onReconnect,
   heartbeatMs = DEFAULT_HEARTBEAT_MS,
   fallbackPollMs = DEFAULT_FALLBACK_POLL_MS,
 }: UseWebSocketOptions): void {
   const eventRef = useRef(onEvent);
   const fallbackRef = useRef(onFallbackPoll);
+  const reconnectRef = useRef(onReconnect);
   useEffect(() => {
     eventRef.current = onEvent;
     fallbackRef.current = onFallbackPoll;
-  }, [onEvent, onFallbackPoll]);
+    reconnectRef.current = onReconnect;
+  }, [onEvent, onFallbackPoll, onReconnect]);
 
   useEffect(() => {
     if (!path) return undefined;
@@ -77,6 +81,7 @@ export function useWebSocket({
     let heartbeatTimer: number | null = null;
     let fallbackTimer: number | null = null;
     let attempt = 0;
+    let hasOpenedOnce = false;
     let disposed = false;
 
     const clearTimer = (timer: number | null): void => {
@@ -90,9 +95,14 @@ export function useWebSocket({
       if (disposed || (socket && socket.readyState <= WebSocket.OPEN)) return;
       socket = new WebSocket(buildWebSocketUrl(path));
       socket.onopen = () => {
+        const isReconnect = hasOpenedOnce || attempt > 0;
+        hasOpenedOnce = true;
         attempt = 0;
         clearTimer(fallbackTimer);
         fallbackTimer = null;
+        if (isReconnect) {
+          reconnectRef.current?.();
+        }
         heartbeatTimer = window.setInterval(() => {
           if (socket?.readyState === WebSocket.OPEN) {
             socket.send(JSON.stringify({ type: 'ping' }));

@@ -456,8 +456,22 @@ class PublicCropProposalFeedbackTest(DRFAPITestCase):
             format='json',
         )
 
-    def _notifications(self, client: APIClient) -> list[dict[str, Any]]:
-        response = client.get('/openfarmplanner/api/notifications/')
+    def _notifications(
+        self, client: APIClient, *, after_undo_window: bool = False,
+    ) -> list[dict[str, Any]]:
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+
+        if after_undo_window:
+            future = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 1)
+            with mock.patch('django.utils.timezone.now', return_value=future):
+                response = client.get('/openfarmplanner/api/notifications/')
+        else:
+            response = client.get('/openfarmplanner/api/notifications/')
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         return response.data['results']
 
@@ -468,7 +482,9 @@ class PublicCropProposalFeedbackTest(DRFAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(response.data['review_note'], 'Please cite a source.\nThanks!')
-        [notification] = self._notifications(self.contributor_client)
+        # Held during the undo window so an undone rejection is never seen (#2380).
+        self.assertEqual(self._notifications(self.contributor_client), [])
+        [notification] = self._notifications(self.contributor_client, after_undo_window=True)
         self.assertEqual(
             notification['notification_type'],
             Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
@@ -484,7 +500,7 @@ class PublicCropProposalFeedbackTest(DRFAPITestCase):
             (notification['target_type'], notification['target_id']),
             (Notification.TARGET_PUBLIC_CROP, self.entry.pk),
         )
-        self.assertEqual(self._notifications(self.bystander_client), [])
+        self.assertEqual(self._notifications(self.bystander_client, after_undo_window=True), [])
 
     def test_the_crop_is_named_in_the_contributors_language(self):
         species = CropSpecies.objects.create(name='Spinacia oleracea')
@@ -500,7 +516,7 @@ class PublicCropProposalFeedbackTest(DRFAPITestCase):
 
         self._reject(self._proposal(), {'review_note': 'Please cite a source.'})
 
-        [notification] = self._notifications(self.contributor_client)
+        [notification] = self._notifications(self.contributor_client, after_undo_window=True)
         self.assertEqual(notification['context']['name'], 'Spinach (Matador)')
 
     def test_an_approval_carries_its_note_and_a_blank_note_is_left_out(self):
@@ -539,7 +555,8 @@ class PublicCropProposalFeedbackTest(DRFAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.status, PublicCrop.STATUS_REMOVED)
-        [notification] = self._notifications(self.contributor_client)
+        self.assertEqual(self._notifications(self.contributor_client), [])
+        [notification] = self._notifications(self.contributor_client, after_undo_window=True)
         self.assertEqual(notification['context']['kind'], PublicCropChangeProposal.KIND_NEW_PUBLISH)
         self.assertEqual(notification['context']['review_note'], 'This variety already exists.')
         self.assertEqual((notification['target_type'], notification['target_id']), ('', None))
@@ -1196,3 +1213,304 @@ class PublicCropBulkApprovalTest(ProposalReviewCase):
         )
         proposal.refresh_from_db()
         self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+
+class PublicCropProposalRejectionUndoTest(ProposalReviewCase):
+    """Undo accidental single rejections in the contributions queue (#2380)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.contributor_client = APIClient()
+        self.contributor_client.force_authenticate(user=self.contributor)
+        self.other_moderator = User.objects.create_user(
+            username='other-undo-mod', email='other-undo-mod@example.com',
+            password='pw', is_active=True,
+        )
+        grant_public_library_moderator_access(self.other_moderator)
+        self.other_moderator_client = APIClient()
+        self.other_moderator_client.force_authenticate(user=self.other_moderator)
+
+    def _reject(self, proposal: PublicCropChangeProposal, review_note: str = 'Accidental reject.'):
+        return self.client.post(
+            f'{API}{proposal.public_crop_id}/change-proposals/{proposal.pk}/reject/',
+            {'review_note': review_note},
+            format='json',
+        )
+
+    def _undo(
+        self,
+        proposal: PublicCropChangeProposal,
+        body: dict[str, Any],
+        *,
+        client: APIClient | None = None,
+    ):
+        return (client or self.client).post(
+            f'{API}{proposal.public_crop_id}/change-proposals/{proposal.pk}/undo-reject/',
+            body,
+            format='json',
+        )
+
+    def _notifications(self, *, after_undo_window: bool = False) -> list[dict[str, Any]]:
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+
+        if after_undo_window:
+            future = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 2)
+            with mock.patch('django.utils.timezone.now', return_value=future):
+                response = self.contributor_client.get('/openfarmplanner/api/notifications/')
+        else:
+            response = self.contributor_client.get('/openfarmplanner/api/notifications/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data['results']
+
+    def test_undo_edit_rejection_restores_pending_clears_review_and_suppresses_notification(self):
+        from farm.services.public_crop_proposal_dedupe import edit_dedupe_key
+
+        entry = self._entry(notes='Original notes')
+        proposal = self._submit(entry, {'notes': 'Updated notes'})
+        expected_dedupe_key = edit_dedupe_key(self.contributor.pk, entry.pk)
+        proposal.active_dedupe_key = expected_dedupe_key
+        proposal.save(update_fields=['active_dedupe_key'])
+
+        reject_response = self._reject(proposal, review_note='Clicked by mistake.')
+        self.assertEqual(reject_response.status_code, status.HTTP_200_OK, reject_response.data)
+        undo_meta = reject_response.data['rejection_undo']
+        self.assertTrue(undo_meta['token'])
+        self.assertEqual(self._notifications(), [])
+
+        undo_response = self._undo(proposal, {
+            'undo_token': undo_meta['token'],
+            'expected_proposal_updated_at': reject_response.data['updated_at'],
+            'expected_proposal_revision': reject_response.data['revision'],
+        })
+        self.assertEqual(undo_response.status_code, status.HTTP_200_OK, undo_response.data)
+        self.assertEqual(undo_response.data['status'], PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(undo_response.data['reviewed_by_label'], '')
+        self.assertIsNone(undo_response.data['reviewed_at'])
+        self.assertEqual(undo_response.data['review_note'], '')
+
+        proposal.refresh_from_db()
+        entry.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(proposal.proposed_data['notes'], 'Updated notes')
+        self.assertIsNone(proposal.reviewed_by)
+        self.assertIsNone(proposal.reviewed_at)
+        self.assertEqual(proposal.review_note, '')
+        self.assertEqual(proposal.active_dedupe_key, expected_dedupe_key)
+        self.assertIsNone(proposal.rejection_undo_token)
+        self.assertIsNone(proposal.rejection_undo_expires_at)
+        self.assertIsNone(proposal.rejection_notification_id)
+        self.assertEqual(entry.notes, 'Original notes')
+        self.assertEqual(self._notifications(after_undo_window=True), [])
+
+        # Approving afterwards applies the edit and delivers only the approved notification.
+        approve_response = self._approve(proposal, review_note='Looks good!')
+        self.assertEqual(approve_response.status_code, status.HTTP_200_OK, approve_response.data)
+        entry.refresh_from_db()
+        self.assertEqual(entry.notes, 'Updated notes')
+        [notification] = self._notifications(after_undo_window=True)
+        self.assertEqual(
+            notification['context']['status'], PublicCropChangeProposal.STATUS_APPROVED,
+        )
+        self.assertEqual(notification['context']['review_note'], 'Looks good!')
+
+    def test_undo_new_entry_rejection_restores_draft_and_allows_subsequent_publish(self):
+        draft = PublicCrop.objects.create(
+            name='Spinat', variety='Matador', status=PublicCrop.STATUS_DRAFT,
+            crop_species=self.species, created_by=self.contributor, row_spacing_m=0.25,
+        )
+        proposal = PublicCropChangeProposal.objects.create(
+            public_crop=draft, proposed_by=self.contributor, summary='New publish',
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            proposed_data={'_source_crop_id': None, '_publish_as_general': False},
+        )
+
+        reject_response = self._reject(proposal, review_note='Oops.')
+        self.assertEqual(reject_response.status_code, status.HTTP_200_OK, reject_response.data)
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, PublicCrop.STATUS_REMOVED)
+        self.assertEqual(draft.removal_reason, PublicCrop.REMOVAL_REASON_PROPOSAL_REJECTED)
+        self.assertEqual(self._notifications(), [])
+
+        undo_response = self._undo(proposal, {
+            'undo_token': reject_response.data['rejection_undo']['token'],
+            'expected_proposal_updated_at': reject_response.data['updated_at'],
+            'expected_proposal_revision': reject_response.data['revision'],
+        })
+        self.assertEqual(undo_response.status_code, status.HTTP_200_OK, undo_response.data)
+
+        draft.refresh_from_db()
+        proposal.refresh_from_db()
+        self.assertEqual(draft.status, PublicCrop.STATUS_DRAFT)
+        self.assertEqual(draft.removal_reason, '')
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertIsNone(proposal.reviewed_by)
+        self.assertIsNone(proposal.reviewed_at)
+        self.assertEqual(proposal.review_note, '')
+        self.assertEqual(self._notifications(after_undo_window=True), [])
+
+        approve_response = self._approve(proposal)
+        self.assertEqual(approve_response.status_code, status.HTTP_200_OK, approve_response.data)
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, PublicCrop.STATUS_PUBLISHED)
+        [notification] = self._notifications(after_undo_window=True)
+        self.assertEqual(
+            notification['context']['status'], PublicCropChangeProposal.STATUS_APPROVED,
+        )
+
+    def test_rejection_stands_after_window_expires_and_late_undo_is_refused(self):
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+
+        entry = self._entry()
+        proposal = self._submit(entry, {'notes': 'Will stay rejected.'})
+        reject_response = self._reject(proposal, review_note='Needs a source.')
+        self.assertEqual(reject_response.status_code, status.HTTP_200_OK, reject_response.data)
+
+        expired_at = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 1)
+        with mock.patch('django.utils.timezone.now', return_value=expired_at):
+            late_undo = self._undo(proposal, {
+                'undo_token': reject_response.data['rejection_undo']['token'],
+                'expected_proposal_updated_at': reject_response.data['updated_at'],
+                'expected_proposal_revision': reject_response.data['revision'],
+            })
+            notices_resp = self.contributor_client.get('/openfarmplanner/api/notifications/')
+            notices = notices_resp.data['results']
+
+        self.assertEqual(late_undo.status_code, status.HTTP_409_CONFLICT, late_undo.data)
+        self.assertEqual(late_undo.data['code'], 'rejection_undo_expired')
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_REJECTED)
+        self.assertEqual(len(notices), 1)
+        self.assertEqual(notices[0]['context']['status'], PublicCropChangeProposal.STATUS_REJECTED)
+        self.assertEqual(notices[0]['context']['review_note'], 'Needs a source.')
+
+    def test_concurrent_actions_and_partial_approvals_refuse_undo_without_overwriting(self):
+        # 1. Another moderator modifies/re-handles the proposal after rejection.
+        entry = self._entry(notes='Initial')
+        proposal = self._submit(entry, {'notes': 'Edited'})
+        reject_response = self._reject(proposal, review_note='First')
+        token = reject_response.data['rejection_undo']['token']
+        PublicCropChangeProposal.objects.filter(pk=proposal.pk).update(
+            reviewed_by=self.other_moderator, review_note='Reviewed by second moderator',
+        )
+
+        conflict_1 = self._undo(proposal, {'undo_token': token})
+        self.assertEqual(conflict_1.status_code, status.HTTP_409_CONFLICT, conflict_1.data)
+        self.assertEqual(conflict_1.data['code'], 'rejection_undo_conflict')
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.reviewed_by, self.other_moderator)
+        self.assertEqual(proposal.review_note, 'Reviewed by second moderator')
+
+        # 2. Another moderator restores a rejected new-entry draft -> undo must not revert it.
+        draft = PublicCrop.objects.create(
+            name='Spinat', variety='Lazio', status=PublicCrop.STATUS_DRAFT,
+            crop_species=self.species, created_by=self.contributor,
+        )
+        draft_proposal = PublicCropChangeProposal.objects.create(
+            public_crop=draft, proposed_by=self.contributor, summary='New draft',
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            proposed_data={'_source_crop_id': None, '_publish_as_general': False},
+        )
+        draft_reject = self._reject(draft_proposal)
+        restore_resp = self.other_moderator_client.post(f'{API}{draft.pk}/restore/')
+        self.assertEqual(restore_resp.status_code, status.HTTP_200_OK, restore_resp.data)
+
+        conflict_2 = self._undo(draft_proposal, {
+            'undo_token': draft_reject.data['rejection_undo']['token'],
+        })
+        self.assertEqual(conflict_2.status_code, status.HTTP_409_CONFLICT, conflict_2.data)
+        self.assertEqual(conflict_2.data['code'], 'rejection_undo_conflict')
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, PublicCrop.STATUS_PUBLISHED)
+
+        # 3. Partially approved proposal cannot be undone via undo-reject.
+        partial_entry = self._entry('Giant', notes='Old', row_spacing_m=0.2)
+        partial_proposal = self._submit(partial_entry, {'notes': 'New', 'row_spacing_m': 0.3})
+        partial_resp = self._approve(partial_proposal, group_decisions=[
+            {'group': 'notes', 'decision': 'accept', 'note': ''},
+            {'group': 'row_spacing_m', 'decision': 'reject', 'note': 'Keep 0.2'},
+        ])
+        self.assertEqual(partial_resp.status_code, status.HTTP_200_OK, partial_resp.data)
+        self.assertNotIn('rejection_undo', partial_resp.data)
+
+        conflict_3 = self._undo(partial_proposal, {'undo_token': 'any-token'})
+        self.assertEqual(conflict_3.status_code, status.HTTP_409_CONFLICT, conflict_3.data)
+        self.assertEqual(conflict_3.data['code'], 'rejection_undo_conflict')
+        partial_entry.refresh_from_db()
+        self.assertEqual(partial_entry.notes, 'New')
+
+    def test_undo_permissions_token_scoping_and_replay_protection(self):
+        entry = self._entry()
+        proposal = self._submit(entry, {'notes': 'Scoped'})
+        reject_response = self._reject(proposal)
+        token = reject_response.data['rejection_undo']['token']
+
+        # Listing proposals never exposes the undo token to anyone.
+        for client in (self.client, self.contributor_client):
+            listed = client.get(f'{API}{entry.pk}/change-proposals/')
+            self.assertEqual(listed.status_code, status.HTTP_200_OK)
+            for item in listed.data:
+                self.assertNotIn('rejection_undo', item)
+                self.assertNotIn('rejection_undo_token', item)
+
+        # Non-moderator is forbidden; different moderator is refused with conflict.
+        contributor_undo = self._undo(
+            proposal, {'undo_token': token}, client=self.contributor_client,
+        )
+        self.assertEqual(contributor_undo.status_code, status.HTTP_403_FORBIDDEN)
+        other_mod_undo = self._undo(
+            proposal, {'undo_token': token}, client=self.other_moderator_client,
+        )
+        self.assertEqual(other_mod_undo.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(other_mod_undo.data['code'], 'rejection_undo_conflict')
+
+        # Missing token is 400; wrong token is 409.
+        missing = self._undo(proposal, {})
+        self.assertEqual(missing.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(missing.data['code'], 'undo_token_required')
+        wrong = self._undo(proposal, {'undo_token': 'wrong-token'})
+        self.assertEqual(wrong.status_code, status.HTTP_409_CONFLICT)
+
+        # Valid undo succeeds once; second replay fails with conflict.
+        first = self._undo(proposal, {
+            'undo_token': token,
+            'expected_proposal_updated_at': reject_response.data['updated_at'],
+            'expected_proposal_revision': reject_response.data['revision'],
+        })
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        replay = self._undo(proposal, {'undo_token': token})
+        self.assertEqual(replay.status_code, status.HTTP_409_CONFLICT)
+
+    def test_undo_succeeds_when_contributor_filed_a_new_pending_proposal_meanwhile(self):
+        from farm.services.public_crop_proposal_dedupe import edit_dedupe_key
+
+        entry = self._entry(notes='Base')
+        first_proposal = self._submit(entry, {'notes': 'First edit'})
+        reject_response = self._reject(first_proposal)
+
+        # Contributor submits a fresh pending proposal before undo runs, taking active_dedupe_key.
+        second_proposal = self._submit(entry, {'notes': 'Second edit'})
+        second_proposal.active_dedupe_key = edit_dedupe_key(self.contributor.pk, entry.pk)
+        second_proposal.save(update_fields=['active_dedupe_key'])
+
+        undo_response = self._undo(first_proposal, {
+            'undo_token': reject_response.data['rejection_undo']['token'],
+        })
+        self.assertEqual(undo_response.status_code, status.HTTP_200_OK, undo_response.data)
+        first_proposal.refresh_from_db()
+        second_proposal.refresh_from_db()
+        self.assertEqual(first_proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertIsNone(first_proposal.active_dedupe_key)
+        self.assertEqual(second_proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(
+            second_proposal.active_dedupe_key, edit_dedupe_key(self.contributor.pk, entry.pk),
+        )

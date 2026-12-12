@@ -1531,6 +1531,11 @@
         "reviewNoteHint": "Affiché avec la décision. En cas de refus, indiquez brièvement la raison.",
         "approveSuccess": "La contribution a été approuvée et figure désormais dans la bibliothèque.",
         "rejectSuccess": "La contribution a été refusée.",
+        "undoReject": "Annuler",
+        "undoRejectSuccess": "Le refus a été annulé. La contribution est de nouveau en attente.",
+        "undoRejectConflict": "Impossible d'annuler ce refus, car cette contribution a déjà fait l'objet d'une autre action.",
+        "undoRejectExpired": "Le délai pour annuler ce refus est écoulé.",
+        "undoRejectError": "Impossible d'annuler le refus.",
         "groups": {
           "inheritedValue": "{{value}} (hérité)",
           "current": "Actuel",

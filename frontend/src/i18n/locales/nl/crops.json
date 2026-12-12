@@ -1489,6 +1489,11 @@
         "reviewNoteHint": "Wordt getoond bij de beslissing. Geef bij een afwijzing kort de reden.",
         "approveSuccess": "De bijdrage is goedgekeurd en staat nu in de bibliotheek.",
         "rejectSuccess": "De bijdrage is afgewezen.",
+        "undoReject": "Ongedaan maken",
+        "undoRejectSuccess": "De afwijzing is ongedaan gemaakt. De bijdrage staat weer open.",
+        "undoRejectConflict": "De afwijzing kan niet ongedaan worden gemaakt, omdat deze bijdrage intussen al anders is behandeld.",
+        "undoRejectExpired": "De tijd om deze afwijzing ongedaan te maken is verstreken.",
+        "undoRejectError": "De afwijzing kon niet ongedaan worden gemaakt.",
         "groups": {
           "inheritedValue": "{{value}} (overgeërfd)",
           "current": "Huidig",

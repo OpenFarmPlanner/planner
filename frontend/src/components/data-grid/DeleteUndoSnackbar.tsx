@@ -1,7 +1,8 @@
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlineOutlined';
-import { Box, Button, Portal, Snackbar, Typography } from '@mui/material';
+import { Box, Button, Portal, Snackbar, Typography, type SnackbarOrigin } from '@mui/material';
 
 export const DELETE_UNDO_DURATION_MS = 10000;
+const DEFAULT_ANCHOR_ORIGIN: SnackbarOrigin = { vertical: 'bottom', horizontal: 'center' };
 
 interface DeleteUndoSnackbarProps {
   open: boolean;
@@ -9,6 +10,9 @@ interface DeleteUndoSnackbarProps {
   undoLabel: string;
   offsetIndex?: number;
   testId?: string;
+  anchorOrigin?: SnackbarOrigin;
+  autoHideDuration?: number;
+  disabled?: boolean;
   onClose: (reason?: string) => void;
   onUndo: () => void;
 }
@@ -19,6 +23,9 @@ export function DeleteUndoSnackbar({
   undoLabel,
   offsetIndex = 0,
   testId = 'delete-undo-snackbar',
+  anchorOrigin = DEFAULT_ANCHOR_ORIGIN,
+  autoHideDuration = DELETE_UNDO_DURATION_MS,
+  disabled = false,
   onClose,
   onUndo,
 }: DeleteUndoSnackbarProps) {
@@ -26,15 +33,15 @@ export function DeleteUndoSnackbar({
     <Portal>
       <Snackbar
         open={open}
-        autoHideDuration={DELETE_UNDO_DURATION_MS}
+        autoHideDuration={autoHideDuration}
         onClose={(_event, reason) => {
           if (reason === 'clickaway') {
             return;
           }
           onClose(reason);
         }}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        sx={{ mb: offsetIndex * 7 }}
+        anchorOrigin={anchorOrigin}
+        sx={anchorOrigin.vertical === 'top' ? { mt: offsetIndex * 7 } : { mb: offsetIndex * 7 }}
       >
         <Box
           role="status"
@@ -89,6 +96,7 @@ export function DeleteUndoSnackbar({
               aria-label={`${undoLabel}: ${message}`}
               size="small"
               variant="text"
+              disabled={disabled}
               onClick={onUndo}
               sx={{
                 minHeight: 36,

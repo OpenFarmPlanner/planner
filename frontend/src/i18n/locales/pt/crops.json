@@ -1529,6 +1529,11 @@
         "reviewNoteHint": "São apresentados com a decisão. Em caso de rejeição, indique brevemente o motivo.",
         "approveSuccess": "A contribuição foi aprovada e já está na biblioteca.",
         "rejectSuccess": "A contribuição foi rejeitada.",
+        "undoReject": "Anular",
+        "undoRejectSuccess": "A rejeição foi anulada. A contribuição está novamente pendente.",
+        "undoRejectConflict": "Não é possível anular a rejeição porque já houve outra ação sobre esta contribuição.",
+        "undoRejectExpired": "O prazo para anular esta rejeição expirou.",
+        "undoRejectError": "Não foi possível anular a rejeição.",
         "groups": {
           "inheritedValue": "{{value}} (herdado)",
           "current": "Atual",
