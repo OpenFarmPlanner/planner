@@ -30,7 +30,9 @@ export function hasApplicationErrorSite(error: unknown, filename?: string): bool
   return Boolean(site && ownedScript(site) && !/\/assets\/(?:react|mui|muiIcons|muiDataGrid|i18n)-[^/]+\.js(?:[:?#]|$)/.test(site));
 }
 
-export function reportRuntimeIncident(error: unknown, category: RuntimeCategory, filename?: string): boolean {
+export function reportRuntimeIncident(
+  error: unknown, category: RuntimeCategory, filename?: string, routeArea?: unknown,
+): boolean {
   if (isExpectedTransportFailure(error) || axios.isAxiosError(error) || isRouteErrorResponse(error)
     || (error instanceof Error && (axios.isAxiosError(error.cause) || error.name === 'AuthApiError'))) return false;
   if (category === 'chunk_recovery' && isChunkReloadPending()) return false;
@@ -39,6 +41,6 @@ export function reportRuntimeIncident(error: unknown, category: RuntimeCategory,
   if (category === 'application_error' || category === 'application_rejection') {
     if (!hasApplicationErrorSite(error, filename)) return false;
   }
-  reportApplicationIncident(error, category, 'app_runtime');
+  reportApplicationIncident(error, category, 'app_runtime', 0, 'unknown', 'unknown', routeArea);
   return true;
 }

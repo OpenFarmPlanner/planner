@@ -26,6 +26,30 @@ Third-party scripts, browser extensions, HTTP rejections and deliberate navigati
 are excluded. Error objects are deduplicated across handlers in the current document.
 There is no console interception. Delivery requires a reachable API.
 
+## Interpreting a route failure
+
+For `route_render`, the area and frontend release comparison describe **only the
+event that triggered the email**. Neither value enters the grouping key. The
+occurrence count can include other areas, releases and clients.
+
+- **Sampled route area** comes from the matched leaf route's static
+  [registration](../frontend/src/App.tsx). A wildcard, missing registration or
+  old client gives `unknown`. Use the area to choose a synthetic recovery test.
+  It identifies where the failure surfaced. Shared layouts and loaders can also
+  fail there. There is no stable application-owned error-site ID in the current
+  boundary, so it sends no script or stack location.
+- **Sampled frontend release vs API** compares the version embedded by
+  [Vite](../frontend/vite.config.ts) from `backend/config/version.py` at build
+  time with the serving API release. Check for an old tab or cached assets on
+  `older`, or a deployment mismatch on `newer`. The comparison is a client
+  hint. `same` means equal release numbers and cannot distinguish rebuilds of
+  that release. Missing information gives `unknown`.
+
+The December 8 and 10, 2026 reports on API 1.348.0 predate these diagnostics.
+Both reports were accepted (HTTP 204). Neither identified a route or bundle.
+The later Firefox/WebKit delivery correction changed the referrer policy.
+There is insufficient evidence to assign either failure to a page or a shared cause.
+
 ## Configuration and data
 
 Production inherits `REGISTRATION_ALERT_EMAILS`, then `ADMINS`, unless
@@ -38,10 +62,12 @@ Production uses the existing shared `CACHE_REDIS_URL` across workers.
 The browser sends a JSON POST of at most 768 bytes to the first-party
 `/api/client-errors/application/` endpoint. API incidents require an authenticated
 session. Runtime incidents also work before login. Session CSRF checks apply.
-The body carries only allowlisted category, operation, status, field, code and UI
-locale. Unknown identifiers become `unknown` before transmission. The recipient
-and subject are fixed by the server, which adds UTC time and its installed release.
-This release identifies the serving API. A stale browser bundle can be older.
+The body carries allowlisted category, operation, status, field, code and UI
+locale. Only `route_render` accepts the optional `area` and `client_release`.
+The browser sends only registered areas or `unknown`. Django checks the area
+allowlist, accepts only `unknown` or three bounded decimal version components,
+then discards the raw version. The recipient and subject are fixed by the
+server, which adds UTC time and its installed API release.
 There are no project IDs, full URLs, field values, accounts, exception messages,
 stacks, or script paths in the incident data. Request cookies and the CSRF token
 are used only by the ordinary same-origin session transport. The reporter sends no
@@ -84,5 +110,5 @@ For the browser journey set `DJANGO_ENV=development`, `DEPLOYMENT_ENVIRONMENT=de
 `OPERATOR_ALERT_EMAILS=capture@example.invalid`. The console captures mail locally.
 
 1. From `frontend/`, run `npm run build` then `npx playwright test crop-rotation-break-save.spec.ts --project=chromium`. The normal E2E setup creates and cleans up its own synthetic scenario and temporarily intercepts one write to its own variety. It checks the localized message, retained draft, one first-party report, then a successful save and reopen. Inspect the console capture for one application incident with `crop_save`, status 400 and `rotation_break_years`.
-2. Run `npx vitest run src/__tests__/errors.test.ts src/__tests__/RouteErrorBoundary.test.tsx src/__tests__/runtimeIncidents.test.tsx` to check recognized validation without alerts, every supported language, and browser recovery.
+2. Run `npx vitest run src/__tests__/errors.test.ts src/__tests__/RouteErrorBoundary.test.tsx src/__tests__/runtimeIncidents.test.tsx` to check recognized validation without alerts, every supported language, and browser recovery. The boundary cases exercise two registered areas and an unknown route, including private path and query values that must stay out of the report.
 3. From `backend/`, run `pdm run pytest -o addopts= accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py`. The in-memory transport checks the first alert, repeated events, cooldown, later-release recurrence, mail exceptions and zero sends. The registration suite also exercises the existing independent generic 500 mail path.

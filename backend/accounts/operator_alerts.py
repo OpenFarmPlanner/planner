@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -26,6 +27,23 @@ RUNTIME_CATEGORIES = {
     'application_rejection',
     'chunk_recovery',
 }
+ROUTE_AREAS = {
+    'unknown',
+    'public',
+    'auth',
+    'projects',
+    'dashboard',
+    'areas',
+    'crops',
+    'library',
+    'planting_plans',
+    'calendar',
+    'harvest',
+    'demand',
+    'suppliers',
+    'notifications',
+}
+RELEASE = re.compile(r'(?:0|[1-9][0-9]{0,3})(?:\.(?:0|[1-9][0-9]{0,3})){2}')
 API_CATEGORIES = {
     'unknown_field',
     'unknown_code',
@@ -65,6 +83,21 @@ TRIAGE = {
 }
 
 
+def _compare_release(value: str) -> str | None:
+    """Discard the untrusted version after comparing its bounded numeric components."""
+    if value == 'unknown':
+        return 'unknown'
+    if not RELEASE.fullmatch(value):
+        return None
+    if not RELEASE.fullmatch(settings.APP_VERSION):
+        return 'unknown'
+    client = tuple(map(int, value.split('.')))
+    api = tuple(map(int, settings.APP_VERSION.split('.')))
+    if client == api:
+        return 'same'
+    return 'older' if client < api else 'newer'
+
+
 @dataclass(frozen=True)
 class Incident:
     category: str
@@ -73,29 +106,32 @@ class Incident:
     field: str = 'unknown'
     code: str = 'unknown'
     locale: str = 'unknown'
+    area: str = 'unknown'
+    build_relation: str = 'unknown'
 
     @classmethod
     def from_browser(cls, data: object) -> Incident | None:
-        if not isinstance(data, dict) or set(data) != {
-            'category',
-            'operation',
-            'status',
-            'field',
-            'code',
-            'locale',
-        }:
+        required = {'category', 'operation', 'status', 'field', 'code', 'locale'}
+        if not isinstance(data, dict) or not required.issubset(data):
+            return None
+        optional = {'area', 'client_release'} if data['category'] == 'route_render' else set()
+        if set(data) - required - optional:
             return None
         if type(data['status']) is not int or any(
             type(v) is not str for k, v in data.items() if k != 'status'
         ):
             return None
-        event = cls(**data)
+        area = data.get('area', 'unknown')
+        relation = _compare_release(data.get('client_release', 'unknown'))
         if (
-            event.locale not in (*SUPPORTED_LANGUAGE_CODES, 'unknown')
-            or event.field not in FIELDS
-            or event.code not in CODES
+            area not in ROUTE_AREAS
+            or relation is None
+            or data['locale'] not in (*SUPPORTED_LANGUAGE_CODES, 'unknown')
+            or data['field'] not in FIELDS
+            or data['code'] not in CODES
         ):
             return None
+        event = cls(**{k: data[k] for k in required}, area=area, build_relation=relation)
         if event.category in RUNTIME_CATEGORIES:
             if (event.operation, event.status, event.field, event.code) == (
                 'app_runtime',
@@ -152,6 +188,12 @@ def _notify(event: Incident) -> bool:
     cache.incr(count_key, -count)
     env = settings.DEPLOYMENT_ENVIRONMENT
     env = env if env in {'production', 'staging', 'development', 'test'} else 'other'
+    sample = ()
+    if event.category == 'route_render':
+        sample = (
+            f'Sampled route area: {event.area}',
+            f'Sampled frontend release vs API: {event.build_relation}',
+        )
     body = '\n'.join(
         (
             f'Timestamp (UTC): {timezone.now().isoformat()}',
@@ -163,6 +205,7 @@ def _notify(event: Incident) -> bool:
             f'Field: {event.field}',
             f'Code: {event.code}',
             f'UI locale: {event.locale}',
+            *sample,
             f'Occurrences: {count}',
             f'Triage: {TRIAGE[event.category]}',
         )

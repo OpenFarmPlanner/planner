@@ -40,6 +40,19 @@ describe('global runtime incidents', () => {
     expect(Object.keys(init?.headers ?? {})).not.toContain('X-Project-Id');
   });
 
+  it('discards an unregistered route area and deduplicates the error across handlers', () => {
+    const post = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const error = errorAt(owned);
+    reportRuntimeIncident(error, 'route_render', undefined, '/private/123?secret');
+    reportRuntimeIncident(error, 'route_render', undefined, 'calendar');
+    reportRuntimeIncident(error, 'application_error', owned);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({
+      category: 'route_render', operation: 'app_runtime', field: 'unknown', code: 'unknown',
+      status: 0, locale: 'de', area: 'unknown', client_release: import.meta.env.CLIENT_RELEASE,
+    });
+  });
+
   it('ignores external origins, extensions, HTTP failures, offline and canceled requests', () => {
     const post = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
     render(<GlobalRuntimeErrorHandler>Original</GlobalRuntimeErrorHandler>);

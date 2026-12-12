@@ -1,6 +1,7 @@
 import time
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
@@ -27,6 +28,14 @@ REPORT = {
     'code': 'invalid_integer',
     'status': 400,
     'locale': 'de',
+}
+ROUTE_REPORT = {
+    **REPORT,
+    'operation': 'app_runtime',
+    'category': 'route_render',
+    'field': 'unknown',
+    'code': 'unknown',
+    'status': 0,
 }
 
 
@@ -117,18 +126,57 @@ class OperatorAlertsTest(APITestCase):
     def test_session_csrf_and_public_runtime_scope(self):
         client = APIClient(enforce_csrf_checks=True)
         self.assertEqual(client.post(URL, REPORT, format='json').status_code, 403)
-        runtime = {
-            **REPORT,
-            'operation': 'app_runtime',
-            'category': 'route_render',
-            'field': 'unknown',
-            'code': 'unknown',
-            'status': 0,
-        }
-        self.assertEqual(client.post(URL, runtime, format='json').status_code, 204)
+        self.assertEqual(client.post(URL, ROUTE_REPORT, format='json').status_code, 204)
         client.force_login(self.user)
         self.assertEqual(client.post(URL, REPORT, format='json').status_code, 403)
         self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(APP_VERSION='1.10.0')
+    def test_only_the_sampled_route_area_and_release_comparison_reach_mail(self) -> None:
+        self.assertEqual(
+            self.report(**ROUTE_REPORT, area='library', client_release='1.9.9').status_code, 204
+        )
+        self.assertIn('Sampled route area: library', mail.outbox[0].body)
+        self.assertIn('Sampled frontend release vs API: older', mail.outbox[0].body)
+        self.assertNotIn('1.9.9', mail.outbox[0].body)
+        self.assertEqual(
+            self.report(**ROUTE_REPORT, area='planting_plans', client_release='1.10.0').status_code,
+            204,
+        )
+        self.assertEqual(self.report(**ROUTE_REPORT).status_code, 204)
+        self.assertEqual(len(mail.outbox), 1)
+        with patch('time.time', return_value=time.time() + COOLDOWN + 1):
+            self.report(**ROUTE_REPORT, area='calendar', client_release='1.10.1')
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn('Occurrences: 3', mail.outbox[1].body)
+        self.assertIn('Sampled route area: calendar', mail.outbox[1].body)
+        self.assertIn('Sampled frontend release vs API: newer', mail.outbox[1].body)
+        self.assertNotIn('planting_plans', mail.outbox[1].body)
+
+    def test_route_metadata_is_optional_and_limited_to_route_failures(self) -> None:
+        self.assertEqual(self.report(**ROUTE_REPORT).status_code, 204)
+        self.assertIn('Sampled route area: unknown', mail.outbox[0].body)
+        self.assertIn('Sampled frontend release vs API: unknown', mail.outbox[0].body)
+        cache.clear()
+        same = self.report(**ROUTE_REPORT, area='unknown', client_release=settings.APP_VERSION)
+        self.assertEqual(same.status_code, 204)
+        self.assertIn('Sampled frontend release vs API: same', mail.outbox[1].body)
+        for changes in (
+            {'area': '/app/secret/42'},
+            {'area': ['library']},
+            {'area': 'unregistered'},
+            {'client_release': '1.2.3\nprivate'},
+            {'client_release': '1.2.3-private'},
+            {'client_release': '1.234567890.0'},
+            {'client_release': 3},
+            {'client_build': 'same'},
+        ):
+            with self.subTest(changes=changes):
+                self.assertEqual(self.report(**ROUTE_REPORT, **changes).status_code, 400)
+        self.assertEqual(self.report(area='library').status_code, 400)
+        chunk = {**ROUTE_REPORT, 'category': 'chunk_recovery', 'client_release': '1.0.0'}
+        self.assertEqual(self.report(**chunk).status_code, 400)
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_session_report_needs_the_site_origin_not_an_opaque_one(self):
         client = APIClient(enforce_csrf_checks=True)

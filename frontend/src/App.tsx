@@ -31,6 +31,7 @@ import RouteSeo from './seo/RouteSeo';
 import RouteLanguageSync from './i18n/RouteLanguageSync';
 import { PUBLIC_PAGE_VARIANTS, type PublicPageId } from './seo/seoConfig';
 import { MANUAL_CHAPTER_IDS, manualPageId, type ManualPageId } from './manual/manualChapters';
+import type { RouteArea } from './api/operatorAlerts';
 import RouteErrorBoundary from './components/runtime/RouteErrorBoundary';
 import { clearRouteLoadRetry } from './runtime/chunkLoadErrors';
 
@@ -68,6 +69,8 @@ const YieldOverviewPage = React.lazy(() => import('./pages/YieldOverview'));
 const HarvestsPage = React.lazy(() => import('./pages/Harvests'));
 const Suppliers = React.lazy(() => import('./pages/Suppliers'));
 
+const routeHandle = (incidentArea: RouteArea) => ({ incidentArea });
+
 // One element per registered public page; the router gets one entry per
 // language version from the registry, so no public path is listed here.
 const PUBLIC_PAGE_ELEMENTS: Record<PublicPageId, React.ReactElement> = {
@@ -85,8 +88,8 @@ const PUBLIC_PAGE_ELEMENTS: Record<PublicPageId, React.ReactElement> = {
 function buildPublicPageRoutes(): RouteObject[] {
   return PUBLIC_PAGE_VARIANTS.map((variant): RouteObject => (
     variant.path === '/'
-      ? { index: true, element: PUBLIC_PAGE_ELEMENTS[variant.page.id] }
-      : { path: variant.path.slice(1), element: PUBLIC_PAGE_ELEMENTS[variant.page.id] }
+      ? { index: true, handle: routeHandle('public'), element: PUBLIC_PAGE_ELEMENTS[variant.page.id] }
+      : { path: variant.path.slice(1), handle: routeHandle('public'), element: PUBLIC_PAGE_ELEMENTS[variant.page.id] }
   ));
 }
 
@@ -150,47 +153,47 @@ function createAppRouter(basename: string) {
       children: [
         ...buildPublicPageRoutes(),
         {
-          path: 'demo',
+          path: 'demo', handle: routeHandle('public'),
           element: withLazyFallback(<DemoPage />),
         },
         {
-          path: 'login',
+          path: 'login', handle: routeHandle('auth'),
           element: withLazyFallback(<LoginPage />),
         },
         {
-          path: 'register',
+          path: 'register', handle: routeHandle('auth'),
           element: withLazyFallback(<RegisterPage />),
         },
         {
-          path: 'activate',
+          path: 'activate', handle: routeHandle('auth'),
           element: withLazyFallback(<ActivatePage />),
         },
         {
-          path: 'activate/:uid/:token',
+          path: 'activate/:uid/:token', handle: routeHandle('auth'),
           element: withLazyFallback(<ActivatePage />),
         },
         {
-          path: 'forgot-password',
+          path: 'forgot-password', handle: routeHandle('auth'),
           element: withLazyFallback(<ForgotPasswordPage />),
         },
         {
-          path: 'reset-password',
+          path: 'reset-password', handle: routeHandle('auth'),
           element: withLazyFallback(<ResetPasswordPage />),
         },
         {
-          path: 'confirm-email-change',
+          path: 'confirm-email-change', handle: routeHandle('auth'),
           element: withLazyFallback(<ConfirmEmailChangePage />),
         },
         {
-          path: 'invitation',
+          path: 'invitation', handle: routeHandle('projects'),
           element: <LegacyInvitationRedirect />,
         },
         {
-          path: 'invite/accept',
+          path: 'invite/accept', handle: routeHandle('projects'),
           element: withLazyFallback(<InvitationAcceptPage />),
         },
         {
-          path: 'invite/:token',
+          path: 'invite/:token', handle: routeHandle('projects'),
           element: <TokenInvitationRedirect />,
         },
         {
@@ -198,7 +201,7 @@ function createAppRouter(basename: string) {
           element: <ProtectedRoute />,
           children: [
             {
-              path: 'mcp/authorize',
+              path: 'mcp/authorize', handle: routeHandle('auth'),
               element: withLazyFallback(<McpOAuthAuthorizePage />),
             },
             {
@@ -209,38 +212,38 @@ function createAppRouter(basename: string) {
                   index: true,
                   loader: () => redirect('/app/dashboard'),
                 },
-                { path: 'dashboard', element: withLazyFallback(<Dashboard />) },
-                { path: 'locations', element: withLazyFallback(<Locations />) },
-                { path: 'graphic-planning', element: withLazyFallback(<FieldsBedsPage />) },
-                { path: 'fields-beds', element: withLazyFallback(<FieldsBedsPage />) },
+                { path: 'dashboard', handle: routeHandle('dashboard'), element: withLazyFallback(<Dashboard />) },
+                { path: 'locations', handle: routeHandle('areas'), element: withLazyFallback(<Locations />) },
+                { path: 'graphic-planning', handle: routeHandle('areas'), element: withLazyFallback(<FieldsBedsPage />) },
+                { path: 'fields-beds', handle: routeHandle('areas'), element: withLazyFallback(<FieldsBedsPage />) },
                 {
-                  path: 'fields-beds/:entityType/:entityId',
+                  path: 'fields-beds/:entityType/:entityId', handle: routeHandle('areas'),
                   element: withLazyFallback(<GrowingAreaDetailPage />),
                 },
-                { path: 'crops', element: withLazyFallback(<Crops />) },
+                { path: 'crops', handle: routeHandle('crops'), element: withLazyFallback(<Crops />) },
                 // Deprecated pre-"Crop" route. Bookmarks and pasted links to
                 // it are out in the wild; without this they would fall through
                 // to the catch-all and land on the dashboard. The query string
                 // carries the selection, so it has to survive the redirect.
                 {
-                  path: 'cultures',
+                  path: 'cultures', handle: routeHandle('crops'),
                   loader: ({ request }) =>
                     redirect(`/app/crops${new URL(request.url).search}`),
                 },
-                { path: 'crop-library', element: withLazyFallback(<PublicCropLibraryPage />) },
-                { path: 'public-library-moderation', element: withLazyFallback(<PublicLibraryModerationPage />) },
-                { path: 'anbauplaene/:plantingPlanId?', element: withLazyFallback(<PlantingPlansRoute />) },
-                { path: 'suppliers', element: withLazyFallback(<Suppliers />) },
-                { path: 'planting-plans/:plantingPlanId?', element: withLazyFallback(<PlantingPlansRoute />) },
-                { path: 'gantt-chart', element: withLazyFallback(<GanttChart />) },
-                { path: 'yield-overview', element: withLazyFallback(<YieldOverviewPage />) },
-                { path: 'harvests', element: withLazyFallback(<HarvestsPage />) },
-                { path: 'seed-demand', element: withLazyFallback(<SeedDemandPage />) },
-                { path: 'young-plant-demand', element: withLazyFallback(<YoungPlantDemandPage />) },
-                { path: 'project-selection', element: withLazyFallback(<ProjectSelectionPage />) },
-                { path: 'account-settings', element: withLazyFallback(<AccountSettingsPage />) },
-                { path: 'notifications', element: withLazyFallback(<NotificationHistoryPage />) },
-                { path: 'project-settings', element: withLazyFallback(<ProjectSettingsPage />) },
+                { path: 'crop-library', handle: routeHandle('library'), element: withLazyFallback(<PublicCropLibraryPage />) },
+                { path: 'public-library-moderation', handle: routeHandle('library'), element: withLazyFallback(<PublicLibraryModerationPage />) },
+                { path: 'anbauplaene/:plantingPlanId?', handle: routeHandle('planting_plans'), element: withLazyFallback(<PlantingPlansRoute />) },
+                { path: 'suppliers', handle: routeHandle('suppliers'), element: withLazyFallback(<Suppliers />) },
+                { path: 'planting-plans/:plantingPlanId?', handle: routeHandle('planting_plans'), element: withLazyFallback(<PlantingPlansRoute />) },
+                { path: 'gantt-chart', handle: routeHandle('calendar'), element: withLazyFallback(<GanttChart />) },
+                { path: 'yield-overview', handle: routeHandle('harvest'), element: withLazyFallback(<YieldOverviewPage />) },
+                { path: 'harvests', handle: routeHandle('harvest'), element: withLazyFallback(<HarvestsPage />) },
+                { path: 'seed-demand', handle: routeHandle('demand'), element: withLazyFallback(<SeedDemandPage />) },
+                { path: 'young-plant-demand', handle: routeHandle('demand'), element: withLazyFallback(<YoungPlantDemandPage />) },
+                { path: 'project-selection', handle: routeHandle('projects'), element: withLazyFallback(<ProjectSelectionPage />) },
+                { path: 'account-settings', handle: routeHandle('auth'), element: withLazyFallback(<AccountSettingsPage />) },
+                { path: 'notifications', handle: routeHandle('notifications'), element: withLazyFallback(<NotificationHistoryPage />) },
+                { path: 'project-settings', handle: routeHandle('projects'), element: withLazyFallback(<ProjectSettingsPage />) },
                 { path: '*', element: <Navigate to="/app/dashboard" replace /> },
               ],
             },
