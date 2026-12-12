@@ -1,3 +1,5 @@
+import type { HierarchyRow } from './types';
+
 export const parseAreaExpression = (input: string): number | undefined => {
   const normalizedInput = input.trim().replace(/,/g, '.');
   if (!normalizedInput) {
@@ -63,4 +65,28 @@ export const parseDimensionValue = (
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+};
+
+/** Parcel and bed saves report unreadable dimensions before negative ones. */
+export const parseRowMeasurements = (
+  row: Pick<HierarchyRow, 'length_m' | 'width_m' | 'area_sqm'>,
+) => {
+  const length = parseDimensionValue(row.length_m);
+  const width = parseDimensionValue(row.width_m);
+
+  if (row.length_m != null && length === undefined) {
+    return { field: 'length_m', error: 'validation.lengthNotANumber' } as const;
+  }
+  if (row.width_m != null && width === undefined) {
+    return { field: 'width_m', error: 'validation.widthNotANumber' } as const;
+  }
+  if (length != null && length < 0) {
+    return { field: 'length_m', error: 'validation.lengthNonNegative' } as const;
+  }
+  if (width != null && width < 0) {
+    return { field: 'width_m', error: 'validation.widthNonNegative' } as const;
+  }
+
+  const area = length != null && width != null ? length * width : parseAreaValue(row.area_sqm);
+  return { length, width, area: normalizeAreaValue(area) };
 };
