@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { PUBLIC_PAGE_VARIANTS, buildCanonicalUrl } from '../src/seo/seoConfig';
+import { NON_INDEXABLE_PATH_PREFIXES, PUBLIC_PAGE_VARIANTS, buildCanonicalUrl } from '../src/seo/seoConfig';
 
 // This suite verifies build/prerender.ts's actual output, so it depends on
 // `dist/` already containing a real `npm run build` (which runs the
@@ -102,9 +102,11 @@ test.describe('public page prerendering', () => {
   });
 
   test('non-indexable routes are never prerendered', () => {
-    expect(existsSync(path.join(distDir, 'app'))).toBe(false);
-    expect(existsSync(path.join(distDir, 'login'))).toBe(false);
-    expect(existsSync(path.join(distDir, 'register'))).toBe(false);
+    for (const prefix of NON_INDEXABLE_PATH_PREFIXES) {
+      expect(existsSync(distPathFor(prefix)), `unexpected prerendered file for ${prefix}`).toBe(false);
+      // Nested routes require a directory at the exact prefix. A sibling like app-shell.html is valid.
+      expect(existsSync(path.join(distDir, prefix)), `unexpected output under ${prefix}/`).toBe(false);
+    }
   });
 
   test('app-shell.html stays the empty SPA shell, not the prerendered landing page', () => {
