@@ -59,6 +59,15 @@ import {
   normalizeCropSpeciesSearchValue,
 } from '../crops/cropSpeciesMatching';
 import { useContributorTrustEnabled } from '../crop-library/contributorTrust';
+import { ContributorSourceSection } from '../crops/ContributorSourceSection';
+import {
+  buildContributorProposedProvenance,
+  contributedGroupsForCrop,
+  contributedGroupsForFields,
+  createEmptyContributorSourcesState,
+  validateContributorSourcesState,
+  type ContributorSourcesState,
+} from '../crop-library/contributorSources';
 
 interface CropsPublishingWizardDialogProps {
   open: boolean;
@@ -85,6 +94,7 @@ interface CropsPublishingWizardDialogProps {
     healthMappings?: StagedPlantHealthMapping[];
     fieldUpdates?: PublishInlineFieldUpdates;
     cropUpdatedAt?: string;
+    proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
     onError?: (message: string, code?: string) => void;
   }) => void | Promise<boolean>;
   /**
@@ -125,6 +135,7 @@ interface CropsPublishingWizardDialogProps {
     pinFields: string[];
     healthMappings?: StagedPlantHealthMapping[];
     cropUpdatedAt?: string;
+    proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
   }) => Promise<PublicCropSyncSubmitResult>;
 }
 
@@ -213,6 +224,8 @@ export function CropsPublishingWizardDialog({
   const speciesInputRef = useRef<HTMLInputElement | null>(null);
   const [syncSubmitting, setSyncSubmitting] = useState(false);
   const [syncError, setSyncError] = useState('');
+  const [sourceState, setSourceState] = useState<ContributorSourcesState>(createEmptyContributorSourcesState);
+  const [showSourceErrors, setShowSourceErrors] = useState(false);
   const [parentContext, setParentContext] = useState<{ key: string; preview: PublishPublicCropPreview | null }>();
   const [parentContextRetry, setParentContextRetry] = useState(0);
   const ownedPublicCropId = crop?.owned_public_crop_id ?? null;
@@ -323,6 +336,8 @@ export function CropsPublishingWizardDialog({
       setLinkConfirmSubmitting(false);
       setSyncSubmitting(false);
       setSyncError('');
+      setSourceState(createEmptyContributorSourcesState());
+      setShowSourceErrors(false);
     });
   }, [crop?.id, crop?.name, crop?.variety, localParent?.name, open]);
 
@@ -742,6 +757,19 @@ export function CropsPublishingWizardDialog({
 
   const { selection: syncSelection } = syncPreview;
   const syncPreviewLoaded = syncPreview.preview !== null;
+  const publishSourceGroups = useMemo(
+    () => contributedGroupsForCrop(crop, parsedInlineFields.updates, { publishAsGeneral: isCropLevelPublish }),
+    [crop, isCropLevelPublish, parsedInlineFields.updates],
+  );
+  const syncSourceGroups = useMemo(
+    () => contributedGroupsForFields(syncSelection.pushFields),
+    [syncSelection.pushFields],
+  );
+  const activeSourceGroups = isSyncFlow ? syncSourceGroups : publishSourceGroups;
+  const sourceValidation = useMemo(
+    () => validateContributorSourcesState(sourceState, activeSourceGroups, t),
+    [activeSourceGroups, sourceState, t],
+  );
 
   const handleConfirmLink = async () => {
     if (!crop?.id || !selectedPublicCrop || !syncPreview.preview) return;
@@ -779,11 +807,18 @@ export function CropsPublishingWizardDialog({
 
   const handleConfirmSync = async () => {
     if (!crop?.id || !linkedPublicCropId || !syncPreview.preview) return;
+    if (syncSelection.pushFields.length > 0 && !sourceValidation.valid) {
+      setShowSourceErrors(true);
+      return;
+    }
     const needsLicense = syncSelection.pushFields.length > 0 && !termsAlreadyAccepted;
     if (needsLicense && (!showLicenseConfirmation || !acceptedLicense)) {
       setShowLicenseConfirmation(true);
       return;
     }
+    const proposedProvenance = syncSelection.pushFields.length > 0
+      ? buildContributorProposedProvenance(sourceState, syncSourceGroups)
+      : undefined;
     setSyncSubmitting(true);
     setSyncError('');
     try {
@@ -795,6 +830,7 @@ export function CropsPublishingWizardDialog({
         pushFields: syncSelection.pushFields,
         pinFields: syncSelection.pinFields,
         ...(currentHealthMappings.length ? { healthMappings: currentHealthMappings, cropUpdatedAt: crop.updated_at } : {}),
+        ...(proposedProvenance ? { proposedProvenance } : {}),
       });
       if (!result.success) {
         setSyncError(result.error);
@@ -810,6 +846,10 @@ export function CropsPublishingWizardDialog({
     setSyncError('');
     if (selectedPublicCrop) {
       setShowLinkConfirmation(true);
+      return;
+    }
+    if (!sourceValidation.valid) {
+      setShowSourceErrors(true);
       return;
     }
     // The species proposal is submitted here rather than when the dropdown
@@ -870,6 +910,7 @@ export function CropsPublishingWizardDialog({
         } : {}),
       };
     }
+    const proposedProvenance = buildContributorProposedProvenance(sourceState, publishSourceGroups);
     await onPublish({
       acceptedPublicLibraryTerms: !termsAlreadyAccepted && acceptedLicense,
       cropSpeciesId,
@@ -880,6 +921,7 @@ export function CropsPublishingWizardDialog({
       ...(hasInlineFieldUpdates ? { fieldUpdates: parsedInlineFields.updates } : {}),
       ...(currentHealthMappings.length || hasInlineFieldUpdates ? { cropUpdatedAt: crop.updated_at } : {}),
       ...(isCropLevelPublish ? { publishAsGeneral: true } : {}),
+      ...(proposedProvenance ? { proposedProvenance } : {}),
       onError: (message, code) => {
         setSyncError(message);
         if (code === 'variety_parent_changed' || code === 'stale_public_crop_version') {
@@ -1091,6 +1133,16 @@ export function CropsPublishingWizardDialog({
             {syncError ? <Alert severity="error">{syncError}</Alert> : null}
             {healthMappingPanel}
             {syncPanel}
+            {syncSelection.pushFields.length > 0 ? (
+              <ContributorSourceSection
+                value={sourceState}
+                onChange={setSourceState}
+                groups={syncSourceGroups}
+                validation={sourceValidation}
+                showErrors={showSourceErrors}
+                disabled={publishing || syncSubmitting || healthMappingBusy}
+              />
+            ) : null}
 
             {licenseBox}
           </Stack>
@@ -1313,6 +1365,17 @@ export function CropsPublishingWizardDialog({
               ) : null}
               {linkConfirmError ? <Alert severity="error">{linkConfirmError}</Alert> : null}
             </Stack>
+          ) : null}
+
+          {!selectedPublicCrop && publishSourceGroups.length > 0 ? (
+            <ContributorSourceSection
+              value={sourceState}
+              onChange={setSourceState}
+              groups={publishSourceGroups}
+              validation={sourceValidation}
+              showErrors={showSourceErrors}
+              disabled={publishing || proposingSpecies || syncSubmitting || linkConfirmSubmitting}
+            />
           ) : null}
 
           {licenseBox}

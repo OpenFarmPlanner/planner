@@ -27,6 +27,7 @@ import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined';
 import MergeTypeOutlinedIcon from '@mui/icons-material/MergeTypeOutlined';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
 import type {
   CropLibraryContributionRouteReason,
@@ -63,6 +64,7 @@ import {
   buildGroupProvenancePayload,
   type GroupProvenanceDrafts,
 } from '../provenanceGroups';
+import { summarizeProposedProvenance } from '../contributorSources';
 import { MODERATOR_REVIEW_REASONS, extractRoutingReasons } from '../routingReasons';
 
 /**
@@ -126,9 +128,19 @@ const REVIEW_STATUS_MESSAGES: Partial<Record<PublicCropProposalReview['status'],
 
 function OriginChips({ proposal, t }: { proposal: PublicCropChangeProposal; t: TFunction<'crops'> }) {
   const revision = proposal.revision ?? 1;
-  if (!proposal.origin_api && !proposal.origin_declared_agent && revision <= 1) return null;
+  const sourceCount = summarizeProposedProvenance(proposal.proposed_provenance).length;
+  if (!proposal.origin_api && !proposal.origin_declared_agent && revision <= 1 && sourceCount === 0) return null;
   return (
     <>
+      {sourceCount > 0 ? (
+        <Chip
+          size="small"
+          variant="outlined"
+          icon={<MenuBookOutlinedIcon />}
+          data-testid={`proposal-sources-chip-${proposal.id}`}
+          label={t('library.provenance.contributor.queueBadge', { count: sourceCount })}
+        />
+      ) : null}
       {revision > 1 ? (
         <Chip
           size="small"

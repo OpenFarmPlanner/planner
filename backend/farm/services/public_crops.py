@@ -1726,6 +1726,7 @@ def link_project_crop_to_public_reference(
     user: User | None = None,
     companion_note_language: str | None = None,
     contribution_policy: ContributionPolicy | None = None,
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> Crop:
     """Resolve a private crop's explicit initial decisions and establish its link.
 
@@ -1822,6 +1823,7 @@ def link_project_crop_to_public_reference(
                 base_version=base_version, initial_link=True,
                 companion_note_language=companion_note_language,
                 contribution_policy=contribution_policy,
+                proposed_provenance=proposed_provenance,
             )
             return result.crop
         validate_library_pinned_fields(crop, pin_fields, is_linked=True)
@@ -3306,6 +3308,7 @@ def ensure_general_public_crop(
     original_language_code: str,
     user: User | None,
     parent: Crop | None = None,
+    proposed_provenance: Mapping[str, Any] | None = None,
 ) -> PublicCrop | None:
     """Create the species-level public entry from `crop`'s values if it doesn't exist yet.
 
@@ -3337,6 +3340,15 @@ def ensure_general_public_crop(
             include_specific_properties=False,
         )),
     )
+    if proposed_provenance:
+        initial_prov = _initial_field_provenance_for_new_entry(
+            public_crop=public_crop,
+            user=user,
+            proposed_provenance=proposed_provenance,
+        )
+        if initial_prov:
+            public_crop.field_provenance = initial_prov
+            public_crop.save(update_fields=['field_provenance', 'updated_at'])
     sync_original_language_translation(public_crop)
     _record_public_crop_status_event(
         public_crop=public_crop,
@@ -3537,6 +3549,42 @@ def _is_public_library_moderator(user: User | None) -> bool:
     return is_public_library_moderator(user)
 
 
+def _provenance_target_fields_for_update(
+    public_crop: PublicCrop,
+    changed_fields: list[str],
+    next_snapshot: Mapping[str, Any],
+    cleaned_provenance: Mapping[str, Any],
+) -> list[str]:
+    """Include unchanged unreviewed groups when republishing a withdrawn entry with citations."""
+    from farm.services.public_crop_provenance import (
+        PROVENANCE_REVIEWED_STATUSES,
+        field_group_key,
+    )
+
+    if public_crop.status != PublicCrop.STATUS_WITHDRAWN or not cleaned_provenance:
+        return changed_fields
+    existing_prov = (
+        public_crop.field_provenance
+        if isinstance(public_crop.field_provenance, Mapping) else {}
+    )
+    changed_set = set(changed_fields)
+    targets = list(changed_fields)
+    for field in PUBLIC_CROP_EDITABLE_FIELDS:
+        if field in changed_set or is_unset_crop_value(next_snapshot.get(field)):
+            continue
+        group_key = field_group_key(field)
+        if group_key not in cleaned_provenance:
+            continue
+        existing_entry = existing_prov.get(group_key)
+        if (
+            isinstance(existing_entry, Mapping)
+            and existing_entry.get('status') in PROVENANCE_REVIEWED_STATUSES
+        ):
+            continue
+        targets.append(field)
+    return targets
+
+
 @transaction.atomic
 def _update_public_crop_from_project_crop(
     *,
@@ -3590,10 +3638,13 @@ def _update_public_crop_from_project_crop(
         field for field in PUBLIC_CROP_EDITABLE_FIELDS
         if previous_snapshot.get(field) != next_snapshot.get(field)
     ]
+    provenance_fields = _provenance_target_fields_for_update(
+        public_crop, changed_fields, next_snapshot, cleaned_provenance,
+    )
     actor = user or public_crop.created_by
     next_provenance, prov_changed = apply_provenance_for_edit(
         public_crop.field_provenance,
-        changed_fields=changed_fields,
+        changed_fields=provenance_fields,
         provenance_updates=None,
         current_snapshot=next_snapshot,
         user=actor,
@@ -4573,6 +4624,7 @@ def _publish_new_crop(
             original_language_code=checks.original_language_code,
             user=user,
             parent=target.crop if target else None,
+            proposed_provenance=cleaned_provenance or None,
         )
 
     public_crop = PublicCrop.objects.create(
@@ -4703,15 +4755,24 @@ def _record_trusted_new_entries(
     """Record a trusted contributor's live new entries for the moderators' feed."""
     from farm.services.live_contributions import record_live_new_publish
 
+    variety_provenance = {
+        group: meta for group, meta in cleaned_provenance.items()
+        if group in (public_crop.field_provenance or {})
+    }
     live = record_live_new_publish(
         public_crop=public_crop, user=user, routing=routing, source_crop=crop,
         origin_api=origin_api, origin_declared_agent=origin_declared_agent,
-        proposed_provenance=cleaned_provenance,
+        proposed_provenance=variety_provenance,
     )
     if created_general_entry is not None:
+        general_provenance = {
+            group: meta for group, meta in cleaned_provenance.items()
+            if group in (created_general_entry.field_provenance or {})
+        }
         record_live_new_publish(
             public_crop=created_general_entry, user=user, routing=routing, source_crop=crop,
             origin_api=origin_api, origin_declared_agent=origin_declared_agent,
+            proposed_provenance=general_provenance,
         )
     public_crop._contribution_outcome = ContributionOutcome(  # type: ignore[attr-defined]
         routing=routing, live_contribution=live,
@@ -4901,6 +4962,10 @@ def _create_split_public_entry(
         if initial_prov:
             public_crop.field_provenance = initial_prov
             public_crop.save(update_fields=['field_provenance', 'updated_at'])
+    applied_live_provenance = {
+        group: meta for group, meta in live_provenance.items()
+        if group in (public_crop.field_provenance or {})
+    }
     sync_original_language_translation(public_crop)
     _record_public_crop_status_event(
         public_crop=public_crop, from_status='', to_status=PublicCrop.STATUS_PUBLISHED, user=user,
@@ -4917,7 +4982,7 @@ def _create_split_public_entry(
         source_crop=crop,
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
-        proposed_provenance=live_provenance,
+        proposed_provenance=applied_live_provenance,
     )
     submission = None
     if review_data:
@@ -5358,6 +5423,7 @@ def approve_new_publish_proposal(
             original_language_code=public_crop.original_language_code,
             user=public_crop.created_by or user,
             parent=parent,
+            proposed_provenance=proposed_provenance or None,
         )
     _sync_single_public_crop_name_if_stale(public_crop, record_revision=False)
     initial_prov = _initial_field_provenance_for_new_entry(

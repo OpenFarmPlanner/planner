@@ -75,10 +75,11 @@ describe('FieldProvenanceIndicator (#2418)', () => {
     expect(indicator).toHaveTextContent(/Kuratiert|Curated/i);
     expect(indicator).toHaveTextContent(/Geschützt|Protected/i);
     expect(indicator).toHaveTextContent('Central Europe, open field');
+    expect(indicator).toHaveTextContent('Direct sowing reference');
 
     const link = screen.getByRole('link', { name: 'ProSpecieRara — Angaben zur Pflanzenanzucht' });
     expect(link).toHaveAttribute('href', 'https://example.org/prospecierara-anzucht.pdf');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link).toHaveAttribute('rel', 'nofollow ugc noopener');
   });
 
   it('never renders unsafe non-http(s) URLs as links and distinguishes unreviewed proposed sources', () => {

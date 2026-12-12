@@ -1,5 +1,5 @@
 import type { PublicCropImportDecision } from '../api/types';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
 import { cropAPI, publicCropAPI, type Crop, type PublicCrop } from '../api/api';
 import { useTranslation } from '../i18n';
@@ -11,6 +11,14 @@ import { buildSafeImportSyncChoices, canKeepSyncFieldLocally, splitSyncChoices, 
 import { PublicLibraryTermsConsent } from './PublicLibraryTermsConsent';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { preselectedImportTarget, type CropLinkCandidate } from './importTargetPreselection';
+import { ContributorSourceSection } from './ContributorSourceSection';
+import {
+  buildContributorProposedProvenance,
+  contributedGroupsForFields,
+  createEmptyContributorSourcesState,
+  validateContributorSourcesState,
+  type ContributorSourcesState,
+} from '../crop-library/contributorSources';
 
 export type { CropLinkCandidate };
 
@@ -47,6 +55,8 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const [explicitShares, setExplicitShares] = useState<Set<string>>(new Set());
   const [shareSnapshot, setShareSnapshot] = useState('');
   const [acceptedLicense, setAcceptedLicense] = useState(false);
+  const [sourceState, setSourceState] = useState<ContributorSourcesState>(createEmptyContributorSourcesState);
+  const [showSourceErrors, setShowSourceErrors] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [projectId] = useState(() => Number(window.localStorage.getItem('activeProjectId')));
@@ -101,6 +111,15 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const unresolvedFields = batchReview
     ? new Set((changes ?? []).filter(change => !choices[change.field]).map(change => change.field)) : undefined;
   const selection = splitSyncChoices(changes ?? [], choices, { allowLocal: mode === 'link' });
+  const pushGroups = useMemo(
+    () => contributedGroupsForFields(selection.pushFields),
+    [selection.pushFields],
+  );
+  const showSourceSection = mode === 'link' && !onDecision && selection.pushFields.length > 0;
+  const sourceValidation = useMemo(
+    () => validateContributorSourcesState(sourceState, pushGroups, t),
+    [pushGroups, sourceState, t],
+  );
   const needsConsent = mode === 'link' && selection.pushFields.length > 0 && !termsAlreadyAccepted;
   const hasSelectable = candidates.some(candidate => !candidate.source_public_crop);
   // The intro names the open decision; it follows the opening state, so choosing a target does not reflow it.
@@ -110,6 +129,10 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
   const ready = target === 'new' ? canCreate && hasProject : Boolean(targetId && preview.preview && !unresolvedFields?.size);
   const confirm = async () => {
     if (!ready || (needsConsent && !acceptedLicense) || submittingRef.current) return;
+    if (showSourceSection && !sourceValidation.valid) {
+      setShowSourceErrors(true);
+      return;
+    }
     submittingRef.current = true;
     setSubmitting(true);
     setFailed(null);
@@ -138,10 +161,17 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
       } else if (targetId && preview.preview) {
         const fields = preview.preview.changes.filter(change => choices[change.field] !== 'mine'
           && choices[change.field] !== 'local').map(change => change.field);
+        const proposedProvenance = showSourceSection
+          ? buildContributorProposedProvenance(sourceState, pushGroups)
+          : undefined;
         const response = mode === 'copy'
           ? await cropAPI.copyPublicCrop(targetId, publicCrop.id, fields, preview.preview.public_version, preview.preview.crop_updated_at)
           : await cropAPI.linkPublicCrop(targetId, publicCrop.id, selection.pullFields, preview.preview.public_version, preview.preview.crop_updated_at, selection.pinFields,
-            { pushFields: selection.pushFields, acceptedPublicLibraryTerms: needsConsent && acceptedLicense });
+            {
+              pushFields: selection.pushFields,
+              acceptedPublicLibraryTerms: needsConsent && acceptedLicense,
+              ...(proposedProvenance ? { proposedProvenance } : {}),
+            });
         if (needsConsent && acceptedLicense) {
           void onTermsAccepted?.().catch(error => console.error('Error refreshing contribution consent:', error));
         }
@@ -166,14 +196,14 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
           <Typography variant="subtitle2">{getPublicCropTitle(publicCrop, i18n.resolvedLanguage ?? i18n.language, t('library.translation.missingName'))}</Typography>
           {intro ? <Typography variant="body2">{t(intro)}</Typography> : null}
           {candidates.length ? <TextField select fullWidth label={t('library.linkExisting.localTarget')} value={target ?? ''}
-            disabled={submitting} onChange={event => { setTarget(event.target.value === 'new' ? 'new' : Number(event.target.value)); setBatchChoices(null); setExplicitShares(new Set()); setAcceptedLicense(false); setFailed(null); }}>
+            disabled={submitting} onChange={event => { setTarget(event.target.value === 'new' ? 'new' : Number(event.target.value)); setBatchChoices(null); setExplicitShares(new Set()); setAcceptedLicense(false); setSourceState(createEmptyContributorSourcesState()); setShowSourceErrors(false); setFailed(null); }}>
             {candidates.map(crop => <MenuItem key={crop.id} value={crop.id} disabled={Boolean(crop.source_public_crop)}>
               {crop.name}{crop.variety ? ` · ${crop.variety}` : ''}{crop.source_public_crop ? ` · ${t('library.linkExisting.alreadyLinked')}` : ''}
             </MenuItem>)}
             {canCreate ? <MenuItem value="new">{t('library.importConflictDialog.importAsNew')}</MenuItem> : null}
           </TextField> : null}
           {candidates.length && !hasSelectable ? <Alert severity="info">{t('library.importDecision.alreadyLinked')}</Alert> : null}
-          <RadioGroup value={mode} aria-label={t('library.importDecision.mode')} onChange={event => { setMode(event.target.value as 'copy' | 'link'); setBatchChoices(null); setExplicitShares(new Set()); setAcceptedLicense(false); }}>
+          <RadioGroup value={mode} aria-label={t('library.importDecision.mode')} onChange={event => { setMode(event.target.value as 'copy' | 'link'); setBatchChoices(null); setExplicitShares(new Set()); setAcceptedLicense(false); setSourceState(createEmptyContributorSourcesState()); setShowSourceErrors(false); }}>
             <FormControlLabel disabled={submitting} value="link" control={<Radio />} label={t('library.importDecision.link')} />
             <FormControlLabel disabled={submitting} value="copy" control={<Radio />} label={t('library.importDecision.copy')} />
           </RadioGroup>
@@ -185,6 +215,16 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
             choices={choices} unresolvedFields={unresolvedFields} onChoicesChange={updateChoices} requiresModeration={false}
             keepMineLocally={mode === 'copy'} allowLocal={mode === 'link'} libraryOrOwn={!allowSharing && mode === 'link'}
             disabled={submitting} loadError={preview.loadError} /> : null}
+          {showSourceSection ? (
+            <ContributorSourceSection
+              value={sourceState}
+              onChange={setSourceState}
+              groups={pushGroups}
+              validation={sourceValidation}
+              showErrors={showSourceErrors}
+              disabled={submitting}
+            />
+          ) : null}
           {needsConsent ? <PublicLibraryTermsConsent checked={acceptedLicense} onChange={setAcceptedLicense} disabled={submitting} /> : null}
           {target === 'new' && !hasProject ? <Alert severity="warning">{t('library.importDecision.projectChanged')}</Alert> : null}
           {failed ? <Alert severity="error">{t(`library.importDecision.${failed}`)}</Alert> : null}

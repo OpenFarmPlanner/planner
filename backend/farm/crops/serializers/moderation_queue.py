@@ -62,6 +62,7 @@ class ModerationQueueListSerializer(serializers.ModelSerializer):
             'kind',
             'proposal_kind',
             'summary',
+            'proposed_provenance',
             'origin_api',
             'origin_declared_agent',
             'public_crop',

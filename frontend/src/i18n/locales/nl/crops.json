@@ -2546,6 +2546,21 @@
         "saveAction": "Opslaan",
         "saveSuccess": "Bronnen en bescherming opgeslagen.",
         "saveError": "Kon bronnen en bescherming niet opslaan."
+      },
+      "contributor": {
+        "toggleTitle": "Bron vermelden (optioneel)",
+        "activeCount_one": "{{count}} bron",
+        "activeCount_other": "{{count}} bronnen",
+        "intro": "Optioneel: geef aan waar je waarden vandaan komen — ook je eigen praktijkervaring is welkom. Een bron opgeven is vrijwillig en verandert niet of waarden direct worden gepubliceerd of worden gecontroleerd.",
+        "anonymousNotice": "Je hebt nog geen openbare naam ingesteld. Je bron wordt anoniem gepubliceerd — of stel hieronder een openbare naam in.",
+        "titlePlaceholder": "bijv. Eigen teeltervaring 2026 of zadencatalogus",
+        "notePlaceholder": "bijv. gemeten in 2026, drie zaaisels, direct zaaien",
+        "overrideIntro": "Deze bron geldt voor alle gedeelde veldgroepen. Indien nodig kun je hieronder voor afzonderlijke veldgroepen een eigen bron opgeven.",
+        "overrideSelectLabel": "Bron per veldgroep",
+        "removeOverride": "Afwijkende bron voor {{group}} verwijderen",
+        "queueBadge_one": "{{count}} bron",
+        "queueBadge_other": "{{count}} bronnen",
+        "liveSourcesLabel": "Bron"
       }
     },
     "contributionOutcome": {

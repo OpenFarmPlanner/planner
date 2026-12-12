@@ -665,12 +665,16 @@ effective value on a used entry, a local value overriding an inherited one, a
 removal on a used entry (only possible through renewed publication of an own
 entry; a sync push of an empty value is refused), any protected or
 inherited-protected group, cultivation-method additions or removals, free text,
-sources, plant health, neighbours, quantities outside the low-risk list, a
+plant health, neighbours, quantities outside the low-risk list, a
 proposed/pending crop species (`species_pending`), a variety waiting for a
 queued general entry (`new_general_entry`), a possible duplicate and an
-ambiguous identity. Trade names keep their own live policy (D4 below). Invalid
-values fail validation with `400 invalid_contribution_values` for every account
-before anything is published or queued.
+ambiguous identity. Trade names keep their own live policy (D4 below). Citing a
+source (#2579) is optional and never changes routing or curation status: a live
+group carries its contributor source live as unreviewed `community` provenance
+(`protected=False`), while a reviewed group carries it in
+`proposal.proposed_provenance` and applies it on approval. Invalid values fail
+validation with `400 invalid_contribution_values` for every account before
+anything is published or queued.
 
 **New general entries and own unused entries (#2578).** A brand-new general
 entry for an official `CropSpecies` without an existing published general entry

@@ -310,7 +310,7 @@ export const cropAPI = {
     params.plant_health_mappings?.length || (params.field_updates && Object.keys(params.field_updates).length > 0)
       ? http.post<PublishPublicCropPreview>(`/crops/${id}/publish-public/preview/`, params)
       : http.get<PublishPublicCropPreview>(`/crops/${id}/publish-public/preview/`, { params }),
-  publishPublic: (id: number, data: { accepted_public_library_terms: boolean; crop_species_id?: number | null; original_language_code?: string; publish_as_general?: boolean; plant_health_mappings?: StagedPlantHealthMapping[]; expected_updated_at?: string; field_updates?: import('./types').PublishInlineFieldUpdates; variety_parent?: VarietyParentPublicationDecision; varieties?: CoPublishedVariety[] }) =>
+  publishPublic: (id: number, data: { accepted_public_library_terms: boolean; crop_species_id?: number | null; original_language_code?: string; publish_as_general?: boolean; plant_health_mappings?: StagedPlantHealthMapping[]; expected_updated_at?: string; field_updates?: import('./types').PublishInlineFieldUpdates; variety_parent?: VarietyParentPublicationDecision; varieties?: CoPublishedVariety[]; proposed_provenance?: Record<string, import('./types').PublicCropProposedProvenance> }) =>
     http.post<PublishPublicCropResponse>(`/crops/${id}/publish-public/`, data),
   copyPublicCrop: (id: number, publicCropId: number, fields: string[], baseVersion: number, cropUpdatedAt?: string) =>
     http.post<Crop>(`/crops/${id}/copy-public-crop/`, {
@@ -319,7 +319,7 @@ export const cropAPI = {
     }),
   // `pullFields` (link confirmation) take the entry's values in the same
   // transaction as the link; omitted, no local value changes.
-  linkPublicCrop: (id: number, publicCropId: number, pullFields?: string[], baseVersion?: number, cropUpdatedAt?: string, pinFields?: string[], contribution?: { pushFields: string[]; acceptedPublicLibraryTerms: boolean }, healthMappings?: StagedPlantHealthMapping[]) =>
+  linkPublicCrop: (id: number, publicCropId: number, pullFields?: string[], baseVersion?: number, cropUpdatedAt?: string, pinFields?: string[], contribution?: { pushFields: string[]; acceptedPublicLibraryTerms: boolean; proposedProvenance?: Record<string, import('./types').PublicCropProposedProvenance> }, healthMappings?: StagedPlantHealthMapping[]) =>
     http.post<Crop>(`/crops/${id}/link-public-crop/`, {
       public_crop_id: publicCropId,
       ...(healthMappings?.length ? { plant_health_mappings: healthMappings } : {}),
@@ -329,6 +329,8 @@ export const cropAPI = {
       ...(pinFields?.length ? { pin_fields: pinFields } : {}),
       ...(contribution?.pushFields.length ? { push_fields: contribution.pushFields } : {}),
       ...(contribution?.acceptedPublicLibraryTerms ? { accepted_public_library_terms: true } : {}),
+      ...(contribution?.pushFields.length && contribution.proposedProvenance && Object.keys(contribution.proposedProvenance).length > 0
+        ? { proposed_provenance: contribution.proposedProvenance } : {}),
     }),
   // Removes the sync link to somebody else's entry; values and provenance stay.
   unlinkPublicCrop: (id: number) => http.post<Crop>(`/crops/${id}/unlink-public-crop/`),

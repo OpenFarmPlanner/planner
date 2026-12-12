@@ -2618,6 +2618,23 @@
         "saveAction": "Guardar",
         "saveSuccess": "Se han guardado las fuentes y la protección.",
         "saveError": "No se han podido guardar las fuentes y la protección."
+      },
+      "contributor": {
+        "toggleTitle": "Indicar una fuente (opcional)",
+        "activeCount_one": "{{count}} fuente",
+        "activeCount_many": "{{count}} fuentes",
+        "activeCount_other": "{{count}} fuentes",
+        "intro": "Opcional: indica de dónde proceden tus valores; tu propia experiencia práctica también es bienvenida. Indicar una fuente es opcional y no cambia si los valores se publican directamente o pasan a revisión.",
+        "anonymousNotice": "Todavía no has configurado un nombre público. Tu fuente se publicará de forma anónima, o puedes definir un nombre público aquí.",
+        "titlePlaceholder": "p. ej. Experiencia propia 2026 o catálogo de semillas",
+        "notePlaceholder": "p. ej. medido en 2026, tres tandas, siembra directa",
+        "overrideIntro": "Esta fuente se aplica a todos los grupos de campos compartidos. Si lo necesitas, puedes indicar una fuente distinta para un grupo concreto.",
+        "overrideSelectLabel": "Fuente por grupo",
+        "removeOverride": "Quitar la fuente distinta para {{group}}",
+        "queueBadge_one": "{{count}} fuente",
+        "queueBadge_many": "{{count}} fuentes",
+        "queueBadge_other": "{{count}} fuentes",
+        "liveSourcesLabel": "Fuente"
       }
     },
     "contributionOutcome": {

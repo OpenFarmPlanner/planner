@@ -1251,7 +1251,13 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
         self.assertEqual(entry.notes, '')
         self.assertEqual(entry.cultivation_types, [])
         self.assertIsNone(entry.expected_yield)
-        self.assertIsNone(entry.thousand_kernel_weight_g)
+        # Under #2579, citing a source never changes routing: the low-risk group
+        # publishes live and carries its unreviewed community source.
+        self.assertAlmostEqual(float(entry.thousand_kernel_weight_g), 5.0)
+        tkw_prov = entry.field_provenance['thousand_kernel_weight_g']
+        self.assertEqual(tkw_prov['status'], 'community')
+        self.assertFalse(tkw_prov['protected'])
+        self.assertEqual(tkw_prov['sources'][0]['title'], SOURCE['title'])
         pending_reasons = {
             group['group']: group['reason']
             for group in response.data['contribution']['pending_groups']
@@ -1259,7 +1265,7 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
         self.assertEqual(pending_reasons['notes'], 'risky_group')
         self.assertEqual(pending_reasons['cultivation'], 'cultivation_methods')
         self.assertEqual(pending_reasons['expected_yield'], 'risky_group')
-        self.assertEqual(pending_reasons['thousand_kernel_weight_g'], 'sources_need_review')
+        self.assertNotIn('thousand_kernel_weight_g', pending_reasons)
 
         # 2. Protected inherited group (spinach germination) and identity change stay reviewed
         #    on an own unused variety for both ordinary and trusted contributors.
@@ -1510,17 +1516,17 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         general_entry = PublicCrop.objects.get(crop_species=species, variety='')
         variety_entry = PublicCrop.objects.get(crop_species=species, variety='SourcedVar')
-        self.assertIsNone(general_entry.growth_duration_days)
-        self.assertIsNone(variety_entry.growth_duration_days)
+        # Under #2579, citing a source never forces a live group into moderation:
+        # growth_duration_days publishes live on the generated general entry with
+        # its unreviewed community provenance intact.
+        self.assertEqual(general_entry.growth_duration_days, 125)
         self.assertEqual(general_entry.harvest_duration_days, 40)
-        pending_general = self._pending(general_entry)
-        self.assertIsNotNone(pending_general)
-        self.assertEqual(pending_general.proposed_data['growth_duration_days'], 125)
-        pending_reasons = {
-            group['group']: group['reason']
-            for group in response.data['contribution']['pending_groups']
-        }
-        self.assertEqual(pending_reasons['growth_duration_days'], 'sources_need_review')
+        self.assertIsNone(self._pending(general_entry))
+        general_prov = general_entry.field_provenance['growth_duration_days']
+        self.assertEqual(general_prov['status'], 'community')
+        self.assertFalse(general_prov['protected'])
+        self.assertEqual(general_prov['sources'][0]['title'], SOURCE['title'])
+        self.assertEqual(variety_entry.growth_duration_days, 125)
 
     def test_variety_publish_surfaces_generated_general_pending_proposal(self) -> None:
         species = self._fresh_species('general-only-pending')
@@ -1561,3 +1567,349 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             for group in response.data['contribution']['pending_groups']
         }
         self.assertEqual(pending_reasons['notes'], 'risky_group')
+
+
+class ContributorSourcesTests(LiveContributionTestBase):
+    """End-to-end checks for contributor source citations (#2579)."""
+
+    def _fresh_species(self, slug: str) -> CropSpecies:
+        return CropSpecies.objects.create(
+            name=f'Quellenkultur {slug}',
+            name_normalized=f'quellenkultur-{slug}',
+            status=CropSpecies.STATUS_PUBLISHED,
+        )
+
+    def _local_crop(self, species: CropSpecies, *, variety: str = '', **values: Any) -> Crop:
+        defaults: dict[str, Any] = {
+            'project': self.project,
+            'name': species.name,
+            'variety': variety,
+            'crop_species': species,
+            'cultivation_types': [],
+            'cultivation_type': '',
+            'growth_duration_days': 65,
+            'harvest_duration_days': 20,
+            'notes': '',
+        }
+        defaults.update(values)
+        return Crop.objects.create(**defaults)
+
+    def _publish_species(
+        self,
+        client: APIClient,
+        crop: Crop,
+        species: CropSpecies,
+        *,
+        as_general: bool,
+        **extra: Any,
+    ):
+        return client.post(f'{API}/crops/{crop.id}/publish-public/', {
+            'crop_species_id': species.id,
+            'original_language_code': 'de',
+            'publish_as_general': as_general,
+            'accepted_public_library_terms': True,
+            **extra,
+        }, format='json')
+
+    def test_publish_split_carries_source_on_live_and_reviewed_groups_without_changing_routing(
+        self,
+    ) -> None:
+        species = self._fresh_species('sourced-split')
+        local = self._local_crop(
+            species,
+            growth_duration_days=65,
+            harvest_duration_days=20,
+            notes='Good overwintering',
+        )
+        source_payload = {
+            'growth_duration_days': {
+                'sources': [{
+                    'title': 'Own farm trial 2026',
+                    'url': '',
+                    'kind': 'community',
+                    'note': 'Measured across three direct sowings',
+                }],
+                'scope': 'Lower Austria, open field',
+            },
+            'notes': {
+                'sources': [{
+                    'title': 'Seed catalogue 2026',
+                    'url': 'https://example.org/catalogue',
+                    'kind': 'seed_supplier',
+                    'note': '',
+                }],
+                'scope': 'Central Europe',
+            },
+        }
+
+        response = self._publish_species(
+            self._client(self.ordinary), local, species, as_general=True,
+            proposed_provenance=source_payload,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='')
+        # Low-risk growth_duration_days went live with unreviewed community provenance.
+        self.assertEqual(entry.growth_duration_days, 65)
+        live_prov = entry.field_provenance['growth_duration_days']
+        self.assertEqual(live_prov['status'], 'community')
+        self.assertFalse(live_prov['protected'])
+        self.assertEqual(live_prov['author_id'], self.ordinary.pk)
+        self.assertEqual(live_prov['author_label'], 'Fresh Grower')
+        self.assertEqual(live_prov['revision'], 1)
+        self.assertEqual(live_prov['scope'], 'Lower Austria, open field')
+        self.assertEqual(live_prov['sources'][0]['kind'], 'community')
+        self.assertEqual(live_prov['sources'][0]['note'], 'Measured across three direct sowings')
+
+        # Risky notes stayed reviewed and carried its source in proposed_provenance.
+        self.assertEqual(entry.notes, '')
+        pending = self._pending(entry)
+        self.assertIsNotNone(pending)
+        self.assertEqual(list(pending.proposed_provenance.keys()), ['notes'])
+        self.assertEqual(
+            pending.proposed_provenance['notes']['sources'][0]['url'],
+            'https://example.org/catalogue',
+        )
+
+        # Recent-live feed exposes the live contribution's proposed_provenance.
+        feed = self._client(self.moderator).get(f'{API}/public-crops/live-contributions/')
+        self.assertEqual(feed.status_code, status.HTTP_200_OK)
+        live_row = next(
+            row for row in feed.data['results']
+            if row['public_crop']['id'] == entry.pk
+        )
+        self.assertIn('growth_duration_days', live_row['proposed_provenance'])
+        self.assertNotIn('notes', live_row['proposed_provenance'])
+
+        # Approving the pending proposal applies its source as community (not reviewed/protected).
+        approved = self._client(self.moderator).post(
+            f'{API}/public-crops/{entry.pk}/change-proposals/{pending.pk}/approve/',
+            {
+                'expected_version': entry.version,
+                'expected_proposal_updated_at': pending.updated_at.isoformat(),
+                'expected_proposal_revision': pending.revision,
+            },
+            format='json',
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        entry.refresh_from_db()
+        notes_prov = entry.field_provenance['notes']
+        self.assertEqual(notes_prov['status'], 'community')
+        self.assertFalse(notes_prov['protected'])
+        self.assertEqual(notes_prov['author_id'], self.ordinary.pk)
+        self.assertEqual(notes_prov['sources'][0]['title'], 'Seed catalogue 2026')
+
+    def test_link_public_crop_push_persists_contributor_source_and_drops_on_unsourced_change(
+        self,
+    ) -> None:
+        local = self._local_spinach(linked=False, thousand_kernel_weight_g=11.4)
+        local.refresh_from_db()
+        response = self._client(self.ordinary).post(
+            f'{API}/crops/{local.pk}/link-public-crop/',
+            {
+                'public_crop_id': self.general.pk,
+                'base_version': self.general.version,
+                'expected_updated_at': local.updated_at.isoformat(),
+                'pull_fields': [],
+                'push_fields': ['thousand_kernel_weight_g'],
+                'pin_fields': [],
+                'proposed_provenance': {
+                    'thousand_kernel_weight_g': {
+                        'sources': [{
+                            'title': 'Seed bag weight',
+                            'url': '',
+                            'kind': 'seed_supplier',
+                            'note': 'Lot 2026-A',
+                        }],
+                        'scope': 'Organic seed',
+                    },
+                },
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.general.refresh_from_db()
+        self.assertAlmostEqual(float(self.general.thousand_kernel_weight_g), 11.4)
+        prov = self.general.field_provenance['thousand_kernel_weight_g']
+        self.assertEqual(prov['status'], 'community')
+        self.assertFalse(prov['protected'])
+        self.assertEqual(prov['sources'][0]['title'], 'Seed bag weight')
+        self.assertEqual(prov['sources'][0]['note'], 'Lot 2026-A')
+        self.assertEqual(prov['scope'], 'Organic seed')
+
+        # A later live value edit without a source drops the stale contributor source (#2418).
+        Crop.objects.filter(pk=local.pk).update(thousand_kernel_weight_g=12.1)
+        local.refresh_from_db()
+        edit_response = self._push(
+            self._client(self.trusted), local, ['thousand_kernel_weight_g'],
+        )
+        self.assertEqual(edit_response.status_code, status.HTTP_200_OK, edit_response.data)
+        self.general.refresh_from_db()
+        self.assertAlmostEqual(float(self.general.thousand_kernel_weight_g), 12.1)
+        self.assertNotIn('thousand_kernel_weight_g', self.general.field_provenance)
+
+    def test_contributor_source_rejects_status_and_protected_flags_and_allows_anonymous(
+        self,
+    ) -> None:
+        PublicProfile.objects.filter(user=self.ordinary).update(public_display_name='')
+        self.ordinary.refresh_from_db()
+        local = self._local_spinach(linked=True, thousand_kernel_weight_g=10.2)
+
+        for forbidden_key, forbidden_val in (('status', 'curated'), ('protected', True)):
+            with self.subTest(forbidden=forbidden_key):
+                rejected = self._push(
+                    self._client(self.ordinary),
+                    local,
+                    ['thousand_kernel_weight_g'],
+                    proposed_provenance={
+                        'thousand_kernel_weight_g': {
+                            'sources': [SOURCE],
+                            forbidden_key: forbidden_val,
+                        },
+                    },
+                )
+                self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Valid anonymous contributor source succeeds with empty author_label.
+        accepted = self._push(
+            self._client(self.ordinary),
+            local,
+            ['thousand_kernel_weight_g'],
+            proposed_provenance={
+                'thousand_kernel_weight_g': {
+                    'sources': [SOURCE],
+                    'scope': 'Greenhouse',
+                },
+            },
+        )
+        self.assertEqual(accepted.status_code, status.HTTP_200_OK, accepted.data)
+        self.general.refresh_from_db()
+        prov = self.general.field_provenance['thousand_kernel_weight_g']
+        self.assertEqual(prov['status'], 'community')
+        self.assertFalse(prov['protected'])
+        self.assertEqual(prov['author_id'], self.ordinary.pk)
+        self.assertEqual(prov['author_label'], '')
+
+    def test_republishing_withdrawn_entry_preserves_contributor_source_on_unchanged_fields(
+        self,
+    ) -> None:
+        species = self._fresh_species('withdrawn-republish')
+        local = self._local_crop(
+            species,
+            growth_duration_days=70,
+            harvest_duration_days=25,
+            notes='',
+        )
+        client = self._client(self.trusted)
+        created = self._publish_species(client, local, species, as_general=True)
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='')
+        # Moderator marks harvest_duration_days as reviewed; growth_duration_days stays unreviewed.
+        update_public_crop_directly(
+            public_crop=entry,
+            user=self.moderator,
+            data={},
+            provenance_updates={
+                'harvest_duration_days': {
+                    'status': 'reviewed',
+                    'protected': False,
+                    'sources': [{'title': 'Reviewed guide', 'url': '', 'kind': 'reference'}],
+                    'scope': 'Central Europe',
+                },
+            },
+        )
+        # Withdraw own entry, then republish with unchanged values + new contributor citation.
+        withdrawn = client.post(f'{API}/public-crops/{entry.pk}/remove/', {}, format='json')
+        self.assertEqual(withdrawn.status_code, status.HTTP_200_OK, withdrawn.data)
+        republished = self._publish_species(
+            client,
+            local,
+            species,
+            as_general=True,
+            proposed_provenance={
+                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
+                'harvest_duration_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
+            },
+        )
+        self.assertEqual(republished.status_code, status.HTTP_200_OK, republished.data)
+        entry.refresh_from_db()
+        self.assertEqual(entry.status, PublicCrop.STATUS_PUBLISHED)
+        # Unreviewed group gets the newly supplied contributor source.
+        growth_prov = entry.field_provenance['growth_duration_days']
+        self.assertEqual(growth_prov['status'], 'community')
+        self.assertEqual(growth_prov['sources'][0]['title'], SOURCE['title'])
+        self.assertEqual(growth_prov['scope'], 'Farm 2026')
+        # Existing reviewed provenance is never overwritten on an unchanged value.
+        harvest_prov = entry.field_provenance['harvest_duration_days']
+        self.assertEqual(harvest_prov['status'], 'reviewed')
+        self.assertEqual(harvest_prov['sources'][0]['title'], 'Reviewed guide')
+
+    def test_moderation_queue_list_exposes_proposed_provenance(self) -> None:
+        local = self._local_spinach(linked=True, notes='Queued note with citation')
+        pushed = self._push(
+            self._client(self.ordinary),
+            local,
+            ['notes'],
+            proposed_provenance={'notes': {'sources': [SOURCE], 'scope': 'Field'}},
+        )
+        self.assertEqual(pushed.status_code, status.HTTP_200_OK, pushed.data)
+        queue = self._client(self.moderator).get(f'{API}/public-crops/moderation-queue/')
+        self.assertEqual(queue.status_code, status.HTTP_200_OK, queue.data)
+        row = next(
+            item for item in queue.data['results']
+            if item['public_crop']['id'] == self.general.pk
+        )
+        self.assertIn('notes', row['proposed_provenance'])
+        self.assertEqual(
+            row['proposed_provenance']['notes']['sources'][0]['title'],
+            SOURCE['title'],
+        )
+
+    def test_approving_queued_variety_propagates_provenance_to_generated_general_entry(
+        self,
+    ) -> None:
+        species = self._fresh_species('approved-variety-general-prov')
+        variety = self._local_crop(
+            species,
+            variety='QueuedVar',
+            growth_duration_days=90,
+            harvest_duration_days=30,
+        )
+        # Force whole-entry moderation by restricting contributor to review_required.
+        set_contributor_trust(
+            subject=self.ordinary,
+            level=AccountTrustProfile.TRUST_REVIEW_REQUIRED,
+            actor=self.moderator,
+            reason='Force whole-entry moderation for provenance propagation test',
+        )
+        queued = self._publish_species(
+            self._client(self.ordinary),
+            variety,
+            species,
+            as_general=False,
+            proposed_provenance={
+                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
+            },
+        )
+        self.assertEqual(queued.status_code, status.HTTP_202_ACCEPTED, queued.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='QueuedVar')
+        [proposal] = PublicCropChangeProposal.objects.filter(public_crop=entry)
+
+        approved = self._client(self.moderator).post(
+            f'{API}/public-crops/{proposal.public_crop_id}/change-proposals/{proposal.pk}/approve/',
+            {
+                'expected_version': proposal.public_crop.version,
+                'expected_proposal_updated_at': proposal.updated_at.isoformat(),
+                'expected_proposal_revision': proposal.revision,
+            },
+            format='json',
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.data)
+        general_entry = PublicCrop.objects.get(crop_species=species, variety='')
+        self.assertIn('growth_duration_days', general_entry.field_provenance)
+        prov = general_entry.field_provenance['growth_duration_days']
+        self.assertEqual(prov['status'], 'community')
+        self.assertFalse(prov['protected'])
+        self.assertEqual(prov['sources'][0]['title'], SOURCE['title'])
+        self.assertEqual(prov['scope'], 'Farm 2026')

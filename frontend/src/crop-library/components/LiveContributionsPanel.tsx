@@ -7,6 +7,7 @@ import {
   Chip,
   CircularProgress,
   FormControlLabel,
+  Link,
   MenuItem,
   Pagination,
   Paper,
@@ -16,6 +17,7 @@ import {
 } from '@mui/material';
 import DoneAllOutlinedIcon from '@mui/icons-material/DoneAllOutlined';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
+import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { publicCropAPI } from '../../api/api';
@@ -26,6 +28,8 @@ import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { getCropFieldLabel } from '../../pages/cropsHistoryUtils';
 import { ContributorTrustChip } from './ContributorTrustChip';
 import LiveContributionRevertDialog from './LiveContributionRevertDialog';
+import { summarizeProposedProvenance } from '../contributorSources';
+import { isSafeHttpUrl } from '../provenanceGroups';
 import { LIVE_ROUTING_REASONS, extractRoutingReasons } from '../routingReasons';
 
 const PAGE_SIZE = 20;
@@ -329,6 +333,7 @@ function LiveContributionRow({
   const busyReason = busy ? t('common:disabledReasons.busy') : '';
   const contributorName = row.contributor.display_name || t('library.anonymousAuthor');
   const fields = row.changed_fields.map((field) => getCropFieldLabel(field, t)).join(', ');
+  const sources = summarizeProposedProvenance(row.proposed_provenance);
   const contributorId = row.contributor.id;
   return (
     <Box
@@ -386,6 +391,46 @@ function LiveContributionRow({
             <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
               {t(`${prefix}.fields`, { fields })}
             </Typography>
+          ) : null}
+          {sources.length > 0 ? (
+            <Stack
+              direction="row"
+              spacing={0.5}
+              data-testid={`live-contribution-sources-${row.id}`}
+              sx={{ alignItems: 'flex-start', color: 'text.secondary', minWidth: 0 }}
+            >
+              <MenuBookOutlinedIcon sx={{ fontSize: 15, mt: 0.25, flexShrink: 0 }} aria-hidden="true" />
+              <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>
+                {t('library.provenance.contributor.liveSourcesLabel')}
+                {': '}
+                {sources.map((src, index) => {
+                  const label = src.title || src.url || src.scope;
+                  const hasUrl = isSafeHttpUrl(src.url);
+                  const details = [src.note, src.title || src.url ? src.scope : '']
+                    .filter(Boolean)
+                    .join(' · ');
+                  return (
+                    <Box component="span" key={`${src.title}-${src.url}-${src.scope}-${index}`}>
+                      {index > 0 ? ' · ' : null}
+                      {hasUrl ? (
+                        <Link
+                          href={src.url}
+                          target="_blank"
+                          rel="nofollow ugc noopener"
+                          underline="hover"
+                          color="inherit"
+                        >
+                          {label}
+                        </Link>
+                      ) : (
+                        label
+                      )}
+                      {details ? ` (${details})` : null}
+                    </Box>
+                  );
+                })}
+              </Typography>
+            </Stack>
           ) : null}
           {row.status === 'reverted' && row.revert_result?.conflict_groups?.length ? (
             <Typography variant="caption" color="text.secondary">

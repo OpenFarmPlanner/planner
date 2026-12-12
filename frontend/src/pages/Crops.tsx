@@ -531,13 +531,20 @@ function Crops() {
     ?? FALLBACK_LANGUAGE;
   const republishAsGeneral = !(selectedCrop?.variety ?? '').trim();
 
-  const handleConfirmRepublish = useCallback(({ cropSpeciesId }: { cropSpeciesId?: number }) => {
+  const handleConfirmRepublish = useCallback(({
+    cropSpeciesId,
+    proposedProvenance,
+  }: {
+    cropSpeciesId?: number;
+    proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
+  }) => {
     setRepublishOpen(false);
     if (!selectedCrop) return;
     void handlePublishCurrentCrop(Boolean(user?.public_library_terms_accepted), {
       cropSpeciesId: cropSpeciesId ?? selectedCrop.crop_species ?? undefined,
       originalLanguageCode: republishLanguageCode,
       publishAsGeneral: republishAsGeneral,
+      ...(proposedProvenance ? { proposedProvenance } : {}),
     });
   }, [
     handlePublishCurrentCrop,
@@ -558,6 +565,7 @@ function Crops() {
     fieldUpdates?: import('../api/types').PublishInlineFieldUpdates;
     cropUpdatedAt?: string;
     varietyParent?: import('../api/types').VarietyParentPublicationDecision;
+    proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
     onError?: (message: string, code?: string) => void;
   }) => {
     const hasFieldUpdates = Boolean(data.fieldUpdates && Object.keys(data.fieldUpdates).length > 0);
@@ -571,6 +579,7 @@ function Crops() {
       ...(data.healthMappings?.length ? { healthMappings: data.healthMappings } : {}),
       ...(hasFieldUpdates ? { fieldUpdates: data.fieldUpdates } : {}),
       ...(data.healthMappings?.length || hasFieldUpdates ? { cropUpdatedAt: data.cropUpdatedAt } : {}),
+      ...(data.proposedProvenance ? { proposedProvenance: data.proposedProvenance } : {}),
     });
     if (success) setPublishWizardOpen(false);
     return success;

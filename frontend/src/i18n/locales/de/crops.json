@@ -2546,6 +2546,21 @@
         "saveAction": "Speichern",
         "saveSuccess": "Quellen und Schutz wurden gespeichert.",
         "saveError": "Quellen und Schutz konnten nicht gespeichert werden."
+      },
+      "contributor": {
+        "toggleTitle": "Quelle angeben (optional)",
+        "activeCount_one": "{{count}} Quelle",
+        "activeCount_other": "{{count}} Quellen",
+        "intro": "Optional: Gib an, woher deine Werte stammen – auch eigene Praxiserfahrung ist willkommen. Die Angabe ist freiwillig und ändert nicht, ob Werte direkt veröffentlicht oder geprüft werden.",
+        "anonymousNotice": "Du hast noch keinen öffentlichen Namen festgelegt. Deine Quellenangabe wird ohne Namen veröffentlicht – oder du legst hier einen öffentlichen Namen fest.",
+        "titlePlaceholder": "z. B. Eigene Anbauerfahrung 2026 oder Saatgutkatalog",
+        "notePlaceholder": "z. B. gemessen 2026, drei Sätze, Direktsaat",
+        "overrideIntro": "Die Quelle gilt für alle geteilten Feldgruppen. Bei Bedarf kannst du einzelne Feldgruppen separat belegen.",
+        "overrideSelectLabel": "Quelle für Feldgruppe",
+        "removeOverride": "Abweichende Quelle für {{group}} entfernen",
+        "queueBadge_one": "{{count}} Quelle",
+        "queueBadge_other": "{{count}} Quellen",
+        "liveSourcesLabel": "Quelle"
       }
     },
     "contributionOutcome": {

@@ -233,6 +233,7 @@ export function usePublicCropLibrary({
       acceptedPublicLibraryTerms: boolean;
       healthMappings?: StagedPlantHealthMapping[];
       cropUpdatedAt?: string;
+      proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
     },
   ) => {
     const response = await cropAPI.publicSync(cropId, {
@@ -243,6 +244,8 @@ export function usePublicCropLibrary({
       push_fields: data.pushFields,
       ...(data.pinFields?.length ? { pin_fields: data.pinFields } : {}),
       ...(data.acceptedPublicLibraryTerms ? { accepted_public_library_terms: true } : {}),
+      ...(data.pushFields.length && data.proposedProvenance && Object.keys(data.proposedProvenance).length > 0
+        ? { proposed_provenance: data.proposedProvenance } : {}),
     });
     if (data.acceptedPublicLibraryTerms) {
       await refreshUser();
@@ -327,6 +330,7 @@ export function usePublicCropLibrary({
     pinFields: string[];
     healthMappings?: StagedPlantHealthMapping[];
     cropUpdatedAt?: string;
+    proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
   }): Promise<PublicCropSyncSubmitResult> => {
     if (!selectedCrop?.id) {
       return { success: false, error: t('library.sync.error') };
@@ -380,6 +384,7 @@ export function usePublicCropLibrary({
       healthMappings?: StagedPlantHealthMapping[];
       fieldUpdates?: import('../api/types').PublishInlineFieldUpdates;
       cropUpdatedAt?: string;
+      proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
       onError?: (message: string, code?: string) => void;
     },
   ): Promise<boolean> => {
@@ -396,6 +401,9 @@ export function usePublicCropLibrary({
         ...(publishingData?.healthMappings ?? []), ...varieties.flatMap(variety => variety.healthMappings ?? []),
       ].map(mapping => [mapping.crop_id, mapping])).values()];
       const hasFieldUpdates = Boolean(publishingData?.fieldUpdates && Object.keys(publishingData.fieldUpdates).length > 0);
+      const hasProposedProvenance = Boolean(
+        publishingData?.proposedProvenance && Object.keys(publishingData.proposedProvenance).length > 0,
+      );
       const response = await cropAPI.publishPublic(selectedCrop.id, {
         accepted_public_library_terms: acceptedPublicLibraryTerms,
         ...(publishingData ? {
@@ -408,6 +416,7 @@ export function usePublicCropLibrary({
           original_language_code: publishingData.originalLanguageCode,
           ...(publishingData.publishAsGeneral !== undefined ? { publish_as_general: publishingData.publishAsGeneral } : {}),
           ...(publishingData.varietyParent ? { variety_parent: publishingData.varietyParent } : {}),
+          ...(hasProposedProvenance ? { proposed_provenance: publishingData.proposedProvenance } : {}),
           ...(varieties.length ? { varieties: varieties.map(variety => ({
             crop_id: variety.cropId,
             expected_updated_at: variety.cropUpdatedAt ?? '',
