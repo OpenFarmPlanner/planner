@@ -3549,6 +3549,42 @@ def _is_public_library_moderator(user: User | None) -> bool:
     return is_public_library_moderator(user)
 
 
+def _provenance_target_fields_for_update(
+    public_crop: PublicCrop,
+    changed_fields: list[str],
+    next_snapshot: Mapping[str, Any],
+    cleaned_provenance: Mapping[str, Any],
+) -> list[str]:
+    """Include unchanged unreviewed groups when republishing a withdrawn entry with citations."""
+    from farm.services.public_crop_provenance import (
+        PROVENANCE_REVIEWED_STATUSES,
+        field_group_key,
+    )
+
+    if public_crop.status != PublicCrop.STATUS_WITHDRAWN or not cleaned_provenance:
+        return changed_fields
+    existing_prov = (
+        public_crop.field_provenance
+        if isinstance(public_crop.field_provenance, Mapping) else {}
+    )
+    changed_set = set(changed_fields)
+    targets = list(changed_fields)
+    for field in PUBLIC_CROP_EDITABLE_FIELDS:
+        if field in changed_set or is_unset_crop_value(next_snapshot.get(field)):
+            continue
+        group_key = field_group_key(field)
+        if group_key not in cleaned_provenance:
+            continue
+        existing_entry = existing_prov.get(group_key)
+        if (
+            isinstance(existing_entry, Mapping)
+            and existing_entry.get('status') in PROVENANCE_REVIEWED_STATUSES
+        ):
+            continue
+        targets.append(field)
+    return targets
+
+
 @transaction.atomic
 def _update_public_crop_from_project_crop(
     *,
@@ -3602,10 +3638,13 @@ def _update_public_crop_from_project_crop(
         field for field in PUBLIC_CROP_EDITABLE_FIELDS
         if previous_snapshot.get(field) != next_snapshot.get(field)
     ]
+    provenance_fields = _provenance_target_fields_for_update(
+        public_crop, changed_fields, next_snapshot, cleaned_provenance,
+    )
     actor = user or public_crop.created_by
     next_provenance, prov_changed = apply_provenance_for_edit(
         public_crop.field_provenance,
-        changed_fields=changed_fields,
+        changed_fields=provenance_fields,
         provenance_updates=None,
         current_snapshot=next_snapshot,
         user=actor,

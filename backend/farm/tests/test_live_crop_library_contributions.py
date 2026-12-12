@@ -1791,3 +1791,79 @@ class ContributorSourcesTests(LiveContributionTestBase):
         self.assertEqual(prov['author_id'], self.ordinary.pk)
         self.assertEqual(prov['author_label'], '')
 
+    def test_republishing_withdrawn_entry_preserves_contributor_source_on_unchanged_fields(
+        self,
+    ) -> None:
+        species = self._fresh_species('withdrawn-republish')
+        local = self._local_crop(
+            species,
+            growth_duration_days=70,
+            harvest_duration_days=25,
+            notes='',
+        )
+        client = self._client(self.trusted)
+        created = self._publish_species(client, local, species, as_general=True)
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        entry = PublicCrop.objects.get(crop_species=species, variety='')
+        # Moderator marks harvest_duration_days as reviewed; growth_duration_days stays unreviewed.
+        update_public_crop_directly(
+            public_crop=entry,
+            user=self.moderator,
+            data={},
+            provenance_updates={
+                'harvest_duration_days': {
+                    'status': 'reviewed',
+                    'protected': False,
+                    'sources': [{'title': 'Reviewed guide', 'url': '', 'kind': 'reference'}],
+                    'scope': 'Central Europe',
+                },
+            },
+        )
+        # Withdraw own entry, then republish with unchanged values + new contributor citation.
+        withdrawn = client.post(f'{API}/public-crops/{entry.pk}/remove/', {}, format='json')
+        self.assertEqual(withdrawn.status_code, status.HTTP_200_OK, withdrawn.data)
+        republished = self._publish_species(
+            client,
+            local,
+            species,
+            as_general=True,
+            proposed_provenance={
+                'growth_duration_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
+                'harvest_duration_days': {'sources': [SOURCE], 'scope': 'Farm 2026'},
+            },
+        )
+        self.assertEqual(republished.status_code, status.HTTP_200_OK, republished.data)
+        entry.refresh_from_db()
+        self.assertEqual(entry.status, PublicCrop.STATUS_PUBLISHED)
+        # Unreviewed group gets the newly supplied contributor source.
+        growth_prov = entry.field_provenance['growth_duration_days']
+        self.assertEqual(growth_prov['status'], 'community')
+        self.assertEqual(growth_prov['sources'][0]['title'], SOURCE['title'])
+        self.assertEqual(growth_prov['scope'], 'Farm 2026')
+        # Existing reviewed provenance is never overwritten on an unchanged value.
+        harvest_prov = entry.field_provenance['harvest_duration_days']
+        self.assertEqual(harvest_prov['status'], 'reviewed')
+        self.assertEqual(harvest_prov['sources'][0]['title'], 'Reviewed guide')
+
+    def test_moderation_queue_list_exposes_proposed_provenance(self) -> None:
+        local = self._local_spinach(linked=True, notes='Queued note with citation')
+        pushed = self._push(
+            self._client(self.ordinary),
+            local,
+            ['notes'],
+            proposed_provenance={'notes': {'sources': [SOURCE], 'scope': 'Field'}},
+        )
+        self.assertEqual(pushed.status_code, status.HTTP_200_OK, pushed.data)
+        queue = self._client(self.moderator).get(f'{API}/public-crops/moderation-queue/')
+        self.assertEqual(queue.status_code, status.HTTP_200_OK, queue.data)
+        row = next(
+            item for item in queue.data['results']
+            if item['public_crop']['id'] == self.general.pk
+        )
+        self.assertIn('notes', row['proposed_provenance'])
+        self.assertEqual(
+            row['proposed_provenance']['notes']['sources'][0]['title'],
+            SOURCE['title'],
+        )
+
+

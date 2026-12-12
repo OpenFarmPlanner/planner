@@ -62,6 +62,7 @@ class ModerationQueueListSerializer(serializers.ModelSerializer):
             'kind',
             'proposal_kind',
             'summary',
+            'proposed_provenance',
             'origin_api',
             'origin_declared_agent',
             'public_crop',
@@ -136,7 +137,6 @@ class ModerationQueueDetailSerializer(ModerationQueueListSerializer):
         fields = [
             *ModerationQueueListSerializer.Meta.fields,
             'proposed_data',
-            'proposed_provenance',
             'group_decisions',
             'consolidation_events',
             'review',
