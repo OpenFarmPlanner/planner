@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import { existsSync, readFileSync } from 'node:fs'
 import { VitePWA } from 'vite-plugin-pwa'
 import { bundleBudgetPlugin, PRECACHE_ASSET_LIMIT_BYTES } from './build/bundleBudget.ts'
 import { seoPlugin } from './build/seoPlugin.ts'
@@ -14,6 +15,11 @@ function normalizeBasePath(input?: string): string {
   return withLeadingSlash.endsWith('/') ? withLeadingSlash : `${withLeadingSlash}/`
 }
 
+// The bundle may outlive its serving API release. A frontend-only checkout has no version file.
+const versionFile = path.resolve(import.meta.dirname, '../backend/config/version.py')
+const clientRelease = existsSync(versionFile)
+  ? readFileSync(versionFile, 'utf8').match(/^VERSION = "(\d+\.\d+\.\d+)"$/m)?.[1]
+  : undefined
 const basePath = normalizeBasePath(process.env.VITE_BASE_PATH)
 const backendDevOrigin = process.env.DEV_BACKEND_ORIGIN || 'http://127.0.0.1:8000'
 const websocketProxyPath = basePath === '/' ? '/ws' : `${basePath.slice(0, -1)}/ws`
@@ -177,6 +183,7 @@ function manualChunks(id: string): string | undefined {
 // https://vite.dev/config/
 export default defineConfig({
   base: basePath,
+  define: { 'import.meta.env.CLIENT_RELEASE': JSON.stringify(clientRelease ?? 'unknown') },
   plugins: [
     react(),
     seoPlugin(process.env),

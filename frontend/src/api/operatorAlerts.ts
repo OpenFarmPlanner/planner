@@ -8,6 +8,12 @@ export type SaveOperation = 'api_action' | 'grid_save' | 'crop_save' | 'plan_sav
 export type RuntimeCategory = 'route_render' | 'application_error' | 'application_rejection' | 'chunk_recovery';
 export type ApiCategory = 'unknown_field' | 'unknown_code' | 'unknown_message' | 'missing_translation' | 'invalid_shape' | 'save_failure';
 
+const routeAreas = [
+  'public', 'auth', 'projects', 'dashboard', 'areas', 'crops', 'library', 'planting_plans',
+  'calendar', 'harvest', 'demand', 'suppliers', 'notifications',
+] as const;
+export type RouteArea = typeof routeAreas[number];
+
 const fields = new Set(['rotation_break_years', 'name', 'homepage_url', 'area_input_unit', 'area_input_value', 'supplier_id']);
 const codes = new Set(['required', 'invalid_integer', 'invalid', 'blank', 'null', 'min_length', 'unique']);
 const reported = new WeakSet<object>();
@@ -23,7 +29,7 @@ export function isExpectedTransportFailure(error: unknown): boolean {
 
 export function reportApplicationIncident(
   error: unknown, category: ApiCategory | RuntimeCategory, operation: SaveOperation | 'app_runtime',
-  status = 0, field = '', code = '',
+  status = 0, field = '', code = '', routeArea?: unknown,
 ): void {
   if (navigator.onLine === false || (error && typeof error === 'object' && reported.has(error))) return;
   if (error && typeof error === 'object') reported.add(error);
@@ -37,6 +43,10 @@ export function reportApplicationIncident(
       method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', referrerPolicy: 'strict-origin',
       headers: { 'Content-Type': 'application/json', ...(csrf && { 'X-CSRFToken': csrf }) },
       body: JSON.stringify({
+        ...(category === 'route_render' && {
+          area: routeAreas.find(area => area === routeArea) ?? 'unknown',
+          client_release: import.meta.env.CLIENT_RELEASE,
+        }),
         category, operation, status, field: fields.has(field) ? field : 'unknown',
         code: codes.has(code) ? code : 'unknown', locale: normalizeLanguageTag(i18n.language) ?? 'unknown',
       }),

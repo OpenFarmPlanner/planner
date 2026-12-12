@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useRouteError } from 'react-router';
+import { useLocation, useMatches, useRouteError } from 'react-router';
 import { reportRuntimeIncident } from '../../runtime/runtimeIncidents';
 import RuntimeErrorState from './RuntimeErrorState';
 import {
@@ -13,6 +13,9 @@ import {
 export default function RouteErrorBoundary() {
   const error = useRouteError();
   const location = useLocation();
+  const handle = useMatches().at(-1)?.handle;
+  const area = handle && typeof handle === 'object' && 'incidentArea' in handle
+    ? handle.incidentArea : undefined;
   const isApplicationUpdateError = isDynamicImportLoadError(error);
   const routeKey = `${location.pathname}${location.search}`;
   // Seed synchronously from a read-only peek so a permanently broken chunk
@@ -34,7 +37,7 @@ export default function RouteErrorBoundary() {
     hasClaimedRetryRef.current = true;
     recoverUnlessPageIsUnloading(() => {
       if (!isApplicationUpdateError) {
-        reportRuntimeIncident(error, 'route_render');
+        reportRuntimeIncident(error, 'route_render', undefined, area);
         return;
       }
       if (shouldAutomaticallyReloadForRouteLoadError(routeKey)) {
@@ -45,7 +48,7 @@ export default function RouteErrorBoundary() {
       reportRuntimeIncident(error, 'chunk_recovery');
       setIsReloading(false);
     });
-  }, [error, isApplicationUpdateError, routeKey]);
+  }, [area, error, isApplicationUpdateError, routeKey]);
 
   if (isReloading) {
     return null;
