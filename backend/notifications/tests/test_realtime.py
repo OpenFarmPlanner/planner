@@ -28,6 +28,12 @@ class NotificationWebSocketTests(TransactionTestCase):
             b'cookie', f'sessionid={client.cookies["sessionid"].value}'.encode()
         )
 
+    def tearDown(self) -> None:
+        from notifications.realtime import clear_delayed_notification_updates
+
+        clear_delayed_notification_updates()
+        super().tearDown()
+
     def test_redis_failure_does_not_fail_committed_write_or_later_callbacks(self) -> None:
         later_callbacks: list[str] = []
         with patch('notifications.realtime.get_channel_layer') as get_layer:
@@ -132,6 +138,12 @@ class NotificationWebSocketTests(TransactionTestCase):
 
 
 class DelayedNotificationBroadcastTests(TransactionTestCase):
+    def tearDown(self) -> None:
+        from notifications.realtime import clear_delayed_notification_updates
+
+        clear_delayed_notification_updates()
+        super().tearDown()
+
     def test_held_notification_schedules_push_when_visible(self) -> None:
         from datetime import timedelta
         from unittest import mock
@@ -166,13 +178,16 @@ class DelayedNotificationBroadcastTests(TransactionTestCase):
         client = Client()
         await sync_to_async(client.force_login)(user)
         cookie_header = (b'cookie', f'sessionid={client.cookies["sessionid"].value}'.encode())
-        visible_at = timezone.now() + timedelta(seconds=12)
-        note = await sync_to_async(Notification.objects.create)(
-            recipient=user,
-            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
-            message='Held across restart',
-            visible_at=visible_at,
-        )
+        base = timezone.now()
+        notes = [
+            await sync_to_async(Notification.objects.create)(
+                recipient=user,
+                notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+                message=f'Held across restart #{index}',
+                visible_at=base + timedelta(seconds=5 + index),
+            )
+            for index in range(25)
+        ]
 
         with mock.patch('notifications.consumers.arm_delayed_notification_update') as arm:
             communicator = WebsocketCommunicator(
@@ -183,4 +198,56 @@ class DelayedNotificationBroadcastTests(TransactionTestCase):
             self.assertTrue((await communicator.connect())[0])
             await communicator.disconnect()
 
-        arm.assert_called_once_with(user.pk, note.pk, visible_at)
+        self.assertEqual(arm.call_count, 25)
+        self.assertEqual(
+            [call.args for call in arm.call_args_list],
+            [(user.pk, note.pk, note.visible_at) for note in notes],
+        )
+
+    def test_delayed_timer_coalesces_and_rearms_later_waves(self) -> None:
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from notifications import realtime
+
+        created_timers: list[mock.MagicMock] = []
+
+        def fake_timer(delay: float, callback: object) -> mock.MagicMock:
+            timer = mock.MagicMock()
+            timer.delay = delay
+            timer.callback = callback
+            created_timers.append(timer)
+            return timer
+
+        base = timezone.now()
+        wave1 = base + timedelta(seconds=2)
+        wave2 = base + timedelta(seconds=8)
+
+        with (
+            mock.patch.object(realtime.threading, 'Timer', side_effect=fake_timer),
+            mock.patch.object(realtime, 'broadcast_notification_update') as broadcast,
+            mock.patch.object(realtime.timezone, 'now', return_value=base) as now_mock,
+        ):
+            for idx in range(1, 21):
+                realtime.arm_delayed_notification_update(42, idx, wave1)
+            for idx in range(21, 26):
+                realtime.arm_delayed_notification_update(42, idx, wave2)
+
+            # Only one timer is started for the earliest wave across all 25 entries.
+            self.assertEqual(len(created_timers), 1)
+            self.assertAlmostEqual(created_timers[0].delay, 2.5, delta=0.05)
+
+            now_mock.return_value = wave1 + timedelta(milliseconds=500)
+            created_timers[0].callback()
+            broadcast.assert_called_once_with(42, None)
+            self.assertEqual(len(created_timers), 2)
+            self.assertAlmostEqual(created_timers[1].delay, 6.0, delta=0.05)
+
+            now_mock.return_value = wave2 + timedelta(milliseconds=500)
+            created_timers[1].callback()
+            self.assertEqual(broadcast.call_count, 2)
+            self.assertEqual(broadcast.call_args_list[1].args, (42, None))
+            self.assertEqual(len(created_timers), 2)
+
