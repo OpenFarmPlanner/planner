@@ -758,8 +758,8 @@ export function CropsPublishingWizardDialog({
   const { selection: syncSelection } = syncPreview;
   const syncPreviewLoaded = syncPreview.preview !== null;
   const publishSourceGroups = useMemo(
-    () => contributedGroupsForCrop(crop, parsedInlineFields.updates),
-    [crop, parsedInlineFields.updates],
+    () => contributedGroupsForCrop(crop, parsedInlineFields.updates, { publishAsGeneral: isCropLevelPublish }),
+    [crop, isCropLevelPublish, parsedInlineFields.updates],
   );
   const syncSourceGroups = useMemo(
     () => contributedGroupsForFields(syncSelection.pushFields),

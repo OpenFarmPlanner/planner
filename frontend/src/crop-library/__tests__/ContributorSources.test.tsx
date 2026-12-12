@@ -173,6 +173,30 @@ describe('contributorSources helpers (#2579)', () => {
 
     expect(groups.map((group) => group.key)).toEqual(['cultivation', 'growth_duration_days']);
   });
+
+  it('excludes variety-only seed_type from general-publish source groups', () => {
+    const generalGroups = contributedGroupsForCrop({
+      id: 1,
+      name: 'Spinat',
+      variety: '',
+      seed_type: 'open_pollinated',
+      growth_duration_days: 55,
+    } as unknown as Parameters<typeof contributedGroupsForCrop>[0], undefined, {
+      publishAsGeneral: true,
+    });
+    expect(generalGroups.map((group) => group.key)).toEqual(['growth_duration_days']);
+
+    const varietyGroups = contributedGroupsForCrop({
+      id: 2,
+      name: 'Spinat',
+      variety: 'Matador',
+      seed_type: 'open_pollinated',
+      growth_duration_days: 55,
+    } as unknown as Parameters<typeof contributedGroupsForCrop>[0], undefined, {
+      publishAsGeneral: false,
+    });
+    expect(varietyGroups.map((group) => group.key)).toEqual(['seed_type', 'growth_duration_days']);
+  });
 });
 
 function ControlledContributorSourceSection({

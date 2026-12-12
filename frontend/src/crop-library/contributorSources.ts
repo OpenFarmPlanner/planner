@@ -179,12 +179,16 @@ export function buildContributorProposedProvenance(
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
+const VARIETY_ONLY_PROVENANCE_FIELDS = new Set(['seed_type']);
+
 /** Resolves the ordered provenance groups populated on a project crop (plus inline publish edits). */
 export function contributedGroupsForCrop(
   crop: Crop | undefined,
   inlineUpdates?: PublishInlineFieldUpdates,
+  options?: { publishAsGeneral?: boolean },
 ): ContributedProvenanceGroup[] {
   if (!crop) return [];
+  const publishAsGeneral = options?.publishAsGeneral ?? !(crop.variety ?? '').trim();
   const effective = crop.effective_values as Record<string, unknown> | undefined;
   const row = crop as unknown as Record<string, unknown>;
   const updates = (inlineUpdates ?? {}) as Record<string, unknown>;
@@ -192,6 +196,9 @@ export function contributedGroupsForCrop(
   for (const descriptor of CURATABLE_PROVENANCE_GROUPS) {
     const populated = descriptor.fields.some((field) => {
       const key = String(field);
+      if (publishAsGeneral && VARIETY_ONLY_PROVENANCE_FIELDS.has(key)) {
+        return false;
+      }
       const value = key in updates
         ? updates[key]
         : (!isEmptyPublicValue(row[key]) ? row[key] : effective?.[key]);
