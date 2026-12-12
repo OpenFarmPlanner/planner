@@ -2,7 +2,7 @@ import { renderHook, act } from '@testing-library/react';
 import { GridRowModes } from '@mui/x-data-grid';
 import type { GridRowId, GridRowModesModel } from '@mui/x-data-grid';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import type { Bed, Field, Location } from '../api/api';
 import i18n from '../i18n';
 import locationContract from '../../../tests/fixtures/location_form_round_trip.json';
@@ -11,6 +11,10 @@ import {
   useHierarchyRowUpdate,
 } from '../components/hierarchy/hooks/useHierarchyRowUpdate';
 import type { HierarchyRowUpdateError } from '../components/hierarchy/hooks/useHierarchyRowUpdate';
+import {
+  classifyHierarchyValidationError,
+  validateAndSaveHierarchyRow,
+} from '../components/hierarchy/utils/hierarchyRowSave';
 import type { HierarchyRow } from '../components/hierarchy/utils/types';
 
 const { fieldCreateMock, fieldUpdateMock, locationUpdateMock } = vi.hoisted(() => ({
@@ -89,14 +93,15 @@ type Harness = {
   drafts: Map<string, HierarchyRow>;
   selectedRowIdRef: { current: GridRowId | null };
   rowSnapshotRef: { current: Map<string, HierarchyRow> };
-  setBeds: ReturnType<typeof vi.fn>;
-  setFields: ReturnType<typeof vi.fn>;
-  setLocations: ReturnType<typeof vi.fn>;
-  setRowModesModel: ReturnType<typeof vi.fn>;
-  setError: ReturnType<typeof vi.fn>;
-  setDraftValidationWarning: ReturnType<typeof vi.fn>;
-  saveBed: ReturnType<typeof vi.fn>;
-  onUnsavedMissingName: ReturnType<typeof vi.fn>;
+  setBeds: Mock;
+  setFields: Mock;
+  setLocations: Mock;
+  setRowModesModel: Mock;
+  setError: Mock;
+  setRowSaveErrorFields: Mock;
+  setDraftValidationWarning: Mock;
+  saveBed: Mock;
+  onUnsavedMissingName: Mock;
 };
 
 // The hook takes React state setters, so the harness applies each updater to a
@@ -118,6 +123,7 @@ const setup = (overrides: Partial<Harness> = {}) => {
     setLocations: vi.fn(),
     setRowModesModel: vi.fn(),
     setError: vi.fn(),
+    setRowSaveErrorFields: vi.fn(),
     setDraftValidationWarning: vi.fn(),
     saveBed: vi.fn(),
     onUnsavedMissingName: vi.fn(),
@@ -142,24 +148,27 @@ const setup = (overrides: Partial<Harness> = {}) => {
   const { result } = renderHook(() => useHierarchyRowUpdate({
     getDraftRow: (rowId) => harness.drafts.get(String(rowId)) ?? null,
     rowModesModel: harness.rowModesModel,
-    selectedRowIdRef: harness.selectedRowIdRef as never,
+    selectedRowIdRef: harness.selectedRowIdRef,
     rowsById: harness.rowsById,
     beds: harness.beds,
     fields: harness.fields,
     locations: harness.locations,
-    setBeds: harness.setBeds as never,
-    setFields: harness.setFields as never,
-    setLocations: harness.setLocations as never,
-    rowSnapshotRef: harness.rowSnapshotRef as never,
-    setRowModesModel: harness.setRowModesModel as never,
+    setBeds: harness.setBeds,
+    setFields: harness.setFields,
+    setLocations: harness.setLocations,
+    rowSnapshotRef: harness.rowSnapshotRef,
+    setRowModesModel: harness.setRowModesModel,
     setError: harness.setError,
+    setRowSaveErrorFields: harness.setRowSaveErrorFields,
     setDraftValidationWarning: harness.setDraftValidationWarning,
     saveBed: harness.saveBed,
     onUnsavedMissingName: harness.onUnsavedMissingName,
     t,
   }));
 
-  return { result, harness };
+  const saveMobile = (row: HierarchyRow) =>
+    validateAndSaveHierarchyRow(row, { ...harness, mode: 'update', fetchData: vi.fn(), t });
+  return { result, harness, saveMobile };
 };
 
 beforeEach(() => {
@@ -228,11 +237,49 @@ describe('processRowUpdate — nameless rows', () => {
   });
 });
 
+describe('desktop and mobile hierarchy measurements', () => {
+  it.each([
+    { row: fieldRow({ length_m: 1.75, width_m: 1.5, area_sqm: 99 }), area: 2.6 },
+    { row: bedRow({ length_m: 0, width_m: 2, area_sqm: 99 }), area: 0 },
+    { row: bedRow({ length_m: null, width_m: 2, area_sqm: '1,5 × 2,5' }), area: 3.8 },
+    { row: fieldRow({ length_m: 3, area_sqm: 'invalid' }), area: undefined },
+  ])('sends the same $row.type dimensions and area ($area) from each editor', async ({ row, area }) => {
+    const { result, harness, saveMobile } = setup();
+    harness.saveBed.mockResolvedValue(bed({ id: 1, field: 1 }));
+    fieldUpdateMock.mockResolvedValue({ data: field({ id: 1 }) });
+    const write = row.type === 'bed' ? harness.saveBed : fieldUpdateMock;
+    const payload = expect.objectContaining({ length_m: row.length_m, width_m: row.width_m, area_sqm: area });
+    const args = row.type === 'bed' ? [payload] : [row.fieldId, payload];
+    for (const save of [result.current.processRowUpdate, saveMobile]) {
+      write.mockClear();
+      await act(async () => { await save(row); });
+      expect(write).toHaveBeenCalledExactlyOnceWith(...args);
+    }
+  });
+
+  it.each([
+    { row: fieldRow({ length_m: NaN, width_m: NaN }), key: 'lengthNotANumber', axis: 'length' },
+    { row: bedRow({ length_m: -1, width_m: NaN }), key: 'widthNotANumber', axis: 'width' },
+    { row: bedRow({ length_m: -1, width_m: -2 }), key: 'lengthNonNegative', axis: 'length' },
+    { row: fieldRow({ width_m: -2 }), key: 'widthNonNegative', axis: 'width' },
+  ])('attributes $key to the same $row.type input before saving', async ({ row, key, axis }) => {
+    const { result, harness, saveMobile } = setup();
+    const message = t(`validation.${key}`);
+    await expect(result.current.processRowUpdate(row)).rejects.toThrow(message);
+    expect(harness.setRowSaveErrorFields).toHaveBeenCalledWith(row.id, { [`${axis}_m`]: message });
+    await expect(saveMobile(row)).rejects.toThrow(message);
+    expect(classifyHierarchyValidationError(message, t)).toBe(axis);
+    expect(harness.saveBed).not.toHaveBeenCalled();
+    expect(fieldUpdateMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('processRowUpdate — bed rows', () => {
   it('reuses a saved bed when localized dimensions and inherited values are unchanged', async () => {
     const original = bedRow({ length_m: 8, width_m: 1.2, area_sqm: 9.6, light_condition: null });
     const { result, harness } = setup({ rowsById: new Map([[String(original.id), original]]) });
-    const draft = { ...original, length_m: '8,0', width_m: '1,2', area_sqm: '9,6', light_condition: '' };
+    // The grid can supply localized draft strings where stored rows have numbers.
+    const draft = { ...original, length_m: '8,0', width_m: '1,2', area_sqm: '9,6', light_condition: '' } as unknown as HierarchyRow;
     await expect(result.current.processRowUpdate(draft)).resolves.toBe(original);
     expect(harness.saveBed).not.toHaveBeenCalled();
     expect(harness.setBeds).not.toHaveBeenCalled();

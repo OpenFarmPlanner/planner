@@ -2,16 +2,9 @@
  * Validation + save logic for the mobile hierarchy edit sheet
  * (`HierarchyEditSheet.tsx`).
  *
- * This is a deliberate duplicate of the `"bed"`/`"field"`/`"location"`
- * branches of `processRowUpdate` in
- * `../hooks/useHierarchyRowUpdate.ts`, minus the two DataGrid-draft-specific
- * branches (silently discarding a completely empty new row, and
- * exit-preserving-draft for a partially filled nameless new row) which don't
- * apply here: the sheet only ever saves on an explicit "Speichern" tap, so
- * there is no implicit draft to discard or preserve. Any future change to
- * the validation/save rules in `useHierarchyRowUpdate.ts` must be mirrored
- * here, and vice versa. See `docs/datagrid-architecture.md` ("Mobile layout
- * (< sm)") for the longer rationale.
+ * The sheet saves explicitly. The desktop grid also handles blur and drafts.
+ * Both use `parseRowMeasurements` for parcels and beds. Check changes to the
+ * remaining save rules against `../hooks/useHierarchyRowUpdate.ts` as well.
  */
 
 import type { Dispatch, SetStateAction } from "react";
@@ -24,6 +17,7 @@ import {
   normalizeAreaValue,
   parseAreaValue,
   parseDimensionValue,
+  parseRowMeasurements,
 } from "./hierarchyAreaParsing";
 import { formatBedAreaOverflowValues } from "./dimensionCellState";
 
@@ -94,27 +88,11 @@ async function saveBedRow(
     throw new Error(t("validation.duplicateBedName"));
   }
 
-  const parsedLength = parseDimensionValue(row.length_m);
-  const parsedWidth = parseDimensionValue(row.width_m);
-
-  if (row.length_m != null && parsedLength === undefined) {
-    throw new Error(t("validation.lengthNotANumber"));
+  const measurements = parseRowMeasurements(row);
+  if (measurements.error) {
+    throw new Error(t(measurements.error));
   }
-  if (row.width_m != null && parsedWidth === undefined) {
-    throw new Error(t("validation.widthNotANumber"));
-  }
-  if (parsedLength !== null && parsedLength !== undefined && parsedLength < 0) {
-    throw new Error(t("validation.lengthNonNegative"));
-  }
-  if (parsedWidth !== null && parsedWidth !== undefined && parsedWidth < 0) {
-    throw new Error(t("validation.widthNonNegative"));
-  }
-
-  const computedBedArea =
-    parsedLength !== null && parsedLength !== undefined &&
-    parsedWidth !== null && parsedWidth !== undefined
-      ? normalizeAreaValue(parsedLength * parsedWidth)
-      : normalizeAreaValue(parseAreaValue(row.area_sqm));
+  const { length: parsedLength, width: parsedWidth, area: computedBedArea } = measurements;
 
   const field = fields.find((f) => f.id === row.field);
   if (field && typeof computedBedArea === "number") {
@@ -167,27 +145,11 @@ async function saveFieldRow(
     throw new Error(t("validation.duplicateFieldName"));
   }
 
-  const parsedLength = parseDimensionValue(row.length_m);
-  const parsedWidth = parseDimensionValue(row.width_m);
-
-  if (row.length_m != null && parsedLength === undefined) {
-    throw new Error(t("validation.lengthNotANumber"));
+  const measurements = parseRowMeasurements(row);
+  if (measurements.error) {
+    throw new Error(t(measurements.error));
   }
-  if (row.width_m != null && parsedWidth === undefined) {
-    throw new Error(t("validation.widthNotANumber"));
-  }
-  if (parsedLength !== null && parsedLength !== undefined && parsedLength < 0) {
-    throw new Error(t("validation.lengthNonNegative"));
-  }
-  if (parsedWidth !== null && parsedWidth !== undefined && parsedWidth < 0) {
-    throw new Error(t("validation.widthNonNegative"));
-  }
-
-  const fieldArea =
-    parsedLength !== null && parsedLength !== undefined &&
-    parsedWidth !== null && parsedWidth !== undefined
-      ? normalizeAreaValue(parsedLength * parsedWidth)
-      : normalizeAreaValue(parseAreaValue(row.area_sqm));
+  const { length: parsedLength, width: parsedWidth, area: fieldArea } = measurements;
 
   if (deps.mode === "create") {
     if (

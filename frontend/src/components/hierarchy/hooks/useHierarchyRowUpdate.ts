@@ -19,6 +19,7 @@ import {
   normalizeAreaValue,
   parseAreaValue,
   parseDimensionValue,
+  parseRowMeasurements,
 } from "../utils/hierarchyAreaParsing";
 import { formatBedAreaOverflowValues } from "../utils/dimensionCellState";
 import type { TFunction } from "i18next";
@@ -358,27 +359,11 @@ export function useHierarchyRowUpdate({
           throw createFieldError("name", t("validation.duplicateBedName"));
         }
 
-        const parsedLength = parseDimensionValue(newRow.length_m);
-        const parsedWidth = parseDimensionValue(newRow.width_m);
-
-        if (newRow.length_m != null && parsedLength === undefined) {
-          throw createFieldError("length_m", t("validation.lengthNotANumber"));
+        const measurements = parseRowMeasurements(newRow);
+        if (measurements.error) {
+          throw createFieldError(measurements.field, t(measurements.error));
         }
-        if (newRow.width_m != null && parsedWidth === undefined) {
-          throw createFieldError("width_m", t("validation.widthNotANumber"));
-        }
-        if (parsedLength !== null && parsedLength !== undefined && parsedLength < 0) {
-          throw createFieldError("length_m", t("validation.lengthNonNegative"));
-        }
-        if (parsedWidth !== null && parsedWidth !== undefined && parsedWidth < 0) {
-          throw createFieldError("width_m", t("validation.widthNonNegative"));
-        }
-
-        const computedBedArea =
-          parsedLength !== null && parsedLength !== undefined &&
-          parsedWidth !== null && parsedWidth !== undefined
-            ? normalizeAreaValue(parsedLength * parsedWidth)
-            : normalizeAreaValue(parseAreaValue(newRow.area_sqm));
+        const { length: parsedLength, width: parsedWidth, area: computedBedArea } = measurements;
 
         const field = fields.find((f) => f.id === newRow.field);
         if (field && typeof computedBedArea === "number") {
@@ -431,27 +416,11 @@ export function useHierarchyRowUpdate({
         }
 
         const isNewField = typeof newRow.fieldId === "number" && newRow.fieldId < 0;
-        const parsedLength = parseDimensionValue(newRow.length_m);
-        const parsedWidth = parseDimensionValue(newRow.width_m);
-
-        if (newRow.length_m != null && parsedLength === undefined) {
-          throw createFieldError("length_m", t("validation.lengthNotANumber"));
+        const measurements = parseRowMeasurements(newRow);
+        if (measurements.error) {
+          throw createFieldError(measurements.field, t(measurements.error));
         }
-        if (newRow.width_m != null && parsedWidth === undefined) {
-          throw createFieldError("width_m", t("validation.widthNotANumber"));
-        }
-        if (parsedLength !== null && parsedLength !== undefined && parsedLength < 0) {
-          throw createFieldError("length_m", t("validation.lengthNonNegative"));
-        }
-        if (parsedWidth !== null && parsedWidth !== undefined && parsedWidth < 0) {
-          throw createFieldError("width_m", t("validation.widthNonNegative"));
-        }
-
-        const fieldArea =
-          parsedLength !== null && parsedLength !== undefined &&
-          parsedWidth !== null && parsedWidth !== undefined
-            ? normalizeAreaValue(parsedLength * parsedWidth)
-            : normalizeAreaValue(parseAreaValue(newRow.area_sqm));
+        const { length: parsedLength, width: parsedWidth, area: fieldArea } = measurements;
 
         if (isNewField) {
           if (

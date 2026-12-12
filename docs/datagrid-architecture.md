@@ -1092,15 +1092,19 @@ New components, all under `components/hierarchy/mobile/` unless noted:
 - `pages/FieldsBedsHierarchyMobile.tsx` — the page-level component, analogous
   to `FieldsBedsHierarchy.tsx`.
 
-**`components/hierarchy/utils/hierarchyRowSave.ts`'s
-`validateAndSaveHierarchyRow` is a deliberate duplicate** of the
-`"bed"`/`"field"`/`"location"` validation+save branches in
-`components/hierarchy/hooks/useHierarchyRowUpdate.ts`'s `processRowUpdate`
-(minus the two DataGrid-draft-specific branches, which don't apply to a sheet
-that only saves on explicit "Speichern"). The two are not expected to stay in
-sync automatically — **a change to one file's validation or save rules must
-be mirrored in the other by hand**, or desktop and mobile will silently
-accept/reject different input for the same row type.
+The grid's `processRowUpdate` (`components/hierarchy/hooks/useHierarchyRowUpdate.ts`)
+and the sheet's `validateAndSaveHierarchyRow` (`components/hierarchy/utils/hierarchyRowSave.ts`)
+share `parseRowMeasurements` in `components/hierarchy/utils/hierarchyAreaParsing.ts`
+for parcels and beds. It checks both dimensions for invalid input before
+checking for negative values. Two dimensions, including zero, take precedence
+over an entered area. The product or fallback area is rounded to one decimal.
+The caller translates the first error and assigns it to the relevant input.
+
+The sheet still parses localized input before saving on explicit confirmation.
+The grid handles blur and draft preservation or discard. Each editor owns its
+capacity checks, API calls and state updates. When changing a rule outside the
+shared parser, check both save paths and mirror it wherever it applies. Location
+dimensions have separate validation.
 
 ## Delete with undo — app-wide semantics
 
