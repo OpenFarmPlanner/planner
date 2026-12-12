@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { ProjectPayload } from '../src/api/api';
+import type { PaginatedResponse } from '../src/api/types';
 import { apiRequest, setupUserWithoutProjects, waitForPageStable } from './utils';
 
 async function login(page: Page, email: string, password: string): Promise<void> {
@@ -62,6 +64,31 @@ test.describe('first-project onboarding', () => {
     await expect(page).toHaveURL(/\/app\/project-selection/);
     await page.getByRole('button', { name: 'Leeres Projekt anlegen' }).click();
     await expect(page.getByRole('heading', { name: 'Projekt anlegen' })).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'Projektname' })).toBeFocused();
+    const nameInput = page.getByRole('textbox', { name: 'Projektname' });
+    await expect(nameInput).toBeFocused();
+    const projectName = 'E2E Onboarding';
+    await nameInput.fill(projectName);
+
+    // A user with one membership can also get that project by default on reload.
+    // Check the explicit switch as well as the resulting project context.
+    const waitForPost = async (path: string, status: number) => {
+      const response = await page.waitForResponse(res =>
+        res.url().endsWith(path) && res.request().method() === 'POST');
+      expect(response.status(), path).toBe(status);
+      return response;
+    };
+    const [project, switched] = await Promise.all([
+      waitForPost('/api/projects/', 201).then(response => response.json() as Promise<ProjectPayload>),
+      waitForPost('/api/projects-switch/', 200),
+      page.waitForEvent('load'),
+      page.getByRole('button', { name: 'Projekt anlegen', exact: true }).click(),
+    ]);
+    expect(project.name).toBe(projectName);
+    expect(switched.request().postDataJSON().project_id).toBe(project.id);
+
+    await expect(page.locator('.project-switcher-label')).toHaveText(projectName);
+    expect(await page.evaluate(() => localStorage.getItem('activeProjectId'))).toBe(String(project.id));
+    const locations = await apiRequest<PaginatedResponse<{ project: number; name: string }>>(page, 'GET', '/locations/');
+    expect(locations).toMatchObject({ count: 1, results: [{ project: project.id, name: projectName }] });
   });
 });
