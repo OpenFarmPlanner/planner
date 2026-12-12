@@ -156,7 +156,16 @@ class HistoryActorTests(APITestCase):
         original.refresh_from_db()
         self.assertIsNone(affected.actor_account_id)
         self.assertIsNone(original.initiated_by_id)
-        self.assertEqual((affected.user_name, affected.created_at), (historical_name, occurred_at))
+        # The deleted account's label goes with it; the event and its time stay (#2307).
+        self.assertNotEqual(historical_name, '')
+        self.assertEqual((affected.user_name, affected.created_at), ('', occurred_at))
+        self.assertEqual(original.user_name, '')
+        inverse.refresh_from_db()
+        restored.refresh_from_db()
+        self.assertEqual(
+            (inverse.initiated_by_id, restored.actor_account_id), (self.alice.pk, self.alice.pk),
+        )
+        self.assertNotEqual(restored.user_name, '')
         unknown = self._attribution(self.alice, affected)
         self.assertEqual((unknown.actor, unknown.historical_name, unknown.occurred_at),
                          ('unknown', None, occurred_at))

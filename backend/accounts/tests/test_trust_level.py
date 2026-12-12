@@ -142,26 +142,74 @@ class ContributorTrustDecisionTests(TestCase):
         self.assertTrue(is_direct_publication_enabled())
         self.assertEqual(CropLibraryPublicationSwitchEvent.objects.count(), 2)
 
-    def test_account_deletion_keeps_a_neutral_trust_history(self) -> None:
+    def _finalize(self, account: User) -> None:
+        deletion = AccountDeletionRequest.objects.create(
+            user=account, deletion_requested_at=timezone.now() - timedelta(days=15),
+            scheduled_deletion_at=timezone.now() - timedelta(days=1),
+        )
+        finalize_account_deletion(deletion=deletion)
+
+    def test_deleting_a_contributor_erases_its_trust_data(self) -> None:
+        """#2307: no profile, decision or reason about the deleted account stays."""
+        other = User.objects.create_user(username='other', email='other@example.com')
         set_contributor_trust(
             subject=self.user, level=AccountTrustProfile.TRUST_CONTRIBUTIONS_DISABLED,
             actor=self.moderator, reason='Spam from contributor@example.com',
         )
+        set_contributor_trust(
+            subject=other, level=AccountTrustProfile.TRUST_REVIEW_REQUIRED,
+            actor=self.moderator, reason='Unsourced values',
+        )
+        user_id = self.user.pk
+
+        self._finalize(self.user)
+
+        self.assertFalse(AccountTrustProfile.objects.filter(user_id=user_id).exists())
+        self.assertFalse(
+            AccountTrustTransition.objects.filter(reason__contains='contributor@').exists()
+        )
+        remaining = AccountTrustTransition.objects.get()
+        self.assertEqual(
+            (remaining.subject_id, remaining.actor_id, remaining.reason),
+            (other.pk, self.moderator.pk, 'Unsourced values'),
+        )
+        self.assertEqual(resolve_trust_level(other), AccountTrustProfile.TRUST_REVIEW_REQUIRED)
+
+    def test_deleting_a_moderator_keeps_the_decisions_about_others_without_it(self) -> None:
+        set_contributor_trust(
+            subject=self.user, level=AccountTrustProfile.TRUST_REVIEW_REQUIRED,
+            actor=self.moderator, reason='Unsourced values',
+        )
         set_direct_publication_enabled(enabled=False, actor=self.moderator, reason='Spam wave')
-        for account in (self.user, self.moderator):
-            deletion = AccountDeletionRequest.objects.create(
-                user=account, deletion_requested_at=timezone.now(),
-                scheduled_deletion_at=timezone.now(),
-            )
-            finalize_account_deletion(deletion=deletion)
+
+        self._finalize(self.moderator)
 
         transition = AccountTrustTransition.objects.get()
         self.assertEqual(
             (transition.subject_id, transition.actor_id, transition.reason),
-            (None, None, ''),
+            (self.user.pk, None, 'Unsourced values'),
         )
         self.assertEqual(
-            (transition.from_level, transition.to_level), ('new', 'contributions_disabled'),
+            resolve_trust_level(self.user), AccountTrustProfile.TRUST_REVIEW_REQUIRED,
         )
         event = CropLibraryPublicationSwitchEvent.objects.get()
         self.assertEqual((event.actor_id, event.reason), (None, 'Spam wave'))
+        self.assertFalse(is_direct_publication_enabled())
+
+    def test_restoring_within_the_window_keeps_the_restriction(self) -> None:
+        set_contributor_trust(
+            subject=self.user, level=AccountTrustProfile.TRUST_CONTRIBUTIONS_DISABLED,
+            actor=self.moderator, reason='Spam',
+        )
+        deletion = AccountDeletionRequest.objects.create(
+            user=self.user, deletion_requested_at=timezone.now(),
+            scheduled_deletion_at=timezone.now() + timedelta(days=14),
+        )
+
+        self.assertIsNone(finalize_account_deletion(deletion=deletion))
+        deletion.clear_schedule()
+
+        self.assertEqual(
+            resolve_trust_level(self.user), AccountTrustProfile.TRUST_CONTRIBUTIONS_DISABLED,
+        )
+        self.assertEqual(AccountTrustTransition.objects.get().reason, 'Spam')

@@ -33,7 +33,7 @@ from rest_framework.exceptions import ValidationError as ApiValidationError
 
 from accounts.public_identity import get_public_user_label
 from crops.permissions import is_public_library_moderator
-from farm.models import PublicCrop, format_crop_display_name
+from farm.models import PublicCrop, PublicCropRevision, format_crop_display_name
 from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS, is_unset_crop_value
 from farm.services.public_crop_values import json_safe, same_snapshot_value
 
@@ -781,3 +781,44 @@ def apply_provenance_for_revert(
         if not _group_has_value(restored_snapshot, group_key):
             restored.pop(group_key, None)
     return restored
+
+
+def _erase_account_from_map(raw_map: Any, user_id: int) -> bool:
+    if not isinstance(raw_map, dict):
+        return False
+    changed = False
+    for entry in raw_map.values():
+        if not isinstance(entry, dict):
+            continue
+        if entry.get('author_id') == user_id:
+            entry['author_id'] = None
+            entry['author_label'] = ''
+            changed = True
+        if entry.get('reviewed_by_id') == user_id:
+            entry['reviewed_by_id'] = None
+            entry['reviewed_by_label'] = ''
+            changed = True
+    return changed
+
+
+def erase_account_from_provenance(user_id: int) -> None:
+    """Remove a deleted account's id and public-name snapshot from stored provenance (#2307).
+
+    Sources, scope, review status, protection and revision numbers stay, so
+    the curation state of public entries is unchanged. Only entries whose
+    stored ``author_id``/``reviewed_by_id`` is exactly this account change.
+
+    :param user_id: Primary key of the account being deleted.
+    :return: None.
+    """
+    for model in (PublicCrop, PublicCropRevision):
+        rows = model._base_manager.exclude(field_provenance={}).only('id', 'field_provenance')
+        changed = []
+        for row in rows.iterator(chunk_size=500):
+            if _erase_account_from_map(row.field_provenance, user_id):
+                changed.append(row)
+            if len(changed) >= 500:
+                model._base_manager.bulk_update(changed, ['field_provenance'])
+                changed = []
+        if changed:
+            model._base_manager.bulk_update(changed, ['field_provenance'])

@@ -68,8 +68,7 @@
     "connectedSince": "{{provider}} · associé depuis le {{date}}",
     "connectedSinceWithEmail": "{{provider}} · {{email}} · associé depuis le {{date}}"
   },
-  "deleteDescription": "Si vous supprimez votre compte, il est immédiatement désactivé puis anonymisé au bout de 14 jours. Les projets sans membres restants sont alors supprimés avec leurs données ; les fiches publiées dans la bibliothèque de cultures sont conservées.",
-  "restoreDescription": "Vous pouvez annuler la suppression pendant cette période.",
+  "deleteDescription": "Votre compte est désactivé immédiatement. Vous pouvez annuler la suppression pendant 14 jours. Passé ce délai, votre compte et vos données de compte personnelles sont définitivement supprimés. Les projets sans autres membres sont supprimés avec leurs données de projet. Les projets partagés et les fiches publiées dans la bibliothèque de cultures sont conservés.",
   "deleteButton": "Supprimer le compte…",
   "dialogTitle": "Programmer la suppression du compte",
   "currentPassword": "Mot de passe actuel",
@@ -78,7 +77,7 @@
   "deletePhraseHelper": "Veuillez saisir exactement « {{phrase}} » pour confirmer.",
   "cancel": "Annuler",
   "confirmDelete": "Programmer la suppression du compte",
-  "deletionScheduled": "La suppression de votre compte a été programmée. Il sera anonymisé le {{date}}.",
+  "deletionScheduled": "La suppression de votre compte a été programmée. Il sera définitivement supprimé le {{date}}.",
   "noDisplayName": "—",
   "errors": {
     "generic": "L'action n'a pas pu être effectuée.",

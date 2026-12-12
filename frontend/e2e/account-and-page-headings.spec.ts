@@ -62,7 +62,7 @@ test('the delete dialog presents one complete alert and keeps the confirmation g
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await page.getByRole('button', { name: text.deleteButton, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: text.dialogTitle, exact: true });
-    const consequences = text.deleteDescription + ' ' + text.restoreDescription;
+    const consequences = text.deleteDescription;
     await expect(dialog.getByRole('alert')).toHaveText(consequences);
     await expect(dialog).toHaveAccessibleDescription(consequences);
     await expect(dialog.getByText(text.deleteDescription, { exact: false })).toHaveCount(1);

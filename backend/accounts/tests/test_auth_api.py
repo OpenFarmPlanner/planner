@@ -1014,27 +1014,26 @@ class AuthApiTest(APITestCase):
         )
         self.assertEqual(login_with_new.status_code, status.HTTP_200_OK)
 
-    def test_purge_deleted_accounts_anonymizes_and_is_idempotent(self) -> None:
-        AccountDeletionRequest.objects.create(
+    def test_purge_deleted_accounts_deletes_the_account_and_is_idempotent(self) -> None:
+        deletion = AccountDeletionRequest.objects.create(
             user=self.user,
             deletion_requested_at=timezone.now() - timedelta(days=20),
             scheduled_deletion_at=timezone.now() - timedelta(days=2),
         )
+        user_id = self.user.pk
         output = StringIO()
         with self.assertLogs('accounts.services', level='INFO') as captured:
             call_command('purge_deleted_accounts', stdout=output)
-        self.user.refresh_from_db()
-        deletion = AccountDeletionRequest.objects.get(user=self.user)
-        self.assertIsNotNone(deletion.deleted_at)
-        self.assertFalse(self.user.is_active)
-        self.assertTrue(self.user.email.startswith('deleted-user-'))
+        self.assertFalse(User.objects.filter(pk=user_id).exists())
+        self.assertFalse(AccountDeletionRequest.objects.filter(pk=deletion.pk).exists())
         self.assertIn('Finalized 1 accounts.', output.getvalue())
-        self.assertIn(f'user_ids=[{self.user.pk}]', output.getvalue())
+        self.assertIn(f'user_ids=[{user_id}]', output.getvalue())
         self.assertEqual(len(captured.records), 1)
         record = captured.records[0]
         self.assertEqual(record.account_deletion_event, 'finalized')
         self.assertEqual(record.account_deletion_request_id, deletion.pk)
-        self.assertEqual(record.user_id, self.user.pk)
+        self.assertEqual(record.user_id, user_id)
+        self.assertFalse(record.legacy_anonymized_account)
         self.assertFalse(hasattr(record, 'username'))
         self.assertNotIn('demo@example.com', record.getMessage())
 
@@ -1042,6 +1041,40 @@ class AuthApiTest(APITestCase):
         call_command('purge_deleted_accounts', stdout=second)
         self.assertIn('Finalized 0 accounts.', second.getvalue())
         self.assertIn('user_ids=[]', second.getvalue())
+
+        login = self.client.post(
+            '/openfarmplanner/api/auth/login/',
+            {'email': 'demo@example.com', 'password': self.password},
+            format='json',
+        )
+        self.assertEqual(login.status_code, status.HTTP_401_UNAUTHORIZED)
+        restore = self.client.post(
+            '/openfarmplanner/api/auth/account/restore/',
+            {'email': 'demo@example.com', 'password': self.password},
+            format='json',
+        )
+        self.assertEqual(restore.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(User.objects.filter(email__iexact='demo@example.com').exists())
+
+    def test_purge_deleted_accounts_keeps_accounts_inside_the_recovery_window(self) -> None:
+        AccountDeletionRequest.objects.create(
+            user=self.user,
+            deletion_requested_at=timezone.now() - timedelta(days=13),
+            scheduled_deletion_at=timezone.now() + timedelta(days=1),
+        )
+        call_command('purge_deleted_accounts', stdout=StringIO())
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_purge_deleted_accounts_dry_run_changes_nothing(self) -> None:
+        AccountDeletionRequest.objects.create(
+            user=self.user,
+            deletion_requested_at=timezone.now() - timedelta(days=20),
+            scheduled_deletion_at=timezone.now() - timedelta(days=2),
+        )
+        output = StringIO()
+        call_command('purge_deleted_accounts', '--dry-run', stdout=output)
+        self.assertIn(f'would delete 1 accounts. user_ids=[{self.user.pk}]', output.getvalue())
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
 
     def test_purge_deleted_accounts_deletes_projects_without_remaining_members(self) -> None:
         solo_project = Project.objects.create(name='Solo Project', slug='solo-project')

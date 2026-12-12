@@ -6,24 +6,27 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from allauth.account.models import EmailAddress
-from allauth.socialaccount.models import SocialAccount
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.sessions.models import Session
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, router, transaction
 from django.db.models import Count
+from django.db.models.deletion import Collector
 from django.utils import timezone, translation
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 
-from accounts.models import AccountDeletionRequest, PendingActivation, PublicProfile
-from accounts.trust import detach_trust_audit_from_account
-from farm.models import (
-    BatchOperation,
-    EntityRevision,
-    Project,
-    ProjectActiveUserDay,
-    ProjectMembership,
+from accounts.models import AccountDeletionRequest, PendingActivation
+from accounts.trust import erase_trust_data_of_account
+from crops.models import PublicLibraryModeratorRequest
+from farm.history.account_erasure import (
+    erase_account_from_project_history,
+    projects_referencing_account,
 )
+from farm.models import Feedback, Project, ProjectInvitation, ProjectMembership
+from farm.services.public_crop_provenance import erase_account_from_provenance
+from notifications.models import Notification
 
 from .serializers import normalize_email_lower
 
@@ -135,16 +138,38 @@ def _validate_serializer_in_german(serializer) -> None:
         serializer.is_valid(raise_exception=True)
 
 
+def deletion_is_due(deletion: AccountDeletionRequest, *, now: datetime) -> bool:
+    """Whether a deletion request must now end with the account's permanent deletion.
+
+    True once the recovery window has ended, and for accounts that an earlier
+    release only anonymized (``deleted_at`` set, the account row kept).
+    """
+    if deletion.deleted_at is not None:
+        return True
+    return (
+        deletion.deletion_requested_at is not None
+        and deletion.scheduled_deletion_at is not None
+        and deletion.scheduled_deletion_at <= now
+    )
+
+
 def finalize_account_deletion(
     *,
     deletion: AccountDeletionRequest,
     finalized_at: datetime | None = None,
-) -> FinalizedAccountDeletion:
-    """Anonymize a scheduled account and delete projects left without members.
+) -> FinalizedAccountDeletion | None:
+    """Permanently delete an account whose recovery window has ended.
 
-    :param deletion: Scheduled deletion request to finalize.
-    :param finalized_at: Timestamp to store as final deletion time.
-    :return: Counts for follow-up reporting.
+    Runs in one transaction with the deletion request and the account row
+    locked, so a retry, a concurrent run or a concurrent restore sees either
+    the untouched account or no account at all. Shared projects, public
+    library entries and history stay without the account's identity;
+    projects left without members are deleted. See docs/account-deletion.md.
+
+    :param deletion: Deletion request to finalize.
+    :param finalized_at: Reference time for the due check; defaults to now.
+    :return: The finalized account, or None when there was nothing to do
+        (already deleted, restored or not yet due).
     """
     finalized_at = finalized_at or timezone.now()
 
@@ -152,51 +177,33 @@ def finalize_account_deletion(
         locked_deletion = (
             AccountDeletionRequest.objects.select_for_update(of=('self', 'user'))
             .select_related('user')
-            .get(pk=deletion.pk)
+            .filter(pk=deletion.pk)
+            .first()
         )
-        if locked_deletion.deleted_at is not None:
-            return FinalizedAccountDeletion(
-                user_id=locked_deletion.user_id,
-                account_deletion_request_id=locked_deletion.pk,
-                deleted_project_count=0,
-            )
+        if locked_deletion is None or not deletion_is_due(locked_deletion, now=finalized_at):
+            return None
 
         user: User = locked_deletion.user
         user_id = user.pk
+        legacy = locked_deletion.deleted_at is not None
+        deletion_requested_at = locked_deletion.deletion_requested_at
+        scheduled_deletion_at = locked_deletion.scheduled_deletion_at
         project_ids = list(
             ProjectMembership.objects.filter(user=user).values_list('project_id', flat=True)
         )
+        history_project_ids = set(project_ids) | projects_referencing_account(user_id)
 
-        anonymized_email = f'deleted-user-{user.pk}@deleted.local'
-        user.email = anonymized_email
-        user.first_name = ''
-        user.last_name = ''
-        user.is_active = False
-        user.set_unusable_password()
-        user.save(update_fields=['email', 'first_name', 'last_name', 'is_active', 'password'])
-        PublicProfile.objects.filter(user=user).update(public_display_name='')
-        # Provider identities and email records are personal data and are the
-        # only remaining way to sign in, so they go with the anonymization.
-        SocialAccount.objects.filter(user=user).delete()
-        EmailAddress.objects.filter(user=user).delete()
-
-        ProjectActiveUserDay.objects.filter(user=user).delete()
-        EntityRevision.objects.filter(actor_account_id=user_id).update(actor_account=None)
-        BatchOperation.objects.filter(initiated_by_id=user_id).update(initiated_by=None)
-        detach_trust_audit_from_account(user_id)
         ProjectMembership.objects.filter(user=user).delete()
         _ensure_remaining_projects_have_admin(project_ids=project_ids)
+        deleted_project_count = _delete_projects_without_members(project_ids)
 
-        deleted_project_count = 0
-        if project_ids:
-            orphaned_projects = Project.objects.filter(id__in=project_ids).annotate(
-                member_count=Count('memberships'),
-            ).filter(member_count=0)
-            deleted_project_count = orphaned_projects.count()
-            orphaned_projects.delete()
-
-        locked_deletion.deleted_at = finalized_at
-        locked_deletion.save(update_fields=['deleted_at', 'updated_at'])
+        erase_account_from_project_history(user_id, project_ids=history_project_ids)
+        erase_account_from_provenance(user_id)
+        erase_trust_data_of_account(user_id)
+        _erase_account_references(user)
+        _delete_admin_log_entries(user)
+        _logout_all_user_sessions(user_id)
+        user.delete()
 
     logger.info(
         'Account deletion finalized',
@@ -204,11 +211,12 @@ def finalize_account_deletion(
             'account_deletion_event': 'finalized',
             'account_deletion_request_id': deletion.pk,
             'user_id': user_id,
-            'deletion_requested_at': locked_deletion.deletion_requested_at.isoformat()
-            if locked_deletion.deletion_requested_at
+            'legacy_anonymized_account': legacy,
+            'deletion_requested_at': deletion_requested_at.isoformat()
+            if deletion_requested_at
             else None,
-            'scheduled_deletion_at': locked_deletion.scheduled_deletion_at.isoformat()
-            if locked_deletion.scheduled_deletion_at
+            'scheduled_deletion_at': scheduled_deletion_at.isoformat()
+            if scheduled_deletion_at
             else None,
             'deleted_at': finalized_at.isoformat(),
             'deleted_project_count': deleted_project_count,
@@ -220,6 +228,61 @@ def finalize_account_deletion(
         account_deletion_request_id=deletion.pk,
         deleted_project_count=deleted_project_count,
     )
+
+
+def _delete_projects_without_members(project_ids: list[int]) -> int:
+    """Delete the account's projects that no longer have any member."""
+    if not project_ids:
+        return 0
+    orphaned_projects = Project.objects.filter(id__in=project_ids).annotate(
+        member_count=Count('memberships'),
+    ).filter(member_count=0)
+    deleted_project_count = orphaned_projects.count()
+    orphaned_projects.delete()
+    return deleted_project_count
+
+
+def _erase_account_references(user: User) -> None:
+    """Remove copies of the account's identity that would outlive its row.
+
+    Only exact references to this account are used, never a name match.
+    """
+    request_ids = list(
+        PublicLibraryModeratorRequest.objects.filter(user=user).values_list('id', flat=True)
+    )
+    if request_ids:
+        # Admins' notifications about the request name the requester.
+        Notification.objects.filter(
+            notification_type=Notification.TYPE_MODERATOR_REQUEST_SUBMITTED,
+            target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
+            target_id__in=request_ids,
+        ).delete()
+    # An accepted invitation stores the address it was accepted with.
+    ProjectInvitation.objects.filter(accepted_by=user).delete()
+    Feedback.objects.filter(user=user).update(contact_email='', contact_consent=False)
+
+
+def _delete_admin_log_entries(user: User) -> None:
+    """Delete admin log entries about the account and the rows deleted with it.
+
+    Their ``object_repr`` copies the account's email or username.
+    """
+    collector = Collector(using=router.db_for_write(type(user), instance=user))
+    collector.collect([user])
+    targets: dict[type, set[str]] = {}
+    for model, instances in collector.data.items():
+        targets.setdefault(model, set()).update(str(instance.pk) for instance in instances)
+    for queryset in collector.fast_deletes:
+        targets.setdefault(queryset.model, set()).update(
+            str(pk) for pk in queryset.values_list('pk', flat=True)
+        )
+    for model, object_ids in targets.items():
+        if not object_ids:
+            continue
+        LogEntry.objects.filter(
+            content_type=ContentType.objects.get_for_model(model, for_concrete_model=False),
+            object_id__in=object_ids,
+        ).delete()
 
 
 def _ensure_remaining_projects_have_admin(*, project_ids: list[int]) -> None:

@@ -293,7 +293,7 @@ class ProjectUsageMiddleware:
 
         user = request.user
         with collect_usage_changes() as pending, transaction.atomic():
-            # Keep activity writes and account anonymization ordered by the user row.
+            # Keep activity writes and final account deletion ordered by the user row.
             # Lock before the view can take project locks, as account deletion does.
             can_record = get_user_model().objects.select_for_update(no_key=True).filter(
                 pk=user.pk, is_active=True, is_staff=False, is_superuser=False,

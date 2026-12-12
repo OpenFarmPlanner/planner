@@ -1,0 +1,141 @@
+# Account deletion
+
+How a self-service account deletion ends (#2307): what is deleted, what stays
+without the account's identity, and how to roll the cleanup out.
+
+## Lifecycle
+
+1. **Request.** *Account settings → Delete account* confirms with the
+   password (accounts without a usable password skip it, see
+   [social login](./social-login.md)) and the typed confirmation phrase.
+   `AccountDeleteRequestView` deactivates the account at once, signs out every
+   session and stores `AccountDeletionRequest.scheduled_deletion_at` 14 days
+   ahead (`ACCOUNT_DELETION_GRACE_DAYS`).
+2. **Recovery window.** Sign-in answers `account_pending_deletion`; the login
+   page offers *Restore account*, which needs email and password and
+   reactivates the account unchanged, including its memberships and its
+   contributor trust level. The restore locks the deletion request, so it and
+   the final deletion of the same account cannot interleave.
+3. **Final deletion.** The nightly `purge_deleted_accounts` command calls
+   `accounts.services.finalize_account_deletion` for every request whose
+   window has ended. Each account is deleted in its own transaction with the
+   request and the `User` row locked (`SELECT … FOR UPDATE`). The function
+   re-checks under the lock that the request is still due, so a retry, a
+   second run or a restore that won the race leaves nothing half done: it
+   returns `None` and changes nothing. A failure rolls the whole account back;
+   the command logs it, continues with the other accounts and exits non-zero,
+   and the next run retries.
+
+After the deletion there is no account: sign-in and restore answer as for an
+unknown address, a provider sign-in no longer finds a linked identity, and a
+new registration with the same address starts a new, empty account at the
+ordinary contributor level. The `AccountDeletionRequest` row goes with the
+account; only the application log keeps the event
+(`account_deletion_event=finalized`, numeric user and request id, timestamps,
+number of deleted projects), never an address or name.
+
+## What happens to each reference
+
+The account row is deleted with `User.delete()`. Everything below runs first,
+in the same transaction. Rows are found by exact account references only,
+never by matching a name or label (#1891).
+
+| Data | On final deletion |
+| --- | --- |
+| `User` (email, username, names, password hash, `last_login`, groups, permissions) | Deleted. The email-derived username goes with it. |
+| `EmailAddress`, `SocialAccount`/`SocialToken` (Google, Microsoft) | Deleted (cascade). |
+| Sessions | Deleted for the account (`_logout_all_user_sessions`), as already at the request. |
+| `PublicProfile`, `UserProjectSettings`, `DocumentConsent`, `PendingActivation`, `AccountEmailChangeRequest`, `AccountDeletionRequest`, `GuestDemoSession` | Deleted (cascade). |
+| `ProjectApiToken`, `AgentLoginToken`, `CropLibraryApiToken`, MCP grants and tokens, `CropImportDraft` | Deleted (cascade). |
+| `Notification` (recipient) | Deleted (cascade). |
+| Admins' *moderator access requested* notifications naming the account | Deleted, by the request ids. |
+| `PublicLibraryModeratorRequest` (own) | Deleted (cascade); `reviewed_by` on others' requests is cleared. |
+| `ProjectMembership` | Deleted. A remaining project without an admin gets its oldest member promoted (remaining-admin safeguard). |
+| Projects left without members | Deleted with all project data. |
+| `ProjectInvitation` accepted by the account | Deleted (it stores the address it was accepted with). `invited_by`/`revoked_by` on other invitations are cleared; the invitation itself belongs to the project. |
+| `ProjectActiveUserDay` | Deleted (cascade). |
+| `EntityRevision` linked by `actor_account`, `BatchOperation` initiated by the account and its revisions | Account link and recorded label cleared; the event, action, snapshot and time stay. The history shows *Unknown user*. |
+| Account ids inside history snapshots (`created_by_id`, `updated_by_id`, `rotation_conflict_accepted_by_id`, `assigned_to_id` of seasons, planting plans, tasks and notes) | Set to `null` in per-entity snapshots and in complete project checkpoints, matching the live rows that `SET_NULL` clears. Undo checks keep matching unchanged records, and a restore cannot write the id back. |
+| `Season.created_by`, `PlantingPlan.created_by`/`updated_by`/`rotation_conflict_accepted_by`, `Task.assigned_to`, `NoteAttachment.created_by`/`updated_by` | Cleared (`SET_NULL`). |
+| `PublicCrop`, its revisions, trade names, reports, status events, discussions, change proposals, species and plant-health proposals and revisions | Kept, with every account reference cleared (`SET_NULL`). Public views show the anonymous label; curation state, sources, outcomes and moderator notes stay. |
+| `field_provenance` on `PublicCrop` and `PublicCropRevision` (#2418) | `author_id`/`author_label` and `reviewed_by_id`/`reviewed_by_label` of the account cleared; status, protection, sources, scope and revision stay. |
+| Contributions (#2416, #2502) | The proposal stays with its outcome, source project and moderator notes; contributor and project read views show no name. |
+| `AccountTrustProfile` and `AccountTrustTransition` about the account (#2419) | Deleted, reasons included (`accounts.trust.erase_trust_data_of_account`). |
+| `AccountTrustTransition` decided by the account, `CropLibraryPublicationSwitchEvent` changed by it | Kept for the other accounts' current state and justification; the actor reference is cleared. |
+| `Feedback` | Message, route and project name stay for product evaluation; the account link, contact address and contact consent are cleared. |
+| Django admin `LogEntry` by the account | Deleted (cascade). |
+| Django admin `LogEntry` about the account or the rows deleted with it | Deleted; their `object_repr` copies the address or username. |
+
+### Not erased: labels without an account link
+
+`EntityRevision.user_name` and `BatchOperation.user_name` hold the writer's
+display name, name or email as recorded. Only rows linked to the account
+(`actor_account`, `initiated_by`) can be cleared. Labels without a link stay:
+
+- revisions written before `actor_account` existed (migration `farm` 0185,
+  2026-12-02),
+- project checkpoints and other internal versions that leave the account
+  reference empty on purpose, and
+- library moderation entries in other projects, which carry the moderator's
+  public display name or the neutral moderation label.
+
+They are visible only to members of a project that still exists. Matching them
+by name could hit another member with the same name, so they are kept; the
+privacy policy says that such names can remain visible. Revisions older than
+30 days expire through `cleanup_history`, except the latest revision per
+record and the latest checkpoint, which stay as restore anchors.
+
+The application log and the hosting provider's process logs keep the numeric
+user id of the deletion event under their own retention (see the privacy
+policy). Database backups are covered below.
+
+## Earlier anonymized accounts
+
+Before #2307 the final step anonymized the account and kept the row:
+`deleted_at` set, email `deleted-user-<id>@deleted.local`, names cleared,
+username, trust profile and the subject's trust decisions (without reason)
+kept. `finalize_account_deletion` treats such a request as due, so the same
+code deletes them. The nightly run does not include them; an operator runs the
+one-off cleanup:
+
+```bash
+cd backend
+pdm run python manage.py purge_deleted_accounts --legacy-anonymized --dry-run
+pdm run python manage.py purge_deleted_accounts --legacy-anonymized
+```
+
+The cleanup also deletes trust decisions whose subject no longer exists:
+only the deletion of an account leaves a decision without subject. It is
+idempotent; a second run reports `Finalized 0 accounts.`
+
+A management command rather than a data migration, because it runs the same
+tested code as every new deletion (a migration could only use historical
+models), can be previewed with `--dry-run`, runs after the backup the operator
+chose and not as part of a deploy, and retries failed accounts without
+blocking migrations.
+
+What the earlier anonymization already cleared cannot be traced back: its
+history links were removed, and labels it left behind fall under "Not erased"
+above. Accounts that requested deletion before migration 0185 had no linked
+revisions, because they were deactivated before links existed.
+
+## Rollout, rollback and backups
+
+1. Deploy as usual. From the next nightly run, newly expired accounts are
+   deleted instead of anonymized. No migration is involved; the
+   `deleted_at` column stays until the legacy cleanup has run everywhere.
+2. Take and verify a database backup.
+3. Run the legacy cleanup with `--dry-run`, compare the listed ids with
+   `AccountDeletionRequest.objects.filter(deleted_at__isnull=False)`, then run
+   it without `--dry-run`. Do it on staging first.
+
+Rolling back the code stops further deletions; deleted accounts are not
+restored by a rollback. The only way back is a database restore, which would
+also bring back every account deleted since that backup. After restoring a
+backup, run `purge_deleted_accounts` again (and `--legacy-anonymized` if the
+backup predates the cleanup) so that accounts whose deletion was already due
+are deleted again before the restored data is used.
+
+Database backups are not edited. Deleted accounts remain in them until those
+backups expire under the backup retention configured in the operations
+repository.

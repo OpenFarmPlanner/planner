@@ -2020,7 +2020,7 @@ class PlatformActivityTests(TestCase):
         self.assertEqual(ProjectActiveUserDay.objects.get(project=self.project).user, remaining)
         self.assertEqual(ProjectChangeDay.objects.get(project=self.project).created, 2)
 
-    def test_anonymized_accounts_cannot_recreate_active_keys_from_stale_requests(self) -> None:
+    def test_deactivated_accounts_cannot_recreate_active_keys_from_stale_requests(self) -> None:
         get_user_model().objects.filter(pk=self.user.pk).update(is_active=False)
 
         def synthetic_view(request: HttpRequest) -> HttpResponse:

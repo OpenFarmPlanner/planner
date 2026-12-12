@@ -109,7 +109,7 @@ Platform activity collection starts with migration
 day of collection, activity totals cover the portion after rollout. The
 dashboard stores only daily project/category totals and one account/project
 key per active UTC day for distinct-user counts. Daily records expire through
-`cleanup_history` after the 90-day window. Finalizing account deletion
+`cleanup_history` after the 90-day window. Final account deletion
 removes its active-day keys. There are no page visit, click, navigation or
 record-content analytics. The activity charts show aggregate totals. The
 superuser project table shows the project-level details described above.
