@@ -10,6 +10,7 @@ import ChangeProposalQueue from '../components/ChangeProposalQueue';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import {
   buildContributorProposedProvenance,
+  contributedGroupsForCrop,
   contributedGroupsForFields,
   createEmptyContributorSourcesState,
   summarizeProposedProvenance,
@@ -155,6 +156,22 @@ describe('contributorSources helpers (#2579)', () => {
       valid: false,
       defaultError: 'library.provenance.dialog.sourceUrlInvalid',
     });
+  });
+
+  it('falls back to effective_values when a raw list field is empty', () => {
+    const groups = contributedGroupsForCrop({
+      id: 1,
+      name: 'Spinat',
+      variety: 'Matador',
+      cultivation_types: [],
+      cultivation_type: '',
+      effective_values: {
+        cultivation_types: ['direct_sowing'],
+        growth_duration_days: 55,
+      },
+    } as unknown as Parameters<typeof contributedGroupsForCrop>[0]);
+
+    expect(groups.map((group) => group.key)).toEqual(['cultivation', 'growth_duration_days']);
   });
 });
 

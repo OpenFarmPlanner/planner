@@ -194,7 +194,7 @@ export function contributedGroupsForCrop(
       const key = String(field);
       const value = key in updates
         ? updates[key]
-        : (row[key] !== undefined && row[key] !== null && row[key] !== '' ? row[key] : effective?.[key]);
+        : (!isEmptyPublicValue(row[key]) ? row[key] : effective?.[key]);
       return !isEmptyPublicValue(value);
     });
     if (populated) {
