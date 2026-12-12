@@ -263,6 +263,11 @@ test('an exact species is preselected for a new publication without another drop
     }
     await selected.focus();
     await selected.press('Escape');
+    // The optional contributor source (#2579) sits between the species and the actions.
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', {
+      name: germanCrops.library.provenance.contributor.toggleTitle, exact: true,
+    })).toBeFocused();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await expect(publish).toBeFocused();
