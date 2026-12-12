@@ -68,27 +68,30 @@ test('seed requirements save and reopen without overriding explicit, inherited o
       await dialog.getByRole('textbox', { name: /1000-Korn-Gewicht/ }).fill('4,2');
       await expect(save).toBeEnabled();
       if (crop === linked) {
-        // This fixture owns the crop. Intercept its write once, then use the real
-        // authenticated reporting endpoint and finish the normal save/reopen journey.
-        const target = `**/api/crops/${crop.id}/`;
-        await page.route(target, route => route.request().method() === 'PUT'
-          ? route.fulfill({ status: 400, json: { rotation_break_years: ['A valid integer is required.'] } })
-          : route.fallback());
-        try {
-          const incident = page.waitForResponse(response => response.url().endsWith('/api/client-errors/application/'));
-          await save.click();
-          const received = await incident;
-          expect(received.status()).toBe(204);
-          expect(received.request().postDataJSON()).toEqual({
-            category: 'unknown_message', operation: 'crop_save', field: 'rotation_break_years',
-            code: 'invalid_integer', status: 400, locale: 'de',
-          });
-          await expect(dialog.getByRole('alert').filter({ hasText: 'Bitte versuche es erneut' })).toBeVisible();
-          await expect(dialog.getByRole('textbox', { name: 'Menge', exact: true })).toHaveValue('1');
-          await expect(save).toBeEnabled();
-        } finally {
-          await page.unroute(target);
-        }
+        // A real full-form PUT. The editor accepts a third decimal place, DRF permits two.
+        const weight = dialog.getByRole('textbox', { name: /1000-Korn-Gewicht/ });
+        await weight.fill('4,234');
+        const rejected = page.waitForResponse(response => response.url().endsWith(`/api/crops/${crop.id}/`)
+          && response.request().method() === 'PUT');
+        const incident = page.waitForResponse(response => response.url().endsWith('/api/client-errors/application/'));
+        await save.click();
+        const response = await rejected;
+        expect(response.status()).toBe(400);
+        expect(response.request().postDataJSON()).toMatchObject({
+          thousand_kernel_weight_g: 4.234, rotation_break_years: stored,
+        });
+        expect(Object.keys(await response.json())).toEqual(['thousand_kernel_weight_g']);
+        const received = await incident;
+        expect(received.status()).toBe(204);
+        expect(received.request().postDataJSON()).toEqual({
+          category: 'unknown_field', operation: 'crop_save', field: 'unknown',
+          code: 'unknown', status: 400, locale: 'de',
+          action: 'crop_update', source_field: 'thousand_kernel_weight_g', rule: 'max_decimal_places',
+        });
+        await expect(dialog.getByRole('alert').filter({ hasText: 'Bitte versuche es erneut' })).toBeVisible();
+        await expect(dialog.getByRole('textbox', { name: 'Menge', exact: true })).toHaveValue('1');
+        await weight.fill('4,2');
+        await expect(save).toBeEnabled();
       }
       const saveResponse = page.waitForResponse(response => response.url().includes(`/api/crops/${crop.id}/`)
         && response.request().method() === 'PUT', { timeout: 10_000 });

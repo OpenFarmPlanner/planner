@@ -38,7 +38,7 @@ from config.languages import resolve_request_language
 from config.responses import api_error_response
 from farm.agent_api.schema import SEASON_HEADER_PARAMETER
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
-from farm.common.validation_codes import StructuredValidationErrorsMixin
+from farm.common.validation_codes import SaveValidationMixin
 from farm.history import _current_actor_label, _serialize_instance
 from farm.history.graphic_conflicts import GraphicConflict
 from farm.models import (
@@ -508,7 +508,7 @@ class YieldComparisonView(generics.GenericAPIView):
     )]),
 )
 class PlantingPlanViewSet(
-    StructuredValidationErrorsMixin, ProjectScopedMixin, ProjectRevisionMixin,
+    SaveValidationMixin, ProjectScopedMixin, ProjectRevisionMixin,
     viewsets.ModelViewSet,
 ):
     """ViewSet for PlantingPlan model providing CRUD operations.
@@ -526,6 +526,8 @@ class PlantingPlanViewSet(
     # resolve references, but changing them stays session-only in this
     # version (see farm/agent_api/permissions.py).
     api_token_actions = {'list', 'retrieve'}
+    save_resource = 'plan'
+    include_field_errors = True
     queryset = (
         PlantingPlan.objects
         .select_related(

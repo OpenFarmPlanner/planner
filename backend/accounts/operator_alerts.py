@@ -14,6 +14,7 @@ from django.utils.crypto import salted_hmac
 
 from config.languages import SUPPORTED_LANGUAGE_CODES
 from config.logging_filters import mark_request_alerted
+from farm.common.save_diagnostics import SAVE_FIELDS, SAVE_ROUTES, SAVE_RULES
 
 from .registration_alerts import _deliver, _dispatch
 
@@ -98,6 +99,26 @@ def _compare_release(value: str) -> str | None:
     return 'older' if client < api else 'newer'
 
 
+def _valid_sample(data: dict[str, str | int], extra: set[str]) -> bool:
+    if data['category'] == 'route_render':
+        return extra <= {'area', 'client_release'}
+    if not extra:
+        return True
+    return (
+        data['category'] in API_CATEGORIES - {'save_failure'}
+        and data['status'] == 400
+        and extra == {'action', 'source_field', 'rule'}
+        and data['action'] in SAVE_ROUTES
+        and (
+            (data['source_field'], data['rule']) == ('unmapped', 'unavailable')
+            or (
+                data['source_field'] in SAVE_FIELDS
+                and (data['rule'] in SAVE_RULES or data['rule'] == 'unavailable')
+            )
+        )
+    )
+
+
 @dataclass(frozen=True)
 class Incident:
     category: str
@@ -108,14 +129,14 @@ class Incident:
     locale: str = 'unknown'
     area: str = 'unknown'
     build_relation: str = 'unknown'
+    action: str = ''
+    source_field: str = 'unmapped'
+    rule: str = 'unavailable'
 
     @classmethod
     def from_browser(cls, data: object) -> Incident | None:
         required = {'category', 'operation', 'status', 'field', 'code', 'locale'}
         if not isinstance(data, dict) or not required.issubset(data):
-            return None
-        optional = {'area', 'client_release'} if data['category'] == 'route_render' else set()
-        if set(data) - required - optional:
             return None
         if type(data['status']) is not int or any(
             type(v) is not str for k, v in data.items() if k != 'status'
@@ -124,14 +145,17 @@ class Incident:
         area = data.get('area', 'unknown')
         relation = _compare_release(data.get('client_release', 'unknown'))
         if (
-            area not in ROUTE_AREAS
+            not _valid_sample(data, set(data) - required)
+            or area not in ROUTE_AREAS
             or relation is None
             or data['locale'] not in (*SUPPORTED_LANGUAGE_CODES, 'unknown')
             or data['field'] not in FIELDS
             or data['code'] not in CODES
         ):
             return None
-        event = cls(**{k: data[k] for k in required}, area=area, build_relation=relation)
+        event = cls(
+            **{k: data[k] for k in data if k != 'client_release'}, build_relation=relation
+        )
         if event.category in RUNTIME_CATEGORIES:
             if (event.operation, event.status, event.field, event.code) == (
                 'app_runtime',
@@ -193,6 +217,13 @@ def _notify(event: Incident) -> bool:
         sample = (
             f'Sampled route area: {event.area}',
             f'Sampled frontend release vs API: {event.build_relation}',
+        )
+    elif event.action:
+        sample = (
+            f'Sampled action: {event.action}',
+            f'Sampled endpoint: {SAVE_ROUTES[event.action]}',
+            f'Sampled backend field: {event.source_field}',
+            f'Sampled backend rule: {event.rule}',
         )
     body = '\n'.join(
         (

@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from farm.common.validation_codes import coded, field_error_entries
+from farm.common.validation_codes import _validation_header, coded, field_error_entries
 
 
 class _Sample(serializers.Serializer):
@@ -35,3 +35,24 @@ def test_coded_messages_carry_their_params():
     assert field_error_entries(detail, _Sample(), {'outside': {'start': '2026-01-01'}}) == {
         'day': [{'code': 'outside', 'start': '2026-01-01'}],
     }
+
+
+def test_header_omits_free_text_unknown_rules_nested_and_ambiguous_sources() -> None:
+    detail = serializers.ValidationError({
+        'private-918273': [coded('private', 'required')],
+        'variety': [coded('private', 'unregistered_rule')],
+        'name': ['A custom message without a stable code.'],
+        'notes': [coded('private', 'required'), coded('private', 'max_length')],
+        'layout': {'name': [coded('private', 'required')]},
+        'crop': [coded('private', 'does_not_exist')],
+    }).detail
+
+    assert _validation_header('plan_update', detail, None) == 'plan_update crop:does_not_exist'
+
+
+def test_header_never_carries_more_than_eight_pairs() -> None:
+    fields = ['crop', 'bed', 'site', 'season', 'row_count', 'notes', 'layout', 'parcel', 'name']
+    detail = {name: [coded('private', 'required')] for name in fields}
+
+    header = _validation_header('plan_update', detail, None)
+    assert header.split() == ['plan_update', *(f'{name}:required' for name in fields[:8])]

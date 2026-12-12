@@ -1,5 +1,6 @@
 import axios from 'axios';
 import i18n from 'i18next';
+import saveDiagnostics from '../../../backend/farm/common/save_diagnostics.json';
 import { normalizeLanguageTag } from '../i18n/languages';
 import { normalizeBasePath } from '../utils/basePath';
 import { readCookie } from '../utils/cookies';
@@ -27,9 +28,22 @@ export function isExpectedTransportFailure(error: unknown): boolean {
   );
 }
 
+/** Match only the unresolved field. Other fields may already have localized successfully. */
+function saveSample(error: unknown, field: string) {
+  if (!axios.isAxiosError(error)) return;
+  const header: unknown = error.response?.headers?.['x-save-validation'];
+  if (typeof header !== 'string' || header.length > 1024) return;
+  const [action, ...pairs] = header.split(' ');
+  if (!Object.hasOwn(saveDiagnostics.actions, action) || pairs.length > 8) return;
+  if (!saveDiagnostics.fields.includes(field)) return { action, source_field: 'unmapped', rule: 'unavailable' };
+  const prefix = `${field}:`;
+  const rule = pairs.find(pair => pair.startsWith(prefix))?.slice(prefix.length);
+  return { action, source_field: field, rule: rule && saveDiagnostics.rules.includes(rule) ? rule : 'unavailable' };
+}
+
 export function reportApplicationIncident(
   error: unknown, category: ApiCategory | RuntimeCategory, operation: SaveOperation | 'app_runtime',
-  status = 0, field = '', code = '', routeArea?: unknown,
+  status = 0, field = '', code = '', sample?: { routeArea?: unknown; sourceField?: string },
 ): void {
   if (navigator.onLine === false || (error && typeof error === 'object' && reported.has(error))) return;
   if (error && typeof error === 'object') reported.add(error);
@@ -44,9 +58,10 @@ export function reportApplicationIncident(
       headers: { 'Content-Type': 'application/json', ...(csrf && { 'X-CSRFToken': csrf }) },
       body: JSON.stringify({
         ...(category === 'route_render' && {
-          area: routeAreas.find(area => area === routeArea) ?? 'unknown',
+          area: routeAreas.find(area => area === sample?.routeArea) ?? 'unknown',
           client_release: import.meta.env.CLIENT_RELEASE,
         }),
+        ...(status === 400 && saveSample(error, sample?.sourceField ?? '')),
         category, operation, status, field: fields.has(field) ? field : 'unknown',
         code: codes.has(code) ? code : 'unknown', locale: normalizeLanguageTag(i18n.language) ?? 'unknown',
       }),

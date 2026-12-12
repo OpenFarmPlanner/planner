@@ -330,23 +330,24 @@ function validationToken(value: unknown, field: string, operation: SaveOperation
 }
 
 function visitValidation(
-  root: unknown, consume: (field: string, value: unknown) => void,
+  root: unknown, consume: (field: string, value: unknown, sourceField: string) => void,
 ): void {
   let remaining = 100;
-  function visit(value: unknown, field: string, depth: number): void {
+  function visit(value: unknown, field: string, depth: number, sourceField = ''): void {
     if (--remaining < 0 || depth > 6) {
-      consume(field, undefined);
+      consume(field, undefined, sourceField);
       return;
     }
     if (value && typeof value === 'object' && !('code' in value && typeof value.code === 'string')) {
       const entries = Object.entries(value);
-      if (!entries.length) consume(field, undefined);
+      if (!entries.length) consume(field, undefined, sourceField);
       for (const [nested, entry] of entries) {
-        visit(entry, Array.isArray(value) ? field : nested, depth + 1);
+        const child = Array.isArray(value) ? field : nested;
+        visit(entry, child, depth + 1, depth === 0 ? child : sourceField);
         if (remaining < 0) break;
       }
     } else {
-      consume(field, value);
+      consume(field, value, sourceField);
     }
   }
   visit(root, '', 0);
@@ -393,8 +394,9 @@ export function extractApiErrorMessage(
   }
 
   let unresolved = false;
+  let sourceField = '';
   function failed(category: ApiCategory, field = '', code = '') {
-    if (!unresolved) reportApplicationIncident(error, category, operation, status, field, code);
+    if (!unresolved) reportApplicationIncident(error, category, operation, status, field, code, { sourceField });
     unresolved = true;
   }
   function localized(key: string, field: string, code: string): string | undefined {
@@ -426,7 +428,9 @@ export function extractApiErrorMessage(
 
   const messages: string[] = [];
   const fieldMessages: Record<string, string> = {};
-  visitValidation(fieldPayload ?? data, (field, value) => {
+  visitValidation(fieldPayload ?? data, (field, value, rootField) => {
+    // The response header describes top-level fields, never a nested key with the same name.
+    sourceField = rootField;
     const token = validationToken(value, field, operation);
     const label = field ? resolveFieldLabel(t, field) : undefined;
     if (field && !label) {

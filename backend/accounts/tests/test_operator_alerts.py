@@ -11,7 +11,7 @@ from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import AccountEmailChangeRequest
 from accounts.operator_alerts import COOLDOWN
-from farm.models import Project, ProjectMembership
+from farm.models import Crop, PlantingPlan, Project, ProjectMembership
 
 
 class CapturedTransport(EmailBackend):
@@ -195,14 +195,104 @@ class OperatorAlertsTest(APITestCase):
         self.assertEqual(deliver('http://testserver'), 204)
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_trusted_peer_and_global_limits(self):
+    @override_settings(CORS_ALLOWED_ORIGINS=['https://ui.example.test'])
+    def test_real_puts_keep_the_body_and_expose_only_registered_diagnostics(self) -> None:
+        project = Project.objects.create(name='Synthetic')
+        ProjectMembership.objects.create(project=project, user=self.user, role='admin')
+        crop = Crop.objects.create(project=project, name='Synthetic', pk=918273456)
+        plan = PlantingPlan.objects.create(project=project, crop=crop, pk=817263945)
+        args = {
+            'format': 'json',
+            'HTTP_X_PROJECT_ID': str(project.id),
+            'HTTP_ORIGIN': 'https://ui.example.test',
+        }
+        crop_error = self.client.put(
+            f'/openfarmplanner/api/crops/{crop.id}/',
+            {'name': crop.name, 'thousand_kernel_weight_g': 4.234}, **args,
+        )
+        self.assertEqual(crop_error.status_code, 400)
+        self.assertEqual(list(crop_error.json()), ['thousand_kernel_weight_g'])
+        self.assertIn('X-Save-Validation', crop_error['Access-Control-Expose-Headers'])
+        self.assertEqual(
+            crop_error['X-Save-Validation'],
+            'crop_update thousand_kernel_weight_g:max_decimal_places',
+        )
+        plan_error = self.client.put(
+            f'/openfarmplanner/api/planting-plans/{plan.id}/',
+            {'crop': crop.id, 'cultivation_type': 'private-option'}, **args,
+        )
+        self.assertEqual(plan_error.status_code, 400)
+        self.assertEqual(plan_error.json()['field_errors'], {
+            'cultivation_type': [{'code': 'invalid_choice'}],
+        })
+        self.assertEqual(
+            plan_error['X-Save-Validation'], 'plan_update cultivation_type:invalid_choice'
+        )
+        self.assertFalse(mail.outbox)
+        for response, category, operation, endpoint in (
+            (crop_error, 'unknown_field', 'crop_save', 'PUT /api/crops/{id}/'),
+            (plan_error, 'unknown_code', 'grid_save', 'PUT /api/planting-plans/{id}/'),
+        ):
+            action, source = response['X-Save-Validation'].split()
+            field, rule = source.split(':')
+            with self.assertNoLogs('accounts.operator_alerts', level='DEBUG'):
+                received = self.report(
+                    category=category, operation=operation, field='unknown', code='unknown',
+                    action=action, source_field=field, rule=rule,
+                )
+            self.assertEqual(received.status_code, 204)
+            # Exclude fractional UTC seconds when checking for the numeric input.
+            body = mail.outbox[-1].body.partition('\n')[2]
+            self.assertIn(f'Sampled action: {action}', body)
+            self.assertIn(f'Sampled endpoint: {endpoint}', body)
+            self.assertIn(f'Sampled backend field: {field}', body)
+            self.assertIn(f'Sampled backend rule: {rule}', body)
+            for private in ('private-option', '4.234', '918273456', '817263945', 'Synthetic'):
+                self.assertNotIn(private, body)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_save_samples_are_optional_bounded_and_do_not_split_cooldowns(self) -> None:
+        sample = dict(action='crop_update', source_field='botanical_name', rule='max_length')
+        old = dict(field='unknown', code='unknown')
+        self.assertEqual(self.report(**old).status_code, 204)
+        self.assertNotIn('Sampled action:', mail.outbox[0].body)
+        self.assertEqual(self.report(**old, **sample).status_code, 204)
+        self.assertEqual(len(mail.outbox), 1)
+        with patch('time.time', return_value=time.time() + COOLDOWN + 1):
+            self.report(
+                **old, action='crop_partial_update', source_field='name', rule='unavailable'
+            )
+        self.assertIn('Occurrences: 2', mail.outbox[1].body)
+        self.assertIn('Sampled endpoint: PATCH /api/crops/{id}/', mail.outbox[1].body)
+        self.assertIn('Sampled backend rule: unavailable', mail.outbox[1].body)
+        self.assertNotIn('botanical_name', mail.outbox[1].body)
+
+        with self.assertNoLogs('accounts.operator_alerts', level='DEBUG'):
+            for bad in (
+                {'action': '/api/crops/918273/'}, {'action': ['crop_update']},
+                {'source_field': 'private field'}, {'source_field': 'unmapped'},
+                {'rule': 'private value'}, {'category': 'save_failure', 'status': 405},
+                {'category': 'missing_translation', 'status': 409},
+            ):
+                self.assertEqual(self.report(**{**sample, **bad}).status_code, 400)
+            self.assertEqual(self.report(action='crop_update').status_code, 400)
+            self.assertEqual(self.report(**ROUTE_REPORT, **sample).status_code, 400)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_trusted_peer_and_global_limits(self) -> None:
+        sampled = {
+            **REPORT, 'field': 'unknown', 'code': 'unknown', 'action': 'crop_update',
+            'source_field': 'unmapped', 'rule': 'unavailable',
+        }
         for i in range(12):
             self.assertEqual(
                 self.client.post(
-                    URL, REPORT, format='json', HTTP_X_FORWARDED_FOR=f'192.0.2.{i}'
+                    URL, sampled, format='json', HTTP_X_FORWARDED_FOR=f'192.0.2.{i}'
                 ).status_code,
                 204,
             )
+        self.assertIn('Sampled backend field: unmapped', mail.outbox[0].body)
+        self.assertIn('Sampled backend rule: unavailable', mail.outbox[0].body)
         self.assertEqual(self.report().status_code, 429)
         cache.set('incident:requests:global', 120, timeout=3600)
         self.assertEqual(

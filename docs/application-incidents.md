@@ -26,6 +26,37 @@ Third-party scripts, browser extensions, HTTP rejections and deliberate navigati
 are excluded. Error objects are deduplicated across handlers in the current document.
 There is no console interception. Delivery requires a reachable API.
 
+## Interpreting a rejected save
+
+A crop or planting-plan validation email can include a sample from the HTTP 400
+that triggered it. Read the **sampled action** and **sampled endpoint** together.
+For example, `grid_save` with `plan_update` identifies a full
+`PUT /api/planting-plans/{id}/` from the grid. The API derives the normalized
+method and route from the action. The browser never supplies a URL or object ID.
+All sample values are client hints. They describe only the triggering event and
+leave the existing grouping, cooldown and quotas unchanged.
+
+The browser's **field** and **code** still describe the localization failure and
+may both say `unknown`. For the first unresolved error, inspect these extra lines.
+
+- **Sampled backend field** is the registered top-level field. `unmapped` means
+  there is no registered field for this error.
+- **Sampled backend rule** is the DRF code for that field. `unavailable` means
+  the browser has no unambiguous registered rule. Examples include uncoded
+  prose, nested errors, multiple errors on the field and fields beyond the
+  header limit. A different field's rule never substitutes for the missing one.
+- Older clients and responses without the optional header have no sample.
+  A fully localized rejection stays quiet.
+
+The December 9 and 11, 2026 planting-plan PUTs and December 11 project-crop
+PUT on API 1.348.0 cannot be attributed to a validation rule from the available
+reports or normalized logs. A synthetic project variety edit on `caa83264`
+reproduced a crop PUT with the same unknown field and code. The editor accepted
+a thousand-kernel weight of 4.234 g and DRF rejected the third decimal place.
+The new sample identifies `crop_update`, `thousand_kernel_weight_g` and
+`max_decimal_places`. This reproduction does not establish a historical cause.
+The separate supplier-offer PATCH uses a different editor and endpoint.
+
 ## Interpreting a route failure
 
 For `route_render`, the area and frontend release comparison describe **only the
@@ -63,7 +94,16 @@ The browser sends a JSON POST of at most 768 bytes to the first-party
 `/api/client-errors/application/` endpoint. API incidents require an authenticated
 session. Runtime incidents also work before login. Session CSRF checks apply.
 The body carries allowlisted category, operation, status, field, code and UI
-locale. Only `route_render` accepts the optional `area` and `client_release`.
+locale. Only unresolved HTTP 400 validation reports accept the optional
+`action`, `source_field` and `rule` together. Both sides check a shared
+[registry](../backend/farm/common/save_diagnostics.json). For standard create,
+update and partial-update validation errors the API sends `X-Save-Validation`
+with the action and up to eight space-separated `field:rule` pairs. This
+captures DRF codes before JSON rendering without changing either API body.
+The header is exposed to already allowed CORS origins. The browser forwards
+only the matched sample, never the header itself.
+
+Only `route_render` accepts the optional `area` and `client_release`.
 The browser sends only registered areas or `unknown`. Django checks the area
 allowlist, accepts only `unknown` or three bounded decimal version components,
 then discards the raw version. The recipient and subject are fixed by the
@@ -109,6 +149,6 @@ For the browser journey set `DJANGO_ENV=development`, `DEPLOYMENT_ENVIRONMENT=de
 `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend` and
 `OPERATOR_ALERT_EMAILS=capture@example.invalid`. The console captures mail locally.
 
-1. From `frontend/`, run `npm run build` then `npx playwright test crop-rotation-break-save.spec.ts --project=chromium`. The normal E2E setup creates and cleans up its own synthetic scenario and temporarily intercepts one write to its own variety. It checks the localized message, retained draft, one first-party report, then a successful save and reopen. Inspect the console capture for one application incident with `crop_save`, status 400 and `rotation_break_years`.
+1. From `frontend/`, run `npm run build` then `npx playwright test crop-rotation-break-save.spec.ts planting-plan-details.spec.ts --project=chromium --grep 'seed requirements save|opening details keeps'`. Both cases use the real API and authenticated reporter. The variety form submits the weight above, keeps the draft, then saves 4.2 g and reopens. The grid case substitutes an obsolete cultivation choice in the outgoing PUT and verifies that the edit remains visible. In the console capture check for the crop sample above and a separate `plan_update` with `cultivation_type` and `invalid_choice`.
 2. Run `npx vitest run src/__tests__/errors.test.ts src/__tests__/RouteErrorBoundary.test.tsx src/__tests__/runtimeIncidents.test.tsx` to check recognized validation without alerts, every supported language, and browser recovery. The boundary cases exercise two registered areas and an unknown route, including private path and query values that must stay out of the report.
-3. From `backend/`, run `pdm run pytest -o addopts= accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py`. The in-memory transport checks the first alert, repeated events, cooldown, later-release recurrence, mail exceptions and zero sends. The registration suite also exercises the existing independent generic 500 mail path.
+3. From `backend/`, run `pdm run pytest -o addopts= accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py farm/tests/test_validation_codes.py`. The in-memory transport checks the first alert, repeated events, cooldown, later-release recurrence, mail exceptions and zero sends. The registration suite also exercises the existing independent generic 500 mail path.
