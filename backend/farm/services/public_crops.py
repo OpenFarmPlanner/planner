@@ -4953,6 +4953,7 @@ def _create_live_general_entry_split(
     origin_api: bool,
     origin_declared_agent: bool,
     proposal_reason: str,
+    cleaned_provenance: Mapping[str, Any],
 ) -> PublicCrop:
     """Create the species-level general entry directly with split live/reviewed groups (#2578)."""
     from farm.services.public_crop_contribution_policy import route_new_general_entry
@@ -4970,7 +4971,11 @@ def _create_live_general_entry_split(
         include_specific_properties=False,
         companion_note_language=companion_note_language,
     )
-    general_routing = route_new_general_entry(policy, payload=general_payload)
+    general_routing = route_new_general_entry(
+        policy,
+        payload=general_payload,
+        sourced_groups=set(cleaned_provenance),
+    )
     general_entry, _live, _submission = _create_split_public_entry(
         crop=source,
         user=user,
@@ -4981,7 +4986,7 @@ def _create_live_general_entry_split(
         origin_api=origin_api,
         origin_declared_agent=origin_declared_agent,
         proposal_reason=proposal_reason,
-        cleaned_provenance={},
+        cleaned_provenance=cleaned_provenance,
     )
     return general_entry
 
@@ -5026,6 +5031,7 @@ def _publish_new_entry_split(
             origin_api=origin_api,
             origin_declared_agent=origin_declared_agent,
             proposal_reason=proposal_reason,
+            cleaned_provenance=cleaned_provenance,
         )
     payload = build_public_crop_payload(
         crop,

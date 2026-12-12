@@ -1486,3 +1486,38 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
         entry.refresh_from_db()
         self.assertEqual(entry.status, PublicCrop.STATUS_REMOVED)
         self.assertEqual(entry.removal_reason, PublicCrop.REMOVAL_REASON_CONTRIBUTION_REVERTED)
+
+    def test_standalone_variety_with_generated_general_reviews_sourced_group(self) -> None:
+        species = self._fresh_species('sourced-generated-general')
+        variety = self._local_crop(
+            species,
+            variety='SourcedVar',
+            notes='',
+            cultivation_types=[],
+            cultivation_type='',
+            growth_duration_days=125,
+            harvest_duration_days=40,
+        )
+
+        response = self._publish_species(
+            self._client(self.ordinary),
+            variety,
+            species,
+            as_general=False,
+            proposed_provenance={'growth_duration_days': {'sources': [SOURCE], 'scope': ''}},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        general_entry = PublicCrop.objects.get(crop_species=species, variety='')
+        variety_entry = PublicCrop.objects.get(crop_species=species, variety='SourcedVar')
+        self.assertIsNone(general_entry.growth_duration_days)
+        self.assertIsNone(variety_entry.growth_duration_days)
+        self.assertEqual(general_entry.harvest_duration_days, 40)
+        pending_general = self._pending(general_entry)
+        self.assertIsNotNone(pending_general)
+        self.assertEqual(pending_general.proposed_data['growth_duration_days'], 125)
+        pending_reasons = {
+            group['group']: group['reason']
+            for group in response.data['contribution']['pending_groups']
+        }
+        self.assertEqual(pending_reasons['growth_duration_days'], 'sources_need_review')
