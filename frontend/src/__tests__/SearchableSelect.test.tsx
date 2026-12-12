@@ -2,15 +2,16 @@
  * Tests for SearchableSelect component
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SearchableSelect, type SearchableSelectOption } from '../components/inputs/SearchableSelect';
 
 describe('SearchableSelect', () => {
-  let mockOptions: SearchableSelectOption[];
-  let mockOnChange: ReturnType<typeof vi.fn<[SearchableSelectOption<number> | null], void>>;
-  let mockOnInputChange: ReturnType<typeof vi.fn<[string], void>>;
+  type TestOption = SearchableSelectOption<{ extra: string }>;
+  let mockOptions: TestOption[];
+  let mockOnChange: Mock<(option: TestOption | null) => void>;
+  let mockOnInputChange: Mock<(value: string) => void>;
 
   beforeEach(() => {
     mockOptions = [
@@ -19,8 +20,8 @@ describe('SearchableSelect', () => {
       { value: 3, label: 'Option 3', data: { extra: 'data3' } },
     ];
 
-    mockOnChange = vi.fn<[SearchableSelectOption<number> | null], void>();
-    mockOnInputChange = vi.fn<[string], void>();
+    mockOnChange = vi.fn();
+    mockOnInputChange = vi.fn();
   });
 
   describe('Rendering', () => {
@@ -337,86 +338,31 @@ describe('SearchableSelect', () => {
   });
 
   describe('Keyboard Navigation', () => {
-    it('should open dropdown on focus (openOnFocus prop)', async () => {
+    const tabIntoSelect = async () => {
       const user = userEvent.setup();
+      render(<SearchableSelect options={mockOptions} value={null} onChange={mockOnChange} />);
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 
-      render(
-        <SearchableSelect
-          options={mockOptions}
-          value={null}
-          onChange={mockOnChange}
-        />
-      );
+      await user.tab();
+      expect(screen.getByRole('combobox')).toHaveFocus();
+      expect(screen.getByRole('listbox')).toBeVisible();
+      return user;
+    };
 
-      const input = screen.getByRole('combobox');
-      await user.click(input);
-
-      await waitFor(() => {
-        expect(screen.getByText('Option 1')).toBeInTheDocument();
-      });
-    });
-
-    it('should highlight first option automatically (autoHighlight prop)', async () => {
-      const user = userEvent.setup();
-
-      render(
-        <SearchableSelect
-          options={mockOptions}
-          value={null}
-          onChange={mockOnChange}
-        />
-      );
-
-      const input = screen.getByRole('combobox');
-      await user.click(input);
-
-      // MUI Autocomplete has autoHighlight enabled by default
-      await waitFor(() => {
-        expect(screen.getByText('Option 1')).toBeInTheDocument();
-      });
-    });
-
-    it('should navigate options with arrow keys', async () => {
-      const user = userEvent.setup();
-
-      render(
-        <SearchableSelect
-          options={mockOptions}
-          value={null}
-          onChange={mockOnChange}
-        />
-      );
-
-      const input = screen.getByRole('combobox');
-      await user.click(input);
-
-      // Arrow down to navigate
-      await user.keyboard('{ArrowDown}');
-      await user.keyboard('{ArrowDown}');
-
-      // This verifies keyboard navigation is working in MUI Autocomplete
-      expect(screen.getByText('Option 1')).toBeInTheDocument();
-    });
-
-    it('should select option with Enter key', async () => {
-      const user = userEvent.setup();
-
-      render(
-        <SearchableSelect
-          options={mockOptions}
-          value={null}
-          onChange={mockOnChange}
-        />
-      );
-
-      const input = screen.getByRole('combobox');
-      await user.click(input);
-      await user.keyboard('{ArrowDown}');
+    it('opens on Tab and commits the initially highlighted first option on Enter', async () => {
+      const user = await tabIntoSelect();
       await user.keyboard('{Enter}');
 
-      await waitFor(() => {
-        expect(mockOnChange).toHaveBeenCalled();
-      });
+      expect(mockOnChange).toHaveBeenCalledExactlyOnceWith(mockOptions[0]);
+    });
+
+    it('moves to the second option with ArrowDown and commits it on Enter', async () => {
+      const user = await tabIntoSelect();
+      await user.keyboard('{ArrowDown}');
+      expect(mockOnChange).not.toHaveBeenCalled();
+      await user.keyboard('{Enter}');
+
+      expect(mockOnChange).toHaveBeenCalledExactlyOnceWith(mockOptions[1]);
     });
 
     it('should close dropdown with Escape key', async () => {
@@ -493,7 +439,7 @@ describe('SearchableSelect', () => {
       await user.click(screen.getByText('Option 1'));
 
       const callArg = mockOnChange.mock.calls[0][0];
-      expect(callArg.data).toEqual({ extra: 'data1' });
+      expect(callArg?.data).toEqual({ extra: 'data1' });
     });
   });
 
