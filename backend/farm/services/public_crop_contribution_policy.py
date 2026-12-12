@@ -421,12 +421,17 @@ def _removes_value(
     return group == _CULTIVATION_GROUP and _removes_cultivation_method(states, values)
 
 
-def _ordinary_group_restriction(group: str, *, sourced: bool) -> str | None:
-    """Why an ordinary contributor may never publish ``group`` live, or ``None``."""
+def _ordinary_group_restriction(group: str, *, sourced: bool = False) -> str | None:
+    """Why an ordinary contributor may never publish ``group`` live, or ``None``.
+
+    Citing a source never changes routing or status (#2579): a live group
+    carries its contributor source live as unreviewed community provenance,
+    while a reviewed group carries it in ``proposal.proposed_provenance``.
+    ``sourced`` is kept in the signature only for caller compatibility.
+    """
+    del sourced
     if group == _CULTIVATION_GROUP:
         return REASON_CULTIVATION_METHODS
-    if sourced:
-        return REASON_SOURCES_NEED_REVIEW
     if group not in ORDINARY_LOW_RISK_GROUPS:
         return REASON_RISKY_GROUP
     return None

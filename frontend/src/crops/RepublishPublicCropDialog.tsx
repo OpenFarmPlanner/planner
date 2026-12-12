@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type AutocompleteInputChangeReason, Alert, Box, CircularProgress, Stack } from '@mui/material';
 
 import { cropAPI, cropSpeciesAPI } from '../api/api';
-import type { Crop, CropSpecies } from '../api/types';
+import type { Crop, CropSpecies, PublicCropProposedProvenance } from '../api/types';
 import { extractApiErrorMessage } from '../api/errors';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../i18n';
@@ -11,6 +11,14 @@ import { CropSpeciesPicker } from './CropSpeciesPicker';
 import { getCropSpeciesOptionLabel } from './cropSpeciesMatching';
 import { needsCropSpeciesSelection } from './publishChecks';
 import { useCropSpeciesSearch } from './useCropSpeciesSearch';
+import { ContributorSourceSection } from './ContributorSourceSection';
+import {
+  buildContributorProposedProvenance,
+  contributedGroupsForCrop,
+  createEmptyContributorSourcesState,
+  validateContributorSourcesState,
+  type ContributorSourcesState,
+} from '../crop-library/contributorSources';
 
 interface RepublishPublicCropDialogProps {
   open: boolean;
@@ -19,7 +27,10 @@ interface RepublishPublicCropDialogProps {
   publishAsGeneral: boolean;
   onCancel: () => void;
   /** `cropSpeciesId` is set only when the user had to choose a species here. */
-  onConfirm: (data: { cropSpeciesId?: number }) => void;
+  onConfirm: (data: {
+    cropSpeciesId?: number;
+    proposedProvenance?: Record<string, PublicCropProposedProvenance>;
+  }) => void;
 }
 
 type CheckState = 'checking' | 'ready' | 'speciesRequired' | 'failed';
@@ -48,6 +59,8 @@ export function RepublishPublicCropDialog({
   const [proposalName, setProposalName] = useState<string | null>(null);
   const [proposing, setProposing] = useState(false);
   const [proposeError, setProposeError] = useState('');
+  const [sourceState, setSourceState] = useState<ContributorSourcesState>(createEmptyContributorSourcesState);
+  const [showSourceErrors, setShowSourceErrors] = useState(false);
   // The picker only mounts once the pre-check asks for it, and MUI then resets
   // the input to the (empty) selection's label — which would wipe the crop-name
   // prefill the search starts from. That one empty reset is skipped.
@@ -58,6 +71,11 @@ export function RepublishPublicCropDialog({
   const { results: speciesOptions, loading: speciesLoading } = useCropSpeciesSearch(
     speciesSearchQuery,
     open && speciesRequired,
+  );
+  const sourceGroups = useMemo(() => contributedGroupsForCrop(crop), [crop]);
+  const sourceValidation = useMemo(
+    () => validateContributorSourcesState(sourceState, sourceGroups, t),
+    [sourceGroups, sourceState, t],
   );
 
   useEffect(() => {
@@ -71,6 +89,8 @@ export function RepublishPublicCropDialog({
       setSpeciesSearchQuery(cropName);
       setProposalName(null);
       setProposeError('');
+      setSourceState(createEmptyContributorSourcesState());
+      setShowSourceErrors(false);
     });
     cropAPI.publishPreview(cropId, {
       original_language_code: originalLanguageCode,
@@ -113,12 +133,18 @@ export function RepublishPublicCropDialog({
   }, []);
 
   const handleConfirm = useCallback(async () => {
+    if (!sourceValidation.valid) {
+      setShowSourceErrors(true);
+      return;
+    }
+    const proposedProvenance = buildContributorProposedProvenance(sourceState, sourceGroups);
+    const extra = proposedProvenance ? { proposedProvenance } : {};
     if (!speciesRequired) {
-      onConfirm({});
+      onConfirm(extra);
       return;
     }
     if (selectedSpecies) {
-      onConfirm({ cropSpeciesId: selectedSpecies.id });
+      onConfirm({ cropSpeciesId: selectedSpecies.id, ...extra });
       return;
     }
     if (!proposalName) return;
@@ -129,13 +155,23 @@ export function RepublishPublicCropDialog({
     try {
       const response = await cropSpeciesAPI.propose(proposalName.trim(), originalLanguageCode);
       setSpeciesInputValue(getCropSpeciesOptionLabel(response.data));
-      onConfirm({ cropSpeciesId: response.data.id });
+      onConfirm({ cropSpeciesId: response.data.id, ...extra });
     } catch (error) {
       setProposeError(extractApiErrorMessage(error, t, t('library.publishWizard.proposeSpeciesError')));
     } finally {
       setProposing(false);
     }
-  }, [onConfirm, originalLanguageCode, proposalName, selectedSpecies, speciesRequired, t]);
+  }, [
+    onConfirm,
+    originalLanguageCode,
+    proposalName,
+    selectedSpecies,
+    sourceGroups,
+    sourceState,
+    sourceValidation.valid,
+    speciesRequired,
+    t,
+  ]);
 
   const confirmDisabled = checkState === 'checking'
     || proposing
@@ -180,6 +216,16 @@ export function RepublishPublicCropDialog({
                 serverSearched
               />
             </Stack>
+          ) : null}
+          {sourceGroups.length > 0 ? (
+            <ContributorSourceSection
+              value={sourceState}
+              onChange={setSourceState}
+              groups={sourceGroups}
+              validation={sourceValidation}
+              showErrors={showSourceErrors}
+              disabled={proposing}
+            />
           ) : null}
         </Stack>
       )}

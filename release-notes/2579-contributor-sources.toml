@@ -1,0 +1,25 @@
+id = "2579-contributor-sources"
+category = "new"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Teilen oder Abgleichen mit der Kulturbibliothek kannst du optional eine Quelle oder eigene Praxiserfahrung angeben."
+
+[text.en]
+summary = "When sharing or syncing with the crop library, you can now optionally cite a source or your own growing experience."
+
+[text.fr]
+summary = "Lors d’un partage ou d’une synchronisation avec la bibliothèque de cultures, vous pouvez indiquer une source ou votre retour d’expérience."
+
+[text.es]
+summary = "Al compartir o sincronizar con la biblioteca de cultivos puedes indicar de forma opcional una fuente o tu propia experiencia práctica."
+
+[text.it]
+summary = "Quando condividi o sincronizzi con la biblioteca delle colture puoi indicare una fonte o la tua esperienza pratica."
+
+[text.pt]
+summary = "Ao partilhar ou sincronizar com a biblioteca de culturas pode indicar opcionalmente uma fonte ou experiência prática própria."
+
+[text.nl]
+summary = "Bij het delen of synchroniseren met de gewassenbibliotheek kun je optioneel een bron of eigen praktijkervaring vermelden."

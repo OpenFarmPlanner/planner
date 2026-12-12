@@ -2618,6 +2618,23 @@
         "saveAction": "Enregistrer",
         "saveSuccess": "Les sources et la protection ont été enregistrées.",
         "saveError": "Impossible d’enregistrer les sources et la protection."
+      },
+      "contributor": {
+        "toggleTitle": "Indiquer une source (facultatif)",
+        "activeCount_one": "{{count}} source",
+        "activeCount_many": "{{count}} sources",
+        "activeCount_other": "{{count}} sources",
+        "intro": "Facultatif : indiquez d’où proviennent vos valeurs — votre propre retour d’expérience est aussi le bienvenu. Cette indication est facultative et ne change pas si les valeurs sont publiées directement ou soumises à vérification.",
+        "anonymousNotice": "Vous n’avez pas encore défini de nom public. Votre source sera publiée de manière anonyme — ou définissez un nom public ci-dessous.",
+        "titlePlaceholder": "p. ex. Propre expérience de culture 2026 ou catalogue semencier",
+        "notePlaceholder": "p. ex. mesuré en 2026, trois séries, semis direct",
+        "overrideIntro": "Cette source s’applique à tous les groupes de champs partagés. Si besoin, vous pouvez indiquer une source distincte pour un groupe précis.",
+        "overrideSelectLabel": "Source par groupe",
+        "removeOverride": "Retirer la source distincte pour {{group}}",
+        "queueBadge_one": "{{count}} source",
+        "queueBadge_many": "{{count}} sources",
+        "queueBadge_other": "{{count}} sources",
+        "liveSourcesLabel": "Source"
       }
     },
     "contributionOutcome": {

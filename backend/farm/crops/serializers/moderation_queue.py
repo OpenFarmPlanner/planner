@@ -136,6 +136,7 @@ class ModerationQueueDetailSerializer(ModerationQueueListSerializer):
         fields = [
             *ModerationQueueListSerializer.Meta.fields,
             'proposed_data',
+            'proposed_provenance',
             'group_decisions',
             'consolidation_events',
             'review',

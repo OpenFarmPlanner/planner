@@ -6,14 +6,20 @@ import { useAuth } from '../../../auth/useAuth';
 export interface AnonymousPostingNoticeProps {
   t: (key: string, options?: Record<string, unknown>) => string;
   /** Called after the public name was stored and the session user refreshed. */
-  onSaved: () => void | Promise<void>;
+  onSaved?: () => void | Promise<void>;
+  /** Override the default discussion notice message key when reused in other forms. */
+  messageKey?: string;
 }
 
 /**
  * Tells a signed-in author without a public name that they appear as
  * "Anonym N" and lets them set a name inline. Posting anonymously stays possible.
  */
-export function AnonymousPostingNotice({ t, onSaved }: AnonymousPostingNoticeProps) {
+export function AnonymousPostingNotice({
+  t,
+  onSaved,
+  messageKey = 'library.page.discussion.anonymousNotice.message',
+}: AnonymousPostingNoticeProps) {
   const { refreshUser } = useAuth();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
@@ -34,7 +40,8 @@ export function AnonymousPostingNotice({ t, onSaved }: AnonymousPostingNoticePro
     try {
       await updatePublicDisplayName(name.trim());
       await refreshUser();
-      await onSaved();
+      await onSaved?.();
+      closeEditor();
     } catch (saveError) {
       setError(getLocalizedFieldError(saveError, 'public_display_name') ?? t('library.page.discussion.anonymousNotice.saveError'));
     } finally {
@@ -45,13 +52,30 @@ export function AnonymousPostingNotice({ t, onSaved }: AnonymousPostingNoticePro
   return (
     <Alert
       severity="info"
+      sx={{
+        flexWrap: { xs: 'wrap', sm: 'nowrap' },
+        '& .MuiAlert-action': {
+          alignItems: 'center',
+          pt: { xs: 0.5, sm: 0 },
+          pl: { xs: 0, sm: 1.5 },
+          mr: 0,
+          ml: { xs: 0, sm: 'auto' },
+          width: { xs: '100%', sm: 'auto' },
+          justifyContent: { xs: 'flex-start', sm: 'flex-end' },
+        },
+      }}
       action={editing ? undefined : (
-        <Button color="inherit" size="small" onClick={() => setEditing(true)}>
+        <Button
+          color="inherit"
+          size="small"
+          sx={{ whiteSpace: { xs: 'normal', sm: 'nowrap' }, textAlign: 'left', px: { xs: 0.5, sm: 1 } }}
+          onClick={() => setEditing(true)}
+        >
           {t('library.page.discussion.anonymousNotice.setPublicName')}
         </Button>
       )}
     >
-      {t('library.page.discussion.anonymousNotice.message')}
+      {t(messageKey)}
       {editing ? (
         <Box component="form" onSubmit={(event) => void handleSubmit(event)} sx={{ display: 'grid', gap: 1, mt: 1.5 }}>
           <TextField

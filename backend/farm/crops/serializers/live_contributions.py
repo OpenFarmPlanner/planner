@@ -67,6 +67,7 @@ class LiveContributionSerializer(serializers.ModelSerializer):
             'public_crop',
             'contributor',
             'changed_fields',
+            'proposed_provenance',
             'base_version',
             'live_version',
             'routing',

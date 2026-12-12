@@ -2546,6 +2546,21 @@
         "saveAction": "Save",
         "saveSuccess": "Sources and protection saved.",
         "saveError": "Could not save sources and protection."
+      },
+      "contributor": {
+        "toggleTitle": "Cite a source (optional)",
+        "activeCount_one": "{{count}} source",
+        "activeCount_other": "{{count}} sources",
+        "intro": "Optional: share where your values come from — your own growing experience is welcome too. Providing a source is optional and never changes whether values publish directly or go to review.",
+        "anonymousNotice": "You have not set a public display name yet. Your source will be published anonymously — or set a public name below.",
+        "titlePlaceholder": "e.g. Own growing experience 2026 or seed catalogue",
+        "notePlaceholder": "e.g. measured 2026, three sowings, direct sowing",
+        "overrideIntro": "This source applies to every shared field group. If needed, override individual field groups below.",
+        "overrideSelectLabel": "Override for field group",
+        "removeOverride": "Remove separate source for {{group}}",
+        "queueBadge_one": "{{count}} source",
+        "queueBadge_other": "{{count}} sources",
+        "liveSourcesLabel": "Source"
       }
     },
     "contributionOutcome": {

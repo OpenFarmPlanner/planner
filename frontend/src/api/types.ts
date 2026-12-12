@@ -803,6 +803,8 @@ export interface CropPublicSyncRequest {
   /** Fields kept locally (pinned); a pinned field named in pull/push is released. */
   pin_fields?: string[];
   accepted_public_library_terms?: boolean;
+  /** Optional contributor-supplied source/scope per field group (#2579). */
+  proposed_provenance?: Record<string, PublicCropProposedProvenance>;
 }
 
 export type ProposalSubmissionOutcome =
@@ -1849,6 +1851,8 @@ export interface LiveContribution {
   public_crop: CropLibraryContributionEntry;
   contributor: ModeratedContributor;
   changed_fields: string[];
+  /** Contributor-supplied sources and scope carried live (#2579). */
+  proposed_provenance?: Record<string, PublicCropProposedProvenance>;
   base_version: number | null;
   live_version: number | null;
   routing: CropLibraryContributionRouting | null;

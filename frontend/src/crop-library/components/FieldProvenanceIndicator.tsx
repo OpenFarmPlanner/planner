@@ -105,6 +105,7 @@ export function FieldProvenanceIndicator({
           {sources.map((source, index) => {
             const label = source.title || source.url || '';
             const hasUrl = isSafeHttpUrl(source.url);
+            const note = source.note?.trim();
             return (
               <Box component="span" key={`${source.title}-${source.url}-${index}`}>
                 {index > 0 ? ' · ' : null}
@@ -112,7 +113,7 @@ export function FieldProvenanceIndicator({
                   <Link
                     href={source.url}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="nofollow ugc noopener"
                     underline="hover"
                     color="inherit"
                   >
@@ -121,6 +122,7 @@ export function FieldProvenanceIndicator({
                 ) : (
                   label
                 )}
+                {note ? ` — ${note}` : null}
               </Box>
             );
           })}

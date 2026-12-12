@@ -1265,6 +1265,18 @@ class CropViewSet(
                 f'Update awaiting moderation: {label} — {proposal_reason}'
                 if proposal_reason else f'Update awaiting moderation: {label}'
             )
+            from farm.services.public_crop_provenance import (
+                validate_contributor_proposed_provenance,
+            )
+            from farm.services.public_crops import _provenance_for_fields
+
+            queued_provenance = (
+                _provenance_for_fields(
+                    validate_contributor_proposed_provenance(proposed_provenance),
+                    proposed_data,
+                )
+                if proposed_provenance else None
+            )
             try:
                 submission = submit_edit_proposal(
                     public_crop=public_crop,
@@ -1276,7 +1288,7 @@ class CropViewSet(
                     source_project=crop.project,
                     source_crop=crop,
                     base_revision=base_revision,
-                    proposed_provenance=proposed_provenance,
+                    proposed_provenance=queued_provenance,
                 )
             except PendingProposalLimitExceededError:
                 return self._pending_queue_limit_response()
@@ -1375,6 +1387,7 @@ class CropViewSet(
         )
         if error is not None:
             return error
+        proposed_provenance = request.data.get('proposed_provenance') if push_fields else None
         try:
             with transaction.atomic():
                 linked = link_project_crop_to_public_reference(
@@ -1385,6 +1398,7 @@ class CropViewSet(
                     establish_link=establish_link, user=request.user,
                     companion_note_language=note_language({'request': request}),
                     contribution_policy=policy,
+                    proposed_provenance=proposed_provenance,
                 )
                 if not has_library_consent:
                     record_acceptance(request.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY)
