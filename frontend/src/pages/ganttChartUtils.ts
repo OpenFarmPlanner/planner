@@ -596,6 +596,81 @@ function buildPerennialOccupancyTask(
   };
 }
 
+function buildOccupancyTasks(
+  plans: ScheduledPlantingPlan[],
+  crops: Crop[],
+  labels: GanttTaskLabels,
+  layout: 'flat' | 'tree',
+): GanttTask[] {
+  const tasks: GanttTask[] = [];
+  for (const plan of plans) {
+    const perennial = buildPerennialOccupancyTask(plan, crops, labels);
+    if (perennial) {
+      tasks.push(perennial);
+      continue;
+    }
+
+    const plantingDate = parseDateString(plan.planting_date);
+    const recordedEnd = plan.carried_over ? plan.occupancy_end_date : undefined;
+    const harvestEnd = plan.harvest_end_date || recordedEnd || plan.harvest_date || '';
+    const harvestStartDate = parseDateString(plan.harvest_date || harvestEnd);
+    const harvestEndDate = parseDateString(harvestEnd);
+    const hasHarvestPeriod = harvestEndDate > harvestStartDate;
+    const cropDisplayName = getPlanCropDisplayName(plan);
+    const baseColor = getCropColor(crops, plan.crop, cropDisplayName, plan.crop_display_color);
+    const phaseColors = getGanttPhaseColors(baseColor);
+    const cropLabel = formatCropDisplayLabel(
+      cropDisplayName || labels.unknownCropName(plan.crop),
+      plan.crop_variety,
+    );
+    const shared = {
+      percent: 100,
+      plantingPlanId: plan.id,
+      linkGroupId: `plan-${plan.id}`,
+      cropName: cropDisplayName || undefined,
+      cropVariety: plan.crop_variety ?? undefined,
+      areaUsage: plan.area_usage_sqm ? Number(plan.area_usage_sqm) : undefined,
+      notes: plan.notes,
+    };
+    // The legacy flat format omits annual carryover metadata and growth-end exclusivity.
+    const carryover = layout === 'tree' && plan.carried_over ? {
+      readOnly: true,
+      originSeasonId: plan.season ?? undefined,
+      originSeasonLabel: plan.origin_season_label,
+    } : {};
+
+    tasks.push({
+      id: `${shared.linkGroupId}-growth`,
+      name: cropLabel,
+      startDate: plantingDate,
+      endDate: harvestStartDate,
+      ...(layout === 'tree' ? { endDateIsExclusive: hasHarvestPeriod } : {}),
+      color: phaseColors.growth,
+      ...shared,
+      harvestStartDate: plan.harvest_date ? harvestStartDate : undefined,
+      harvestEndDate,
+      ...operationalTaskExtras(plan, labels, parseDateString),
+      ...carryover,
+    });
+
+    if (hasHarvestPeriod) {
+      tasks.push({
+        id: `${shared.linkGroupId}-harvest`,
+        name: labels.harvestTaskName(cropLabel),
+        startDate: harvestStartDate,
+        endDate: harvestEndDate,
+        color: phaseColors.harvest,
+        ...shared,
+        harvestStartDate,
+        harvestEndDate,
+        ...carryover,
+        ...getHarvestCutShort(plan, harvestStartDate, harvestEndDate),
+      });
+    }
+  }
+  return tasks;
+}
+
 export function buildFieldOccupancyTaskGroups({
   locations,
   fields,
@@ -660,68 +735,9 @@ export function buildFieldOccupancyTaskGroups({
           return;
         }
 
-        const tasks: GanttTask[] = [];
-        bedPlans.forEach((plan) => {
-          const perennial = buildPerennialOccupancyTask(plan, crops, labels);
-          if (perennial) {
-            tasks.push(perennial);
-            return;
-          }
-          const plantingDate = parseDateString(plan.planting_date);
-          const recordedEnd = plan.carried_over ? plan.occupancy_end_date : undefined;
-          const harvestEnd = plan.harvest_end_date || recordedEnd || plan.harvest_date || '';
-          const harvestStartDate = parseDateString(plan.harvest_date || harvestEnd);
-          const harvestEndDate = parseDateString(harvestEnd);
-          const cropDisplayName = getPlanCropDisplayName(plan);
-          const baseColor = getCropColor(crops, plan.crop, cropDisplayName, plan.crop_display_color);
-          const phaseColors = getGanttPhaseColors(baseColor);
-          const cropLabel = formatCropDisplayLabel(
-            cropDisplayName || labels.unknownCropName(plan.crop),
-            plan.crop_variety,
-          );
-
-          tasks.push({
-            id: `plan-${plan.id}-growth`,
-            name: cropLabel,
-            startDate: plantingDate,
-            endDate: harvestStartDate,
-            color: phaseColors.growth,
-            percent: 100,
-            plantingPlanId: plan.id,
-            linkGroupId: `plan-${plan.id}`,
-            cropName: cropDisplayName || undefined,
-            cropVariety: plan.crop_variety ?? undefined,
-            areaUsage: plan.area_usage_sqm ? Number(plan.area_usage_sqm) : undefined,
-            notes: plan.notes,
-            harvestStartDate: plan.harvest_date ? harvestStartDate : undefined,
-            harvestEndDate,
-            ...operationalTaskExtras(plan, labels, parseDateString),
-          });
-
-          if (harvestEndDate > harvestStartDate) {
-            tasks.push({
-              id: `plan-${plan.id}-harvest`,
-              name: labels.harvestTaskName(cropLabel),
-              startDate: harvestStartDate,
-              endDate: harvestEndDate,
-              color: phaseColors.harvest,
-              percent: 100,
-              plantingPlanId: plan.id,
-              linkGroupId: `plan-${plan.id}`,
-              cropName: cropDisplayName || undefined,
-              cropVariety: plan.crop_variety ?? undefined,
-              areaUsage: plan.area_usage_sqm ? Number(plan.area_usage_sqm) : undefined,
-              notes: plan.notes,
-              harvestStartDate,
-              harvestEndDate,
-              ...getHarvestCutShort(plan, harvestStartDate, harvestEndDate),
-            });
-          }
-        });
-
         candidates.push({
           id: `bed-${bedId}`,
-          tasks,
+          tasks: buildOccupancyTasks(bedPlans, crops, labels, 'flat'),
           locationId,
           fieldId,
           bedId,
@@ -834,76 +850,6 @@ export function buildFieldOccupancyHierarchy({
     return accumulator;
   }, {});
 
-  const buildOccupancyTasks = (plans: ScheduledPlantingPlan[]): GanttTask[] => {
-    const tasks: GanttTask[] = [];
-    plans.forEach((plan) => {
-      const perennial = buildPerennialOccupancyTask(plan, crops, labels);
-      if (perennial) {
-        tasks.push(perennial);
-        return;
-      }
-      const plantingDate = parseDateString(plan.planting_date);
-      const recordedEnd = plan.carried_over ? plan.occupancy_end_date : undefined;
-      const harvestEnd = plan.harvest_end_date || recordedEnd || plan.harvest_date || '';
-      const harvestStartDate = parseDateString(plan.harvest_date || harvestEnd);
-      const harvestEndDate = parseDateString(harvestEnd);
-      const cropDisplayName = getPlanCropDisplayName(plan);
-      const baseColor = getCropColor(crops, plan.crop, cropDisplayName, plan.crop_display_color);
-      const phaseColors = getGanttPhaseColors(baseColor);
-      const cropLabel = formatCropDisplayLabel(
-        cropDisplayName || labels.unknownCropName(plan.crop),
-        plan.crop_variety,
-      );
-      const carryover = plan.carried_over ? {
-        readOnly: true,
-        originSeasonId: plan.season ?? undefined,
-        originSeasonLabel: plan.origin_season_label,
-      } : {};
-
-      tasks.push({
-        id: `plan-${plan.id}-growth`,
-        name: cropLabel,
-        startDate: plantingDate,
-        endDate: harvestStartDate,
-        endDateIsExclusive: harvestEndDate > harvestStartDate,
-        color: phaseColors.growth,
-        percent: 100,
-        plantingPlanId: plan.id,
-        linkGroupId: `plan-${plan.id}`,
-        cropName: cropDisplayName || undefined,
-        cropVariety: plan.crop_variety ?? undefined,
-        areaUsage: plan.area_usage_sqm ? Number(plan.area_usage_sqm) : undefined,
-        notes: plan.notes,
-        harvestStartDate: plan.harvest_date ? harvestStartDate : undefined,
-        harvestEndDate,
-        ...operationalTaskExtras(plan, labels, parseDateString),
-        ...carryover,
-      });
-
-      if (harvestEndDate > harvestStartDate) {
-        tasks.push({
-          id: `plan-${plan.id}-harvest`,
-          name: labels.harvestTaskName(cropLabel),
-          startDate: harvestStartDate,
-          endDate: harvestEndDate,
-          color: phaseColors.harvest,
-          percent: 100,
-          plantingPlanId: plan.id,
-          linkGroupId: `plan-${plan.id}`,
-          cropName: cropDisplayName || undefined,
-          cropVariety: plan.crop_variety ?? undefined,
-          areaUsage: plan.area_usage_sqm ? Number(plan.area_usage_sqm) : undefined,
-          notes: plan.notes,
-          harvestStartDate,
-          harvestEndDate,
-          ...carryover,
-          ...getHarvestCutShort(plan, harvestStartDate, harvestEndDate),
-        });
-      }
-    });
-    return tasks;
-  };
-
   const nodes: OccupancyHierarchyNode[] = [];
   const addIndividualRow = (parent: OccupancyHierarchyNode) => {
     const plans = individualPlansByParent.get(parent.id) ?? [];
@@ -911,7 +857,8 @@ export function buildFieldOccupancyHierarchy({
     nodes.push({
       id: parent.fieldId === undefined ? `individual-location-${parent.locationId}` : `individual-${parent.fieldId}`,
       parentId: parent.id, type: 'individual', name: labels.individualPlants ?? parent.name,
-      locationId: parent.locationId, fieldId: parent.fieldId, tasks: buildOccupancyTasks(plans),
+      locationId: parent.locationId, fieldId: parent.fieldId,
+      tasks: buildOccupancyTasks(plans, crops, labels, 'tree'),
       bedCount: 0, occupiedBedCount: 0, planCount: plans.length,
     });
     parent.planCount += plans.length;
@@ -971,7 +918,7 @@ export function buildFieldOccupancyHierarchy({
         }
 
         const bedPlans = plansByBed.get(bedId) ?? [];
-        const tasks = buildOccupancyTasks(bedPlans);
+        const tasks = buildOccupancyTasks(bedPlans, crops, labels, 'tree');
         const isOccupied = bedPlans.length > 0;
 
         nodes.push({

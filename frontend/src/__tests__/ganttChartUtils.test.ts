@@ -855,7 +855,7 @@ describe('buildSeedlingTaskGroups', () => {
   });
 
   it('keeps the growth task but omits the harvest period without a computed harvest end date', () => {
-    const groups = buildFieldOccupancyTaskGroups({
+    const args = {
       labels,
       locations,
       fields,
@@ -872,7 +872,9 @@ describe('buildSeedlingTaskGroups', () => {
           harvest_end_date: null,
         },
       ],
-    });
+    };
+    const groups = buildFieldOccupancyTaskGroups(args);
+    const treeTasks = buildFieldOccupancyHierarchy(args).flatMap(node => node.tasks);
 
     expect(groups).toHaveLength(1);
     expect(groups[0].tasks).toHaveLength(1);
@@ -883,6 +885,8 @@ describe('buildSeedlingTaskGroups', () => {
       harvestStartDate: new Date('2026-04-15T00:00:00.000Z'),
       harvestEndDate: new Date('2026-04-15T00:00:00.000Z'),
     });
+    expect(groups[0].tasks[0]).not.toHaveProperty('endDateIsExclusive');
+    expect(treeTasks).toStrictEqual([{ ...groups[0].tasks[0], endDateIsExclusive: false }]);
   });
 });
 
@@ -967,12 +971,19 @@ describe('buildFieldOccupancyHierarchy', () => {
         operational_harvest_start_date: '2026-06-09', operational_harvest_end_date: '2026-06-19',
       }),
     ];
-    const tasks = buildFieldOccupancyHierarchy({
+    const args = {
       locations: multiLocationLocations, fields: multiLocationFields, beds: multiLocationBeds,
       labels, crops: [], plantingPlans,
-    }).flatMap(node => node.tasks);
+    };
+    const tasks = buildFieldOccupancyHierarchy(args).flatMap(node => node.tasks);
+    const flat = buildFieldOccupancyTaskGroups(args)[0].tasks;
     const growth = (id: number) => tasks.find(task => task.id === `plan-${id}-growth`);
 
+    expect(flat.slice(0, 2)).toMatchObject([
+      { id: 'plan-21-growth', startDate: parseIsoDate('2026-04-14'), endDate: parseIsoDate('2026-06-13') },
+      { id: 'plan-21-harvest', startDate: parseIsoDate('2026-06-13'), endDate: parseIsoDate('2026-06-23') },
+    ]);
+    expect(tasks.slice(0, 2)).toStrictEqual([{ ...flat[0], endDateIsExclusive: true }, flat[1]]);
     expect(growth(21)).toMatchObject({
       startDate: parseIsoDate('2026-04-14'), positionLocked: true,
       marker: { date: parseIsoDate('2026-04-04'), label: 'Geplanter Beginn: 4.4.2026' },
@@ -981,6 +992,39 @@ describe('buildFieldOccupancyHierarchy', () => {
     expect(growth(22)?.positionLocked).toBeFalsy();
     expect(growth(23)).toMatchObject({ startDate: parseIsoDate('2026-04-10'), positionLocked: true });
     expect(growth(23)?.marker).toBeUndefined();
+  });
+
+  it('uses the carried annual occupancy end in both formats and marks only tree tasks read-only', () => {
+    const args = {
+      locations, fields, beds, labels, crops: [],
+      plantingPlans: [{
+        id: 27, crop: 42, bed: 100, season: 7, origin_season_label: '2025', carried_over: true,
+        planting_date: '2025-11-01', harvest_date: '2026-02-01', occupancy_end_date: '2026-02-15',
+      }],
+    };
+    const flat = buildFieldOccupancyTaskGroups(args)[0].tasks;
+    const tree = buildFieldOccupancyHierarchy(args).flatMap(node => node.tasks);
+    expect(flat).toMatchObject([
+      {
+        id: 'plan-27-growth', linkGroupId: 'plan-27',
+        startDate: parseIsoDate('2025-11-01'), endDate: parseIsoDate('2026-02-01'),
+      },
+      {
+        id: 'plan-27-harvest', linkGroupId: 'plan-27',
+        startDate: parseIsoDate('2026-02-01'), endDate: parseIsoDate('2026-02-15'),
+      },
+    ]);
+    for (const task of flat) {
+      expect(task).not.toHaveProperty('endDateIsExclusive');
+      expect(task).not.toHaveProperty('readOnly');
+      expect(task).not.toHaveProperty('originSeasonId');
+      expect(task).not.toHaveProperty('originSeasonLabel');
+    }
+    const origin = { readOnly: true, originSeasonId: 7, originSeasonLabel: '2025' };
+    expect(tree).toStrictEqual([
+      { ...flat[0], endDateIsExclusive: true, ...origin },
+      { ...flat[1], ...origin },
+    ]);
   });
 
   it('always builds a location node and a field node, even for a single location', () => {
