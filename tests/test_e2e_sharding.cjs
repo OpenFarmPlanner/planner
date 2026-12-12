@@ -1,4 +1,8 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 const { parseShard, discoverFiles, partition, filePattern, verifyDiscovery, verifyResults } = require('../scripts/ci/run_e2e_shard.cjs');
 
@@ -8,13 +12,15 @@ const profile = { schema: 1, files: {
 } };
 const group = (file, count) => ({ file: `e2e/${file}.spec.ts`, tests: Array.from({ length: count }, (_, n) => `${file}-${n}`) });
 
-test('balances entire files, scales changed counts, and includes new files exactly once', () => {
-  const files = [group('a', 4), group('b', 1), group('new', 2), group('small', 1)];
-  const shards = partition(files, profile, 3);
-  assert.deepEqual(partition([...files].reverse(), profile, 3), shards);
+test('all four release partitions cover every file and test exactly once', () => {
+  const files = [group('a', 4), group('b', 1), group('new', 2), group('small', 1),
+    { file: 'e2e/scrollbar-layout.spec.ts', tests: ['layout:chromium-scrollbars'] }];
+  const shards = partition(files, profile, 4);
+  assert.equal(shards.length, 4);
+  assert.deepEqual(partition([...files].reverse(), profile, 4), shards);
   const assigned = shards.flatMap(shard => shard.files);
   assert.deepEqual(assigned.map(file => file.file).sort(), files.map(file => file.file).sort());
-  assert.equal(new Set(assigned.flatMap(file => file.tests)).size, 8);
+  assert.deepEqual(assigned.flatMap(file => file.tests).sort(), files.flatMap(file => file.tests).sort());
   assert.equal(shards[0].estimated_ms, 400);
   assert.equal(assigned.find(file => file.file === 'e2e/new.spec.ts').estimated_ms, 2 * 280 / 3);
   assert.ok(shards.every(shard => shard.files.length));
@@ -69,8 +75,6 @@ test('rejects malformed shard ranges and timing data instead of silently droppin
 });
 
 test('the committed timing profile measures every current spec file', () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
   const measured = JSON.parse(fs.readFileSync(path.join(__dirname, '../scripts/ci/e2e_timings.json'), 'utf8'));
   const specs = fs.readdirSync(path.join(__dirname, '../frontend/e2e'))
     .filter(name => name.endsWith('.spec.ts')).map(name => `e2e/${name}`);
@@ -82,26 +86,62 @@ test('the committed timing profile measures every current spec file', () => {
     'Remove deleted spec files from scripts/ci/e2e_timings.json.');
 });
 
-test('release discovery rejects missing, empty and unexpected spec files', () => {
-  const files = [group('a', 2), group('b', 1)];
+test('release discovery requires every spec file and both Chromium projects', () => {
+  const files = [{ file: 'e2e/a.spec.ts', tests: ['a:chromium'] },
+    { file: 'e2e/b.spec.ts', tests: ['b:chromium-scrollbars'] }];
   verifyDiscovery(files, profile);
+  assert.throws(() => verifyDiscovery([files[0], { ...files[1], tests: ['b:chromium'] }], profile),
+    /missing the chromium-scrollbars project/);
   assert.throws(() => verifyDiscovery(files.slice(1), profile));
   assert.throws(() => verifyDiscovery([group('a', 0), files[1]], profile));
   assert.throws(() => verifyDiscovery([group('extra', 1), ...files], profile));
 });
 
 test('release success requires each discovered test to pass in the expected partition', () => {
-  const selected = { index: 1, files: [{ tests: ['a:chromium', 'b:chromium-scrollbars'] }] };
+  const selected = { index: 4, files: [{ tests: ['a:chromium', 'b:chromium-scrollbars'] }] };
   const first = { id: 'a', project: 'chromium', status: 'passed' };
   const second = { id: 'b', project: 'chromium-scrollbars', status: 'passed' };
-  const report = { status: 'passed', partition: '1/3', tests: [second, first] };
-  verifyResults(selected, 3, report);
+  const report = { status: 'passed', partition: '4/4', tests: [second, first] };
+  verifyResults(selected, 4, report);
   for (const change of [
-    { status: 'failed' }, { partition: '2/3' }, { tests: [] }, { tests: [first] },
+    { status: 'failed' }, { partition: '3/4' }, { partition: '1/3' }, { tests: [] }, { tests: [first] },
     { tests: [first, first] }, { tests: [first, second, first] },
     { tests: [first, { ...second, project: 'chromium' }] },
     { tests: [first, { ...second, status: 'skipped' }] },
     { tests: [first, { ...second, status: 'failed' }] },
-  ]) assert.throws(() => verifyResults(selected, 3, { ...report, ...change }));
-  assert.throws(() => verifyResults({ index: 1, files: [] }, 3, { ...report, tests: [] }));
+  ]) assert.throws(() => verifyResults(selected, 4, { ...report, ...change }));
+  assert.throws(() => verifyResults({ index: 4, files: [] }, 4, { ...report, tests: [] }));
+});
+
+test('the full release aggregate requires four checkout receipts from the same SHA and attempt', t => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/release-e2e.yml'), 'utf8');
+  const script = workflow.match(/- name: Require four passing checkouts at the run SHA\n +run: \|\n((?: {10}.*\n)+)/)[1];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-receipts-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const sha = '1'.repeat(40);
+  function receiptDir(index, attempt) {
+    return path.join(root, 'receipts', `release-shard-${index}-attempt-${attempt}`);
+  }
+  function verify() {
+    return spawnSync('bash', ['-e', '-c', script], { cwd: root, env: {
+      PATH: process.env.PATH, GITHUB_SHA: sha, GITHUB_RUN_ATTEMPT: '2', GITHUB_STEP_SUMMARY: path.join(root, 'summary'),
+    } }).status;
+  }
+  for (let index = 1; index <= 4; index++) {
+    const dir = receiptDir(index, 2);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `shard-${index}.sha`), `${sha}\n`);
+  }
+  assert.equal(verify(), 0);
+  fs.mkdirSync(receiptDir(5, 2));
+  assert.notEqual(verify(), 0, 'extra checkout');
+  fs.rmdirSync(receiptDir(5, 2));
+  fs.renameSync(receiptDir(4, 2), receiptDir(4, 1));
+  assert.notEqual(verify(), 0, 'wrong attempt');
+  fs.renameSync(receiptDir(4, 1), receiptDir(4, 2));
+  const fourth = path.join(receiptDir(4, 2), 'shard-4.sha');
+  fs.writeFileSync(fourth, `${'2'.repeat(40)}\n`);
+  assert.notEqual(verify(), 0, 'wrong SHA');
+  fs.unlinkSync(fourth);
+  assert.notEqual(verify(), 0, 'missing checkout');
 });

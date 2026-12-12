@@ -178,10 +178,12 @@ gh run list --repo OpenFarmPlanner/planner --workflow release-e2e.yml \
   --json databaseId,headSha,status,conclusion,url
 ```
 
-For a failure, inspect the failing job and download its release-results artifact.
-Use **Re-run all jobs** or dispatch the same tag again. Each attempt needs fresh
-evidence from all three shards. Nightly runs diagnose regressions on main;
-production evidence requires a successful manual dispatch on the release SHA.
+For a failure, inspect the failing job and download its release-results artifact,
+then dispatch a fresh full run for the candidate. Verify all four Chromium jobs
+and the aggregate's four checkout receipts from the same run, attempt and SHA.
+For an older tag with a reviewed three-shard workflow, the Ops preflight requires
+its original three jobs and three-checkout aggregate. Nightly runs diagnose
+regressions on main. Production evidence requires a successful manual dispatch on the release SHA.
 
 ## Backports from a deployed release
 
@@ -215,8 +217,9 @@ base and PR identity, and requires the live strict, app-bound checks for main
 plus hotfix-specific checks. Those include the Python compatibility matrix
 and, when dependency files change, dependency review and the applicable audit.
 For older deployments, backport the reviewed CI workflows if the base lacks
-the applicable checks. The main-only Chromium smoke checks map to the
-corresponding full Chromium release checks on the exact backport. The publisher
+the applicable checks. The three main-only Chromium smoke contexts are covered
+as a set by all four full Chromium jobs and the aggregate on the exact backport.
+The publisher
 requires a reviewed mapping if the normal smoke workflow changes. A separate
 verification job reads live branch protection using the existing release PAT.
 The publication job uses the normal GitHub Actions token and revalidates the

@@ -70,6 +70,11 @@ function verifyDiscovery(files, profile) {
   if (discovered.size !== profiled.length || profiled.some(file => !discovered.has(file))) {
     throw new Error('Full Playwright discovery differs from the suite file inventory.');
   }
+  for (const project of ['chromium', 'chromium-scrollbars']) {
+    if (!files.some(file => file.tests.some(id => id.endsWith(`:${project}`)))) {
+      throw new Error(`Full Playwright discovery is missing the ${project} project.`);
+    }
+  }
 }
 
 function verifyResults(selected, total, report) {

@@ -501,7 +501,7 @@ below. Stop if the live authorization no longer covers the work.
 
 ### Validation and completion
 
-- Both maintenance categories require the normal PR checks and independent code/security reviews **plus the full release E2E suite** on the exact up-to-date candidate to be merged. Verify the actual tested SHA, all three Chromium shards and aggregate result against the trusted workflow definition. Refresh checks/reviews after relevant head/base changes; no stale evidence. Preserve the separate production release gate: a PR or nightly run does not authorize deployment of a different release SHA.
+- Both maintenance categories require the normal PR checks and independent code/security reviews **plus the full release E2E suite** on the exact up-to-date candidate to be merged. Verify every Chromium shard in the trusted workflow definition (four on current main) and its aggregate checkout receipts for the same SHA, run and attempt. Diagnose failures before dispatching a fresh full run. Refresh checks/reviews after relevant head/base changes; no stale evidence. Preserve the separate production release gate: a PR or nightly run does not authorize deployment of a different release SHA.
 - Avoid duplicate repair PRs, unbounded retries and unrelated refactoring. Report handled runs/updates, merged PRs and unresolved blockers with links in the session's progress/final report; keep sensitive findings private. If an item needs a decision before it is claimed, leave it pending and continue with eligible work; once a PR is adopted or opened, finish it or report the blocker under the existing sequential-work rules.
 - Follow the [execution and authorization rules](#execution-and-authorization); use existing approved review services only.
 
