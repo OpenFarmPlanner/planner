@@ -150,3 +150,37 @@ class DelayedNotificationBroadcastTests(TransactionTestCase):
             )
         sched.assert_called_once()
         self.assertEqual(sched.call_args.args[:2], (user.pk, note.pk))
+
+    def test_websocket_connect_rearms_still_held_notifications(self) -> None:
+        async_to_sync(self._assert_connect_rearms)()
+
+    async def _assert_connect_rearms(self) -> None:
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        user = await sync_to_async(get_user_model().objects.create_user)(
+            username='held-reconnect', password='x',
+        )
+        client = Client()
+        await sync_to_async(client.force_login)(user)
+        cookie_header = (b'cookie', f'sessionid={client.cookies["sessionid"].value}'.encode())
+        visible_at = timezone.now() + timedelta(seconds=12)
+        note = await sync_to_async(Notification.objects.create)(
+            recipient=user,
+            notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+            message='Held across restart',
+            visible_at=visible_at,
+        )
+
+        with mock.patch('notifications.consumers.arm_delayed_notification_update') as arm:
+            communicator = WebsocketCommunicator(
+                application,
+                '/ws/notifications/',
+                headers=[(b'host', b'localhost'), (b'origin', b'http://localhost'), cookie_header],
+            )
+            self.assertTrue((await communicator.connect())[0])
+            await communicator.disconnect()
+
+        arm.assert_called_once_with(user.pk, note.pk, visible_at)

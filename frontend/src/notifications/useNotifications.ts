@@ -107,6 +107,7 @@ export function useNotifications(enabled: boolean): NotificationsController {
     path: enabled ? 'ws/notifications/' : null,
     onEvent: handleNotificationEvent,
     onFallbackPoll: reload,
+    onReconnect: reload,
   });
 
   useEffect(() => {

@@ -1,6 +1,17 @@
+from asgiref.sync import sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from django.utils import timezone
 
-from .realtime import user_notifications_group
+from .models import Notification
+from .realtime import arm_delayed_notification_update, user_notifications_group
+
+
+def _pending_held_notifications(user_id: int) -> list[tuple[int, object]]:
+    return list(
+        Notification.objects
+        .filter(recipient_id=user_id, visible_at__gt=timezone.now())
+        .values_list('pk', 'visible_at')[:20],
+    )
 
 
 class NotificationConsumer(AsyncJsonWebsocketConsumer):
@@ -17,6 +28,10 @@ class NotificationConsumer(AsyncJsonWebsocketConsumer):
         self.group_name = user_notifications_group(user.id)
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
+        # Re-arm timers for still-held notifications after a worker restart (#2380).
+        held = await sync_to_async(_pending_held_notifications)(user.id)
+        for notification_id, visible_at in held:
+            arm_delayed_notification_update(user.id, notification_id, visible_at)
 
     async def disconnect(self, close_code: int) -> None:
         if hasattr(self, 'group_name'):

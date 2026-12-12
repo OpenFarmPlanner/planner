@@ -1,3 +1,4 @@
+import logging
 import threading
 from datetime import datetime
 
@@ -5,6 +6,8 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 
 def user_notifications_group(user_id: int) -> str:
@@ -36,6 +39,29 @@ def schedule_notification_update(recipient_id: int, notification_id: int | None)
     )
 
 
+def arm_delayed_notification_update(
+    recipient_id: int,
+    notification_id: int | None,
+    visible_at: datetime,
+) -> None:
+    """Start a daemon timer to push an invalidation once ``visible_at`` passes (#2380)."""
+    delay = max((visible_at - timezone.now()).total_seconds(), 0) + 0.5
+
+    def _fire() -> None:
+        try:
+            broadcast_notification_update(recipient_id, notification_id)
+        except Exception:
+            logger.exception(
+                'Failed delayed notification broadcast recipient_id=%s notification_id=%s',
+                recipient_id,
+                notification_id,
+            )
+
+    timer = threading.Timer(delay, _fire)
+    timer.daemon = True
+    timer.start()
+
+
 def schedule_delayed_notification_update(
     recipient_id: int,
     notification_id: int | None,
@@ -46,14 +72,7 @@ def schedule_delayed_notification_update(
     The row creation push is suppressed while the notification is held, so
     without this the recipient would only see it on the next refetch.
     """
-    delay = max((visible_at - timezone.now()).total_seconds(), 0) + 0.5
-
-    def _fire() -> None:
-        broadcast_notification_update(recipient_id, notification_id)
-
-    def _arm() -> None:
-        timer = threading.Timer(delay, _fire)
-        timer.daemon = True
-        timer.start()
-
-    transaction.on_commit(_arm, robust=True)
+    transaction.on_commit(
+        lambda: arm_delayed_notification_update(recipient_id, notification_id, visible_at),
+        robust=True,
+    )

@@ -51,7 +51,7 @@ import { getLanguageDisplayName, normalizeLanguageTag, SUPPORTED_LANGUAGES } fro
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import { AppTooltip } from '../../components/AppTooltip';
-import { DeleteUndoSnackbar } from '../../components/data-grid/DeleteUndoSnackbar';
+import { DELETE_UNDO_DURATION_MS, DeleteUndoSnackbar } from '../../components/data-grid/DeleteUndoSnackbar';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
 import ChangeProposalQueue, { type ChangeProposalReviewDetails } from '../components/ChangeProposalQueue';
@@ -171,6 +171,9 @@ const getSpeciesAliases = (species: CropSpecies, languageCode: string): string[]
   species.translations?.find((translation) => translation.language_code === languageCode)?.synonyms ?? []
 );
 
+const computeUndoDeadlineMs = (windowMs: number): number => Date.now() + windowMs;
+const remainingUndoMs = (deadlineMs: number): number => deadlineMs - Date.now();
+
 
 export default function PublicLibraryModerationPage() {
   const { user } = useAuth();
@@ -220,6 +223,9 @@ export default function PublicLibraryModerationPage() {
     publicCropId: number;
     proposalId: number;
     token: string;
+    deadlineMs: number;
+    retryNonce: number;
+    autoHideDurationMs: number;
     updatedAt?: string;
     revision?: number;
   }>>([]);
@@ -491,10 +497,14 @@ export default function PublicLibraryModerationPage() {
           reviewed,
         );
         if (data.rejection_undo?.token) {
+          const windowMs = Math.max((data.rejection_undo.window_seconds ?? 12) * 1000, 1000);
           const undoEntry = {
             publicCropId: proposal.public_crop,
             proposalId: proposal.id,
             token: data.rejection_undo.token,
+            deadlineMs: computeUndoDeadlineMs(windowMs),
+            retryNonce: 0,
+            autoHideDurationMs: Math.min(DELETE_UNDO_DURATION_MS, windowMs),
             updatedAt: data.updated_at,
             revision: data.revision,
           };
@@ -529,6 +539,9 @@ export default function PublicLibraryModerationPage() {
     publicCropId: number;
     proposalId: number;
     token: string;
+    deadlineMs: number;
+    retryNonce: number;
+    autoHideDurationMs: number;
     updatedAt?: string;
     revision?: number;
   }): Promise<void> => {
@@ -557,6 +570,18 @@ export default function PublicLibraryModerationPage() {
       const isTerminal = code === 'rejection_undo_conflict' || code === 'rejection_undo_expired';
       if (isTerminal) {
         dismissPendingRejectionUndo(pending.token);
+      } else {
+        // Keep retryable failures actionable through the remaining server undo window.
+        const remainingMs = remainingUndoMs(pending.deadlineMs);
+        if (remainingMs <= 0) {
+          dismissPendingRejectionUndo(pending.token);
+        } else {
+          setPendingRejectionUndos((previous) => previous.map((item) => (
+            item.token === pending.token
+              ? { ...item, retryNonce: item.retryNonce + 1, autoHideDurationMs: Math.max(remainingMs, 1000) }
+              : item
+          )));
+        }
       }
       const messageKey = code === 'rejection_undo_conflict'
         ? 'library.moderation.contributions.undoRejectConflict'
@@ -1310,22 +1335,30 @@ export default function PublicLibraryModerationPage() {
           onChanged={() => setContributionRefreshToken((value) => value + 1)}
         />
       ) : null}
-      {pendingRejectionUndos.map((pending, index) => (
-        <DeleteUndoSnackbar
-          key={pending.token}
-          open
-          offsetIndex={index}
-          message={t('library.moderation.contributions.rejectSuccess')}
-          undoLabel={t('library.moderation.contributions.undoReject')}
-          testId="contribution-reject-undo-snackbar"
-          disabled={busyAction !== null}
-          anchorOrigin={reviewDialogOpen
-            ? { vertical: 'top', horizontal: 'center' }
-            : { vertical: 'bottom', horizontal: 'center' }}
-          onClose={() => dismissPendingRejectionUndo(pending.token)}
-          onUndo={() => { void undoRejectedProposal(pending); }}
-        />
-      ))}
+      {pendingRejectionUndos.map((pending, index) => {
+        const isUndoingThis = busyAction === `proposal-${pending.proposalId}-undo-reject`;
+        return (
+          <DeleteUndoSnackbar
+            key={`${pending.token}:${pending.retryNonce}`}
+            open
+            offsetIndex={index}
+            autoHideDuration={pending.autoHideDurationMs}
+            message={t('library.moderation.contributions.rejectSuccess')}
+            undoLabel={t('library.moderation.contributions.undoReject')}
+            testId="contribution-reject-undo-snackbar"
+            disabled={busyAction !== null}
+            anchorOrigin={reviewDialogOpen
+              ? { vertical: 'top', horizontal: 'center' }
+              : { vertical: 'bottom', horizontal: 'center' }}
+            onClose={() => {
+              if (!isUndoingThis) {
+                dismissPendingRejectionUndo(pending.token);
+              }
+            }}
+            onUndo={() => { void undoRejectedProposal(pending); }}
+          />
+        );
+      })}
     </PageContainer>
   );
 }
