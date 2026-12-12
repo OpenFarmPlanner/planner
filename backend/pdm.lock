@@ -5,7 +5,7 @@
 groups = ["default", "dev", "quality", "test"]
 strategy = ["inherit_metadata"]
 lock_version = "4.5.1"
-content_hash = "sha256:86d6811998bb291de81399ef398c55dfa16df5d08ded9a8b91392964bf6b5567"
+content_hash = "sha256:a1fd0fc9b114af7ebd05189a49d7ef475f73496128cb92ff5f23c13dda44a7bf"
 
 [[metadata.targets]]
 requires_python = ">=3.12"
@@ -611,7 +611,7 @@ files = [
 
 [[package]]
 name = "django"
-version = "5.2.17"
+version = "5.2.20"
 requires_python = ">=3.10"
 summary = "A high-level Python web framework that encourages rapid development and clean, pragmatic design."
 groups = ["default", "dev"]
@@ -621,8 +621,8 @@ dependencies = [
     "tzdata; sys_platform == \"win32\"",
 ]
 files = [
-    {file = "django-5.2.17-py3-none-any.whl", hash = "sha256:f04fb3b36ee119e1af4fa1d397d5fd6cf12700f49321e84d4f4c642c5b1973db"},
-    {file = "django-5.2.17.tar.gz", hash = "sha256:9d4d93be539a18ab80d058eb515900e10951e04c537c5a6b394fc49528d3251f"},
+    {file = "django-5.2.20-py3-none-any.whl", hash = "sha256:3b06f7a4843dea6bc14e33daf2044a40dc6df8c2105765ea03a29c64b61be0e0"},
+    {file = "django-5.2.20.tar.gz", hash = "sha256:37a2895b4039ad388ffc8fb62603aba497b0c2fe884eb40ead3e8ad7a3ccad57"},
 ]
 
 [[package]]

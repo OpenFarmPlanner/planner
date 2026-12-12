@@ -6,7 +6,7 @@ authors = [
     {name = "OpenFarmPlanner Team", email = "info@OpenFarmPlanner.com"},
 ]
 dependencies = [
-    "django==5.2.17",
+    "django==5.2.20",
     "djangorestframework==3.18.2",
     "django-cors-headers==4.9.0",
     "requests>=2.33.0",
