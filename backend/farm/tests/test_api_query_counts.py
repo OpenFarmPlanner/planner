@@ -77,6 +77,10 @@ PLANT_FAMILY_KEYS = ('Brassicaceae', 'Solanaceae', 'Apiaceae')
 # migration, so that one list serves a full page instead of the fixture rows.
 PAGE_SIZE = 100
 
+# These fixtures share the same page-wide lookups. If only some counts change,
+# investigate the difference before updating the shared expectation.
+PLANTING_PLAN_LIST_QUERIES = 19
+
 # What comparing an import preview's neighbours costs on top of the same rows
 # without neighbours: the Kultur index, the project's relations, and resolving
 # the three distinct neighbour names.
@@ -882,7 +886,9 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 project=self.project, planting_plan=plan, date=date(2026, 5, 17),
                 loss_type='partial', cause='frost',
             )
-        self.assert_list_query_count('/openfarmplanner/api/planting-plans/', 19)
+        self.assert_list_query_count(
+            '/openfarmplanner/api/planting-plans/', PLANTING_PLAN_LIST_QUERIES,
+        )
         self.assert_list_query_count('/openfarmplanner/api/harvests/', 7)
 
     def test_planting_plans_germination_findings_share_timing_indexes(self) -> None:
@@ -899,7 +905,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 cultivation_type='direct_sowing',
                 area_usage_sqm=5, project=self.project, season=self.seasons[index],
             )
-        with self.assertNumQueries(19):
+        with self.assertNumQueries(PLANTING_PLAN_LIST_QUERIES):
             response = self.client.get('/openfarmplanner/api/planting-plans/')
         self.assertEqual(response.status_code, 200)
         flagged = [row for row in response.data['results'] if row['germination_findings']]
@@ -918,7 +924,8 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             )
 
         self.assert_list_query_count(
-            '/openfarmplanner/api/planting-plans/', 19, expected_rows=2 * ROW_COUNT,
+            '/openfarmplanner/api/planting-plans/', PLANTING_PLAN_LIST_QUERIES,
+            expected_rows=2 * ROW_COUNT,
         )
 
     def test_planting_plans_list_inherits_variety_colors_without_per_row_queries(self):
@@ -929,7 +936,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             ) if crop.variety else crop
             for crop in self.crops
         }
-        self.assert_list_query_count(url, 19)
+        self.assert_list_query_count(url, PLANTING_PLAN_LIST_QUERIES)
         colors = {}
         for crop, bed in zip(self.crops, self.beds, strict=True):
             variety = Crop.objects.create(
@@ -940,7 +947,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 project=self.project, crop=variety, bed=bed, planting_date=date(2026, 5, 1),
             )
             colors[plan.pk] = parents[crop.pk].display_color
-        with self.assertNumQueries(19):
+        with self.assertNumQueries(PLANTING_PLAN_LIST_QUERIES):
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         rows = response.data['results']
@@ -966,7 +973,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         PlantingPlan.objects.filter(project=self.project).update(
             layout=layout, row_count=4, row_length_m=2, in_row_spacing_m=0.1, row_spacing_m=0.3,
         )
-        with self.assertNumQueries(19):
+        with self.assertNumQueries(PLANTING_PLAN_LIST_QUERIES):
             response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         spacings = {str(row['layout_spacing']) for row in response.data['results']}
@@ -1327,7 +1334,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 area_usage_sqm=5, project=self.project, season=self.seasons[index],
             )
 
-        with self.assertNumQueries(19):
+        with self.assertNumQueries(PLANTING_PLAN_LIST_QUERIES):
             response = self.client.get('/openfarmplanner/api/planting-plans/')
         self.assertEqual(response.status_code, 200)
         flagged = [row for row in response.data['results'] if row['timing_window_findings']]
@@ -1338,7 +1345,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         Location.objects.filter(project=self.project).update(light_condition='shade')
         url = '/openfarmplanner/api/planting-plans/'
         for size in (ROW_COUNT, 2 * ROW_COUNT):
-            with self.assertNumQueries(19):
+            with self.assertNumQueries(PLANTING_PLAN_LIST_QUERIES):
                 response = self.client.get(url)
             self.assertEqual(response.status_code, 200, response.data)
             found = [row for row in response.data['results'] if row['site_suitability_findings']]
@@ -1367,7 +1374,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
                 area_usage_sqm=10, project=self.project, season=self.seasons[index],
             )
 
-        with self.assertNumQueries(19):
+        with self.assertNumQueries(PLANTING_PLAN_LIST_QUERIES):
             response = self.client.get('/openfarmplanner/api/planting-plans/')
         self.assertEqual(response.status_code, 200)
         rows = response.data['results']
