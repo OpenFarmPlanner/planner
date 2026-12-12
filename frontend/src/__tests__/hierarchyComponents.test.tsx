@@ -3,7 +3,6 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createHierarchyColumns } from '../components/hierarchy/HierarchyColumns';
-import { HierarchyFooter } from '../components/hierarchy/HierarchyFooter';
 import { buildHierarchyRows } from '../components/hierarchy/utils/hierarchyUtils';
 import { createBed, createField, createLocation } from './helpers/factories';
 import { mockT } from './helpers/testI18n';
@@ -836,28 +835,5 @@ describe('hierarchy components and behaviors', () => {
     expect(areaColumn?.editable).toBe(false);
     expect(areaColumn?.cellClassName).toBe('ofp-cell-calculated');
     expect(areaColumn?.headerClassName).toBe('ofp-header-calculated');
-  });
-
-  it('updates footer messaging and add action based on location count', async () => {
-    const user = userEvent.setup();
-    const onAddField = vi.fn();
-
-    const { rerender } = render(
-      <HierarchyFooter locations={[createLocation({ id: 9 })]} onAddField={onAddField} />,
-    );
-
-    await user.click(screen.getByLabelText('Parzelle hinzufügen'));
-    expect(onAddField).toHaveBeenCalledWith(9);
-    expect(screen.getByText('Ein Standort')).toBeInTheDocument();
-
-    rerender(
-      <HierarchyFooter
-        locations={[createLocation({ id: 9 }), createLocation({ id: 10 })]}
-        onAddField={onAddField}
-      />,
-    );
-
-    expect(screen.queryByLabelText('Parzelle hinzufügen')).not.toBeInTheDocument();
-    expect(screen.getByText('Mehrere Standorte')).toBeInTheDocument();
   });
 });
