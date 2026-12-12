@@ -524,10 +524,19 @@ class CropSerializer(serializers.ModelSerializer):
             'storage_path': obj.image_file.storage_path,
         }
 
+    def _get_supplier_data_serializer(self) -> serializers.BaseSerializer:
+        serializer = getattr(self, '_supplier_data_serializer', None)
+        if serializer is None:
+            serializer = CropSupplierDataSerializer(many=True)
+            self._supplier_data_serializer = serializer
+        return serializer
+
     @extend_schema_field(CropSupplierDataSerializer(many=True))
     def get_supplier_data(self, obj: Crop) -> list[dict[str, Any]]:
         rows = obj.supplier_data.all()
-        return CropSupplierDataSerializer(rows, many=True).data
+        if not rows:
+            return []
+        return self._get_supplier_data_serializer().to_representation(rows)
 
     creation_origin = serializers.SerializerMethodField()
 
