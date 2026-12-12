@@ -1,8 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { loginWithDeterministicProject } from './utils';
-
-const backendPort = process.env.BACKEND_PORT ?? '8000';
-const apiBase = `http://127.0.0.1:${backendPort}/api`;
+import type { PaginatedResponse, PlantingPlan, PlantingPlanImportApplyResponse } from '../src/api/types';
+import { apiRequest, loginWithDeterministicProject } from './utils';
 
 async function createPlantingPlanFixtures(
   page: Page,
@@ -12,54 +10,73 @@ async function createPlantingPlanFixtures(
 ): Promise<void> {
   await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
 
-  const activeProjectId = await page.evaluate(() => window.localStorage.getItem('activeProjectId'));
-  const projectId = Number(activeProjectId);
-  const csrfToken = await page.evaluate(() =>
-    document.cookie.split('; ').find((row) => row.startsWith('csrftoken='))?.split('=')[1] ?? '');
-
-  const api = async <T,>(path: string, data: Record<string, unknown>): Promise<T> => {
-    const response = await page.request.post(`${apiBase}${path}`, {
-      headers: {
-        'X-CSRFToken': csrfToken,
-        'Content-Type': 'application/json',
-        'X-Project-Id': String(projectId),
-      },
-      data: { ...data, project: projectId },
+  await test.step('Fixture: scroll data', async () => {
+    // Past dates can become actual-only history on import. Keep these rows planned.
+    const year = new Date().getUTCFullYear() + 1;
+    const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+      start_date: `${year}-01-01`, end_date: `${year}-12-31`,
     });
-    expect(response.ok(), `${path} -> ${response.status()}: ${await response.text()}`).toBeTruthy();
-    return response.json() as Promise<T>;
-  };
+    const projectId = await page.evaluate(id => {
+      const project = localStorage.getItem('activeProjectId');
+      localStorage.setItem(`activeSeasonId:${project}`, String(id));
+      return Number(project);
+    }, season.id);
+    const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Scroll location' });
+    const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', { name: 'Scrollfeld', location: location.id });
+    const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+      name: 'Scrollbeet', field: field.id, length_m: 120, width_m: 1,
+    });
+    const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+      name: 'Scrollkultur',
+      variety: 'Sorte A',
+      propagation_duration_days: 21,
+      cultivation_type: 'pre_cultivation',
+      cultivation_types: ['pre_cultivation'],
+      plants_per_m2: 4,
+    });
 
-  const season = await api<{ id: number }>('/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
-  const location = await api<{ id: number }>('/locations/', { name: 'Scrollhof' });
-  const field = await api<{ id: number }>('/fields/', { name: 'Scrollfeld', location: location.id });
-  const bed = await api<{ id: number }>('/beds/', { name: 'Scrollbeet', field: field.id, area_sqm: 10_000 });
-  const crop = await api<{ id: number }>('/crops/', {
-    name: 'Scrollkultur',
-    variety: 'Sorte A',
-    propagation_duration_days: 21,
-    cultivation_type: 'pre_cultivation',
-    cultivation_types: ['pre_cultivation'],
-    plants_per_m2: 4,
-  });
-
-  const batchSize = 20;
-  for (let batchStart = 0; batchStart < rowCount; batchStart += batchSize) {
-    const batchEnd = Math.min(batchStart + batchSize, rowCount);
-    await Promise.all(Array.from({ length: batchEnd - batchStart }, (_, offset) => {
-      const index = batchStart + offset;
-      const day = String((index % 28) + 1).padStart(2, '0');
-      return api('/planting-plans/', {
-        bed: bed.id,
-        crop: crop.id,
-        season: season.id,
+    await test.step('Fixture: scroll plans', async () => {
+      // The importer deduplicates matching crop, bed and planting date in a season.
+      const dateFromApril = (offset: number) => new Date(Date.UTC(year, 3, 1 + offset)).toISOString().slice(0, 10);
+      const plans = Array.from({ length: rowCount }, (_, index) => ({
+        bed_id: bed.id,
+        crop_id: crop.id,
         cultivation_type: 'pre_cultivation',
-        planting_date: `2026-04-${day}`,
-        harvest_date: `2026-05-${day}`,
+        planned_planting_date: dateFromApril(index),
+        planned_harvest_start: dateFromApril(index + 30),
         area_usage_sqm: 1,
+      }));
+      const applied = await apiRequest<PlantingPlanImportApplyResponse>(
+        page, 'POST', '/planting-plan-imports/apply/', { source_project_id: projectId, plans }, season.id,
+      );
+      expect(applied).toMatchObject({
+        project: { id: projectId },
+        created_count: rowCount,
+        error_count: 0,
+        duplicate_count: 0,
+        history_count: 0,
       });
-    }));
-  }
+
+      // Exercise the same default pagination as the grid, including its second page.
+      const pageSize = 100;
+      const rows: PlantingPlan[] = [];
+      for (let n = 1; n <= Math.ceil(rowCount / pageSize); n++) {
+        const result = await apiRequest<PaginatedResponse<PlantingPlan>>(
+          page, 'GET', `/planting-plans/?page=${n}`, undefined, season.id,
+        );
+        expect(result.count).toBe(rowCount);
+        expect(result.results).toHaveLength(Math.min(pageSize, rowCount - rows.length));
+        rows.push(...result.results);
+        if (rows.length < rowCount) expect(result.next).toContain(`page=${n + 1}`);
+        else expect(result.next).toBeNull();
+      }
+      expect(rows).toHaveLength(rowCount);
+      expect(new Set(rows.map(row => row.id)).size).toBe(rowCount);
+      const misplaced = rows.filter(row => row.season !== season.id || row.bed !== bed.id || row.crop !== crop.id);
+      expect(misplaced).toEqual([]);
+      expect(rows.map(row => row.planting_date).sort()).toEqual(plans.map(plan => plan.planned_planting_date));
+    });
+  });
 }
 
 async function getVirtualScrollerMetrics(page: Page, options: { attemptScroll?: boolean } = {}): Promise<{
@@ -106,7 +123,7 @@ async function getDesktopGridLayoutMetrics(page: Page): Promise<{
       const rect = scrollbar.getBoundingClientRect();
       return styles.display !== 'none' && styles.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
     });
-    let outerScrollContainer: HTMLElement = element;
+    let outerScrollContainer = element;
     const workspace = element.closest('main')!.getBoundingClientRect();
     let ancestor = element.parentElement;
     while (ancestor) {
