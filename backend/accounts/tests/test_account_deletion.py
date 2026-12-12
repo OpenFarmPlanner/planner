@@ -56,6 +56,7 @@ from farm.models import (
     Project,
     ProjectInvitation,
     ProjectMembership,
+    ProjectRevision,
     PublicCrop,
     PublicCropChangeProposal,
     PublicCropDiscussionComment,
@@ -97,6 +98,14 @@ def _provenance(author: User | None, reviewer: User | None) -> dict:
             'updated_at': '2026-12-01T10:00:00+00:00',
         },
     }
+
+
+def _account_ids_in(snapshot: dict) -> list[int]:
+    """Values of account columns in a legacy whole-project snapshot."""
+    return [
+        value for rows in snapshot.values() for row in rows
+        for key, value in row.items() if key.endswith(('_by_id', 'assigned_to_id'))
+    ]
 
 
 class DanglingReferenceMixin:
@@ -234,6 +243,31 @@ class ProjectHistoryTests(DanglingReferenceMixin, APITestCase):
             snapshot=_serialize_instance(instance), batch_operation=batch,
             user_name=user_name, measure_usage=False,
         )
+
+    def test_retained_legacy_project_revisions_lose_the_account_id(self) -> None:
+        legacy = ProjectRevision.objects.create(
+            project=self.project, summary='Task updated',
+            snapshot={
+                'locations': [{'id': self.bob.pk, 'name': 'Site'}],
+                'tasks': [
+                    {'id': 1, 'title': 'Weed', 'assigned_to_id': self.bob.pk},
+                    {'id': 2, 'title': 'Water', 'assigned_to_id': self.alice.pk},
+                ],
+                'planting_plans': [{'id': 3, 'created_by_id': self.bob.pk, 'updated_by_id': None}],
+            },
+        )
+        bob_id = self.bob.pk
+
+        finalize_account_deletion(deletion=_schedule(self.bob))
+
+        legacy.refresh_from_db()
+        self.assertEqual(legacy.summary, 'Task updated')
+        self.assertEqual(legacy.snapshot['locations'], [{'id': bob_id, 'name': 'Site'}])
+        self.assertEqual(
+            [row['assigned_to_id'] for row in legacy.snapshot['tasks']], [None, self.alice.pk],
+        )
+        self.assertIsNone(legacy.snapshot['planting_plans'][0]['created_by_id'])
+        self.assertNotIn(bob_id, _account_ids_in(legacy.snapshot))
 
     def test_shared_history_keeps_events_without_the_deleted_identity(self) -> None:
         season = Season.objects.create(
@@ -469,6 +503,12 @@ class LegacyAnonymizedAccountTests(DanglingReferenceMixin, TestCase):
             reason='Unsourced values',
         )
         user_id = user.pk
+        project = Project.objects.create(name='Old garden', slug='old-garden')
+        ProjectMembership.objects.create(project=project, user=active, role='admin')
+        legacy = ProjectRevision.objects.create(
+            project=project, summary='Season copied',
+            snapshot={'tasks': [{'id': 7, 'assigned_to_id': user_id}]},
+        )
 
         nightly = StringIO()
         call_command('purge_deleted_accounts', stdout=nightly)
@@ -491,6 +531,8 @@ class LegacyAnonymizedAccountTests(DanglingReferenceMixin, TestCase):
         self.assertEqual(list(AccountTrustTransition.objects.all()), [kept])
         provenance = PublicCrop.objects.get(name='Kale').field_provenance['notes']
         self.assertEqual((provenance['author_id'], provenance['author_label']), (None, ''))
+        legacy.refresh_from_db()
+        self.assertEqual(legacy.snapshot, {'tasks': [{'id': 7, 'assigned_to_id': None}]})
         self.assert_no_reference_to(user_id)
 
         again = StringIO()

@@ -14,7 +14,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
-from farm.models import BatchOperation, EntityRevision
+from farm.models import BatchOperation, EntityRevision, ProjectRevision
 
 from .project_restore import CHECKPOINT_KEY, PROJECT_STATE_MODELS
 from .records import _ENTITY_TYPE_LABELS
@@ -108,6 +108,28 @@ def _scrub_checkpoints(user_id: int, project_ids: set[int]) -> None:
             EntityRevision.objects.filter(pk=revision.pk).update(snapshot=revision.snapshot)
 
 
+def _scrub_legacy_project_revisions(user_id: int) -> None:
+    """Clear the account id from drain-only ``ProjectRevision`` snapshots.
+
+    Their snapshot maps a table name to a list of ``values()`` rows. Nothing
+    restores from them, so every account column of any listed row is cleared.
+    """
+    attnames = {name for names in account_reference_fields().values() for name in names}
+    revisions = ProjectRevision.objects.only('id', 'snapshot').iterator(chunk_size=20)
+    for revision in revisions:
+        snapshot = revision.snapshot
+        if not isinstance(snapshot, dict):
+            continue
+        changed = False
+        for rows in snapshot.values():
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                changed = _clear_account_ids(row, attnames, user_id) or changed
+        if changed:
+            ProjectRevision.objects.filter(pk=revision.pk).update(snapshot=snapshot)
+
+
 def erase_account_from_project_history(user_id: int, *, project_ids: Iterable[int]) -> None:
     """Remove the account's identity from history while keeping the recorded events.
 
@@ -130,3 +152,4 @@ def erase_account_from_project_history(user_id: int, *, project_ids: Iterable[in
     )
     affected = set(project_ids) | _scrub_entity_snapshots(user_id)
     _scrub_checkpoints(user_id, affected)
+    _scrub_legacy_project_revisions(user_id)
