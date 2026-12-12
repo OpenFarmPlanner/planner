@@ -12,7 +12,8 @@ from functools import cache
 from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import Q, TextField
+from django.db.models.functions import Cast
 
 from farm.models import BatchOperation, EntityRevision, ProjectRevision
 
@@ -38,21 +39,13 @@ def account_reference_fields() -> dict[str, tuple[str, ...]]:
     return fields
 
 
-def projects_referencing_account(user_id: int) -> set[int]:
-    """Projects whose current rows point at the account, found before the rows are cleared."""
-    models = {label: model for model, label in PROJECT_STATE_MODELS}
-    project_ids: set[int] = set()
-    for label, attnames in account_reference_fields().items():
-        model = models.get(label)
-        if model is None:
-            continue
-        condition = Q()
-        for attname in attnames:
-            condition |= Q(**{attname: user_id})
-        project_ids.update(
-            model._base_manager.filter(condition).values_list('project_id', flat=True).distinct()
-        )
-    return project_ids
+def _mentions_number(user_id: int) -> Q:
+    """Cheap SQL pre-filter: the JSON text contains the account id's digits.
+
+    It may also match other numbers that contain those digits; the rows it
+    returns are then checked key by key, so only exact account ids are cleared.
+    """
+    return Q(snapshot_text__contains=str(user_id))
 
 
 def _clear_account_ids(row: Any, attnames: Iterable[str], user_id: int) -> bool:
@@ -66,32 +59,32 @@ def _clear_account_ids(row: Any, attnames: Iterable[str], user_id: int) -> bool:
     return changed
 
 
-def _scrub_entity_snapshots(user_id: int) -> set[int]:
+def _scrub_entity_snapshots(user_id: int) -> None:
     fields = account_reference_fields()
     condition = Q(pk__in=[])
     for label, attnames in fields.items():
         for attname in attnames:
             condition |= Q(entity_type=label, **{f'snapshot__{attname}': user_id})
-    project_ids: set[int] = set()
     changed: list[EntityRevision] = []
     for revision in EntityRevision.objects.filter(condition).only(
-        'id', 'project_id', 'entity_type', 'snapshot',
+        'id', 'entity_type', 'snapshot',
     ).iterator(chunk_size=_CHUNK_SIZE):
         if _clear_account_ids(revision.snapshot, fields[revision.entity_type], user_id):
             changed.append(revision)
-            project_ids.add(revision.project_id)
         if len(changed) >= _CHUNK_SIZE:
             EntityRevision.objects.bulk_update(changed, ['snapshot'])
             changed = []
     if changed:
         EntityRevision.objects.bulk_update(changed, ['snapshot'])
-    return project_ids
 
 
-def _scrub_checkpoints(user_id: int, project_ids: set[int]) -> None:
+def _scrub_checkpoints(user_id: int) -> None:
+    """Scrub every retained checkpoint, including projects the account left long ago."""
     fields = account_reference_fields()
     checkpoints = EntityRevision.objects.filter(
-        project_id__in=project_ids, entity_type='project', snapshot__has_key=CHECKPOINT_KEY,
+        entity_type='project', snapshot__has_key=CHECKPOINT_KEY,
+    ).annotate(snapshot_text=Cast('snapshot', TextField())).filter(
+        _mentions_number(user_id),
     ).only('id', 'snapshot')
     for revision in checkpoints.iterator(chunk_size=50):
         state = revision.snapshot.get(CHECKPOINT_KEY)
@@ -115,7 +108,9 @@ def _scrub_legacy_project_revisions(user_id: int) -> None:
     restores from them, so every account column of any listed row is cleared.
     """
     attnames = {name for names in account_reference_fields().values() for name in names}
-    revisions = ProjectRevision.objects.only('id', 'snapshot').iterator(chunk_size=20)
+    revisions = ProjectRevision.objects.annotate(
+        snapshot_text=Cast('snapshot', TextField()),
+    ).filter(_mentions_number(user_id)).only('id', 'snapshot').iterator(chunk_size=20)
     for revision in revisions:
         snapshot = revision.snapshot
         if not isinstance(snapshot, dict):
@@ -130,15 +125,14 @@ def _scrub_legacy_project_revisions(user_id: int) -> None:
             ProjectRevision.objects.filter(pk=revision.pk).update(snapshot=snapshot)
 
 
-def erase_account_from_project_history(user_id: int, *, project_ids: Iterable[int]) -> None:
+def erase_account_from_project_history(user_id: int) -> None:
     """Remove the account's identity from history while keeping the recorded events.
 
     Call inside the finalization transaction, before the account row is
-    deleted. ``project_ids`` are the projects the account belonged to or
-    whose rows reference it; their complete checkpoints are scrubbed too.
+    deleted. Every store is searched for the exact account id, not only the
+    account's current projects.
 
     :param user_id: Primary key of the account being deleted.
-    :param project_ids: Projects that may hold checkpoints with the account id.
     :return: None.
     """
     EntityRevision.objects.filter(actor_account_id=user_id).update(
@@ -150,6 +144,6 @@ def erase_account_from_project_history(user_id: int, *, project_ids: Iterable[in
     BatchOperation.objects.filter(initiated_by_id=user_id).update(
         initiated_by=None, user_name='',
     )
-    affected = set(project_ids) | _scrub_entity_snapshots(user_id)
-    _scrub_checkpoints(user_id, affected)
+    _scrub_entity_snapshots(user_id)
+    _scrub_checkpoints(user_id)
     _scrub_legacy_project_revisions(user_id)

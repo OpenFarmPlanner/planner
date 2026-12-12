@@ -20,10 +20,7 @@ from django.utils.http import urlsafe_base64_decode
 from accounts.models import AccountDeletionRequest, PendingActivation
 from accounts.trust import erase_trust_data_of_account
 from crops.models import PublicLibraryModeratorRequest
-from farm.history.account_erasure import (
-    erase_account_from_project_history,
-    projects_referencing_account,
-)
+from farm.history.account_erasure import erase_account_from_project_history
 from farm.models import Feedback, Project, ProjectInvitation, ProjectMembership
 from farm.services.public_crop_provenance import erase_account_from_provenance
 from notifications.models import Notification
@@ -191,13 +188,12 @@ def finalize_account_deletion(
         project_ids = list(
             ProjectMembership.objects.filter(user=user).values_list('project_id', flat=True)
         )
-        history_project_ids = set(project_ids) | projects_referencing_account(user_id)
 
         ProjectMembership.objects.filter(user=user).delete()
         _ensure_remaining_projects_have_admin(project_ids=project_ids)
         deleted_project_count = _delete_projects_without_members(project_ids)
 
-        erase_account_from_project_history(user_id, project_ids=history_project_ids)
+        erase_account_from_project_history(user_id)
         erase_account_from_provenance(user_id)
         erase_trust_data_of_account(user_id)
         _erase_account_references(user)

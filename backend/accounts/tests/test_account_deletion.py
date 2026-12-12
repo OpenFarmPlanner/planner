@@ -244,6 +244,26 @@ class ProjectHistoryTests(DanglingReferenceMixin, APITestCase):
             user_name=user_name, measure_usage=False,
         )
 
+    def test_checkpoint_of_a_project_the_account_left_loses_the_account_id(self) -> None:
+        task = Task.objects.create(project=self.project, title='Weed', assigned_to=self.bob)
+        record_project_checkpoint(self.project, capture_project_state(self.project))
+        checkpoint = EntityRevision.objects.filter(
+            project=self.project, snapshot__has_key=CHECKPOINT_KEY,
+        ).latest('pk')
+        # Bob leaves; the live row and the entity history no longer name him.
+        ProjectMembership.objects.filter(project=self.project, user=self.bob).delete()
+        Task.objects.filter(pk=task.pk).update(assigned_to=self.alice)
+        self.assertFalse(EntityRevision.objects.filter(
+            project=self.project, snapshot__assigned_to_id=self.bob.pk,
+        ).exists())
+
+        finalize_account_deletion(deletion=_schedule(self.bob))
+
+        checkpoint.refresh_from_db()
+        row = checkpoint.snapshot[CHECKPOINT_KEY]['task'][str(task.pk)]
+        self.assertIsNone(row['assigned_to_id'])
+        self.assertEqual(row['title'], 'Weed')
+
     def test_retained_legacy_project_revisions_lose_the_account_id(self) -> None:
         legacy = ProjectRevision.objects.create(
             project=self.project, summary='Task updated',
