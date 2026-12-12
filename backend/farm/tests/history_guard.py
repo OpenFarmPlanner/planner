@@ -150,15 +150,6 @@ def _request_project(client: Client, request: dict[str, Any]) -> Project | None:
     return Project.objects.filter(pk=int(project_id)).first()
 
 
-def _is_checked(request: dict[str, Any], status_code: int) -> bool:
-    path = str(request.get('PATH_INFO', ''))
-    return (
-        request.get('REQUEST_METHOD', '').upper() in MUTATING_METHODS
-        and 200 <= status_code < 300
-        and 'preview' not in path
-    )
-
-
 def _gap_key(line: str) -> str:
     """`label#pk.field` identifies a gap independent of its values."""
     return line.split(':', 1)[0]
@@ -188,10 +179,12 @@ def guarded_request(
 
     def request(self: Client, **request: Any) -> Any:
         method = str(request.get('REQUEST_METHOD', '')).upper()
-        project = _request_project(self, request) if method in MUTATING_METHODS else None
+        path = str(request.get('PATH_INFO', ''))
+        eligible = method in MUTATING_METHODS and 'preview' not in path
+        project = _request_project(self, request) if eligible else None
         before = check_project_history(project) if project is not None else []
         response = original(self, **request)
-        if project is None or not _is_checked(request, response.status_code):
+        if project is None or not 200 <= response.status_code < 300:
             return response
         gap = introduced_gaps(before, check_project_history(project))
         if gap:
@@ -199,7 +192,7 @@ def guarded_request(
                 [f'... {len(gap) - MAX_DIFF_LINES} more'] if len(gap) > MAX_DIFF_LINES else []
             )
             on_gap(
-                f"{method} {request.get('PATH_INFO')} changed project "
+                f"{method} {path} changed project "
                 f"{project.pk} without a restorable version:\n  " + '\n  '.join(shown)
             )
         return response

@@ -20,6 +20,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.http import HttpResponse
 from django.test import override_settings
 from django.utils import timezone
 from PIL import Image
@@ -55,6 +56,7 @@ from farm.models import (
     RetainedUpload,
     Task,
 )
+from farm.tests import history_guard
 from farm.tests.history_guard import latest_selectable_revision, state_diff
 
 API = '/openfarmplanner/api'
@@ -168,6 +170,55 @@ class HistoryInvariantTestCase(APITestCase):
                 self.assert_state(
                     before, f'the backup of restoring {version.step} does not reproduce it'
                 )
+
+
+class HistoryGuardTests(HistoryInvariantTestCase):
+    def test_preview_reaches_django_once_without_project_or_history_checks(self) -> None:
+        crop = Crop.objects.create(project=self.project, name='Unlinked')
+        with (
+            patch.object(self.client, 'handler', wraps=self.client.handler) as handler,
+            patch.object(history_guard, '_request_project') as lookup,
+            patch.object(history_guard, 'check_project_history') as check,
+        ):
+            response = self.client.post(
+                f'{API}/crops/bulk-library-update/preview/',
+                {'expected_project_id': self.project.pk, 'crop_ids': [crop.pk]},
+                format='json',
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['summary']['unlinked_count'], 1)
+        handler.assert_called_once()
+        lookup.assert_not_called()
+        check.assert_not_called()
+
+    def test_successful_write_compares_both_states_and_reports_untracked_change(self) -> None:
+        location = self.write('location', 'post', '/locations/', {'name': 'West'})
+        handler = self.client.handler
+
+        def untracked_edit(environ: dict[str, Any]) -> HttpResponse:
+            response = handler(environ)
+            self.assertEqual(response.status_code, 200, response.content)
+            Location.objects.filter(pk=location['id']).update(name='Untracked')
+            return response
+
+        with (
+            patch.object(self.client, 'handler', side_effect=untracked_edit) as write,
+            patch.object(
+                history_guard, 'check_project_history', wraps=history_guard.check_project_history
+            ) as check,
+            self.assertRaisesRegex(history_guard.HistoryGap, rf"location#{location['id']}\.name"),
+        ):
+            self.client.patch(f"{API}/locations/{location['id']}/", {'name': 'East'}, format='json')
+        write.assert_called_once()
+        self.assertEqual(check.call_count, 2)
+
+    def test_rejected_write_only_checks_the_initial_state(self) -> None:
+        with patch.object(
+            history_guard, 'check_project_history', wraps=history_guard.check_project_history
+        ) as check:
+            response = self.client.post(f'{API}/locations/', {}, format='json')
+        self.assertEqual(response.status_code, 400, response.content)
+        check.assert_called_once_with(self.project)
 
 
 class CompositeMutationHistoryTests(HistoryInvariantTestCase):
