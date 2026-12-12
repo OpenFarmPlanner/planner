@@ -15,7 +15,10 @@ class Migration(migrations.Migration):
             name="visible_at",
             field=models.DateTimeField(
                 blank=True,
-                help_text="Earliest timestamp when this notification becomes visible to the recipient; null means immediately visible (#2380).",
+                help_text=(
+                    "Earliest timestamp when this notification becomes visible to the "
+                    "recipient; null means immediately visible (#2380)."
+                ),
                 null=True,
             ),
         ),

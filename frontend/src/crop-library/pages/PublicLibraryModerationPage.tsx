@@ -216,13 +216,13 @@ export default function PublicLibraryModerationPage() {
 
   const [trustUserId, setTrustUserId] = useState<number | null>(null);
   const [contributionRefreshToken, setContributionRefreshToken] = useState(0);
-  const [pendingRejectionUndo, setPendingRejectionUndo] = useState<{
+  const [pendingRejectionUndos, setPendingRejectionUndos] = useState<Array<{
     publicCropId: number;
     proposalId: number;
     token: string;
     updatedAt?: string;
     revision?: number;
-  } | null>(null);
+  }>>([]);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
 
   const canModerate = Boolean(user?.is_public_library_moderator || user?.is_staff || user?.is_superuser);
@@ -491,13 +491,14 @@ export default function PublicLibraryModerationPage() {
           reviewed,
         );
         if (data.rejection_undo?.token) {
-          setPendingRejectionUndo({
+          const undoEntry = {
             publicCropId: proposal.public_crop,
             proposalId: proposal.id,
             token: data.rejection_undo.token,
             updatedAt: data.updated_at,
             revision: data.revision,
-          });
+          };
+          setPendingRejectionUndos((previous) => [...previous, undoEntry]);
         } else {
           showGlobalSnackbar({
             message: t('library.moderation.contributions.rejectSuccess'),
@@ -520,10 +521,18 @@ export default function PublicLibraryModerationPage() {
     }
   };
 
-  const undoRejectedProposal = async (): Promise<void> => {
-    const pending = pendingRejectionUndo;
-    if (!pending || busyAction !== null) return;
-    setPendingRejectionUndo(null);
+  const dismissPendingRejectionUndo = (token: string): void => {
+    setPendingRejectionUndos((previous) => previous.filter((item) => item.token !== token));
+  };
+
+  const undoRejectedProposal = async (pending: {
+    publicCropId: number;
+    proposalId: number;
+    token: string;
+    updatedAt?: string;
+    revision?: number;
+  }): Promise<void> => {
+    if (busyAction !== null) return;
     setBusyAction(`proposal-${pending.proposalId}-undo-reject`);
     try {
       await publicCropAPI.undoRejectChangeProposal(
@@ -535,6 +544,7 @@ export default function PublicLibraryModerationPage() {
           ...(pending.revision !== undefined ? { expected_proposal_revision: pending.revision } : {}),
         },
       );
+      dismissPendingRejectionUndo(pending.token);
       showGlobalSnackbar({
         message: t('library.moderation.contributions.undoRejectSuccess'),
         severity: 'success',
@@ -544,13 +554,17 @@ export default function PublicLibraryModerationPage() {
     } catch (undoError) {
       const code = extractApiErrorCode(undoError)
         ?? (undoError as { response?: { data?: { code?: string } } }).response?.data?.code;
+      const isTerminal = code === 'rejection_undo_conflict' || code === 'rejection_undo_expired';
+      if (isTerminal) {
+        dismissPendingRejectionUndo(pending.token);
+      }
       const messageKey = code === 'rejection_undo_conflict'
         ? 'library.moderation.contributions.undoRejectConflict'
         : code === 'rejection_undo_expired'
           ? 'library.moderation.contributions.undoRejectExpired'
           : 'library.moderation.contributions.undoRejectError';
       showGlobalSnackbar({ message: t(messageKey), severity: 'error' });
-      if (code === 'rejection_undo_conflict' || code === 'rejection_undo_expired') {
+      if (isTerminal) {
         await loadQueues();
       }
     } finally {
@@ -1296,19 +1310,22 @@ export default function PublicLibraryModerationPage() {
           onChanged={() => setContributionRefreshToken((value) => value + 1)}
         />
       ) : null}
-      <DeleteUndoSnackbar
-        key={pendingRejectionUndo?.token ?? 'closed'}
-        open={pendingRejectionUndo !== null}
-        message={t('library.moderation.contributions.rejectSuccess')}
-        undoLabel={t('library.moderation.contributions.undoReject')}
-        testId="contribution-reject-undo-snackbar"
-        disabled={busyAction !== null}
-        anchorOrigin={reviewDialogOpen
-          ? { vertical: 'top', horizontal: 'center' }
-          : { vertical: 'bottom', horizontal: 'center' }}
-        onClose={() => setPendingRejectionUndo(null)}
-        onUndo={() => { void undoRejectedProposal(); }}
-      />
+      {pendingRejectionUndos.map((pending, index) => (
+        <DeleteUndoSnackbar
+          key={pending.token}
+          open
+          offsetIndex={index}
+          message={t('library.moderation.contributions.rejectSuccess')}
+          undoLabel={t('library.moderation.contributions.undoReject')}
+          testId="contribution-reject-undo-snackbar"
+          disabled={busyAction !== null}
+          anchorOrigin={reviewDialogOpen
+            ? { vertical: 'top', horizontal: 'center' }
+            : { vertical: 'bottom', horizontal: 'center' }}
+          onClose={() => dismissPendingRejectionUndo(pending.token)}
+          onUndo={() => { void undoRejectedProposal(pending); }}
+        />
+      ))}
     </PageContainer>
   );
 }
