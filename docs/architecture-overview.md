@@ -794,35 +794,48 @@ See [the demo walkthrough](demo-project.md#graphical-workspace-walkthrough) and
 
 ## Project, user, and permission model
 
-- A `Project` is the tenant boundary; a `User` gets access only via a
-  `ProjectMembership` (role: `admin` or `member` — no finer-grained
-  permission system exists).
-- Every project-scoped API request must carry an `X-Project-Id` header.
-  `ProjectScopedMixin` (`backend/farm/common/mixins.py`) resolves and validates it
-  once per request, then auto-scopes the queryset and auto-injects the
-  project on create — this is the actual multi-tenancy enforcement point,
-  not something each view re-implements.
-- On the frontend, the active project id is tracked in `AuthContext`
-  (seeded from the server-resolved `resolved_project_id` on login/refresh),
-  persisted to `localStorage['activeProjectId']`, and read fresh by the
-  axios interceptor on every request. Switching projects
-  (`switchActiveProject`) calls a dedicated endpoint, updates that storage
-  key, and then does a full `window.location.reload()` — a deliberate
-  choice to guarantee no page holds stale cross-project state, rather than
-  relying on React state propagation alone.
-- A rare **agent-mode** session type (`AgentLoginToken`, superuser-created)
-  locks a session to one specific project regardless of the `X-Project-Id`
-  header sent, and is explicitly never treated as admin even if the
-  underlying user is one — used for automation/agent tooling access, not
-  regular users.
-- **Project-bound API tokens** (`ProjectApiToken`, created by any member from
-  account settings) are the supported way for external tools to call the API.
-  They authenticate a single request via `Authorization: Bearer …`, derive the
-  project from the token row rather than from any header, carry a `read`,
-  `write`, or `delete` scope, and can only reach views that explicitly declare
-  `api_token_actions`. Session authentication is unaffected — see
-  [agent-api.md](./agent-api.md).
-- Full model relationships: [data-model.md](./data-model.md#1-projects-users-and-access).
+A `Project` is the tenant boundary. A [`ProjectMembership`](./data-model.md#1-projects-users-and-access)
+assigns the user a role (`admin` or `member`) in that project.
+[`ProjectScopedMixin`](../backend/farm/common/mixins.py) calls
+[`get_active_project_or_400`](../backend/farm/project_context.py) once per
+request, filters project-owned rows and supplies the project on create.
+The [API contract](./api.md#project-and-season-context-headers) and
+[request tests](../backend/farm/tests/test_agent_api_tokens.py) distinguish
+how callers select the project.
+
+- **Ordinary browser sessions** send `X-Project-Id` on project-scoped requests.
+  A missing or non-integer ID returns `400`. A user without membership in
+  the requested active project gets `403`.
+- **[Project API tokens](./agent-api.md)** let members authorize external
+  tools from account settings. Each request uses `Authorization: Bearer …`.
+  The `ProjectApiToken` row determines the project. `X-Project-Id` is optional,
+  and a conflicting value returns `403`. The
+  [permission check](../backend/farm/agent_api/permissions.py) enforces the
+  token's scope (`read`, `write` or `delete`) and the view's `api_token_actions`.
+- **Legacy agent sessions** use a superuser-issued `AgentLoginToken`.
+  The session binds to one project, rejects a conflicting `X-Project-Id` with `403`
+  and [limits even admins to member permissions](../backend/farm/tests/test_agent_login.py).
+  Retirement is pending in [#1191](https://github.com/OpenFarmPlanner/planner/issues/1191).
+
+### Switching projects in the browser
+
+[`AuthContext`](../frontend/src/auth/AuthContext.tsx) applies the server's
+`resolved_project_id` on login and refresh. Its `switchActiveProject` helper
+[posts to `/api/projects-switch/`](../frontend/src/auth/authApi.ts), where
+[`ProjectSwitchView`](../backend/farm/projects/views.py) checks membership
+and saves the last project. The helper updates React state and
+`localStorage['activeProjectId']`, then calls `refreshUser()`.
+
+The caller controls navigation. [`RootLayout`](../frontend/src/navigation/RootLayout.tsx)
+reloads the document if the target URL matches the current one and assigns
+`window.location.href` otherwise. [`ProjectSelectionPage`](../frontend/src/pages/ProjectSelectionPage.tsx)
+uses router navigation to replace the current entry with `/app/fields-beds`.
+
+The [Axios interceptor](../frontend/src/api/httpClient.ts) reads the shared
+ID on each request. In other tabs a `storage` listener reloads the document
+when the ID changes so the displayed data matches subsequent requests.
+Guest demo tabs skip this listener to avoid reload loops. See the
+[AuthContext tests](../frontend/src/__tests__/AuthContext.test.tsx).
 
 ## Account Settings UI
 
@@ -961,12 +974,24 @@ a new one.
   flushes the session and deletes the cookie. Covered by
   `config/tests/test_session_middleware.py` and the late-anonymous-request
   case in `frontend/e2e/invitation-flow.spec.ts`.
-- **Role gating on the frontend is one page, not a system.**
-  `ProjectSettingsPage.tsx`'s `isProjectAdmin` (`activeMembership?.role ===
-  'admin'`) is the only role conditional in the app; it hides project
-  rename/delete and member management. Everything else relies on the backend's
-  `require_project_admin()` check. Do not assume a frontend permission layer
-  exists to extend — there is one flag on one page.
+- **Project roles guide the UI.** Each view decides which controls to show
+  or enable. The server independently authorizes each operation.
+  - In [Project settings](../frontend/src/pages/ProjectSettingsPage.tsx),
+    only admins can rename or delete the project and
+    [manage members](../frontend/src/__tests__/ProjectSettingsPage.test.tsx).
+    The [project views](../backend/farm/projects/views.py) call
+    `require_project_admin()` for those actions.
+  - [My contributions](../frontend/src/crop-library/components/MyContributionsView.tsx)
+    shows admins a read-only project view alongside their own contributions.
+    The [contribution views](../backend/farm/crops/views/contributions.py)
+    check current admin membership for project-wide reads, including reads
+    with a project token. See the [UI tests](../frontend/src/__tests__/MyContributionsView.test.tsx)
+    and [API tests](../backend/farm/tests/test_contributions_api.py).
+  - [Growing Areas](../frontend/src/pages/FieldsBedsPage.tsx) enables
+    `canRevertHistory` in the [Graphic](../frontend/src/pages/GraphicalFields.tsx)
+    for admins. The [batch revert endpoint](../backend/farm/history/views.py)
+    also lets members [undo their own eligible moves](../backend/farm/tests/test_graphic_area_moves.py).
+    Every operation in a linked group must qualify for that exception.
 
 ### In-memory API response cache
 
