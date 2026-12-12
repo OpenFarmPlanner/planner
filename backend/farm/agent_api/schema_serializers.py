@@ -125,6 +125,39 @@ class CoPublishedVarietySerializer(serializers.Serializer):
         return attrs
 
 
+class PublishFieldUpdatesSerializer(serializers.Serializer):
+    """Inline timing fields a user may fill directly in the publishing dialog (#2576)."""
+
+    growth_duration_days = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    harvest_duration_days = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+    standing_time_years = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    annual_harvest_window = serializers.CharField(
+        required=False, allow_blank=True, max_length=11,
+    )
+
+    def validate_annual_harvest_window(self, value: str) -> str:
+        from django.core.exceptions import ValidationError as ModelValidationError
+
+        from farm.harvest_window import validate_annual_harvest_window
+
+        if value:
+            try:
+                validate_annual_harvest_window(value)
+            except ModelValidationError as error:
+                raise serializers.ValidationError(error.messages) from error
+        return value
+
+    def validate(self, attrs: dict) -> dict:
+        if isinstance(self.initial_data, dict):
+            unknown = sorted(set(self.initial_data) - set(self.fields))
+            if unknown:
+                raise serializers.ValidationError({
+                    key: 'This field cannot be updated during publication.'
+                    for key in unknown
+                })
+        return attrs
+
+
 class PublishPublicRequestSerializer(serializers.Serializer):
     """Body fields ``CropViewSet.publish_public`` reads."""
 
@@ -132,6 +165,8 @@ class PublishPublicRequestSerializer(serializers.Serializer):
     publish_as_general = serializers.BooleanField(required=False)
     crop_species_id = serializers.IntegerField(required=False, allow_null=True)
     original_language_code = serializers.CharField(required=False)
+    expected_updated_at = serializers.CharField(required=False, allow_blank=True)
+    field_updates = PublishFieldUpdatesSerializer(required=False)
     variety_parent = VarietyParentPublicationSerializer(required=False)
     varieties = CoPublishedVarietySerializer(many=True, required=False)
 

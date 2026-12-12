@@ -1994,19 +1994,30 @@ synchronizing an existing entry preserve its language metadata and stored
 content without automatic translation.
 The wizard follows the project crop's granularity: a crop without a variety
 publishes a general entry; a Sorte publishes its variety. There is no separate
-"general crop or variety" choice in the UI. The dialog calls
-`/api/crops/<id>/publish-public/preview/` only as a background validation
-step when the user attempts publication, then shows only actionable problems:
+"general crop or variety" choice in the UI. The dialog runs
+`/api/crops/<id>/publish-public/preview/` automatically on open and whenever
+the species or inline gap inputs change, returning both blocking and
+non-blocking gaps in one response:
 
 - official `CropSpecies` selected;
 - a supported original language supplied automatically from the current UI language;
-- public-library required fields complete (`variety` is required only for a
-  variety-level publication). Required
-  fields are checked against the crop's *effective* value, so a Sorte that
-  inherits e.g. `harvest_duration_days` from its general Kultur passes the
+- public-library **required (blocking)** fields complete: `growth_duration_days`
+  (or, for perennial crops, `annual_harvest_window` instead) and `variety` for
+  a variety-level publication. Missing required fields appear together with
+  inline inputs directly inside the dialog.
+- public-library **recommended (non-blocking)** fields: `harvest_duration_days`
+  (when not replaced by a perennial `annual_harvest_window`) and, for perennial
+  crops, `standing_time_years`. They appear together in an info alert with
+  inline inputs (`missing_recommended_fields`) and never block publishing.
+- Required and recommended fields are checked against the crop's *effective*
+  value, so a Sorte that inherits timing from its general Kultur passes the
   gate and the published entry stores the resolved value
-  (`get_public_required_field_gaps` / `build_public_crop_payload` resolve
-  through `resolve_crop_field`); and
+  (`get_public_required_field_gaps` / `get_public_recommended_field_gaps` /
+  `build_public_crop_payload` resolve through `resolve_crop_field`).
+- Values entered in the dialog's inline inputs stay in dialog state while
+  re-running `publish-public/preview/` (`field_updates` overlay, never saved
+  silently) and are persisted on the user's private `Crop` atomically inside
+  `publish-public/` when the user explicitly confirms publication.
 - no published public duplicate for the same `CropSpecies` + normalized
   variety.
 
@@ -2017,9 +2028,10 @@ rejected or unknown), `missing_original_language`, `missing_required_fields`
 and `duplicates`. `can_publish` is false exactly when the list is non-empty, so
 no rejection is ever unexplained — duplicates are only detected once a species
 is known, which is why a missing species has its own code instead of showing
-up as an empty duplicate list. The same `checks` object travels in the 400
+up as an empty duplicate list. The same `checks` object (including
+`missing_recommended_fields`) travels in the 400
 `public_crop_publishing_checks_failed` response; the frontend turns the codes
-into German sentences in `crops/publishChecks.ts` and never displays the
+into localized sentences in `crops/publishChecks.ts` and never displays the
 English `detail`.
 
 The initial wizard has one species dropdown, without a second library-target

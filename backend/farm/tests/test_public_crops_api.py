@@ -49,6 +49,7 @@ from farm.services.public_crops import (
     ensure_general_public_crop,
     ensure_public_crop_revision,
     find_general_public_crop,
+    get_public_recommended_field_gaps,
     get_public_required_field_gaps,
     has_pending_public_crop_update,
     is_project_crop_up_to_date,
@@ -689,6 +690,229 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.crop.growth_duration_days = 760
         self.crop.harvest_duration_days = 0
         self.assertEqual(get_public_required_field_gaps(self.crop), [])
+
+    def test_annual_publishing_requires_only_growth_duration_and_recommends_harvest_duration(
+        self,
+    ) -> None:
+        self.crop.life_cycle = 'annual'
+        self.crop.growth_duration_days = None
+        self.crop.harvest_duration_days = None
+        self.crop.save()
+
+        self.assertEqual(
+            [gap.field for gap in get_public_required_field_gaps(self.crop)],
+            ['growth_duration_days'],
+        )
+        self.assertEqual(
+            [gap.field for gap in get_public_recommended_field_gaps(self.crop)],
+            ['harvest_duration_days'],
+        )
+
+        preview = self.client.get(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/preview/',
+            {'crop_species_id': self.species.id, 'original_language_code': 'en'},
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertFalse(preview.data['can_publish'])
+        self.assertEqual(preview.data['blocking_reasons'], ['missing_required_fields'])
+        self.assertEqual(
+            [item['field'] for item in preview.data['missing_required_fields']],
+            ['growth_duration_days'],
+        )
+        self.assertEqual(
+            [item['field'] for item in preview.data['missing_recommended_fields']],
+            ['harvest_duration_days'],
+        )
+
+        # Filling only growth_duration_days unblocks publishing while harvest_duration_days
+        # stays a non-blocking recommended gap.
+        self.crop.growth_duration_days = 55
+        self.crop.save()
+        preview_ready = self.client.get(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/preview/',
+            {'crop_species_id': self.species.id, 'original_language_code': 'en'},
+        )
+        self.assertEqual(preview_ready.status_code, status.HTTP_200_OK)
+        self.assertTrue(preview_ready.data['can_publish'])
+        self.assertEqual(preview_ready.data['missing_required_fields'], [])
+        self.assertEqual(
+            [item['field'] for item in preview_ready.data['missing_recommended_fields']],
+            ['harvest_duration_days'],
+        )
+
+        published = self.publish_current_crop()
+        self.assertEqual(published.status_code, status.HTTP_201_CREATED, published.data)
+        entry = PublicCrop.objects.get(variety=self.crop.variety)
+        self.assertEqual(entry.growth_duration_days, 55)
+        self.assertIsNone(entry.harvest_duration_days)
+
+    def test_perennial_with_window_and_without_durations_or_standing_time_can_publish(self) -> None:
+        self.crop.life_cycle = 'perennial'
+        self.crop.annual_harvest_window = '06-01/07-15'
+        self.crop.growth_duration_days = None
+        self.crop.harvest_duration_days = None
+        self.crop.standing_time_years = None
+        Crop.objects.filter(pk=self.crop.pk).update(
+            life_cycle='perennial',
+            annual_harvest_window='06-01/07-15',
+            growth_duration_days=None,
+            harvest_duration_days=None,
+            standing_time_years=None,
+        )
+        self.crop.refresh_from_db()
+
+        self.assertEqual(get_public_required_field_gaps(self.crop), [])
+        self.assertEqual(
+            [gap.field for gap in get_public_recommended_field_gaps(self.crop)],
+            ['standing_time_years'],
+        )
+
+        preview = self.client.get(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/preview/',
+            {'crop_species_id': self.species.id, 'original_language_code': 'en'},
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertTrue(preview.data['can_publish'])
+        self.assertEqual(preview.data['missing_required_fields'], [])
+        self.assertEqual(
+            [item['field'] for item in preview.data['missing_recommended_fields']],
+            ['standing_time_years'],
+        )
+
+        published = self.publish_current_crop()
+        self.assertEqual(published.status_code, status.HTTP_201_CREATED, published.data)
+        entry = PublicCrop.objects.get(variety=self.crop.variety)
+        self.assertEqual(entry.annual_harvest_window, '06-01/07-15')
+        self.assertIsNone(entry.standing_time_years)
+
+    def test_perennial_without_window_lists_window_required_and_standing_time_recommended(
+        self,
+    ) -> None:
+        Crop.objects.filter(pk=self.crop.pk).update(
+            life_cycle='perennial',
+            annual_harvest_window='',
+            growth_duration_days=None,
+            harvest_duration_days=None,
+            standing_time_years=None,
+        )
+        self.crop.refresh_from_db()
+
+        preview = self.client.get(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/preview/',
+            {'crop_species_id': self.species.id, 'original_language_code': 'en'},
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK)
+        self.assertFalse(preview.data['can_publish'])
+        self.assertEqual(
+            [item['field'] for item in preview.data['missing_required_fields']],
+            ['annual_harvest_window'],
+        )
+        self.assertEqual(
+            [item['field'] for item in preview.data['missing_recommended_fields']],
+            ['standing_time_years'],
+        )
+
+    def test_publish_inline_field_updates_preview_does_not_write_and_publish_persists_atomically(
+        self,
+    ) -> None:
+        self.crop.growth_duration_days = None
+        self.crop.harvest_duration_days = None
+        self.crop.save()
+
+        preview = self.client.post(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/preview/',
+            {
+                'crop_species_id': self.species.id,
+                'original_language_code': 'en',
+                'field_updates': {'growth_duration_days': 62},
+            },
+            format='json',
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertTrue(preview.data['can_publish'])
+        self.assertEqual(preview.data['missing_required_fields'], [])
+        self.assertEqual(
+            [item['field'] for item in preview.data['missing_recommended_fields']],
+            ['harvest_duration_days'],
+        )
+        self.crop.refresh_from_db()
+        self.assertIsNone(self.crop.growth_duration_days)
+
+        # Reject unknown fields and non-perennial perennial-only fields.
+        bad_unknown = self.client.post(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/',
+            {
+                'accepted_public_library_terms': True,
+                'crop_species_id': self.species.id,
+                'original_language_code': 'en',
+                'field_updates': {'growth_duration_days': 62, 'name': 'Injected'},
+            },
+            format='json',
+        )
+        self.assertEqual(bad_unknown.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_perennial = self.client.post(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/',
+            {
+                'accepted_public_library_terms': True,
+                'crop_species_id': self.species.id,
+                'original_language_code': 'en',
+                'field_updates': {'standing_time_years': 5},
+            },
+            format='json',
+        )
+        self.assertEqual(bad_perennial.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Stale expected_updated_at fails with 409 and leaves crop untouched.
+        stale = self.client.post(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/',
+            {
+                'accepted_public_library_terms': True,
+                'crop_species_id': self.species.id,
+                'original_language_code': 'en',
+                'expected_updated_at': '2020-01-01T00:00:00+00:00',
+                'field_updates': {'growth_duration_days': 62},
+            },
+            format='json',
+        )
+        self.assertEqual(stale.status_code, status.HTTP_409_CONFLICT)
+        self.crop.refresh_from_db()
+        self.assertIsNone(self.crop.growth_duration_days)
+
+        # Failed publish (missing terms) rolls back field_updates atomically.
+        failed = self.client.post(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/',
+            {
+                'accepted_public_library_terms': False,
+                'crop_species_id': self.species.id,
+                'original_language_code': 'en',
+                'field_updates': {'growth_duration_days': 62},
+            },
+            format='json',
+        )
+        self.assertEqual(failed.status_code, status.HTTP_400_BAD_REQUEST)
+        self.crop.refresh_from_db()
+        self.assertIsNone(self.crop.growth_duration_days)
+
+        # Explicit publish persists field_updates on both private crop and published entry.
+        published = self.client.post(
+            f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/',
+            {
+                'accepted_public_library_terms': True,
+                'crop_species_id': self.species.id,
+                'original_language_code': 'en',
+                'expected_updated_at': self.crop.updated_at.isoformat(),
+                'field_updates': {'growth_duration_days': 62},
+            },
+            format='json',
+        )
+        self.assertEqual(published.status_code, status.HTTP_201_CREATED, published.data)
+        self.crop.refresh_from_db()
+        self.assertEqual(self.crop.growth_duration_days, 62)
+        self.assertIsNone(self.crop.harvest_duration_days)
+        entry = PublicCrop.objects.get(variety=self.crop.variety)
+        self.assertEqual(entry.growth_duration_days, 62)
+        self.assertIsNone(entry.harvest_duration_days)
 
     def test_perennial_harvest_timing_round_trips_through_the_public_library(self) -> None:
         self.crop.life_cycle = 'perennial'

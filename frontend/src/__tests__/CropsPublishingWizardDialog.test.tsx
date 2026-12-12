@@ -308,7 +308,6 @@ describe('CropsPublishingWizardDialog', () => {
     renderWizard();
 
     await selectSpeciesOption('Tomate');
-    fireEvent.click(await findEnabledPublishButton());
 
     expect(await screen.findByText(/Die zugeordnete Kulturart ist in der Kulturbibliothek nicht mehr verfügbar/))
       .toBeInTheDocument();
@@ -705,7 +704,8 @@ describe('CropsPublishingWizardDialog', () => {
       },
     });
 
-    renderWizard();
+    const onPublish = vi.fn();
+    renderWizard(CROP, { onPublish });
 
     const speciesInput = await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
     const user = userEvent.setup();
@@ -720,7 +720,11 @@ describe('CropsPublishingWizardDialog', () => {
     expect(screen.queryByText(/wurde zur Prüfung eingereicht/)).not.toBeInTheDocument();
     // A failed proposal must not publish the variety under a species that
     // does not exist.
-    expect(publishPreviewMock).not.toHaveBeenCalled();
+    expect(onPublish).not.toHaveBeenCalled();
+    expect(publishPreviewMock).not.toHaveBeenCalledWith(
+      CROP.id,
+      expect.objectContaining({ crop_species_id: expect.any(Number) }),
+    );
   });
 
   it.each([
@@ -952,8 +956,6 @@ describe('CropsPublishingWizardDialog', () => {
     await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
     await selectSpeciesOption('Tomate');
 
-    fireEvent.click(await findEnabledPublishButton());
-
     const viewLink = await screen.findByRole('link', { name: 'Eintrag ansehen' });
     expect(viewLink).toHaveAttribute('href', '/app/crop-library?cropId=55');
   });
@@ -1004,8 +1006,6 @@ describe('CropsPublishingWizardDialog', () => {
       await selectSpeciesOption('Tomate');
 
       // Disabled while the warning is unresolved, with a tooltip explaining why.
-      const blockedButton = await findEnabledPublishButton();
-      fireEvent.click(blockedButton);
       const resolveButton = await screen.findByRole('button', { name: 'Warnungen zuerst lösen' });
       expect(resolveButton).toBeDisabled();
 
@@ -1048,7 +1048,6 @@ describe('CropsPublishingWizardDialog', () => {
       await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
       await selectSpeciesOption('Tomate');
 
-      fireEvent.click(await findEnabledPublishButton());
       fireEvent.click(await screen.findByRole('button', { name: 'Mit diesem Eintrag verknüpfen' }));
 
       await screen.findByText('Mit bestehendem Eintrag verknüpfen');
@@ -1064,7 +1063,6 @@ describe('CropsPublishingWizardDialog', () => {
       await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
       await selectSpeciesOption('Tomate');
 
-      fireEvent.click(await findEnabledPublishButton());
       fireEvent.click(await screen.findByRole('button', { name: 'Mit diesem Eintrag verknüpfen' }));
       await screen.findByText('Mit bestehendem Eintrag verknüpfen');
 
@@ -1446,6 +1444,155 @@ describe('CropsPublishingWizardDialog', () => {
       await waitFor(() => expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
         varieties: [{ cropId: 2, publicCropId: null }, { cropId: 3, publicCropId: null }],
       })));
+    });
+  });
+
+  describe('inline required and recommended timing gaps (#2576)', () => {
+    it('shows required and recommended gaps at once, re-checks on inline input, and publishes with recommended empty', async () => {
+      publishPreviewMock.mockImplementation((_id, params?: { field_updates?: { growth_duration_days?: number; harvest_duration_days?: number } }) => {
+        const hasGrowth = typeof params?.field_updates?.growth_duration_days === 'number';
+        const hasHarvest = typeof params?.field_updates?.harvest_duration_days === 'number';
+        return Promise.resolve({
+          data: {
+            crop_species: { id: 1, name: 'Tomate' },
+            original_language_code: 'de',
+            available_language_codes: ['de'],
+            missing_required_fields: hasGrowth ? [] : [
+              { field: 'growth_duration_days', label_key: 'library.publishWizard.fields.growth_duration_days' },
+            ],
+            missing_recommended_fields: hasHarvest ? [] : [
+              { field: 'harvest_duration_days', label_key: 'library.publishWizard.fields.harvest_duration_days' },
+            ],
+            duplicates: [],
+            can_publish: hasGrowth,
+            blocking_reasons: hasGrowth ? [] : ['missing_required_fields'],
+            general_crop_notice: null,
+          },
+        });
+      });
+
+      const onPublish = vi.fn().mockResolvedValue(true);
+      const cropWithoutTiming: Crop = {
+        ...GENERAL_CROP,
+        updated_at: '2026-12-12T10:00:00Z',
+        growth_duration_days: undefined,
+        harvest_duration_days: undefined,
+      };
+      renderWizard(cropWithoutTiming, { onPublish });
+
+      const requiredAlert = await screen.findByTestId('publish-required-gaps-alert');
+      const recommendedAlert = await screen.findByTestId('publish-recommended-gaps-alert');
+      expect(requiredAlert).toHaveTextContent('Vor der Veröffentlichung fehlen noch Pflichtfelder: Wachstumsdauer.');
+      expect(recommendedAlert).toHaveTextContent(
+        'Diese Angaben fehlen noch. Sie helfen anderen bei der Planung, du kannst aber auch ohne sie veröffentlichen.',
+      );
+
+      const growthInput = within(requiredAlert).getByLabelText('Wachstumsdauer (Tage)');
+      const harvestInput = within(recommendedAlert).getByLabelText('Erntedauer (Tage)');
+      expect(growthInput).toBeVisible();
+      expect(harvestInput).toBeVisible();
+
+      const blockedButton = screen.getByRole('button', { name: 'Warnungen zuerst lösen' });
+      expect(blockedButton).toBeDisabled();
+      expect(blockedButton.parentElement).toHaveAttribute(
+        'title',
+        'Vor der Veröffentlichung fehlen noch Pflichtfelder: Wachstumsdauer.',
+      );
+      expect(onPublish).not.toHaveBeenCalled();
+
+      // Enter only growth duration inline: preview re-runs with field_updates and enables publish without closing.
+      const user = userEvent.setup();
+      await user.type(growthInput, '60');
+
+      const publishButton = await findEnabledPublishButton();
+      expect(screen.getByRole('dialog')).toBeVisible();
+      // Input stays mounted so the user can keep adjusting it without losing focus.
+      expect(within(screen.getByTestId('publish-required-gaps-alert')).getByLabelText('Wachstumsdauer (Tage)')).toHaveValue(60);
+      expect(onPublish).not.toHaveBeenCalled();
+
+      await user.click(publishButton);
+      await waitFor(() => expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
+        cropSpeciesId: 1,
+        originalLanguageCode: 'de',
+        publishAsGeneral: true,
+        cropUpdatedAt: '2026-12-12T10:00:00Z',
+        fieldUpdates: { growth_duration_days: 60 },
+      })));
+    });
+
+    it('publishes an annual crop with only a recommended harvest duration gap left empty', async () => {
+      publishPreviewMock.mockResolvedValue({
+        data: {
+          crop_species: { id: 1, name: 'Tomate' },
+          original_language_code: 'de',
+          available_language_codes: ['de'],
+          missing_required_fields: [],
+          missing_recommended_fields: [
+            { field: 'harvest_duration_days', label_key: 'library.publishWizard.fields.harvest_duration_days' },
+          ],
+          duplicates: [],
+          can_publish: true,
+          blocking_reasons: [],
+          general_crop_notice: null,
+        },
+      });
+
+      const onPublish = vi.fn().mockResolvedValue(true);
+      renderWizard({ ...GENERAL_CROP, growth_duration_days: 60, harvest_duration_days: undefined }, { onPublish });
+
+      const recommendedAlert = await screen.findByTestId('publish-recommended-gaps-alert');
+      expect(recommendedAlert).toHaveTextContent(
+        'Diese Angaben fehlen noch. Sie helfen anderen bei der Planung, du kannst aber auch ohne sie veröffentlichen.',
+      );
+      expect(within(recommendedAlert).getByLabelText('Erntedauer (Tage)')).toBeVisible();
+      expect(screen.queryByTestId('publish-required-gaps-alert')).not.toBeInTheDocument();
+
+      const publishButton = await findEnabledPublishButton();
+      fireEvent.click(publishButton);
+
+      await waitFor(() => expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
+        cropSpeciesId: 1,
+        publishAsGeneral: true,
+      })));
+      expect(onPublish.mock.calls[0][0]).not.toHaveProperty('fieldUpdates');
+    });
+
+    it('renders perennial window and standing time inline inputs and discards edits on cancel', async () => {
+      publishPreviewMock.mockResolvedValue({
+        data: {
+          crop_species: { id: 1, name: 'Tomate' },
+          original_language_code: 'de',
+          available_language_codes: ['de'],
+          missing_required_fields: [
+            { field: 'annual_harvest_window', label_key: 'annualHarvest.window' },
+          ],
+          missing_recommended_fields: [
+            { field: 'standing_time_years', label_key: 'library.publishWizard.fields.standing_time_years' },
+          ],
+          duplicates: [],
+          can_publish: false,
+          blocking_reasons: ['missing_required_fields'],
+          general_crop_notice: null,
+        },
+      });
+
+      const onPublish = vi.fn();
+      const onClose = vi.fn();
+      renderWizard({ ...GENERAL_CROP, life_cycle: 'perennial' }, { onPublish, onClose });
+
+      const requiredAlert = await screen.findByTestId('publish-required-gaps-alert');
+      const recommendedAlert = await screen.findByTestId('publish-recommended-gaps-alert');
+      expect(within(requiredAlert).getByLabelText('Jährlicher Erntebeginn')).toBeVisible();
+      expect(within(requiredAlert).getByLabelText('Jährliches Ernteende')).toBeVisible();
+      const standingInput = within(recommendedAlert).getByLabelText('Standzeit (Jahre)');
+      expect(standingInput).toBeVisible();
+
+      const user = userEvent.setup();
+      await user.type(standingInput, '10');
+      await user.click(screen.getByRole('button', { name: 'Abbrechen', exact: true }));
+
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(onPublish).not.toHaveBeenCalled();
     });
   });
 });

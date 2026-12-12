@@ -26,6 +26,7 @@ import type {
   PublicCrop,
   PublicCropDuplicateCandidate,
   PublishBlockingReason,
+  PublishInlineFieldUpdates,
   PublishPublicCropPreview,
   VarietyParentPublicationDecision,
 } from '../api/types';
@@ -42,6 +43,12 @@ import {
 } from '../crops/publishVarieties';
 import { CropSpeciesPicker } from '../crops/CropSpeciesPicker';
 import { PlantHealthPublicationPanel } from '../crops/PlantHealthPublicationPanel';
+import { PublishTimingGapsPanel } from '../crops/PublishTimingGapsPanel';
+import {
+  parsePublishInlineFields,
+  type PublishInlineFieldDrafts,
+  type PublishInlineFieldKey,
+} from '../crops/publishInlineFields';
 import { describePublishBlockingReasons } from '../crops/publishChecks';
 import { useCropSpeciesSearch } from '../crops/useCropSpeciesSearch';
 import { normalizeCropIdentityValue } from '../crops/cropIdentity';
@@ -76,6 +83,7 @@ interface CropsPublishingWizardDialogProps {
     varieties?: PublishVarietySelection[];
     varietyParent?: VarietyParentPublicationDecision;
     healthMappings?: StagedPlantHealthMapping[];
+    fieldUpdates?: PublishInlineFieldUpdates;
     cropUpdatedAt?: string;
     onError?: (message: string, code?: string) => void;
   }) => void | Promise<boolean>;
@@ -125,6 +133,18 @@ const EMPTY_DUPLICATES: PublishPublicCropPreview['duplicates'] = [];
 const EMPTY_VARIETIES: Crop[] = [];
 const DETAILED_BLOCKING_REASONS: ReadonlySet<PublishBlockingReason> = new Set(['missing_required_fields', 'duplicates']);
 
+type GapFieldItem = PublishPublicCropPreview['missing_required_fields'][number];
+
+const mergeGapFields = (
+  existing: readonly GapFieldItem[],
+  incoming: readonly GapFieldItem[],
+): GapFieldItem[] => {
+  if (!incoming.length) return [...existing];
+  const seen = new Set(existing.map((item) => item.field));
+  const additions = incoming.filter((item) => !seen.has(item.field));
+  return additions.length ? [...existing, ...additions] : [...existing];
+};
+
 const getPublicCropOptionLabel = (option: PublicCrop): string => {
   const name = option.display_name || option.crop_species_name || option.name;
   return option.variety ? `${name} · ${option.variety}` : name;
@@ -157,6 +177,9 @@ export function CropsPublishingWizardDialog({
   const [acceptedLicense, setAcceptedLicense] = useState(false);
   const [validationResult, setValidationResult] = useState<PublishPublicCropPreview | null>(null);
   const [validationLoading, setValidationLoading] = useState(false);
+  const [inlineFieldDrafts, setInlineFieldDrafts] = useState<PublishInlineFieldDrafts>({});
+  const [rememberedRequiredFields, setRememberedRequiredFields] = useState<GapFieldItem[]>([]);
+  const [rememberedRecommendedFields, setRememberedRecommendedFields] = useState<GapFieldItem[]>([]);
   const [healthMappingBusy, setHealthMappingBusy] = useState(false);
   const [healthMappings, setHealthMappings] = useState<StagedPlantHealthMapping[]>([]);
   const [showLicenseConfirmation, setShowLicenseConfirmation] = useState(false);
@@ -270,6 +293,9 @@ export function CropsPublishingWizardDialog({
     queueMicrotask(() => {
       setAcceptedLicense(false);
       setHealthMappings([]);
+      setInlineFieldDrafts({});
+      setRememberedRequiredFields([]);
+      setRememberedRecommendedFields([]);
       setShowLicenseConfirmation(false);
       // Resolve the species afresh on each opening; publication and linking
       // still require final confirmation.
@@ -425,14 +451,126 @@ export function CropsPublishingWizardDialog({
 
   const entryLookupPending = Boolean(selectedSpecies) && entryLookupKey !== entryRequestKey;
   const entryLookupBlocked = Boolean(selectedSpecies) && (entryLookupPending || varietyLookupFailed);
+  const checkingAutomaticLink = !manualSpeciesChoice
+    && (speciesLoading || (automaticSpecies && entryLookupKey !== entryRequestKey));
+
+  const parsedInlineFields = useMemo(
+    () => parsePublishInlineFields(inlineFieldDrafts, t),
+    [inlineFieldDrafts, t],
+  );
+  const hasInlineFieldUpdates = Object.keys(parsedInlineFields.updates).length > 0;
+  const serializedInlineUpdates = useMemo(
+    () => JSON.stringify(parsedInlineFields.updates),
+    [parsedInlineFields.updates],
+  );
+  const serializedHealthMappings = useMemo(
+    () => JSON.stringify(currentHealthMappings),
+    [currentHealthMappings],
+  );
+  const previewSpeciesId = parentSpeciesId ?? selectedSpecies?.id;
+  const hasInlineDraftKeys = Object.keys(inlineFieldDrafts).length > 0;
+
+  useEffect(() => {
+    if (
+      !open
+      || isSyncFlow
+      || showLinkConfirmation
+      || Boolean(selectedPublicCrop)
+      || !crop?.id
+      || checkingAutomaticLink
+      || verifyingParent
+    ) {
+      return undefined;
+    }
+    let cancelled = false;
+    const updates = JSON.parse(serializedInlineUpdates) as PublishInlineFieldUpdates;
+    const mappings = JSON.parse(serializedHealthMappings) as StagedPlantHealthMapping[];
+    const hasUpdates = Object.keys(updates).length > 0;
+    const runCheck = () => {
+      setValidationLoading(true);
+      cropAPI.publishPreview(crop.id!, {
+        ...(previewSpeciesId !== undefined ? { crop_species_id: previewSpeciesId } : {}),
+        original_language_code: originalLanguageCode,
+        ...(isCropLevelPublish ? { publish_as_general: true } : {}),
+        ...(mappings.length ? { plant_health_mappings: mappings, expected_updated_at: crop.updated_at } : {}),
+        ...(hasUpdates ? { field_updates: updates } : {}),
+      })
+        .then((response) => {
+          if (cancelled) return;
+          setValidationResult(response.data);
+          setRememberedRequiredFields((prev) => mergeGapFields(prev, response.data.missing_required_fields ?? EMPTY_REQUIRED_FIELDS));
+          setRememberedRecommendedFields((prev) => mergeGapFields(prev, response.data.missing_recommended_fields ?? EMPTY_REQUIRED_FIELDS));
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (!cancelled) setValidationLoading(false);
+        });
+    };
+
+    if (!hasInlineDraftKeys) {
+      queueMicrotask(() => {
+        if (!cancelled) runCheck();
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const timeoutId = window.setTimeout(runCheck, 150);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [
+    checkingAutomaticLink,
+    crop?.id,
+    crop?.updated_at,
+    hasInlineDraftKeys,
+    isCropLevelPublish,
+    isSyncFlow,
+    open,
+    originalLanguageCode,
+    previewSpeciesId,
+    selectedPublicCrop,
+    serializedHealthMappings,
+    serializedInlineUpdates,
+    showLinkConfirmation,
+    verifyingParent,
+  ]);
 
   const missingRequiredFields = validationResult?.missing_required_fields ?? EMPTY_REQUIRED_FIELDS;
+  const missingRecommendedFields = validationResult?.missing_recommended_fields ?? EMPTY_REQUIRED_FIELDS;
+  const displayedRequiredFields = useMemo(
+    () => mergeGapFields(rememberedRequiredFields, missingRequiredFields),
+    [missingRequiredFields, rememberedRequiredFields],
+  );
+  const displayedRecommendedFields = useMemo(() => {
+    const requiredKeys = new Set(displayedRequiredFields.map((item) => item.field));
+    return mergeGapFields(rememberedRecommendedFields, missingRecommendedFields)
+      .filter((item) => !requiredKeys.has(item.field));
+  }, [displayedRequiredFields, missingRecommendedFields, rememberedRecommendedFields]);
   const duplicates = validationResult?.duplicates ?? EMPTY_DUPLICATES;
   const licenseAccepted = termsAlreadyAccepted || acceptedLicense;
-  const hasVisibleValidationIssues = missingRequiredFields.length > 0 || duplicates.length > 0;
-  const isBlockedByValidation = !selectedPublicCrop
-    && validationResult !== null
-    && !validationResult.can_publish;
+  const speciesNotYetChosen = !parentSpeciesId && !selectedSpecies;
+  const rawBlockingReasons = validationResult?.blocking_reasons ?? [];
+  const effectiveBlockingReasons = speciesNotYetChosen
+    ? rawBlockingReasons.filter((reason) => reason !== 'missing_crop_species')
+    : rawBlockingReasons;
+  const hasVisibleValidationIssues = displayedRequiredFields.length > 0
+    || displayedRecommendedFields.length > 0
+    || duplicates.length > 0;
+  const isBlockedByValidation = !selectedPublicCrop && (
+    parsedInlineFields.hasErrors
+    || (validationResult !== null && (
+      speciesNotYetChosen
+        ? (
+          missingRequiredFields.length > 0
+          || duplicates.length > 0
+          || effectiveBlockingReasons.length > 0
+        )
+        : !validationResult.can_publish
+    ))
+  );
   // Missing fields and duplicates have their own detailed alerts below; any
   // other reason (e.g. a species rejected meanwhile) still has to be named.
   const otherBlockingMessages = useMemo(() => (
@@ -440,10 +578,10 @@ export function CropsPublishingWizardDialog({
       ? describePublishBlockingReasons(
         validationResult,
         t,
-        (validationResult.blocking_reasons ?? []).filter((reason) => !DETAILED_BLOCKING_REASONS.has(reason)),
+        effectiveBlockingReasons.filter((reason) => !DETAILED_BLOCKING_REASONS.has(reason)),
       )
       : []
-  ), [isBlockedByValidation, t, validationResult]);
+  ), [effectiveBlockingReasons, isBlockedByValidation, t, validationResult]);
   const varietyCandidates = useMemo(
     () => buildPublishVarietyCandidates(publishableVarieties, publicCropOptions),
     [publicCropOptions, publishableVarieties],
@@ -483,6 +621,10 @@ export function CropsPublishingWizardDialog({
   };
   const isProposingNewSpecies = Boolean(pendingSpeciesProposalName);
   const shouldShowProposedSpeciesNotice = Boolean(proposedSpeciesName) && !validationLoading && !isBlockedByValidation;
+
+  const handleInlineFieldChange = (field: PublishInlineFieldKey, value: string) => {
+    setInlineFieldDrafts((previous) => ({ ...previous, [field]: value }));
+  };
 
   const resetValidationResult = () => {
     setValidationResult(null);
@@ -562,8 +704,11 @@ export function CropsPublishingWizardDialog({
         original_language_code: originalLanguageCode,
         ...(isCropLevelPublish ? { publish_as_general: true } : {}),
         ...(currentHealthMappings.length ? { plant_health_mappings: currentHealthMappings, expected_updated_at: crop.updated_at } : {}),
+        ...(hasInlineFieldUpdates ? { field_updates: parsedInlineFields.updates } : {}),
       });
       setValidationResult(response.data);
+      setRememberedRequiredFields((prev) => mergeGapFields(prev, response.data.missing_required_fields ?? EMPTY_REQUIRED_FIELDS));
+      setRememberedRecommendedFields((prev) => mergeGapFields(prev, response.data.missing_recommended_fields ?? EMPTY_REQUIRED_FIELDS));
       return response.data;
     } catch (error) {
       setSyncError(extractApiErrorMessage(error, t, t('library.publishError')));
@@ -661,7 +806,7 @@ export function CropsPublishingWizardDialog({
   };
 
   const handlePublish = async () => {
-    if (!crop?.id) return;
+    if (!crop?.id || parsedInlineFields.hasErrors) return;
     setSyncError('');
     if (selectedPublicCrop) {
       setShowLinkConfirmation(true);
@@ -731,7 +876,9 @@ export function CropsPublishingWizardDialog({
       originalLanguageCode,
       varieties: selectedVarieties,
       ...(varietyParent ? { varietyParent } : {}),
-      ...(currentHealthMappings.length ? { healthMappings: currentHealthMappings, cropUpdatedAt: crop.updated_at } : {}),
+      ...(currentHealthMappings.length ? { healthMappings: currentHealthMappings } : {}),
+      ...(hasInlineFieldUpdates ? { fieldUpdates: parsedInlineFields.updates } : {}),
+      ...(currentHealthMappings.length || hasInlineFieldUpdates ? { cropUpdatedAt: crop.updated_at } : {}),
       ...(isCropLevelPublish ? { publishAsGeneral: true } : {}),
       onError: (message, code) => {
         setSyncError(message);
@@ -834,6 +981,13 @@ export function CropsPublishingWizardDialog({
     ? publishPreview?.contribution_policy?.reviews_everything ?? requiresReview
     : requiresReview;
   const waitingToPublish = publishing || validationLoading || healthMappingBusy || proposingSpecies;
+  const blockingTooltip = missingRequiredFields.length > 0
+    && duplicates.length === 0
+    && otherBlockingMessages.length === 0
+    ? t('library.publishWizard.requiredFieldsBlocking', {
+      fields: missingRequiredFields.map((item) => t(item.label_key)).join(', '),
+    })
+    : t('library.publishWizard.resolveBlockingIssuesTooltip');
   const publishDisabledReason = waitingToPublish
     ? t('common:disabledReasons.busy')
     : parentUnavailable
@@ -845,7 +999,7 @@ export function CropsPublishingWizardDialog({
           : !parentSpeciesId && !selectedSpecies && !isProposingNewSpecies
             ? t('library.publishWizard.blockingReasons.missingCropSpecies')
             : isBlockedByValidation
-              ? t('library.publishWizard.resolveBlockingIssuesTooltip')
+              ? blockingTooltip
               : entryLookupBlocked || varietyConflictsPending
                 ? t(varietyLookupFailed ? 'library.publishWizard.entryLookupFailed' : 'library.publishWizard.varieties.checking')
                 : showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense
@@ -957,8 +1111,6 @@ export function CropsPublishingWizardDialog({
     );
   }
 
-  const checkingAutomaticLink = !manualSpeciesChoice
-    && (speciesLoading || (automaticSpecies && entryLookupKey !== entryRequestKey));
   if (checkingAutomaticLink) {
     return (
       <Dialog {...dialogProps} onClose={onClose}>
@@ -1114,14 +1266,18 @@ export function CropsPublishingWizardDialog({
           ))}
 
           {hasVisibleValidationIssues ? (
-            <Stack spacing={1}>
-              {missingRequiredFields.length ? (
-                <Alert severity="warning">
-                  {t('library.publishWizard.requiredFieldsBlocking', {
-                    fields: missingRequiredFields.map((item) => t(item.label_key)).join(', '),
-                  })}
-                </Alert>
-              ) : null}
+            <Stack spacing={1.5}>
+              <PublishTimingGapsPanel
+                requiredFields={displayedRequiredFields}
+                stillMissingRequiredFields={missingRequiredFields}
+                recommendedFields={displayedRecommendedFields}
+                drafts={inlineFieldDrafts}
+                errors={parsedInlineFields.errors}
+                disabled={publishing || proposingSpecies || syncSubmitting || linkConfirmSubmitting}
+                language={originalLanguageCode}
+                t={t}
+                onChange={handleInlineFieldChange}
+              />
               {duplicates.length ? (
                 <Alert severity="warning">
                   <Typography variant="body2">

@@ -35,6 +35,7 @@ from farm.agent_api.schema_serializers import (
     CoPublishedVarietySerializer,
     CropDeletePreviewSerializer,
     CropDuplicateCheckSerializer,
+    PublishFieldUpdatesSerializer,
     PublishPublicRequestSerializer,
     PublishPublicResponseSerializer,
     SeedRateConstraintsSerializer,
@@ -88,6 +89,7 @@ from farm.services.crop_import.spreadsheet import (
 from farm.services.crop_inheritance import (
     crop_identity_write,
     is_variety_crop,
+    resolve_crop_field,
     validate_crop_identity,
 )
 from farm.services.crop_plant_health import map_crop_plant_health
@@ -840,6 +842,70 @@ class CropViewSet(
 
         return Response(self.get_serializer(crop).data, status=status.HTTP_200_OK)
 
+    @staticmethod
+    def _parse_publish_field_updates(raw_updates: object, crop: Crop) -> dict[str, Any]:
+        if raw_updates is None:
+            return {}
+        if not isinstance(raw_updates, Mapping):
+            raise serializers.ValidationError({'field_updates': 'Must be an object.'})
+        serializer = PublishFieldUpdatesSerializer(data=raw_updates)
+        serializer.is_valid(raise_exception=True)
+        updates = dict(serializer.validated_data)
+        if not updates:
+            return {}
+        is_perennial = resolve_crop_field(crop, 'life_cycle') == 'perennial'
+        if not is_perennial and (
+            updates.get('annual_harvest_window')
+            or updates.get('standing_time_years') is not None
+        ):
+            raise serializers.ValidationError({
+                'field_updates': 'Perennial timing fields apply only to perennial crops.',
+            })
+        return updates
+
+    def _apply_publish_field_updates(
+        self,
+        request: Request,
+        crop: Crop,
+        field_updates: dict[str, Any],
+    ) -> Response | None:
+        if not field_updates:
+            return None
+        expected_raw = request.data.get('expected_updated_at')
+        if expected_raw:
+            expected = parse_datetime(expected_raw) if isinstance(expected_raw, str) else None
+            crop.refresh_from_db()
+            if expected != crop.updated_at:
+                return api_error_response(
+                    code='crop_changed',
+                    detail=(
+                        'This crop changed since the dialog opened. '
+                        'Review it again before publishing.'
+                    ),
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+        crop_serializer = self.get_serializer(crop, data=field_updates, partial=True)
+        crop_serializer.is_valid(raise_exception=True)
+        crop_serializer.save()
+        self._set_latest_revision_actor(crop)
+        crop.refresh_from_db()
+        return None
+
+    def _resolve_variety_parent_decision(self, request: Request) -> dict[str, Any] | None:
+        if 'variety_parent' not in request.data:
+            return None
+        parent_serializer = VarietyParentPublicationSerializer(
+            data=request.data['variety_parent'],
+        )
+        parent_serializer.is_valid(raise_exception=True)
+        parent_decision = parent_serializer.validated_data
+        parent_id = parent_decision['crop_id']
+        staged_versions = getattr(request, '_staged_crop_versions', {})
+        if staged_versions.get(parent_id) == parent_decision['expected_updated_at']:
+            mapped_parent = get_object_or_404(self.get_queryset(), pk=parent_id)
+            parent_decision['expected_updated_at'] = mapped_parent.updated_at.isoformat()
+        return parent_decision
+
     @extend_schema(
         request=PublishPublicRequestSerializer,
         responses={
@@ -861,18 +927,8 @@ class CropViewSet(
             return guest_demo_forbidden_response()
         crop = self.get_object()
         publish_as_general = _request_boolean(request.data.get('publish_as_general'))
-        parent_decision = None
-        if 'variety_parent' in request.data:
-            parent_serializer = VarietyParentPublicationSerializer(
-                data=request.data['variety_parent'],
-            )
-            parent_serializer.is_valid(raise_exception=True)
-            parent_decision = parent_serializer.validated_data
-            parent_id = parent_decision['crop_id']
-            staged_versions = getattr(request, '_staged_crop_versions', {})
-            if staged_versions.get(parent_id) == parent_decision['expected_updated_at']:
-                mapped_parent = get_object_or_404(self.get_queryset(), pk=parent_id)
-                parent_decision['expected_updated_at'] = mapped_parent.updated_at.isoformat()
+        field_updates = self._parse_publish_field_updates(request.data.get('field_updates'), crop)
+        parent_decision = self._resolve_variety_parent_decision(request)
         selection_serializer = CoPublishedVarietySerializer(
             data=request.data.get('varieties', []), many=True,
         )
@@ -881,10 +937,15 @@ class CropViewSet(
         crop_species_id = _optional_integer(request.data.get('crop_species_id'))
         if not selection:
             with transaction.atomic():
-                return self._publish_crop_response(
+                if (conflict := self._apply_publish_field_updates(request, crop, field_updates)):
+                    return conflict
+                response = self._publish_crop_response(
                     request, crop, crop_species_id, publish_as_general,
                     parent_decision=parent_decision,
                 )
+                if response.status_code >= 400:
+                    transaction.set_rollback(True)
+                return response
         if (
             not publish_as_general or is_variety_crop(crop)
             or len({row['crop_id'] for row in selection}) != len(selection)
@@ -895,6 +956,8 @@ class CropViewSet(
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
         with crop_identity_write(crop.project_id):
+            if (conflict := self._apply_publish_field_updates(request, crop, field_updates)):
+                return conflict
             selected_varieties = self._resolve_copublished_varieties(request, crop, selection)
             response = self._publish_crop_response(
                 request, crop, crop_species_id, publish_as_general, parent_decision=parent_decision,
@@ -1697,6 +1760,10 @@ class CropViewSet(
     def publish_public_preview(self, request, pk=None):
         crop = self.get_object()
         params = request.data if request.method == 'POST' else request.query_params
+        if request.method == 'POST' and params.get('field_updates') is not None:
+            field_updates = self._parse_publish_field_updates(params.get('field_updates'), crop)
+            for field_name, value in field_updates.items():
+                setattr(crop, field_name, value)
         crop_species_id = params.get('crop_species_id')
         try:
             crop_species_id = int(crop_species_id) if crop_species_id else None
@@ -1754,6 +1821,10 @@ class CropViewSet(
             'missing_required_fields': [
                 {'field': item.field, 'label_key': item.label_key}
                 for item in result.missing_required_fields
+            ],
+            'missing_recommended_fields': [
+                {'field': item.field, 'label_key': item.label_key}
+                for item in result.missing_recommended_fields
             ],
             'duplicates': self._serialize_duplicates(result.duplicates),
             'unpublishable_companion_count': result.unpublishable_companion_count,

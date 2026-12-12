@@ -555,10 +555,12 @@ function Crops() {
     publishAsGeneral?: boolean;
     varieties?: PublishVarietySelection[];
     healthMappings?: StagedPlantHealthMapping[];
+    fieldUpdates?: import('../api/types').PublishInlineFieldUpdates;
     cropUpdatedAt?: string;
     varietyParent?: import('../api/types').VarietyParentPublicationDecision;
     onError?: (message: string, code?: string) => void;
   }) => {
+    const hasFieldUpdates = Boolean(data.fieldUpdates && Object.keys(data.fieldUpdates).length > 0);
     const success = await handlePublishCurrentCrop(data.acceptedPublicLibraryTerms, {
       cropSpeciesId: data.cropSpeciesId,
       originalLanguageCode: data.originalLanguageCode,
@@ -566,7 +568,9 @@ function Crops() {
       varieties: data.varieties,
       varietyParent: data.varietyParent,
       onError: data.onError,
-      ...(data.healthMappings?.length ? { healthMappings: data.healthMappings, cropUpdatedAt: data.cropUpdatedAt } : {}),
+      ...(data.healthMappings?.length ? { healthMappings: data.healthMappings } : {}),
+      ...(hasFieldUpdates ? { fieldUpdates: data.fieldUpdates } : {}),
+      ...(data.healthMappings?.length || hasFieldUpdates ? { cropUpdatedAt: data.cropUpdatedAt } : {}),
     });
     if (success) setPublishWizardOpen(false);
     return success;

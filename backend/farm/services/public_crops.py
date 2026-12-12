@@ -10,6 +10,7 @@ from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -263,7 +264,7 @@ VARIETY_ONLY_COPY_FIELDS = frozenset({'seed_type'})
 # itself now lives in config.languages so UI and content stay in sync.
 PUBLIC_ORIGINAL_LANGUAGE_CODES = set(SUPPORTED_LANGUAGE_CODES)
 
-PUBLIC_REQUIRED_DURATIONS = ('growth_duration_days', 'harvest_duration_days')
+PUBLIC_REQUIRED_DURATIONS = ('growth_duration_days',)
 
 
 @dataclass(frozen=True)
@@ -296,6 +297,7 @@ class PublishingCheckResult:
     missing_required_fields: list[MissingRequiredField]
     duplicates: list[DuplicateCandidate]
     blocking_reasons: list[str]
+    missing_recommended_fields: list[MissingRequiredField] = dataclass_field(default_factory=list)
     general_crop_notice: GeneralCropNotice | None = None
     variety_parent: VarietyPublicationParent | None = None
     # Neighbours of the crop's Kultur that cannot go into the library (free
@@ -529,9 +531,12 @@ def _resolved_comparison_fields(
     return payload
 
 
-_PUBLIC_REQUIRED_VALUE_FIELDS = frozenset(
-    {*PUBLIC_REQUIRED_DURATIONS, 'annual_harvest_window', 'standing_time_years'},
-)
+_PUBLIC_REQUIRED_VALUE_FIELDS = frozenset({
+    *PUBLIC_REQUIRED_DURATIONS,
+    'harvest_duration_days',
+    'annual_harvest_window',
+    'standing_time_years',
+})
 
 
 def _required_fields_the_general_entry_lacks(crop: Crop) -> set[str]:
@@ -1581,6 +1586,23 @@ def get_public_required_field_gaps(crop: Crop, *, require_variety: bool = True) 
                 MissingRequiredField(field, f'library.publishWizard.fields.{field}')
                 for field in missing_durations
             )
+    return gaps
+
+
+def get_public_recommended_field_gaps(crop: Crop) -> list[MissingRequiredField]:
+    """Return non-blocking timing fields that help other growers plan (#2576)."""
+    gaps: list[MissingRequiredField] = []
+    is_perennial = resolve_crop_field(crop, 'life_cycle') == 'perennial'
+    has_window = is_perennial and bool(resolve_crop_field(crop, 'annual_harvest_window'))
+    has_growth = resolve_crop_field(crop, 'growth_duration_days') is not None
+    if (
+        (not is_perennial or (not has_window and has_growth))
+        and resolve_crop_field(crop, 'harvest_duration_days') is None
+    ):
+        gaps.append(MissingRequiredField(
+            field='harvest_duration_days',
+            label_key='library.publishWizard.fields.harvest_duration_days',
+        ))
     if is_perennial and not resolve_crop_field(crop, 'standing_time_years'):
         gaps.append(MissingRequiredField(
             field='standing_time_years',
@@ -3158,6 +3180,7 @@ def build_publishing_check_result(
     if update_target:
         duplicates = [item for item in duplicates if item.id != update_target.id]
     missing_required_fields = get_public_required_field_gaps(crop, require_variety=not publish_as_general)
+    missing_recommended_fields = get_public_recommended_field_gaps(crop)
     blocking_reasons = _publishing_blocking_reasons(
         crop=crop,
         crop_species_id=crop_species_id,
@@ -3177,6 +3200,7 @@ def build_publishing_check_result(
         original_language_code=language_code,
         available_language_codes=available_language_codes,
         missing_required_fields=missing_required_fields,
+        missing_recommended_fields=missing_recommended_fields,
         duplicates=duplicates,
         blocking_reasons=blocking_reasons,
         general_crop_notice=general_crop_notice,

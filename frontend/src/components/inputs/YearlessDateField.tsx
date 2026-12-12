@@ -16,12 +16,14 @@ interface YearlessDateFieldProps {
   value: string | null;
   onChange: (value: string | null) => void;
   error?: string;
+  disabled?: boolean;
+  size?: 'small' | 'medium';
   actions?: ReactNode;
   sx?: SxProps<Theme>;
 }
 
 export function YearlessDateField({
-  label, pickerLabel, monthLabel, daysLabel, locale, value, onChange, error, actions, sx,
+  label, pickerLabel, monthLabel, daysLabel, locale, value, onChange, error, disabled = false, size, actions, sx,
 }: YearlessDateFieldProps) {
   const pickerId = useId();
   const [draft, setDraft] = useState<{ value: string | null; text: string } | null>(null);
@@ -57,6 +59,8 @@ export function YearlessDateField({
     <>
       <TextField
         sx={sx}
+        size={size}
+        disabled={disabled}
         label={label}
         placeholder={format.example}
         value={text}
@@ -75,6 +79,7 @@ export function YearlessDateField({
               <IconButton
                 type="button"
                 size="small"
+                disabled={disabled}
                 aria-label={pickerLabel}
                 aria-haspopup="dialog"
                 aria-expanded={Boolean(anchor)}
