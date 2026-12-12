@@ -4954,7 +4954,7 @@ def _create_live_general_entry_split(
     origin_declared_agent: bool,
     proposal_reason: str,
     cleaned_provenance: Mapping[str, Any],
-) -> PublicCrop:
+) -> tuple[PublicCrop, ContributionRouting, Any]:
     """Create the species-level general entry directly with split live/reviewed groups (#2578)."""
     from farm.services.public_crop_contribution_policy import route_new_general_entry
 
@@ -4976,7 +4976,7 @@ def _create_live_general_entry_split(
         payload=general_payload,
         sourced_groups=set(cleaned_provenance),
     )
-    general_entry, _live, _submission = _create_split_public_entry(
+    general_entry, _live, general_submission = _create_split_public_entry(
         crop=source,
         user=user,
         crop_species=checks.crop_species,
@@ -4988,7 +4988,30 @@ def _create_live_general_entry_split(
         proposal_reason=proposal_reason,
         cleaned_provenance=cleaned_provenance,
     )
-    return general_entry
+    return general_entry, general_routing, general_submission
+
+
+def _combine_variety_and_general_routing(
+    variety_routing: ContributionRouting,
+    general_routing: ContributionRouting | None,
+) -> ContributionRouting:
+    """Include pending groups from an implicitly created general entry in the response outcome."""
+    if general_routing is None:
+        return variety_routing
+    existing_review = {
+        route.group for route in variety_routing.routes if route.route == ROUTE_REVIEW
+    }
+    extra_review = [
+        route for route in general_routing.routes
+        if route.route == ROUTE_REVIEW and route.group not in existing_review
+    ]
+    if not extra_review:
+        return variety_routing
+    return ContributionRouting.build(
+        (*variety_routing.routes, *extra_review),
+        whole_review_reason=variety_routing.whole_review_reason,
+        whole_live_reason=variety_routing.whole_live_reason,
+    )
 
 
 def _publish_new_entry_split(
@@ -5020,18 +5043,22 @@ def _publish_new_entry_split(
     with revision_actor(user):
         _prepare_variety_publication(crop, checks.crop_species, target, parent_decision, user)
     created_general_entry: PublicCrop | None = None
+    general_routing: ContributionRouting | None = None
+    general_submission: Any = None
     if not publish_as_general and find_general_public_crop(checks.crop_species) is None:
-        created_general_entry = _create_live_general_entry_split(
-            crop=crop,
-            parent=target.crop if target else None,
-            checks=checks,
-            user=user,
-            policy=policy,
-            companion_note_language=companion_note_language,
-            origin_api=origin_api,
-            origin_declared_agent=origin_declared_agent,
-            proposal_reason=proposal_reason,
-            cleaned_provenance=cleaned_provenance,
+        created_general_entry, general_routing, general_submission = (
+            _create_live_general_entry_split(
+                crop=crop,
+                parent=target.crop if target else None,
+                checks=checks,
+                user=user,
+                policy=policy,
+                companion_note_language=companion_note_language,
+                origin_api=origin_api,
+                origin_declared_agent=origin_declared_agent,
+                proposal_reason=proposal_reason,
+                cleaned_provenance=cleaned_provenance,
+            )
         )
     payload = build_public_crop_payload(
         crop,
@@ -5067,11 +5094,13 @@ def _publish_new_entry_split(
             created_general_entry=created_general_entry,
         ),
     )
+    effective_submission = submission if submission is not None else general_submission
+    outcome_routing = _combine_variety_and_general_routing(routing, general_routing)
     public_crop._contribution_outcome = ContributionOutcome(  # type: ignore[attr-defined]
-        routing=routing, live_contribution=live,
+        routing=outcome_routing, live_contribution=live,
     )
-    if submission is not None:
-        public_crop._pending_proposal_result = submission  # type: ignore[attr-defined]
+    if effective_submission is not None:
+        public_crop._pending_proposal_result = effective_submission  # type: ignore[attr-defined]
     return public_crop, checks.duplicates, 'created'
 
 

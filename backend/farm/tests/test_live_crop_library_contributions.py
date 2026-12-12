@@ -1521,3 +1521,43 @@ class DirectGeneralAndOwnUnusedEntryTests(LiveContributionTestBase):
             for group in response.data['contribution']['pending_groups']
         }
         self.assertEqual(pending_reasons['growth_duration_days'], 'sources_need_review')
+
+    def test_variety_publish_surfaces_generated_general_pending_proposal(self) -> None:
+        species = self._fresh_species('general-only-pending')
+        self._local_crop(
+            species,
+            growth_duration_days=120,
+            harvest_duration_days=45,
+            cultivation_types=[],
+            cultivation_type='',
+            notes='General-only review note',
+        )
+        # Variety itself carries only low-risk values (no variety-level pending groups).
+        variety = self._local_crop(
+            species,
+            variety='CleanVar',
+            growth_duration_days=120,
+            harvest_duration_days=45,
+            cultivation_types=[],
+            cultivation_type='',
+            notes='',
+            thousand_kernel_weight_g=4.1,
+        )
+
+        response = self._publish_species(
+            self._client(self.ordinary), variety, species, as_general=False,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        general_entry = PublicCrop.objects.get(crop_species=species, variety='')
+        variety_entry = PublicCrop.objects.get(crop_species=species, variety='CleanVar')
+        pending_general = self._pending(general_entry)
+        self.assertIsNotNone(pending_general)
+        self.assertIsNone(self._pending(variety_entry))
+        self.assertEqual(response.data['change_proposal']['id'], pending_general.pk)
+        self.assertTrue(response.data['contribution']['live_groups'])
+        pending_reasons = {
+            group['group']: group['reason']
+            for group in response.data['contribution']['pending_groups']
+        }
+        self.assertEqual(pending_reasons['notes'], 'risky_group')
