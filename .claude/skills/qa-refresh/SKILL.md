@@ -316,7 +316,9 @@ sync, and after a refresh that archived cards:
    projects younger than 24 hours.
 2. Check the `delete` list against the current cards. If a current card still
    needs one of them, its card names it wrongly: fix the card instead.
-3. Run it again with `--apply` under the standing authorization. It signs in
+3. Run it again with `--apply` under the owner's standing authorization for
+   this cleanup in `docs/testing-and-ci.md` ("Keeping a local acceptance
+   dashboard on main"), within its terms. It signs in
    as each QA account and uses the app's own project delete, so the projects
    go to the trash and stay restorable (`POST /api/projects/<id>/restore/`).
    It writes `archive/prune-projects-<timestamp>.json` and regenerates the

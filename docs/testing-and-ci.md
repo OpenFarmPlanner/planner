@@ -1293,6 +1293,20 @@ remains, and re-verify immediately before writing. Archive each removed row with
 its implementation evidence. A row whose PR also changed anything else keeps
 the normal review route.
 
+After a sync, and after a refresh that archived cards, the assistant also
+cleans up the local QA app's projects with
+`.qa-review/test-data/prune-projects.py`. The owner pre-authorizes its
+`--apply` step on these terms only: it runs against the isolated local QA
+backend (`127.0.0.1:8274`) and its `review.sqlite3`, never a shared or
+production system; it acts only on projects that a synthetic QA account
+(`reviewer.json`, `qa-library-accounts.json`) administers and that its dry run
+classified as `delete`; and it uses the app's own soft delete, so each project
+goes to the trash and stays restorable. Review the dry run against the current
+cards first. Never delete `unclear` projects, seed fixtures, projects of
+current cards or projects permanently, and never override the script's
+project-limit guard. Report the projects moved to the trash and the `unclear`
+ones.
+
 A dashboard Accepted decision is the owner's acceptance for this workflow,
 recorded locally instead of on the GitHub issue; removing the row does not
 additionally require checking that row's `#1058` box. The box stays reserved
