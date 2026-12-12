@@ -78,6 +78,7 @@ confuse this with `issue-and-queue`'s cleanup, which removes rows the owner
    Rebuild with the dashboard's `build()` and `project-links.py` as in
    section 4. Run `start.py sync --preview` again and
    verify that applied rows no longer appear. Report any remaining candidates.
+7. Clean up QA projects as in [Project cleanup](#project-cleanup).
 
 ## 1. Find candidates
 
@@ -195,7 +196,8 @@ existing card first): `number`, `title`, `description`, `area`, `position`,
 `pinned`, `pr`, `commit`, `changedFiles`, `parent`, `priority`, `queueRow`,
 `criteria[]` (`text`/`status`/`evidence`), `tests[]`
 (`name`/`layer`/`status`/`file`), `status`, `manual`, `project`, `app`,
-`problems[]`, `visualNote`, `screenshots[]`. `pinned` is the entry's boolean:
+`problems[]`, `visualNote`, `screenshots[]`, plus the optional `account` and
+`logins[]` (`account`/`project`/`path`/`label`). `pinned` is the entry's boolean:
 true while the issue carries the [pinning label](../../../docs/testing-and-ci.md#pinned-cards),
 which is its only switch; never set it by hand. Status is `Passed` only when
 you verify every acceptance criterion and each one passes. Use `Partial` when
@@ -226,6 +228,24 @@ hint. Set `app` to the most specific supported route for the persistent QA
 fixture. Use the dashboard's project link to select the intended project by ID
 and season when applicable. This matters when two projects share a name.
 
+The dashboard shows `project` in a prominent "Projekt wählen" box at the top
+of the card, so it must be the project of the walkthrough's **first** step,
+not a default. When that step runs under another QA account than the
+reviewer, set `account` to `qa-contributor` or `qa-moderator`.
+
+Every link signs in the account it is for (`/api/qa/reviewer-session/` in
+`.qa-review/test-data/qa_urls.py` accepts `qa-reviewer`, `qa-contributor`
+and `qa-moderator`), so the reviewer never needs a password. When the
+walkthrough needs a further role, add one `logins[]` entry per role and step:
+the account, a project that account is a member of, the `/app/…` path to open
+and a short `label` naming the place (e.g. `Moderation`, `Meine Kulturen`).
+The box shows them as "Weitere Rollen" links such as „qa-moderator ·
+Moderation“. In `manual`, refer to such a step by that link name, never by
+"als qa-… anmelden" or the credentials file. `qa-admin` is a superuser and
+has no automatic sign-in: say its credentials are under "Test login".
+Name every further project in `manual` as Projekt „<name>“ or Projektlink
+(„<name>“); projects without a link appear in the box as "Später im Ablauf".
+
 Before writing:
 - Re-fetch the trusted live queue and recheck GitHub eligibility and verified
   implementation for the original candidates immediately before applying the
@@ -249,6 +269,10 @@ After writing:
   do not hand-roll the report). Verify that the generated report shows each
   issue's description under **Original problem**, alongside its QA outcome.
 - Regenerate project links: `python3 .qa-review/test-data/project-links.py`.
+  It stops when an `account` or `logins[]` project does not exist for that
+  account; fix the card or the fixture.
+- Clean up QA projects as in [Project cleanup](#project-cleanup) when this
+  refresh archived cards.
 - For each new or changed manual walkthrough, open the rendered card's project
   link in a fresh browser context as the local reviewer. Follow the published
   steps to the named object and first testable control. Check any additional
@@ -265,16 +289,51 @@ After writing:
   before recording each caption. Mark missing or ambiguous evidence in the card.
 - Verify `curl http://127.0.0.1:4174/api` shows the new cards with the
   expected statuses, and that re-running `build()` does not duplicate rows.
-- `.qa-review/dashboard/app.js`'s "Discuss with ChatGPT" links point to the
-  owner's OpenFarmPlanner ChatGPT project
-  (`https://chatgpt.com/g/g-p-6933f3a40ff481919089fd5e5df8d485/project`), not
-  generic `chatgpt.com`. Never regenerate or hand-edit that file as part of a
-  refresh; if it's ever touched for an unrelated reason, keep that link.
+- The project box ("Projekt wählen") and the "Discuss in …" links live in
+  `.qa-review/dashboard/app.js`. Its "Discuss in …" links (`CHAT_TARGETS`) point
+  to the owner's OpenFarmPlanner projects, in this order (Claude is the
+  current default and has the `D` shortcut):
+  1. Claude: `https://claude.ai/project/019fd150-0ca7-76bd-a2e4-85a67e2405a8`
+  2. Gemini: `https://gemini.google.com/notebook/ee780d2e-ba95-46ab-9cb6-189797ae0ee8`
+  3. ChatGPT: `https://chatgpt.com/g/g-p-6933f3a40ff481919089fd5e5df8d485/project`
+
+  Never use the generic `claude.ai`, `gemini.google.com` or `chatgpt.com`
+  start pages. Never regenerate or hand-edit `app.js` or `shortcuts.js` as
+  part of a refresh; if they're ever touched for an unrelated reason, keep all
+  three links and their order.
+
+## Project cleanup
+
+Each refresh creates projects for its cards. Once a card has left the
+dashboard, its projects only clutter the QA app's project list. After every
+sync, and after a refresh that archived cards:
+
+1. Run `python3 .qa-review/test-data/prune-projects.py` (dry run). It lists,
+   per QA account, the projects to `delete` (named only by archived cards of
+   issues no longer on the dashboard, or sharing their topic before " · "),
+   `unclear` ones (named by no card) and the ones it keeps: seed fixtures
+   (`qa-acceptance-*`), projects of current cards and their topic twins, and
+   projects younger than 24 hours.
+2. Check the `delete` list against the current cards. If a current card still
+   needs one of them, its card names it wrongly: fix the card instead.
+3. Run it again with `--apply` under the owner's standing authorization for
+   this cleanup in `docs/testing-and-ci.md` ("Keeping a local acceptance
+   dashboard on main"), within its terms. It signs in
+   as each QA account and uses the app's own project delete, so the projects
+   go to the trash and stay restorable (`POST /api/projects/<id>/restore/`).
+   It writes `archive/prune-projects-<timestamp>.json` and regenerates the
+   project links. It refuses when a current card needs an account to keep
+   more projects than a stated limit (e.g. "über 50 Projekte"); report that
+   instead of overriding it with `--allow-below-limit`.
+4. Never delete `unclear` projects or projects of other accounts. Never
+   delete projects permanently. List the `unclear` ones in the report so the
+   owner can decide.
 
 ## 5. Report
 
 List rows removed by the sync (and skips), then new, updated and archived
 cards with the outcome and a one-line reason.
+List the projects moved to the trash and the `unclear` ones.
 Report blocked checks and skipped writes. Surface every
 `problems`/contradiction prominently — don't bury a found regression in a
 card's detail fields without also saying so in your summary. If a live check
