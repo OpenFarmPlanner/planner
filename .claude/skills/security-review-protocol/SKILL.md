@@ -46,14 +46,12 @@ ask for per-PR human approval. Findings, missing coverage, failed execution,
 expired signatures or mismatched head/base/scope remain blocked. This is a
 verified local AI-assisted review, not a native cloud scan.
 
-If Codex is rejected or limited as well, post an owner-run Antigravity request
-from `docs/templates/antigravity-review-request.md` with its security part. The
-owner posts the resulting block, which the gate verifies as
-`antigravity_owner_reported` (`docs/security-automation.md`, "Owner-reported
-Antigravity security review"). Never post such a report yourself. Only when the
-owner reports Antigravity unavailable does a fresh session of the implementer's
-own provider follow; the order is in `docs/work-execution-queue.md`
-("Review fallback order").
+If Codex is rejected or limited as well, start a fresh session of the
+implementer's own provider yourself (the `claude-security` label or a new
+`@codex security review`); the order is in `docs/work-execution-queue.md`
+("Review fallback order"). Do not request or wait for Antigravity: it is
+optional, but an owner-posted report that the gate verifies as
+`antigravity_owner_reported` still counts. Never post such a report yourself.
 
 Follow the execution mode and independent review handoff in
 `docs/work-execution-queue.md`. A commissioned subscription worker can use an
