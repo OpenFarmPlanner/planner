@@ -14,12 +14,12 @@ from datetime import UTC, datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, Q
 
 from farm.services.seasons import add_months
 
 from .models import AccountTrustProfile, AccountTrustTransition, CropLibraryPublicationSwitchEvent
-from .trust import erase_trust_decisions_without_subject
+from .trust import erase_trust_decisions_without_subject, mark_superseded_chain
 
 User = get_user_model()
 
@@ -128,38 +128,17 @@ def _mark_superseded_records(*, dry_run: bool) -> int:
         with transaction.atomic():
             # The same lock as set_contributor_trust, so a new decision cannot interleave.
             User.objects.select_for_update().filter(pk=subject_id).first()
-            marked += _mark_chain(
+            marked += mark_superseded_chain(
                 AccountTrustTransition.objects.filter(subject_id=subject_id), dry_run=dry_run,
             )
     events = CropLibraryPublicationSwitchEvent.objects.filter(superseded_at__isnull=True)
     if events.count() > 1:
         with transaction.atomic():
             list(events.select_for_update())
-            marked += _mark_chain(CropLibraryPublicationSwitchEvent.objects.all(), dry_run=dry_run)
+            marked += mark_superseded_chain(
+                CropLibraryPublicationSwitchEvent.objects.all(), dry_run=dry_run,
+            )
     return marked
-
-
-def _mark_chain(
-    queryset: QuerySet[AccountTrustTransition] | QuerySet[CropLibraryPublicationSwitchEvent],
-    *,
-    dry_run: bool,
-) -> int:
-    current = queryset.filter(superseded_at__isnull=True)
-    oldest_current = current.order_by('created_at', 'id').first()
-    if oldest_current is None:
-        return 0
-    chain = list(
-        queryset.filter(created_at__gte=oldest_current.created_at)
-        .order_by('created_at', 'id').only('pk', 'created_at', 'superseded_at')
-    )
-    stale = []
-    for record, successor in zip(chain, chain[1:], strict=False):
-        if record.superseded_at is None:
-            record.superseded_at = successor.created_at
-            stale.append(record)
-    if stale and not dry_run:
-        queryset.model.objects.bulk_update(stale, ['superseded_at'])
-    return len(stale)
 
 
 def _delete_expired(

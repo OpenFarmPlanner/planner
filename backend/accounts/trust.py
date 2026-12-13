@@ -130,7 +130,10 @@ def set_contributor_trust(
     previous = profile.trust_level or AccountTrustProfile.TRUST_NEW
     if expected_level is not None and expected_level != previous:
         raise TrustChangeError('trust_level_changed', 'The trust level changed in the meantime.')
-    current = current_trust_decisions().filter(subject=subject)
+    chain = AccountTrustTransition.objects.filter(subject=subject)
+    # Rows from before supersession was recorded keep their own successor's date.
+    mark_superseded_chain(chain)
+    current = chain.filter(superseded_at__isnull=True)
     if previous == level:
         _ensure_reason_replaceable(current.order_by('-created_at', '-id').first(), cleaned_reason)
     else:
@@ -148,6 +151,39 @@ def set_contributor_trust(
 def current_trust_decisions() -> QuerySet[AccountTrustTransition]:
     """Decisions that are still their subject's current justification."""
     return AccountTrustTransition.objects.filter(superseded_at__isnull=True)
+
+
+def mark_superseded_chain(
+    queryset: QuerySet[AccountTrustTransition] | QuerySet[CropLibraryPublicationSwitchEvent],
+    *,
+    dry_run: bool = False,
+) -> int:
+    """Give every record of a chain that has a successor its supersession time.
+
+    A record is superseded when its successor was created. Repairs rows from
+    before ``superseded_at`` existed (#2531) without restarting their
+    retention period. The caller holds the chain's lock.
+
+    :param queryset: One chain: an account's decisions, or all switch events.
+    :param dry_run: Count the records without writing them.
+    :return: Number of records that received a supersession time.
+    """
+    current = queryset.filter(superseded_at__isnull=True)
+    oldest_current = current.order_by('created_at', 'id').first()
+    if oldest_current is None:
+        return 0
+    chain = list(
+        queryset.filter(created_at__gte=oldest_current.created_at)
+        .order_by('created_at', 'id').only('pk', 'created_at', 'superseded_at')
+    )
+    stale = []
+    for record, successor in zip(chain, chain[1:], strict=False):
+        if record.superseded_at is None:
+            record.superseded_at = successor.created_at
+            stale.append(record)
+    if stale and not dry_run:
+        queryset.model.objects.bulk_update(stale, ['superseded_at'])
+    return len(stale)
 
 
 def _ensure_reason_replaceable(current: AccountTrustTransition | None, reason: str) -> None:
@@ -201,6 +237,7 @@ def set_direct_publication_enabled(
         raise TrustChangeError(
             'publication_switch_unchanged', 'Direct publication already has this state.',
         )
+    mark_superseded_chain(CropLibraryPublicationSwitchEvent.objects.all())
     CropLibraryPublicationSwitchEvent.objects.filter(superseded_at__isnull=True).update(
         superseded_at=timezone.now(),
     )
@@ -241,11 +278,22 @@ def _redact_addresses_in_reasons(
     mentioning = Q(pk__in=[])
     for address in addresses:
         mentioning |= Q(reason__icontains=address)
-    rows = list(model.objects.filter(mentioning).only('pk', 'reason'))
-    pattern = re.compile('|'.join(re.escape(address) for address in addresses), re.IGNORECASE)
-    for row in rows:
-        row.reason = pattern.sub(REDACTED_REFERENCE, row.reason)
-    model.objects.bulk_update(rows, ['reason'])
+    pattern = _complete_addresses_pattern(addresses)
+    changed = []
+    for row in model.objects.filter(mentioning).only('pk', 'reason'):
+        redacted = pattern.sub(REDACTED_REFERENCE, row.reason)
+        if redacted != row.reason:
+            row.reason = redacted
+            changed.append(row)
+    model.objects.bulk_update(changed, ['reason'])
+
+
+def _complete_addresses_pattern(addresses: Sequence[str]) -> re.Pattern[str]:
+    """Match the addresses only as whole addresses, never inside a longer one."""
+    alternatives = '|'.join(re.escape(address) for address in addresses)
+    return re.compile(
+        rf'(?<![\w.%+-])(?:{alternatives})(?![\w-]|\.\w)', re.IGNORECASE,
+    )
 
 
 def erase_trust_decisions_without_subject() -> int:

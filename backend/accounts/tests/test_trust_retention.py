@@ -251,6 +251,29 @@ class TrustHistoryRetentionTests(TestCase):
         self.assertEqual(pause.superseded_at, resume.__class__.objects.get(pk=resume.pk).created_at)
         self.assertTrue(is_direct_publication_enabled())
 
+    def test_a_new_decision_keeps_the_successor_dates_of_legacy_rows(self) -> None:
+        first = self._decide(REVIEW, 'First')
+        second = self._decide(NEW, 'Second')
+        self._age(first, created=self._months_ago(10))
+        self._age(second, created=self._months_ago(8))
+        pause = set_direct_publication_enabled(enabled=False, actor=self.moderator, reason='A')
+        resume = set_direct_publication_enabled(enabled=True, actor=self.moderator, reason='B')
+        self._age(pause, created=self._months_ago(9))
+        self._age(resume, created=self._months_ago(7))
+
+        self._decide(DISABLED, 'Third')
+        set_direct_publication_enabled(enabled=False, actor=self.moderator, reason='C')
+
+        first.refresh_from_db()
+        second.refresh_from_db()
+        pause.refresh_from_db()
+        resume.refresh_from_db()
+        self.assertEqual(first.superseded_at, self._months_ago(8))
+        self.assertGreater(second.superseded_at, self._months_ago(1))
+        self.assertEqual(pause.superseded_at, self._months_ago(7))
+        result = expire_trust_history(now=self.now)
+        self.assertEqual((result.deleted_decisions, result.deleted_switch_changes), (1, 1))
+
     def test_a_second_run_changes_nothing(self) -> None:
         old = self._decide(REVIEW, 'Old')
         self._decide(NEW, 'Current')
@@ -379,6 +402,26 @@ class TrustHistoryRetentionTests(TestCase):
             scheduled_deletion_at=self.now - timedelta(days=1),
         )
         finalize_account_deletion(deletion=deletion)
+
+    def test_final_deletion_redacts_only_complete_addresses(self) -> None:
+        other = User.objects.create_user(username='other', email='other@example.com')
+        reason = (
+            'Like jocontributor@example.com, contributor@example.com.au, '
+            'contributor@example.community and contributor@example.com.'
+        )
+        decision = self._decide(REVIEW, reason, subject=other)
+        unrelated = self._decide(DISABLED, 'Like jocontributor@example.com', subject=other)
+
+        self._finalize(self.subject)
+
+        decision.refresh_from_db()
+        self.assertEqual(
+            decision.reason,
+            'Like jocontributor@example.com, contributor@example.com.au, '
+            f'contributor@example.community and {REDACTED_REFERENCE}.',
+        )
+        unrelated.refresh_from_db()
+        self.assertEqual(unrelated.reason, 'Like jocontributor@example.com')
 
     def test_final_deletion_removes_subject_history_and_the_moderators_identity(self) -> None:
         other = User.objects.create_user(username='other', email='other@example.com')
