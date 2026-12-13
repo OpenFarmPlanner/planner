@@ -33,8 +33,8 @@ const TRUST_LEVELS: readonly ContributorTrustLevel[] = [
 ];
 const COUNTED_STATUSES = ['pending', 'live', 'approved', 'partially_approved', 'rejected', 'reverted'] as const;
 const KNOWN_ERRORS = new Set([
-  'trust_level_changed', 'trust_level_unchanged', 'trust_reason_required', 'trust_reason_too_long',
-  'cannot_change_own_trust', 'trust_change_forbidden',
+  'trust_level_changed', 'trust_level_unchanged', 'trust_reason_unchanged', 'trust_reason_required',
+  'trust_reason_too_long', 'cannot_change_own_trust', 'trust_change_forbidden',
 ]);
 
 export interface ContributorTrustDialogProps {
@@ -47,7 +47,9 @@ export interface ContributorTrustDialogProps {
 /**
  * A moderator's reversible trust decision on one contributor (#2419). Takes
  * effect on the contributor's next contribution; every change needs a reason
- * and is kept in the history shown here. Trust never makes anyone a moderator.
+ * and is kept in the history shown here. Keeping the current level replaces
+ * the current reason (#2531); replaced entries expire after six months.
+ * Trust never makes anyone a moderator.
  */
 export default function ContributorTrustDialog({
   userId,
@@ -87,6 +89,10 @@ export default function ContributorTrustDialog({
     setReloadToken((value) => value + 1);
   };
 
+  const keepsLevel = detail !== null && level === detail.trust_level;
+  // The newest history entry is the current decision; retention never removes it.
+  const replacesReason = keepsLevel && detail.transitions.length > 0;
+
   const save = async (): Promise<void> => {
     if (!detail || busy) return;
     setBusy(true);
@@ -97,11 +103,14 @@ export default function ContributorTrustDialog({
       });
       setDetail(response.data);
       setReason('');
+      const savedName = response.data.display_name || t('library.anonymousAuthor');
       showGlobalSnackbar({
-        message: t(`${prefix}.saved`, {
-          name: response.data.display_name || t('library.anonymousAuthor'),
-          level: t(`${prefix}.levels.${response.data.trust_level}`),
-        }),
+        message: replacesReason
+          ? t(`${prefix}.reasonReplaced`, { name: savedName })
+          : t(`${prefix}.saved`, {
+            name: savedName,
+            level: t(`${prefix}.levels.${response.data.trust_level}`),
+          }),
         severity: 'success',
       });
       onChanged?.();
@@ -119,7 +128,7 @@ export default function ContributorTrustDialog({
     ? t('common:disabledReasons.busy')
     : !detail?.can_change
       ? t(`${prefix}.cannotChange`)
-      : level === detail.trust_level
+      : keepsLevel && !replacesReason
         ? t(`${prefix}.chooseOtherLevel`)
         : trimmedReason === ''
           ? t(`${prefix}.reasonRequired`)
@@ -206,6 +215,7 @@ export default function ContributorTrustDialog({
             )}
             <Stack spacing={0.5}>
               <Typography component="h3" variant="subtitle2">{t(`${prefix}.history`)}</Typography>
+              <Typography variant="caption" color="text.secondary">{t(`${prefix}.historyRetention`)}</Typography>
               {detail.transitions.length === 0 ? (
                 <Typography variant="body2" color="text.secondary">{t(`${prefix}.noHistory`)}</Typography>
               ) : (
@@ -213,12 +223,18 @@ export default function ContributorTrustDialog({
                   {detail.transitions.map((transition) => (
                     <Box component="li" key={`${transition.created_at}-${transition.to_level}`}>
                       <Typography variant="body2">
-                        {t(`${prefix}.transition`, {
-                          date: formatDate(transition.created_at),
-                          from: t(`${prefix}.levels.${transition.from_level}`),
-                          to: t(`${prefix}.levels.${transition.to_level}`),
-                          name: transition.actor?.display_name || t('library.anonymousAuthor'),
-                        })}
+                        {transition.from_level === transition.to_level
+                          ? t(`${prefix}.reasonReplacedEntry`, {
+                            date: formatDate(transition.created_at),
+                            level: t(`${prefix}.levels.${transition.to_level}`),
+                            name: transition.actor?.display_name || t('library.anonymousAuthor'),
+                          })
+                          : t(`${prefix}.transition`, {
+                            date: formatDate(transition.created_at),
+                            from: t(`${prefix}.levels.${transition.from_level}`),
+                            to: t(`${prefix}.levels.${transition.to_level}`),
+                            name: transition.actor?.display_name || t('library.anonymousAuthor'),
+                          })}
                       </Typography>
                       {transition.reason ? (
                         <Typography
@@ -242,7 +258,9 @@ export default function ContributorTrustDialog({
         {detail?.can_change ? (
           <DisabledActionTooltip title={saveDisabledReason}>
             <Button variant="contained" disabled={saveDisabledReason !== ''} onClick={() => void save()}>
-              {busy ? t('library.moderation.saving') : t(`${prefix}.save`)}
+              {busy
+                ? t('library.moderation.saving')
+                : t(replacesReason ? `${prefix}.replaceReason` : `${prefix}.save`)}
             </Button>
           </DisabledActionTooltip>
         ) : null}

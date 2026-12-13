@@ -16,7 +16,9 @@ without the account's identity, and how to roll the cleanup out.
    reactivates the account unchanged, including its memberships and its
    contributor trust level. The restore locks the deletion request, so it and
    the final deletion of the same account cannot interleave.
-3. **Final deletion.** The nightly `purge_deleted_accounts` command calls
+3. **Final deletion.** The nightly `purge_deleted_accounts` command (which
+   afterwards also applies the [trust history retention](./account-trust-levels.md#retention-of-trust-and-moderation-data))
+   calls
    `accounts.services.finalize_account_deletion` for every request whose
    window has ended. Each account is deleted in its own transaction with the
    request and the `User` row locked (`SELECT … FOR UPDATE`). The function
@@ -61,8 +63,9 @@ never by matching a name or label (#1891).
 | `PublicCrop`, its revisions, trade names, reports, status events, discussions, change proposals, species and plant-health proposals and revisions | Kept, with every account reference cleared (`SET_NULL`). Public views show the anonymous label; curation state, sources, outcomes and moderator notes stay. |
 | `field_provenance` on `PublicCrop` and `PublicCropRevision` (#2418) | `author_id`/`author_label` and `reviewed_by_id`/`reviewed_by_label` of the account cleared; status, protection, sources, scope and revision stay. |
 | Contributions (#2416, #2502) | The proposal stays with its outcome, source project and moderator notes; contributor and project read views show no name. |
-| `AccountTrustProfile` and `AccountTrustTransition` about the account (#2419) | Deleted, reasons included (`accounts.trust.erase_trust_data_of_account`). |
-| `AccountTrustTransition` decided by the account, `CropLibraryPublicationSwitchEvent` changed by it | Kept for the other accounts' current state and justification; the actor reference is cleared. |
+| `AccountTrustProfile` and `AccountTrustTransition` about the account (#2419) | Deleted, current and superseded decisions and their reasons included (`accounts.trust.erase_trust_data_of_account`). The subject reference also cascades, so deleting the account row any other way deletes them too (#2531). |
+| `AccountTrustTransition` decided by the account, `CropLibraryPublicationSwitchEvent` changed by it | Kept for the other accounts' current state and justification; the actor reference is cleared. Superseded ones expire six calendar months after supersession like all trust history ([account-trust-levels.md](./account-trust-levels.md#retention-of-trust-and-moderation-data)). |
+| The account's email addresses inside the remaining trust and switch reasons | Replaced by `[…]` (exact, case-insensitive match of `User.email` and its `EmailAddress` rows). Names are not matched; moderators are asked not to name other accounts in reasons. |
 | `Feedback` | Message, route and project name stay for product evaluation. On the account's feedback, and on anonymous feedback whose contact address exactly matches one of its addresses (case-insensitive), the account link, contact address and contact consent are cleared. |
 | Django admin `LogEntry` by the account | Deleted (cascade). |
 | Django admin `LogEntry` about the account or the rows deleted with it | Deleted; their `object_repr` copies the address or username. |
@@ -105,9 +108,10 @@ pdm run python manage.py purge_deleted_accounts --legacy-anonymized --dry-run
 pdm run python manage.py purge_deleted_accounts --legacy-anonymized
 ```
 
-The cleanup also deletes trust decisions whose subject no longer exists:
-only the deletion of an account leaves a decision without subject. It is
-idempotent; a second run reports `Finalized 0 accounts.`
+Trust decisions whose subject no longer exists (left by finalizations before
+the subject reference cascaded) are deleted by every run of the command, as
+part of the trust history retention (#2531). The cleanup is idempotent; a
+second run reports `Finalized 0 accounts.`
 
 A management command rather than a data migration, because it runs the same
 tested code as every new deletion (a migration could only use historical

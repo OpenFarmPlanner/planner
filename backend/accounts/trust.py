@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from .models import AccountTrustProfile, AccountTrustTransition, CropLibraryPublicationSwitchEvent
@@ -13,6 +16,8 @@ from .models import AccountTrustProfile, AccountTrustTransition, CropLibraryPubl
 User = get_user_model()
 
 TRUST_REASON_MAX_LENGTH = 500
+# Replaces a deleted account's address in other accounts' moderation reasons.
+REDACTED_REFERENCE = '[…]'
 VALID_TRUST_LEVELS = frozenset(level for level, _label in AccountTrustProfile.TRUST_LEVEL_CHOICES)
 
 
@@ -104,6 +109,12 @@ def set_contributor_trust(
     Trust never grants a role: it only decides how the subject's crop-library
     contributions are routed. ``expected_level`` guards against two
     moderators deciding on the same account at once.
+
+    Choosing the current level again replaces the reason of the current
+    decision, e.g. to remove details it no longer needs (#2531). Either way
+    the new decision becomes the account's current justification and the
+    previous one is superseded, which starts its retention period
+    (``accounts.trust_retention``).
     """
     _require_contributor_trust()
     if level not in VALID_TRUST_LEVELS:
@@ -119,14 +130,12 @@ def set_contributor_trust(
     previous = profile.trust_level or AccountTrustProfile.TRUST_NEW
     if expected_level is not None and expected_level != previous:
         raise TrustChangeError('trust_level_changed', 'The trust level changed in the meantime.')
+    current = current_trust_decisions().filter(subject=subject)
     if previous == level:
-        raise TrustChangeError('trust_level_unchanged', 'The account already has this trust level.')
-    profile.trust_level = level
-    update_fields = ['trust_level', 'updated_at']
-    if level == AccountTrustProfile.TRUST_ESTABLISHED:
-        profile.established_at = timezone.now()
-        update_fields.append('established_at')
-    profile.save(update_fields=update_fields)
+        _ensure_reason_replaceable(current.order_by('-created_at', '-id').first(), cleaned_reason)
+    else:
+        _apply_trust_level(profile, level)
+    current.update(superseded_at=timezone.now())
     return AccountTrustTransition.objects.create(
         subject=subject,
         actor=actor,
@@ -134,6 +143,26 @@ def set_contributor_trust(
         to_level=level,
         reason=cleaned_reason,
     )
+
+
+def current_trust_decisions() -> QuerySet[AccountTrustTransition]:
+    """Decisions that are still their subject's current justification."""
+    return AccountTrustTransition.objects.filter(superseded_at__isnull=True)
+
+
+def _ensure_reason_replaceable(current: AccountTrustTransition | None, reason: str) -> None:
+    if current is None:
+        raise TrustChangeError('trust_level_unchanged', 'The account already has this trust level.')
+    if current.reason == reason:
+        raise TrustChangeError('trust_reason_unchanged', 'The reason is unchanged.')
+
+
+def _apply_trust_level(profile: AccountTrustProfile, level: str) -> None:
+    """Store a new level; ``established_at`` is kept only while the account is trusted."""
+    profile.trust_level = level
+    is_established = level == AccountTrustProfile.TRUST_ESTABLISHED
+    profile.established_at = timezone.now() if is_established else None
+    profile.save(update_fields=['trust_level', 'established_at', 'updated_at'])
 
 
 def direct_publication_switch_state() -> DirectPublicationSwitchState:
@@ -172,34 +201,59 @@ def set_direct_publication_enabled(
         raise TrustChangeError(
             'publication_switch_unchanged', 'Direct publication already has this state.',
         )
+    CropLibraryPublicationSwitchEvent.objects.filter(superseded_at__isnull=True).update(
+        superseded_at=timezone.now(),
+    )
     return CropLibraryPublicationSwitchEvent.objects.create(
         direct_publication_enabled=enabled, actor=actor, reason=cleaned_reason,
     )
 
 
-def erase_trust_data_of_account(user_id: int) -> None:
+def erase_trust_data_of_account(user_id: int, *, email_addresses: Sequence[str] = ()) -> None:
     """Delete an account's trust data and remove it from other moderation records (#2307).
 
     The account's trust profile and every decision about it, with its reason,
     are deleted. Decisions the account made as a moderator about other
     accounts, and its switch changes, stay for their subjects without the
     reference to it; their reasons justify the other accounts' current state.
+    The account's exact email addresses are also removed from the reasons
+    that remain (#2531); names are not matched, as elsewhere in #2307.
 
     :param user_id: Primary key of the account being deleted.
+    :param email_addresses: The account's known email addresses.
     :return: None.
     """
     AccountTrustProfile.objects.filter(user_id=user_id).delete()
     AccountTrustTransition.objects.filter(subject_id=user_id).delete()
     AccountTrustTransition.objects.filter(actor_id=user_id).update(actor=None)
     CropLibraryPublicationSwitchEvent.objects.filter(actor_id=user_id).update(actor=None)
+    for model in (AccountTrustTransition, CropLibraryPublicationSwitchEvent):
+        _redact_addresses_in_reasons(model, email_addresses)
+
+
+def _redact_addresses_in_reasons(
+    model: type[AccountTrustTransition] | type[CropLibraryPublicationSwitchEvent],
+    email_addresses: Sequence[str],
+) -> None:
+    addresses = [address for address in email_addresses if address]
+    if not addresses:
+        return
+    mentioning = Q(pk__in=[])
+    for address in addresses:
+        mentioning |= Q(reason__icontains=address)
+    rows = list(model.objects.filter(mentioning).only('pk', 'reason'))
+    pattern = re.compile('|'.join(re.escape(address) for address in addresses), re.IGNORECASE)
+    for row in rows:
+        row.reason = pattern.sub(REDACTED_REFERENCE, row.reason)
+    model.objects.bulk_update(rows, ['reason'])
 
 
 def erase_trust_decisions_without_subject() -> int:
     """Delete decisions whose subject account no longer exists.
 
-    A decision only loses its subject when that account is deleted, so these
-    rows are leftovers of deleted accounts (earlier finalizations kept them
-    without reference and reason). Used by the legacy cleanup.
+    Leftovers of accounts deleted before the subject reference cascaded
+    (#2531); earlier finalizations kept them without reference and reason.
+    Used by the legacy cleanup and the trust history retention.
 
     :return: Number of deleted decisions.
     """

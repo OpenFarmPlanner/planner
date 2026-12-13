@@ -23,6 +23,7 @@ for every account ([Rate limits](#rate-limits)).
 - [Moderated crop-library contributions](#moderated-crop-library-contributions)
 - [Risk-based contributions](#risk-based-contributions) (#2419)
   - [Activation](#activation)
+- [Retention of trust and moderation data](#retention-of-trust-and-moderation-data) (#2531)
 - [Provenance flags](#provenance-flags)
 - [Registration hardening](#registration-hardening) (incl. activation email resend)
 - [Settings reference](#settings-reference)
@@ -44,15 +45,22 @@ them *Standard* and *Vertrauenswürdig*.
 Moderators change a level in the moderation page (*Beitragsstufe*), always
 with a reason; `accounts.trust.set_contributor_trust()` records each change
 as an `AccountTrustTransition` (subject, actor, from, to, reason, time) and
-refuses a stale decision (`409 trust_level_changed`), an unchanged level and a
-change of the moderator's own level. Changing the level of another moderator,
+refuses a stale decision (`409 trust_level_changed`) and a change of the
+moderator's own level. Keeping the current level with a new reason
+(*Grund ersetzen*) replaces the reason of the current decision, for example
+to remove details it no longer needs; it is recorded as a decision with the
+same from and to level, and is refused without a current decision
+(`trust_level_unchanged`) or with the same reason (`trust_reason_unchanged`).
+The newest decision is the current one; every earlier one is superseded and
+expires ([Retention](#retention-of-trust-and-moderation-data)). Changing the level of another moderator,
 staff member or superuser needs a library admin. A decision takes effect on
 the account's next request: the policy reads the stored level every time.
 `grant_established_trust()` remains for tests, E2E fixtures and local
 development data. Final account deletion deletes the account's trust profile
-and every transition about it, reasons included, and clears it as the actor of
+and every transition about it, reasons included, clears it as the actor of
 transitions about other accounts and of switch changes, whose reasons still
-justify those accounts' state (#2307, [account-deletion.md](./account-deletion.md)).
+justify those accounts' state, and removes its exact email addresses from
+those reasons (#2307, #2531, [account-deletion.md](./account-deletion.md)).
 Restoring the account within the recovery window keeps its level.
 
 ## No automatic promotion
@@ -778,6 +786,101 @@ moderator-only editor (#2417), API token and declared agent, restricted
 levels (private project writes still allowed), the emergency switch, invalid
 values, the pending cap, grant/revoke audit and authorization, the feed,
 "seen", the revert with conflicts and provenance, and the grouped summary.
+
+## Retention of trust and moderation data
+
+Issue #2531 sets how long the trust records of #2419 are kept while the
+account exists. The owner approved the period on 2026-12-11: **superseded
+classifications and reasons are deleted at the latest six calendar months
+after they were superseded**, earlier when their purpose ends. Six months
+leaves room for follow-up questions and the review of recent moderation
+decisions while limiting the stored history; it is the chosen operational
+maximum, not a statutory retention period. The current level and the reason
+that justifies it are kept separately, as long as the account exists and the
+classification is needed for moderating it. No other retention exception,
+hashed ban list, reputation score or automatic promotion exists.
+
+The privacy policy text for this rule is published by #2528 from the strings
+fixed in #2531; this implementation matches them, including the 14-day
+recovery window of the final deletion ([account-deletion.md](./account-deletion.md)).
+
+### What is stored, why and for how long
+
+| Data | Where | Purpose | Retention |
+| --- | --- | --- | --- |
+| Current level | `AccountTrustProfile.trust_level` | Routes the account's library contributions | While the account exists; deleted with it |
+| Current decision: from/to level, reason, moderator, time | Newest `AccountTrustTransition` of the account (`superseded_at` empty) | Explains and lets moderators review the current level | While it is current; a new decision or replaced reason supersedes it |
+| Superseded decisions and reasons | Older `AccountTrustTransition` rows (`superseded_at` set) | Follow-up questions and review of recent decisions | Deleted six calendar months after `superseded_at` at the latest |
+| `established_at` | `AccountTrustProfile` | When the current trusted level was granted | Only while the account is trusted; cleared when a moderator sets another level. After a promotion that migration 0022 revoked: until six calendar months after `automatic_trust_revoked_at` |
+| `automatic_trust_revoked_at` | `AccountTrustProfile` | Audit marker of the revoked automatic promotion (#2413) | Cleared six calendar months after the revocation |
+| `write_limit_lifted_at` | `AccountTrustProfile` | None since #2376 | Cleared by the next cleanup run |
+| Emergency switch: state, reason, moderator, time | `CropLibraryPublicationSwitchEvent` | The newest row is the current switch state and its reason | Current row kept; superseded rows deleted six calendar months after `superseded_at` at the latest |
+| Moderation markers on contributions (seen/reverted by and at) | `PublicCropChangeProposal` | Part of the contribution record | Follow the contribution ([account-deletion.md](./account-deletion.md) clears the account references) |
+| Moderator summary notification | `Notification` | Counts for the moderator | Follows notification retention |
+
+Moderators read the current and superseded decisions in the trust dialog
+(`GET /public-crops/contributor-trust/<user_id>/`, at most the newest
+entries) and the switch history on the moderation page. The records are not
+part of project history, undo or the self-service data export, and nothing
+restores them. Database backups follow the deletion contract in
+[account-deletion.md](./account-deletion.md#rollout-rollback-and-backups):
+after a restore, the next cleanup run deletes again what is due.
+
+Moderators record factual, contribution-related reasons and leave out details
+about the contributor's private life or sensitive data; the reason field says
+so. When a level is reviewed or challenged and its reason contains details it
+no longer needs, the moderator replaces the reason; the old one is then
+superseded and expires like any other.
+
+### Supersession and the deadline
+
+- `superseded_at` is set in the same transaction that records the newer
+  decision (with the subject's account row locked) or the newer switch change
+  (with the newest switch row locked). The clock starts then; signing in,
+  viewing the account or contributing never moves it.
+- The deadline is `superseded_at` plus six calendar months in UTC, same day
+  and time of day; a day the target month lacks becomes its last day
+  (31 August → 28 or 29 February). `accounts.trust_retention.retention_deadline()`
+  is the one implementation.
+- The cleanup deletes a record once its deadline is less than two days away
+  (`TRUST_HISTORY_CLEANUP_LEAD`), so a daily run keeps the maximum even when
+  one run fails. Earlier deletion is allowed by the rule; later is not.
+- Expiry never touches the profile's level or the current decision of an
+  account, nor the newest switch row, so it cannot lift
+  `review_required` or `contributions_disabled`, promote an account, resume
+  direct publication or change project permissions. Expiring a profile
+  timestamp never changes the level or `updated_at`.
+
+### The cleanup
+
+`accounts.trust_retention.expire_trust_history()` runs at the end of the daily
+`purge_deleted_accounts` command, after the due account deletions:
+
+1. **Mark.** A record that is not the newest of its chain (per account, or the
+   switch) but has no `superseded_at` gets its successor's `created_at`. This
+   is the one-time path for rows written before migration `accounts/0024`
+   and repairs a concurrent first switch change; afterwards it finds nothing.
+2. **Delete** superseded decisions and switch changes that are due, in
+   batches of 500 rows per transaction, oldest first. The delete re-checks
+   `superseded_at`, so a decision that becomes current during the run is
+   never removed.
+3. **Delete** decisions without an account (left by deletions before the
+   subject reference cascaded).
+4. **Clear** the profile timestamps above.
+
+Every step is idempotent: a second run finds nothing, and a failed run is
+completed by the next one. The command prints one `Trust history:` line with
+the counts; `--dry-run` prints what it would do and changes nothing (it
+counts deletions from the stored `superseded_at`, before step 1 marks older
+rows). A failure is logged and makes the command exit non-zero after the
+account deletions were attempted, and the next run retries.
+
+**Schedule (Ops).** The schedule lives in the Ops repository, not here. The
+six-month maximum holds only if `purge_deleted_accounts` runs **at least once
+a day** in production and staging and a non-zero exit **alerts the operator**
+the same way as the other nightly jobs; two consecutive failed runs use up the
+two-day lead. Production activation of contributor trust (#2528) presupposes
+this schedule.
 
 ## Provenance flags
 

@@ -1266,6 +1266,51 @@ describe('PublicLibraryModerationPage', () => {
     expect(await within(dialog).findByText('Verlässliche Quellen')).toBeInTheDocument();
   });
 
+  it('replaces the reason of the current decision without changing the level (#2531)', async () => {
+    const current = {
+      from_level: 'new', to_level: 'review_required', reason: 'Spam von mara@example.com',
+      actor: { display_name: 'Moderation' }, created_at: '2026-12-10T08:00:00Z',
+    };
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    apiMocks.contributorTrust.mockResolvedValue({
+      data: trustDetail({ trust_level: 'review_required', transitions: [current] }),
+    });
+    apiMocks.setContributorTrust.mockResolvedValue({
+      data: trustDetail({
+        trust_level: 'review_required',
+        transitions: [{
+          ...current, from_level: 'review_required', reason: 'Wiederholt ungeprüfte Werte',
+          created_at: '2026-12-12T08:00:00Z',
+        }, current],
+      }),
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    expect(
+      await within(dialog).findByText('Ersetzte Einträge werden spätestens 6 Monate danach gelöscht.'),
+    ).toBeInTheDocument();
+    const replace = within(dialog).getByRole('button', { name: 'Grund ersetzen' });
+    expect(replace).toBeDisabled();
+
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Wiederholt ungeprüfte Werte');
+    await user.click(replace);
+
+    await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
+      level: 'review_required', reason: 'Wiederholt ungeprüfte Werte', expected_level: 'review_required',
+    }));
+    expect(
+      await within(dialog).findByText(/Grund für „Prüfung erforderlich“ ersetzt \(Moderation\)/),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: /^Standard/ }));
+    expect(within(dialog).getByRole('button', { name: 'Stufe speichern' })).toBeInTheDocument();
+  });
+
   it('shows the trust level as read-only when the moderator may not change it', async () => {
     apiMocks.liveContributions.mockResolvedValue({
       data: { count: 1, next: null, previous: null, results: [liveContribution()] },
