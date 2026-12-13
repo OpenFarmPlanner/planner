@@ -164,6 +164,11 @@ for (const [width, height] of [[375, 800], [768, 900], [1024, 900], [1440, 900],
         await expect(page.getByRole('option', { name: 'Other scoped name', exact: true })).toBeVisible();
         await expect(page.getByRole('option', { name: localName, exact: true })).toHaveCount(0);
       }
-    } finally { await resetE2EScenario(request, scenario); }
+    } catch (error) {
+      // After a timeout the request context is closed; keep the original failure visible (#2592).
+      await resetE2EScenario(request, scenario).catch(() => undefined);
+      throw error;
+    }
+    await resetE2EScenario(request, scenario);
   });
 }
