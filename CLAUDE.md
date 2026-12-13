@@ -669,7 +669,7 @@ content patterns live, commented, in the triage step's `env` block.
 - **Completion gate:** an isolated job loads review policy from the immutable
   PR base without running PR code; the required `quality` job explicitly fails
   unless it passes. It requires validated final-head/scope completion
-  evidence (Claude, Codex or the automatic Gemini review), an owner-reported
+  evidence (Claude, Codex or the Gemini review), an owner-reported
   Antigravity security review, an intentional triage exemption, or an
   explicitly approved human contingency. Gemini security findings for the head
   block it. A skipped
@@ -677,9 +677,12 @@ content patterns live, commented, in the triage step's `env` block.
   approval. Workflow self-change/own-fix guards do not certify
   a required review. First installation needs explicit human bootstrap approval.
   See `docs/security-automation.md` for exact commands and recovery.
-- **Gemini reviewer:** `.github/workflows/gemini-pr.yml` reviews every eligible
-  PR (the same exemptions, plus `skip-gemini`; the `gemini-review` label re-runs
-  it) with the `GEMINI_API_KEY` secret. It loads its code and prompt from the
+- **Gemini reviewer:** `.github/workflows/gemini-pr.yml` reviews the current
+  head only when the coordinator adds the `gemini-review` label because Gemini
+  is next in the review order (the same exemptions, plus `skip-gemini`), with
+  the `GEMINI_API_KEY` secret and `gemini-4-hydrogen` by default
+  (`GEMINI_REVIEW_MODEL` selects another model, such as the paid-only
+  `gemini-4-neon`). It loads its code and prompt from the
   base, checks out and runs no PR code, gives the model no tools, posts and
   fixes nothing, and uploads deterministically validated evidence
   (`gemini_completed`). See `docs/security-automation.md` ("Automatic Gemini

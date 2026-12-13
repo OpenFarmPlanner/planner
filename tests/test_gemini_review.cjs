@@ -72,6 +72,7 @@ test('only one normally finished candidate with a JSON answer is accepted', () =
   assert.deepEqual(parseResponse(200, apiBody(JSON.stringify(clean()))), { review: clean(), modelVersion: 'gemini-test' });
   for (const [status, body, reason] of [
     [429, '', /quota or rate limit/],
+    [402, '', /billing: no free tier or prepaid credits/],
     [500, '', /HTTP 500/],
     [200, 'not json', /not JSON/],
     [200, JSON.stringify({ candidates: [] }), /exactly one candidate/],
@@ -176,7 +177,7 @@ test('a run writes evidence bound to its run, attempt, head, base and scope', as
   };
   const { args, outputs } = runArgs(pullRequestApi({ files }), { GEMINI_API_KEY: 'test-key' }, model, directory);
   const report = await run(args);
-  assert.equal(request.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent');
+  assert.equal(request.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent');
   assert.equal(request.options.headers['x-goog-api-key'], 'test-key');
   assert.doesNotMatch(request.url + request.options.body, /test-key/);
   assert.equal(request.body.tools, undefined);

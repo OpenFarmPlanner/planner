@@ -1,7 +1,12 @@
-# Automatic Gemini code and security review for pull requests.
+# Gemini code and security review for pull requests, on request only.
 #
-# A third reviewer of its own model family next to Claude (claude-pr.yml) and
-# Codex. The job checks out no code and runs no PR code. It loads the trusted
+# A reviewer of its own model family next to Claude (claude-pr.yml) and Codex.
+# It runs only when the `gemini-review` label is added: the coordinator adds it
+# when a PR needs a second code review or a security review and Gemini is next
+# in the review order (docs/work-execution-queue.md, "Review fallback order").
+# A push does not re-run it; the coordinator re-adds the label for a new head.
+#
+# The job checks out no code and runs no PR code. It loads the trusted
 # reviewer, its prompt and the project rules from the PR's base commit, reads
 # the PR through the GitHub API as data, and sends it to the Gemini API with no
 # tools: the model can only answer. Its JSON answer is validated
@@ -11,40 +16,39 @@
 # the findings are in the job log and the evidence artifact.
 #
 # The security-review-completion gate (ci.yml) accepts a clean result as
-# `gemini_completed` and blocks on reported security findings. Setup, the
-# evidence contract and the residual risks are in docs/security-automation.md
-# ("Automatic Gemini review").
+# `gemini_completed` and blocks on reported security findings until a new
+# push. Setup, the evidence contract and the residual risks are in
+# docs/security-automation.md ("Automatic Gemini review").
 
 name: Gemini PR Review
 
 "on":
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    types: [labeled]
 
 permissions: {}
 
-# One run per PR; a newer push cancels the running review. Labels other than
-# the re-run label get a unique group so they cannot cancel a running review.
+# One review per PR at a time; re-adding the label restarts it. Other labels
+# get a unique group so they cannot cancel a running review.
 concurrency:
   group: >-
     gemini-pr-${{ github.event.pull_request.number }}${{
-    (github.event.action == 'labeled' && github.event.label.name != 'gemini-review')
-    && format('-ignored-{0}', github.run_id) || '' }}
+    github.event.label.name != 'gemini-review' && format('-ignored-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   review:
     name: Gemini review
-    # The same exemptions as the Claude review (drafts, forks without secrets,
-    # Dependabot, skip-claude), plus skip-gemini for this reviewer alone. The
-    # gemini-review label re-runs the review of the current head.
+    # Only the gemini-review label starts a review of the current head, with the
+    # same exemptions as the Claude review (drafts, forks without secrets,
+    # Dependabot, skip-claude) plus skip-gemini for this reviewer alone.
     if: >-
+      github.event.label.name == 'gemini-review' &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       !contains(github.event.pull_request.labels.*.name, 'skip-claude') &&
-      !contains(github.event.pull_request.labels.*.name, 'skip-gemini') &&
-      (github.event.action != 'labeled' || github.event.label.name == 'gemini-review')
+      !contains(github.event.pull_request.labels.*.name, 'skip-gemini')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

@@ -589,19 +589,33 @@ therefore could not use it for itself and needed the existing gate.
 #### Automatic Gemini review
 
 Owner decision 2026-12-13 (see [Security decisions](#2026-12-13--automatic-gemini-review-as-a-third-model-family)).
-`.github/workflows/gemini-pr.yml` reviews every eligible PR automatically: on
-`opened`, `synchronize`, `reopened`, `ready_for_review`, and when the
-`gemini-review` label is added (a re-run of the current head). It skips the same
-PRs as the Claude review (drafts, forks, Dependabot, `skip-claude`) and PRs
-labeled `skip-gemini`. It needs no other provider's allowance.
+`.github/workflows/gemini-pr.yml` reviews the current head only when the
+`gemini-review` label is added. The coordinator adds it when the PR needs a
+second code review or a security review and Gemini is next in the
+[review fallback order](work-execution-queue.md#review-fallback-order); a push
+does not re-run it, so for a new head the coordinator removes and re-adds the
+label. It skips the same PRs as the Claude review (drafts, forks, Dependabot,
+`skip-claude`) and PRs labeled `skip-gemini`. It needs no other provider's
+allowance.
 
 One-time setup: create a Gemini API key in Google AI Studio and store it as the
 repository secret `GEMINI_API_KEY`. Optionally set the repository variable
-`GEMINI_REVIEW_MODEL` (default `gemini-2.5-pro`). Without the key the job
-records `gemini_unavailable` and succeeds; the gate then ignores Gemini. The key
-is billed by the Gemini API (free tier or pay-as-you-go), not through a Google AI
-Pro or Ultra subscription: those apply only when signing in to Gemini CLI with
-a Google account ([Gemini CLI quotas and pricing](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/quota-and-pricing.md)).
+`GEMINI_REVIEW_MODEL`. Without the key the job records `gemini_unavailable` and
+succeeds; the gate then ignores Gemini. The key is billed by the Gemini API
+(free tier, prepaid credits or pay-as-you-go), not through a Google AI Pro or
+Ultra subscription: those apply only when signing in to Gemini CLI with a Google
+account ([Gemini CLI quotas and pricing](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/quota-and-pricing.md)).
+
+The default model is Gemini 4 Hydrogen (`gemini-4-hydrogen`), which third-party
+sources list on the Gemini API free tier. To use the paid-only Gemini 4 Neon,
+set the repository variable `GEMINI_REVIEW_MODEL` to `gemini-4-neon`; deleting
+the variable returns to the default. Any ID must match
+`gemini-<version>[-<variant>]` and support `generateContent` with
+`responseJsonSchema`. Both IDs were confirmed through the API's model list with
+the repository key on 2026-12-13. A project with billing enabled is not on the
+free tier: with depleted prepaid credits every request fails with HTTP 402, which
+the job reports as `gemini_failed` (the gate then ignores Gemini and the
+coordinator moves to the next step of the order).
 
 What the job does, with `contents: read` and `pull-requests: read` only:
 
@@ -645,6 +659,10 @@ uploaded, so the gate ignores its Gemini evidence. Gemini failures never block
 another route; a still-running Gemini review keeps the gate polling only when
 the Claude route has failed for good. The blocking reason names the Gemini
 state when Gemini did not decide.
+
+Gemini findings cannot be dismissed. Security findings block that head until a
+push replaces it; the new head needs a new review (the label again), and the
+old head's findings no longer apply.
 
 Like the other provider routes, the gate policy is loaded from the PR base, so
 the PR that introduced this route could not use it for itself.
@@ -730,7 +748,10 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 
 ### 2026-12-13 — Automatic Gemini review as a third model family
 
-The owner decided to add Gemini as an automatic third reviewer. Two options were
+The owner decided to add Gemini as a third reviewer, started by the coordinator
+through the `gemini-review` label only when Gemini is next in the review order
+(not on every push), with Gemini 4 Hydrogen as the default model and no way to
+dismiss findings. Two options were
 compared: the Jules API and the official `google-github-actions/run-gemini-cli`
 action. Jules is excluded: its API is an alpha, and Google announced on
 2026-10-29 that Jules becomes read-only after 2026-11-11 and shuts down on
@@ -757,7 +778,7 @@ Accepted residual risks:
 - A security finding the owner considers a false positive blocks the head; the
   fix is a new head and a new review, as for Antigravity findings.
 - The PR title, description, patches and changed files go to the Gemini API.
-  The repository is public; on the unpaid tier, Google may use the data to
+  The repository is public; on the free tier, Google may use the data to
   improve its products (Gemini API terms).
 - A Gemini review still running when another route completes does not hold the
   gate; findings it publishes later block the next evaluation of that head.

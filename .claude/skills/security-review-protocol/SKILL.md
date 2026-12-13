@@ -35,9 +35,10 @@ human confirmation or reaction on that route. Request delivery and ordinary
 code reviews are not security completion. The manual contingency below applies
 when provider evidence is unavailable, not to verified native completion.
 
-The automatic Gemini review (`gemini-pr.yml`) needs no request: a clean result
+The Gemini review (`gemini-pr.yml`) runs when the coordinator adds the
+`gemini-review` label because Gemini is next in the review order: a clean result
 of the exact head, base and scope passes the gate as `gemini_completed`, and its
-security findings block the head until a new head fixes them. Read its findings
+security findings block the head until a new head fixes them (no dismissal). Read its findings
 in the `Gemini review` job log; it fixes nothing itself
 (`docs/security-automation.md`, "Automatic Gemini review").
 

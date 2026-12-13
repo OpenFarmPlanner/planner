@@ -7,7 +7,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DEFAULT_MODEL = 'gemini-2.5-pro';
+// Gemini 4 Hydrogen; the paid-only Gemini 4 Neon is selected with the GEMINI_REVIEW_MODEL variable.
+const DEFAULT_MODEL = 'gemini-4-hydrogen';
 const MODEL_PATTERN = /^gemini-[0-9a-z][0-9a-z.-]{0,62}$/;
 const API_ROOT = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const PROMPT_PATH = '.github/scripts/gemini-review-prompt.md';
@@ -157,6 +158,7 @@ function buildRequest({ head, data, promptTemplate, rules, nonce }) {
 // Returns the model's JSON answer or throws a ReviewProblem with a fixed reason.
 function parseResponse(status, text) {
   if (status === 429) throw new ReviewProblem('Gemini API quota or rate limit reached (HTTP 429)');
+  if (status === 402) throw new ReviewProblem('Gemini API billing: no free tier or prepaid credits left (HTTP 402)');
   if (status !== 200) throw new ReviewProblem(`Gemini API request failed (HTTP ${status})`);
   let body;
   try { body = JSON.parse(text); } catch { throw new ReviewProblem('the Gemini API response is not JSON'); }

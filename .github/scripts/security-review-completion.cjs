@@ -867,7 +867,7 @@ async function enforce({ github, context, core, expectedHead, timeoutMs = 20 * 6
     (result.evidence ? `Evidence: ${result.evidence}\n` : '') +
     (!result.allowed ? '\nRecovery: obtain verified native completion with its trusted current context, publish fresh signed evidence from the trusted local Codex launcher, ' +
       'post an owner-run Antigravity security report for this exact head, ' +
-      'obtain a clean automatic Gemini review of this exact head (the `gemini-review` label re-runs it), ' +
+      'obtain a clean Gemini review of this exact head (add the `gemini-review` label), ' +
       'or use the optional base-bound independent human contingency when provider evidence is unavailable. Verified native and signed-local completion need no human confirmation. ' +
       'See [review recovery](https://github.com/' + context.repo.owner + '/' + context.repo.repo +
       '/blob/main/docs/security-automation.md#recovery-and-explicit-human-contingency). ' +

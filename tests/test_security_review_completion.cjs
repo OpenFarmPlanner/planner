@@ -1430,7 +1430,7 @@ test('the gate completes on an owner-reported Antigravity review when no provide
 // test says otherwise, so the Gemini evidence decides the gate.
 const geminiClean = { schema: 1, provider: 'gemini', state: 'gemini_completed', result: 'no_issues',
   code_review_result: 'no_issues', pull_request: 1, run_id: 200, run_attempt: 1, head_sha: HEAD, base_sha: OLD,
-  scope: SCOPE, security_findings: [], code_findings: [], model: 'gemini-2.5-pro' };
+  scope: SCOPE, security_findings: [], code_findings: [], model: 'gemini-4-hydrogen' };
 const geminiFinding = { path: SCOPE[0], line: 12, severity: 'high', title: 'Missing project scope', explanation: 'IDOR.' };
 const geminiRun = changes => ({ id: 200, run_attempt: 1, created_at: '2026-11-16T21:34:31Z', status: 'completed',
   head_sha: HEAD, head_branch: 'fix/test', head_repository: { full_name: 'owner/repo' }, pull_requests: [{ number: 1 }],
