@@ -353,6 +353,7 @@
     "displayColorAria": "Crop colour",
     "botanicalName": "Latin name",
     "botanicalNamePlaceholder": "e.g. Beta vulgaris var. flavescens",
+    "botanicalNameFromSpecies": "From the crop species",
     "tags": "Tags",
     "tagsPlaceholder": "e.g. Herbs, Storage vegetables",
     "seedStatus": "Seed status",

@@ -59,7 +59,11 @@ from farm.models import (
     format_crop_display_name,
 )
 from farm.models.crops import set_crop_field_value
-from farm.services.crop_inheritance import CROP_INHERITABLE_FIELDS, is_unset_crop_value
+from farm.services.crop_inheritance import (
+    CROP_INHERITABLE_FIELDS,
+    is_unset_crop_value,
+    taxonomy_botanical_name_fallback,
+)
 from farm.services.public_crop_provenance import (
     PROVENANCE_FIELD_GROUPS as PROPOSAL_FIELD_GROUPS,
 )
@@ -348,6 +352,8 @@ def _field_states(
     fields: Iterable[str],
     species_entry: PublicCrop | None,
     species_snapshot: Mapping[str, Any],
+    *,
+    taxonomy_botanical_name: str = '',
 ) -> dict[str, dict[str, Any]]:
     states = {}
     for field in fields:
@@ -363,6 +369,14 @@ def _field_states(
             'inherited_from': species_entry.pk if inherits else None,
             'inherited_version': species_entry.version if inherits else None,
         }
+        if (
+            field == 'botanical_name'
+            and taxonomy_botanical_name
+            and is_unset_crop_value(states[field]['effective'])
+        ):
+            # Derived from the taxonomy, never stored: it only lets a repeated
+            # canonical name count as already shown (#2420).
+            states[field]['taxonomy_fallback'] = taxonomy_botanical_name
     return states
 
 
@@ -401,6 +415,9 @@ def edit_proposal_base(
             'status': public_crop.status,
             'fields': _field_states(
                 snapshot, _group_fields(fields), species_entry, species_snapshot,
+                taxonomy_botanical_name=taxonomy_botanical_name_fallback(
+                    public_crop.crop_species if public_crop.crop_species_id else None, None,
+                ),
             ),
         },
     }
@@ -426,6 +443,9 @@ def _same_state(field: str, base: Mapping[str, Any], current: Mapping[str, Any])
 def _holds(field: str, state: Mapping[str, Any], value: Any) -> bool:
     """Whether the entry state already shows ``value`` (stored, or inherited while unset)."""
     if same_snapshot_value(value, state.get('value'), field=field):
+        return True
+    fallback = state.get('taxonomy_fallback')
+    if fallback and isinstance(value, str) and ' '.join(value.split()) == fallback:
         return True
     return (
         state.get('inherited_from') is not None

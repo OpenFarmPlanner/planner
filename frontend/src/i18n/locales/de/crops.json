@@ -353,6 +353,7 @@
     "displayColorAria": "Kulturfarbe",
     "botanicalName": "Lateinischer Name",
     "botanicalNamePlaceholder": "z. B. Beta vulgaris var. flavescens",
+    "botanicalNameFromSpecies": "Aus der Kulturart",
     "tags": "Tags",
     "tagsPlaceholder": "z. B. Kräuter, Lagergemüse",
     "seedStatus": "Saatgutstatus",

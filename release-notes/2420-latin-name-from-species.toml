@@ -1,0 +1,32 @@
+id = "2420-latin-name-from-species"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Hat eine Kultur noch keinen Lateinischen Namen, zeigt dir der Planer den wissenschaftlichen Namen der Kulturart an."
+details = "Der Name ist als „Aus der Kulturart“ gekennzeichnet und wird nicht in deine Kultur kopiert. Ein eigener Name hat immer Vorrang. Korrigiert sich der Name der Kulturart, folgt die Anzeige automatisch."
+
+[text.en]
+summary = "When a crop has no Latin name yet, the planner now shows the scientific name of its crop species."
+details = "The name is marked as \"From the crop species\" and is not copied into your crop. Your own name always takes precedence. If the species name is corrected, the display follows automatically."
+
+[text.fr]
+summary = "Quand une culture n'a pas encore de nom latin, le planificateur affiche le nom scientifique de son espèce cultivée."
+details = "Le nom est signalé par « De l'espèce cultivée » et n'est pas copié dans votre culture. Votre propre nom reste toujours prioritaire. Si le nom de l'espèce est corrigé, l'affichage suit automatiquement."
+
+[text.es]
+summary = "Cuando un cultivo aún no tiene nombre latino, el planificador muestra el nombre científico de su especie de cultivo."
+details = "El nombre se marca como «De la especie de cultivo» y no se copia en tu cultivo. Tu propio nombre siempre tiene prioridad. Si se corrige el nombre de la especie, la visualización lo sigue automáticamente."
+
+[text.it]
+summary = "Quando una coltura non ha ancora un nome latino, il pianificatore mostra il nome scientifico della sua specie coltivata."
+details = "Il nome è contrassegnato come «Dalla specie coltivata» e non viene copiato nella tua coltura. Il tuo nome ha sempre la precedenza. Se il nome della specie viene corretto, la visualizzazione lo segue automaticamente."
+
+[text.pt]
+summary = "Quando uma cultura ainda não tem nome latino, o planeador mostra o nome científico da sua espécie cultivada."
+details = "O nome é identificado como «Da espécie cultivada» e não é copiado para a sua cultura. O nome próprio tem sempre prioridade. Se o nome da espécie for corrigido, a apresentação acompanha-o automaticamente."
+
+[text.nl]
+summary = "Heeft een gewas nog geen Latijnse naam, dan toont de planner de wetenschappelijke naam van de gewassoort."
+details = "De naam is gemarkeerd als \"Van de gewassoort\" en wordt niet in je gewas gekopieerd. Je eigen naam heeft altijd voorrang. Wordt de naam van de soort gecorrigeerd, dan volgt de weergave automatisch."

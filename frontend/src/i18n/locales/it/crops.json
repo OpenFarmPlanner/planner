@@ -357,6 +357,7 @@
     "displayColorAria": "Colore della coltura",
     "botanicalName": "Nome latino",
     "botanicalNamePlaceholder": "es. Beta vulgaris var. flavescens",
+    "botanicalNameFromSpecies": "Dalla specie coltivata",
     "tags": "Etichette",
     "tagsPlaceholder": "es. Erbe aromatiche, Ortaggi da conservazione",
     "seedStatus": "Stato delle sementi",

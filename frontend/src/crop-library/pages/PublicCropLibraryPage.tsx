@@ -1,3 +1,4 @@
+import { resolveBotanicalNameDisplay } from '../../crops/botanicalNameFallback';
 import { PublicCropVarietyImportDialog } from '../components/PublicCropVarietyImportDialog';
 import { PublicCropLinkStatus, PublicCropVarietySummary } from '../components/PublicCropImportMetadata';
 import { countPublicCropVarieties, getPublicCropImportAction, PUBLIC_CROP_IMPORT_LABELS } from '../publicCropImportActions';
@@ -692,6 +693,10 @@ export default function PublicCropLibraryPage() {
     }
     return value;
   }, [isSpeciesView, selectedCrop?.variety, selectedSpeciesCrop]);
+  const publicBotanicalName = resolveBotanicalNameDisplay(
+    getPublicFieldValue('botanical_name', selectedCrop?.botanical_name),
+    selectedCrop?.crop_species_scientific_name,
+  );
   const publicLifeCycle = getPublicFieldValue('life_cycle', selectedCrop?.life_cycle);
   const publicLifeCycleRows = selectedCrop ? lifeCycleDetailFields(publicLifeCycle)
     .map(field => ({ field, value: getPublicFieldValue(field, selectedCrop[field]) }))
@@ -2318,12 +2323,14 @@ export default function PublicCropLibraryPage() {
                                   caption={renderFieldProvenance('seed_type')}
                                 />
                               ) : null}
-                              {hasDetailValue(getPublicFieldValue('botanical_name', selectedCrop.botanical_name)) ? (
+                              {hasDetailValue(publicBotanicalName.value) ? (
                                 <DetailRow
                                   label={t('form.botanicalName')}
-                                  value={getPublicFieldValue('botanical_name', selectedCrop.botanical_name) ?? ''}
-                                  source={getPublicFieldSource('botanical_name')}
-                                  caption={renderFieldProvenance('botanical_name')}
+                                  value={publicBotanicalName.value}
+                                  source={publicBotanicalName.derived ? undefined : getPublicFieldSource('botanical_name')}
+                                  caption={publicBotanicalName.derived
+                                    ? t('form.botanicalNameFromSpecies')
+                                    : renderFieldProvenance('botanical_name')}
                                 />
                               ) : null}
                               {hasDetailValue(getPublicFieldValue('eppo_code', selectedCrop.eppo_code)) ? (
