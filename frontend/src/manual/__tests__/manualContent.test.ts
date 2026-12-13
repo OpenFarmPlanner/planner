@@ -12,6 +12,11 @@ import {
 import { SHORTCUT_REFERENCE_BLOCK, manualHeadingId, parseManualLink, splitManualSections } from '../manualMarkdown';
 import { buildManualSearchIndex, searchManual } from '../manualSearch';
 
+const HOME_LOCALES = import.meta.glob<{
+  landing: { actions: { demoShort: string } };
+  closing: { startDemo: string };
+}>('../../i18n/locales/*/home.json', { import: 'default', eager: true });
+
 const CONTENT = import.meta.glob<string>('../content/*/*.md', { query: '?raw', import: 'default', eager: true });
 
 function chapterText(language: ManualLanguage, chapter: ManualChapterId): string {
@@ -90,6 +95,15 @@ describe('manual paths', () => {
     for (const chapter of Object.values(PAGE_HELP_MANUAL_CHAPTERS)) {
       expect(MANUAL_CHAPTER_IDS).toContain(chapter);
     }
+  });
+});
+
+describe('getting started demo launch', () => {
+  it.each(MANUAL_LANGUAGES)('names the current homepage demo buttons in %s', (language) => {
+    const home = HOME_LOCALES[`../../i18n/locales/${language}/home.json`];
+    const text = chapterText(language, 'getting-started');
+    expect(text).toContain(`**${home.landing.actions.demoShort}**`);
+    expect(text).toContain(`**${home.closing.startDemo}**`);
   });
 });
 

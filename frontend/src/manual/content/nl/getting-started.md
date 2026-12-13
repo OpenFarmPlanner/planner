@@ -1,8 +1,7 @@
 ## De demo proberen zonder registratie
 
-1. Open de startpagina en kies **Demo bekijken**.
-2. Start de demo met **Demo nu starten**.
-3. Je werkt in een voorbeeldproject met teeltoppervlakken, gewassen, teelten en leveranciers over meerdere seizoenen.
+1. Open de startpagina en kies **Demo** of, verderop op de pagina, **Demo starten**. De demo start meteen.
+2. Je werkt in een voorbeeldproject met teeltoppervlakken, gewassen, teelten en leveranciers over meerdere seizoenen.
 
 Voor de demo hoef je je niet te registreren. Wijzigingen worden automatisch weer verwijderd; voer daar geen echte bedrijfsgegevens in.
 
