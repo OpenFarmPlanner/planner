@@ -41,7 +41,9 @@ const PART_SCHEMA = {
   required: ['result', 'findings'],
   properties: {
     result: { type: 'string', enum: RESULTS },
-    findings: { type: 'array', items: FINDING_SCHEMA, maxItems: LIMITS.findings },
+    // No maxItems: the API rejects it as a constraint with "too many states for serving"
+    // (probe 2026-12-13). validateReview enforces LIMITS.findings instead.
+    findings: { type: 'array', items: FINDING_SCHEMA },
   },
 };
 const RESPONSE_SCHEMA = {

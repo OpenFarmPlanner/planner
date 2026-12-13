@@ -613,9 +613,18 @@ the variable returns to the default. Any ID must match
 `gemini-<version>[-<variant>]` and support `generateContent` with
 `responseJsonSchema`. Both IDs were confirmed through the API's model list with
 the repository key on 2026-12-13. A project with billing enabled is not on the
-free tier: with depleted prepaid credits every request fails with HTTP 402, which
-the job reports as `gemini_failed` (the gate then ignores Gemini and the
-coordinator moves to the next step of the order).
+free tier: with depleted prepaid credits every request fails with HTTP 402. The
+repository key belongs to a project without billing, so it stays on the free
+tier and cannot cause costs (owner decision 2026-12-13). A free-tier limit
+(HTTP 429), a 402 or an overloaded model (HTTP 503 after the retries) ends the
+run as `gemini_failed`: the gate then ignores Gemini, and the coordinator moves
+to the next step of the review order without waiting.
+
+A probe on 2026-12-13 with this key confirmed that `gemini-4-hydrogen` serves
+`generateContent` with the reviewer's `responseJsonSchema` on the free tier.
+The response schema carries no `maxItems`: the API rejects array length limits
+as a constraint with "too many states for serving", so the 50-findings limit is
+enforced only by the deterministic validation.
 
 What the job does, with `contents: read` and `pull-requests: read` only:
 

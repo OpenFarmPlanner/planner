@@ -490,9 +490,11 @@ day.
   the `Gemini review` job log; it fixes nothing, so the coordinator fixes
   findings on the branch. Security findings block that head and cannot be
   dismissed: the fix push is a new head that needs a new review. It is
-  unavailable for a head when its job reports `gemini_failed` (for example
-  HTTP 402 or 429: no free tier or credits left) or `gemini_unavailable`, and it
-  is a same-provider review for a Gemini implementation.
+  unavailable for a head when its job reports `gemini_failed` (for example a
+  free-tier limit, HTTP 429) or `gemini_unavailable`; the coordinator then moves
+  to the next step without waiting. The key stays on the free tier: nothing is
+  bought and no billing is set up. It is a same-provider review for a Gemini
+  implementation.
 - **Authoring session:** the session that wrote the head. Its own review never
   counts, not even as a fallback.
 - **Same-provider review:** a fresh session of the implementer's own provider,

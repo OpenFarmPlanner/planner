@@ -101,6 +101,8 @@ test('the request gives the model no tools and keeps PR text inside JSON data', 
   assert.equal(JSON.parse(message.slice(message.indexOf('{'))).pull_request.title, data.pull_request.title);
   assert.doesNotMatch(message, new RegExp(NONCE));
   assert.deepEqual(request.generationConfig, { responseMimeType: 'application/json', responseJsonSchema: RESPONSE_SCHEMA });
+  // The Gemini API refuses array length limits in a response schema as too many serving states.
+  assert.doesNotMatch(JSON.stringify(RESPONSE_SCHEMA), /maxItems/);
   const prompt = fs.readFileSync('.github/scripts/gemini-review-prompt.md', 'utf8');
   for (const placeholder of ['{{NONCE}}', '{{HEAD_SHA}}', '{{PROJECT_RULES}}']) assert.ok(prompt.includes(placeholder));
 });
