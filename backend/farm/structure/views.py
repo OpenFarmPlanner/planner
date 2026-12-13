@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 
 from config.responses import api_error_response
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
+from farm.common.validation_codes import SaveValidationMixin
 from farm.history import _current_actor_label, _serialize_instance, record_entity_revision
 from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint
@@ -215,7 +216,8 @@ class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
 
 
 class LocationViewSet(
-    DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet,
+    SaveValidationMixin, DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin,
+    viewsets.ModelViewSet,
 ):
     """ViewSet for Location model providing CRUD operations.
     
@@ -231,6 +233,7 @@ class LocationViewSet(
     # resolve references, but changing them stays session-only in this
     # version (see farm/agent_api/permissions.py).
     api_token_actions = {'list', 'retrieve'}
+    save_resource = 'location'
     queryset = Location.objects.all()
     serializer_class = LocationSerializer
     ensure_default_location = True
@@ -269,7 +272,8 @@ class LocationViewSet(
 
 
 class FieldViewSet(
-    DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet,
+    SaveValidationMixin, DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin,
+    viewsets.ModelViewSet,
 ):
     """ViewSet for Field model providing CRUD operations.
     
@@ -285,6 +289,7 @@ class FieldViewSet(
     # resolve references, but changing them stays session-only in this
     # version (see farm/agent_api/permissions.py).
     api_token_actions = {'list', 'retrieve'}
+    save_resource = 'field'
     queryset = Field.objects.select_related('location').all()
     serializer_class = FieldSerializer
 
@@ -411,7 +416,8 @@ class FieldViewSet(
 
 
 class BedViewSet(
-    DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet,
+    SaveValidationMixin, DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin,
+    viewsets.ModelViewSet,
 ):
     """ViewSet for Bed model providing CRUD operations.
     
@@ -427,6 +433,7 @@ class BedViewSet(
     # resolve references, but changing them stays session-only in this
     # version (see farm/agent_api/permissions.py).
     api_token_actions = {'list', 'retrieve'}
+    save_resource = 'bed'
     queryset = Bed.objects.select_related('field', 'field__location').all()
     serializer_class = BedSerializer
 
