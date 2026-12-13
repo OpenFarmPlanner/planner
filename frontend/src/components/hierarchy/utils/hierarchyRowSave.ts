@@ -196,10 +196,6 @@ async function saveFieldRow(
     throw new Error(t("validation.areaMustBePositive"));
   }
 
-  if (fieldArea !== undefined && fieldArea > 1000000) {
-    throw new Error(t("validation.areaTooLarge"));
-  }
-
   const sum = getBedAreaSum(beds, row.fieldId!);
   if (fieldArea !== undefined && sum > fieldArea) {
     throw new Error(
@@ -316,6 +312,7 @@ export async function validateAndSaveHierarchyRow(
  */
 const SUM_SENTINEL = "@@HIERARCHY_SUM@@";
 const MAX_SENTINEL = "@@HIERARCHY_MAX@@";
+const LIMIT_SENTINEL = "@@HIERARCHY_LIMIT@@";
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -326,10 +323,11 @@ const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\
  * can still be matched regardless of locale or the actual numbers involved.
  */
 function messageMatchesKey(message: string, key: string, t: TFunction): boolean {
-  const template = t(key, { sum: SUM_SENTINEL, max: MAX_SENTINEL });
+  const template = t(key, { sum: SUM_SENTINEL, max: MAX_SENTINEL, limit: LIMIT_SENTINEL });
   const pattern = `^${escapeRegExp(template)
     .replace(new RegExp(escapeRegExp(SUM_SENTINEL), "g"), ".*")
-    .replace(new RegExp(escapeRegExp(MAX_SENTINEL), "g"), ".*")}$`;
+    .replace(new RegExp(escapeRegExp(MAX_SENTINEL), "g"), ".*")
+    .replace(new RegExp(escapeRegExp(LIMIT_SENTINEL), "g"), ".*")}$`;
   return new RegExp(pattern).test(message);
 }
 
@@ -340,7 +338,13 @@ export function classifyHierarchyValidationError(
   const nameKeys = ["validation.nameRequired", "validation.duplicateFieldName", "validation.duplicateBedName"];
   const lengthKeys = ["validation.lengthNotANumber", "validation.lengthNonNegative"];
   const widthKeys = ["validation.widthNotANumber", "validation.widthNonNegative"];
-  const areaKeys = ["validation.areaMustBePositive", "validation.areaTooLarge", "validation.bedAreaExceedsField"];
+  const areaKeys = [
+    "validation.areaMustBePositive",
+    "validation.areaTooLarge",
+    "validation.bedAreaExceedsField",
+    "validation.bedLargerThanParcel",
+    "validation.parcelLargerThanLocation",
+  ];
 
   const matchesAny = (keys: string[]): boolean =>
     keys.some((key) => messageMatchesKey(message, key, t));

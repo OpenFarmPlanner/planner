@@ -228,6 +228,25 @@ describe('validateCrop', () => {
     expect(result.errors.sowing_calculation_safety_percent).toBe('form.sowing_calculation_safety_percentError');
   });
 
+  it('accepts a safety margin above 100 percent and only rejects negative ones', () => {
+    const base = {
+      name: 'Karotte', variety: 'Nantaise', supplier: { id: 1, name: 'Test' } as unknown,
+      cultivation_type: 'direct_sowing', growth_duration_days: 15, harvest_duration_days: 8,
+    };
+    const accepted = validateCrop({
+      ...base,
+      sowing_calculation_safety_percent: 150,
+      sowing_calculation_safety_percent_direct: 250,
+      sowing_calculation_safety_percent_pre_cultivation: 1000,
+    } as never, t);
+    expect(accepted.errors.sowing_calculation_safety_percent).toBeUndefined();
+    expect(accepted.errors.sowing_calculation_safety_percent_direct).toBeUndefined();
+    expect(accepted.errors.sowing_calculation_safety_percent_pre_cultivation).toBeUndefined();
+
+    const rejected = validateCrop({ ...base, sowing_calculation_safety_percent_direct: -1 } as never, t);
+    expect(rejected.errors.sowing_calculation_safety_percent_direct).toBeDefined();
+  });
+
   it('validates display color format and yield unit dependency', () => {
     const invalidColor = validateCrop(
       {

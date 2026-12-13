@@ -23,6 +23,7 @@ Si vous cultivez sur plusieurs lieux, ajoutez-les sous **Sites** avec adresse, c
 ## Modifier et retirer
 
 - Modifiez les entrées directement dans le tableau.
+- Il n'y a pas de taille maximale fixe. Une planche ne peut pas être plus grande que sa parcelle, ni une parcelle plus grande que son site ; si une taille ne convient pas, le message indique la surface de l'élément parent.
 - L’icône **Créer une série pour cette planche** planifie directement sur une planche.
 - Renommer, retirer et d’autres actions se trouvent dans le menu contextuel du clic droit.
 - Lors du retrait, choisissez de conserver ou non les entrées. Les conserver garde la surface du travail enregistré et libère les affectations uniquement prévues.

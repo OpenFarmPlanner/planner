@@ -15,7 +15,7 @@ Pflanzungen mit gekauften Pflanzen sind hier nicht enthalten.
 Der **Jungpflanzenbedarf** zeigt, wie viele Jungpflanzen du für **Pflanzungen mit gekauften Pflanzen** bestellen musst, zusammengefasst nach Kultur, Sorte und Pflanzwoche.
 
 - Die Stückzahl ergibt sich aus der Fläche des Anbauplans und den Pflanz- und Reihenabständen der Kultur.
-- Lege eine Reserve für Ausfälle fest. Sie wird auf ganze Pflanzen aufgerundet.
+- Lege eine Reserve für Ausfälle in Prozent fest, auch über 100 % möglich. Sie wird auf ganze Pflanzen aufgerundet.
 - Klappe eine Zeile auf, um die zugehörigen Anbaupläne zu sehen.
 
 ## Lieferanten

@@ -7,7 +7,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from farm.models import Bed, Field
-from farm.services.growing_area_geometry import derive_area
+from farm.services.area_containment import AREA_COLUMN_MAX, AreaRuleError, saved_area
 
 from .limits import (
     AREA_TYPES,
@@ -15,7 +15,6 @@ from .limits import (
     ENUM_FIELDS,
     FIELD_ONLY_FIELDS,
     LOCATION_ONLY_FIELDS,
-    MAX_DIMENSION_M,
     MAX_NAME_LENGTH,
     MAX_SOURCE_ID_LENGTH,
     MAX_TEXT_LENGTH,
@@ -116,13 +115,6 @@ def _parse_dimension(value: Any, field: str, errors: list[ImportIssue]) -> float
     if parsed <= 0:
         errors.append(ImportIssue('dimension_not_positive', field, f'{field} must be > 0.'))
         return None
-    if parsed > MAX_DIMENSION_M:
-        errors.append(
-            ImportIssue(
-                'dimension_too_large', field, f'{field} must not exceed {MAX_DIMENSION_M}.',
-            ),
-        )
-        return None
     return parsed
 
 
@@ -161,11 +153,9 @@ def _check_area_bounds(
             ),
         )
         return None
-    if parsed > model.MAX_AREA_SQM:
+    if parsed > AREA_COLUMN_MAX[area_type or 'bed']:
         errors.append(
-            ImportIssue(
-                'area_too_large', 'area_sqm', f'Area must not exceed {model.MAX_AREA_SQM}.',
-            ),
+            ImportIssue('area_too_large', 'area_sqm', 'Area is too large to be stored.'),
         )
         return None
     if parsed.normalize().as_tuple().exponent < -1:
@@ -318,10 +308,16 @@ def _validate_area_consistency(
     if area_type is None:
         return area_sqm
     if length_m is not None and width_m is not None:
-        derived = derive_area(area_type, length_m, width_m)
+        try:
+            derived = saved_area(area_type, length_m, width_m, None)
+        except AreaRuleError:
+            errors.append(
+                ImportIssue('area_too_large', 'area_sqm', 'Derived area is too large.'),
+            )
+            return None
         if area_type in ('field', 'bed'):
             model = Field if area_type == 'field' else Bed
-            if derived < model.MIN_AREA_SQM or derived > model.MAX_AREA_SQM:
+            if derived < model.MIN_AREA_SQM:
                 errors.append(
                     ImportIssue('area_out_of_bounds', 'area_sqm', 'Derived area invalid.'),
                 )

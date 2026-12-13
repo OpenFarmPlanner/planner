@@ -21,8 +21,6 @@ from farm.services.crop_inheritance import build_general_crop_index
 from farm.services.operational_dates import actual_only_history_q
 from farm.services.plant_count import compute_plan_plant_count
 
-MAX_RESERVE_PERCENT = Decimal('100')
-
 
 @dataclass
 class _Group:
@@ -37,7 +35,10 @@ class _Group:
 
 
 def parse_reserve_percent(raw_value: str | None) -> Decimal:
-    """Parse the ``reserve_percent`` query param; invalid or missing means 0, clamped to 0-100."""
+    """Parse the ``reserve_percent`` query param.
+
+    Invalid, negative or missing means 0; there is no upper bound.
+    """
     if raw_value in (None, ''):
         return Decimal('0')
     try:
@@ -46,7 +47,7 @@ def parse_reserve_percent(raw_value: str | None) -> Decimal:
         return Decimal('0')
     if not value.is_finite() or value < 0:
         return Decimal('0')
-    return min(value, MAX_RESERVE_PERCENT)
+    return value
 
 
 def apply_reserve(count: int, reserve_percent: Decimal) -> int:

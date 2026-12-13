@@ -15,7 +15,7 @@ Uitplanten met ingekochte planten telt hier niet mee.
 De **plantgoedbehoefte** toont hoeveel jonge planten je moet bestellen voor **uitplanten met ingekochte planten**, gegroepeerd per gewas, ras en plantweek.
 
 - Het aantal volgt uit de oppervlakte van het plan en de plantafstand in en tussen de rijen van het gewas.
-- Stel een **verliesreserve** in. Die wordt naar hele planten naar boven afgerond.
+- Stel een **verliesreserve** in procenten in, ook boven 100 % mogelijk. Die wordt naar hele planten naar boven afgerond.
 - Klap een rij uit om de onderliggende teelten te zien.
 
 ## Leveranciers

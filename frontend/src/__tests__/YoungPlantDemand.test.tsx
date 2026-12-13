@@ -6,7 +6,7 @@ import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
 import i18n from '../i18n';
 import type { YoungPlantDemand } from '../api/types';
-import { DEFAULT_RESERVE_PERCENT, readStoredReservePercent } from '../pages/youngPlantDemandReserve';
+import { DEFAULT_RESERVE_PERCENT, clampReservePercent, readStoredReservePercent } from '../pages/youngPlantDemandReserve';
 
 const { listMock } = vi.hoisted(() => ({ listMock: vi.fn() }));
 const projectRequirementState = vi.hoisted(() => ({
@@ -137,6 +137,15 @@ describe('YoungPlantDemandPage', () => {
     expect(
       await screen.findByText('In dieser Saison sind keine Pflanzungen mit gekauften Pflanzen geplant.'),
     ).toBeInTheDocument();
+  });
+
+  it('keeps a reserve above 100 percent instead of clamping it', () => {
+    window.localStorage.setItem('ofp.youngPlantDemand.reservePercent.9', '150');
+
+    expect(readStoredReservePercent(9)).toBe(150);
+    expect(clampReservePercent(250)).toBe(250);
+    expect(clampReservePercent(-5)).toBe(0);
+    expect(clampReservePercent(null)).toBe(0);
   });
 
   it('reloads with a changed reserve and remembers it for the project', async () => {

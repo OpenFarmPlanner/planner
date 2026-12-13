@@ -23,6 +23,7 @@ Se coltivi in più luoghi, aggiungili in **Siti** con indirizzo, coordinate, tip
 ## Modificare e rimuovere
 
 - Modifica le voci direttamente nella tabella.
+- Non esiste una dimensione massima fissa. Un'aiuola non può essere più grande del suo appezzamento né un appezzamento più grande del suo sito; se una dimensione non è adatta, il messaggio indica la superficie dell'elemento superiore.
 - L’icona **Crea una serie per questa aiuola** pianifica direttamente su un’aiuola.
 - Rinomina, rimuovi e altre azioni si trovano nel menu contestuale del clic destro.
 - Quando rimuovi una superficie, scegli se conservarne le voci. Se le conservi, il lavoro registrato mantiene la sua area e le assegnazioni solo pianificate vengono liberate.

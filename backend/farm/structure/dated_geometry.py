@@ -22,6 +22,7 @@ from rest_framework.exceptions import APIException
 
 from farm.models import GrowingAreaGeometryVersion
 from farm.project_context import resolve_season_id_from_request
+from farm.services.area_containment import ensure_changed_area_fits
 from farm.services.geometry_changes import (
     ACTION_CORRECTION,
     ACTION_PHYSICAL_CHANGE,
@@ -267,6 +268,7 @@ def guard_geometry_update(
         )
         _strip(kind, validated_data)
         return
+    ensure_changed_area_fits(request.active_project, instance, kind, base, proposed, as_of)
     if target is not None and target.state != GrowingAreaGeometryVersion.STATE_ACTIVE:
         raise GeometryPreviewRequired({
             'code': 'geometry_area_retired',

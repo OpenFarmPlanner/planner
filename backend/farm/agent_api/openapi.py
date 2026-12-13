@@ -262,7 +262,6 @@ def _seed_requirements_schema() -> dict[str, Any]:
             'safety_percent': {
                 'type': 'number',
                 'minimum': 0,
-                'maximum': 100,
                 'description': 'Optional extra seed margin added during demand calculation.',
                 'examples': [10],
             },

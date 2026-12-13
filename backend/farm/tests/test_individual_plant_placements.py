@@ -1668,6 +1668,9 @@ class IndividualPlantPlacementTests(ProjectApiTestCase):
         self.assertEqual(after.individual_positions, placed['individual_positions'])
 
     def test_parcel_dimension_changes_keep_all_saved_positions_inside(self):
+        # The parcel shrinks to 18 m2, so the bed inside it must fit (#2593).
+        self.bed.width_m, self.bed.length_m = 1, 1
+        self.bed.save()
         created = self.create_plan().json()
         parcel_url = f'/openfarmplanner/api/fields/{self.field.pk}/'
         for dimensions in ({'width_m': 1.99}, {'length_m': 8.99}, {'width_m': None}):

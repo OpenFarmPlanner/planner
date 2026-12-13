@@ -906,6 +906,7 @@
       "invalid_id": "ID non valido in «{{field}}».",
       "invalid_date": "Data non valida in «{{field}}».",
       "invalid_area": "La superficie deve essere maggiore di 0.",
+      "area_too_large": "La superficie è troppo grande.",
       "invalid_bed_share": "La quota aiuola deve essere compresa tra 0 e 1 (o 0% e 100%).",
       "invalid_cultivation_type": "Tipo di coltivazione sconosciuto «{{value}}».",
       "disallowed_cultivation_type": "Questo tipo di coltivazione non è attivo per la coltura.",

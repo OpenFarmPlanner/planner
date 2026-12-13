@@ -23,6 +23,7 @@ Teel je op meerdere plekken, voeg dan meer toe onder **Locaties**, met adres, co
 ## Bewerken en verwijderen
 
 - Bewerk items direct in de tabel.
+- Er is geen vaste maximale grootte. Een bed mag niet groter zijn dan zijn perceel en een perceel niet groter dan zijn locatie; past een grootte niet, dan noemt de melding de oppervlakte van het bovenliggende onderdeel.
 - Met het pictogram **Teelt voor dit bed maken** plan je direct op een bed.
 - Naam wijzigen, verwijderen en andere acties staan in het contextmenu onder de rechtermuisknop.
 - Kies bij het verwijderen van een oppervlak of de bijbehorende gegevens blijven. Blijven ze, dan houdt vastgelegd werk zijn oorspronkelijke oppervlak en vervallen uitsluitend geplande toewijzingen.

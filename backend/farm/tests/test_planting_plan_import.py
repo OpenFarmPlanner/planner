@@ -170,6 +170,40 @@ class PlantingPlanImportTests(APITestCase):
         self.assertEqual(db_plans[self.bed_b1.pk].crop_id, self.carrot.pk)
         self.assertEqual(db_plans[self.bed_a1.pk].area_usage_sqm, Decimal('6.00'))
 
+    def _preview_area(self, bed: Bed, area: object) -> dict:
+        plan = {
+            'location': 'Main Site', 'parcel': bed.field.name, 'bed': bed.name,
+            'crop': 'Karotte', 'variety': 'Nantaise', 'cultivation_type': 'direct_sowing',
+            'planned_planting_date': '2026-12-16', 'area_usage_sqm': area,
+        }
+        response = self.client.post(
+            PREVIEW_URL, {'plans': [plan]}, format='json', **self._headers(season=self.season_2026),
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data['items'][0]
+
+    def test_area_has_no_fixed_upper_limit_beyond_the_stored_column(self) -> None:
+        big_bed = Bed.objects.create(
+            project=self.project, field=self.field_a, name='Huge Bed',
+            length_m=2000.0, width_m=1000.0, area_sqm=Decimal('2000000.0'),
+        )
+
+        accepted = self._preview_area(big_bed, 1_200_000)
+        self.assertEqual(accepted['area_usage_sqm'], 1_200_000.0)
+        self.assertNotIn('invalid_area', [i['code'] for i in accepted['errors']])
+
+    def test_area_rejects_only_non_positive_numbers(self) -> None:
+        for raw in (0, -5):
+            with self.subTest(raw=raw):
+                item = self._preview_area(self.bed_a1, raw)
+                self.assertIn('invalid_area', [i['code'] for i in item['errors']])
+
+    def test_area_beyond_the_stored_column_is_a_row_error_not_a_server_error(self) -> None:
+        for raw in (10 ** 9, '1e40'):
+            with self.subTest(raw=raw):
+                item = self._preview_area(self.bed_a1, raw)
+                self.assertIn('area_too_large', [i['code'] for i in item['errors']])
+
     def test_ambiguous_crop_and_bed_resolution_reused_across_rows_and_skip(self) -> None:
         lettuce_a = Crop.objects.create(project=self.project, name='Salat', variety='Batavia')
         lettuce_b = Crop.objects.create(project=self.project, name='Salat', variety='Kopfsalat')

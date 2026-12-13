@@ -95,6 +95,7 @@ export function GeometryChangeDialog({ request, onDone }: {
     ?? `hierarchy:geometryChange.findings.${item.code}`, {
     used: number(Number(item.used_area_sqm ?? 0)), area: number(Number(item.area_sqm ?? 0)),
     children: number(Number(item.children_area_sqm ?? 0)),
+    limit: number(Number(item.limit ?? 0)),
     date: typeof item.effective_from === 'string' ? date(item.effective_from) : '',
     defaultValue: t('hierarchy:geometryChange.findings.fallback'),
   }), [date, number, t]);

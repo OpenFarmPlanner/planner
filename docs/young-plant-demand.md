@@ -93,11 +93,11 @@ rate and seed safety margins do not apply.
    row.
 5. Reserve for losses: `plant_count_with_reserve = ceil(plant_count × (1 +
    reserve_percent / 100))`. The reserve is a visible field on the page
-   ("Reserve für Ausfälle", 0–100 %, default 10 %), sent as the
+   ("Reserve für Ausfälle", 0 % or more, no upper limit, default 10 %), sent as the
    `reserve_percent` query parameter. It is a per-viewer convenience stored
    in the browser per project (`ofp.youngPlantDemand.reservePercent.<projectId>`),
-   not project data; the server clamps invalid values to 0–100 and treats
-   unparseable input as 0.
+   not project data; the server treats negative or
+   unparseable input as 0 and applies no upper bound (150 % multiplies by 2.5).
 
 ## Page
 

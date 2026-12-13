@@ -485,11 +485,6 @@ export function useHierarchyRowUpdate({
           throw new Error(t("validation.areaMustBePositive"));
         }
 
-        if (fieldArea !== undefined && fieldArea > 1000000) {
-          setError(t("validation.areaTooLarge"));
-          throw new Error(t("validation.areaTooLarge"));
-        }
-
         const sum = getBedAreaSum(newRow.fieldId!);
         if (fieldArea !== undefined && sum > fieldArea) {
           const msg = t("validation.bedAreaExceedsField", formatBedAreaOverflowValues(sum, fieldArea));

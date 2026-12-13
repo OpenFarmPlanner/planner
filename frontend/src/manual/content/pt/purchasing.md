@@ -15,7 +15,7 @@ A transplantação com plantas compradas não entra aqui.
 As **necessidades de plantas de viveiro** mostram quantas plantas encomendar para a **transplantação com plantas compradas**, agrupadas por cultura, variedade e semana de transplantação.
 
 - O número resulta da área do plano e dos espaçamentos na linha e entre linhas da cultura.
-- Defina uma **reserva para perdas**. É arredondada para plantas inteiras.
+- Defina uma **reserva para perdas** em percentagem, também acima de 100 %. É arredondada para plantas inteiras.
 - Expanda uma linha para ver as séries subjacentes.
 
 ## Fornecedores

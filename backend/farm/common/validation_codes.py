@@ -8,7 +8,7 @@ back to the generic error and reports an operator incident.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from decimal import Decimal
 from typing import Any
 
@@ -17,7 +17,10 @@ from rest_framework.exceptions import ErrorDetail
 from rest_framework.fields import Field
 from rest_framework.response import Response
 
-from .save_diagnostics import SAVE_FIELDS, SAVE_ROUTES, SAVE_RULES
+from accounts.operator_alerts import report_rejected_save
+from farm.agent_api.authentication import ProjectApiTokenAuthentication
+
+from .save_diagnostics import LOCALIZED_MESSAGES, SAVE_FIELDS, SAVE_ROUTES, SAVE_RULES
 
 VALIDATION_ERROR_CODE = 'validation_error'
 LIMIT_ATTRIBUTES = {
@@ -100,11 +103,63 @@ def _validation_header(action: str, detail: object, serializer: Field | None) ->
     return ' '.join(tokens)
 
 
-class SaveValidationMixin:
-    """Preserve DRF rule IDs before rendering, independently of the response body."""
+def _leaves(detail: Any, field: Field | None, root: str) -> Iterator[tuple[Any, Field | None, str]]:
+    if isinstance(detail, Mapping):
+        fields = _child_fields(field)
+        for name, value in detail.items():
+            yield from _leaves(value, fields.get(name), root or name)
+    elif isinstance(detail, list):
+        for item in detail:
+            yield from _leaves(item, field, root)
+    else:
+        yield detail, field, root
 
-    save_resource: str
-    include_field_errors = False
+
+def unexplained_rejection(detail: object, serializer: Field | None) -> tuple[str, str] | None:
+    """The first error without a stable registered rule, as ``(category, top-level field)``.
+
+    The browser cannot localize uncoded prose it does not know, nor a code
+    outside the shared registry. Structured ``{code, detail}`` envelopes have
+    their own handlers and are left to them.
+    """
+    if isinstance(detail, Mapping) and 'code' in detail:
+        return None
+    for leaf, field, root in _leaves(detail, serializer, ''):
+        entry = _entry(leaf, field, {})
+        if isinstance(entry, str):
+            if entry.strip().lower() not in LOCALIZED_MESSAGES:
+                return 'unknown_message', root
+        elif entry['code'] not in SAVE_RULES:
+            return 'unknown_code', root
+    return None
+
+
+def with_field_errors(
+    response: Response, exc: serializers.ValidationError, serializer: Field | None,
+) -> Response:
+    """Add ``code`` and ``field_errors`` to a rejected write, unless it already carries them."""
+    data = response.data
+    if isinstance(data, dict) and 'code' not in data and 'field_errors' not in data:
+        params = {
+            **getattr(serializer, 'error_params', {}),
+            **getattr(exc, 'error_params', {}),
+        }
+        response.data = {
+            **data,
+            'code': VALIDATION_ERROR_CODE,
+            'field_errors': field_error_entries(exc.detail, serializer, params),
+        }
+    return response
+
+
+class FieldErrorCodesMixin:
+    """Send the stable codes of a rejected write next to the readable messages.
+
+    The base of ``SaveValidationMixin``; endpoints whose clients localize from
+    the codes, such as the growing areas (#2593), turn it on.
+    """
+
+    include_field_errors = True
 
     def get_serializer(self, *args: Any, **kwargs: Any) -> serializers.BaseSerializer:
         serializer = super().get_serializer(*args, **kwargs)  # type: ignore[misc]
@@ -113,23 +168,45 @@ class SaveValidationMixin:
 
     def handle_exception(self, exc: Exception) -> Response:
         response = super().handle_exception(exc)  # type: ignore[misc]
-        data = response.data
-        action = f"{self.save_resource}_{getattr(self, 'action', '')}"
-        if not isinstance(exc, serializers.ValidationError) or action not in SAVE_ROUTES:
-            return response
-        serializer = getattr(self, '_validated_serializer', None)
-        response['X-Save-Validation'] = _validation_header(action, exc.detail, serializer)
-        if (
-            self.include_field_errors
-            and isinstance(data, dict)
-            and 'code' not in data
-            and 'field_errors' not in data
-        ):
-            response.data = {
-                **data,
-                'code': VALIDATION_ERROR_CODE,
-                'field_errors': field_error_entries(
-                    exc.detail, serializer, getattr(serializer, 'error_params', {}),
-                ),
-            }
+        if isinstance(exc, serializers.ValidationError):
+            self.annotate_validation_response(
+                response, exc, getattr(self, '_validated_serializer', None),
+            )
         return response
+
+    def annotate_validation_response(
+        self, response: Response, exc: serializers.ValidationError, serializer: Field | None,
+    ) -> None:
+        if self.include_field_errors:
+            with_field_errors(response, exc, serializer)
+
+
+class SaveValidationMixin(FieldErrorCodesMixin):
+    """Preserve DRF rule IDs before rendering, independently of the response body."""
+
+    save_resource: str
+    include_field_errors = False
+    # Growing areas also code the rejections of their bulk and duplicate actions (#2593).
+    field_errors_outside_save_routes = False
+
+    def annotate_validation_response(
+        self, response: Response, exc: serializers.ValidationError, serializer: Field | None,
+    ) -> None:
+        action = f"{self.save_resource}_{getattr(self, 'action', '')}"
+        if action in SAVE_ROUTES:
+            response['X-Save-Validation'] = _validation_header(action, exc.detail, serializer)
+            self._report_unexplained_rejection(action, exc.detail, serializer)
+        elif not self.field_errors_outside_save_routes:
+            return
+        super().annotate_validation_response(response, exc, serializer)
+
+    def _report_unexplained_rejection(
+        self, action: str, detail: object, serializer: Field | None,
+    ) -> None:
+        """Alert the operator without depending on the browser's own report (#2594)."""
+        request = self.request  # type: ignore[attr-defined]
+        if isinstance(request.successful_authenticator, ProjectApiTokenAuthentication):
+            return  # Agent integrations do not use the UI that would explain the error.
+        unexplained = unexplained_rejection(detail, serializer)
+        if unexplained is not None:
+            report_rejected_save(action, *unexplained, user=request.user)

@@ -33,7 +33,7 @@ const t = i18n.getFixedT('de', 'hierarchy');
 // extractApiErrorMessage only unpacks DRF payloads out of a genuine AxiosError,
 // so a plain object with a `response` would fall straight through to the
 // generic message and prove nothing about the mapping under test.
-const validationError = (data: Record<string, string[]>): AxiosError => {
+const validationError = (data: Record<string, unknown>): AxiosError => {
   const error = new AxiosError('Request failed with status code 400');
   error.response = {
     status: 400,
@@ -414,6 +414,23 @@ describe('processRowUpdate — bed rows', () => {
     expect(harness.saveBed).toHaveBeenCalled();
   });
 
+  it('has no fixed upper limit for a bed or field area', async () => {
+    const { result, harness } = setup({ fields: [field({ id: 1, area_sqm: 5_000_000 })] });
+    harness.saveBed.mockResolvedValue(bed({ id: 1, field: 1 }));
+    fieldUpdateMock.mockResolvedValue({ data: field({ id: 1, area_sqm: 2_000_000 }) });
+
+    await act(async () => {
+      await result.current.processRowUpdate(bedRow({ area_sqm: '1500000' }));
+    });
+    expect(harness.saveBed).toHaveBeenCalledWith(expect.objectContaining({ area_sqm: 1_500_000 }));
+
+    await act(async () => {
+      await result.current.processRowUpdate(fieldRow({ area_sqm: '2000000' }));
+    });
+    expect(fieldUpdateMock).toHaveBeenCalledWith(1, expect.objectContaining({ area_sqm: 2_000_000 }));
+    expect(harness.setError).not.toHaveBeenCalledWith(expect.stringMatching(/zu groß|too large/i));
+  });
+
   it('returns the saved bed id, clearing the new-row flag', async () => {
     const { result, harness } = setup();
     harness.saveBed.mockResolvedValue(bed({ id: 42, field: 1, area_sqm: 12 }));
@@ -512,12 +529,19 @@ describe('processRowUpdate — field rows', () => {
     expect(harness.setError).toHaveBeenCalledWith('Fehler beim Erstellen der Parzelle');
   });
 
-  it('rejects an area beyond the million-square-metre ceiling on an existing field', async () => {
-    const { result } = setup();
+  it('shows the backend containment rule when a field would exceed its location', async () => {
+    const { result, harness } = setup();
+    fieldUpdateMock.mockRejectedValue(validationError({
+      code: 'validation_error',
+      field_errors: { area_sqm: [{ code: 'parcel_larger_than_location', limit: '1500.0' }] },
+    }));
+
     await act(async () => {
-      await expect(result.current.processRowUpdate(fieldRow({ area_sqm: '1000001' })))
-        .rejects.toThrow('Die eingegebene Fläche ist zu groß. Bitte einen kleineren Wert eingeben.');
+      await expect(result.current.processRowUpdate(fieldRow({ area_sqm: '2000' }))).rejects.toThrow(
+        'Die Parzelle ist größer als der Standort (1.500 m²).',
+      );
     });
+    expect(harness.setError).toHaveBeenCalledWith('Die Parzelle ist größer als der Standort (1.500 m²).');
   });
 
   it('rejects shrinking a field below the beds it already contains', async () => {

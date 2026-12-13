@@ -21,6 +21,8 @@ from .registration_alerts import _deliver, _dispatch
 logger = logging.getLogger(__name__)
 COOLDOWN = 15 * 60
 RETENTION = 24 * 60 * 60
+# How long the API's own report of a rejected save absorbs the browser's report of it.
+PAIRING = 5 * 60
 API_OPERATIONS = {'api_action', 'crop_save', 'plan_save', 'area_save', 'supplier_save', 'grid_save'}
 RUNTIME_CATEGORIES = {
     'route_render',
@@ -71,6 +73,13 @@ CODES = {
     'null',
     'min_length',
     'unique',
+}
+SAVE_OPERATIONS = {
+    'crop': 'crop_save',
+    'plan': 'plan_save',
+    'location': 'area_save',
+    'field': 'area_save',
+    'bed': 'area_save',
 }
 MAIL_OPERATIONS = {'password_reset', 'email_change', 'project_invitation'}
 TRIAGE = {
@@ -132,6 +141,7 @@ class Incident:
     action: str = ''
     source_field: str = 'unmapped'
     rule: str = 'unavailable'
+    detected_by: str = 'browser'
 
     @classmethod
     def from_browser(cls, data: object) -> Incident | None:
@@ -236,6 +246,7 @@ def _notify(event: Incident) -> bool:
             f'Field: {event.field}',
             f'Code: {event.code}',
             f'UI locale: {event.locale}',
+            f'Detected by: {event.detected_by}',
             *sample,
             f'Occurrences: {count}',
             f'Triage: {TRIAGE[event.category]}',
@@ -259,6 +270,56 @@ def report_incident(event: Incident) -> bool:
     except Exception:  # noqa: BLE001 - fail closed when counters or transport are unavailable
         logger.warning('Application incident notification unavailable')
         return False
+
+
+def _pairing_key(action: str, user: object) -> str:
+    """One key per action and account: a salted hash, never the account ID itself.
+
+    The full digest keeps accounts apart, so one account's API report can never
+    absorb another account's browser report. Entries expire after ``PAIRING``.
+    """
+    account = salted_hmac('incident:user', str(getattr(user, 'pk', ''))).hexdigest()
+    return f'incident:api-reported:{action}:{account}'
+
+
+def report_rejected_save(action: str, category: str, field: str, *, user: object) -> None:
+    """Report a rejected save the browser cannot localize, independently of the browser.
+
+    The browser's report can be blocked by content filters or never be sent at
+    all. Only the action, the registered top-level field and the finite category
+    are used, so the event matches the browser's report of the same save.
+    """
+    if action not in SAVE_ROUTES or category not in API_CATEGORIES - {'save_failure'}:
+        return
+    event = Incident(
+        category,
+        SAVE_OPERATIONS[action.split('_', 1)[0]],
+        status=400,
+        field=field if field in FIELDS else 'unknown',
+        action=action,
+        source_field=field if field in SAVE_FIELDS else 'unmapped',
+        detected_by='api',
+    )
+    if not report_incident(event) or not getattr(user, 'is_authenticated', False):
+        return
+    try:
+        _increment(_pairing_key(action, user), PAIRING)
+    except Exception:  # noqa: BLE001 - a lost pairing at worst sends the browser's duplicate
+        logger.warning('Application incident pairing unavailable')
+
+
+def reported_by_api(event: Incident, user: object) -> bool:
+    """Whether the API already reported the save this browser report describes."""
+    if not event.action or not getattr(user, 'is_authenticated', False):
+        return False
+    key = _pairing_key(event.action, user)
+    try:
+        if cache.get(key, 0) <= 0:
+            return False
+        cache.decr(key)
+    except Exception:  # noqa: BLE001 - without the cache the browser report still counts
+        return False
+    return True
 
 
 def report_mail_failure(operation: str, *, request=None) -> None:

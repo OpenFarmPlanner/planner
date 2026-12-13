@@ -2,6 +2,7 @@
 
 import logging
 from contextlib import contextmanager
+from datetime import date
 
 from django.core import signing
 from django.db import IntegrityError, transaction
@@ -14,6 +15,7 @@ from rest_framework.views import APIView
 
 from config.responses import api_error_response
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
+from farm.common.validation_codes import SaveValidationMixin
 from farm.history import _current_actor_label, _serialize_instance, record_entity_revision
 from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint
@@ -27,6 +29,7 @@ from farm.planning.individual_planting import (
     validate_individual_site_dimensions,
 )
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
+from farm.services.area_containment import ensure_new_areas_fit, saved_area
 from farm.services.bed_capacity import lock_crop_layout_project
 from farm.services.bed_layouts import (
     create_bed_layout,
@@ -60,6 +63,7 @@ from farm.services.graphic_child_placement import (
     placed_direct_layouts,
 )
 from farm.services.growing_area_geometry import (
+    AreaKind,
     batched_initial_versions,
     geometry_creation_season,
     project_season,
@@ -92,6 +96,15 @@ def creation_season(request):
     season = project_season(request.active_project, resolve_season_id_from_request(request))
     with geometry_creation_season(season):
         yield season
+
+
+def _ensure_new_area_fits(project, kind: AreaKind, attrs: dict, parent, season) -> None:
+    """Containment of an area created from ``attrs``, dated like its first geometry version."""
+    area = saved_area(
+        kind, attrs.get('length_m'), attrs.get('width_m'), attrs.get('area_sqm'),
+    )
+    created_on = season.start_date if season is not None else date.today()
+    ensure_new_areas_fit(project, kind, [area], parent, created_on)
 
 
 BULK_BED_UNDO_SALT = 'farm.bulk_bed_create.undo'
@@ -215,7 +228,8 @@ class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
 
 
 class LocationViewSet(
-    DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet,
+    SaveValidationMixin, DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin,
+    viewsets.ModelViewSet,
 ):
     """ViewSet for Location model providing CRUD operations.
     
@@ -231,6 +245,9 @@ class LocationViewSet(
     # resolve references, but changing them stays session-only in this
     # version (see farm/agent_api/permissions.py).
     api_token_actions = {'list', 'retrieve'}
+    save_resource = 'location'
+    include_field_errors = True
+    field_errors_outside_save_routes = True
     queryset = Location.objects.all()
     serializer_class = LocationSerializer
     ensure_default_location = True
@@ -269,7 +286,8 @@ class LocationViewSet(
 
 
 class FieldViewSet(
-    DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet,
+    SaveValidationMixin, DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin,
+    viewsets.ModelViewSet,
 ):
     """ViewSet for Field model providing CRUD operations.
     
@@ -285,6 +303,9 @@ class FieldViewSet(
     # resolve references, but changing them stays session-only in this
     # version (see farm/agent_api/permissions.py).
     api_token_actions = {'list', 'retrieve'}
+    save_resource = 'field'
+    include_field_errors = True
+    field_errors_outside_save_routes = True
     queryset = Field.objects.select_related('location').all()
     serializer_class = FieldSerializer
 
@@ -306,6 +327,7 @@ class FieldViewSet(
             boundary = None
         try:
             with creation_season(self.request) as season:
+                _ensure_new_area_fits(project, 'field', serializer.validated_data, parent, season)
                 instance = serializer.save(project=project, location=parent)
         except IntegrityError as exc:
             raise DRFValidationError({'name': [FIELD_NAME_DUPLICATE_MESSAGE]}) from exc
@@ -411,7 +433,8 @@ class FieldViewSet(
 
 
 class BedViewSet(
-    DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet,
+    SaveValidationMixin, DatedGeometryViewMixin, ProjectScopedMixin, ProjectRevisionMixin,
+    viewsets.ModelViewSet,
 ):
     """ViewSet for Bed model providing CRUD operations.
     
@@ -427,6 +450,9 @@ class BedViewSet(
     # resolve references, but changing them stays session-only in this
     # version (see farm/agent_api/permissions.py).
     api_token_actions = {'list', 'retrieve'}
+    save_resource = 'bed'
+    include_field_errors = True
+    field_errors_outside_save_routes = True
     queryset = Bed.objects.select_related('field', 'field__location').all()
     serializer_class = BedSerializer
 
@@ -445,6 +471,7 @@ class BedViewSet(
         parent = lock_individual_parcel(serializer.validated_data['field'])
         try:
             with creation_season(self.request) as season:
+                _ensure_new_area_fits(project, 'bed', serializer.validated_data, parent, season)
                 instance = serializer.save(project=project, field=parent)
         except IntegrityError as exc:
             raise DRFValidationError({'name': [BED_NAME_DUPLICATE_MESSAGE]}) from exc
@@ -521,6 +548,12 @@ class BedViewSet(
                 with batched_initial_versions():
                     lock_crop_layout_project(request.active_project.pk)
                     field = lock_individual_parcel(field)
+                    ensure_new_areas_fit(
+                        request.active_project, 'bed',
+                        [saved_area('bed', bed['length_m'], bed['width_m'], None)
+                         for bed in serializer.validated_data['beds']],
+                        field, season.start_date if season else date.today(),
+                    )
                     created_layouts = self._create_bulk_beds(
                         request, field, serializer.validated_data['beds'], user_name,
                         placed_direct_layouts(

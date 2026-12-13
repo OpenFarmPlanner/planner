@@ -15,7 +15,7 @@ Los trasplantes de plantel comprado no se incluyen aquí.
 La **necesidad de plantel** muestra cuántas plantas jóvenes tienes que pedir para los **trasplantes de plantel comprado**, agrupadas por cultivo, variedad y semana de trasplante.
 
 - El número resulta de la superficie de la serie y de la distancia entre plantas y entre filas del cultivo.
-- Fija una reserva por pérdidas. Se redondea a plantas enteras.
+- Fija una reserva por pérdidas en porcentaje, también por encima del 100 %. Se redondea a plantas enteras.
 - Despliega una fila para ver las series correspondientes.
 
 ## Proveedores

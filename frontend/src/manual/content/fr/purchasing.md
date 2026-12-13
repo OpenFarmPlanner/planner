@@ -15,7 +15,7 @@ Les plantations de plants achetés n’y figurent pas.
 Le **besoin en plants** indique combien de plants commander pour les **plantations de plants achetés**, regroupés par culture, variété et semaine de plantation.
 
 - Le nombre découle de la surface de la série et de l’espacement sur le rang et entre les rangs de la culture.
-- Définissez une réserve pour pertes. Elle est arrondie à des plants entiers.
+- Définissez une réserve pour pertes en pourcentage, y compris au-delà de 100 %. Elle est arrondie à des plants entiers.
 - Dépliez une ligne pour voir les séries concernées.
 
 ## Fournisseurs

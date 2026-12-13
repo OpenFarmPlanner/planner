@@ -416,6 +416,77 @@ class GrowingAreaImportTests(APITestCase):
         loc.refresh_from_db()
         self.assertEqual(loc.notes, 'Original')
 
+    def _preview_items(self, areas: list[dict]) -> list[dict]:
+        preview = self.client.post(
+            PREVIEW_URL, {'areas': areas}, format='json', **self._headers(),
+        )
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        return preview.data['items']
+
+    @staticmethod
+    def _error_codes(item: dict) -> list[str]:
+        return [error['code'] for error in item['errors']]
+
+    def test_sizes_have_no_fixed_limit_but_children_must_fit_their_parent(self) -> None:
+        areas = [
+            {'type': 'location', 'name': 'Unmeasured'},
+            {'type': 'field', 'location': 'Unmeasured', 'name': 'Wide',
+             'length_m': 2000.0, 'width_m': 1000.0},
+            {'type': 'bed', 'location': 'Unmeasured', 'field': 'Wide', 'name': 'Whole',
+             'length_m': 2000.0, 'width_m': 1000.0},
+            {'type': 'location', 'name': 'Square', 'length_m': 100.0, 'width_m': 100.0},
+            {'type': 'field', 'location': 'Square', 'name': 'Too wide',
+             'length_m': 200.0, 'width_m': 100.0},
+            {'type': 'field', 'location': 'Square', 'name': 'Fits',
+             'length_m': 100.0, 'width_m': 100.0},
+            {'type': 'bed', 'location': 'Square', 'field': 'Fits', 'name': 'Too long',
+             'length_m': 100.0, 'width_m': 101.0},
+            {'type': 'bed', 'location': 'Square', 'field': 'Fits', 'name': 'Declared',
+             'area_sqm': 10001.0},
+        ]
+
+        items = self._preview_items(areas)
+
+        self.assertEqual(
+            [item['status'] for item in items],
+            ['create', 'create', 'create', 'create', 'error', 'create', 'error', 'error'],
+        )
+        self.assertEqual(self._error_codes(items[4]), ['parcel_larger_than_location'])
+        self.assertEqual(self._error_codes(items[6]), ['bed_larger_than_parcel'])
+        self.assertEqual(self._error_codes(items[7]), ['bed_larger_than_parcel'])
+
+    def test_new_areas_are_checked_against_existing_parents_of_the_project(self) -> None:
+        location = Location.objects.create(
+            project=self.project, name='Hof', length_m=100.0, width_m=100.0,
+        )
+        Field.objects.create(
+            project=self.project, location=location, name='Parzelle', length_m=50.0, width_m=50.0,
+        )
+
+        items = self._preview_items([
+            {'type': 'field', 'location': 'Hof', 'name': 'Zu groß',
+             'length_m': 101.0, 'width_m': 100.0},
+            {'type': 'bed', 'location': 'Hof', 'field': 'Parzelle', 'name': 'Zu groß',
+             'length_m': 50.0, 'width_m': 51.0},
+            {'type': 'bed', 'location': 'Hof', 'field': 'Parzelle', 'name': 'Passt',
+             'length_m': 50.0, 'width_m': 50.0},
+        ])
+
+        self.assertEqual(self._error_codes(items[0]), ['parcel_larger_than_location'])
+        self.assertEqual(self._error_codes(items[1]), ['bed_larger_than_parcel'])
+        self.assertEqual(items[2]['status'], 'create')
+
+    def test_areas_beyond_the_column_are_reported_instead_of_stored(self) -> None:
+        items = self._preview_items([
+            {'type': 'field', 'location': 'Hof', 'name': 'Derived',
+             'length_m': 100000.0, 'width_m': 100000.0},
+            {'type': 'bed', 'location': 'Hof', 'field': 'Derived', 'name': 'Declared',
+             'area_sqm': 10000000000},
+        ])
+
+        self.assertIn('area_too_large', self._error_codes(items[0]))
+        self.assertIn('area_too_large', self._error_codes(items[1]))
+
     def test_season_effective_creation_preserves_earlier_season_history(self) -> None:
         loc = Location.objects.create(project=self.project, name='Alt-Hof')
         fld = Field.objects.create(project=self.project, location=loc, name='Alt-Schlag')

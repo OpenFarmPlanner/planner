@@ -83,7 +83,8 @@ not inheritable and stay the Sorte's own.
 2. **Safety margin.** A per-cultivation-type safety-margin percentage
    (`sowing_calculation_safety_percent_direct` / `_pre_cultivation`, or a
    generic fallback) is applied **per plan, before summing**:
-   `required += requirement × (1 + margin_percent / 100)`.
+   `required += requirement × (1 + margin_percent / 100)`. The margin must not
+   be negative but has no upper bound (150 % multiplies the requirement by 2.5).
 
 3. **Sum across all of a crop's plans**, keeping grams and seed-count
    totals in separate buckets (a crop can have plans using either unit).
