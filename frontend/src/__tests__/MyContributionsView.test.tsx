@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -166,11 +167,11 @@ const LIVE_DETAIL: CropLibraryContributionDetail = {
   moderator_comments: [],
 };
 
-function renderView() {
+function renderView(props: Partial<ComponentProps<typeof MyContributionsView>> = {}) {
   return render(
     <ThemeProvider theme={theme}>
       <MemoryRouter>
-        <MyContributionsView />
+        <MyContributionsView {...props} />
       </MemoryRouter>
     </ThemeProvider>,
   );
@@ -347,5 +348,18 @@ describe('MyContributionsView', () => {
     const reviewLine = await within(pendingDialog).findByTestId('contribution-review-reasons');
     expect(reviewLine).toHaveTextContent('Zur Prüfung, weil: Kulturart noch in Prüfung');
     expect(reviewLine).not.toHaveTextContent('Konto mit Prüfpflicht');
+  });
+
+  it('offers a back link to the crop library only when a handler is given', async () => {
+    const onBack = vi.fn();
+    const { unmount } = renderView({ onBack });
+    await screen.findByTestId('my-contributions-view');
+    await userEvent.click(screen.getByRole('button', { name: 'Zurück zur Kulturbibliothek' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    unmount();
+
+    renderView();
+    await screen.findByTestId('my-contributions-view');
+    expect(screen.queryByRole('button', { name: 'Zurück zur Kulturbibliothek' })).not.toBeInTheDocument();
   });
 });

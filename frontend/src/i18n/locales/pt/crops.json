@@ -1262,6 +1262,9 @@
           "approved": "Aplicada",
           "rejected": "Rejeitada"
         }
+      },
+      "myContributions": {
+        "open": "As minhas contribuições"
       }
     },
     "searchLabel": "Pesquisar culturas",
@@ -2471,11 +2474,6 @@
       }
     },
     "contributions": {
-      "tabs": {
-        "ariaLabel": "Vistas da biblioteca de culturas",
-        "library": "Biblioteca de culturas",
-        "myContributions": "As minhas contribuições"
-      },
       "myHeading": "As minhas contribuições",
       "projectHeading": "Contribuições deste projeto",
       "readOnlyBadge": "Só leitura",
@@ -2558,7 +2556,8 @@
       "revertedMessage": "A moderação reverteu esta contribuição publicada diretamente em {{date}}. As alterações posteriores de outras pessoas foram mantidas.",
       "openPaired": "Abrir a outra parte",
       "pairedQueuedMessage": "Os restantes valores desta contribuição aguardam análise como n.º {{id}}.",
-      "pairedLiveMessage": "A outra parte desta contribuição foi publicada diretamente como n.º {{id}}."
+      "pairedLiveMessage": "A outra parte desta contribuição foi publicada diretamente como n.º {{id}}.",
+      "backToLibrary": "Voltar à biblioteca de culturas"
     },
     "publishPendingDraftUpdated": "O teu rascunho pendente para «{{name}}» foi atualizado com os valores atuais.",
     "publishPendingDraftUnchanged": "O teu rascunho pendente para «{{name}}» já contém estes valores.",

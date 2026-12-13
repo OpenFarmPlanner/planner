@@ -1213,8 +1213,9 @@ list — accessible only to moderator sessions or a moderator's opted-in
 `ProjectApiToken(library_moderation_read=True)` (#2503). Decisions remain
 web-UI-only.
 
-Contributors follow up on their own submissions under the **"My contributions"**
-tab in `/app/crop-library?view=contributions` (#2502), linked directly from
+Contributors follow up on their own submissions via the **"My contributions"**
+topbar action of the crop library (`/app/crop-library?view=contributions`, #2502,
+#2571; the view has a back link to the library), linked directly from
 contribution review notifications (`public_crop_change_proposal_reviewed`) and
 from the clickable "Vorschlag in Prüfung" chip on project crops. It lists all
 own proposals newest first across statuses (`pending`, `live`, `approved`,

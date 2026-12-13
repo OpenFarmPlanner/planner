@@ -23,6 +23,7 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import CloseIcon from '@mui/icons-material/Close';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import UndoOutlinedIcon from '@mui/icons-material/UndoOutlined';
@@ -120,6 +121,8 @@ export interface MyContributionsViewProps {
   onContributionSelect?: (contributionId: number | null) => void;
   onClearPublicCropFilter?: () => void;
   onPendingCountChange?: (count: number) => void;
+  /** Leads back to the crop library; renders a link at the top of the view when set. */
+  onBack?: () => void;
 }
 
 export function MyContributionsView({
@@ -130,6 +133,7 @@ export function MyContributionsView({
   onContributionSelect,
   onClearPublicCropFilter,
   onPendingCountChange,
+  onBack,
 }: MyContributionsViewProps) {
   const { user, activeProjectId } = useAuth();
   const statusFilters = isContributorTrustEnabled(user)
@@ -357,6 +361,19 @@ export function MyContributionsView({
 
   return (
     <Stack spacing={2} component="section" aria-labelledby={headingId} data-testid="my-contributions-view">
+      {onBack ? (
+        <Box>
+          <Button
+            size="small"
+            startIcon={<ArrowBackIcon />}
+            onClick={onBack}
+            data-testid="my-contributions-back"
+            sx={{ textTransform: 'none', ml: -1 }}
+          >
+            {t('library.contributions.backToLibrary')}
+          </Button>
+        </Box>
+      ) : null}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={1.5}

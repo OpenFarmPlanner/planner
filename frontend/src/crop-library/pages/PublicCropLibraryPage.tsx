@@ -15,7 +15,7 @@ import { SITE_HEALTH_FIELDS, formatSiteHealthValue, lifeCycleDetailFields } from
 import { PlantHealthChips } from '../../crops/PlantHealthChips';
 import { CropSearchFilterButton, CropSearchToolbar } from '../../crops/CropSearchToolbar';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type UIEvent } from 'react';
-import { Link as RouterLink, useNavigate, useOutletContext, useSearchParams } from 'react-router';
+import { Link as RouterLink, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import axios from 'axios';
 import { hasCropIdParam, readCropIdParam } from '../../compat/legacyCropNames';
 import TranslateOutlinedIcon from '@mui/icons-material/TranslateOutlined';
@@ -211,6 +211,15 @@ function parseUnavailablePublicCropNotice(
   };
 }
 
+interface ContributionsReturnState {
+  librarySearch: string;
+}
+
+function readContributionsReturnSearch(state: unknown): string {
+  const search = (state as Partial<ContributionsReturnState> | null)?.librarySearch;
+  return typeof search === 'string' && !search.includes('view=contributions') ? search : '';
+}
+
 export default function PublicCropLibraryPage() {
   const { user, refreshUser, activeProjectId } = useAuth();
   const { isGuestDemo, restrictionMessage, blockInGuestDemo } = useGuestDemoGuard();
@@ -221,6 +230,7 @@ export default function PublicCropLibraryPage() {
   const setTopbarContextActions = outletContext?.setTopbarContextActions;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isContributionsView = searchParams.get('view') === 'contributions';
   const contributionsScopeFromUrl: ContributionsScope = searchParams.get('scope') === 'project' ? 'project' : 'mine';
   const contributionIdFromUrl = parsePublicCropId(searchParams.get('contributionId'));
@@ -472,21 +482,21 @@ export default function PublicCropLibraryPage() {
     if (nextPublicCropId !== null) {
       nextParams.set('publicCropId', String(nextPublicCropId));
     }
-    navigate({ search: `?${nextParams.toString()}` }, { replace: options.replace ?? false });
-  }, [contributionIdFromUrl, contributionsPublicCropIdFromUrl, contributionsScopeFromUrl, navigate]);
+    navigate(
+      { search: `?${nextParams.toString()}` },
+      { replace: options.replace ?? false, state: location.state },
+    );
+  }, [contributionIdFromUrl, contributionsPublicCropIdFromUrl, contributionsScopeFromUrl, location.state, navigate]);
 
-  const handleLibraryViewTabChange = useCallback((_: unknown, nextView: 'library' | 'contributions'): void => {
-    if (nextView === 'contributions') {
-      navigate({ search: '?view=contributions' }, { replace: false });
-      return;
-    }
-    const nextParams = new URLSearchParams();
-    if (selectedCropIdRef.current !== null) {
-      nextParams.set('cropId', String(selectedCropIdRef.current));
-    }
-    const nextSearch = nextParams.toString();
-    navigate({ search: nextSearch ? `?${nextSearch}` : '' }, { replace: false });
-  }, [navigate]);
+  const openMyContributions = useCallback((): void => {
+    const state: ContributionsReturnState = { librarySearch: location.search };
+    navigate({ search: '?view=contributions' }, { state });
+  }, [location.search, navigate]);
+
+  const returnToLibrary = useCallback((): void => {
+    const returnSearch = readContributionsReturnSearch(location.state);
+    navigate({ search: returnSearch }, { replace: false });
+  }, [location.state, navigate]);
 
   const updateSelectedCropId = useCallback((
     cropId: number | null,
@@ -1442,8 +1452,15 @@ export default function PublicCropLibraryPage() {
     setProvenanceDialogOpen(true);
   }, [canModeratePublicLibrary, selectedCrop]);
 
-  const topbarContextActions = useMemo<TopbarContextAction[]>(() => (
-    canModeratePublicLibrary
+  const showMyContributionsAction = Boolean(user) && !isGuestDemo && !isContributionsView;
+  const topbarContextActions = useMemo<TopbarContextAction[]>(() => [
+    ...(showMyContributionsAction ? [{
+      id: 'public-crop-library-my-contributions',
+      label: t('library.page.myContributions.open'),
+      onClick: openMyContributions,
+      appearance: 'standard' as const,
+    }] : []),
+    ...(canModeratePublicLibrary
       ? [
         {
           id: 'public-crop-library-moderation',
@@ -1481,8 +1498,8 @@ export default function PublicCropLibraryPage() {
           ],
         },
       ]
-      : []
-  ), [canModeratePublicLibrary, isOwnPublicCrop, openModeration, openProvenanceDialog, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
+      : []),
+  ], [canModeratePublicLibrary, isOwnPublicCrop, openModeration, openMyContributions, showMyContributionsAction, openProvenanceDialog, openRelinkSpeciesDialog, openRemoveDialog, pendingModerationCount, selectedCrop, t]);
 
   useTopbarContextActions(setTopbarContextActions, topbarContextActions);
 
@@ -1873,38 +1890,12 @@ export default function PublicCropLibraryPage() {
       <Box sx={{ width: '100%' }}>
         <Stack spacing={1.5}>
           <GuestDemoNotice messageKey="cropLibraryNotice" />
-          {user && !isGuestDemo ? (
-            <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-              <Tabs
-                value={isContributionsView ? 'contributions' : 'library'}
-                onChange={handleLibraryViewTabChange}
-                aria-label={t('library.contributions.tabs.ariaLabel')}
-                variant="scrollable"
-                scrollButtons="auto"
-                sx={{
-                  minHeight: 38,
-                  '& .MuiTab-root': { minHeight: 38, py: 0.75, textTransform: 'none' },
-                }}
-              >
-                <Tab
-                  value="library"
-                  label={t('library.contributions.tabs.library')}
-                  data-testid="crop-library-tab-library"
-                />
-                <Tab
-                  value="contributions"
-                  label={t('library.contributions.tabs.myContributions')}
-                  data-testid="crop-library-tab-contributions"
-                />
-              </Tabs>
-            </Box>
-          ) : null}
-
           {isContributionsView && user && !isGuestDemo ? (
             <MyContributionsView
               initialScope={contributionsScopeFromUrl}
               initialContributionId={contributionIdFromUrl}
               initialPublicCropId={contributionsPublicCropIdFromUrl}
+              onBack={returnToLibrary}
               onScopeChange={(nextScope) => navigateToContributionsState({ scope: nextScope, contributionId: null, replace: true })}
               onContributionSelect={(nextId) => navigateToContributionsState({ contributionId: nextId, replace: true })}
               onClearPublicCropFilter={() => navigateToContributionsState({ publicCropId: null, replace: true })}

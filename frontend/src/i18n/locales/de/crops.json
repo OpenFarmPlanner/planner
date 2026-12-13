@@ -1230,6 +1230,9 @@
           "approved": "Übernommen",
           "rejected": "Abgelehnt"
         }
+      },
+      "myContributions": {
+        "open": "Meine Beiträge"
       }
     },
     "searchLabel": "Kulturen suchen",
@@ -2399,11 +2402,6 @@
       }
     },
     "contributions": {
-      "tabs": {
-        "ariaLabel": "Ansichten der Kulturbibliothek",
-        "library": "Kulturbibliothek",
-        "myContributions": "Meine Beiträge"
-      },
       "myHeading": "Meine Beiträge",
       "projectHeading": "Beiträge aus diesem Projekt",
       "readOnlyBadge": "Nur Lesen",
@@ -2486,7 +2484,8 @@
       "revertedMessage": "Die Moderation hat diesen direkt veröffentlichten Beitrag am {{date}} zurückgenommen. Spätere Änderungen anderer blieben erhalten.",
       "openPaired": "Anderen Teil öffnen",
       "pairedQueuedMessage": "Die übrigen Werte dieses Beitrags warten als #{{id}} auf Prüfung.",
-      "pairedLiveMessage": "Der übrige Teil dieses Beitrags wurde als #{{id}} direkt veröffentlicht."
+      "pairedLiveMessage": "Der übrige Teil dieses Beitrags wurde als #{{id}} direkt veröffentlicht.",
+      "backToLibrary": "Zurück zur Kulturbibliothek"
     },
     "publishPendingDraftUpdated": "Dein offener Entwurf für „{{name}}“ wurde mit den aktuellen Werten aktualisiert.",
     "publishPendingDraftUnchanged": "Dein offener Entwurf für „{{name}}“ ist bereits auf diesem Stand.",
