@@ -1,0 +1,38 @@
+id = "2608-privacy-error-reports"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Die Datenschutzerklärung beschreibt jetzt, wie Fehlerberichte des Browsers und der Server bei Speicher- und Programmfehlern verarbeitet werden."
+details = """
+Berichte enthalten nur Werte aus einer festen Liste, keine Eingaben, IDs oder URLs. Eine erneute Zustimmung ist nicht nötig."""
+
+[text.en]
+summary = "The privacy policy now describes how error reports from the browser and the server are handled for failed saves and program errors."
+details = """
+Reports contain only values from a fixed list, no entered values, IDs or URLs. You do not need to accept it again."""
+
+[text.fr]
+summary = "La politique de confidentialité décrit désormais le traitement des rapports d'erreur du navigateur et du serveur."
+details = """
+Les rapports ne contiennent que des valeurs issues d'une liste fixe, ni saisies, ni identifiants, ni URL. Aucune nouvelle acceptation n'est nécessaire."""
+
+[text.es]
+summary = "La política de privacidad describe ahora cómo se tratan los informes de error del navegador y del servidor en guardados fallidos y errores del programa."
+details = """
+Los informes contienen solo valores de una lista fija, sin datos introducidos, ID ni URL. No necesitas volver a aceptarla."""
+
+[text.it]
+summary = "L'informativa sulla privacy descrive ora come vengono trattate le segnalazioni di errore del browser e del server."
+details = """
+Le segnalazioni contengono solo valori di un elenco predefinito, nessun dato inserito, ID o URL. Non è necessario accettarla di nuovo."""
+
+[text.pt]
+summary = "A política de privacidade descreve agora como são tratados os relatórios de erro do navegador e do servidor em gravações falhadas e erros do programa."
+details = """
+Os relatórios contêm apenas valores de uma lista fixa, sem dados introduzidos, ID nem URL. Não precisas de a aceitar novamente."""
+
+[text.nl]
+summary = "De privacyverklaring beschrijft nu hoe foutrapporten van de browser en de server bij mislukte opslagacties en programmafouten worden verwerkt."
+details = """
+Rapporten bevatten alleen waarden uit een vaste lijst, geen invoer, ID's of URL's. Je hoeft niet opnieuw akkoord te gaan."""
