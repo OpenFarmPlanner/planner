@@ -436,14 +436,14 @@ export async function startNewFieldFromLocationRow(page: Page): Promise<void> {
   await locationRow.getByRole('button', { name: 'Parzelle', exact: true }).click();
 }
 
+/** A fixture request that hangs fails by name instead of silently using up the test timeout (#2592). */
+const API_REQUEST_TIMEOUT_MS = 60_000;
+
 /**
  * Calls the project API from inside the page, reusing the logged-in session,
  * its CSRF cookie and the active project - the shortest way for a spec to set
  * up domain data that has no dedicated E2E fixture action.
  */
-/** A fixture request that hangs fails by name instead of silently using up the test timeout (#2592). */
-const API_REQUEST_TIMEOUT_MS = 60_000;
-
 export async function apiRequest<T>(
   page: Page,
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
