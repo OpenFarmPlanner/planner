@@ -52,7 +52,7 @@ never by matching a name or label (#1891).
 | `PublicLibraryModeratorRequest` (own) | Deleted (cascade); `reviewed_by` on others' requests is cleared. |
 | `ProjectMembership` | Deleted. A remaining project without an admin gets its oldest member promoted (remaining-admin safeguard). |
 | Projects left without members | Deleted with all project data. |
-| `ProjectInvitation` accepted by the account | Deleted (it stores the address it was accepted with). `invited_by`/`revoked_by` on other invitations are cleared; the invitation itself belongs to the project. |
+| `ProjectInvitation` accepted by the account, and never-accepted ones (pending, expired, revoked) addressed to one of its addresses (`User.email` and its `EmailAddress` rows, exact normalized match) | Deleted: they store the address and have no purpose without the account. Nothing in history depends on them; they only drop out of the project's invitation list. `invited_by`/`revoked_by` on other invitations are cleared. An invitation another account accepted with the same address stays. |
 | `ProjectActiveUserDay` | Deleted (cascade). |
 | `EntityRevision` linked by `actor_account`, `BatchOperation` initiated by the account and its revisions | Account link and recorded label cleared; the event, action, snapshot and time stay. The history shows *Unknown user*. |
 | Account ids inside history snapshots (`created_by_id`, `updated_by_id`, `rotation_conflict_accepted_by_id`, `assigned_to_id` of seasons, planting plans, tasks and notes) | Set to `null` in per-entity snapshots and in every retained complete project checkpoint, also of projects the account left earlier, matching the live rows that `SET_NULL` clears. Undo checks keep matching unchanged records, and a restore cannot write the id back. |
@@ -63,7 +63,7 @@ never by matching a name or label (#1891).
 | Contributions (#2416, #2502) | The proposal stays with its outcome, source project and moderator notes; contributor and project read views show no name. |
 | `AccountTrustProfile` and `AccountTrustTransition` about the account (#2419) | Deleted, reasons included (`accounts.trust.erase_trust_data_of_account`). |
 | `AccountTrustTransition` decided by the account, `CropLibraryPublicationSwitchEvent` changed by it | Kept for the other accounts' current state and justification; the actor reference is cleared. |
-| `Feedback` | Message, route and project name stay for product evaluation; the account link, contact address and contact consent are cleared. |
+| `Feedback` | Message, route and project name stay for product evaluation. On the account's feedback, and on anonymous feedback whose contact address exactly matches one of its addresses (case-insensitive), the account link, contact address and contact consent are cleared. |
 | Django admin `LogEntry` by the account | Deleted (cascade). |
 | Django admin `LogEntry` about the account or the rows deleted with it | Deleted; their `object_repr` copies the address or username. |
 
@@ -115,7 +115,7 @@ models), can be previewed with `--dry-run`, runs after the backup the operator
 chose and not as part of a deploy, and retries failed accounts without
 blocking migrations.
 
-What the earlier anonymization already cleared cannot be traced back: its
+The anonymization replaced the address and removed the `EmailAddress` rows, so invitations and feedback addressed to the original address cannot be found exactly; they are not matched against the username, which was only derived from the address. What the earlier anonymization already cleared cannot be traced back: its
 history links were removed, and labels it left behind fall under "Not erased"
 above. Accounts that requested deletion before migration 0185 had no linked
 revisions, because they were deactivated before links existed.

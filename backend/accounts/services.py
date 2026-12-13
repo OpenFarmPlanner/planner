@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sessions.models import Session
 from django.db import IntegrityError, router, transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db.models.deletion import Collector
 from django.utils import timezone, translation
 from django.utils.encoding import force_str
@@ -253,9 +253,35 @@ def _erase_account_references(user: User) -> None:
             target_type=Notification.TARGET_PUBLIC_LIBRARY_MODERATION,
             target_id__in=request_ids,
         ).delete()
-    # An accepted invitation stores the address it was accepted with.
-    ProjectInvitation.objects.filter(accepted_by=user).delete()
-    Feedback.objects.filter(user=user).update(contact_email='', contact_consent=False)
+    addresses = _known_email_addresses(user)
+    # Invitations store the address they were sent to. Ones the account accepted,
+    # and never-accepted ones (pending, expired, revoked) to one of its addresses,
+    # have no purpose without the account.
+    ProjectInvitation.objects.filter(
+        Q(accepted_by=user)
+        | Q(accepted_by__isnull=True, email_normalized__in=addresses)
+        | (Q(accepted_by__isnull=True) & _iexact_any('email', addresses))
+    ).delete()
+    Feedback.objects.filter(Q(user=user) | _iexact_any('contact_email', addresses)).update(
+        contact_email='', contact_consent=False,
+    )
+
+
+def _known_email_addresses(user: User) -> list[str]:
+    """The account's own addresses, normalized the way invitations store them.
+
+    An address an earlier anonymization already replaced is no longer known and
+    is not guessed.
+    """
+    raw = [user.email, *EmailAddress.objects.filter(user=user).values_list('email', flat=True)]
+    return sorted({ProjectInvitation.normalize_email(email) for email in raw} - {''})
+
+
+def _iexact_any(field: str, values: list[str]) -> Q:
+    condition = Q(pk__in=[])
+    for value in values:
+        condition |= Q(**{f'{field}__iexact': value})
+    return condition
 
 
 def _delete_admin_log_entries(user: User) -> None:

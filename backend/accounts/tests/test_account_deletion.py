@@ -167,6 +167,47 @@ class PersonalAccountDataTests(DanglingReferenceMixin, TestCase):
         )
         self.assert_no_reference_to(user_id)
 
+    def test_invitations_and_feedback_addressed_to_the_account_lose_its_addresses(self) -> None:
+        user = User.objects.create_user(username='bob', email='Bob@Example.com')
+        EmailAddress.objects.create(user=user, email='bob@example.com', verified=True, primary=True)
+        EmailAddress.objects.create(user=user, email='bob.work@example.org', verified=False)
+        inviter = User.objects.create_user(username='alice', email='alice@example.com')
+        project = Project.objects.create(name='Shared garden', slug='invited-garden')
+        ProjectMembership.objects.create(project=project, user=inviter, role='admin')
+        now = timezone.now()
+
+        def invite(email: str, token: str, **fields) -> ProjectInvitation:
+            return ProjectInvitation.objects.create(
+                project=project, email=email, token=token, invited_by=inviter,
+                expires_at=fields.pop('expires_at', now + timedelta(days=14)), **fields,
+            )
+
+        invite('bob@example.com', 'pending')
+        invite('BOB.WORK@example.org', 'expired', expires_at=now - timedelta(days=1))
+        invite('bob@example.com', 'revoked', status=ProjectInvitation.STATUS_REVOKED,
+               revoked_by=inviter, revoked_at=now)
+        other = invite('carol@example.com', 'other')
+        # Someone else accepted with that address before it was the account's.
+        accepted_by_other = invite('bob@example.com', 'accepted-other',
+                                   status=ProjectInvitation.STATUS_ACCEPTED,
+                                   accepted_by=inviter, accepted_at=now)
+        Feedback.objects.create(message='Anonymous', contact_consent=True,
+                                contact_email='BOB.WORK@example.org')
+        kept_feedback = Feedback.objects.create(message='Carol', contact_consent=True,
+                                                contact_email='carol@example.com')
+        user_id = user.pk
+
+        finalize_account_deletion(deletion=_schedule(user))
+
+        self.assertEqual(
+            set(ProjectInvitation.objects.all()), {other, accepted_by_other},
+        )
+        anonymous = Feedback.objects.get(message='Anonymous')
+        self.assertEqual((anonymous.contact_email, anonymous.contact_consent), ('', False))
+        kept_feedback.refresh_from_db()
+        self.assertEqual(kept_feedback.contact_email, 'carol@example.com')
+        self.assert_no_reference_to(user_id)
+
     def test_sso_account_is_deleted_and_the_identity_cannot_sign_in_to_it(self) -> None:
         user = User.objects.create_user(username='sso', email='sso@example.com')
         user.set_unusable_password()
@@ -525,6 +566,16 @@ class LegacyAnonymizedAccountTests(DanglingReferenceMixin, TestCase):
         user_id = user.pk
         project = Project.objects.create(name='Old garden', slug='old-garden')
         ProjectMembership.objects.create(project=project, user=active, role='admin')
+        accepted = ProjectInvitation.objects.create(
+            project=project, email='bob.grower@example.com', token='legacy-accepted',
+            status=ProjectInvitation.STATUS_ACCEPTED, accepted_by=user,
+            expires_at=timezone.now(),
+        )
+        # The anonymization replaced the address; it is not reconstructed from the username.
+        unknown_address = ProjectInvitation.objects.create(
+            project=project, email='bob.grower@example.com', token='legacy-pending',
+            expires_at=timezone.now() + timedelta(days=14),
+        )
         legacy = ProjectRevision.objects.create(
             project=project, summary='Season copied',
             snapshot={'tasks': [{'id': 7, 'assigned_to_id': user_id}]},
@@ -553,6 +604,8 @@ class LegacyAnonymizedAccountTests(DanglingReferenceMixin, TestCase):
         self.assertEqual((provenance['author_id'], provenance['author_label']), (None, ''))
         legacy.refresh_from_db()
         self.assertEqual(legacy.snapshot, {'tasks': [{'id': 7, 'assigned_to_id': None}]})
+        self.assertFalse(ProjectInvitation.objects.filter(pk=accepted.pk).exists())
+        self.assertTrue(ProjectInvitation.objects.filter(pk=unknown_address.pk).exists())
         self.assert_no_reference_to(user_id)
 
         again = StringIO()
