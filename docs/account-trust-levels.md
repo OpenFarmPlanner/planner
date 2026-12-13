@@ -45,8 +45,12 @@ them *Standard* and *Vertrauenswürdig*.
 Moderators change a level in the moderation page (*Beitragsstufe*), always
 with a reason; `accounts.trust.set_contributor_trust()` records each change
 as an `AccountTrustTransition` (subject, actor, from, to, reason, time) and
-refuses a stale decision (`409 trust_level_changed`) and a change of the
-moderator's own level. Keeping the current level with a new reason
+refuses a stale decision and a change of the moderator's own level. The
+dialog sends back the level and the current decision it loaded
+(`current_decision_id`); a different level answers `409 trust_level_changed`,
+a different current decision (for example a reason another moderator
+replaced in the meantime) `409 trust_decision_changed`, and the dialog
+reloads. Keeping the current level with a new reason
 (*Grund ersetzen*) replaces the reason of the current decision, for example
 to remove details it no longer needs; it is recorded as a decision with the
 same from and to level, and is refused without a current decision
@@ -61,6 +65,9 @@ and every transition about it, reasons included, clears it as the actor of
 transitions about other accounts and of switch changes, whose reasons still
 justify those accounts' state, and removes its exact email addresses from
 those reasons (#2307, #2531, [account-deletion.md](./account-deletion.md)).
+Only complete addresses are replaced: an address that merely contains the
+deleted one (`joann@example.com`, `jo#ann@example.com`,
+`ann@example.com.au`, `"ann@example.com"@example.org`) stays unchanged.
 Restoring the account within the recovery window keeps its level.
 
 ## No automatic promotion
@@ -870,9 +877,10 @@ superseded and expires like any other.
 
 Every step is idempotent: a second run finds nothing, and a failed run is
 completed by the next one. The command prints one `Trust history:` line with
-the counts; `--dry-run` prints what it would do and changes nothing (it
-counts deletions from the stored `superseded_at`, before step 1 marks older
-rows). A failure is logged and makes the command exit non-zero after the
+the counts; `--dry-run` prints what it would do and changes nothing: it
+runs the same steps in one transaction and rolls it back, so its counts match
+a real run, including older rows that step 1 marks and step 2 then deletes.
+It holds the run's row locks until it ends. A failure is logged and makes the command exit non-zero after the
 account deletions were attempted, and the next run retries.
 
 **Schedule (Ops).** The schedule lives in the Ops repository, not here. The
