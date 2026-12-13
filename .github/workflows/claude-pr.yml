@@ -167,7 +167,8 @@ jobs:
             ^backend/config/(routing|asgi)\.py$
             # CI/CD and deployment configuration
             ^\.github/workflows/
-            ^\.github/scripts/(security-review-completion|request-codex-security-review)\.cjs$
+            ^\.github/scripts/(security-review-completion|request-codex-security-review|gemini-review)\.cjs$
+            ^\.github/scripts/gemini-review-prompt\.md$
             ^scripts/ci/claude_review_fallback\.py$
             (^|/)Dockerfile[^/]*$
             (^|/)docker-compose[^/]*\.ya?ml$
