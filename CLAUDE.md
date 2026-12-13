@@ -530,6 +530,12 @@ build a throwaway local integration branch; never a shared branch:
   serialized merges; delegated workers follow the
   [ownership and isolation procedure](docs/work-execution-queue.md#assignment-ownership-and-isolation)
   instead of independently consuming or editing #1058.
+- Review independence: the authoring session's own review never counts, not
+  even as a fallback. A fresh session of the implementer's own provider counts
+  only as the last fallback, after the other providers with allowance;
+  Antigravity is optional and never blocks. The order and all
+  implementer/reviewer combinations
+  are in [Review fallback order](docs/work-execution-queue.md#review-fallback-order).
 - For queue inspection/edits and issue capture, follow the shared
   [issue-and-queue skill](.claude/skills/issue-and-queue/SKILL.md) and
   [personal acceptance and cleanup](docs/work-execution-queue.md#personal-acceptance-and-queue-cleanup).
@@ -663,11 +669,24 @@ content patterns live, commented, in the triage step's `env` block.
 - **Completion gate:** an isolated job loads review policy from the immutable
   PR base without running PR code; the required `quality` job explicitly fails
   unless it passes. It requires validated final-head/scope completion
-  evidence, an intentional triage exemption, or an explicitly approved human
-  contingency. A skipped triage is not a clean scan; authoring-agent self-review
-  is not independent approval. Workflow self-change/own-fix guards do not certify
+  evidence (Claude, Codex or the Gemini review), an owner-reported
+  Antigravity security review, an intentional triage exemption, or an
+  explicitly approved human contingency. Gemini security findings for the head
+  block it. A skipped
+  triage is not a clean scan; authoring-agent self-review is not independent
+  approval. Workflow self-change/own-fix guards do not certify
   a required review. First installation needs explicit human bootstrap approval.
   See `docs/security-automation.md` for exact commands and recovery.
+- **Gemini reviewer:** `.github/workflows/gemini-pr.yml` reviews the current
+  head only when the coordinator adds the `gemini-review` label because Gemini
+  is next in the review order (the same exemptions, plus `skip-gemini`), with
+  the `GEMINI_API_KEY` secret and `gemini-4-hydrogen` by default
+  (`GEMINI_REVIEW_MODEL` selects another model, such as the paid-only
+  `gemini-4-neon`). It loads its code and prompt from the
+  base, checks out and runs no PR code, gives the model no tools, posts and
+  fixes nothing, and uploads deterministically validated evidence
+  (`gemini_completed`). See `docs/security-automation.md` ("Automatic Gemini
+  review").
 - **Subscription fallback:** if Claude's security review reports an exhausted
   usage allowance, its incomplete job stays failed and a separate job requests
   native Codex Security Review via

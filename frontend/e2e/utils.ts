@@ -436,6 +436,9 @@ export async function startNewFieldFromLocationRow(page: Page): Promise<void> {
   await locationRow.getByRole('button', { name: 'Parzelle', exact: true }).click();
 }
 
+/** A fixture request that hangs fails by name instead of silently using up the test timeout (#2592). */
+const API_REQUEST_TIMEOUT_MS = 60_000;
+
 /**
  * Calls the project API from inside the page, reusing the logged-in session,
  * its CSRF cookie and the active project - the shortest way for a spec to set
@@ -453,25 +456,31 @@ export async function apiRequest<T>(
     document.cookie.split('; ').find((row) => row.startsWith('csrftoken='))?.split('=')[1] ?? '');
 
   const result = await page.evaluate(async ({
-    requestMethod, requestPath, requestData, requestProjectId, requestCsrfToken, requestSeason,
+    requestMethod, requestPath, requestData, requestProjectId, requestCsrfToken, requestSeason, timeoutMs,
   }) => {
-    const response = await fetch(`/api${requestPath}`, {
-      method: requestMethod,
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRFToken': requestCsrfToken,
-        'X-Project-Id': String(requestProjectId),
-        ...(requestSeason !== undefined && { 'X-Season-Id': String(requestSeason) }),
-      },
-      body: requestMethod === 'GET' || requestMethod === 'DELETE' ? undefined : JSON.stringify(requestData ?? {}),
-    });
-    const text = await response.text();
-    return {
-      ok: response.ok,
-      status: response.status,
-      text,
-    };
+    try {
+      const response = await fetch(`/api${requestPath}`, {
+        method: requestMethod,
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': requestCsrfToken,
+          'X-Project-Id': String(requestProjectId),
+          ...(requestSeason !== undefined && { 'X-Season-Id': String(requestSeason) }),
+        },
+        body: requestMethod === 'GET' || requestMethod === 'DELETE' ? undefined : JSON.stringify(requestData ?? {}),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const text = await response.text();
+      return {
+        ok: response.ok,
+        status: response.status,
+        text,
+      };
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'TimeoutError')) throw error;
+      return { ok: false, status: 0, text: `no response within ${timeoutMs / 1000} s` };
+    }
   }, {
     requestMethod: method,
     requestPath: path,
@@ -479,6 +488,7 @@ export async function apiRequest<T>(
     requestProjectId: activeProjectId,
     requestCsrfToken: csrfToken,
     requestSeason: sourceSeason,
+    timeoutMs: API_REQUEST_TIMEOUT_MS,
   });
 
   expect(result.ok, `${method} ${path} -> ${result.status}: ${result.text}`).toBeTruthy();
