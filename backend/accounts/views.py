@@ -443,6 +443,8 @@ class PolicyNoticeDismissView(AccountAPIView):
         serializer = PolicyNoticeDismissSerializer(data=request.data)
         self.validate_serializer(serializer)
         dismiss_policy_notice(request.user, serializer.validated_data['notice'])
+        # Drop a settings row cached on the user before serializing its new state.
+        request.user.refresh_from_db()
         return Response(UserSerializer(request.user).data)
 
 

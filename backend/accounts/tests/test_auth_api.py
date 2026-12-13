@@ -1317,6 +1317,13 @@ class PolicyNoticeApiTest(APITestCase):
         self.assertIsNone(response.data['privacy_notice'])
         self.assertIsNone(self.client.get(self.ME_URL).data['privacy_notice'])
         self.assertFalse(DocumentConsent.objects.filter(user=self.user).exists())
+
+    def test_dismissal_response_ignores_a_settings_row_cached_on_the_user(self) -> None:
+        UserProjectSettings.objects.create(user=self.user)
+        self.assertEqual(self.user.project_settings.dismissed_policy_notice, '')
+        response = self.client.post(self.DISMISS_URL, {'notice': self.NOTICE_ID}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.data['privacy_notice'])
         self.assertEqual(response.data['pending_consents'], ['terms'])
 
     def test_dismissal_is_idempotent(self) -> None:
