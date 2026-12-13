@@ -125,6 +125,22 @@ class TrustHistoryRetentionTests(TestCase):
         )
         self.assertEqual(resolve_trust_level(self.subject), REVIEW)
 
+    def test_a_decision_on_a_stale_current_decision_is_refused(self) -> None:
+        first = self._decide(REVIEW, 'First')
+        set_contributor_trust(
+            subject=self.subject, level=REVIEW, actor=self.moderator, reason='Second',
+            expected_level=REVIEW, expected_decision_id=first.pk,
+        )
+
+        for level in (REVIEW, DISABLED):
+            with self.subTest(level=level), self.assertRaises(TrustChangeError) as raised:
+                set_contributor_trust(
+                    subject=self.subject, level=level, actor=self.moderator, reason='Third',
+                    expected_level=REVIEW, expected_decision_id=first.pk,
+                )
+            self.assertEqual(raised.exception.code, 'trust_decision_changed')
+        self.assertEqual(AccountTrustTransition.objects.count(), 2)
+
     def test_a_replacement_needs_a_current_decision_and_a_new_reason(self) -> None:
         with self.assertRaises(TrustChangeError) as raised:
             self._decide(NEW, 'Nothing to replace')
@@ -406,7 +422,8 @@ class TrustHistoryRetentionTests(TestCase):
     def test_final_deletion_redacts_only_complete_addresses(self) -> None:
         other = User.objects.create_user(username='other', email='other@example.com')
         reason = (
-            'Like jocontributor@example.com, contributor@example.com.au, '
+            'Like jocontributor@example.com, jo#contributor@example.com, '
+            "jo'contributor@example.com, contributor@example.com.au, "
             'contributor@example.community and contributor@example.com.'
         )
         decision = self._decide(REVIEW, reason, subject=other)
@@ -417,7 +434,8 @@ class TrustHistoryRetentionTests(TestCase):
         decision.refresh_from_db()
         self.assertEqual(
             decision.reason,
-            'Like jocontributor@example.com, contributor@example.com.au, '
+            'Like jocontributor@example.com, jo#contributor@example.com, '
+            "jo'contributor@example.com, contributor@example.com.au, "
             f'contributor@example.community and {REDACTED_REFERENCE}.',
         )
         unrelated.refresh_from_db()

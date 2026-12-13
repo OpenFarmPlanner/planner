@@ -127,6 +127,7 @@ class ContributorTrustChangeSerializer(serializers.Serializer):
     level = serializers.CharField()
     reason = serializers.CharField(allow_blank=True, trim_whitespace=False)
     expected_level = serializers.CharField(required=False, allow_null=True)
+    expected_decision_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
 
 
 class DirectPublicationSwitchChangeSerializer(serializers.Serializer):

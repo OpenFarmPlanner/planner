@@ -1750,6 +1750,7 @@
         },
         "errors": {
           "trust_level_changed": "Another moderator changed the level in the meantime. Check the current state.",
+          "trust_decision_changed": "Another moderator changed the decision in the meantime. Check the current state.",
           "trust_level_unchanged": "The account already has this level.",
           "trust_reason_unchanged": "Enter a new reason.",
           "trust_reason_required": "Enter a reason.",

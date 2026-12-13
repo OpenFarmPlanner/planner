@@ -1750,6 +1750,7 @@
         },
         "errors": {
           "trust_level_changed": "Eine andere Moderator:in hat die Stufe inzwischen geändert. Prüfe den aktuellen Stand.",
+          "trust_decision_changed": "Eine andere Moderator:in hat die Entscheidung inzwischen geändert. Prüfe den aktuellen Stand.",
           "trust_level_unchanged": "Das Konto hat diese Stufe bereits.",
           "trust_reason_unchanged": "Gib einen neuen Grund ein.",
           "trust_reason_required": "Gib einen Grund an.",

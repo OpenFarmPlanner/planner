@@ -4,6 +4,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from enum import Enum
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -14,6 +15,15 @@ from django.utils import timezone
 from .models import AccountTrustProfile, AccountTrustTransition, CropLibraryPublicationSwitchEvent
 
 User = get_user_model()
+
+
+class _Unchecked(Enum):
+    """Marks a guard the caller did not ask for (``None`` is a valid expectation)."""
+
+    TOKEN = 0
+
+
+UNCHECKED = _Unchecked.TOKEN
 
 TRUST_REASON_MAX_LENGTH = 500
 # Replaces a deleted account's address in other accounts' moderation reasons.
@@ -102,13 +112,16 @@ def set_contributor_trust(
     actor: User,
     reason: object,
     expected_level: str | None = None,
+    expected_decision_id: int | None | _Unchecked = UNCHECKED,
 ) -> AccountTrustTransition:
     """Apply a moderator's trust decision to ``subject`` and record it.
 
     The level takes effect on the subject's next request; nothing is cached.
     Trust never grants a role: it only decides how the subject's crop-library
-    contributions are routed. ``expected_level`` guards against two
-    moderators deciding on the same account at once.
+    contributions are routed. ``expected_level`` and
+    ``expected_decision_id`` (the current decision the moderator saw, ``None``
+    for none) guard against two moderators deciding on the same account at
+    once; a replaced reason keeps the level, so only the decision shows it.
 
     Choosing the current level again replaces the reason of the current
     decision, e.g. to remove details it no longer needs (#2531). Either way
@@ -134,8 +147,15 @@ def set_contributor_trust(
     # Rows from before supersession was recorded keep their own successor's date.
     mark_superseded_chain(chain)
     current = chain.filter(superseded_at__isnull=True)
+    current_decision = current.order_by('-created_at', '-id').first()
+    if expected_decision_id is not UNCHECKED and expected_decision_id != (
+        current_decision.pk if current_decision else None
+    ):
+        raise TrustChangeError(
+            'trust_decision_changed', 'The current decision changed in the meantime.',
+        )
     if previous == level:
-        _ensure_reason_replaceable(current.order_by('-created_at', '-id').first(), cleaned_reason)
+        _ensure_reason_replaceable(current_decision, cleaned_reason)
     else:
         _apply_trust_level(profile, level)
     current.update(superseded_at=timezone.now())
@@ -292,7 +312,7 @@ def _complete_addresses_pattern(addresses: Sequence[str]) -> re.Pattern[str]:
     """Match the addresses only as whole addresses, never inside a longer one."""
     alternatives = '|'.join(re.escape(address) for address in addresses)
     return re.compile(
-        rf'(?<![\w.%+-])(?:{alternatives})(?![\w-]|\.\w)', re.IGNORECASE,
+        rf"(?<![\w.!#$%&'*+/=?^`{{|}}~-])(?:{alternatives})(?![\w-]|\.\w)", re.IGNORECASE,
     )
 
 

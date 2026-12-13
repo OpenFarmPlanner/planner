@@ -1797,6 +1797,7 @@
         },
         "errors": {
           "trust_level_changed": "Nel frattempo un altro moderatore ha modificato il livello. Controlla lo stato attuale.",
+          "trust_decision_changed": "Nel frattempo un altro moderatore ha modificato la decisione. Controlla lo stato attuale.",
           "trust_level_unchanged": "L'account ha già questo livello.",
           "trust_reason_unchanged": "Indica un nuovo motivo.",
           "trust_reason_required": "Indica un motivo.",

@@ -31,8 +31,10 @@ from accounts.models import (
 )
 from accounts.public_identity import get_public_user_label
 from accounts.trust import (
+    UNCHECKED,
     TrustChangeError,
     contributor_trust_enabled,
+    current_trust_decisions,
     direct_publication_switch_state,
     resolve_trust_level,
     set_contributor_trust,
@@ -142,7 +144,9 @@ def _live_contribution_error_response(error: live_contributions.LiveContribution
 
 
 def _trust_error_response(error: TrustChangeError) -> Response:
-    conflict_codes = {'trust_level_changed', 'publication_switch_changed'}
+    conflict_codes = {
+        'trust_level_changed', 'trust_decision_changed', 'publication_switch_changed',
+    }
     return api_error_response(
         code=error.code,
         detail=error.message,
@@ -262,6 +266,10 @@ def _trust_detail_payload(actor: Any, subject: Any) -> dict[str, Any]:
         'is_moderator': is_public_library_moderator(subject),
         'can_change': _can_change_trust(actor, subject),
         'contribution_counts': _contribution_counts_for(subject),
+        'current_decision_id': (
+            current_trust_decisions().filter(subject=subject)
+            .order_by('-created_at', '-id').values_list('pk', flat=True).first()
+        ),
         'transitions': [_transition_payload(transition) for transition in transitions],
     }
 
@@ -333,6 +341,9 @@ class ContributorTrustDetailView(APIView):
                 actor=request.user,
                 reason=serializer.validated_data['reason'],
                 expected_level=serializer.validated_data.get('expected_level'),
+                expected_decision_id=serializer.validated_data.get(
+                    'expected_decision_id', UNCHECKED,
+                ),
             )
         except TrustChangeError as error:
             return _trust_error_response(error)

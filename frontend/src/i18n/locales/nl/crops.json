@@ -1750,6 +1750,7 @@
         },
         "errors": {
           "trust_level_changed": "Een andere moderator heeft het niveau intussen gewijzigd. Controleer de huidige stand.",
+          "trust_decision_changed": "Een andere moderator heeft de beslissing intussen gewijzigd. Controleer de huidige stand.",
           "trust_level_unchanged": "Het account heeft dit niveau al.",
           "trust_reason_unchanged": "Geef een nieuwe reden op.",
           "trust_reason_required": "Geef een reden op.",

@@ -33,7 +33,7 @@ const TRUST_LEVELS: readonly ContributorTrustLevel[] = [
 ];
 const COUNTED_STATUSES = ['pending', 'live', 'approved', 'partially_approved', 'rejected', 'reverted'] as const;
 const KNOWN_ERRORS = new Set([
-  'trust_level_changed', 'trust_level_unchanged', 'trust_reason_unchanged', 'trust_reason_required',
+  'trust_level_changed', 'trust_decision_changed', 'trust_level_unchanged', 'trust_reason_unchanged', 'trust_reason_required',
   'trust_reason_too_long', 'cannot_change_own_trust', 'trust_change_forbidden',
 ]);
 
@@ -99,7 +99,10 @@ export default function ContributorTrustDialog({
     setErrorKey(null);
     try {
       const response = await publicCropAPI.setContributorTrust(userId, {
-        level, reason: reason.trim(), expected_level: detail.trust_level,
+        level,
+        reason: reason.trim(),
+        expected_level: detail.trust_level,
+        expected_decision_id: detail.current_decision_id,
       });
       setDetail(response.data);
       setReason('');
@@ -117,7 +120,7 @@ export default function ContributorTrustDialog({
     } catch (error) {
       const code = extractApiErrorCode(error);
       setErrorKey(code && KNOWN_ERRORS.has(code) ? `${prefix}.errors.${code}` : `${prefix}.errors.generic`);
-      if (code === 'trust_level_changed') reload();
+      if (code === 'trust_level_changed' || code === 'trust_decision_changed') reload();
     } finally {
       setBusy(false);
     }
