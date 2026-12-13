@@ -868,7 +868,10 @@ superseded and expires like any other.
    is the one-time path for rows written before migration `accounts/0024`
    and repairs a concurrent first switch change; afterwards it finds nothing.
 2. **Delete** superseded decisions and switch changes that are due, in
-   batches of 500 rows per transaction, oldest first. The delete re-checks
+   batches of 500 rows per transaction, oldest first. Every candidate is
+   checked: month-end clamping can make a later supersession due earlier
+   (31 August 08:00 before 29 August 20:00), so a row that is not yet due
+   never hides due rows behind it. The delete re-checks
    `superseded_at`, so a decision that becomes current during the run is
    never removed.
 3. **Delete** decisions without an account (left by deletions before the

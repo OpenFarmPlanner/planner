@@ -149,22 +149,33 @@ def _mark_superseded_records() -> int:
 def _delete_expired(
     model: SupersededModel, *, now: datetime, batch_size: int,
 ) -> int:
+    """Delete the due candidates, paging through all of them by supersession time.
+
+    The deadline is not monotonic in the supersession time: clamping to a
+    month end lets a later supersession fall due earlier (29 August 20:00 ->
+    28 February 20:00, 31 August 08:00 -> 28 February 08:00), so rows that
+    are not yet due can precede due ones and every candidate is checked.
+    """
     candidates = model.objects.filter(
         superseded_at__isnull=False, superseded_at__lte=_candidate_bound(now),
     ).order_by('superseded_at', 'pk')
     deleted_total = 0
+    page = candidates
     while True:
-        batch = list(candidates.values_list('pk', 'superseded_at')[:batch_size])
-        # The deadline grows with the supersession time, so the due rows are a prefix.
+        batch = list(page.values_list('pk', 'superseded_at')[:batch_size])
         due = [pk for pk, superseded_at in batch if is_due_for_deletion(superseded_at, now=now)]
-        if not due:
+        if due:
+            with transaction.atomic():
+                # Only superseded rows: the current record is never deleted.
+                deleted, _ = model.objects.filter(pk__in=due, superseded_at__isnull=False).delete()
+            deleted_total += deleted
+        if len(batch) < batch_size:
             return deleted_total
-        with transaction.atomic():
-            # Only superseded rows: the current record is never deleted.
-            deleted, _ = model.objects.filter(pk__in=due, superseded_at__isnull=False).delete()
-        deleted_total += deleted
-        if len(due) < batch_size or deleted == 0:
-            return deleted_total
+        last_pk, last_superseded_at = batch[-1]
+        page = candidates.filter(
+            Q(superseded_at__gt=last_superseded_at)
+            | Q(superseded_at=last_superseded_at, pk__gt=last_pk),
+        )
 
 
 def _clear_superseded_profile_fields(*, now: datetime) -> int:

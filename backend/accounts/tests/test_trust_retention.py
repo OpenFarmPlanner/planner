@@ -313,6 +313,27 @@ class TrustHistoryRetentionTests(TestCase):
         self.assertEqual(result.deleted_decisions, 5)
         self.assertEqual(AccountTrustTransition.objects.count(), 1)
 
+    def test_rows_due_earlier_after_month_end_clamping_are_not_skipped(self) -> None:
+        later = [self._decide(NEW if index % 2 else REVIEW, f'Later {index}') for index in range(2)]
+        due = [self._decide(REVIEW if index % 2 else NEW, f'Due {index}') for index in range(2)]
+        self._decide(DISABLED, 'Current')
+        run_at = utc(2027, 2, 26, 9, 0)
+        # 29 August 20:00 falls due on 28 February 20:00, after the run's lead window,
+        # while the later 31 August 08:00 falls due on 28 February 08:00, inside it.
+        for minute, record in enumerate(later):
+            superseded = utc(2026, 8, 29, 20, minute)
+            self._age(record, created=superseded - timedelta(days=1), superseded=superseded)
+        for minute, record in enumerate(due):
+            superseded = utc(2026, 8, 31, 8, minute)
+            self._age(record, created=superseded - timedelta(days=1), superseded=superseded)
+
+        result = expire_trust_history(now=run_at, batch_size=2)
+
+        self.assertEqual(result.deleted_decisions, 2)
+        remaining = set(AccountTrustTransition.objects.values_list('pk', flat=True))
+        self.assertTrue({record.pk for record in later} <= remaining)
+        self.assertFalse({record.pk for record in due} & remaining)
+
     def test_a_decision_made_during_the_cleanup_stays_current(self) -> None:
         """Retry/concurrency: the newly current justification is never deleted."""
         old = self._decide(REVIEW, 'Old')
