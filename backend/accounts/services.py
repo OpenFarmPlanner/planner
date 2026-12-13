@@ -198,7 +198,7 @@ def finalize_account_deletion(
 
         erase_account_from_project_history(user_id)
         erase_account_from_provenance(user_id)
-        erase_trust_data_of_account(user_id)
+        erase_trust_data_of_account(user_id, email_addresses=_known_email_addresses(user))
         _erase_account_references(user)
         _delete_admin_log_entries(_collector([user]))
         _logout_all_user_sessions(user_id)

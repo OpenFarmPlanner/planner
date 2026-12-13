@@ -606,7 +606,12 @@ export const publicCropAPI = {
     http.get<ContributorTrustDetail>(`/public-crops/contributor-trust/${userId}/`),
   setContributorTrust: (
     userId: number,
-    data: { level: ContributorTrustLevel; reason: string; expected_level: ContributorTrustLevel },
+    data: {
+      level: ContributorTrustLevel;
+      reason: string;
+      expected_level: ContributorTrustLevel;
+      expected_decision_id: number | null;
+    },
   ) => http.post<ContributorTrustDetail>(`/public-crops/contributor-trust/${userId}/`, data),
   myContributions: (params?: {
     status?: CropLibraryContributionStatusFilter;

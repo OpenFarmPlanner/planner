@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from accounts.models import AccountDeletionRequest
 from accounts.services import finalize_account_deletion
-from accounts.trust import erase_trust_decisions_without_subject
+from accounts.trust_retention import TrustHistoryExpiry, expire_trust_history
 
 logger = logging.getLogger(__name__)
 
@@ -29,12 +29,13 @@ def due_deletion_requests(*, now: datetime, legacy: bool) -> QuerySet[AccountDel
 
 
 class Command(BaseCommand):
-    """Permanently delete accounts whose recovery window has ended."""
+    """Permanently delete accounts whose recovery window has ended, then expire trust history."""
 
     help = (
-        'Permanently delete accounts whose 14-day recovery window has ended. '
+        'Permanently delete accounts whose 14-day recovery window has ended, then delete '
+        'superseded contributor-trust history whose six-month retention ends. Run daily. '
         'With --legacy-anonymized, also delete accounts an earlier release only '
-        'anonymized. See docs/account-deletion.md.'
+        'anonymized. See docs/account-deletion.md and docs/account-trust-levels.md.'
     )
 
     def add_arguments(self, parser: CommandParser) -> None:
@@ -68,6 +69,7 @@ class Command(BaseCommand):
                 f'{now.isoformat()} Dry run: would delete {len(user_ids)} accounts. '
                 f'user_ids={user_ids}'
             )
+            self._write_trust_history(expire_trust_history(now=now, dry_run=True), dry_run=True)
             return
 
         finalized_user_ids: list[int] = []
@@ -85,18 +87,36 @@ class Command(BaseCommand):
             if result is not None:
                 finalized_user_ids.append(result.user_id)
 
-        if legacy:
-            erased = erase_trust_decisions_without_subject()
-            self.stdout.write(f'Deleted {erased} trust decisions about deleted accounts.')
-
         self.stdout.write(
             self.style.SUCCESS(
                 f'{now.isoformat()} Finalized {len(finalized_user_ids)} accounts. '
                 f'user_ids={finalized_user_ids}'
             )
         )
+        trust_history_failed = False
+        try:
+            self._write_trust_history(expire_trust_history(now=now), dry_run=False)
+        except Exception:  # noqa: BLE001 - reported below so the run exits non-zero
+            logger.exception('Trust history retention could not be applied')
+            trust_history_failed = True
+
+        problems = []
         if failed_user_ids:
-            raise CommandError(
+            problems.append(
                 f'{len(failed_user_ids)} accounts could not be deleted and stay scheduled: '
                 f'user_ids={failed_user_ids}'
             )
+        if trust_history_failed:
+            problems.append('Superseded trust history could not be deleted; the next run retries.')
+        if problems:
+            raise CommandError(' '.join(problems))
+
+    def _write_trust_history(self, expiry: TrustHistoryExpiry, *, dry_run: bool) -> None:
+        verb = 'would delete' if dry_run else 'deleted'
+        self.stdout.write(
+            f'Trust history: {verb} {expiry.deleted_decisions} superseded decisions, '
+            f'{expiry.deleted_switch_changes} superseded switch changes and '
+            f'{expiry.deleted_decisions_without_account} decisions without account; '
+            f'marked {expiry.marked_superseded} records superseded; '
+            f'cleared outdated fields of {expiry.cleared_profiles} trust profiles.'
+        )

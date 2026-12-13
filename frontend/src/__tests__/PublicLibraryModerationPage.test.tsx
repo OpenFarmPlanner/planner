@@ -81,6 +81,7 @@ const trustDetail = (overrides: Record<string, unknown> = {}) => ({
   is_moderator: false,
   can_change: true,
   contribution_counts: { live: 1, pending: 1 },
+  current_decision_id: null,
   transitions: [],
   ...overrides,
 });
@@ -1262,8 +1263,85 @@ describe('PublicLibraryModerationPage', () => {
 
     await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
       level: 'established', reason: 'Verlässliche Quellen', expected_level: 'new',
+      expected_decision_id: null,
     }));
     expect(await within(dialog).findByText('Verlässliche Quellen')).toBeInTheDocument();
+  });
+
+  it('replaces the reason of the current decision without changing the level (#2531)', async () => {
+    const current = {
+      from_level: 'new', to_level: 'review_required', reason: 'Spam von mara@example.com',
+      actor: { display_name: 'Moderation' }, created_at: '2026-12-10T08:00:00Z',
+    };
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    apiMocks.contributorTrust.mockResolvedValue({
+      data: trustDetail({ trust_level: 'review_required', current_decision_id: 5, transitions: [current] }),
+    });
+    apiMocks.setContributorTrust.mockResolvedValue({
+      data: trustDetail({
+        trust_level: 'review_required',
+        current_decision_id: 6,
+        transitions: [{
+          ...current, from_level: 'review_required', reason: 'Wiederholt ungeprüfte Werte',
+          created_at: '2026-12-12T08:00:00Z',
+        }, current],
+      }),
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    expect(
+      await within(dialog).findByText('Ersetzte Einträge werden spätestens 6 Monate danach gelöscht.'),
+    ).toBeInTheDocument();
+    const replace = within(dialog).getByRole('button', { name: 'Grund ersetzen' });
+    expect(replace).toBeDisabled();
+
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Wiederholt ungeprüfte Werte');
+    await user.click(replace);
+
+    await waitFor(() => expect(apiMocks.setContributorTrust).toHaveBeenCalledWith(77, {
+      level: 'review_required', reason: 'Wiederholt ungeprüfte Werte', expected_level: 'review_required',
+      expected_decision_id: 5,
+    }));
+    expect(
+      await within(dialog).findByText(/Grund für „Prüfung erforderlich“ ersetzt \(Moderation\)/),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: /^Standard/ }));
+    expect(within(dialog).getByRole('button', { name: 'Stufe speichern' })).toBeInTheDocument();
+  });
+
+  it('reloads the decision when another moderator replaced it in the meantime (#2531)', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    apiMocks.contributorTrust.mockResolvedValue({
+      data: trustDetail({ trust_level: 'review_required', current_decision_id: 5 }),
+    });
+    apiMocks.setContributorTrust.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'trust_decision_changed' } },
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    await within(dialog).findByRole('radio', { name: /^Standard/ });
+    const loads = apiMocks.contributorTrust.mock.calls.length;
+    await user.click(within(dialog).getByRole('radio', { name: /^Standard/ }));
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Einsicht');
+    await user.click(within(dialog).getByRole('button', { name: 'Stufe speichern' }));
+
+    expect(
+      await within(dialog).findByText('Eine andere Moderator:in hat die Entscheidung inzwischen geändert. Prüfe den aktuellen Stand.'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(apiMocks.contributorTrust.mock.calls.length).toBeGreaterThan(loads));
   });
 
   it('shows the trust level as read-only when the moderator may not change it', async () => {
