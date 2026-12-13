@@ -582,6 +582,85 @@ async function readArtifact({ github, coordinates, run, name, filename }) {
 // Newest first by creation time, then run ID, then attempt.
 const newestRunFirst = (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) ||
   b.id - a.id || (b.run_attempt ?? 1) - (a.run_attempt ?? 1);
+const UNFINISHED = ['queued', 'in_progress', 'requested', 'waiting', 'pending'];
+// The API order is not a tie-break: events in the same second can list an
+// older, concurrency-cancelled run first (#1179). Without a total order the
+// newest decision is unknown, so missing ordering keys fail closed.
+const unorderedRuns = runs => runs.some(run => !Number.isFinite(Date.parse(run.created_at)) ||
+  !Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt ?? 1));
+
+// Automatic Gemini review (gemini-pr.yml, owner decision 2026-12-13). The workflow runs the
+// base-loaded reviewer without checkout or tools and uploads validated evidence bound to its
+// run and attempt. A clean result needs the same exact-head/scope/job-success binding as Claude.
+const GEMINI_WORKFLOW = '.github/workflows/gemini-pr.yml';
+const GEMINI_JOB = 'Gemini review';
+const GEMINI_ARTIFACT = { name: 'gemini-review-completion', filename: 'gemini-review-completion.json' };
+
+async function geminiReview({ github, context, coordinates, pr, scope, expectedHead, artifactReader, matchingRun }) {
+  // A PR-edited workflow decides what runs with the secret and what is uploaded.
+  if (scope.includes(GEMINI_WORKFLOW)) return null;
+  let listed;
+  try {
+    ({ data: { workflow_runs: listed } } = await github.rest.actions.listWorkflowRuns({
+      ...context.repo, workflow_id: 'gemini-pr.yml', event: 'pull_request', branch: pr.head.ref, per_page: 100,
+    }));
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
+  const runs = listed.filter(matchingRun);
+  if (unorderedRuns(runs)) return blocked('evidence_unavailable', 'The Gemini workflow run order could not be determined.');
+  runs.sort(newestRunFirst);
+  const pending = blocked('gemini_pending', 'The Gemini review of this head is still running.');
+  const bound = (report, run) => report?.provider === 'gemini' && report.run_id === run.id &&
+    report.run_attempt === (run.run_attempt ?? 1) && report.pull_request === coordinates.issue_number;
+  let selected = null;
+  for (const run of runs.filter(item => item.head_sha === expectedHead)) {
+    const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+      ...context.repo, run_id: run.id, filter: 'latest', per_page: 100,
+    });
+    const job = jobs.find(item => item.name === GEMINI_JOB);
+    // A run that has not created its job yet is the newest decision while it starts.
+    if (!job && UNFINISHED.includes(run.status)) selected ??= { starting: true };
+    // Ignored label events skip the job; they are not a newer review decision.
+    if (!job || job.conclusion === 'skipped') continue;
+    const finishing = !job.conclusion && UNFINISHED.includes(job.status);
+    let report;
+    try {
+      report = await artifactReader({ github, coordinates, run, ...GEMINI_ARTIFACT });
+    } catch (error) {
+      // A listed artifact can still 404 on download while its job is finishing (#1091).
+      if (!(finishing && error?.status === 404)) throw error;
+      report = null;
+    }
+    // Findings for this head block, also when a newer or re-run review of the same head is clean.
+    if (bound(report, run) && report.state === 'gemini_findings' && report.head_sha === expectedHead) {
+      return blocked('gemini_incomplete', 'A Gemini review of this head reports security findings.');
+    }
+    selected ??= { run, job, finishing, report };
+  }
+  if (!selected) return null;
+  if (selected.starting) return pending;
+  const { run, job, finishing, report } = selected;
+  if (!report) return finishing ? pending : null;
+  if (!bound(report, run)) return blocked('gemini_evidence_invalid', 'The Gemini evidence belongs to another run, attempt or PR.');
+  if (report.state === 'gemini_unavailable') return null;
+  if (report.state !== 'gemini_completed') return blocked('gemini_failed', 'The latest Gemini review of this head did not complete.');
+  if (report.head_sha !== expectedHead || !sameScope(report.scope, scope) || report.base_sha !== pr.base.sha) {
+    return blocked('gemini_evidence_invalid', 'The Gemini review belongs to another head, base or changed-file scope.');
+  }
+  if (report.result !== 'no_issues' || !Array.isArray(report.security_findings) || report.security_findings.length) {
+    return blocked('gemini_evidence_invalid', 'The Gemini evidence is inconsistent.');
+  }
+  if (finishing) return pending;
+  if (job.conclusion !== 'success') return blocked('gemini_failed', 'The Gemini review job did not succeed.');
+  return passed('gemini_completed',
+    'The successful Gemini review job has validated exact-head, base and scope completion evidence.', run.html_url);
+}
+
+// A Gemini state that did not decide the gate is named in the blocking reason.
+const withGemini = (result, gemini) => result.allowed || !gemini ? result
+  : { ...result, reason: `${result.reason} Gemini review: ${gemini.state}.` };
 
 async function snapshot({ github, context, expectedHead, artifactReader = readArtifact,
   codexVerifier = verifiedCodexReview, antigravityVerifier = verifiedAntigravityReview }) {
@@ -656,12 +735,18 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
   } catch {
     antigravity = blocked('antigravity_evidence_invalid', 'Owner-reported Antigravity evidence could not be verified.');
   }
+  const matchingRun = run => run.head_repository?.full_name === `${coordinates.owner}/${coordinates.repo}` &&
+    run.head_branch === pr.head.ref && (!run.pull_requests?.length ||
+    run.pull_requests.some(item => item.number === coordinates.issue_number));
+  const gemini = await geminiReview({ github, context, coordinates, pr, scope, expectedHead, artifactReader, matchingRun });
   // A verified independent review that needs no native context: signed local Codex first.
-  const independent = codex?.allowed ? codex : antigravity?.allowed ? antigravity : null;
+  const independent = codex?.allowed ? codex : antigravity?.allowed ? antigravity : gemini?.allowed ? gemini : null;
   // Known incomplete/finding results remain blocked. Invalid/unavailable provider
   // evidence can still use an explicitly verified independent human contingency.
   if (codex?.state === 'codex_local_incomplete') return codex;
   if (antigravity?.state === 'antigravity_incomplete') return antigravity;
+  // Unknown Gemini run order could hide findings, so it fails closed like Claude's.
+  if (['gemini_incomplete', 'evidence_unavailable'].includes(gemini?.state)) return gemini;
   if (['codex_native_incomplete', 'codex_native_ambiguous', 'stale_base'].includes(native?.state)) return native;
   if (native?.state === 'codex_native_context_invalid') return finish(independent ?? native);
   if (['codex_native_context_pending', 'codex_native_context_unavailable'].includes(native?.state)) {
@@ -682,24 +767,16 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
   // A PR can change the triage script embedded in this workflow. Preserve
   // the provider's self-change guard without trusting its edited skip output.
   if (scope.includes('.github/workflows/claude-pr.yml')) {
-    return blocked('manual_review_required', 'The review workflow changes itself and needs explicit maintainer review.');
+    if (gemini?.state === 'gemini_pending') return gemini;
+    return withGemini(blocked('manual_review_required', 'The review workflow changes itself and needs explicit maintainer review.'), gemini);
   }
   const { data: { workflow_runs: listedRuns } } = await github.rest.actions.listWorkflowRuns({
     ...context.repo, workflow_id: 'claude-pr.yml', event: 'pull_request', branch: pr.head.ref, per_page: 100,
   });
   let triage, claude, failed = false, providerPending = false;
   const jobsByRun = new Map();
-  const matchingRun = run => run.head_repository?.full_name === `${coordinates.owner}/${coordinates.repo}` &&
-    run.head_branch === pr.head.ref && (!run.pull_requests?.length ||
-    run.pull_requests.some(item => item.number === coordinates.issue_number));
-  // The API order is not a tie-break: events in the same second can list an
-  // older, concurrency-cancelled run first (#1179). Without a total order the
-  // newest decision is unknown, so missing ordering keys fail closed.
   const runs = listedRuns.filter(matchingRun);
-  if (runs.some(run => !Number.isFinite(Date.parse(run.created_at)) || !Number.isSafeInteger(run.id) ||
-      !Number.isSafeInteger(run.run_attempt ?? 1))) {
-    return blocked('evidence_unavailable', 'The Claude workflow run order could not be determined.');
-  }
+  if (unorderedRuns(runs)) return blocked('evidence_unavailable', 'The Claude workflow run order could not be determined.');
   runs.sort(newestRunFirst);
   for (const run of runs) {
     // GitHub returns an empty pull_requests array for some same-repository
@@ -757,8 +834,17 @@ async function snapshot({ github, context, expectedHead, artifactReader = readAr
   const rejection = request && comments.find(comment => comment.user?.login === 'chatgpt-codex-connector[bot]' &&
     comment.user?.type === 'Bot' && comment.created_at >= request.created_at &&
     /(?:create a Codex account|connect to github|unable to|could not|not authorized|not enabled)/i.test(comment.body ?? ''));
-  return finish(evaluate({ head: expectedHead, scope, triage, claude, approval, request, rejection, failed, providerPending }));
+  const result = evaluate({ head: expectedHead, scope, triage, claude, approval, request, rejection, failed, providerPending });
+  // A still-running Gemini review can complete the gate after a final Claude failure.
+  if (!result.allowed && gemini?.state === 'gemini_pending' && TERMINAL_STATES.includes(result.state)) return gemini;
+  return finish(withGemini(result, gemini));
 }
+
+// States that further polling within this CI run cannot change.
+const TERMINAL_STATES = ['stale_head', 'codex_rejected', 'codex_local_incomplete', 'codex_evidence_invalid',
+  'antigravity_incomplete', 'antigravity_evidence_invalid', 'manual_review_required', 'claude_failed', 'triage_failed',
+  'scope_unavailable', 'evidence_unavailable', 'codex_native_incomplete', 'codex_native_ambiguous', 'codex_native_invalid',
+  'codex_native_context_invalid', 'codex_native_context_unavailable', 'stale_base', 'gemini_incomplete'];
 
 async function enforce({ github, context, core, expectedHead, timeoutMs = 20 * 60_000,
   intervalMs = 30_000, inspect = snapshot, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = Date.now }) {
@@ -772,7 +858,7 @@ async function enforce({ github, context, core, expectedHead, timeoutMs = 20 * 6
     }
     if (result.state !== previous) core.info(`Security review: ${result.state}. ${result.reason}`);
     previous = result.state;
-    if (result.allowed || ['stale_head', 'codex_rejected', 'codex_local_incomplete', 'codex_evidence_invalid', 'antigravity_incomplete', 'antigravity_evidence_invalid', 'manual_review_required', 'claude_failed', 'triage_failed', 'scope_unavailable', 'evidence_unavailable', 'codex_native_incomplete', 'codex_native_ambiguous', 'codex_native_invalid', 'codex_native_context_invalid', 'codex_native_context_unavailable', 'stale_base'].includes(result.state)) break;
+    if (result.allowed || TERMINAL_STATES.includes(result.state)) break;
     if (now() >= deadline) { result = blocked('timed_out', `Timed out while ${result.state}: ${result.reason}`); break; }
     await wait(Math.min(intervalMs, deadline - now()));
   } while (true);
@@ -781,6 +867,7 @@ async function enforce({ github, context, core, expectedHead, timeoutMs = 20 * 6
     (result.evidence ? `Evidence: ${result.evidence}\n` : '') +
     (!result.allowed ? '\nRecovery: obtain verified native completion with its trusted current context, publish fresh signed evidence from the trusted local Codex launcher, ' +
       'post an owner-run Antigravity security report for this exact head, ' +
+      'obtain a clean Gemini review of this exact head (add the `gemini-review` label), ' +
       'or use the optional base-bound independent human contingency when provider evidence is unavailable. Verified native and signed-local completion need no human confirmation. ' +
       'See [review recovery](https://github.com/' + context.repo.owner + '/' + context.repo.repo +
       '/blob/main/docs/security-automation.md#recovery-and-explicit-human-contingency). ' +
@@ -791,4 +878,5 @@ async function enforce({ github, context, core, expectedHead, timeoutMs = 20 * 6
 }
 
 module.exports = { evaluate, parseApproval, approvedReview, readArtifact, snapshot, enforce,
-  signedCodexPayload, verifiedCodexReview, parseAntigravityReport, verifiedAntigravityReview, ANTIGRAVITY_OWNER_ID, verifiedNativeCodexReview, verifiedNativeContext, CODEX_SIGNERS, CODEX_SOURCES };
+  signedCodexPayload, verifiedCodexReview, parseAntigravityReport, verifiedAntigravityReview, ANTIGRAVITY_OWNER_ID, verifiedNativeCodexReview, verifiedNativeContext, CODEX_SIGNERS, CODEX_SOURCES,
+  geminiReview, TERMINAL_STATES };
