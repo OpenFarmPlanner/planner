@@ -1,0 +1,116 @@
+# Gemini code and security review for pull requests, on request only.
+#
+# A reviewer of its own model family next to Claude (claude-pr.yml) and Codex.
+# It runs only when the `gemini-review` label is added: the coordinator adds it
+# when a PR needs a second code review or a security review and Gemini is next
+# in the review order (docs/work-execution-queue.md, "Review fallback order").
+# A push does not re-run it; the coordinator re-adds the label for a new head.
+#
+# The job checks out no code and runs no PR code. It loads the trusted
+# reviewer, its prompt and the project rules from the PR's base commit, reads
+# the PR through the GitHub API as data, and sends it to the Gemini API with no
+# tools: the model can only answer. Its JSON answer is validated
+# deterministically (run nonce, exact head, exact changed-file scope, schema)
+# and the normalized result is uploaded as completion evidence bound to this
+# run and attempt. The token is read-only, nothing is posted to the PR, and
+# the findings are in the job log and the evidence artifact.
+#
+# The security-review-completion gate (ci.yml) accepts a clean result as
+# `gemini_completed` and blocks on reported security findings until a new
+# push. Setup, the evidence contract and the residual risks are in
+# docs/security-automation.md ("Automatic Gemini review").
+
+name: Gemini PR Review
+
+"on":
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+# One review per PR at a time; re-adding the label restarts it. Other labels
+# get a unique group so they cannot cancel a running review.
+concurrency:
+  group: >-
+    gemini-pr-${{ github.event.pull_request.number }}${{
+    github.event.label.name != 'gemini-review' && format('-ignored-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Gemini review
+    # Only the gemini-review label starts a review of the current head, with the
+    # same exemptions as the Claude review (drafts, forks without secrets,
+    # Dependabot, skip-claude) plus skip-gemini for this reviewer alone.
+    if: >-
+      github.event.label.name == 'gemini-review' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !contains(github.event.pull_request.labels.*.name, 'skip-claude') &&
+      !contains(github.event.pull_request.labels.*.name, 'skip-gemini')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Run the trusted Gemini review from the PR base
+        id: review
+        uses: actions/github-script@v9
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_REVIEW_MODEL: ${{ vars.GEMINI_REVIEW_MODEL }}
+          EVIDENCE_DIR: ${{ runner.temp }}/gemini-review
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            let source;
+            try {
+              const { data } = await github.rest.repos.getContent({
+                ...context.repo, path: '.github/scripts/gemini-review.cjs', ref: pr.base.sha,
+              });
+              source = Buffer.from(data.content, 'base64').toString();
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              // The PR that installs the reviewer cannot review itself with its own code.
+              core.notice('The Gemini reviewer is not on the base commit yet; no review ran.');
+              core.setOutput('state', 'gemini_unavailable');
+              return;
+            }
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const os = require('node:os');
+            const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'trusted-gemini-review-'));
+            try {
+              const file = path.join(directory, 'gemini-review.cjs');
+              fs.writeFileSync(file, source);
+              await require(file).run({ github, context, core, outputDirectory: process.env.EVIDENCE_DIR });
+            } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+
+      - name: Preserve completion evidence
+        if: ${{ !cancelled() && steps.review.outputs.evidence_written == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: gemini-review-completion
+          path: ${{ runner.temp }}/gemini-review/gemini-review-completion.json
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+      # A provider outage (quota, billing, overload, network) is gemini_unavailable: the job stays
+      # green, the gate ignores Gemini and the coordinator moves to the next review step.
+      - name: Note an unavailable Gemini provider
+        if: ${{ !cancelled() && steps.review.outputs.state == 'gemini_unavailable' }}
+        run: echo "::notice::Gemini was unavailable for this head; the review order moves to its next step."
+
+      # Red only for security findings or an invalid or incomplete review.
+      - name: Fail when the Gemini review is not clean
+        if: >-
+          ${{ !cancelled() && steps.review.outputs.state != 'gemini_completed' &&
+          steps.review.outputs.state != 'gemini_unavailable' }}
+        env:
+          REVIEW_STATE: ${{ steps.review.outputs.state }}
+        run: |
+          echo "::error::The Gemini review did not complete clean (state: ${REVIEW_STATE:-unknown}). See the job log above."
+          exit 1
