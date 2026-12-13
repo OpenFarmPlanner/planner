@@ -51,7 +51,7 @@ never by matching a name or label (#1891).
 | Admins' *moderator access requested* notifications naming the account | Deleted, by the request ids. |
 | `PublicLibraryModeratorRequest` (own) | Deleted (cascade); `reviewed_by` on others' requests is cleared. |
 | `ProjectMembership` | Deleted. A remaining project without an admin gets its oldest member promoted (remaining-admin safeguard). |
-| Projects left without members | Deleted with all project data. |
+| Projects left without members | Deleted with all project data. Django admin `LogEntry` rows about the project and every row deleted with it go first (their `object_repr` copies e.g. the project name), from the same deletion collection. |
 | `ProjectInvitation` accepted by the account, and never-accepted ones (pending, expired, revoked) addressed to one of its addresses (`User.email` and its `EmailAddress` rows, exact normalized match) | Deleted: they store the address and have no purpose without the account. Nothing in history depends on them; they only drop out of the project's invitation list. `invited_by`/`revoked_by` on other invitations are cleared. An invitation another account accepted with the same address stays. |
 | `ProjectActiveUserDay` | Deleted (cascade). |
 | `EntityRevision` linked by `actor_account`, `BatchOperation` initiated by the account and its revisions | Account link and recorded label cleared; the event, action, snapshot and time stay. The history shows *Unknown user*. |

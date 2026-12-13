@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 from allauth.account.models import EmailAddress
 from django.contrib.admin.models import LogEntry
@@ -11,8 +13,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sessions.models import Session
 from django.db import IntegrityError, router, transaction
-from django.db.models import Count, Q
+from django.db.models import CharField, Count, Model, Q
 from django.db.models.deletion import Collector
+from django.db.models.functions import Cast
 from django.utils import timezone, translation
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
@@ -197,7 +200,7 @@ def finalize_account_deletion(
         erase_account_from_provenance(user_id)
         erase_trust_data_of_account(user_id)
         _erase_account_references(user)
-        _delete_admin_log_entries(user)
+        _delete_admin_log_entries(_collector([user]))
         _logout_all_user_sessions(user_id)
         user.delete()
 
@@ -233,9 +236,13 @@ def _delete_projects_without_members(project_ids: list[int]) -> int:
     orphaned_projects = Project.objects.filter(id__in=project_ids).annotate(
         member_count=Count('memberships'),
     ).filter(member_count=0)
-    deleted_project_count = orphaned_projects.count()
-    orphaned_projects.delete()
-    return deleted_project_count
+    orphaned = list(orphaned_projects)
+    if not orphaned:
+        return 0
+    collector = _collector(orphaned)
+    _delete_admin_log_entries(collector)
+    collector.delete()
+    return len(orphaned)
 
 
 def _erase_account_references(user: User) -> None:
@@ -284,27 +291,32 @@ def _iexact_any(field: str, values: list[str]) -> Q:
     return condition
 
 
-def _delete_admin_log_entries(user: User) -> None:
-    """Delete admin log entries about the account and the rows deleted with it.
+def _collector(instances: Sequence[Model]) -> Collector:
+    collector = Collector(using=router.db_for_write(type(instances[0]), instance=instances[0]))
+    collector.collect(instances)
+    return collector
 
-    Their ``object_repr`` copies the account's email or username.
+
+def _delete_admin_log_entries(collector: Collector) -> None:
+    """Delete admin log entries about every row ``collector`` would delete.
+
+    ``LogEntry`` points at its object generically, so it does not cascade, and
+    its ``object_repr`` copies the account's email or username or a project's
+    name. Call before the rows are deleted.
     """
-    collector = Collector(using=router.db_for_write(type(user), instance=user))
-    collector.collect([user])
-    targets: dict[type, set[str]] = {}
-    for model, instances in collector.data.items():
-        targets.setdefault(model, set()).update(str(instance.pk) for instance in instances)
+    targets: dict[type[Model], list[Any]] = {}
+    for model, collected in collector.data.items():
+        targets.setdefault(model, []).append([str(instance.pk) for instance in collected])
     for queryset in collector.fast_deletes:
-        targets.setdefault(queryset.model, set()).update(
-            str(pk) for pk in queryset.values_list('pk', flat=True)
+        targets.setdefault(queryset.model, []).append(
+            queryset.annotate(log_object_id=Cast('pk', CharField())).values('log_object_id')
         )
-    for model, object_ids in targets.items():
-        if not object_ids:
-            continue
-        LogEntry.objects.filter(
-            content_type=ContentType.objects.get_for_model(model, for_concrete_model=False),
-            object_id__in=object_ids,
-        ).delete()
+    content_types = ContentType.objects.get_for_models(*targets, for_concrete_models=False)
+    for model, object_id_sources in targets.items():
+        condition = Q(pk__in=[])
+        for object_ids in object_id_sources:
+            condition |= Q(object_id__in=object_ids)
+        LogEntry.objects.filter(condition, content_type=content_types[model]).delete()
 
 
 def _ensure_remaining_projects_have_admin(*, project_ids: list[int]) -> None:

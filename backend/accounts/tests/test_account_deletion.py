@@ -285,6 +285,25 @@ class ProjectHistoryTests(DanglingReferenceMixin, APITestCase):
             user_name=user_name, measure_usage=False,
         )
 
+    def test_admin_log_of_a_deleted_project_and_its_rows_is_deleted(self) -> None:
+        admin = User.objects.create_user(username='admin', is_staff=True)
+        location = Location.objects.get(name='Solo site')
+
+        def log(instance, text: str) -> LogEntry:
+            return LogEntry.objects.create(
+                user=admin, content_type=ContentType.objects.get_for_model(instance),
+                object_id=str(instance.pk), object_repr=text, action_flag=CHANGE,
+            )
+
+        log(self.solo, 'Bob Grower family garden')
+        log(location, 'Solo site')
+        kept = log(self.project, 'Shared garden')
+
+        finalize_account_deletion(deletion=_schedule(self.bob))
+
+        self.assertFalse(Project.objects.filter(pk=self.solo.pk).exists())
+        self.assertEqual(list(LogEntry.objects.all()), [kept])
+
     def test_checkpoint_of_a_project_the_account_left_loses_the_account_id(self) -> None:
         task = Task.objects.create(project=self.project, title='Weed', assigned_to=self.bob)
         record_project_checkpoint(self.project, capture_project_state(self.project))
