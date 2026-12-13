@@ -8,7 +8,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .operator_alerts import RUNTIME_CATEGORIES, Incident, allow_browser_report, report_incident
+from .operator_alerts import (
+    RUNTIME_CATEGORIES,
+    Incident,
+    allow_browser_report,
+    report_incident,
+    reported_by_api,
+)
 from .registration_alerts import RegistrationFailure, report_registration_failure
 from .serializers import TurnstileClientErrorSerializer
 from .services import _validate_serializer_in_german
@@ -67,5 +73,6 @@ class ApplicationIncidentView(APIView):
             return Response(status=status.HTTP_400_BAD_REQUEST)
         if event.category not in RUNTIME_CATEGORIES and not request.user.is_authenticated:
             return Response(status=status.HTTP_403_FORBIDDEN)
-        report_incident(event)
+        if not reported_by_api(event, request.user):
+            report_incident(event)
         return Response(status=status.HTTP_204_NO_CONTENT)

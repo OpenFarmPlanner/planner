@@ -7,11 +7,15 @@ from django.core import mail
 from django.core.cache import cache
 from django.core.mail.backends.locmem import EmailBackend
 from django.test import override_settings
+from django.utils.crypto import salted_hmac
+from rest_framework.exceptions import ErrorDetail
+from rest_framework.request import ForcedAuthentication
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import AccountEmailChangeRequest
-from accounts.operator_alerts import COOLDOWN
-from farm.models import Crop, PlantingPlan, Project, ProjectMembership
+from accounts.operator_alerts import COOLDOWN, Incident, report_rejected_save, reported_by_api
+from farm.common.validation_codes import unexplained_rejection
+from farm.models import Crop, Field, Location, PlantingPlan, Project, ProjectMembership
 
 
 class CapturedTransport(EmailBackend):
@@ -278,6 +282,129 @@ class OperatorAlertsTest(APITestCase):
             self.assertEqual(self.report(action='crop_update').status_code, 400)
             self.assertEqual(self.report(**ROUTE_REPORT, **sample).status_code, 400)
         self.assertEqual(len(mail.outbox), 2)
+
+    def _area_project(self) -> tuple[dict[str, str], Field]:
+        project = Project.objects.create(name='Synthetic')
+        ProjectMembership.objects.create(project=project, user=self.user, role='admin')
+        location = Location.objects.create(project=project, name='Synthetic site')
+        parcel = Field.objects.create(
+            project=project, location=location, name='Synthetic parcel', pk=736251948,
+        )
+        return {'format': 'json', 'HTTP_X_PROJECT_ID': str(project.id)}, parcel
+
+    def reject_bed(self, args: dict[str, str], parcel: Field):
+        # An uncoded serializer message: the browser has no localization for it.
+        return self.client.post(
+            '/openfarmplanner/api/beds/',
+            {'name': 'Private bed 7351', 'field': parcel.id, 'length_m': -1}, **args,
+        )
+
+    def test_unexplained_area_rejection_reaches_operator_without_the_browser(self) -> None:
+        args, parcel = self._area_project()
+        response = self.reject_bed(args, parcel)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(list(response.json()), ['length_m', 'code', 'field_errors'])
+        self.assertEqual(response['X-Save-Validation'], 'bed_create')
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body.partition('\n')[2]
+        for line in (
+            'Category: unknown_message',
+            'Operation: area_save',
+            'HTTP status: 400',
+            'Detected by: api',
+            'Sampled action: bed_create',
+            'Sampled endpoint: POST /api/beds/',
+            'Sampled backend field: length_m',
+            'Sampled backend rule: unavailable',
+            'Occurrences: 1',
+        ):
+            self.assertIn(line, body)
+        for private in ('Private bed', '7351', str(parcel.id), 'Synthetic', '-1', '@'):
+            self.assertNotIn(private, body)
+
+    def test_browser_report_of_an_api_reported_save_is_absorbed_once(self) -> None:
+        args, parcel = self._area_project()
+        sample = {
+            'category': 'unknown_message', 'operation': 'area_save', 'field': 'unknown',
+            'code': 'unknown', 'action': 'bed_create', 'source_field': 'length_m',
+            'rule': 'unavailable',
+        }
+        self.reject_bed(args, parcel)
+        self.assertEqual(self.report(**sample).status_code, 204)
+        self.assertEqual(len(mail.outbox), 1)
+        # The same rejection within the cooldown sends nothing more, from either side.
+        self.reject_bed(args, parcel)
+        self.assertEqual(self.report(**sample).status_code, 204)
+        self.assertEqual(len(mail.outbox), 1)
+        # Without a matching API report the browser's report still counts.
+        self.assertEqual(self.report(**sample).status_code, 204)
+        with patch('time.time', return_value=time.time() + COOLDOWN + 1):
+            self.reject_bed(args, parcel)
+        self.assertEqual(len(mail.outbox), 2)
+        # The suppressed API event and unpaired browser report, plus this one.
+        self.assertIn('Occurrences: 3', mail.outbox[1].body)
+        self.assertIn('Detected by: api', mail.outbox[1].body)
+
+    def test_an_api_report_absorbs_only_the_same_accounts_browser_report(self) -> None:
+        # An account whose salted hash starts like this one's: a coarse bucket would merge them.
+        prefix = salted_hmac('incident:user', str(self.user.pk)).hexdigest()[:2]
+        other_pk = next(
+            pk for pk in range(self.user.pk + 1, self.user.pk + 100_000)
+            if salted_hmac('incident:user', str(pk)).hexdigest()[:2] == prefix
+        )
+        other = get_user_model().objects.create_user(
+            pk=other_pk, username='synthetic-other', email='other@example.test',
+            password='synthetic',
+        )
+        event = Incident(
+            'unknown_message', 'area_save', status=400, action='bed_create',
+            source_field='length_m', detected_by='browser',
+        )
+        report_rejected_save('bed_create', 'unknown_message', 'length_m', user=self.user)
+        self.assertFalse(reported_by_api(event, other))
+        self.assertTrue(reported_by_api(event, self.user))
+        self.assertFalse(reported_by_api(event, self.user))
+
+    def test_localized_and_agent_rejections_stay_quiet(self) -> None:
+        args, parcel = self._area_project()
+        missing = self.client.post(
+            '/openfarmplanner/api/beds/', {'field': parcel.id}, **args,
+        )
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(missing['X-Save-Validation'], 'bed_create name:required')
+        for detail in (
+            {'name': ErrorDetail(
+                'A crop with this name and variety already exists.', 'crop_variety_conflict',
+            )},
+            {'end_date': [ErrorDetail('The harvest end must be on or after the harvest start.')]},
+            {'cultivation_type': [ErrorDetail('"x" is not a valid choice.', 'invalid_choice')]},
+            {'code': ErrorDetail('layout_bed_capacity'), 'detail': ErrorDetail('Capacity.')},
+        ):
+            with self.subTest(detail=detail):
+                self.assertIsNone(unexplained_rejection(detail, None))
+        self.assertEqual(
+            unexplained_rejection({'seed_rate_by_cultivation': {'direct': [
+                ErrorDetail('Unregistered.', 'private_rule')]}}, None),
+            ('unknown_code', 'seed_rate_by_cultivation'),
+        )
+        self.assertEqual(
+            unexplained_rejection([ErrorDetail('Uncoded prose.', 'invalid')], None),
+            ('unknown_message', ''),
+        )
+        # Treat the forced test authentication as an agent's project API token.
+        with patch(
+            'farm.common.validation_codes.ProjectApiTokenAuthentication', ForcedAuthentication,
+        ):
+            self.assertEqual(self.reject_bed(args, parcel).status_code, 400)
+        self.assertFalse(mail.outbox)
+
+    def test_api_report_failure_keeps_the_rejection_response(self) -> None:
+        args, parcel = self._area_project()
+        with patch('accounts.operator_alerts.cache.incr', side_effect=ConnectionError):
+            response = self.reject_bed(args, parcel)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(list(response.json()), ['length_m', 'code', 'field_errors'])
+        self.assertFalse(mail.outbox)
 
     def test_trusted_peer_and_global_limits(self) -> None:
         sampled = {

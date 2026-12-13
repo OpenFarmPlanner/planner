@@ -53,9 +53,12 @@ test.describe('scroll lock does not reshape the page', () => {
     await page.goto('/register');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-    const metrics = await pageMetrics(page);
-    // Without this the remaining assertions would pass vacuously.
-    expect(metrics.innerWidth - metrics.clientWidth).toBeGreaterThan(0);
+    // Without this the remaining assertions would pass vacuously. The page only
+    // overflows once its content below the heading has rendered (#2592).
+    await expect.poll(async () => {
+      const metrics = await pageMetrics(page);
+      return metrics.innerWidth - metrics.clientWidth;
+    }).toBeGreaterThan(0);
   });
 
   for (const route of AUTH_ROUTES) {

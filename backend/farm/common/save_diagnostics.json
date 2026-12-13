@@ -5,7 +5,16 @@
     "crop_partial_update": "PATCH /api/crops/{id}/",
     "plan_create": "POST /api/planting-plans/",
     "plan_update": "PUT /api/planting-plans/{id}/",
-    "plan_partial_update": "PATCH /api/planting-plans/{id}/"
+    "plan_partial_update": "PATCH /api/planting-plans/{id}/",
+    "location_create": "POST /api/locations/",
+    "location_update": "PUT /api/locations/{id}/",
+    "location_partial_update": "PATCH /api/locations/{id}/",
+    "field_create": "POST /api/fields/",
+    "field_update": "PUT /api/fields/{id}/",
+    "field_partial_update": "PATCH /api/fields/{id}/",
+    "bed_create": "POST /api/beds/",
+    "bed_update": "PUT /api/beds/{id}/",
+    "bed_partial_update": "PATCH /api/beds/{id}/"
   },
   "fields": [
     "name", "variety", "botanical_name", "crop_species", "crop_family", "seed_type",
@@ -33,7 +42,11 @@
     "planned_propagation_start_date", "planned_sowing_date", "planned_harvest_start_date",
     "planned_harvest_end_date", "harvest_date", "harvest_end_date", "clearing_date",
     "actual_propagation_start_date", "actual_sowing_date", "actual_transplanting_date",
-    "notes", "non_field_errors"
+    "notes", "non_field_errors", "location", "field", "area_sqm", "length_m", "width_m",
+    "location_boundary", "cultivation_environment", "expected_geometry", "graphic_position_edit",
+    "address", "description", "latitude", "longitude", "exposure", "light_condition",
+    "soil_moisture", "soil_type", "soil_description", "irrigation", "water_supply",
+    "wind_exposure", "bed_path_spacing_cm", "parcel_path_spacing_cm", "snap_to_path_spacing"
   ],
   "rules": [
     "required", "null", "blank", "invalid", "invalid_choice", "incorrect_type", "unique",
@@ -44,6 +57,38 @@
     "perennial_harvest_seasonal", "active_season_required", "growing_area_unavailable",
     "area_input_positive", "area_input_crop_required", "area_input_spacing_missing",
     "rows_need_row_count", "rows_not_for_individual_plants", "planting_date_outside_season",
-    "crop_or_bed_required", "individual_planting_date_required"
+    "crop_or_bed_required", "individual_planting_date_required", "crop_variety_conflict",
+    "bed_larger_than_parcel", "parcel_larger_than_location", "area_too_large"
+  ],
+  "localized_messages": [
+    "the harvest end must be on or after the harvest start.",
+    "this growing area is not available on the planting date.",
+    "use a date within the crop’s occupancy.",
+    "use a date for the selected harvest occurrence.",
+    "recorded harvests must be ordered by occurrence and cannot overlap.",
+    "select a harvest occurrence in this season.",
+    "this field is required.",
+    "die fläche dieses beets wird im überlappenden zeitraum überschritten.",
+    "ein lieferant mit diesem namen existiert bereits.",
+    "dieses feld ist erforderlich.",
+    "bitte geben sie eine gültige url ein.",
+    "this field may not be blank.",
+    "this field may not be null.",
+    "enter a valid url.",
+    "enter a valid email address.",
+    "no public crops found",
+    "bed not found.",
+    "uploaded file exceeds the 10mb size limit.",
+    "uploaded file is not a valid image.",
+    "supplier data for this crop already exists.",
+    "select a supplier or remove the supplier information.",
+    "supplier-specific thousand-kernel weight is no longer supported.",
+    "supplier does not belong to the active project.",
+    "selected supplier does not belong to the active project.",
+    "crop does not belong to the active project.",
+    "please enter a valid numeric value, e.g. 3.9.",
+    "area input value must be greater than 0.",
+    "crop must be selected to input area as plant count.",
+    "crop spacing data is missing or invalid. cannot calculate area from plant count."
   ]
 }
