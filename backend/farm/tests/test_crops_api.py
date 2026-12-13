@@ -922,7 +922,11 @@ class CropApiTest(ProjectApiTestCase):
 
         rejected = self.client.post(
             '/openfarmplanner/api/crops/',
-            {'name': 'Negative Margin Crop', 'variety': '', 'sowing_calculation_safety_percent': -1},
+            {
+                'name': 'Negative Margin Crop',
+                'variety': '',
+                'sowing_calculation_safety_percent': -1,
+            },
             format='json',
         )
         self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)

@@ -35,7 +35,10 @@ class _Group:
 
 
 def parse_reserve_percent(raw_value: str | None) -> Decimal:
-    """Parse the ``reserve_percent`` query param; invalid, negative or missing means 0; there is no upper bound."""
+    """Parse the ``reserve_percent`` query param.
+
+    Invalid, negative or missing means 0; there is no upper bound.
+    """
     if raw_value in (None, ''):
         return Decimal('0')
     try:

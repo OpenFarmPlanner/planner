@@ -49,7 +49,9 @@ def decimal_column_max(column: Any) -> Decimal:
 AREA_COLUMN_MAX: dict[AreaKind, Decimal] = {
     'bed': decimal_column_max(Bed._meta.get_field('area_sqm')),
     'field': decimal_column_max(Field._meta.get_field('area_sqm')),
-    'location': decimal_column_max(GrowingAreaGeometryVersion._meta.get_field('confirmed_area_sqm')),
+    'location': decimal_column_max(
+        GrowingAreaGeometryVersion._meta.get_field('confirmed_area_sqm'),
+    ),
 }
 
 _VIOLATION_BY_KIND: dict[AreaKind, str] = {
