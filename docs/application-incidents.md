@@ -24,11 +24,65 @@ The route boundary covers a render/loader failure even when a window event is ab
 Global listeners only attribute errors to the first application-owned source location.
 Third-party scripts, browser extensions, HTTP rejections and deliberate navigation
 are excluded. Error objects are deduplicated across handlers in the current document.
-There is no console interception. Delivery requires a reachable API.
+There is no console interception. Browser delivery requires a reachable API and a
+browser that does not block the report. A rejected save the API itself recognizes as
+unexplained does not depend on the browser, see below.
+
+## Rejected saves the API reports itself
+
+Content blockers and privacy filter lists can drop the browser's report, and an old
+tab may run a client without it. For crop, planting-plan and growing-area (site,
+parcel and bed) create, update and partial-update requests the API therefore checks
+each HTTP 400 validation error itself. It reports the rejection when an error has no
+stable rule that the browser can localize:
+
+- `unknown_message`: uncoded prose, unless the shared
+  [registry](../backend/farm/common/save_diagnostics.json) lists it under
+  `localized_messages`, the legacy texts the browser still translates by their text;
+- `unknown_code`: a code outside the registry's `rules`.
+
+Registered rules, the fields' own DRF messages and structured `{code, detail}`
+envelopes stay quiet, so a fully localized rejection sends nothing. Requests with
+a project API token are excluded because agents do not use the UI.
+
+The email reads **Detected by: api**. Its operation follows the resource
+(`crop_save`, `plan_save` or `area_save`) and its sample carries the action,
+endpoint, registered top-level field (or `unmapped`) and rule `unavailable`. It
+contains no message, value, object ID, URL or account. Browser incidents read
+**Detected by: browser**. The API event uses the same category/operation/field/code
+grouping, 15-minute cooldown, occurrence counts and hourly browser mail quota. The
+browser may classify the same rejection differently, for example as `unknown_field`
+when a field label is missing, so deduplication pairs the reports by action instead.
+
+The browser still sends its own report of the rejection. Within five minutes
+the API's report absorbs one browser report with the same sampled action from the
+same keyed account bucket. The endpoint answers 204 and neither mails nor counts it.
+The bucket is one of 256 fixed buckets of a salted account hash. Accounts sharing a
+bucket can absorb each other's report of the same action. Without a matching API
+report, for example for a missing field label or translation, the browser's report
+counts as before. The API cannot see those frontend failures, nor a registered rule
+that a page fails to localize. Those still depend on browser delivery.
+`frontend/src/__tests__/saveDiagnosticsRegistry.test.ts` pins every
+`localized_messages` entry to a localized browser message on each registered page.
+
+### Missing report of December 13, 2026
+
+Two bed creations in Growing Areas → List on API 1.348.0 were rejected with an
+uncoded area limit message. No browser report reached the access log. In 1.348.0
+the list's bed create and update path never called the error resolver. Its save
+helper set the fixed bed save message and rethrew the request error, and the grid
+error handler only displayed that error without classifying it. In the list only
+parcel updates and the notes editor used `area_save`; the growing-area detail page
+did as well. The browser therefore had nothing to report, whatever a content
+blocker did.
+The bed path has used the resolver since #2506 (December 10), which was not yet
+deployed. A real privacy filter list could not be loaded in the reproduction
+environment. The blocked delivery was emulated by aborting requests to
+`/api/client-errors/`. The API's own report above covers both causes.
 
 ## Interpreting a rejected save
 
-A crop or planting-plan validation email can include a sample from the HTTP 400
+A crop, planting-plan or growing-area validation email can include a sample from the HTTP 400
 that triggered it. Read the **sampled action** and **sampled endpoint** together.
 For example, `grid_save` with `plan_update` identifies a full
 `PUT /api/planting-plans/{id}/` from the grid. The API derives the normalized
@@ -96,8 +150,9 @@ session. Runtime incidents also work before login. Session CSRF checks apply.
 The body carries allowlisted category, operation, status, field, code and UI
 locale. Only unresolved HTTP 400 validation reports accept the optional
 `action`, `source_field` and `rule` together. Both sides check a shared
-[registry](../backend/farm/common/save_diagnostics.json). For standard create,
-update and partial-update validation errors the API sends `X-Save-Validation`
+[registry](../backend/farm/common/save_diagnostics.json). For standard crop,
+planting-plan and growing-area create, update and partial-update validation errors
+the API sends `X-Save-Validation`
 with the action and up to eight space-separated `field:rule` pairs. This
 captures DRF codes before JSON rendering without changing either API body.
 The header is exposed to already allowed CORS origins. The browser forwards
@@ -126,11 +181,11 @@ languages and releases. The next eligible event reports its own occurrence plus 
 ones suppressed since the previous send. Pending counts expire after 24 hours of
 inactivity. Quiet periods send no recovery email. A recurrence can notify again,
 including in a later release. The cache holds only finite fingerprints, expiry times
-and counters. The browser endpoint permits 12 reports per hour per keyed peer bucket
+and counters, including the five-minute action/account-bucket pairing counters. The browser endpoint permits 12 reports per hour per keyed peer bucket
 and 120 across all peers. It uses 256 fixed buckets derived from the trusted proxy
 middleware's resolved peer. Peers sharing a bucket share the limit. Twelve new
-emails per hour are allowed for browser incidents, with a separate twelve for
-transactional delivery failures. Cache failure drops reports. The mailbox follows
+emails per hour are allowed for browser incidents and API-detected rejected saves
+together, with a separate twelve for transactional delivery failures. Cache failure drops reports. The mailbox follows
 the operator's mailbox retention policy.
 
 Registration mail uses its existing dedicated alerts. Invitation failures were
@@ -150,5 +205,6 @@ For the browser journey set `DJANGO_ENV=development`, `DEPLOYMENT_ENVIRONMENT=de
 `OPERATOR_ALERT_EMAILS=capture@example.invalid`. The console captures mail locally.
 
 1. From `frontend/`, run `npm run build` then `npx playwright test crop-rotation-break-save.spec.ts planting-plan-details.spec.ts --project=chromium --grep 'seed requirements save|opening details keeps'`. Both cases use the real API and authenticated reporter. The variety form submits the weight above, keeps the draft, then saves 4.2 g and reopens. The grid case substitutes an obsolete cultivation choice in the outgoing PUT and verifies that the edit remains visible. In the console capture check for the crop sample above and a separate `plan_update` with `cultivation_type` and `invalid_choice`.
-2. Run `npx vitest run src/__tests__/errors.test.ts src/__tests__/RouteErrorBoundary.test.tsx src/__tests__/runtimeIncidents.test.tsx` to check recognized validation without alerts, every supported language, and browser recovery. The boundary cases exercise two registered areas and an unknown route, including private path and query values that must stay out of the report.
-3. From `backend/`, run `pdm run pytest -o addopts= accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py farm/tests/test_validation_codes.py`. The in-memory transport checks the first alert, repeated events, cooldown, later-release recurrence, mail exceptions and zero sends. The registration suite also exercises the existing independent generic 500 mail path.
+2. Run `npx playwright test fields-beds-unexplained-rejection.spec.ts --project=chromium`. A bed creation whose outgoing POST carries a negative length is rejected with uncoded prose. The console capture holds one `Detected by: api` email for `bed_create` and `length_m`, whether the browser report is aborted or delivered and absorbed.
+3. Run `npx vitest run src/__tests__/errors.test.ts src/__tests__/saveDiagnosticsRegistry.test.ts src/__tests__/RouteErrorBoundary.test.tsx src/__tests__/runtimeIncidents.test.tsx` to check recognized validation without alerts, every supported language, and browser recovery. The boundary cases exercise two registered areas and an unknown route, including private path and query values that must stay out of the report.
+4. From `backend/`, run `pdm run pytest -o addopts= accounts/tests/test_operator_alerts.py accounts/tests/test_registration_alerts.py farm/tests/test_validation_codes.py`. The in-memory transport checks the first alert, repeated events, cooldown, later-release recurrence, mail exceptions and zero sends. The registration suite also exercises the existing independent generic 500 mail path.

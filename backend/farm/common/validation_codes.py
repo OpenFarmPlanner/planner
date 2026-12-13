@@ -8,7 +8,7 @@ back to the generic error and reports an operator incident.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from decimal import Decimal
 from typing import Any
 
@@ -17,7 +17,10 @@ from rest_framework.exceptions import ErrorDetail
 from rest_framework.fields import Field
 from rest_framework.response import Response
 
-from .save_diagnostics import SAVE_FIELDS, SAVE_ROUTES, SAVE_RULES
+from accounts.operator_alerts import report_rejected_save
+from farm.agent_api.authentication import ProjectApiTokenAuthentication
+
+from .save_diagnostics import LOCALIZED_MESSAGES, SAVE_FIELDS, SAVE_ROUTES, SAVE_RULES
 
 VALIDATION_ERROR_CODE = 'validation_error'
 LIMIT_ATTRIBUTES = {
@@ -100,6 +103,37 @@ def _validation_header(action: str, detail: object, serializer: Field | None) ->
     return ' '.join(tokens)
 
 
+def _leaves(detail: Any, field: Field | None, root: str) -> Iterator[tuple[Any, Field | None, str]]:
+    if isinstance(detail, Mapping):
+        fields = _child_fields(field)
+        for name, value in detail.items():
+            yield from _leaves(value, fields.get(name), root or name)
+    elif isinstance(detail, list):
+        for item in detail:
+            yield from _leaves(item, field, root)
+    else:
+        yield detail, field, root
+
+
+def unexplained_rejection(detail: object, serializer: Field | None) -> tuple[str, str] | None:
+    """The first error without a stable registered rule, as ``(category, top-level field)``.
+
+    The browser cannot localize uncoded prose it does not know, nor a code
+    outside the shared registry. Structured ``{code, detail}`` envelopes have
+    their own handlers and are left to them.
+    """
+    if isinstance(detail, Mapping) and 'code' in detail:
+        return None
+    for leaf, field, root in _leaves(detail, serializer, ''):
+        entry = _entry(leaf, field, {})
+        if isinstance(entry, str):
+            if entry.strip().lower() not in LOCALIZED_MESSAGES:
+                return 'unknown_message', root
+        elif entry['code'] not in SAVE_RULES:
+            return 'unknown_code', root
+    return None
+
+
 class SaveValidationMixin:
     """Preserve DRF rule IDs before rendering, independently of the response body."""
 
@@ -119,6 +153,7 @@ class SaveValidationMixin:
             return response
         serializer = getattr(self, '_validated_serializer', None)
         response['X-Save-Validation'] = _validation_header(action, exc.detail, serializer)
+        self._report_unexplained_rejection(action, exc.detail, serializer)
         if (
             self.include_field_errors
             and isinstance(data, dict)
@@ -133,3 +168,14 @@ class SaveValidationMixin:
                 ),
             }
         return response
+
+    def _report_unexplained_rejection(
+        self, action: str, detail: object, serializer: Field | None,
+    ) -> None:
+        """Alert the operator without depending on the browser's own report (#2594)."""
+        request = self.request  # type: ignore[attr-defined]
+        if isinstance(request.successful_authenticator, ProjectApiTokenAuthentication):
+            return  # Agent integrations do not use the UI that would explain the error.
+        unexplained = unexplained_rejection(detail, serializer)
+        if unexplained is not None:
+            report_rejected_save(action, *unexplained, user=request.user)

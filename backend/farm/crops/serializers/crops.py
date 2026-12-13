@@ -27,6 +27,7 @@ from farm.common.serializer_fields import (
     LocalizedDecimalField,
     _resolve_active_project_from_serializer,
 )
+from farm.common.validation_codes import coded
 from farm.enum_normalization import normalize_seed_rate_unit
 from farm.germination import complete_germination_write
 from farm.history.records import (
@@ -1731,7 +1732,9 @@ class CropSerializer(serializers.ModelSerializer):
             project.pk, raw_name, raw_variety,
             exclude_pk=self.instance.pk if self.instance is not None else None,
         ):
-            errors['name'] = 'A crop with this name and variety already exists.'
+            errors['name'] = coded(
+                'A crop with this name and variety already exists.', 'crop_variety_conflict',
+            )
         return False
 
     @staticmethod
