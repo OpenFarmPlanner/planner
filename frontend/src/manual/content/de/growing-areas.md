@@ -23,6 +23,7 @@ Bewirtschaftest du mehrere Orte, lege unter **Standorte** weitere an und ergänz
 ## Bearbeiten und entfernen
 
 - Einträge bearbeitest du direkt in der Tabelle.
+- Es gibt keine feste Höchstgröße. Ein Beet darf nicht größer sein als seine Parzelle und eine Parzelle nicht größer als ihr Standort; passt eine Größe nicht, nennt dir die Meldung die Fläche des übergeordneten Bereichs.
 - Mit dem Symbol **Anbauplan für dieses Beet erstellen** planst du direkt auf einem Beet.
 - Umbenennen, Entfernen und weitere Aktionen findest du per Rechtsklick im Kontextmenü.
 - Beim Entfernen entscheidest du, ob untergeordnete Einträge erhalten bleiben. Behältst du sie, bleiben erfasste Arbeiten ihrer Fläche zugeordnet; reine Planungen werden frei.

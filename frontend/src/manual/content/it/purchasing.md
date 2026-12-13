@@ -15,7 +15,7 @@ I trapianti di piantine acquistate non sono inclusi qui.
 Il **fabbisogno di piantine** mostra quante piantine devi ordinare per i **trapianti di piantine acquistate**, raggruppate per coltura, varietà e settimana di trapianto.
 
 - Il numero deriva dalla superficie della serie e dalla distanza sulla fila e tra le file della coltura.
-- Imposta una riserva per le perdite. Viene arrotondata a piante intere.
+- Imposta una riserva per le perdite in percentuale, anche oltre il 100 %. Viene arrotondata a piante intere.
 - Espandi una riga per vedere le serie corrispondenti.
 
 ## Fornitori

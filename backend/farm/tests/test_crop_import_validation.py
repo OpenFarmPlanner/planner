@@ -268,10 +268,17 @@ class NumericPlausibilityTests(ImportAnalysisTestCase):
             },
         )
 
-    def test_safety_percent_above_hundred_is_rejected(self):
+    def test_safety_percent_above_hundred_is_accepted(self):
         preview = self.analyze({'name': 'Salat', 'sowing_calculation_safety_percent_direct': 150})
+        self.assertEqual(
+            self.field_of(preview, 0, 'sowing_calculation_safety_percent_direct')['errors'],
+            [],
+        )
+
+    def test_negative_safety_percent_is_rejected(self):
+        preview = self.analyze({'name': 'Salat', 'sowing_calculation_safety_percent_direct': -1})
         self.assertIn(
-            'above_hard_max',
+            'below_hard_min',
             {
                 error['code']
                 for error in self.field_of(

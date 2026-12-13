@@ -23,6 +23,7 @@ Se cultivar em vários locais, crie mais em **Explorações**, com morada, coord
 ## Editar e remover
 
 - Edite os registos diretamente na tabela.
+- Não existe um tamanho máximo fixo. Um canteiro não pode ser maior do que a sua parcela, nem uma parcela maior do que a sua exploração; se um tamanho não couber, a mensagem indica a área do elemento superior.
 - O ícone **Criar série para este canteiro** planeia diretamente num canteiro.
 - Mudar o nome, remover e outras ações estão no menu de contexto do botão direito.
 - Ao remover uma área, escolha se os registos se mantêm. Ao mantê-los, a área é preservada nos trabalhos registados e as atribuições apenas planeadas são limpas.

@@ -57,7 +57,8 @@
     "perennial_harvest_seasonal", "active_season_required", "growing_area_unavailable",
     "area_input_positive", "area_input_crop_required", "area_input_spacing_missing",
     "rows_need_row_count", "rows_not_for_individual_plants", "planting_date_outside_season",
-    "crop_or_bed_required", "individual_planting_date_required", "crop_variety_conflict"
+    "crop_or_bed_required", "individual_planting_date_required", "crop_variety_conflict",
+    "bed_larger_than_parcel", "parcel_larger_than_location", "area_too_large"
   ],
   "localized_messages": [
     "the harvest end must be on or after the harvest start.",

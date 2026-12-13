@@ -9,6 +9,7 @@ from decimal import Decimal
 from typing import Any
 
 from farm.models import Bed, BedLayout, Field, FieldLayout, Location, Project, Season
+from farm.services.area_containment import violation_code
 from farm.services.graphic_child_placement import child_area_position_issue, placed_direct_layouts
 from farm.services.growing_area_geometry import (
     STATUS_NOT_YET_AVAILABLE,
@@ -315,6 +316,35 @@ def _direct_layouts(parent: Location | Field, target: TargetIndex) -> list[dict[
     return target.direct_layouts_cache[key]
 
 
+def _parent_area(
+    parent_kind: AreaKind, parent_index: int | None, parent_id: int | None,
+    target: TargetIndex, resolved: dict[int, ResolvedArea],
+) -> Decimal | None:
+    """The area a new child must fit in: the parent of the file or of the project."""
+    if parent_index is not None:
+        parent = resolved[parent_index]
+        if parent.matched_target_id is None:
+            return parent.parsed.area_sqm
+        parent_id = parent.matched_target_id
+    if parent_id is None:
+        return None
+    index = target.locations_by_id if parent_kind == 'location' else target.fields_by_id
+    return _effective_measurements(parent_kind, index[parent_id], target)[2]
+
+
+def _check_containment(
+    parsed: ParsedArea, parent_kind: AreaKind, parent_area: Decimal | None,
+) -> list[ImportIssue]:
+    child_kind: AreaKind = 'bed' if parent_kind == 'field' else 'field'
+    code = violation_code(child_kind, parsed.area_sqm, parent_area)
+    if code is None:
+        return []
+    return [ImportIssue(
+        code, 'area_sqm', 'The area is larger than its parent.',
+        float(parent_area), float(parsed.area_sqm),
+    )]
+
+
 def _check_new_child_placement(
     parent: Location | Field, parsed: ParsedArea, target: TargetIndex,
 ) -> list[ImportIssue]:
@@ -487,7 +517,7 @@ def _resolve_fields(
             )
             continue
         seen_in_file.add((parent_key, parsed.name))
-        res = _match_field(parsed, loc_idx, loc_tid, loc_name or '', target)
+        res = _match_field(parsed, loc_idx, loc_tid, loc_name or '', target, resolved)
         resolved[parsed.index] = res
         file_fields_by_path[(loc_name or '', parsed.name)] = parsed.index
     return file_fields_by_path
@@ -499,12 +529,15 @@ def _match_field(
     loc_tid: int | None,
     loc_name: str,
     target: TargetIndex,
+    resolved: dict[int, ResolvedArea],
 ) -> ResolvedArea:
     existing = target.fields_by_parent_name.get((loc_tid, parsed.name)) if loc_tid else None
     if existing is None:
         placement_errs = (
             _check_new_child_placement(target.locations_by_id[loc_tid], parsed, target)
             if loc_tid is not None else []
+        ) + _check_containment(
+            parsed, 'location', _parent_area('location', loc_idx, loc_tid, target, resolved),
         )
         return ResolvedArea(
             parsed, 'error' if placement_errs else 'create',
@@ -642,7 +675,7 @@ def _resolve_beds(
             continue
         seen_in_file.add((parent_key, parsed.name))
         resolved[parsed.index] = _match_bed(
-            parsed, fld_idx, fld_tid, loc_name or '', fld_name or '', target,
+            parsed, fld_idx, fld_tid, loc_name or '', fld_name or '', target, resolved,
         )
 
 
@@ -653,12 +686,15 @@ def _match_bed(
     loc_name: str,
     fld_name: str,
     target: TargetIndex,
+    resolved: dict[int, ResolvedArea],
 ) -> ResolvedArea:
     existing = target.beds_by_parent_name.get((fld_tid, parsed.name)) if fld_tid else None
     if existing is None:
         placement_errs = (
             _check_new_child_placement(target.fields_by_id[fld_tid], parsed, target)
             if fld_tid is not None else []
+        ) + _check_containment(
+            parsed, 'field', _parent_area('field', fld_idx, fld_tid, target, resolved),
         )
         return ResolvedArea(
             parsed, 'error' if placement_errs else 'create',

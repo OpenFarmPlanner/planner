@@ -115,15 +115,13 @@ class FieldModelTest(TestCase):
             field.full_clean()
         self.assertIn('area_sqm', cm.exception.message_dict)
     
-    def test_field_area_validation_too_large(self):
+    def test_field_area_has_no_fixed_upper_limit(self):
         from django.core.exceptions import ValidationError
-        field = Field(
-            name="Huge Field",
-            location=self.location,
-            area_sqm=2000000  # Greater than MAX_AREA_SQM (1,000,000)
-        )
+        field = Field(name="Huge Field", location=self.location, area_sqm=2000000)
+        field.clean()
+        too_wide = Field(name="Beyond Column", location=self.location, area_sqm=10 ** 9)
         with self.assertRaises(ValidationError) as cm:
-            field.full_clean()
+            too_wide.full_clean()
         self.assertIn('area_sqm', cm.exception.message_dict)
     
     def test_field_area_validation_valid_range(self):
@@ -171,15 +169,14 @@ class BedModelTest(TestCase):
         with self.assertRaises(ValidationError):
             bed.full_clean()
     
-    def test_bed_area_validation_too_large(self):
+    def test_bed_area_has_no_fixed_upper_limit(self):
         from django.core.exceptions import ValidationError
-        bed = Bed(
-            name="Huge Bed",
-            field=self.field,
-            area_sqm=20000  # Greater than MAX_AREA_SQM (10,000)
-        )
-        with self.assertRaises(ValidationError):
-            bed.full_clean()
+        bed = Bed(name="Huge Bed", field=self.field, area_sqm=20000)
+        bed.clean()
+        too_wide = Bed(name="Beyond Column", field=self.field, area_sqm=10 ** 9)
+        with self.assertRaises(ValidationError) as cm:
+            too_wide.full_clean()
+        self.assertIn('area_sqm', cm.exception.message_dict)
     
     def test_bed_area_validation_valid_range(self):
         # Test minimum valid value
@@ -191,7 +188,7 @@ class BedModelTest(TestCase):
         )
         self.assertEqual(bed_min.area_sqm, 0.01)
         
-        # Test a large valid value within MAX_AREA_SQM
+        # Test a large valid value
         bed_large = Bed.objects.create(
             name="Large Bed",
             field=self.field,

@@ -3,6 +3,7 @@
 
 import json
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
@@ -18,14 +19,18 @@ from farm.models import (
     EntityRevision,
     Field,
     FieldLayout,
+    GrowingAreaGeometryVersion,
     Location,
     PlantingPlan,
     Project,
     ProjectMembership,
+    Season,
     Supplier,
 )
 from farm.structure.serializers import LocationSerializer
 from farm.tests.api_base import ProjectApiTestCase, User
+
+Version = GrowingAreaGeometryVersion
 
 
 class TenantScopeApiTest(ProjectApiTestCase):
@@ -230,11 +235,17 @@ class StructureApiTest(ProjectApiTestCase):
         self.assertEqual(response.data['width_m'], 18.4)
         self.assertEqual(response.data['area_sqm'], 782.0)
 
-        for invalid in (0, -3, 'nan', 'inf', 1e308, 200000):
+        for invalid in (0, -3, 'nan', 'inf'):
             with self.subTest(length=invalid):
                 response = self.client.patch(url, {'length_m': invalid}, format='json')
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn('length_m', response.data)
+        response = self.client.patch(url, {'length_m': 200000}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        response = self.client.patch(url, {'length_m': 1e308}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('area_sqm', response.data)
+        self.client.patch(url, {'length_m': 42.5}, format='json')
         self.location.refresh_from_db()
         self.assertEqual(self.location.length_m, 42.5)
 
@@ -371,16 +382,15 @@ class StructureApiTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('area_sqm', response.data)
 
-    def test_field_create_with_invalid_area_too_large(self):
+    def test_field_create_has_no_fixed_upper_limit(self):
         data = {
-            'name': 'Too Large Field',
+            'name': 'Large Field',
             'location': self.location.id,
-            'area_sqm': 2000000,  # Greater than MAX_AREA_SQM (1,000,000)
+            'area_sqm': 2000000,
             'project': self.project.id,
         }
         response = self.client.post('/openfarmplanner/api/fields/', data)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('area_sqm', response.data)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
 
     def test_bed_create_with_valid_area(self):
         data = {
@@ -404,16 +414,245 @@ class StructureApiTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('area_sqm', response.data)
 
-    def test_bed_create_with_invalid_area_too_large(self):
+    def test_bed_create_has_no_fixed_upper_limit(self):
         data = {
-            'name': 'Too Large Bed',
+            'name': 'Large Bed',
             'field': self.field.id,
             'area_sqm': 20000,
             'project': self.project.id,
         }
         response = self.client.post('/openfarmplanner/api/beds/', data)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
+
+class AreaContainmentApiTest(ProjectApiTestCase):
+    """There is no fixed size limit; a bed fits its parcel and a parcel its location (#2593)."""
+
+    beds_url = '/openfarmplanner/api/beds/'
+    fields_url = '/openfarmplanner/api/fields/'
+    locations_url = '/openfarmplanner/api/locations/'
+
+    def setUp(self):
+        super().setUp()
+        self.bed.delete()
+        self.field.length_m, self.field.width_m = 140, 80
+        self.field.save()
+
+    def assertContainmentError(self, response, code, limit):
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        self.assertEqual(response.data['code'], 'validation_error')
+        self.assertEqual(
+            response.data['field_errors']['area_sqm'], [{'code': code, 'limit': limit}],
+        )
         self.assertIn('area_sqm', response.data)
+
+    def create_bed(self, name='Whole parcel', **dimensions):
+        return self.client.post(
+            self.beds_url, {'name': name, 'field': self.field.id, **dimensions}, format='json',
+        )
+
+    def test_a_bed_may_cover_its_whole_parcel(self):
+        response = self.create_bed(length_m=140, width_m=80, area_sqm=11200)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(float(response.data['area_sqm']), 11200.0)
+
+    def test_a_parcel_in_a_location_without_dimensions_has_no_limit(self):
+        response = self.client.post(self.fields_url, {
+            'name': 'Huge', 'location': self.location.id, 'length_m': 2000, 'width_m': 1000,
+        }, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(float(response.data['area_sqm']), 2_000_000.0)
+
+    def test_a_bed_without_known_parcel_area_is_not_checked(self):
+        self.field.length_m = self.field.width_m = self.field.area_sqm = None
+        self.field.save()
+
+        response = self.create_bed(length_m=500, width_m=500)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
+    def test_a_bed_larger_than_its_parcel_is_rejected_in_every_payload_shape(self):
+        for index, dimensions in enumerate((
+            {'length_m': 150, 'width_m': 80, 'area_sqm': 12000},
+            {'length_m': 150, 'width_m': 80},
+            {'area_sqm': 12000},
+        )):
+            with self.subTest(dimensions=dimensions):
+                response = self.create_bed(f'Too big {index}', **dimensions)
+
+                self.assertContainmentError(response, 'bed_larger_than_parcel', '11200.0')
+        self.assertFalse(Bed.objects.filter(project=self.project).exists())
+
+    def test_updating_a_bed_checks_dimensions_only_payloads_and_changed_parents(self):
+        bed = Bed.objects.create(
+            project=self.project, field=self.field, name='Fits', length_m=100, width_m=80,
+        )
+        url = f'{self.beds_url}{bed.id}/'
+
+        grown = self.client.patch(url, {'length_m': 150}, format='json')
+        full = self.client.put(url, {
+            'name': 'Fits', 'field': self.field.id, 'length_m': 150, 'width_m': 80,
+            'area_sqm': 12000,
+        }, format='json')
+        small = Field.objects.create(
+            project=self.project, location=self.location, name='Small', length_m=10, width_m=10,
+        )
+        moved = self.client.patch(url, {'field': small.id}, format='json')
+
+        self.assertContainmentError(grown, 'bed_larger_than_parcel', '11200.0')
+        self.assertContainmentError(full, 'bed_larger_than_parcel', '11200.0')
+        self.assertContainmentError(moved, 'bed_larger_than_parcel', '100.0')
+        bed.refresh_from_db()
+        self.assertEqual((bed.length_m, bed.field_id), (100, self.field.id))
+
+    def test_a_change_that_leaves_the_area_alone_is_never_checked(self):
+        bed = Bed.objects.create(
+            project=self.project, field=self.field, name='Legacy', length_m=100, width_m=80,
+        )
+        Field.objects.filter(pk=self.field.pk).update(length_m=10, width_m=10, area_sqm=100)
+
+        renamed = self.client.patch(
+            f'{self.beds_url}{bed.id}/', {'name': 'Renamed', 'notes': 'x'}, format='json',
+        )
+
+        self.assertEqual(renamed.status_code, status.HTTP_200_OK, renamed.data)
+
+    def test_a_parcel_larger_than_its_location_is_rejected(self):
+        self.location.length_m, self.location.width_m = 100, 100
+        self.location.save()
+        payload = {'name': 'Too wide', 'location': self.location.id}
+
+        created = self.client.post(
+            self.fields_url, {**payload, 'length_m': 200, 'width_m': 100}, format='json',
+        )
+        by_area = self.client.post(self.fields_url, {**payload, 'area_sqm': 20000}, format='json')
+        updated = self.client.patch(
+            f'{self.fields_url}{self.field.id}/', {'width_m': 200}, format='json',
+        )
+        fits = self.client.post(
+            self.fields_url, {**payload, 'name': 'Fits', 'length_m': 100, 'width_m': 100},
+            format='json',
+        )
+
+        self.assertContainmentError(created, 'parcel_larger_than_location', '10000.0')
+        self.assertContainmentError(by_area, 'parcel_larger_than_location', '10000.0')
+        self.assertContainmentError(updated, 'parcel_larger_than_location', '10000.0')
+        self.assertEqual(fits.status_code, status.HTTP_201_CREATED, fits.data)
+
+    def test_a_parcel_cannot_shrink_below_one_of_its_beds(self):
+        Bed.objects.create(
+            project=self.project, field=self.field, name='Big', length_m=100, width_m=80,
+        )
+        Bed.objects.create(
+            project=self.project, field=self.field, name='Small', length_m=2, width_m=2,
+        )
+        url = f'{self.fields_url}{self.field.id}/'
+
+        shrunk = self.client.patch(url, {'length_m': 50, 'width_m': 50}, format='json')
+        dimensions_only = self.client.patch(url, {'length_m': 50}, format='json')
+        fitting = self.client.patch(url, {'length_m': 100, 'width_m': 80}, format='json')
+
+        self.assertContainmentError(shrunk, 'bed_larger_than_parcel', '2500.0')
+        self.assertContainmentError(dimensions_only, 'bed_larger_than_parcel', '4000.0')
+        self.assertEqual(fitting.status_code, status.HTTP_200_OK, fitting.data)
+
+    def test_a_location_cannot_shrink_below_one_of_its_parcels(self):
+        self.location.length_m, self.location.width_m = 200, 100
+        self.location.save()
+        url = f'{self.locations_url}{self.location.id}/'
+
+        shrunk = self.client.patch(url, {'length_m': 100}, format='json')
+        grown = self.client.patch(url, {'length_m': 400}, format='json')
+
+        self.assertContainmentError(shrunk, 'parcel_larger_than_location', '10000.0')
+        self.assertEqual(grown.status_code, status.HTTP_200_OK, grown.data)
+
+    def test_a_dated_season_compares_against_the_parent_in_effect_on_that_date(self):
+        season = Season.objects.create(
+            project=self.project, start_date=date(2020, 1, 1), end_date=date(2020, 12, 31),
+        )
+        Version.objects.filter(field=self.field).update(
+            effective_from=date(2019, 1, 1), origin=Version.ORIGIN_LEGACY_OBSERVATION,
+        )
+        Version.objects.create(
+            project=self.project, field=self.field, parent_location=self.location,
+            effective_from=date(2021, 1, 1),
+            origin=Version.ORIGIN_PHYSICAL_CHANGE, length_m=10, width_m=10,
+            confirmed_area_sqm=Decimal('100.0'), measurement_basis=Version.BASIS_DIMENSIONS,
+        )
+
+        later = Season.objects.create(
+            project=self.project, start_date=date(2022, 1, 1), end_date=date(2022, 12, 31),
+        )
+        payload = {'field': self.field.id, 'length_m': 100, 'width_m': 80}
+
+        in_effect = self.client.post(
+            self.beds_url, {'name': 'Early', **payload}, format='json',
+            HTTP_X_SEASON_ID=str(season.id),
+        )
+        after_the_change = self.client.post(
+            self.beds_url, {'name': 'Late', **payload}, format='json',
+            HTTP_X_SEASON_ID=str(later.id),
+        )
+
+        self.assertEqual(in_effect.status_code, status.HTTP_201_CREATED, in_effect.data)
+        self.assertContainmentError(after_the_change, 'bed_larger_than_parcel', '100.0')
+
+    def test_a_bulk_series_is_checked_as_a_whole(self):
+        url = f'{self.beds_url}bulk-create/'
+        too_big = {'field': self.field.id, 'beds': [
+            {'name': 'A', 'length_m': 10, 'width_m': 10},
+            {'name': 'B', 'length_m': 150, 'width_m': 80},
+        ]}
+        fits = {'field': self.field.id, 'beds': [
+            {'name': 'A', 'length_m': 140, 'width_m': 80},
+        ]}
+
+        rejected = self.client.post(url, too_big, format='json')
+        accepted = self.client.post(url, fits, format='json')
+
+        self.assertContainmentError(rejected, 'bed_larger_than_parcel', '11200.0')
+        self.assertEqual(accepted.status_code, status.HTTP_201_CREATED, accepted.data)
+        self.assertEqual(Bed.objects.filter(project=self.project).count(), 1)
+
+    def test_areas_the_column_cannot_store_give_a_coded_error_instead_of_a_server_error(self):
+        too_large = [{'code': 'area_too_large'}]
+        for payload in (
+            {'length_m': 100_000, 'width_m': 100_000},
+            {'length_m': 1e200, 'width_m': 1e200},
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.post(
+                    self.fields_url, {'name': 'X', 'location': self.location.id, **payload},
+                    format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                self.assertEqual(response.data['field_errors']['area_sqm'], too_large)
+        bed = self.create_bed(length_m=100_000, width_m=100_000)
+        by_area = self.create_bed('Area', area_sqm='9999999999')
+
+        self.assertEqual(bed.data['field_errors']['area_sqm'], too_large)
+        self.assertEqual(by_area.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('area_sqm', by_area.data['field_errors'])
+
+    def test_a_location_has_no_fixed_side_limit(self):
+        response = self.client.patch(
+            f'{self.locations_url}{self.location.id}/',
+            {'length_m': 250_000, 'width_m': 3_000}, format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+    def test_sides_that_are_not_finite_numbers_are_rejected(self):
+        for value in ('inf', 'nan'):
+            with self.subTest(value=value):
+                response = self.create_bed(length_m=value, width_m=1)
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+                self.assertIn('length_m', response.data)
 
 
 class GraphicCreationApiTest(ProjectApiTestCase):

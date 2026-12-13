@@ -15,7 +15,7 @@ export function readStoredReservePercent(projectId: number | null): number {
   try {
     const stored = window.localStorage.getItem(`${RESERVE_STORAGE_KEY_PREFIX}${projectId}`);
     const parsed = stored === null ? Number.NaN : Number(stored);
-    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100 ? parsed : DEFAULT_RESERVE_PERCENT;
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_RESERVE_PERCENT;
   } catch {
     return DEFAULT_RESERVE_PERCENT;
   }
@@ -33,5 +33,5 @@ export function storeReservePercent(projectId: number | null, value: number): vo
 }
 
 export const clampReservePercent = (value: number | null): number => (
-  value === null ? 0 : Math.min(100, Math.max(0, value))
+  value === null ? 0 : Math.max(0, value)
 );

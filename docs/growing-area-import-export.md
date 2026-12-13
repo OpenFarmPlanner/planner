@@ -33,9 +33,9 @@ supported UI languages.
 | `location` | all | string (max 200) | Location name. Required on `location` rows; readable ancestor reference on `field` and `bed` rows. |
 | `field` | `field`, `bed` | string (max 200) | Parcel/field name. Required on `field` rows; readable parent reference on `bed` rows. |
 | `bed` | `bed` | string (max 200) | Bed name. Required on `bed` rows. |
-| `length_m` | all | optional positive number (`> 0`, `≤ 100000`) | Length in metres. Fractional values preserved; absent values stay `null` (never filled from project defaults). |
-| `width_m` | all | optional positive number (`> 0`, `≤ 100000`) | Width in metres. Fractional values preserved; absent values stay `null`. |
-| `area_sqm` | `field`, `bed` (stored when declared); `location` (derived) | optional positive decimal (`Field`: `0.01–1000000.0`, `Bed`: `0.01–10000.0`, max 1 decimal place) | **Derived** whenever both `length_m` and `width_m` are supplied (`length × width`, rounded to 0.01 m² on locations and 0.1 m² on fields/beds). Stored as declared area on `field`/`bed` only when at least one side is absent. Locations cannot store a declared area without both sides. |
+| `length_m` | all | optional positive number (`> 0`) | Length in metres. Fractional values preserved; absent values stay `null` (never filled from project defaults). |
+| `width_m` | all | optional positive number (`> 0`) | Width in metres. Fractional values preserved; absent values stay `null`. |
+| `area_sqm` | `field`, `bed` (stored when declared); `location` (derived) | optional positive decimal (`≥ 0.01`, max 1 decimal place, no fixed upper size; only what the area column stores, 999,999,999.9, is refused as `area_too_large`) | **Derived** whenever both `length_m` and `width_m` are supplied (`length × width`, rounded to 0.01 m² on locations and 0.1 m² on fields/beds). Stored as declared area on `field`/`bed` only when at least one side is absent. Locations cannot store a declared area without both sides. |
 | `light_condition` | all | `sunny`, `partial_shade`, `shade`, or empty/`null` | **Own value only.** Empty/`null` means *not specified here (inherited)*. Exports never flatten inherited parent values into child overrides. |
 | `soil_moisture` | all | `dry`, `normal`, `moist`, or empty/`null` | **Own value only** (typical long-term soil moisture). Empty/`null` means inherited. |
 | `irrigation` | all | `available`, `unavailable`, or empty/`null` | **Own value only.** Empty/`null` means unknown/inherited (`unavailable` is explicit). |

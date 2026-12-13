@@ -100,6 +100,8 @@ class GraphicMeasurementMatchTest(GeometryChangeTestCase):
         self.location.save()
         self.field.width_m, self.field.length_m = 3, 2
         self.field.save()
+        self.bed.length_m, self.bed.width_m = 1, 1
+        self.bed.save()
         FieldLayout.objects.create(
             project=self.project, location=self.location, field=self.field, x=0, y=0,
         )
@@ -273,8 +275,9 @@ class GraphicMeasurementMatchTest(GeometryChangeTestCase):
         self.assertEqual(state(), (54, 18, 1.8, True))
 
     def test_stale_dimensions_and_handle_positions_are_atomic_for_each_area_kind(self):
-        areas = (('locations', self.location), ('fields', self.field), ('beds', self.bed))
-        for (name, area), kind in zip(areas, ('location', 'field', 'bed'), strict=True):
+        # Children first, so that every resize still fits the parent measured afterwards.
+        areas = (('beds', self.bed), ('fields', self.field), ('locations', self.location))
+        for (name, area), kind in zip(areas, ('bed', 'field', 'location'), strict=True):
             with self.subTest(area=name):
                 url = f'/openfarmplanner/api/{name}/{area.pk}/'
                 position_key = 'location_boundary' if name == 'locations' else 'layout'
@@ -523,7 +526,7 @@ class PhysicalChangeTest(GeometryChangeTestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_invalid_measurements_are_rejected(self):
-        for body in ({'width_m': -1}, {'width_m': 0}, {'area_sqm': '20000'}):
+        for body in ({'width_m': -1}, {'width_m': 0}, {'area_sqm': '0.001'}):
             with self.subTest(body=body):
                 self.assertEqual(self.preview(**body).status_code, 400)
 
@@ -1093,6 +1096,11 @@ class MirrorRefreshTest(GeometryChangeTestCase):
 
 class ChildAreaTest(GeometryChangeTestCase):
     def test_used_children_block_and_unused_children_warn(self):
+        self.bed.length_m, self.bed.width_m = 8, 1
+        self.bed.save()
+        second = Bed.objects.create(
+            project=self.project, field=self.field, name='Second', length_m=8, width_m=1,
+        )
         self.field.length_m, self.field.width_m = 10, 5
         self.field.save()
         version = Version.objects.get(field=self.field)
@@ -1101,10 +1109,69 @@ class ChildAreaTest(GeometryChangeTestCase):
         unused = self.client.post(PREVIEW_URL, body, format='json')
         self.assertTrue(unused.data['can_confirm'])
         self.assertEqual(unused.data['warnings'][0]['code'], 'geometry_children_exceed_area')
-        self.plan(date.today(), date.today() + timedelta(days=20), '1')
+        for bed in (self.bed, second):
+            self.plan(date.today(), date.today() + timedelta(days=20), '5', bed)
         used = self.client.post(PREVIEW_URL, body, format='json')
         self.assertFalse(used.data['can_confirm'])
         self.assertEqual(used.data['conflicts'][0]['code'], 'geometry_children_exceed_area')
+
+
+class ContainmentTest(GeometryChangeTestCase):
+    """A checked change keeps a bed within its parcel and a parcel within its location (#2593)."""
+
+    def setUp(self):
+        super().setUp()
+        self.field.length_m, self.field.width_m = 10, 5
+        self.field.save()
+
+    def correction(self, kind, area, **values):
+        version = Version.objects.get(**{kind: area})
+        body = {'kind': kind, 'id': area.pk, 'action': 'correction', 'version_id': version.pk,
+                **values}
+        return self.client.post(PREVIEW_URL, body, format='json')
+
+    def codes(self, preview):
+        return [conflict['code'] for conflict in preview.data['conflicts']]
+
+    def test_a_bed_cannot_grow_beyond_its_parcel(self):
+        too_large = self.correction('bed', self.bed, length_m=20, width_m=5)
+        fits = self.correction('bed', self.bed, length_m=10, width_m=5)
+
+        self.assertEqual(self.codes(too_large), ['bed_larger_than_parcel'])
+        self.assertEqual(too_large.data['conflicts'][0]['limit'], 50.0)
+        self.assertFalse(too_large.data['can_confirm'])
+        self.assertTrue(fits.data['can_confirm'], fits.data)
+
+    def test_a_parcel_cannot_shrink_below_one_of_its_beds(self):
+        shrunk = self.correction('field', self.field, length_m=3, width_m=3)
+        fits = self.correction('field', self.field, length_m=5, width_m=5)
+
+        self.assertEqual(self.codes(shrunk), ['bed_larger_than_parcel'])
+        self.assertTrue(fits.data['can_confirm'], fits.data)
+
+    def test_a_dated_change_compares_against_the_parent_in_effect_on_its_date(self):
+        grown = self.preview(length_m=10, width_m=10)
+        self.assertEqual(self.codes(grown), ['bed_larger_than_parcel'])
+
+        Version.objects.create(
+            project=self.project, field=self.field, parent_location=self.location,
+            effective_from=self.next_season.start_date, origin=Version.ORIGIN_PHYSICAL_CHANGE,
+            length_m=10, width_m=10, confirmed_area_sqm=Decimal('100.0'),
+            measurement_basis=Version.BASIS_DIMENSIONS,
+        )
+        fits = self.preview(length_m=10, width_m=10)
+
+        self.assertTrue(fits.data['can_confirm'], fits.data)
+
+    def test_a_parcel_cannot_outgrow_its_location_and_a_location_not_shrink_below_it(self):
+        self.location.length_m, self.location.width_m = 10, 5
+        self.location.save()
+
+        parcel = self.correction('field', self.field, length_m=11, width_m=5)
+        site = self.correction('location', self.location, length_m=5, width_m=5)
+
+        self.assertEqual(self.codes(parcel), ['parcel_larger_than_location'])
+        self.assertEqual(self.codes(site), ['parcel_larger_than_location'])
 
 
 class RetirementTest(GeometryChangeTestCase):

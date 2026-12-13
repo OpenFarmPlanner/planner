@@ -207,8 +207,6 @@ class Field(GeometryTimelineMixin, SiteConditionsMixin, TimestampedModel):
     GEOMETRY_ATTNAMES = ('length_m', 'width_m', 'area_sqm', 'location_id')
     # Validation constants.
     MIN_AREA_SQM = Decimal('0.01')  # Minimum 0.01 sqm (10cm x 10cm)
-    MAX_AREA_SQM = Decimal('1000000.00')  # Maximum 100 hectares (safe value within
-    # DecimalField constraints)
     
     name = models.CharField(max_length=200)
     location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name='fields')
@@ -233,10 +231,6 @@ class Field(GeometryTimelineMixin, SiteConditionsMixin, TimestampedModel):
             if self.area_sqm < self.MIN_AREA_SQM:
                 raise ValidationError({
                     'area_sqm': f'Area must be at least {self.MIN_AREA_SQM} sqm.'
-                })
-            if self.area_sqm > self.MAX_AREA_SQM:
-                raise ValidationError({
-                    'area_sqm': f'Area must not exceed {self.MAX_AREA_SQM} sqm (100 hectares).'
                 })
 
         if self.length_m is not None and self.length_m < 0:
@@ -272,7 +266,6 @@ class Bed(GeometryTimelineMixin, SiteConditionsMixin, TimestampedModel):
     GEOMETRY_ATTNAMES = ('length_m', 'width_m', 'area_sqm', 'field_id')
     # Validation constants.
     MIN_AREA_SQM = Decimal('0.01')  # Minimum 0.01 sqm (10cm x 10cm)
-    MAX_AREA_SQM = Decimal('10000.00')  # Maximum 10,000 sqm (~1 hectare, reasonable for a bed)
     
     name = models.CharField(max_length=200)
     field = models.ForeignKey(Field, on_delete=models.CASCADE, related_name='beds', verbose_name='Parzelle')
@@ -292,8 +285,6 @@ class Bed(GeometryTimelineMixin, SiteConditionsMixin, TimestampedModel):
         if self.area_sqm is not None:
             if self.area_sqm < self.MIN_AREA_SQM:
                 raise ValidationError({'area_sqm': f'Area must be at least {self.MIN_AREA_SQM} sqm.'})
-            if self.area_sqm > self.MAX_AREA_SQM:
-                raise ValidationError({'area_sqm': f'Area must not exceed {self.MAX_AREA_SQM} sqm (1 hectare).'})
 
         if self.length_m is not None and self.length_m < 0:
             raise ValidationError({'length_m': 'Length must be greater than or equal to 0.'})

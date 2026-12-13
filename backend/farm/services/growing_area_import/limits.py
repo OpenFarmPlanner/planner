@@ -14,7 +14,6 @@ from farm.models.structure import (
     SOIL_TYPE_CHOICES,
     Location,
 )
-from farm.structure.serializers import MAX_LOCATION_DIMENSION_M
 
 AreaType = Literal['location', 'field', 'bed']
 ItemStatus = Literal['create', 'skip', 'conflict', 'error']
@@ -24,7 +23,6 @@ MAX_IMPORT_AREAS = 2000
 MAX_NAME_LENGTH = 200
 MAX_TEXT_LENGTH = 10_000
 MAX_SOURCE_ID_LENGTH = 128
-MAX_DIMENSION_M = MAX_LOCATION_DIMENSION_M
 
 LIGHT_VALUES = frozenset(code for code, _ in LIGHT_CONDITION_CHOICES)
 MOISTURE_VALUES = frozenset(code for code, _ in SOIL_MOISTURE_CHOICES)

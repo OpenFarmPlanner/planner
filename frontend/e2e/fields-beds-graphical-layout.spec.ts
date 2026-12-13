@@ -1672,7 +1672,8 @@ test('draws a sized location boundary and flags plots that cross it', async ({ p
     name: 'Innen', location: location.id, width_m: 10, length_m: 10,
   });
   const outside = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
-    name: 'Zu groß', location: location.id, width_m: 20, length_m: 40,
+    // Longer than both location sides, but not larger in area (#2593 containment).
+    name: 'Zu groß', location: location.id, width_m: 5, length_m: 40,
   });
   const longBed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
     name: 'Beet außerhalb der Parzelle', field: inside.id, width_m: 2, length_m: 45,

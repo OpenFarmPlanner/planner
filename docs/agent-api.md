@@ -422,8 +422,8 @@ itself states one (`"50 cm"` or `{"value": 50, "unit": "cm"}`).
 | `propagation_duration_days` | days | 0 … 365 | … 120 |
 | `expected_yield` | kg per m² or kg per plant, as `harvest_method` says | 0 … 100000 | … 500 |
 | `thousand_kernel_weight_g` | g | > 0 … 2000 | 0.05 … 500 |
-| `sowing_calculation_safety_percent_direct` | percent | 0 … 100 | … 50 |
-| `sowing_calculation_safety_percent_pre_cultivation` | percent | 0 … 100 | … 50 |
+| `sowing_calculation_safety_percent_direct` | percent | 0 … (no upper limit) | … 50 |
+| `sowing_calculation_safety_percent_pre_cultivation` | percent | 0 … (no upper limit) | … 50 |
 | `seed_rate_direct_value` | see its `_unit` | > 0 … 100000 | depends on the unit |
 | `seed_rate_pre_cultivation_value` | see its `_unit` | > 0 … 100000 | depends on the unit |
 

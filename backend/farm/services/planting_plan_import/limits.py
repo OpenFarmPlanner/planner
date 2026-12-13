@@ -8,13 +8,17 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 
+from farm.models import PlantingPlan
+from farm.services.area_containment import decimal_column_max
+
 ItemStatus = Literal['create', 'duplicate', 'skipped', 'error']
 IssueSeverity = Literal['error', 'warning', 'info']
 
+# Not a size limit: the largest value the column stores. The bed's capacity check bounds a plan.
+AREA_USAGE_COLUMN_MAX = decimal_column_max(PlantingPlan._meta.get_field('area_usage_sqm'))
 MAX_IMPORT_PLANS = 5000
 MAX_NAME_LENGTH = 200
 MAX_TEXT_LENGTH = 10_000
-MAX_AREA_SQM = Decimal('1000000.00')
 MIN_SEASON_YEAR = 1900
 MAX_SEASON_YEAR = 2200
 

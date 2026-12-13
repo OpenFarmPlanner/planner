@@ -303,7 +303,7 @@ class OperatorAlertsTest(APITestCase):
         args, parcel = self._area_project()
         response = self.reject_bed(args, parcel)
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(list(response.json()), ['length_m'])
+        self.assertEqual(list(response.json()), ['length_m', 'code', 'field_errors'])
         self.assertEqual(response['X-Save-Validation'], 'bed_create')
         self.assertEqual(len(mail.outbox), 1)
         body = mail.outbox[0].body.partition('\n')[2]
@@ -403,7 +403,7 @@ class OperatorAlertsTest(APITestCase):
         with patch('accounts.operator_alerts.cache.incr', side_effect=ConnectionError):
             response = self.reject_bed(args, parcel)
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(list(response.json()), ['length_m'])
+        self.assertEqual(list(response.json()), ['length_m', 'code', 'field_errors'])
         self.assertFalse(mail.outbox)
 
     def test_trusted_peer_and_global_limits(self) -> None:

@@ -15,7 +15,7 @@ Transplants with bought-in plants are not included here.
 **Young plant demand** shows how many young plants you need to order for **transplants with bought-in plants**, grouped by crop, variety and planting week.
 
 - The number follows from the plan's area and the crop's in-row and row spacing.
-- Set a reserve for losses. It is rounded up to whole plants.
+- Set a reserve for losses in percent; values above 100 % are possible. It is rounded up to whole plants.
 - Expand a row to see the underlying planting plans.
 
 ## Suppliers

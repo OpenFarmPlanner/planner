@@ -906,6 +906,7 @@
       "invalid_id": "ID no válido en «{{field}}».",
       "invalid_date": "Fecha no válida en «{{field}}».",
       "invalid_area": "La superficie debe ser mayor que 0.",
+      "area_too_large": "La superficie es demasiado grande.",
       "invalid_bed_share": "La parte del bancal debe estar entre 0 y 1 (o 0 % y 100 %).",
       "invalid_cultivation_type": "Tipo de cultivo desconocido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo no está activado para este cultivo.",

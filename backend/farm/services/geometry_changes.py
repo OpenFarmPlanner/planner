@@ -55,6 +55,13 @@ from farm.models import (
 )
 from farm.models.crop_losses import CropLossType
 from farm.planning.individual_planting import _positions_fit
+from farm.services.area_containment import (
+    children_violation_code,
+    largest_child_area,
+    parent_area_on,
+    parent_of,
+    violation_code,
+)
 from farm.services.bed_capacity import (
     ZERO_AREA,
     BedOccupancy,
@@ -716,6 +723,32 @@ def _used_children(project: Project, kind: AreaKind, area_ids: list[int]) -> set
     return used
 
 
+def _containment_conflict(
+    project: Project, preview: GeometryPreview, facts: GeometryFacts,
+) -> None:
+    """A bed stays within its parcel and a parcel within its location (#2593)."""
+    kind, area, previous = preview.request.kind, facts.area_sqm, preview.previous
+    if area is None:
+        return
+    on = preview.effective_from
+    if kind != 'location' and (
+        area != previous.area_sqm or facts.parent_id != previous.parent_id
+    ):
+        parent = parent_of(project, kind, facts.parent_id)
+        parent_area = parent_area_on(project, parent, on) if parent is not None else None
+        code = violation_code(kind, area, parent_area)
+        if code is not None:
+            preview.conflicts.append({
+                'code': code, 'area_sqm': float(area), 'limit': float(parent_area),
+            })
+            return
+    if kind != 'bed' and (previous.area_sqm is None or area < previous.area_sqm):
+        largest = largest_child_area(project, kind, preview.area.pk, on)
+        code = children_violation_code(kind, area, largest)
+        if code is not None:
+            preview.conflicts.append({'code': code, 'area_sqm': float(area), 'limit': float(area)})
+
+
 def _parent_conflict(project: Project, preview: GeometryPreview, facts: GeometryFacts) -> None:
     if facts.parent_id == preview.previous.parent_id:
         return
@@ -1003,6 +1036,7 @@ def _run_checks(project: Project, preview: GeometryPreview, facts: GeometryFacts
         preview.conflicts.append({'code': 'geometry_physical_use'})
         return
     _parent_conflict(project, preview, facts)
+    _containment_conflict(project, preview, facts)
     _area_capacity_conflict(project, preview, facts)
     _children_conflict(preview, facts)
     _positions_conflict(project, preview, facts)
