@@ -29,21 +29,27 @@ jobs:
             const list = await fetch(root + 'models?pageSize=1000', { headers });
             const data = await list.json();
             console.log('models.list', list.status, (data.models || []).filter(m => /^models\/gemini-4-(hydrogen|neon)$/.test(m.name)).map(m => m.name).join(' '));
-            const ids = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
-            for (const id of ids) {
+            const strip = (v, keys) => JSON.parse(JSON.stringify(v, (k, x) => keys.includes(k) ? undefined : x));
+            const variants = {
+              full: RESPONSE_SCHEMA,
+              noMaxItems: strip(RESPONSE_SCHEMA, ['maxItems']),
+              noMaxItemsMinimum: strip(RESPONSE_SCHEMA, ['maxItems', 'minimum']),
+              noMaxItemsMinimumAdditional: strip(RESPONSE_SCHEMA, ['maxItems', 'minimum', 'additionalProperties']),
+            };
+            for (const id of ['gemini-4-hydrogen']) for (const [variant, schema] of Object.entries(variants)) {
               const body = { systemInstruction: { parts: [{ text: 'You review pull requests. Answer only with JSON matching the schema.' }] },
                 contents: [{ role: 'user', parts: [{ text: 'Review an empty pull request: head_sha ' + 'a'.repeat(40) + ', nonce probe-nonce, no changed files, so files_reviewed is empty, there are no findings and the review is complete.' }] }],
-                generationConfig: { responseMimeType: 'application/json', responseJsonSchema: RESPONSE_SCHEMA } };
+                generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } };
               const r = await fetch(root + 'models/' + id + ':generateContent', { method: 'POST', headers, body: JSON.stringify(body) });
               const j = await r.json();
               const cand = j.candidates?.[0];
               const text = cand?.content?.parts?.map(p => p.text || '').join('') || '';
               let shape = 'not JSON';
               try { const o = JSON.parse(text); shape = Object.keys(o).sort().join(',') === required ? 'schema keys match' : 'keys ' + Object.keys(o).join(','); } catch {}
-              console.log('RESULT', id, 'HTTP', r.status, '| modelVersion', j.modelVersion, '| finish', cand?.finishReason, '|', shape,
+              console.log('RESULT', id, variant, 'HTTP', r.status, '| modelVersion', j.modelVersion, '| finish', cand?.finishReason, '|', shape,
                 '| tokens', JSON.stringify(j.usageMetadata ? { in: j.usageMetadata.promptTokenCount, out: j.usageMetadata.candidatesTokenCount } : null),
-                '| error', JSON.stringify(j.error ? { code: j.error.code, status: j.error.status, message: j.error.message.slice(0, 300) } : null));
-              if (r.status === 200 && id === 'gemini-4-hydrogen') break;
+                '| error', JSON.stringify(j.error ? { code: j.error.code, status: j.error.status, message: j.error.message.slice(0, 160) } : null));
+              if (r.status === 200) console.log('TEXT', text.slice(0, 600));
             }
           })().catch(e => { console.error(e.message); process.exit(1); });
           JS
