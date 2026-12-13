@@ -306,10 +306,15 @@ def _redact_addresses_in_reasons(
 
 
 def _complete_addresses_pattern(addresses: Sequence[str]) -> re.Pattern[str]:
-    """Match the addresses only as whole addresses, never inside a longer one."""
+    """Match the addresses only as whole addresses, never inside a longer one.
+
+    A match followed by ``"@`` lies inside the quoted local part of another
+    address (``"ann@example.com"@example.org``) and is left alone.
+    """
     alternatives = '|'.join(re.escape(address) for address in addresses)
     return re.compile(
-        rf"(?<![\w.!#$%&'*+/=?^`{{|}}~-])(?:{alternatives})(?![\w-]|\.\w)", re.IGNORECASE,
+        rf'''(?<![\w.!#$%&'*+/=?^`{{|}}~-])(?:{alternatives})(?![\w-]|\.\w|[^"\r\n]*"@)''',
+        re.IGNORECASE,
     )
 
 

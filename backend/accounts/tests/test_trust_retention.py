@@ -425,7 +425,8 @@ class TrustHistoryRetentionTests(TestCase):
         reason = (
             'Like jocontributor@example.com, jo#contributor@example.com, '
             "jo'contributor@example.com, contributor@example.com.au, "
-            'contributor@example.community and contributor@example.com.'
+            '"contributor@example.com"@example.org, "x contributor@example.com"@example.org, '
+            'contributor@example.community, "contributor@example.com" and contributor@example.com.'
         )
         decision = self._decide(REVIEW, reason, subject=other)
         unrelated = self._decide(DISABLED, 'Like jocontributor@example.com', subject=other)
@@ -437,7 +438,8 @@ class TrustHistoryRetentionTests(TestCase):
             decision.reason,
             'Like jocontributor@example.com, jo#contributor@example.com, '
             "jo'contributor@example.com, contributor@example.com.au, "
-            f'contributor@example.community and {REDACTED_REFERENCE}.',
+            '"contributor@example.com"@example.org, "x contributor@example.com"@example.org, '
+            f'contributor@example.community, "{REDACTED_REFERENCE}" and {REDACTED_REFERENCE}.',
         )
         unrelated.refresh_from_db()
         self.assertEqual(unrelated.reason, 'Like jocontributor@example.com')
