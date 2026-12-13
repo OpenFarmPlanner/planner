@@ -1339,7 +1339,9 @@ class PolicyNoticeApiTest(APITestCase):
     def test_dismissal_requires_a_signed_in_account(self) -> None:
         self.client.force_authenticate(None)
         response = self.client.post(self.DISMISS_URL, {'notice': self.NOTICE_ID}, format='json')
-        self.assertIn(response.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
+        self.assertIn(
+            response.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
+        )
 
     def test_privacy_stays_out_of_the_required_consent_documents(self) -> None:
         self.assertNotIn(DocumentConsent.DOCUMENT_PRIVACY, REQUIRED_DOCUMENTS)
@@ -1347,11 +1349,13 @@ class PolicyNoticeApiTest(APITestCase):
     def test_privacy_version_matches_the_published_german_stamp(self) -> None:
         months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August',
                   'September', 'Oktober', 'November', 'Dezember']
-        home = settings.BASE_DIR.parent / 'frontend' / 'src' / 'i18n' / 'locales' / 'de' / 'home.json'
+        locales = settings.BASE_DIR.parent / 'frontend' / 'src' / 'i18n' / 'locales'
+        home = locales / 'de' / 'home.json'
         stamp = json.loads(home.read_text(encoding='utf-8'))['legal']['privacy']['version']
         match = re.search(r'(\d{1,2})\. (\w+) (\d{4})', stamp)
         self.assertIsNotNone(match)
-        published = f'{match.group(3)}-{months.index(match.group(2)) + 1:02d}-{int(match.group(1)):02d}'
+        day, month, year = match.group(1), match.group(2), match.group(3)
+        published = f'{year}-{months.index(month) + 1:02d}-{int(day):02d}'
         self.assertEqual(published, CURRENT_VERSIONS[DocumentConsent.DOCUMENT_PRIVACY])
 
     def test_guest_demo_account_is_not_shown_the_notice(self) -> None:

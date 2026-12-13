@@ -16,7 +16,11 @@ class Migration(migrations.Migration):
             field=models.CharField(
                 blank=True,
                 default="",
-                help_text="ID of the newest privacy information notice the user closed (accounts/policy_notices.py). Closing a notice is not consent and creates no DocumentConsent.",
+                help_text=(
+                    "ID of the newest privacy information notice the user closed "
+                    "(accounts/policy_notices.py). Closing a notice is not consent and creates "
+                    "no DocumentConsent."
+                ),
                 max_length=64,
             ),
         ),

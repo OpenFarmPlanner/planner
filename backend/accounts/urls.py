@@ -27,9 +27,9 @@ from .views import (
     LoginView,
     LogoutView,
     MeView,
-    PolicyNoticeDismissView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
+    PolicyNoticeDismissView,
     RegisterView,
     ResendActivationView,
 )
@@ -48,7 +48,10 @@ urlpatterns = [
     path('account/profile/', AccountProfileView.as_view(), name='auth-account-profile'),
     path('account/public-profile/', AccountPublicProfileView.as_view(), name='auth-account-public-profile'),
     path('account/language/', AccountLanguageView.as_view(), name='auth-account-language'),
-    path('policy-notice/dismiss/', PolicyNoticeDismissView.as_view(), name='auth-policy-notice-dismiss'),
+    path(
+        'policy-notice/dismiss/', PolicyNoticeDismissView.as_view(),
+        name='auth-policy-notice-dismiss',
+    ),
     path('account/task-drag-hint/', AccountTaskDragHintView.as_view(), name='auth-task-drag-hint'),
     path('account/table-edit-hint/', AccountTableEditHintView.as_view(), name='auth-account-table-edit-hint'),
     path('account/hints/', AccountHintsView.as_view(), name='auth-account-hints'),

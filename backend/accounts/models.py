@@ -102,8 +102,9 @@ class UserProjectSettings(models.Model):
         blank=True,
         default='',
         help_text=(
-            'ID of the newest privacy information notice the user closed (accounts/policy_notices.py). '
-            'Closing a notice is not consent and creates no DocumentConsent.'
+            'ID of the newest privacy information notice the user closed '
+            '(accounts/policy_notices.py). Closing a notice is not consent and creates '
+            'no DocumentConsent.'
         ),
     )
     created_at = models.DateTimeField(auto_now_add=True)

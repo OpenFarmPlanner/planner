@@ -21,10 +21,10 @@ from farm.project_context import resolve_project_for_user
 from farm.services.demo_project import is_demo_project_description
 
 from .account_hints import serialize_account_hints
-from .policy_notices import TRUST_MODERATION_NOTICE_ID, pending_policy_notice
 from .consent import get_pending_consent_documents, has_accepted_current, record_acceptance
 from .disposable_domains import is_disposable_email_domain
 from .models import AccountDeletionRequest, DocumentConsent, PublicProfile, UserProjectSettings
+from .policy_notices import TRUST_MODERATION_NOTICE_ID, pending_policy_notice
 from .table_edit_hint import TABLE_EDIT_HINT_EVENTS, TableEditHintState, serialize_table_edit_hint
 from .trust import contributor_trust_enabled
 
@@ -140,7 +140,9 @@ class UserSerializer(serializers.ModelSerializer):
     def get_privacy_notice(self, obj: User) -> dict[str, str] | None:
         """The privacy information notice this account still has to be shown (#2528), if any."""
         notice = pending_policy_notice(obj)
-        return None if notice is None else {'id': notice.id, 'effective_date': notice.effective_date.isoformat()}
+        if notice is None:
+            return None
+        return {'id': notice.id, 'effective_date': notice.effective_date.isoformat()}
 
     def get_display_name(self, obj: User) -> str:
         full_name = f'{obj.first_name} {obj.last_name}'.strip()
