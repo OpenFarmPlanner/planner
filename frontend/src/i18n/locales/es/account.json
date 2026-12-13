@@ -68,8 +68,7 @@
     "connectedSince": "{{provider}} · vinculado desde el {{date}}",
     "connectedSinceWithEmail": "{{provider}} · {{email}} · vinculado desde el {{date}}"
   },
-  "deleteDescription": "Si eliminas tu cuenta, se desactiva de inmediato y se anonimiza al cabo de 14 días. Los proyectos sin miembros restantes se eliminan entonces junto con sus datos; las fichas publicadas en la biblioteca de cultivos se conservan.",
-  "restoreDescription": "Puedes deshacer la eliminación durante este periodo.",
+  "deleteDescription": "Tu cuenta se desactiva de inmediato. Puedes deshacer la eliminación durante 14 días. Después, tu cuenta y tus datos personales de la cuenta se eliminan de forma definitiva. Los proyectos sin otros miembros se eliminan junto con sus datos de proyecto. Los proyectos compartidos y las fichas publicadas en la biblioteca de cultivos se conservan.",
   "deleteButton": "Eliminar cuenta…",
   "dialogTitle": "Programar la eliminación de la cuenta",
   "currentPassword": "Contraseña actual",
@@ -78,7 +77,7 @@
   "deletePhraseHelper": "Introduce exactamente «{{phrase}}» para confirmar.",
   "cancel": "Cancelar",
   "confirmDelete": "Programar la eliminación de la cuenta",
-  "deletionScheduled": "Se ha programado la eliminación de tu cuenta. Se anonimizará el {{date}}.",
+  "deletionScheduled": "Se ha programado la eliminación de tu cuenta. Se eliminará de forma definitiva el {{date}}.",
   "noDisplayName": "—",
   "errors": {
     "generic": "No se ha podido realizar la acción.",

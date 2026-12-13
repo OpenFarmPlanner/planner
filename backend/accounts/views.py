@@ -699,7 +699,11 @@ class AccountRestoreView(AccountAPIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        deletion = AccountDeletionRequest.objects.filter(user=user).first()
+        # Locked like final deletion, so a restore and the deletion of the same
+        # account cannot interleave at the end of the recovery window.
+        deletion = (
+            AccountDeletionRequest.objects.select_for_update().filter(user=user).first()
+        )
         if deletion is None or not deletion.is_pending or deletion.scheduled_deletion_at is None:
             return api_error_response(
                 code='invalid_restore_credentials',

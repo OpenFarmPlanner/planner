@@ -68,8 +68,7 @@
     "connectedSince": "{{provider}} · associado desde {{date}}",
     "connectedSinceWithEmail": "{{provider}} · {{email}} · associado desde {{date}}"
   },
-  "deleteDescription": "Ao eliminar a conta, esta é desativada imediatamente e anonimizada após 14 dias. Os projetos sem membros restantes são então eliminados, incluindo os dados do projeto. Os registos publicados na biblioteca de culturas são mantidos.",
-  "restoreDescription": "É possível anular a eliminação durante este período.",
+  "deleteDescription": "A conta é desativada imediatamente. É possível anular a eliminação durante 14 dias. Depois disso, a conta e os dados pessoais da conta são eliminados definitivamente. Os projetos sem outros membros são eliminados, incluindo os dados do projeto. Os projetos partilhados e as entradas publicadas na biblioteca de culturas são mantidos.",
   "deleteButton": "Eliminar conta…",
   "dialogTitle": "Agendar eliminação da conta",
   "currentPassword": "Palavra-passe atual",
@@ -78,7 +77,7 @@
   "deletePhraseHelper": "Introduza exatamente «{{phrase}}» para confirmar.",
   "cancel": "Cancelar",
   "confirmDelete": "Agendar eliminação da conta",
-  "deletionScheduled": "A eliminação da conta foi agendada. Será anonimizada em {{date}}.",
+  "deletionScheduled": "A eliminação da conta foi agendada. Será eliminada definitivamente em {{date}}.",
   "noDisplayName": "—",
   "errors": {
     "generic": "Não foi possível executar a ação.",

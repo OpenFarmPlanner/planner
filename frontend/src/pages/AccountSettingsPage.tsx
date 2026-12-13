@@ -88,7 +88,7 @@ export default function AccountSettingsPage() {
   // instead (see accounts/views.py `_password_confirmation_is_valid`).
   const hasPassword = user?.has_password ?? true;
   const deletePhrase = t('deletePhrase');
-  const deleteConsequences = `${t('deleteDescription')} ${t('restoreDescription')}`;
+  const deleteConsequences = t('deleteDescription');
   const requiresDeletePhrase = deleteConfirmationText.trim() === deletePhrase;
   const canDelete = (!hasPassword || deletePassword.trim().length > 0) && requiresDeletePhrase;
 

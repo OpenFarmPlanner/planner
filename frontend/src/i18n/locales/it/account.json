@@ -68,8 +68,7 @@
     "connectedSince": "{{provider}} · collegato dal {{date}}",
     "connectedSinceWithEmail": "{{provider}} · {{email}} · collegato dal {{date}}"
   },
-  "deleteDescription": "Se elimini l'account, viene disattivato immediatamente e anonimizzato dopo 14 giorni. I progetti senza altri membri vengono poi eliminati insieme ai relativi dati; le voci pubblicate nella biblioteca delle colture rimangono.",
-  "restoreDescription": "Puoi annullare l'eliminazione entro questo periodo.",
+  "deleteDescription": "Il tuo account viene disattivato immediatamente. Puoi annullare l'eliminazione entro 14 giorni. Dopo questo periodo, il tuo account e i tuoi dati personali dell'account vengono eliminati definitivamente. I progetti senza altri membri vengono eliminati insieme ai relativi dati. I progetti condivisi e le voci pubblicate nella biblioteca delle colture rimangono.",
   "deleteButton": "Elimina account…",
   "dialogTitle": "Programma eliminazione account",
   "currentPassword": "Password attuale",
@@ -78,7 +77,7 @@
   "deletePhraseHelper": "Inserisci esattamente «{{phrase}}» per confermare.",
   "cancel": "Annulla",
   "confirmDelete": "Programma eliminazione account",
-  "deletionScheduled": "L'eliminazione del tuo account è stata programmata. Verrà anonimizzato il {{date}}.",
+  "deletionScheduled": "L'eliminazione del tuo account è stata programmata. Verrà eliminato definitivamente il {{date}}.",
   "noDisplayName": "—",
   "errors": {
     "generic": "Impossibile eseguire l'azione.",

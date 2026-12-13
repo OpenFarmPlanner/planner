@@ -177,8 +177,31 @@ def set_direct_publication_enabled(
     )
 
 
-def detach_trust_audit_from_account(user_id: int) -> None:
-    """Keep the neutral trust history of a deleted account without personal references."""
-    AccountTrustTransition.objects.filter(subject_id=user_id).update(subject=None, reason='')
+def erase_trust_data_of_account(user_id: int) -> None:
+    """Delete an account's trust data and remove it from other moderation records (#2307).
+
+    The account's trust profile and every decision about it, with its reason,
+    are deleted. Decisions the account made as a moderator about other
+    accounts, and its switch changes, stay for their subjects without the
+    reference to it; their reasons justify the other accounts' current state.
+
+    :param user_id: Primary key of the account being deleted.
+    :return: None.
+    """
+    AccountTrustProfile.objects.filter(user_id=user_id).delete()
+    AccountTrustTransition.objects.filter(subject_id=user_id).delete()
     AccountTrustTransition.objects.filter(actor_id=user_id).update(actor=None)
     CropLibraryPublicationSwitchEvent.objects.filter(actor_id=user_id).update(actor=None)
+
+
+def erase_trust_decisions_without_subject() -> int:
+    """Delete decisions whose subject account no longer exists.
+
+    A decision only loses its subject when that account is deleted, so these
+    rows are leftovers of deleted accounts (earlier finalizations kept them
+    without reference and reason). Used by the legacy cleanup.
+
+    :return: Number of deleted decisions.
+    """
+    deleted, _ = AccountTrustTransition.objects.filter(subject__isnull=True).delete()
+    return deleted

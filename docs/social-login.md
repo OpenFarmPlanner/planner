@@ -169,9 +169,10 @@ through "Passwort vergessen" first.
   their account. Accounts that do have a password still have to provide it.
 - **Password change** still requires the current password; accounts
   without one set an initial password through "Passwort vergessen".
-- **Account deletion/anonymization** deletes the linked identities and
-  email records along with the rest of the personal data, and the data
-  export lists the connected identities.
+- **Account deletion** deletes the linked identities and email records with
+  the account after the recovery window
+  ([account-deletion.md](./account-deletion.md)); the data export lists the
+  connected identities.
 
 ## Environment variables
 

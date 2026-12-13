@@ -94,6 +94,11 @@ for step-by-step procedures of recurring tasks, see the skills in
   account propose and edit official crop species, synonyms, and regional
   names without a browser session. Not project-bound, and not the same
   credential as the one above.
+- **[Account Deletion](./account-deletion.md)** — the 14-day recovery window,
+  permanent deletion of the account afterwards, what stays without the
+  account's identity (shared projects, history, crop library, trust records),
+  the one-off cleanup of earlier anonymized accounts, and rollout, rollback
+  and backup handling.
 - **[Account Trust Levels](./account-trust-levels.md)** — the anti-abuse
   `new`/`established` split: why only an explicit grant establishes an
   account (no automatic promotion since #2413), the narrowed write throttle, which crop-library contributions get queued for moderation

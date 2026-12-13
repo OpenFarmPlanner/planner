@@ -68,8 +68,7 @@
     "connectedSince": "{{provider}} · connected since {{date}}",
     "connectedSinceWithEmail": "{{provider}} · {{email}} · connected since {{date}}"
   },
-  "deleteDescription": "If you delete your account, it is deactivated immediately and anonymized after 14 days. Projects without remaining members are then deleted including project data; published crop library entries remain.",
-  "restoreDescription": "You can undo the deletion within this period.",
+  "deleteDescription": "Your account is deactivated immediately. You can undo the deletion within 14 days. After that, your account and your personal account data are permanently deleted. Projects without other members are deleted including their project data. Shared projects and published crop library entries remain.",
   "deleteButton": "Delete account…",
   "dialogTitle": "Schedule account for deletion",
   "currentPassword": "Current password",
@@ -78,7 +77,7 @@
   "deletePhraseHelper": "Please enter exactly \"{{phrase}}\" to confirm.",
   "cancel": "Cancel",
   "confirmDelete": "Schedule account for deletion",
-  "deletionScheduled": "Your account has been scheduled for deletion. It will be anonymized on {{date}}.",
+  "deletionScheduled": "Your account has been scheduled for deletion. It will be permanently deleted on {{date}}.",
   "noDisplayName": "—",
   "errors": {
     "generic": "The action could not be performed.",

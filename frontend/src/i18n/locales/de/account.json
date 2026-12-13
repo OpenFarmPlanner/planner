@@ -68,8 +68,7 @@
     "connectedSince": "{{provider}} · verknüpft seit {{date}}",
     "connectedSinceWithEmail": "{{provider}} · {{email}} · verknüpft seit {{date}}"
   },
-  "deleteDescription": "Wenn du dein Konto löschst, wird es sofort deaktiviert und nach 14 Tagen anonymisiert. Projekte ohne verbleibende Mitglieder werden dann einschließlich Projektdaten gelöscht; veröffentlichte Kulturbibliotheks-Einträge bleiben bestehen.",
-  "restoreDescription": "Innerhalb dieser Frist kannst du die Löschung rückgängig machen.",
+  "deleteDescription": "Dein Konto wird sofort deaktiviert. Innerhalb von 14 Tagen kannst du die Löschung rückgängig machen. Danach werden dein Konto und deine persönlichen Kontodaten dauerhaft gelöscht. Projekte ohne weitere Mitglieder werden einschließlich ihrer Projektdaten gelöscht. Gemeinsam genutzte Projekte und veröffentlichte Einträge in der Kulturbibliothek bleiben bestehen.",
   "deleteButton": "Konto löschen …",
   "dialogTitle": "Konto zur Löschung vormerken",
   "currentPassword": "Aktuelles Passwort",
@@ -78,7 +77,7 @@
   "deletePhraseHelper": "Bitte gib zur Bestätigung genau „{{phrase}}“ ein.",
   "cancel": "Abbrechen",
   "confirmDelete": "Konto zur Löschung vormerken",
-  "deletionScheduled": "Dein Konto wurde zur Löschung vorgemerkt. Anonymisierung am {{date}}.",
+  "deletionScheduled": "Dein Konto wurde zur Löschung vorgemerkt. Endgültige Löschung am {{date}}.",
   "noDisplayName": "—",
   "errors": {
     "generic": "Aktion konnte nicht ausgeführt werden.",
