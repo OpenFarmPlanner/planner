@@ -821,13 +821,19 @@ erDiagram
   them in the contributions queue on the moderation page; contributors follow
   their outcomes under "My contributions" in the crop library.
 - **`AccountTrustTransition`** (accounts app, #2419) is the audit trail of a
-  moderator's contributor-trust decisions: subject, actor (both `SET_NULL`, so
-  deleting an account keeps a neutral history), `from_level`, `to_level`,
-  `reason` and time. `AccountTrustProfile.trust_level` now also takes
-  `review_required` and `contributions_disabled`.
+  moderator's contributor-trust decisions: subject (`CASCADE` since #2531),
+  actor (`SET_NULL`, so deleting a moderator keeps the decisions about others
+  without it), `from_level`, `to_level` (equal when only the reason was
+  replaced), `reason`, time and `superseded_at`. The newest decision per
+  subject is current (`superseded_at` empty); superseded ones are deleted at
+  the latest six calendar months after `superseded_at`
+  ([retention](./account-trust-levels.md#retention-of-trust-and-moderation-data)).
+  `AccountTrustProfile.trust_level` now also takes `review_required` and
+  `contributions_disabled`.
   **`CropLibraryPublicationSwitchEvent`** records each toggle of the emergency
   switch for ordinary direct publication; the newest row is the current
-  state (on when there is none).
+  state (on when there is none), older rows carry `superseded_at` and expire
+  the same way.
 - **`PublicLibraryModeratorRequest`** backs the "request moderator access"
   flow. Approval only adds the user to the `Public Library Moderators` group
   (permission `crops.moderate_crop_species`) — it never grants staff or Django

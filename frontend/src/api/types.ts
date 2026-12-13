@@ -1918,6 +1918,8 @@ export interface ContributorTrustDetail {
   can_change: boolean;
   /** The account's contributions by status. */
   contribution_counts: Partial<Record<PublicCropChangeProposalStatus, number>>;
+  /** The decision a new one would supersede; sent back to detect a concurrent change. */
+  current_decision_id: number | null;
   transitions: ContributorTrustTransition[];
 }
 

@@ -502,6 +502,38 @@ class ContributorTrustApiTests(LiveContributionTestBase):
                 self.assertEqual(response.data['code'], code)
         self.assertFalse(AccountTrustTransition.objects.exists())
 
+    def test_a_stale_dialog_cannot_replace_a_newer_reason(self) -> None:
+        moderator = self._client(self.moderator)
+        url = f'{API}/public-crops/contributor-trust/{self.ordinary.pk}/'
+        empty = moderator.get(url)
+        self.assertIsNone(empty.data['current_decision_id'])
+        decided = moderator.post(url, {
+            'level': 'review_required', 'reason': 'First', 'expected_level': 'new',
+            'expected_decision_id': None,
+        }, format='json')
+        loaded = decided.data['current_decision_id']
+        self.assertEqual(
+            loaded, AccountTrustTransition.objects.get(subject=self.ordinary).pk,
+        )
+        replaced = moderator.post(url, {
+            'level': 'review_required', 'reason': 'Second', 'expected_level': 'review_required',
+            'expected_decision_id': loaded,
+        }, format='json')
+        self.assertEqual(replaced.status_code, status.HTTP_200_OK, replaced.data)
+        self.assertNotEqual(replaced.data['current_decision_id'], loaded)
+
+        stale = moderator.post(url, {
+            'level': 'review_required', 'reason': 'Third', 'expected_level': 'review_required',
+            'expected_decision_id': loaded,
+        }, format='json')
+
+        self.assertEqual(stale.status_code, status.HTTP_409_CONFLICT, stale.data)
+        self.assertEqual(stale.data['code'], 'trust_decision_changed')
+        self.assertEqual(
+            list(AccountTrustTransition.objects.order_by('id').values_list('reason', flat=True)),
+            ['First', 'Second'],
+        )
+
     def test_only_moderator_sessions_decide_and_never_on_themselves_or_other_moderators(
         self,
     ) -> None:

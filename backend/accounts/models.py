@@ -255,23 +255,24 @@ class AccountTrustProfile(models.Model):
     established_at = models.DateTimeField(
         null=True,
         blank=True,
-        help_text='When the account became established; kept as a record after an '
-        'automatic promotion was revoked.',
+        help_text='When the account became established; kept while it is. After a revoked '
+        'automatic promotion, kept until six calendar months after the revocation (#2531).',
     )
     # Historical: the new-account write cap this recorded was replaced by the
-    # per-user write budget (#2376). Nothing reads or writes it any more; it
-    # stays so a code rollback still finds the column.
+    # per-user write budget (#2376). Nothing reads it any more and the trust
+    # history cleanup clears it (#2531); the column stays so a code rollback
+    # still finds it.
     write_limit_lifted_at = models.DateTimeField(
         null=True,
         blank=True,
-        help_text='When the account met the age and activity rule that lifts the '
-        'new-account write cap. Never grants crop-library trust.',
+        help_text='Unused since #2376 and cleared by the trust history cleanup (#2531). '
+        'Never grants crop-library trust.',
     )
     automatic_trust_revoked_at = models.DateTimeField(
         null=True,
         blank=True,
         help_text='When an automatic promotion to established was revoked by migration '
-        'accounts 0022 (#2413); empty for every other account.',
+        'accounts 0022 (#2413); cleared six calendar months later (#2531).',
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -282,19 +283,21 @@ class AccountTrustProfile(models.Model):
 
 
 class AccountTrustTransition(models.Model):
-    """Append-only audit record of one moderator decision on a contributor's trust (#2419).
+    """Audit record of one moderator decision on a contributor's trust (#2419).
 
-    Both account references are deletion-safe. Final account deletion
-    (``accounts.services.finalize_account_deletion``) deletes the records about
-    the deleted account and clears it as the actor of records about others
-    (``accounts.trust.erase_trust_data_of_account``).
+    The newest decision about an account is its current justification
+    (``superseded_at`` empty); a later decision or replaced reason supersedes
+    it, and ``accounts.trust_retention`` deletes it at the latest six calendar
+    months after that (#2531). Deleting the subject deletes its decisions;
+    final account deletion (``accounts.trust.erase_trust_data_of_account``)
+    also clears the account as the actor of decisions about others.
     """
 
     subject = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
         blank=True,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         related_name='trust_transitions',
     )
     actor = models.ForeignKey(
@@ -308,10 +311,19 @@ class AccountTrustTransition(models.Model):
     to_level = models.CharField(max_length=30, choices=AccountTrustProfile.TRUST_LEVEL_CHOICES)
     reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    superseded_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When a later decision or reason about the same account replaced this one; '
+        'empty for the current decision. Starts the retention period (#2531).',
+    )
 
     class Meta:
         ordering = ['-created_at', '-id']
-        indexes = [models.Index(fields=['subject', '-created_at'])]
+        indexes = [
+            models.Index(fields=['subject', '-created_at']),
+            models.Index(fields=['superseded_at'], name='trust_transition_superseded'),
+        ]
 
     def __str__(self) -> str:
         return f'{self.subject_id}: {self.from_level} -> {self.to_level}'
@@ -321,7 +333,9 @@ class CropLibraryPublicationSwitchEvent(models.Model):
     """One change of the emergency switch for ordinary direct publication (#2419).
 
     The newest row is the current state; no row means direct publication is
-    enabled. Rows are never edited, so the table is the switch's audit trail.
+    enabled. A later change supersedes the row (``superseded_at``), and
+    ``accounts.trust_retention`` deletes it at the latest six calendar months
+    after that (#2531); the current row is never deleted.
     """
 
     direct_publication_enabled = models.BooleanField()
@@ -334,9 +348,16 @@ class CropLibraryPublicationSwitchEvent(models.Model):
         related_name='+',
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    superseded_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When a later change of the switch replaced this one; empty for the current '
+        'state. Starts the retention period (#2531).',
+    )
 
     class Meta:
         ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['superseded_at'], name='publication_switch_superseded')]
 
     def __str__(self) -> str:
         state = 'enabled' if self.direct_publication_enabled else 'paused'
