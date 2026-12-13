@@ -310,7 +310,7 @@
     },
     "privacy": {
       "title": "Política de privacidad",
-      "version": "Versión del 12 de diciembre de 2026",
+      "version": "Versión del 13 de diciembre de 2026",
       "sections": {
         "controller": {
           "title": "Responsable del tratamiento",
@@ -331,7 +331,7 @@
             "operatingSystem": "Sistema operativo",
             "referrerUrl": "URL de referencia (referrer), si se transmite"
           },
-          "legalBasis": "Los archivos de registro del servidor web se eliminan automáticamente al cabo de 7 días. Además, tratamos registros técnicos de la aplicación (por ejemplo, registros de errores de Django o Gunicorn). Estos contienen principalmente información técnica como mensajes de error, marcas de tiempo y las solicitudes afectadas; en casos concretos de error relacionados con la gestión de cuentas, inicios de sesión o invitaciones, también pueden contener la dirección de correo electrónico afectada, el nombre de usuario o un ID de usuario interno. Los registros se utilizan exclusivamente para la resolución de errores y para el funcionamiento seguro y estable de la aplicación.\n\nBase jurídica: art. 6(1)(f) RGPD (interés legítimo en el funcionamiento seguro y estable de la aplicación; cf. considerando 49 del RGPD sobre la seguridad de las redes y de la información)."
+          "legalBasis": "Los archivos de registro del servidor web se eliminan automáticamente al cabo de 7 días. Además, tratamos registros técnicos de la aplicación (por ejemplo, registros de errores de Django o Gunicorn). Estos contienen principalmente información técnica como mensajes de error, marcas de tiempo y las solicitudes afectadas; en casos concretos de error relacionados con la gestión de cuentas, inicios de sesión o invitaciones, también pueden contener la dirección de correo electrónico afectada, el nombre de usuario o un ID de usuario interno. Los registros se utilizan exclusivamente para la resolución de errores y para el funcionamiento seguro y estable de la aplicación. Si en la aplicación se produce un error que la interfaz no puede explicar (por ejemplo, un guardado rechazado o fallido, un error inesperado del programa o una página que no se puede cargar), el navegador envía un informe de error a nuestro servidor; en el caso de errores del programa y de carga, también sin haber iniciado sesión. Además, el servidor detecta por sí mismo los guardados rechazados y nos avisa de estos errores por correo electrónico. El informe y el correo electrónico contienen únicamente valores de una lista fija (categoría del error, acción o área de la página, nombre del campo, idioma, versión de la aplicación), pero ningún dato introducido, ID ni URL. Para evitar avisos duplicados y abusos, el servidor almacena brevemente contadores que utilizan un valor hash del ID de usuario interno, generado con una clave que solo conoce el servidor (HMAC), o un grupo derivado del hash de la dirección IP (uno de 256); el ID de usuario y la dirección IP como tales no se almacenan, y los contadores se eliminan automáticamente al cabo de 5 minutos y de 1 hora, respectivamente.\n\nBase jurídica: art. 6(1)(f) RGPD (interés legítimo en el funcionamiento seguro y estable de la aplicación; cf. considerando 49 del RGPD sobre la seguridad de las redes y de la información)."
         },
         "cloudflare": {
           "title": "Cloudflare (DNS, CDN y seguridad)",
