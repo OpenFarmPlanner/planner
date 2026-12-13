@@ -31,7 +31,7 @@ jobs:
             for (const m of data.models || []) {
               if (/gemini-(4|3)/.test(m.name)) console.log(' ', m.name, '|', m.displayName, '|', (m.supportedGenerationMethods || []).join(','), '| in', m.inputTokenLimit, 'out', m.outputTokenLimit);
             }
-            for (const id of ['gemini-4-hydrogen', 'gemini-4-neon']) {
+            for (const id of ['gemini-3.5-flash-lite', 'gemini-4-hydrogen']) {
               const body = { contents: [{ role: 'user', parts: [{ text: 'Return a review of an empty diff for head ' + 'a'.repeat(40) + ' with nonce probe, no findings, no changed files.' }] }],
                 generationConfig: { responseMimeType: 'application/json', responseJsonSchema: RESPONSE_SCHEMA } };
               const r = await fetch(root + 'models/' + id + ':generateContent', { method: 'POST', headers, body: JSON.stringify(body) });
