@@ -1,8 +1,7 @@
 ## Experimentar a demonstração sem registo
 
-1. Abra a página inicial e escolha **Ver demonstração**.
-2. Inicie-a com **Iniciar demonstração agora**.
-3. Trabalha num projeto de exemplo com áreas de cultivo, culturas, séries e fornecedores ao longo de várias épocas.
+1. Abra a página inicial e escolha **Demonstração** ou, mais abaixo na página, **Iniciar demonstração**. A demonstração começa logo.
+2. Trabalha num projeto de exemplo com áreas de cultivo, culturas, séries e fornecedores ao longo de várias épocas.
 
 A demonstração não precisa de registo. As alterações são eliminadas automaticamente; não introduza ali dados reais da exploração.
 

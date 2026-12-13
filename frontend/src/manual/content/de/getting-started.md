@@ -1,8 +1,7 @@
 ## Demo ohne Registrierung ausprobieren
 
-1. Öffne die Startseite und wähle **Demo ansehen**.
-2. Starte die Demo mit **Demo jetzt starten**.
-3. Du arbeitest in einem Beispielprojekt mit Flächen, Kulturen, Anbauplänen und Lieferanten über mehrere Saisonen.
+1. Öffne die Startseite und wähle **Demo** oder weiter unten auf der Seite **Demo starten**. Die Demo startet sofort.
+2. Du arbeitest in einem Beispielprojekt mit Flächen, Kulturen, Anbauplänen und Lieferanten über mehrere Saisonen.
 
 Die Demo braucht keine Registrierung. Änderungen werden automatisch wieder gelöscht; trage dort keine echten Betriebsdaten ein.
 
