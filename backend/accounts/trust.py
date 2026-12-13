@@ -175,8 +175,6 @@ def current_trust_decisions() -> QuerySet[AccountTrustTransition]:
 
 def mark_superseded_chain(
     queryset: QuerySet[AccountTrustTransition] | QuerySet[CropLibraryPublicationSwitchEvent],
-    *,
-    dry_run: bool = False,
 ) -> int:
     """Give every record of a chain that has a successor its supersession time.
 
@@ -185,7 +183,6 @@ def mark_superseded_chain(
     retention period. The caller holds the chain's lock.
 
     :param queryset: One chain: an account's decisions, or all switch events.
-    :param dry_run: Count the records without writing them.
     :return: Number of records that received a supersession time.
     """
     current = queryset.filter(superseded_at__isnull=True)
@@ -201,7 +198,7 @@ def mark_superseded_chain(
         if record.superseded_at is None:
             record.superseded_at = successor.created_at
             stale.append(record)
-    if stale and not dry_run:
+    if stale:
         queryset.model.objects.bulk_update(stale, ['superseded_at'])
     return len(stale)
 

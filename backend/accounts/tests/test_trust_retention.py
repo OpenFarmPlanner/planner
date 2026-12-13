@@ -257,6 +257,7 @@ class TrustHistoryRetentionTests(TestCase):
 
         result = expire_trust_history(now=self.now)
 
+        self.assertEqual(dry, result)
         self.assertEqual((result.marked_superseded, result.deleted_decisions), (3, 1))
         second.refresh_from_db()
         self.assertEqual(second.superseded_at, third.__class__.objects.get(pk=third.pk).created_at)

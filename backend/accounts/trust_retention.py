@@ -74,28 +74,35 @@ def expire_trust_history(
 ) -> TrustHistoryExpiry:
     """Delete superseded trust history whose retention ends; idempotent and batched.
 
+    A dry run performs the real run in one transaction and rolls it back, so
+    its counts include what reconstructed supersession times make due; it
+    holds the run's row locks until it ends.
+
     :param now: Reference time of this run.
     :param dry_run: Only count; change nothing.
     :param batch_size: Rows deleted per transaction.
     :return: Counts of what was (or would be) changed.
     """
-    marked = _mark_superseded_records(dry_run=dry_run)
-    deleted_decisions = _delete_expired(
-        AccountTrustTransition, now=now, dry_run=dry_run, batch_size=batch_size,
-    )
+    if not dry_run:
+        return _expire(now=now, batch_size=batch_size)
+    with transaction.atomic():
+        result = _expire(now=now, batch_size=batch_size)
+        transaction.set_rollback(True)
+    return result
+
+
+def _expire(*, now: datetime, batch_size: int) -> TrustHistoryExpiry:
+    marked = _mark_superseded_records()
+    deleted_decisions = _delete_expired(AccountTrustTransition, now=now, batch_size=batch_size)
     deleted_switch_changes = _delete_expired(
-        CropLibraryPublicationSwitchEvent, now=now, dry_run=dry_run, batch_size=batch_size,
+        CropLibraryPublicationSwitchEvent, now=now, batch_size=batch_size,
     )
-    if dry_run:
-        without_account = AccountTrustTransition.objects.filter(subject__isnull=True).count()
-    else:
-        without_account = erase_trust_decisions_without_subject()
     return TrustHistoryExpiry(
         marked_superseded=marked,
         deleted_decisions=deleted_decisions,
         deleted_switch_changes=deleted_switch_changes,
-        deleted_decisions_without_account=without_account,
-        cleared_profiles=_clear_superseded_profile_fields(now=now, dry_run=dry_run),
+        deleted_decisions_without_account=erase_trust_decisions_without_subject(),
+        cleared_profiles=_clear_superseded_profile_fields(now=now),
     )
 
 
@@ -111,7 +118,7 @@ def _candidate_bound(now: datetime) -> datetime:
     )
 
 
-def _mark_superseded_records(*, dry_run: bool) -> int:
+def _mark_superseded_records() -> int:
     """Give every record that is not the newest of its chain its supersession time.
 
     Writes keep exactly one current record per chain; this repairs rows from
@@ -129,29 +136,22 @@ def _mark_superseded_records(*, dry_run: bool) -> int:
             # The same lock as set_contributor_trust, so a new decision cannot interleave.
             User.objects.select_for_update().filter(pk=subject_id).first()
             marked += mark_superseded_chain(
-                AccountTrustTransition.objects.filter(subject_id=subject_id), dry_run=dry_run,
+                AccountTrustTransition.objects.filter(subject_id=subject_id),
             )
     events = CropLibraryPublicationSwitchEvent.objects.filter(superseded_at__isnull=True)
     if events.count() > 1:
         with transaction.atomic():
             list(events.select_for_update())
-            marked += mark_superseded_chain(
-                CropLibraryPublicationSwitchEvent.objects.all(), dry_run=dry_run,
-            )
+            marked += mark_superseded_chain(CropLibraryPublicationSwitchEvent.objects.all())
     return marked
 
 
 def _delete_expired(
-    model: SupersededModel, *, now: datetime, dry_run: bool, batch_size: int,
+    model: SupersededModel, *, now: datetime, batch_size: int,
 ) -> int:
     candidates = model.objects.filter(
         superseded_at__isnull=False, superseded_at__lte=_candidate_bound(now),
     ).order_by('superseded_at', 'pk')
-    if dry_run:
-        return sum(
-            1 for superseded_at in candidates.values_list('superseded_at', flat=True).iterator()
-            if is_due_for_deletion(superseded_at, now=now)
-        )
     deleted_total = 0
     while True:
         batch = list(candidates.values_list('pk', 'superseded_at')[:batch_size])
@@ -167,7 +167,7 @@ def _delete_expired(
             return deleted_total
 
 
-def _clear_superseded_profile_fields(*, now: datetime, dry_run: bool) -> int:
+def _clear_superseded_profile_fields(*, now: datetime) -> int:
     """Clear profile timestamps that record a classification the account no longer has.
 
     ``write_limit_lifted_at`` has had no purpose since #2376; the record of a
@@ -189,8 +189,6 @@ def _clear_superseded_profile_fields(*, now: datetime, dry_run: bool) -> int:
     affected = AccountTrustProfile.objects.filter(
         Q(write_limit_lifted_at__isnull=False) | Q(pk__in=expired_ids) | stale_established,
     )
-    if dry_run:
-        return affected.count()
     with transaction.atomic():
         cleared = affected.count()
         AccountTrustProfile.objects.filter(write_limit_lifted_at__isnull=False).update(
