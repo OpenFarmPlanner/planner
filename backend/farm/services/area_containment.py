@@ -37,7 +37,6 @@ ROUNDING_TOLERANCE_SQM = Decimal('0.05')
 AREA_ERROR_FIELD = 'area_sqm'
 
 
-
 def decimal_column_max(column: Any) -> Decimal:
     """The largest value a DecimalField stores."""
     return Decimal(10) ** (column.max_digits - column.decimal_places) - Decimal(1).scaleb(
