@@ -35,6 +35,12 @@ human confirmation or reaction on that route. Request delivery and ordinary
 code reviews are not security completion. The manual contingency below applies
 when provider evidence is unavailable, not to verified native completion.
 
+The automatic Gemini review (`gemini-pr.yml`) needs no request: a clean result
+of the exact head, base and scope passes the gate as `gemini_completed`, and its
+security findings block the head until a new head fixes them. Read its findings
+in the `Gemini review` job log; it fixes nothing itself
+(`docs/security-automation.md`, "Automatic Gemini review").
+
 If Claude's allowance is exhausted or cloud review is unavailable, follow
 `docs/security-automation.md` ("Verified local Codex completion without per-PR approval"):
 run `node scripts/ci/run_codex_review.cjs PR_NUMBER /tmp/review-PR_NUMBER`

@@ -480,6 +480,14 @@ order below.
 - **Independence is decided by model family, not by client:** Claude, Codex/GPT
   and Gemini. An Antigravity review run with a Claude model counts as Claude;
   an Antigravity implementation with a Claude model counts as a Claude
+  implementation. The automatic Gemini review (`gemini-pr.yml`) counts as
+  Gemini.
+- **Automatic Gemini review:** runs on every eligible PR push without a request
+  (the `gemini-review` label re-runs it for the current head). Its findings are
+  JSON lines in the `Gemini review` job log; it fixes nothing, so the
+  coordinator fixes findings on the branch. It is unavailable for a head when
+  its job reports `gemini_failed` or `gemini_unavailable` (for example an
+  exhausted quota), and it is a same-provider review for a Gemini
   implementation.
 - **Authoring session:** the session that wrote the head. Its own review never
   counts, not even as a fallback.
@@ -495,7 +503,9 @@ order below.
 
 1. A cloud provider other than I that has allowance: Claude by adding the
    `claude-review` label (keep the PR's other labels, such as its `release:*`
-   label), Codex by commenting `@codex review`.
+   label), Codex by commenting `@codex review`, or the automatic Gemini review
+   with a result for the current head. For a Claude implementation, Codex or
+   Gemini comes before any Claude same-provider review.
 2. Antigravity with a model family other than I's: the coordinator posts the
    request from [the template](templates/antigravity-review-request.md), and the
    owner runs it and posts the result. It names the head and ends with
@@ -510,15 +520,18 @@ needs a new review.
 
 | Implementer | Reviewer | Counts as second code review |
 | --- | --- | --- |
-| Claude | Claude | Step 3 only: a fresh Claude session (the `claude-review` label, or a new Antigravity conversation with a Claude model), when Codex and Antigravity with another family are unavailable. Marked same-provider. |
+| Claude | Claude | Step 3 only: a fresh Claude session (the `claude-review` label, or a new Antigravity conversation with a Claude model), when Codex, the automatic Gemini review and Antigravity with another family are unavailable. Marked same-provider. |
 | Claude | Codex | Step 1: `@codex review`. |
-| Claude | Antigravity | Step 2 with a Gemini or GPT model, when Codex is unavailable. With a Claude model it is the Claude/Claude row. |
+| Claude | Gemini (automatic) | Step 1: the automatic Gemini review of the current head. |
+| Claude | Antigravity | Step 2 with a Gemini or GPT model, when Codex and the automatic Gemini review are unavailable. With a Claude model it is the Claude/Claude row. |
 | Codex | Claude | Step 1: the `claude-review` label. |
-| Codex | Codex | Step 3 only: when Claude has no allowance and Antigravity is unavailable, Codex reviews in a fresh session (a new `@codex review` request or the local Codex CLI through the launcher). Marked same-provider. |
-| Codex | Antigravity | Step 2 with a Gemini or Claude model, when Claude is unavailable. |
+| Codex | Codex | Step 3 only: when Claude has no allowance, the automatic Gemini review and Antigravity are unavailable, Codex reviews in a fresh session (a new `@codex review` request or the local Codex CLI through the launcher). Marked same-provider. |
+| Codex | Gemini (automatic) | Step 1: the automatic Gemini review of the current head. |
+| Codex | Antigravity | Step 2 with a Gemini or Claude model, when Claude and the automatic Gemini review are unavailable. |
 | Antigravity (Gemini) | Claude | Step 1: the `claude-review` label. |
 | Antigravity (Gemini) | Codex | Step 1: `@codex review`. |
 | Antigravity (Gemini) | Antigravity | Step 2 with a Claude or GPT model (then it counts as that family) when neither cloud provider has allowance; with a Gemini model only as step 3, in a new conversation, marked same-provider. |
+| Antigravity (Gemini) | Gemini (automatic) | Step 3 only, marked same-provider. |
 
 **Security gate.** The `security-review-completion` gate must be able to pass
 when only one provider has allowance. It accepts the evidence listed in
@@ -528,10 +541,13 @@ the coordinator obtains it in this order:
 1. Claude's automatic security review in `claude-pr.yml`. It runs for every
    implementer when triage requires it (drafts, forks, Dependabot,
    `skip-claude` and Claude's own fix pushes excepted).
-2. Codex: a native `@codex security review`, or the signed local Codex review.
-3. When Claude reports `claude_allowance_exhausted` and Codex is rejected or
-   limited, the coordinator posts an Antigravity request that includes the
-   security part of the template. The owner posts the resulting block as an
+2. Codex: a native `@codex security review`, or the signed local Codex review;
+   and the [automatic Gemini review](security-automation.md#automatic-gemini-review),
+   which runs on its own and passes the gate as `gemini_completed`. For a Claude
+   implementation it comes before a Claude same-provider review (step 4).
+3. When Claude reports `claude_allowance_exhausted`, Codex is rejected or
+   limited and the Gemini review is unavailable, the coordinator posts an
+   Antigravity request that includes the security part of the template. The owner posts the resulting block as an
    [owner-reported Antigravity security review](security-automation.md#owner-reported-antigravity-security-review).
 4. Only when Antigravity is unavailable too (the owner's comment), a fresh
    session of the implementer's own provider: for example the `claude-security`

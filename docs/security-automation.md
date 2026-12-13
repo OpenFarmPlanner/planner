@@ -186,6 +186,11 @@ rules are summarized in the "Automated Claude PR Review" section of
 [`CLAUDE.md`](../CLAUDE.md#automated-claude-pr-review); the exact patterns
 live in the workflow's triage step.
 
+The `Gemini PR Review` workflow (`.github/workflows/gemini-pr.yml`) adds an
+automatic code and security review by a third model family. It reports
+findings but fixes nothing; see
+[Automatic Gemini review](#automatic-gemini-review).
+
 ### Security review completion gate (#1045)
 
 The isolated **security-review-completion** job evaluates review evidence on
@@ -230,6 +235,8 @@ order: label events in the same second can list an older run that concurrency
 cancelled before the run that completed. A newer failed, cancelled or still
 running run still wins over an older success. A run without a usable creation
 time or ID blocks as `evidence_unavailable` (#1179).
+The [automatic Gemini review](#automatic-gemini-review) is read the same way
+from `gemini-pr.yml` runs.
 
 | State | Meaning and check behavior |
 | --- | --- |
@@ -237,6 +244,9 @@ time or ID blocks as `evidence_unavailable` (#1179).
 | `claude_completed` | Validated successful execution and exact-head/scope evidence; quality may pass. |
 | `codex_local_completed` | Trusted signature and launcher hashes verify fresh independent local Codex completion; no per-PR human approval. |
 | `antigravity_owner_reported` | The owner's own unedited report of a clean Antigravity security review of the exact head, base and scope; owner-run, **not automated provider verification**. See [owner-reported Antigravity security review](#owner-reported-antigravity-security-review). |
+| `gemini_completed` | The successful `Gemini review` job of the newest meaningful exact-head run published validated evidence for the exact head, base and scope, with no security findings; quality may pass. See [automatic Gemini review](#automatic-gemini-review). |
+| `gemini_incomplete` | A Gemini run of this head reports security findings, also when a newer run of the same head is clean; quality fails. |
+| `gemini_pending` | The newest Gemini run of this head is still running and no other route has completed; the completion job keeps polling. A pending Gemini review never holds back another completed route. |
 | `antigravity_incomplete` / `antigravity_evidence_invalid` | An owner report for this head lists findings, or the latest one fails a format, base, scope, author, edit, permission or age check; quality fails. |
 | `codex_local_incomplete` / `codex_evidence_invalid` | Signed result has findings, incomplete coverage or invalid execution/base/scope/freshness; quality fails. |
 | `claude_failed` / `claude_allowance_exhausted` | No completed review. Claude's security job fails; only a real allowance error routes to Codex. A `claude_failed` report and the job log name a fixed reason (e.g. `terminal result does not end with a JSON object`, `scope does not match the changed files`), never the reviewer's text. The completion report must end the reviewer's final message: bare, in a closing ```json fence, or after prose; only that object is read. The reported scope must list exactly the changed files, each once; its order does not matter (#1217). |
@@ -576,6 +586,69 @@ post such a report themselves.
 The policy is loaded from the PR base. The PR that introduced this route
 therefore could not use it for itself and needed the existing gate.
 
+#### Automatic Gemini review
+
+Owner decision 2026-12-13 (see [Security decisions](#2026-12-13--automatic-gemini-review-as-a-third-model-family)).
+`.github/workflows/gemini-pr.yml` reviews every eligible PR automatically: on
+`opened`, `synchronize`, `reopened`, `ready_for_review`, and when the
+`gemini-review` label is added (a re-run of the current head). It skips the same
+PRs as the Claude review (drafts, forks, Dependabot, `skip-claude`) and PRs
+labeled `skip-gemini`. It needs no other provider's allowance.
+
+One-time setup: create a Gemini API key in Google AI Studio and store it as the
+repository secret `GEMINI_API_KEY`. Optionally set the repository variable
+`GEMINI_REVIEW_MODEL` (default `gemini-2.5-pro`). Without the key the job
+records `gemini_unavailable` and succeeds; the gate then ignores Gemini. The key
+is billed by the Gemini API (free tier or pay-as-you-go), not through a Google AI
+Pro or Ultra subscription: those apply only when signing in to Gemini CLI with
+a Google account ([Gemini CLI quotas and pricing](https://github.com/google-gemini/gemini-cli/blob/main/docs/resources/quota-and-pricing.md)).
+
+What the job does, with `contents: read` and `pull-requests: read` only:
+
+1. Loads `.github/scripts/gemini-review.cjs` from the PR's base commit. There
+   is no checkout and no PR code runs. A base without the reviewer runs nothing.
+2. The reviewer re-reads the PR and stops if its head or base differs from the
+   triggering event. It reads the changed files and their patches through the
+   GitHub API, the full content of changed text files at the head as context
+   (while the input budget allows), and the prompt
+   (`.github/scripts/gemini-review-prompt.md`) and `CLAUDE.md` from the base. A
+   text file without a patch, more than 800,000 characters of patches or a head
+   that moves while reading ends the review as `gemini_failed`. Image and font
+   files without a patch are listed as binary.
+3. It sends one `generateContent` request to the Gemini API with no tools. The
+   API key is a request header, never part of the URL or a log. The PR text is a
+   JSON-encoded user message; the system instruction carries the rules, the
+   head SHA and a random per-run nonce that the PR cannot know.
+4. It validates the answer deterministically: one normally finished candidate,
+   a JSON object with exactly the schema's keys, this run's nonce, the exact
+   head, `files_reviewed` equal to the changed-file scope, consistent and
+   bounded findings on changed paths, `review_completed` true and no
+   limitations. Anything else is `gemini_failed` with a fixed reason; the
+   model's text never becomes a reason.
+5. It uploads `gemini-review-completion` (schema 1: provider, state, result,
+   PR, run ID and attempt, head, base, scope, model, and the validated security
+   and code findings) and lists the findings as JSON lines in the job log. The
+   job fails unless the state is `gemini_completed` or `gemini_unavailable`.
+
+The gate reads the newest exact-head `gemini-pr.yml` run whose `Gemini review`
+job was not skipped, ordered as for Claude (#1179); a run without a usable
+order blocks as `evidence_unavailable`. `gemini_completed` requires evidence
+bound to that run, its current attempt and this PR, the exact head, base and
+scope, result `no_issues` with no security findings, and a successful job.
+Evidence of an unfinished job stays `gemini_pending`, also when its artifact
+still answers 404 (#1091). A newer failed, cancelled or running run of the same
+head wins over an older success. Security findings in any run of this head block
+as `gemini_incomplete`; a clean re-run cannot hide them. Code-review findings are
+reported in the evidence and the job log but do not block the security gate.
+A PR that changes `gemini-pr.yml` decides what runs with the key and what is
+uploaded, so the gate ignores its Gemini evidence. Gemini failures never block
+another route; a still-running Gemini review keeps the gate polling only when
+the Claude route has failed for good. The blocking reason names the Gemini
+state when Gemini did not decide.
+
+Like the other provider routes, the gate policy is loaded from the PR base, so
+the PR that introduced this route could not use it for itself.
+
 #### Cloud recovery and approval formats
 
 The fallback uses `CODEX_REVIEW_GITHUB_TOKEN`, otherwise `RELEASE_PAT`, from a
@@ -650,10 +723,44 @@ Local policy regression checks:
 ```bash
 python3 -m unittest discover -s tests -p test_claude_review_fallback.py
 python3 -m unittest discover -s tests -p test_local_security_review.py
-node --test tests/test_codex_security_request.cjs tests/test_security_review_completion.cjs tests/test_signed_codex_review.cjs
+node --test tests/test_codex_security_request.cjs tests/test_security_review_completion.cjs tests/test_signed_codex_review.cjs tests/test_gemini_review.cjs
 ```
 
 ## Security decisions
+
+### 2026-12-13 — Automatic Gemini review as a third model family
+
+The owner decided to add Gemini as an automatic third reviewer. Two options were
+compared: the Jules API and the official `google-github-actions/run-gemini-cli`
+action. Jules is excluded: its API is an alpha, and Google announced on
+2026-10-29 that Jules becomes read-only after 2026-11-11 and shuts down on
+2026-12-31. The action's authentication (a Gemini API key, or Vertex AI through
+Workload Identity Federation) is used, but not its agent runtime: the action
+always starts Gemini CLI with `--yolo`, which auto-approves every tool call,
+installs the CLI from npm at run time and sends the response through a
+heredoc step output. A tool-less `generateContent` call with a response schema
+gives the model no way to act, and its answer is validated deterministically
+([Automatic Gemini review](#automatic-gemini-review)). The existing routes are
+unchanged; a Gemini clean result is one more independent route, and its security
+findings block like Antigravity and signed Codex findings do.
+
+Accepted residual risks:
+
+- PR content can still try to talk the model into a clean answer. The model has
+  no tools and no secret in its context, and the nonce, exact head/scope and
+  schema checks reject prepared or malformed answers, but a persuaded model can
+  give a wrong clean verdict. This is the same exposure as every model reviewer;
+  the prompt tells Gemini to report such attempts as security findings.
+- A same-repository PR that edits `gemini-pr.yml` runs that edit with the
+  secret, as with every `pull_request` workflow. The gate ignores Gemini
+  evidence from such PRs; a leaked key is revoked in Google AI Studio.
+- A security finding the owner considers a false positive blocks the head; the
+  fix is a new head and a new review, as for Antigravity findings.
+- The PR title, description, patches and changed files go to the Gemini API.
+  The repository is public; on the unpaid tier, Google may use the data to
+  improve its products (Gemini API terms).
+- A Gemini review still running when another route completes does not hold the
+  gate; findings it publishes later block the next evaluation of that head.
 
 ### 2026-12-13 — Continue while any provider has allowance
 
