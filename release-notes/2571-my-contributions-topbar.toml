@@ -1,0 +1,25 @@
+id = "2571-my-contributions-topbar"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Meine Beiträge öffnest du jetzt über eine Schaltfläche oben in der Kulturbibliothek statt über eine Reiterzeile; die Bibliothek gewinnt eine Zeile Platz."
+
+[text.en]
+summary = "You now open My contributions from a button at the top of the crop library instead of a tab row, which gives the library one more line of space."
+
+[text.fr]
+summary = "Mes contributions s'ouvre désormais depuis un bouton en haut de la bibliothèque de cultures, plus d'une rangée d'onglets : la bibliothèque gagne une ligne."
+
+[text.es]
+summary = "Mis contribuciones se abre ahora desde un botón en la parte superior de la biblioteca de cultivos, no desde una fila de pestañas: la biblioteca gana una línea."
+
+[text.it]
+summary = "I miei contributi si apre ora da un pulsante in alto nella biblioteca delle colture, non da una riga di schede: la biblioteca guadagna una riga."
+
+[text.pt]
+summary = "Agora abre As minhas contribuições a partir de um botão no topo da biblioteca de culturas em vez de uma linha de separadores, o que liberta uma linha de espaço."
+
+[text.nl]
+summary = "Mijn bijdragen open je nu via een knop bovenaan de gewassenbibliotheek in plaats van via een tabbladenrij; de bibliotheek krijgt een regel extra."

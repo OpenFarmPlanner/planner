@@ -1262,6 +1262,9 @@
           "approved": "Appliquée",
           "rejected": "Refusée"
         }
+      },
+      "myContributions": {
+        "open": "Mes contributions"
       }
     },
     "searchLabel": "Chercher des cultures",
@@ -2476,11 +2479,6 @@
       }
     },
     "contributions": {
-      "tabs": {
-        "ariaLabel": "Vues de la bibliothèque de cultures",
-        "library": "Bibliothèque de cultures",
-        "myContributions": "Mes contributions"
-      },
       "myHeading": "Mes contributions",
       "projectHeading": "Contributions de ce projet",
       "readOnlyBadge": "Lecture seule",
@@ -2563,7 +2561,8 @@
       "revertedMessage": "La modération a annulé cette contribution publiée directement le {{date}}. Les modifications ultérieures d'autres personnes ont été conservées.",
       "openPaired": "Ouvrir l'autre partie",
       "pairedQueuedMessage": "Les autres valeurs de cette contribution attendent un examen sous le n° {{id}}.",
-      "pairedLiveMessage": "L'autre partie de cette contribution a été publiée directement sous le n° {{id}}."
+      "pairedLiveMessage": "L'autre partie de cette contribution a été publiée directement sous le n° {{id}}.",
+      "backToLibrary": "Retour à la bibliothèque de cultures"
     },
     "publishPendingDraftUpdated": "Votre brouillon en attente pour « {{name}} » a été mis à jour avec les valeurs actuelles.",
     "publishPendingDraftUnchanged": "Votre brouillon en attente pour « {{name}} » contient déjà ces valeurs.",

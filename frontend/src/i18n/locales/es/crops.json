@@ -1262,6 +1262,9 @@
           "approved": "Aplicada",
           "rejected": "Rechazada"
         }
+      },
+      "myContributions": {
+        "open": "Mis contribuciones"
       }
     },
     "searchLabel": "Buscar cultivos",
@@ -2476,11 +2479,6 @@
       }
     },
     "contributions": {
-      "tabs": {
-        "ariaLabel": "Vistas de la biblioteca de cultivos",
-        "library": "Biblioteca de cultivos",
-        "myContributions": "Mis contribuciones"
-      },
       "myHeading": "Mis contribuciones",
       "projectHeading": "Contribuciones de este proyecto",
       "readOnlyBadge": "Solo lectura",
@@ -2563,7 +2561,8 @@
       "revertedMessage": "La moderación revirtió esta contribución publicada directamente el {{date}}. Se conservaron los cambios posteriores de otras personas.",
       "openPaired": "Abrir la otra parte",
       "pairedQueuedMessage": "Los demás valores de esta contribución esperan revisión como n.º {{id}}.",
-      "pairedLiveMessage": "La otra parte de esta contribución se publicó directamente como n.º {{id}}."
+      "pairedLiveMessage": "La otra parte de esta contribución se publicó directamente como n.º {{id}}.",
+      "backToLibrary": "Volver a la biblioteca de cultivos"
     },
     "publishPendingDraftUpdated": "Tu borrador pendiente para «{{name}}» se ha actualizado con los valores actuales.",
     "publishPendingDraftUnchanged": "Tu borrador pendiente para «{{name}}» ya contiene estos valores.",

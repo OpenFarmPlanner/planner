@@ -1230,6 +1230,9 @@
           "approved": "Toegepast",
           "rejected": "Afgewezen"
         }
+      },
+      "myContributions": {
+        "open": "Mijn bijdragen"
       }
     },
     "searchLabel": "Gewassen zoeken",
@@ -2404,11 +2407,6 @@
       }
     },
     "contributions": {
-      "tabs": {
-        "ariaLabel": "Weergaven van de gewassenbibliotheek",
-        "library": "Gewassenbibliotheek",
-        "myContributions": "Mijn bijdragen"
-      },
       "myHeading": "Mijn bijdragen",
       "projectHeading": "Bijdragen uit dit project",
       "readOnlyBadge": "Alleen-lezen",
@@ -2491,7 +2489,8 @@
       "revertedMessage": "De moderatie heeft deze direct gepubliceerde bijdrage op {{date}} teruggedraaid. Latere wijzigingen van anderen zijn behouden.",
       "openPaired": "Ander deel openen",
       "pairedQueuedMessage": "De overige waarden van deze bijdrage wachten op beoordeling als #{{id}}.",
-      "pairedLiveMessage": "Het andere deel van deze bijdrage is direct gepubliceerd als #{{id}}."
+      "pairedLiveMessage": "Het andere deel van deze bijdrage is direct gepubliceerd als #{{id}}.",
+      "backToLibrary": "Terug naar de gewassenbibliotheek"
     },
     "publishPendingDraftUpdated": "Je openstaande concept voor ‘{{name}}’ is bijgewerkt met de huidige waarden.",
     "publishPendingDraftUnchanged": "Je openstaande concept voor ‘{{name}}’ bevat deze waarden al.",

@@ -1230,6 +1230,9 @@
           "approved": "Applied",
           "rejected": "Rejected"
         }
+      },
+      "myContributions": {
+        "open": "My contributions"
       }
     },
     "searchLabel": "Search crops",
@@ -2404,11 +2407,6 @@
       }
     },
     "contributions": {
-      "tabs": {
-        "ariaLabel": "Crop library views",
-        "library": "Crop library",
-        "myContributions": "My contributions"
-      },
       "myHeading": "My contributions",
       "projectHeading": "Contributions from this project",
       "readOnlyBadge": "Read-only",
@@ -2491,7 +2489,8 @@
       "revertedMessage": "The moderation team reverted this directly published contribution on {{date}}. Later changes by others were kept.",
       "openPaired": "Open other part",
       "pairedQueuedMessage": "The remaining values of this contribution await review as #{{id}}.",
-      "pairedLiveMessage": "The other part of this contribution was published directly as #{{id}}."
+      "pairedLiveMessage": "The other part of this contribution was published directly as #{{id}}.",
+      "backToLibrary": "Back to crop library"
     },
     "publishPendingDraftUpdated": "Your pending draft for “{{name}}” has been updated with the latest values.",
     "publishPendingDraftUnchanged": "Your pending draft for “{{name}}” already contains these values.",
