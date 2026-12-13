@@ -412,6 +412,20 @@ self-review never counts. This fallback covers the code review only: the
 required `security-review-completion` gate and its accepted evidence are
 unchanged.
 
+**Antigravity review fallback (owner decision, 2026-12-13).** When a
+commissioned session requires both a Claude and a Codex code review and the
+Codex review cannot run on the head because its usage limit is reached, an
+independent Antigravity review of that exact head counts as the second
+review. Antigravity runs on the owner's computer, so the coordinator posts a
+review request on the PR (head and base SHA, changed files, checkout commands
+and a fixed review prompt), and the owner runs it and posts the result. The
+result names the reviewed head and ends with
+`Antigravity review of <sha>: No issues` or `Antigravity review of <sha>: N findings`.
+Only a result posted by the owner for the exact current head counts; findings
+are fixed on the branch, and a new head needs a new Codex or Antigravity
+review. Like the fallback above, this covers the code review only: the
+`security-review-completion` gate and its accepted evidence are unchanged.
+
 If Cloud providers cannot finish, use the existing trusted subscription launcher
 through a preconfigured constrained review service. The Cloud authoring identity
 must have no general shell, file-transfer, forwarding or filesystem access on the
