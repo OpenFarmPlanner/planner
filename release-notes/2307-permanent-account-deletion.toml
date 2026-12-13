@@ -1,0 +1,39 @@
+id = "2307-permanent-account-deletion"
+category = "fixed"
+highlight = false
+link = "/app/account-settings#delete-account"
+
+[text.de]
+summary = "Wenn du dein Konto löschst, wird es nach Ablauf der 14-tägigen Frist jetzt dauerhaft gelöscht statt nur anonymisiert."
+details = """
+Bis zum Ablauf der Frist kannst du die Löschung weiterhin rückgängig machen. Gemeinsam genutzte Projekte und veröffentlichte Einträge in der Kulturbibliothek bleiben bestehen."""
+
+[text.en]
+summary = "If you delete your account, it is now permanently deleted after the 14-day period instead of only being anonymized."
+details = """
+You can still undo the deletion until the period ends. Shared projects and published crop library entries remain."""
+
+[text.fr]
+summary = "Si vous supprimez votre compte, il est désormais définitivement supprimé à l'issue du délai de 14 jours, au lieu d'être seulement anonymisé."
+details = """
+Vous pouvez toujours annuler la suppression jusqu'à la fin du délai. Les projets partagés et les fiches publiées dans la bibliothèque de cultures sont conservés."""
+
+[text.es]
+summary = "Si eliminas tu cuenta, ahora se elimina de forma definitiva al terminar el plazo de 14 días, en lugar de solo anonimizarse."
+details = """
+Puedes seguir deshaciendo la eliminación hasta que termine el plazo. Los proyectos compartidos y las fichas publicadas en la biblioteca de cultivos se conservan."""
+
+[text.it]
+summary = "Se elimini il tuo account, ora viene eliminato definitivamente al termine dei 14 giorni invece di essere solo anonimizzato."
+details = """
+Fino al termine del periodo puoi ancora annullare l'eliminazione. I progetti condivisi e le voci pubblicate nella biblioteca delle colture rimangono."""
+
+[text.pt]
+summary = "Ao eliminar a conta, esta passa a ser eliminada definitivamente após o prazo de 14 dias, em vez de ser apenas anonimizada."
+details = """
+Até ao fim do prazo, continua a ser possível anular a eliminação. Os projetos partilhados e as entradas publicadas na biblioteca de culturas mantêm-se."""
+
+[text.nl]
+summary = "Als je je account verwijdert, wordt het nu na de termijn van 14 dagen definitief verwijderd in plaats van alleen geanonimiseerd."
+details = """
+Tot het einde van de termijn kun je de verwijdering nog ongedaan maken. Gedeelde projecten en gepubliceerde items in de gewassenbibliotheek blijven behouden."""

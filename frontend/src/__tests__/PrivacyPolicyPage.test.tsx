@@ -185,7 +185,16 @@ describe('PrivacyPolicyPage', () => {
   it('uses a concrete revision date instead of a generic month/year stamp', () => {
     renderPrivacyPolicyPage();
 
-    expect(screen.getByText(/Stand: 23\. November 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Stand: 12\. Dezember 2026/)).toBeInTheDocument();
+  });
+
+  it('describes final account deletion instead of anonymization (#2307)', () => {
+    renderPrivacyPolicyPage();
+
+    const deletion = screen.getByText(/löschen wir Ihr Benutzerkonto endgültig/);
+    expect(deletion).toHaveTextContent(/verknüpften Anmeldungen \(etwa mit Google\)/);
+    expect(deletion).toHaveTextContent(/nicht mehr mit Ihrem Konto verknüpft/);
+    expect(deletion).not.toHaveTextContent(/anonymisieren wir Ihr Konto/);
   });
 
   it('describes Google sign-in as an active recipient without claiming Microsoft is active', () => {

@@ -57,11 +57,13 @@ erDiagram
   transaction. Earlier writes leave the new state intact. A stale explicit
   reset returns a conflict so the client can refresh
   and apply the reset to the latest revision.
-- Final account deletion removes the user's `ProjectMembership` rows. Any
+- Final account deletion removes the user's `ProjectMembership` rows and
+  then the `User` row itself. Any
   project that is left with zero memberships is hard-deleted together with
   its project-scoped data. If members remain but the deleted account was the
   last admin, one remaining member is promoted to admin so the project stays
-  manageable. Shared `PublicCrop` entries are not owned by a project and
+  manageable. What happens to every other reference to the account is listed
+  in [account-deletion.md](./account-deletion.md). Shared `PublicCrop` entries are not owned by a project and
   use nullable provenance links (`on_delete=SET_NULL`), so they remain part
   of the public knowledge base even when the source project is deleted.
 - **`ProjectApiToken`** is the credential external tools use for API access
@@ -852,8 +854,10 @@ mutation of *any* trackable entity (`entity_type` + `object_id`, a full
 JSON `snapshot`, and a diff-style `changed_fields` list). Project writes
 can retain the authenticated `actor_account` alongside the historical
 `user_name`. The account reference is nullable and stays internal.
-Final account deletion clears both that reference and the batch initiator
-while preserving the recorded label and timestamp. `EntityRevision` superseded two
+Final account deletion clears both that reference and the batch initiator,
+together with the label recorded with them, while preserving the event and
+its timestamp; account ids inside the snapshots are cleared as well
+([account-deletion.md](./account-deletion.md)). `EntityRevision` superseded two
 now-deprecated, drain-only models, `CropRevision` and `ProjectRevision`
 (crop-only and whole-project-JSON-blob designs that didn't scale). See
 [versioning-and-history.md](./versioning-and-history.md) for how this

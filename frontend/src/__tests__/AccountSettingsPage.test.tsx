@@ -229,18 +229,20 @@ describe('AccountSettingsPage', () => {
     await sectionsShown();
 
     const dangerSection = screen.getByRole('region', { name: 'Konto löschen' });
-    expect(within(dangerSection).getByText(/Projekte ohne verbleibende Mitglieder werden dann einschließlich Projektdaten gelöscht/)).toBeInTheDocument();
-    expect(within(dangerSection).getByText(/veröffentlichte Kulturbibliotheks-Einträge bleiben bestehen/)).toBeInTheDocument();
+    expect(within(dangerSection).getByText(/Projekte ohne weitere Mitglieder werden einschließlich ihrer Projektdaten gelöscht/)).toBeInTheDocument();
+    expect(within(dangerSection).getByText(/veröffentlichte Einträge in der Kulturbibliothek bleiben bestehen/)).toBeInTheDocument();
 
     fireEvent.click(within(dangerSection).getByRole('button', { name: 'Konto löschen …' }));
     const dialog = await screen.findByRole('dialog', { name: 'Konto zur Löschung vormerken' });
     const warning = within(dialog).getByRole('alert');
-    expect(warning).toHaveTextContent('sofort deaktiviert und nach 14 Tagen anonymisiert');
-    expect(warning).toHaveTextContent('Projekte ohne verbleibende Mitglieder werden dann einschließlich Projektdaten gelöscht');
-    expect(warning).toHaveTextContent('veröffentlichte Kulturbibliotheks-Einträge bleiben bestehen');
-    expect(warning).toHaveTextContent('Innerhalb dieser Frist kannst du die Löschung rückgängig machen.');
+    expect(warning).toHaveTextContent('Dein Konto wird sofort deaktiviert.');
+    expect(warning).toHaveTextContent('Innerhalb von 14 Tagen kannst du die Löschung rückgängig machen.');
+    expect(warning).toHaveTextContent('Danach werden dein Konto und deine persönlichen Kontodaten dauerhaft gelöscht.');
+    expect(warning).toHaveTextContent('Projekte ohne weitere Mitglieder werden einschließlich ihrer Projektdaten gelöscht');
+    expect(warning).toHaveTextContent('Gemeinsam genutzte Projekte und veröffentlichte Einträge in der Kulturbibliothek bleiben bestehen');
+    expect(warning).not.toHaveTextContent(/anonymisiert/);
     expect(dialog).toHaveAccessibleDescription(warning.textContent ?? '');
-    expect(within(dialog).getAllByText(/nach 14 Tagen anonymisiert/)).toHaveLength(1);
+    expect(within(dialog).getAllByText(/dauerhaft gelöscht/)).toHaveLength(1);
     const confirmButton = within(dialog).getByRole('button', { name: 'Konto zur Löschung vormerken' });
     expect(confirmButton).toBeDisabled();
 
@@ -259,7 +261,7 @@ describe('AccountSettingsPage', () => {
       await sectionsShown();
       fireEvent.click(screen.getByRole('button', { name: 'Konto löschen …' }));
       const dialog = await screen.findByRole('dialog', { name: 'Konto zur Löschung vormerken' });
-      expect(within(dialog).getByRole('alert')).toHaveTextContent('nach 14 Tagen anonymisiert');
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('dauerhaft gelöscht');
       expect(within(dialog).queryByLabelText('Aktuelles Passwort')).not.toBeInTheDocument();
       const confirm = within(dialog).getByRole('button', { name: 'Konto zur Löschung vormerken' });
       expect(confirm).toBeDisabled();

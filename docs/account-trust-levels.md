@@ -49,9 +49,11 @@ change of the moderator's own level. Changing the level of another moderator,
 staff member or superuser needs a library admin. A decision takes effect on
 the account's next request: the policy reads the stored level every time.
 `grant_established_trust()` remains for tests, E2E fixtures and local
-development data. Deleting an account detaches it from the transitions it
-made (actor) and clears the reason of those about it, so the history stays
-neutral (#2307).
+development data. Final account deletion deletes the account's trust profile
+and every transition about it, reasons included, and clears it as the actor of
+transitions about other accounts and of switch changes, whose reasons still
+justify those accounts' state (#2307, [account-deletion.md](./account-deletion.md)).
+Restoring the account within the recovery window keeps its level.
 
 ## No automatic promotion
 

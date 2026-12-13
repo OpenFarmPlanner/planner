@@ -284,10 +284,10 @@ class AccountTrustProfile(models.Model):
 class AccountTrustTransition(models.Model):
     """Append-only audit record of one moderator decision on a contributor's trust (#2419).
 
-    Both account references are deletion-safe: deleting or finalizing an
-    account (``accounts.services.finalize_account_deletion``) clears them
-    and the reason of the subject's records, so the neutral history of
-    levels and timestamps stays.
+    Both account references are deletion-safe. Final account deletion
+    (``accounts.services.finalize_account_deletion``) deletes the records about
+    the deleted account and clears it as the actor of records about others
+    (``accounts.trust.erase_trust_data_of_account``).
     """
 
     subject = models.ForeignKey(

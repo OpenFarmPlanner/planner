@@ -683,16 +683,17 @@ class PublicCropAttributionTest(TestCase):
 
         self.assertEqual(crop.created_by_label, '')
 
-    def test_label_is_anonymous_after_account_anonymization(self):
-        """An anonymized user's public library entries fall back to anonymous
-        attribution, even if a public display name had been set previously."""
-        user = User.objects.create_user(username='former_user_11223344', email='deleted-user-1@deleted.local')
+    def test_label_is_empty_after_account_deletion(self):
+        """A deleted account's public library entries stay without attribution,
+        even if a public display name had been set previously (#2307)."""
+        user = User.objects.create_user(username='former_user', email='former@example.com')
         PublicProfile.objects.create(user=user, public_display_name='Grüner Hof')
         crop = PublicCrop.objects.create(name='Kale', created_by=user)
 
-        PublicProfile.objects.filter(user=user).update(public_display_name='')
+        user.delete()
         crop = PublicCrop.objects.get(pk=crop.pk)
 
+        self.assertIsNone(crop.created_by_id)
         self.assertEqual(crop.created_by_label, '')
 
 

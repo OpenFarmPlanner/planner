@@ -62,7 +62,11 @@ New project revisions can store the account that authenticated the write,
 separately from the label recorded at the time. A new revision in a checked
 batch can use the batch's existing initiator. Legacy rows keep their original
 labels and timestamps. Baseline and backup snapshots leave the account
-reference empty. Finalized account deletion clears the account links.
+reference empty. Final account deletion clears the account links, the labels
+recorded with them and the account's id inside snapshots and checkpoints, so
+undo checks and restores keep working without it. Labels recorded without an
+account link are never matched by name and stay
+([account-deletion.md](./account-deletion.md)).
 
 Conflict attribution takes the exact revision of the affected object from the
 backend. It checks the active project and its current membership before
