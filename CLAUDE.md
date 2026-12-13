@@ -532,8 +532,9 @@ build a throwaway local integration branch; never a shared branch:
   instead of independently consuming or editing #1058.
 - Review independence: the authoring session's own review never counts, not
   even as a fallback. A fresh session of the implementer's own provider counts
-  only as the last fallback, after the other providers and Antigravity with
-  another model family; the order and all implementer/reviewer combinations
+  only as the last fallback, after the other providers with allowance;
+  Antigravity is optional and never blocks. The order and all
+  implementer/reviewer combinations
   are in [Review fallback order](docs/work-execution-queue.md#review-fallback-order).
 - For queue inspection/edits and issue capture, follow the shared
   [issue-and-queue skill](.claude/skills/issue-and-queue/SKILL.md) and

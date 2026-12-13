@@ -1,8 +1,9 @@
 # Antigravity review request (template)
 
-The coordinator fills in the placeholders and posts everything below the line
-as a comment on the PR. The owner runs the prompt in Antigravity and posts the
-result. The rules this template serves are in
+Antigravity reviews are optional (owner decision 2026-12-13): the coordinator
+does not post this request or wait for it. The owner can fill in the
+placeholders, run the prompt in Antigravity and post the result; a result for
+the exact head still counts. The rules this template serves are in
 [the review fallback order](../work-execution-queue.md#review-fallback-order)
 and, for the security part,
 [owner-reported Antigravity security review](../security-automation.md#owner-reported-antigravity-security-review).
