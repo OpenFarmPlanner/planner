@@ -535,10 +535,10 @@ Owner decision 2026-12-13 (see [Security decisions](#2026-12-13--continue-while-
 Antigravity runs on the owner's computer and has no GitHub identity of its own,
 so its security review reaches the gate as a PR comment the owner posts. One
 comment is the whole evidence; no separate approval comment is needed. The
-coordinator requests it with [the template](templates/antigravity-review-request.md)
-when Claude reports `claude_allowance_exhausted` and Codex is rejected or
-limited; the order is in
-[Review fallback order](work-execution-queue.md#review-fallback-order).
+route is optional: the coordinator neither requests it nor waits for it (see
+[Review fallback order](work-execution-queue.md#review-fallback-order)), but a
+report the owner posts with [the template](templates/antigravity-review-request.md)
+format still counts.
 
 The gate accepts it as `antigravity_owner_reported` when all of the following
 hold:
@@ -658,10 +658,12 @@ node --test tests/test_codex_security_request.cjs tests/test_security_review_com
 ### 2026-12-13 — Continue while any provider has allowance
 
 The owner decided that queue work continues as long as any review provider has
-allowance. The second code review and the security evidence follow the
+allowance, without manual steps by the owner. The second code review and the
+security evidence follow the
 [Review fallback order](work-execution-queue.md#review-fallback-order): another
-provider first, then Antigravity with another model family, and only then a
-fresh session of the implementer's own provider. The security gate gained one
+provider with allowance first, then a fresh session of the implementer's own
+provider. Antigravity is optional and never blocks; a result the owner posts
+anyway still counts. The security gate gained one
 evidence type, the
 [owner-reported Antigravity security review](#owner-reported-antigravity-security-review);
 all existing routes (Claude CI, native Codex, signed local Codex, manual
