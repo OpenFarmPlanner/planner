@@ -56,9 +56,10 @@ when a field label is missing, so deduplication pairs the reports by action inst
 
 The browser still sends its own report of the rejection. Within five minutes
 the API's report absorbs one browser report with the same sampled action from the
-same keyed account bucket. The endpoint answers 204 and neither mails nor counts it.
-The bucket is one of 256 fixed buckets of a salted account hash. Accounts sharing a
-bucket can absorb each other's report of the same action. Without a matching API
+same account. The endpoint answers 204 and neither mails nor counts it.
+The pairing key is the action plus a salted, keyed hash of the account (the full
+digest, so accounts never absorb each other's report); the account ID itself never
+enters the cache, and each key expires after five minutes. Without a matching API
 report, for example for a missing field label or translation, the browser's report
 counts as before. The API cannot see those frontend failures, nor a registered rule
 that a page fails to localize. Those still depend on browser delivery.
@@ -181,7 +182,7 @@ languages and releases. The next eligible event reports its own occurrence plus 
 ones suppressed since the previous send. Pending counts expire after 24 hours of
 inactivity. Quiet periods send no recovery email. A recurrence can notify again,
 including in a later release. The cache holds only finite fingerprints, expiry times
-and counters, including the five-minute action/account-bucket pairing counters. The browser endpoint permits 12 reports per hour per keyed peer bucket
+and counters, including the five-minute pairing counters keyed by action and hashed account. The browser endpoint permits 12 reports per hour per keyed peer bucket
 and 120 across all peers. It uses 256 fixed buckets derived from the trusted proxy
 middleware's resolved peer. Peers sharing a bucket share the limit. Twelve new
 emails per hour are allowed for browser incidents and API-detected rejected saves

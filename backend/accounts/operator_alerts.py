@@ -273,9 +273,13 @@ def report_incident(event: Incident) -> bool:
 
 
 def _pairing_key(action: str, user: object) -> str:
-    """256 fixed buckets per action. The account itself never enters the cache."""
-    bucket = salted_hmac('incident:user', str(getattr(user, 'pk', ''))).hexdigest()[:2]
-    return f'incident:api-reported:{action}:{bucket}'
+    """One key per action and account: a salted hash, never the account ID itself.
+
+    The full digest keeps accounts apart, so one account's API report can never
+    absorb another account's browser report. Entries expire after ``PAIRING``.
+    """
+    account = salted_hmac('incident:user', str(getattr(user, 'pk', ''))).hexdigest()
+    return f'incident:api-reported:{action}:{account}'
 
 
 def report_rejected_save(action: str, category: str, field: str, *, user: object) -> None:

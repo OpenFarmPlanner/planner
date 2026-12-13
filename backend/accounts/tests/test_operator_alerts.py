@@ -7,12 +7,13 @@ from django.core import mail
 from django.core.cache import cache
 from django.core.mail.backends.locmem import EmailBackend
 from django.test import override_settings
+from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import ErrorDetail
 from rest_framework.request import ForcedAuthentication
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import AccountEmailChangeRequest
-from accounts.operator_alerts import COOLDOWN
+from accounts.operator_alerts import COOLDOWN, Incident, report_rejected_save, reported_by_api
 from farm.common.validation_codes import unexplained_rejection
 from farm.models import Crop, Field, Location, PlantingPlan, Project, ProjectMembership
 
@@ -343,6 +344,26 @@ class OperatorAlertsTest(APITestCase):
         # The suppressed API event and unpaired browser report, plus this one.
         self.assertIn('Occurrences: 3', mail.outbox[1].body)
         self.assertIn('Detected by: api', mail.outbox[1].body)
+
+    def test_an_api_report_absorbs_only_the_same_accounts_browser_report(self) -> None:
+        # An account whose salted hash starts like this one's: a coarse bucket would merge them.
+        prefix = salted_hmac('incident:user', str(self.user.pk)).hexdigest()[:2]
+        other_pk = next(
+            pk for pk in range(self.user.pk + 1, self.user.pk + 100_000)
+            if salted_hmac('incident:user', str(pk)).hexdigest()[:2] == prefix
+        )
+        other = get_user_model().objects.create_user(
+            pk=other_pk, username='synthetic-other', email='other@example.test',
+            password='synthetic',
+        )
+        event = Incident(
+            'unknown_message', 'area_save', status=400, action='bed_create',
+            source_field='length_m', detected_by='browser',
+        )
+        report_rejected_save('bed_create', 'unknown_message', 'length_m', user=self.user)
+        self.assertFalse(reported_by_api(event, other))
+        self.assertTrue(reported_by_api(event, self.user))
+        self.assertFalse(reported_by_api(event, self.user))
 
     def test_localized_and_agent_rejections_stay_quiet(self) -> None:
         args, parcel = self._area_project()
