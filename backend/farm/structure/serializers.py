@@ -1,12 +1,13 @@
 """DRF serializers for the farm structure domain (locations, fields, beds, layouts)."""
 
 import math
-from decimal import Decimal
 
 from rest_framework import serializers
 
 from farm.common.serializer_fields import CentimetersField, _resolve_active_project_from_serializer
 from farm.models import Bed, BedLayout, Field, FieldLayout, Location
+from farm.services.area_containment import saved_area
+from farm.services.growing_area_geometry import AreaKind
 from farm.services.site_conditions import (
     EffectiveCondition,
     effective_conditions_for_bed,
@@ -15,7 +16,6 @@ from farm.services.site_conditions import (
 )
 from farm.structure.dated_geometry import DatedGeometrySerializerMixin, GeometryEditMatchSerializer
 
-MAX_LOCATION_DIMENSION_M = 100_000.0
 LOCATION_PATH_GAP_FIELDS = ('bed_path_spacing_m', 'parcel_path_spacing_m')
 
 FIELD_NAME_DUPLICATE_MESSAGE = 'Eine Parzelle mit diesem Namen existiert in diesem Standort bereits.'
@@ -57,7 +57,35 @@ BOUNDARY_ON_CREATE_ONLY = (
 )
 
 
-class LocationSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
+class StorableAreaMixin:
+    """Dimensions that never reach the database as a number it cannot store (#2593).
+
+    There is no fixed upper size; only an area beyond what the column holds, or
+    a side that is not a finite number, is rejected.
+    """
+
+    area_kind: AreaKind
+
+    @staticmethod
+    def _finite_side(value: float | None, label: str) -> float | None:
+        if value is not None and not math.isfinite(value):
+            raise serializers.ValidationError(f'{label} must be a finite number.')
+        return value
+
+    def _check_storable_area(self, attrs: dict) -> None:
+        if not {'length_m', 'width_m', 'area_sqm'} & attrs.keys():
+            return
+        current = self.instance
+        length = attrs['length_m'] if 'length_m' in attrs else getattr(current, 'length_m', None)
+        width = attrs['width_m'] if 'width_m' in attrs else getattr(current, 'width_m', None)
+        declared = attrs['area_sqm'] if 'area_sqm' in attrs else getattr(current, 'area_sqm', None)
+        saved_area(self.area_kind, length, width, declared)
+
+
+class LocationSerializer(
+    StorableAreaMixin, DatedGeometrySerializerMixin, serializers.ModelSerializer,
+):
+    area_kind: AreaKind = 'location'
     # A resize in Graphic may move the site's boundary origin with its measurements (#1636).
     location_boundary = GraphicPlacementSerializer(write_only=True, required=False)
     expected_geometry = GeometryEditMatchSerializer(write_only=True, required=False)
@@ -134,11 +162,12 @@ class LocationSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializ
             raise serializers.ValidationError(f'{label} must be a finite number.')
         if value is not None and value <= 0:
             raise serializers.ValidationError(f'{label} must be greater than 0.')
-        if value is not None and value > MAX_LOCATION_DIMENSION_M:
-            raise serializers.ValidationError(
-                f'{label} must not exceed {MAX_LOCATION_DIMENSION_M:g} m.'
-            )
         return value
+
+    def validate(self, attrs: dict) -> dict:
+        attrs = super().validate(attrs)
+        self._check_storable_area(attrs)
+        return attrs
 
     def validate_length_m(self, value: float | None) -> float | None:
         return self._validate_positive_dimension(value, 'Length')
@@ -176,7 +205,10 @@ class LocationSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializ
         read_only_fields = ['project', 'boundary_x', 'boundary_y']
 
 
-class FieldSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
+class FieldSerializer(
+    StorableAreaMixin, DatedGeometrySerializerMixin, serializers.ModelSerializer,
+):
+    area_kind: AreaKind = 'field'
     location_name = serializers.CharField(source='location.name', read_only=True)
     # Graphic creates or resizes a parcel together with its placement (#1635, #1636).
     layout = GraphicPlacementSerializer(write_only=True, required=False)
@@ -215,21 +247,17 @@ class FieldSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer)
                 raise serializers.ValidationError(
                     f'Area must be at least {Field.MIN_AREA_SQM} sqm.'
                 )
-            if value > Field.MAX_AREA_SQM:
-                raise serializers.ValidationError(
-                    f'Area must not exceed {Field.MAX_AREA_SQM} sqm (100 hectares).'
-                )
             if value.as_tuple().exponent < -1:
                 raise serializers.ValidationError('Area must have at most one decimal place for fields.')
         return value
 
     def validate_length_m(self, value):
-        if value is not None and value < 0:
+        if self._finite_side(value, 'Length') is not None and value < 0:
             raise serializers.ValidationError('Length must be greater than or equal to 0.')
         return value
 
     def validate_width_m(self, value):
-        if value is not None and value < 0:
+        if self._finite_side(value, 'Width') is not None and value < 0:
             raise serializers.ValidationError('Width must be greater than or equal to 0.')
         return value
 
@@ -238,6 +266,7 @@ class FieldSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer)
         if self.instance is not None and 'location_boundary' in attrs:
             raise serializers.ValidationError({'location_boundary': [BOUNDARY_ON_CREATE_ONLY]})
         attrs = super().validate(attrs)
+        self._check_storable_area(attrs)
         project = _resolve_active_project_from_serializer(self)
         location = attrs.get('location') or getattr(self.instance, 'location', None)
         if project is not None and location is not None and location.project_id != project.id:
@@ -252,7 +281,10 @@ class FieldSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer)
         return attrs
 
 
-class BedSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
+class BedSerializer(
+    StorableAreaMixin, DatedGeometrySerializerMixin, serializers.ModelSerializer,
+):
+    area_kind: AreaKind = 'bed'
     field_name = serializers.CharField(source='field.name', read_only=True)
     # Graphic creates or resizes a bed together with its placement in the parcel (#1635, #1636).
     layout = BedPlacementSerializer(write_only=True, required=False)
@@ -290,26 +322,23 @@ class BedSerializer(DatedGeometrySerializerMixin, serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     f'Area must be at least {Bed.MIN_AREA_SQM} sqm.'
                 )
-            if value > Bed.MAX_AREA_SQM:
-                raise serializers.ValidationError(
-                    f'Area must not exceed {Bed.MAX_AREA_SQM} sqm (1 hectare).'
-                )
             if value.as_tuple().exponent < -1:
                 raise serializers.ValidationError('Area must have at most one decimal place for beds.')
         return value
 
     def validate_length_m(self, value):
-        if value is not None and value < 0:
+        if self._finite_side(value, 'Length') is not None and value < 0:
             raise serializers.ValidationError('Length must be greater than or equal to 0.')
         return value
 
     def validate_width_m(self, value):
-        if value is not None and value < 0:
+        if self._finite_side(value, 'Width') is not None and value < 0:
             raise serializers.ValidationError('Width must be greater than or equal to 0.')
         return value
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
+        self._check_storable_area(attrs)
         project = _resolve_active_project_from_serializer(self)
         field = attrs.get('field') or getattr(self.instance, 'field', None)
         if project is not None and field is not None and field.project_id != project.id:
@@ -357,15 +386,6 @@ class BulkBedItemSerializer(serializers.Serializer):
         dimensions = (attrs['length_m'], attrs['width_m'])
         if not all(math.isfinite(side) and side > 0 for side in dimensions):
             raise serializers.ValidationError('Length and width must be greater than 0.')
-        # Same rounding as Bed.save(), which derives area_sqm from the dimensions.
-        raw_area = attrs['length_m'] * attrs['width_m']
-        area = None
-        if raw_area <= float(Bed.MAX_AREA_SQM) + 1:
-            area = Decimal(str(raw_area)).quantize(Decimal('0.1'))
-        if area is None or area < Bed.MIN_AREA_SQM or area > Bed.MAX_AREA_SQM:
-            raise serializers.ValidationError(
-                f'Area must be between {Bed.MIN_AREA_SQM} and {Bed.MAX_AREA_SQM} sqm.'
-            )
         return attrs
 
 
@@ -406,6 +426,13 @@ class BulkBedCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 {'field': 'Field does not belong to the active project.'}
             )
+        for entry in attrs['beds']:
+            # Same rounding as Bed.save(), which derives area_sqm from the dimensions.
+            area = saved_area('bed', entry['length_m'], entry['width_m'], None)
+            if area < Bed.MIN_AREA_SQM:
+                raise serializers.ValidationError(
+                    {'beds': [f'Area must be at least {Bed.MIN_AREA_SQM} sqm.']}
+                )
         names = [entry['name'] for entry in attrs['beds']]
         taken = sorted(
             Bed.objects.filter(field=field, name__in=names).values_list('name', flat=True)

@@ -9,7 +9,6 @@ deliberate surface decision (farm/agent_api/schema.py).
 import json
 import math
 from datetime import date
-from decimal import Decimal
 from typing import Any
 
 from django.core.serializers.json import DjangoJSONEncoder
@@ -25,6 +24,7 @@ from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.models import Bed, Field, GrowingAreaGeometryVersion
 from farm.project_context import get_active_project_or_400, resolve_season_id_from_request
+from farm.services.area_containment import saved_area
 from farm.services.area_removal import (
     MAX_TARGETS,
     confirm_area_removal,
@@ -59,7 +59,7 @@ from farm.services.growing_area_geometry import (
     resolve_geometry,
 )
 from farm.structure.dated_geometry import GeometryEditMatchSerializer
-from farm.structure.serializers import MAX_LOCATION_DIMENSION_M, BedPlacementSerializer
+from farm.structure.serializers import BedPlacementSerializer
 
 MAX_REQUESTED_IDS = 1000
 MAX_TIMELINE_VERSIONS = 500
@@ -243,32 +243,24 @@ class GrowingAreaGeometryTimelineView(APIView):
         })
 
 
-_AREA_LIMITS = {'field': (Field.MIN_AREA_SQM, Field.MAX_AREA_SQM),
-                'bed': (Bed.MIN_AREA_SQM, Bed.MAX_AREA_SQM)}
-
-
 def validate_measurements(kind: str, attrs: dict[str, Any]) -> None:
-    """The same positive, finite and bounded values the area forms accept."""
+    """The same positive, finite and storable values the area forms accept.
+
+    There is no fixed upper size; containment in the parent is checked with the change.
+    """
     errors: dict[str, str] = {}
     for name in ('length_m', 'width_m'):
         value = attrs.get(name)
-        if value is None:
-            continue
-        if not math.isfinite(value) or value <= 0:
+        if value is not None and (not math.isfinite(value) or value <= 0):
             errors[name] = 'Must be a finite number greater than 0.'
-        elif kind == 'location' and value > MAX_LOCATION_DIMENSION_M:
-            errors[name] = f'Must not exceed {MAX_LOCATION_DIMENSION_M:g} m.'
     if kind == 'location' and attrs.get('area_sqm') is not None:
         errors['area_sqm'] = 'A location area follows from its dimensions.'
-    limits = _AREA_LIMITS.get(kind)
-    length, width = attrs.get('length_m'), attrs.get('width_m')
-    area = attrs.get('area_sqm')
-    if limits and not errors and length and width:
-        area = Decimal(str(length * width)).quantize(Decimal('0.1'))
-    if limits and area is not None and not limits[0] <= area <= limits[1]:
-        errors['area_sqm'] = f'Area must be between {limits[0]} and {limits[1]} sqm.'
     if errors:
         raise serializers.ValidationError(errors)
+    area = saved_area(kind, attrs.get('length_m'), attrs.get('width_m'), attrs.get('area_sqm'))
+    minimum = {'field': Field.MIN_AREA_SQM, 'bed': Bed.MIN_AREA_SQM}.get(kind)
+    if minimum is not None and area is not None and area < minimum:
+        raise serializers.ValidationError({'area_sqm': f'Area must be at least {minimum} sqm.'})
 
 
 class GraphicResizeSerializer(serializers.Serializer):

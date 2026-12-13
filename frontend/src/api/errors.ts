@@ -254,7 +254,12 @@ const standaloneCodes: Record<string, string> = {
   planting_date_outside_season: 'plantingPlans:validation.plantingDateOutsideSeason',
   crop_or_bed_required: 'plantingPlans:validation.cropOrBedRequired',
   individual_planting_date_required: 'plantingPlans:validation.plantingDateRequired',
+  // Growing-area size rules (`farm/services/area_containment.py`, #2593).
+  bed_larger_than_parcel: 'hierarchy:validation.bedLargerThanParcel',
+  parcel_larger_than_location: 'hierarchy:validation.parcelLargerThanLocation',
+  area_too_large: 'hierarchy:validation.areaTooLarge',
 };
+const areaContainmentCodes = new Set(['bed_larger_than_parcel', 'parcel_larger_than_location']);
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 type StructuredParams = { limit?: number; start?: string; end?: string };
@@ -300,7 +305,7 @@ type ValidationToken = {
 function validationToken(value: unknown, field: string, operation: SaveOperation): ValidationToken {
   if (value && typeof value === 'object' && 'code' in value && typeof value.code === 'string') {
     const code = value.code;
-    if (field === 'area_sqm' && code === 'max_digits') return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
+    if (field === 'area_sqm' && (code === 'max_digits' || code === 'max_whole_digits')) return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
     const params = structuredParams(value);
     if (Object.hasOwn(standaloneCodes, code)) return { key: standaloneCodes[code], code, params, standalone: true };
     return Object.hasOwn(structuredValidationKeys, code)
@@ -309,7 +314,7 @@ function validationToken(value: unknown, field: string, operation: SaveOperation
   if (typeof value !== 'string') return { failure: 'invalid_shape' };
   const normalized = value.trim().toLowerCase();
   if (field === 'area_sqm' && (normalized === 'max_digits'
-    || /^ensure that there are no more than \d{1,2} digits(?: in total)?\.?$/.test(normalized))) {
+    || /^ensure that there are no more than \d{1,2} digits(?: in total| before the decimal point)?\.?$/.test(normalized))) {
     return { key: 'hierarchy:validation.areaTooLarge', standalone: true };
   }
   if (normalized === 'a valid integer is required.') {
@@ -361,6 +366,16 @@ export function isRequiredFieldError(error: unknown, field: string): boolean {
     const key = validationToken(entry, field, 'api_action').key;
     return key === 'common:validation.required' || key === 'validation.required';
   });
+}
+
+/** Whether a growing-area save was rejected because a bed or parcel would be larger than its parent. */
+export function isAreaContainmentError(error: unknown): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 400) return false;
+  const entries: unknown = error.response.data?.field_errors?.area_sqm;
+  return (Array.isArray(entries) ? entries : [entries]).some(entry => (
+    !!entry && typeof entry === 'object' && 'code' in entry
+    && typeof entry.code === 'string' && areaContainmentCodes.has(entry.code)
+  ));
 }
 
 export class InvalidSaveResponse extends Error {}

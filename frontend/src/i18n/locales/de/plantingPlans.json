@@ -874,6 +874,7 @@
       "invalid_id": "Ungültige ID in „{{field}}“.",
       "invalid_date": "Ungültiges Datum in „{{field}}“.",
       "invalid_area": "Fläche muss größer als 0 sein.",
+      "area_too_large": "Fläche ist zu groß.",
       "invalid_bed_share": "Beetanteil muss zwischen 0 und 1 (bzw. 0 % bis 100 %) liegen.",
       "invalid_cultivation_type": "Unbekannte Anbauart „{{value}}“.",
       "disallowed_cultivation_type": "Die Anbauart ist für diese Kultur nicht aktiviert.",

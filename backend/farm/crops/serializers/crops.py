@@ -1,6 +1,7 @@
 """Serializer for crops (unit conversion, seed rates, supplier rows)."""
 
 import copy
+import math
 from collections.abc import Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
@@ -343,13 +344,15 @@ class CropSerializer(serializers.ModelSerializer):
     sowing_calculation_safety_percent = serializers.FloatField(
         required=False,
         allow_null=True,
-        help_text='Safety margin for seeding calculation in percent (0-100)'
+        min_value=0,
+        help_text='Safety margin for seeding calculation in percent (0 or more)'
     )
     seed_rate_direct_value = serializers.FloatField(required=False, allow_null=True)
     seed_rate_direct_unit = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     sowing_calculation_safety_percent_direct = serializers.FloatField(
         required=False,
         allow_null=True,
+        min_value=0,
     )
     seed_rate_pre_cultivation_value = serializers.FloatField(required=False, allow_null=True)
     seed_rate_pre_cultivation_unit = serializers.CharField(
@@ -360,6 +363,7 @@ class CropSerializer(serializers.ModelSerializer):
     sowing_calculation_safety_percent_pre_cultivation = serializers.FloatField(
         required=False,
         allow_null=True,
+        min_value=0,
     )
     seed_requirements = serializers.JSONField(
         required=False,
@@ -1460,8 +1464,8 @@ class CropSerializer(serializers.ModelSerializer):
         return value
     
     def validate_safety_margin(self, value):
-        if value is not None and (value < 0 or value > 100):
-            raise serializers.ValidationError('Safety margin must be between 0 and 100.')
+        if value is not None and (not math.isfinite(value) or value < 0):
+            raise serializers.ValidationError('Safety margin must not be negative.')
         return value
     
     def run_validation(self, data: Any = empty) -> Any:
@@ -1919,8 +1923,8 @@ class CropSerializer(serializers.ModelSerializer):
             safety_percent = float(safety_percent)
         except (TypeError, ValueError):
             return None, 'Seed requirement safety_percent must be numeric.'
-        if safety_percent < 0 or safety_percent > 100:
-            return None, 'Seed requirement safety_percent must be between 0 and 100.'
+        if not math.isfinite(safety_percent) or safety_percent < 0:
+            return None, 'Seed requirement safety_percent must not be negative.'
         return safety_percent, None
 
     def _seed_requirement_conflict(

@@ -100,11 +100,32 @@ def _validation_header(action: str, detail: object, serializer: Field | None) ->
     return ' '.join(tokens)
 
 
-class SaveValidationMixin:
-    """Preserve DRF rule IDs before rendering, independently of the response body."""
+def with_field_errors(
+    response: Response, exc: serializers.ValidationError, serializer: Field | None,
+) -> Response:
+    """Add ``code`` and ``field_errors`` to a rejected write, unless it already carries them."""
+    data = response.data
+    if isinstance(data, dict) and 'code' not in data and 'field_errors' not in data:
+        params = {
+            **getattr(serializer, 'error_params', {}),
+            **getattr(exc, 'error_params', {}),
+        }
+        response.data = {
+            **data,
+            'code': VALIDATION_ERROR_CODE,
+            'field_errors': field_error_entries(exc.detail, serializer, params),
+        }
+    return response
 
-    save_resource: str
-    include_field_errors = False
+
+class FieldErrorCodesMixin:
+    """Send the stable codes of a rejected write next to the readable messages.
+
+    Used by endpoints whose clients localize from the codes, such as the
+    growing areas (#2593).
+    """
+
+    include_field_errors = True
 
     def get_serializer(self, *args: Any, **kwargs: Any) -> serializers.BaseSerializer:
         serializer = super().get_serializer(*args, **kwargs)  # type: ignore[misc]
@@ -113,23 +134,30 @@ class SaveValidationMixin:
 
     def handle_exception(self, exc: Exception) -> Response:
         response = super().handle_exception(exc)  # type: ignore[misc]
-        data = response.data
-        action = f"{self.save_resource}_{getattr(self, 'action', '')}"
-        if not isinstance(exc, serializers.ValidationError) or action not in SAVE_ROUTES:
-            return response
-        serializer = getattr(self, '_validated_serializer', None)
-        response['X-Save-Validation'] = _validation_header(action, exc.detail, serializer)
-        if (
-            self.include_field_errors
-            and isinstance(data, dict)
-            and 'code' not in data
-            and 'field_errors' not in data
-        ):
-            response.data = {
-                **data,
-                'code': VALIDATION_ERROR_CODE,
-                'field_errors': field_error_entries(
-                    exc.detail, serializer, getattr(serializer, 'error_params', {}),
-                ),
-            }
+        if isinstance(exc, serializers.ValidationError):
+            self.annotate_validation_response(
+                response, exc, getattr(self, '_validated_serializer', None),
+            )
         return response
+
+    def annotate_validation_response(
+        self, response: Response, exc: serializers.ValidationError, serializer: Field | None,
+    ) -> None:
+        if self.include_field_errors:
+            with_field_errors(response, exc, serializer)
+
+
+class SaveValidationMixin(FieldErrorCodesMixin):
+    """Preserve DRF rule IDs before rendering, independently of the response body."""
+
+    save_resource: str
+    include_field_errors = False
+
+    def annotate_validation_response(
+        self, response: Response, exc: serializers.ValidationError, serializer: Field | None,
+    ) -> None:
+        action = f"{self.save_resource}_{getattr(self, 'action', '')}"
+        if action not in SAVE_ROUTES:
+            return
+        response['X-Save-Validation'] = _validation_header(action, exc.detail, serializer)
+        super().annotate_validation_response(response, exc, serializer)

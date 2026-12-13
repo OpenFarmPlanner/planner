@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   dataCeilingMessage,
   extractApiErrorMessage,
+  isAreaContainmentError,
   isAreaInputSpacingMissingError,
   isAuthenticationExpiredError,
   isGuestDemoRestrictedError,
@@ -257,6 +258,43 @@ describe('extractApiErrorMessage', () => {
       });
     },
   );
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'localizes the growing-area containment and overflow rejections in %s', async language => {
+      await loadLanguages([language]);
+      const t = i18n.getFixedT(language, 'hierarchy');
+      const limit = '11200.0';
+      const formatted = new Intl.NumberFormat(resolveLocaleFromLanguage(language)).format(Number(limit));
+      for (const [code, key] of [
+        ['bed_larger_than_parcel', 'validation.bedLargerThanParcel'],
+        ['parcel_larger_than_location', 'validation.parcelLargerThanLocation'],
+      ]) {
+        const error = createAxiosError(400, {
+          code: 'validation_error',
+          field_errors: { area_sqm: [{ code, limit }] },
+          area_sqm: ['raw backend text'],
+        });
+        const message = extractApiErrorMessage(error, t, fallbackMessage, 'area_save');
+        expect(message).toBe(t(key, { limit: formatted }));
+        expect(message).toContain(formatted);
+        expect(message).not.toContain('{{');
+        expect(isAreaContainmentError(error)).toBe(true);
+      }
+      const overflow = createAxiosError(400, {
+        code: 'validation_error', field_errors: { area_sqm: [{ code: 'area_too_large', limit: '999999999.9' }] },
+      });
+      expect(extractApiErrorMessage(overflow, t, fallbackMessage, 'area_save')).toBe(t('validation.areaTooLarge'));
+      expect(isAreaContainmentError(overflow)).toBe(false);
+    },
+  );
+
+  it('does not treat other rejections as an area containment error', () => {
+    expect(isAreaContainmentError(new Error('boom'))).toBe(false);
+    expect(isAreaContainmentError(createAxiosError(400, { field_errors: { name: [{ code: 'blank' }] } }))).toBe(false);
+    expect(isAreaContainmentError(createAxiosError(500, {
+      field_errors: { area_sqm: [{ code: 'bed_larger_than_parcel' }] },
+    }))).toBe(false);
+  });
 
   it('maps duplicate supplier-data backend codes to localized text', () => {
     const t = createT({

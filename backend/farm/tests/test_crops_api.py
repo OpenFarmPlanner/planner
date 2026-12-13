@@ -910,6 +910,43 @@ class CropApiTest(ProjectApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['seed_requirements']['pre_cultivation']['value'], 1.0)
 
+    def test_crop_safety_margin_has_no_upper_limit_but_rejects_negative(self):
+        payload = {'name': 'Safety Margin Crop', 'variety': ''}
+
+        accepted = self.client.post(
+            '/openfarmplanner/api/crops/',
+            {**payload, 'sowing_calculation_safety_percent_direct': 150}, format='json',
+        )
+        self.assertEqual(accepted.status_code, status.HTTP_201_CREATED, accepted.data)
+        self.assertEqual(accepted.data['sowing_calculation_safety_percent_direct'], 150.0)
+
+        rejected = self.client.post(
+            '/openfarmplanner/api/crops/',
+            {'name': 'Negative Margin Crop', 'variety': '', 'sowing_calculation_safety_percent': -1},
+            format='json',
+        )
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_seed_requirement_safety_percent_has_no_upper_limit(self):
+        def post(name: str, safety_percent: float):
+            return self.client.post(
+                '/openfarmplanner/api/crops/',
+                {
+                    'name': name,
+                    'variety': '',
+                    'cultivation_types': ['pre_cultivation'],
+                    'seed_requirements': {
+                        'pre_cultivation': {
+                            'value': 1, 'unit': 'seeds_per_plant', 'safety_percent': safety_percent,
+                        },
+                    },
+                },
+                format='json',
+            )
+
+        self.assertEqual(post('Margin 150', 150).status_code, status.HTTP_201_CREATED)
+        self.assertEqual(post('Margin -1', -1).status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_crop_create_rejects_duplicate_name_and_variety(self):
         existing = Crop.objects.create(
             name='Duplicate Test Crop',

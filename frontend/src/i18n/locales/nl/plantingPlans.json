@@ -874,6 +874,7 @@
       "invalid_id": "Ongeldige ID in ‘{{field}}’.",
       "invalid_date": "Ongeldige datum in ‘{{field}}’.",
       "invalid_area": "Oppervlakte moet groter dan 0 zijn.",
+      "area_too_large": "Oppervlakte is te groot.",
       "invalid_bed_share": "Bedaandeel moet tussen 0 en 1 (of 0% en 100%) liggen.",
       "invalid_cultivation_type": "Onbekende teeltwijze ‘{{value}}’.",
       "disallowed_cultivation_type": "Deze teeltwijze is niet ingeschakeld voor dit gewas.",

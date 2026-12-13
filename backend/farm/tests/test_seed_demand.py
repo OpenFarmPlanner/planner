@@ -139,6 +139,28 @@ def test_seed_demand_applies_safety_margin(api_client: APIClient, bed: Bed):
 
 
 @pytest.mark.django_db
+def test_seed_demand_safety_margin_above_hundred_percent_multiplies_beyond_double(
+    api_client: APIClient, bed: Bed,
+):
+    crop = Crop.objects.create(
+        name='Carrot',
+        growth_duration_days=90,
+        harvest_duration_days=14,
+        cultivation_types=['direct_sowing'],
+        seed_rate_direct_value=10,
+        seed_rate_direct_unit='g_per_m2',
+        sowing_calculation_safety_percent_direct=150,
+        project=bed.project,
+    )
+    _create_plan(crop, bed, 5)
+    _create_supplier_data(crop, 25, 'g')
+
+    row = api_client.get('/openfarmplanner/api/seed-demand/').json()['results'][0]
+
+    assert row['required_amount_value'] == pytest.approx(125.0)
+
+
+@pytest.mark.django_db
 def test_seed_demand_localizes_linked_crop_species_name(api_client: APIClient, bed: Bed):
     species = CropSpecies.objects.create(name='Seed Demand Localized Species')
     CropSpeciesTranslation.objects.create(species=species, language_code='de', common_name='Ackerbohne')

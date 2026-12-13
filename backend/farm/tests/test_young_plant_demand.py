@@ -129,6 +129,16 @@ def test_reserve_rounds_up_to_whole_plants(api_client, beds, season, lettuce):
 
 
 @pytest.mark.django_db
+def test_reserve_above_hundred_percent_is_applied_unclamped(api_client, beds, season, lettuce):
+    _plan(lettuce, beds[0], season, date(2026, 4, 6), 3)
+
+    row = api_client.get(URL, {'reserve_percent': '150'}).json()['results'][0]
+
+    assert row['plant_count_with_reserve'] == 100
+    assert row['reserve_percent'] == 150.0
+
+
+@pytest.mark.django_db
 def test_missing_spacing_keeps_the_entry_with_a_blocker(api_client, project, beds, season):
     crop = Crop.objects.create(
         name='Kohlrabi', project=project, cultivation_types=['pre_cultivation'],
@@ -213,10 +223,15 @@ def test_plant_count_matches_the_planting_plan_column(api_client, beds, season, 
 @pytest.mark.parametrize(
     ('raw', 'expected'),
     [(None, Decimal('0')), ('', Decimal('0')), ('abc', Decimal('0')), ('-5', Decimal('0')),
-     ('7,5', Decimal('7.5')), ('250', Decimal('100')), ('nan', Decimal('0'))],
+     ('7,5', Decimal('7.5')), ('250', Decimal('250')), ('150', Decimal('150')),
+     ('nan', Decimal('0'))],
 )
 def test_parse_reserve_percent(raw, expected):
     assert parse_reserve_percent(raw) == expected
+
+
+def test_apply_reserve_above_hundred_percent_multiplies_beyond_double():
+    assert apply_reserve(10, Decimal('150')) == 25
 
 
 def test_apply_reserve_rounds_up():

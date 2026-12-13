@@ -8,8 +8,8 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from .limits import (
+    AREA_USAGE_COLUMN_MAX,
     CULTIVATION_TYPES,
-    MAX_AREA_SQM,
     MAX_NAME_LENGTH,
     MAX_TEXT_LENGTH,
     ImportIssue,
@@ -160,13 +160,21 @@ def _parse_area(raw: Any, errors: list[ImportIssue]) -> Decimal | None:
         ))
         return None
     val = _parse_decimal_number(raw)
-    if val is None or val <= 0 or val > MAX_AREA_SQM:
+    if val is None or val <= 0:
         errors.append(ImportIssue(
             code='invalid_area', severity='error', field='area_usage_sqm',
             detail='Area must be a positive number.',
         ))
         return None
-    return val.quantize(Decimal('0.01'))
+    # There is no fixed upper size (#2593); only what the column stores is refused here.
+    area = val.quantize(Decimal('0.01')) if val <= AREA_USAGE_COLUMN_MAX else None
+    if area is None or area > AREA_USAGE_COLUMN_MAX:
+        errors.append(ImportIssue(
+            code='area_too_large', severity='error', field='area_usage_sqm',
+            detail='Area is too large to be stored.',
+        ))
+        return None
+    return area
 
 
 def _parse_bed_share(raw: Any, errors: list[ImportIssue]) -> Decimal | None:

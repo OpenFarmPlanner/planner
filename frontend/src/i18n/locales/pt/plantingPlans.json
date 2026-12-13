@@ -906,6 +906,7 @@
       "invalid_id": "ID inválido em «{{field}}».",
       "invalid_date": "Data inválida em «{{field}}».",
       "invalid_area": "A área tem de ser superior a 0.",
+      "area_too_large": "A área é demasiado grande.",
       "invalid_bed_share": "A fração do canteiro deve estar entre 0 e 1 (ou 0% e 100%).",
       "invalid_cultivation_type": "Tipo de cultivo desconhecido «{{value}}».",
       "disallowed_cultivation_type": "Este tipo de cultivo não está ativo para esta cultura.",

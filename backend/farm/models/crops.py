@@ -705,7 +705,7 @@ class Crop(TimestampedModel):
     sowing_calculation_safety_percent = models.FloatField(
         null=True,
         blank=True,
-        help_text="Safety margin for seeding calculation in percent (0-100)"
+        help_text="Safety margin for seeding calculation in percent (0 or more)"
     )
     seed_rate_direct_value = models.FloatField(
         null=True,
@@ -721,7 +721,7 @@ class Crop(TimestampedModel):
     sowing_calculation_safety_percent_direct = models.FloatField(
         null=True,
         blank=True,
-        help_text="Safety margin for direct sowing in percent (0-100)"
+        help_text="Safety margin for direct sowing in percent (0 or more)"
     )
     seed_rate_pre_cultivation_value = models.FloatField(
         null=True,
@@ -737,7 +737,7 @@ class Crop(TimestampedModel):
     sowing_calculation_safety_percent_pre_cultivation = models.FloatField(
         null=True,
         blank=True,
-        help_text="Safety margin for pre-cultivation/transplanting in percent (0-100)"
+        help_text="Safety margin for pre-cultivation/transplanting in percent (0 or more)"
     )
     thousand_kernel_weight_g = models.DecimalField(
         max_digits=6,

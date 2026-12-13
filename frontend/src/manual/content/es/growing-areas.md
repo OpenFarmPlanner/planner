@@ -23,6 +23,7 @@ Si cultivas en varios lugares, añádelos en **Ubicaciones** con dirección, coo
 ## Editar y quitar
 
 - Edita las entradas directamente en la tabla.
+- No hay un tamaño máximo fijo. Un bancal no puede ser más grande que su parcela ni una parcela más grande que su ubicación; si un tamaño no cabe, el mensaje indica la superficie del elemento superior.
 - El icono **Crear una serie para este bancal** planifica directamente sobre un bancal.
 - Renombrar, quitar y otras acciones están en el menú contextual del clic derecho.
 - Al quitar una superficie, eliges si conservas sus entradas. Si las conservas, el trabajo registrado mantiene su superficie y las asignaciones solo previstas quedan libres.

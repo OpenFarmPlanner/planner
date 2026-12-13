@@ -874,6 +874,7 @@
       "invalid_id": "Invalid ID in “{{field}}”.",
       "invalid_date": "Invalid date in “{{field}}”.",
       "invalid_area": "Area must be greater than 0.",
+      "area_too_large": "Area is too large.",
       "invalid_bed_share": "Bed share must be between 0 and 1 (or 0% to 100%).",
       "invalid_cultivation_type": "Unknown cultivation type “{{value}}”.",
       "disallowed_cultivation_type": "This cultivation type is not enabled for the crop.",
