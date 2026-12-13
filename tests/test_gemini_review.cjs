@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { run, collect, buildRequest, parseResponse, validateReview, changedScope, RESPONSE_SCHEMA, ReviewProblem } =
+const { run, collect, buildRequest, parseResponse, validateReview, changedScope, RESPONSE_SCHEMA, ReviewProblem, ProviderUnavailable } =
   require('../.github/scripts/gemini-review.cjs');
 
 const HEAD = 'a'.repeat(40);
@@ -73,7 +73,9 @@ test('only one normally finished candidate with a JSON answer is accepted', () =
   for (const [status, body, reason] of [
     [429, '', /quota or rate limit/],
     [402, '', /billing: no free tier or prepaid credits/],
-    [500, '', /HTTP 500/],
+    [500, '', /unavailable \(HTTP 500\)/],
+    [503, '', /unavailable \(HTTP 503\)/],
+    [400, '', /request failed \(HTTP 400\)/],
     [200, 'not json', /not JSON/],
     [200, JSON.stringify({ candidates: [] }), /exactly one candidate/],
     [200, JSON.stringify({ candidates: [JSON.parse(apiBody('{}')).candidates[0], JSON.parse(apiBody('{}')).candidates[0]] }),
@@ -224,7 +226,31 @@ test('a missing key, a bad model name or an unreachable API never produces a cle
   }
   const { args } = runArgs(pullRequestApi({ files }), { GEMINI_API_KEY: 'k' }, spy, directory);
   const report = await run(args);
-  assert.deepEqual([report.state, report.reason], ['gemini_failed', 'the Gemini API could not be reached']);
+  assert.deepEqual([report.state, report.reason], ['gemini_unavailable', 'the Gemini API could not be reached']);
+  fs.rmSync(directory, { recursive: true, force: true });
+});
+
+test('provider outages are unavailable, invalid answers fail', async () => {
+  const directory = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'gemini-test-'));
+  const files = [{ filename: SCOPE[0], status: 'modified', changes: 1, patch: '+x' }];
+  for (const [status, body, state, reason] of [
+    [429, '', 'gemini_unavailable', /HTTP 429/],
+    [402, '', 'gemini_unavailable', /HTTP 402/],
+    [400, '', 'gemini_failed', /HTTP 400/],
+    [200, 'not json', 'gemini_failed', /not JSON/],
+  ]) {
+    const { args } = runArgs(pullRequestApi({ files }), { GEMINI_API_KEY: 'k' },
+      async () => ({ status, text: async () => body }), directory);
+    const report = await run(args);
+    assert.deepEqual([report.state, report.security_findings], [state, undefined], `HTTP ${status}`);
+    assert.match(report.reason, reason);
+  }
+  for (const status of [500, 502, 503, 504]) {
+    assert.throws(() => parseResponse(status, ''), error => error instanceof ProviderUnavailable);
+  }
+  for (const [status, body] of [[400, ''], [403, ''], [200, 'not json']]) {
+    assert.throws(() => parseResponse(status, body), error => !(error instanceof ProviderUnavailable));
+  }
   fs.rmSync(directory, { recursive: true, force: true });
 });
 

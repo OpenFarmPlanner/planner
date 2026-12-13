@@ -98,6 +98,13 @@ jobs:
           retention-days: 30
           overwrite: true
 
+      # A provider outage (quota, billing, overload, network) is gemini_unavailable: the job stays
+      # green, the gate ignores Gemini and the coordinator moves to the next review step.
+      - name: Note an unavailable Gemini provider
+        if: ${{ !cancelled() && steps.review.outputs.state == 'gemini_unavailable' }}
+        run: echo "::notice::Gemini was unavailable for this head; the review order moves to its next step."
+
+      # Red only for security findings or an invalid or incomplete review.
       - name: Fail when the Gemini review is not clean
         if: >-
           ${{ !cancelled() && steps.review.outputs.state != 'gemini_completed' &&

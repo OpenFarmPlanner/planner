@@ -615,10 +615,16 @@ the variable returns to the default. Any ID must match
 the repository key on 2026-12-13. A project with billing enabled is not on the
 free tier: with depleted prepaid credits every request fails with HTTP 402. The
 repository key belongs to a project without billing, so it stays on the free
-tier and cannot cause costs (owner decision 2026-12-13). A free-tier limit
-(HTTP 429), a 402 or an overloaded model (HTTP 503 after the retries) ends the
-run as `gemini_failed`: the gate then ignores Gemini, and the coordinator moves
-to the next step of the review order without waiting.
+tier and cannot cause costs (owner decision 2026-12-13).
+
+Provider outages are `gemini_unavailable`, not failures: a free-tier limit
+(HTTP 429), HTTP 402, a server error that persists after one retry (HTTP 500,
+502, 503 or 504) or an API that cannot be reached. The job stays green with a
+notice, the gate ignores Gemini, and the coordinator moves to the next step of
+the review order without waiting. The check is red (`gemini_failed` or
+security findings) only for security findings or a review that is invalid or
+incomplete: a rejected request (other 4xx), a malformed or unvalidated answer,
+or PR data that cannot be read completely.
 
 A probe on 2026-12-13 with this key confirmed that `gemini-4-hydrogen` serves
 `generateContent` with the reviewer's `responseJsonSchema` on the free tier.
@@ -647,7 +653,8 @@ What the job does, with `contents: read` and `pull-requests: read` only:
    head, `files_reviewed` equal to the changed-file scope, consistent and
    bounded findings on changed paths, `review_completed` true and no
    limitations. Anything else is `gemini_failed` with a fixed reason; the
-   model's text never becomes a reason.
+   model's text never becomes a reason. Provider outages are
+   `gemini_unavailable` (see above).
 5. It uploads `gemini-review-completion` (schema 1: provider, state, result,
    PR, run ID and attempt, head, base, scope, model, and the validated security
    and code findings) and lists the findings as JSON lines in the job log. The

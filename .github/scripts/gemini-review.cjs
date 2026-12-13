@@ -63,6 +63,11 @@ const RESPONSE_SCHEMA = {
 };
 
 class ReviewProblem extends Error {}
+// The provider could not serve the review (quota, billing, overload, network). The run then
+// reports gemini_unavailable: the gate ignores it and the coordinator moves to the next step.
+class ProviderUnavailable extends ReviewProblem {}
+// Server-side overload or outage; retried once before the provider counts as unavailable.
+const RETRIED_STATUSES = [500, 502, 503, 504];
 
 // The changed-file scope exactly as the security gate computes it.
 function changedScope(files) {
@@ -159,8 +164,9 @@ function buildRequest({ head, data, promptTemplate, rules, nonce }) {
 
 // Returns the model's JSON answer or throws a ReviewProblem with a fixed reason.
 function parseResponse(status, text) {
-  if (status === 429) throw new ReviewProblem('Gemini API quota or rate limit reached (HTTP 429)');
-  if (status === 402) throw new ReviewProblem('Gemini API billing: no free tier or prepaid credits left (HTTP 402)');
+  if (status === 429) throw new ProviderUnavailable('Gemini API quota or rate limit reached (HTTP 429)');
+  if (status === 402) throw new ProviderUnavailable('Gemini API billing: no free tier or prepaid credits left (HTTP 402)');
+  if (RETRIED_STATUSES.includes(status)) throw new ProviderUnavailable(`Gemini API unavailable (HTTP ${status})`);
   if (status !== 200) throw new ReviewProblem(`Gemini API request failed (HTTP ${status})`);
   let body;
   try { body = JSON.parse(text); } catch { throw new ReviewProblem('the Gemini API response is not JSON'); }
@@ -234,9 +240,9 @@ async function callGemini({ apiKey, model, request, fetchImpl }) {
         signal: AbortSignal.timeout(10 * 60_000),
       });
     } catch {
-      throw new ReviewProblem('the Gemini API could not be reached');
+      throw new ProviderUnavailable('the Gemini API could not be reached');
     }
-    if (![500, 503].includes(response.status) || attempt === 2) break;
+    if (!RETRIED_STATUSES.includes(response.status) || attempt === 2) break;
     await new Promise(resolve => setTimeout(resolve, 15_000));
   }
   return parseResponse(response.status, await response.text());
@@ -278,7 +284,7 @@ async function run({ github, context, core, env = process.env, fetchImpl = fetch
     }
   } catch (error) {
     // Unexpected errors keep their message out of the evidence; it may quote API data.
-    report = { ...report, state: 'gemini_failed',
+    report = { ...report, state: error instanceof ProviderUnavailable ? 'gemini_unavailable' : 'gemini_failed',
       reason: error instanceof ReviewProblem ? error.message : 'the review could not be completed' };
     if (!(error instanceof ReviewProblem)) core.info(`Unexpected error type: ${error?.name ?? 'unknown'}`);
   }
@@ -295,4 +301,4 @@ async function run({ github, context, core, env = process.env, fetchImpl = fetch
 }
 
 module.exports = { run, collect, buildRequest, parseResponse, validateReview, completionReport, changedScope,
-  RESPONSE_SCHEMA, DEFAULT_MODEL, LIMITS, ReviewProblem };
+  RESPONSE_SCHEMA, DEFAULT_MODEL, LIMITS, ReviewProblem, ProviderUnavailable };
