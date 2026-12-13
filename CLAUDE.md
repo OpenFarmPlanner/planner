@@ -530,6 +530,12 @@ build a throwaway local integration branch; never a shared branch:
   serialized merges; delegated workers follow the
   [ownership and isolation procedure](docs/work-execution-queue.md#assignment-ownership-and-isolation)
   instead of independently consuming or editing #1058.
+- Review independence: the authoring session's own review never counts, not
+  even as a fallback. A fresh session of the implementer's own provider counts
+  only as the last fallback, after the other providers with allowance;
+  Antigravity is optional and never blocks. The order and all
+  implementer/reviewer combinations
+  are in [Review fallback order](docs/work-execution-queue.md#review-fallback-order).
 - For queue inspection/edits and issue capture, follow the shared
   [issue-and-queue skill](.claude/skills/issue-and-queue/SKILL.md) and
   [personal acceptance and cleanup](docs/work-execution-queue.md#personal-acceptance-and-queue-cleanup).
@@ -663,9 +669,10 @@ content patterns live, commented, in the triage step's `env` block.
 - **Completion gate:** an isolated job loads review policy from the immutable
   PR base without running PR code; the required `quality` job explicitly fails
   unless it passes. It requires validated final-head/scope completion
-  evidence, an intentional triage exemption, or an explicitly approved human
-  contingency. A skipped triage is not a clean scan; authoring-agent self-review
-  is not independent approval. Workflow self-change/own-fix guards do not certify
+  evidence, an owner-reported Antigravity security review, an intentional
+  triage exemption, or an explicitly approved human contingency. A skipped
+  triage is not a clean scan; authoring-agent self-review is not independent
+  approval. Workflow self-change/own-fix guards do not certify
   a required review. First installation needs explicit human bootstrap approval.
   See `docs/security-automation.md` for exact commands and recovery.
 - **Subscription fallback:** if Claude's security review reports an exhausted

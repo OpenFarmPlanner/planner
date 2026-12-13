@@ -46,6 +46,13 @@ ask for per-PR human approval. Findings, missing coverage, failed execution,
 expired signatures or mismatched head/base/scope remain blocked. This is a
 verified local AI-assisted review, not a native cloud scan.
 
+If Codex is rejected or limited as well, start a fresh session of the
+implementer's own provider yourself (the `claude-security` label or a new
+`@codex security review`); the order is in `docs/work-execution-queue.md`
+("Review fallback order"). Do not request or wait for Antigravity: it is
+optional, but an owner-posted report that the gate verifies as
+`antigravity_owner_reported` still counts. Never post such a report yourself.
+
 Follow the execution mode and independent review handoff in
 `docs/work-execution-queue.md`. A commissioned subscription worker can use an
 already configured constrained review service; the optional API controller
