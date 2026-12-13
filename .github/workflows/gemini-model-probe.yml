@@ -1,0 +1,49 @@
+# Throwaway probe for PR #2614: checks which Gemini models the free-tier API
+# key can use and whether responseJsonSchema works with them. Never merged.
+name: Gemini model probe
+"on":
+  pull_request:
+    types: [opened, synchronize]
+permissions: {}
+jobs:
+  probe:
+    if: github.event.pull_request.head.ref == 'claude/gemini-free-tier-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Probe models
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node - <<'JS'
+          const { RESPONSE_SCHEMA } = require('./.github/scripts/gemini-review.cjs');
+          const root = 'https://generativelanguage.googleapis.com/v1beta/';
+          const headers = { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'content-type': 'application/json' };
+          const required = [...RESPONSE_SCHEMA.required].sort().join(',');
+          (async () => {
+            const list = await fetch(root + 'models?pageSize=1000', { headers });
+            const data = await list.json();
+            console.log('models.list', list.status, (data.models || []).filter(m => /^models\/gemini-4-(hydrogen|neon)$/.test(m.name)).map(m => m.name).join(' '));
+            const ids = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+            for (const id of ids) {
+              const body = { systemInstruction: { parts: [{ text: 'You review pull requests. Answer only with JSON matching the schema.' }] },
+                contents: [{ role: 'user', parts: [{ text: 'Review an empty pull request: head_sha ' + 'a'.repeat(40) + ', nonce probe-nonce, no changed files, so files_reviewed is empty, there are no findings and the review is complete.' }] }],
+                generationConfig: { responseMimeType: 'application/json', responseJsonSchema: RESPONSE_SCHEMA } };
+              const r = await fetch(root + 'models/' + id + ':generateContent', { method: 'POST', headers, body: JSON.stringify(body) });
+              const j = await r.json();
+              const cand = j.candidates?.[0];
+              const text = cand?.content?.parts?.map(p => p.text || '').join('') || '';
+              let shape = 'not JSON';
+              try { const o = JSON.parse(text); shape = Object.keys(o).sort().join(',') === required ? 'schema keys match' : 'keys ' + Object.keys(o).join(','); } catch {}
+              console.log('RESULT', id, 'HTTP', r.status, '| modelVersion', j.modelVersion, '| finish', cand?.finishReason, '|', shape,
+                '| tokens', JSON.stringify(j.usageMetadata ? { in: j.usageMetadata.promptTokenCount, out: j.usageMetadata.candidatesTokenCount } : null),
+                '| error', JSON.stringify(j.error ? { code: j.error.code, status: j.error.status, message: j.error.message.slice(0, 300) } : null));
+              if (r.status === 200 && id === 'gemini-4-hydrogen') break;
+            }
+          })().catch(e => { console.error(e.message); process.exit(1); });
+          JS
