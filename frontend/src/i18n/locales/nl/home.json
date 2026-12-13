@@ -306,7 +306,7 @@
     },
     "privacy": {
       "title": "Privacyverklaring",
-      "version": "Stand: 12 december 2026",
+      "version": "Stand: 13 december 2026",
       "sections": {
         "controller": {
           "title": "Verwerkingsverantwoordelijke",
@@ -327,7 +327,7 @@
             "operatingSystem": "Besturingssysteem",
             "referrerUrl": "Verwijzende URL, indien meegestuurd"
           },
-          "legalBasis": "De logbestanden van de webserver worden na 7 dagen automatisch verwijderd. Daarnaast verwerken we technische toepassingslogboeken, bijvoorbeeld foutlogboeken van Django of Gunicorn. Deze bevatten hoofdzakelijk technische informatie, zoals foutmeldingen, tijdstempels en betrokken verzoeken. In afzonderlijke foutgevallen rond account-, aanmeld- of uitnodigingsbeheer kunnen ze ook het betrokken e-mailadres, de gebruikersnaam of een interne gebruikers-ID bevatten. De logboeken worden uitsluitend gebruikt voor het oplossen van fouten en een veilige, stabiele werking van de toepassing.\n\nRechtsgrondslag: Art. 6(1)(f) AVG (gerechtvaardigd belang bij een veilige en stabiele werking van de toepassing; zie overweging 49 AVG over netwerk- en informatiebeveiliging)."
+          "legalBasis": "De logbestanden van de webserver worden na 7 dagen automatisch verwijderd. Daarnaast verwerken we technische toepassingslogboeken, bijvoorbeeld foutlogboeken van Django of Gunicorn. Deze bevatten hoofdzakelijk technische informatie, zoals foutmeldingen, tijdstempels en betrokken verzoeken. In afzonderlijke foutgevallen rond account-, aanmeld- of uitnodigingsbeheer kunnen ze ook het betrokken e-mailadres, de gebruikersnaam of een interne gebruikers-ID bevatten. De logboeken worden uitsluitend gebruikt voor het oplossen van fouten en een veilige, stabiele werking van de toepassing. Treedt in de toepassing een fout op die de interface niet kan verklaren (bijvoorbeeld een geweigerde of mislukte opslagactie, een onverwachte programmafout of een pagina die niet kan worden geladen), dan stuurt de browser een foutrapport naar onze server. Bij programma- en laadfouten gebeurt dat ook zonder aanmelding. Geweigerde opslagacties herkent de server bovendien zelf, en over zulke fouten stuurt hij ons een e-mail. Het rapport en de e-mail bevatten uitsluitend waarden uit een vaste lijst (foutcategorie, actie of paginagedeelte, veldnaam, taal, app-versie), maar geen invoer, ID's of URL's. Om dubbele meldingen en misbruik te voorkomen, slaat de server kortstondig tellers op die een hashwaarde van de interne gebruikers-ID gebruiken, gevormd met een sleutel die alleen de server kent (HMAC), of een groep die is afgeleid van de hash van het IP-adres (één van 256). De gebruikers-ID en het IP-adres zelf worden daarbij niet opgeslagen en de tellers worden na respectievelijk 5 minuten en 1 uur automatisch verwijderd.\n\nRechtsgrondslag: Art. 6(1)(f) AVG (gerechtvaardigd belang bij een veilige en stabiele werking van de toepassing; zie overweging 49 AVG over netwerk- en informatiebeveiliging)."
         },
         "cloudflare": {
           "title": "Cloudflare (DNS, CDN en beveiliging)",
