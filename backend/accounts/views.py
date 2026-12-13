@@ -49,6 +49,7 @@ from .models import (
     UserProjectSettings,
 )
 from .operator_alerts import report_mail_failure
+from .policy_notices import dismiss_policy_notice
 from .registration_abuse import record_registration_success, registration_ip_limit_exceeded
 from .registration_alerts import (
     RegistrationAlertMixin,
@@ -69,6 +70,7 @@ from .serializers import (
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
+    PolicyNoticeDismissSerializer,
     RegisterSerializer,
     ResendActivationSerializer,
     TableEditHintEventSerializer,
@@ -427,6 +429,20 @@ class ConsentAcceptView(AccountAPIView):
         serializer = ConsentAcceptSerializer(data=request.data)
         self.validate_serializer(serializer)
         record_acceptance(request.user, serializer.validated_data['document'])
+        return Response(UserSerializer(request.user).data)
+
+
+class PolicyNoticeDismissView(AccountAPIView):
+    """Close the privacy information notice. Informs only: no consent is recorded."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        if is_active_guest_demo_user(request.user):
+            return guest_demo_forbidden_response()
+        serializer = PolicyNoticeDismissSerializer(data=request.data)
+        self.validate_serializer(serializer)
+        dismiss_policy_notice(request.user, serializer.validated_data['notice'])
         return Response(UserSerializer(request.user).data)
 
 

@@ -185,7 +185,7 @@ describe('PrivacyPolicyPage', () => {
   it('uses a concrete revision date instead of a generic month/year stamp', () => {
     renderPrivacyPolicyPage();
 
-    expect(screen.getByText(/Stand: 12\. Dezember 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Stand: 14\. Dezember 2026/)).toBeInTheDocument();
   });
 
   it('describes final account deletion instead of anonymization (#2307)', () => {
@@ -238,5 +238,36 @@ describe('PrivacyPolicyPage', () => {
     expect(screen.getByText(/Den Stand der letzten Änderung finden Sie am Ende dieser Datenschutzerklärung/)).toBeInTheDocument();
     expect(screen.getByText(/Über wesentliche Änderungen informieren wir aktive Nutzer in geeigneter Weise/)).toBeInTheDocument();
     expect(screen.queryByText(/oben auf dieser Seite/)).not.toBeInTheDocument();
+  });
+
+  it('replaces the no-review promise with the immediate, partial and reviewed outcomes (#2528)', () => {
+    renderPrivacyPolicyPage();
+
+    expect(screen.queryByText(/keine inhaltliche Prüfung oder Freigabe/)).not.toBeInTheDocument();
+    const moderation = screen.getByText(/ganz oder teilweise sofort veröffentlicht oder zunächst der Moderation zur Prüfung vorgelegt/);
+    expect(moderation.tagName).toBe('LI');
+    expect(moderation).toHaveTextContent(/Möglichkeit sperren, Beiträge zur öffentlichen Kulturbibliothek einzureichen/);
+  });
+
+  it('describes the internal trust level and the right to object as separate titled paragraphs (#2528)', () => {
+    renderPrivacyPolicyPage();
+
+    expect(screen.getByRole('heading', { name: 'Interne Vertrauensstufe und Moderationsverlauf' })).toBeInTheDocument();
+    const trust = screen.getByText(/speichern wir zu Ihrem Konto eine interne Vertrauensstufe/);
+    expect(trust).toHaveTextContent(/Rechtsgrundlage ist Art\. 6\(1\)\(f\) DSGVO/);
+    expect(trust).not.toHaveTextContent(/automatisch|Reputationswert/);
+    expect(screen.getByRole('heading', { name: 'Widerspruchsrecht' })).toBeInTheDocument();
+    const objection = screen.getByText(/Sie können dieser Verarbeitung aus Gründen/);
+    expect(objection).toHaveTextContent(/info@openfarmplanner\.org/);
+    expect(objection).toHaveTextContent(/Art\. 21 DSGVO/);
+  });
+
+  it('states the retention of trust and moderation data under the storage duration (#2528)', () => {
+    renderPrivacyPolicyPage();
+
+    expect(screen.getByRole('heading', { name: 'Aufbewahrung von Vertrauens- und Moderationsdaten' })).toBeInTheDocument();
+    const storage = screen.getByText(/Die aktuelle Vertrauensstufe und die für ihre Überprüfung erforderliche Begründung/);
+    expect(storage).toHaveTextContent(/spätestens 6 Monate/);
+    expect(storage).toHaveTextContent(/14-tägigen Wiederherstellungsfrist/);
   });
 });
