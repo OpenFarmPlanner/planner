@@ -67,7 +67,9 @@ justify those accounts' state, and removes its exact email addresses from
 those reasons (#2307, #2531, [account-deletion.md](./account-deletion.md)).
 Only complete addresses are replaced: an address that merely contains the
 deleted one (`joann@example.com`, `jo#ann@example.com`,
-`ann@example.com.au`, `"ann@example.com"@example.org`) stays unchanged.
+`ann@example.com.au`, `"ann@example.com"@example.org`) stays unchanged. The
+quoted-local-part exception needs an opening quote before the address on the
+same line, so a later `"@` (`ann@example.com; see "@admin"`) does not protect it.
 Restoring the account within the recovery window keeps its level.
 
 ## No automatic promotion

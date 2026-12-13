@@ -465,6 +465,24 @@ class TrustHistoryRetentionTests(TestCase):
         unrelated.refresh_from_db()
         self.assertEqual(unrelated.reason, 'Like jocontributor@example.com')
 
+    def test_final_deletion_redacts_addresses_before_an_unrelated_quote_at(self) -> None:
+        other = User.objects.create_user(username='other', email='other@example.com')
+        decision = self._decide(
+            REVIEW,
+            'Spam from contributor@example.com; see "@admin" and "x" contributor@example.com "@y"\n'
+            '"a contributor@example.com\nb"@example.org',
+            subject=other,
+        )
+
+        self._finalize(self.subject)
+
+        decision.refresh_from_db()
+        self.assertEqual(
+            decision.reason,
+            f'Spam from {REDACTED_REFERENCE}; see "@admin" and "x" {REDACTED_REFERENCE} "@y"\n'
+            f'"a {REDACTED_REFERENCE}\nb"@example.org',
+        )
+
     def test_final_deletion_removes_subject_history_and_the_moderators_identity(self) -> None:
         other = User.objects.create_user(username='other', email='other@example.com')
         self._decide(REVIEW, 'Unsourced values')

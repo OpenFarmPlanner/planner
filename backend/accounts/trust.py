@@ -298,7 +298,7 @@ def _redact_addresses_in_reasons(
     pattern = _complete_addresses_pattern(addresses)
     changed = []
     for row in model.objects.filter(mentioning).only('pk', 'reason'):
-        redacted = pattern.sub(REDACTED_REFERENCE, row.reason)
+        redacted = _redact_complete_addresses(pattern, row.reason)
         if redacted != row.reason:
             row.reason = redacted
             changed.append(row)
@@ -306,16 +306,36 @@ def _redact_addresses_in_reasons(
 
 
 def _complete_addresses_pattern(addresses: Sequence[str]) -> re.Pattern[str]:
-    """Match the addresses only as whole addresses, never inside a longer one.
-
-    A match followed by ``"@`` lies inside the quoted local part of another
-    address (``"ann@example.com"@example.org``) and is left alone.
-    """
+    """Match the addresses only as whole addresses, never inside a longer one."""
     alternatives = '|'.join(re.escape(address) for address in addresses)
     return re.compile(
-        rf'''(?<![\w.!#$%&'*+/=?^`{{|}}~-])(?:{alternatives})(?![\w-]|\.\w|[^"\r\n]*"@)''',
+        rf'''(?<![\w.!#$%&'*+/=?^`{{|}}~-])(?:{alternatives})(?![\w-]|\.\w)''',
         re.IGNORECASE,
     )
+
+
+def _redact_complete_addresses(pattern: re.Pattern[str], text: str) -> str:
+    """Replace every match except one inside the quoted local part of another address."""
+    def replace(match: re.Match[str]) -> str:
+        return match.group(0) if _inside_quoted_local_part(text, match) else REDACTED_REFERENCE
+
+    return pattern.sub(replace, text)
+
+
+def _inside_quoted_local_part(text: str, match: re.Match[str]) -> bool:
+    """Whether the match lies between an opening quote and a closing ``"@`` on its line.
+
+    ``"x ann@example.com"@example.org`` is another address and stays; a ``"@``
+    after an unquoted match (``ann@example.com; see "@admin"``) does not
+    protect it.
+    """
+    line_start = max(text.rfind('\n', 0, match.start()), text.rfind('\r', 0, match.start())) + 1
+    if text.count('"', line_start, match.start()) % 2 == 0:
+        return False
+    closing = text.find('"', match.end())
+    if closing == -1 or any(newline in text[match.end():closing] for newline in '\r\n'):
+        return False
+    return text.startswith('@', closing + 1)
 
 
 def erase_trust_decisions_without_subject() -> int:
