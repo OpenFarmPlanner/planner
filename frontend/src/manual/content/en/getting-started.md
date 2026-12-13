@@ -1,8 +1,7 @@
 ## Try the demo without registering
 
-1. Open the home page and choose **View demo**.
-2. Start it with **Start demo now**.
-3. You work in a sample project with growing areas, crops, planting plans and suppliers across several seasons.
+1. Open the home page and choose **Demo** or, further down the page, **Start demo**. The demo starts right away.
+2. You work in a sample project with growing areas, crops, planting plans and suppliers across several seasons.
 
 The demo needs no registration. Changes are deleted again automatically; do not enter real farm data there.
 

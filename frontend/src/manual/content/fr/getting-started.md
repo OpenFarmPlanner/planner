@@ -1,8 +1,7 @@
 ## Essayer la démo sans inscription
 
-1. Ouvrez la page d’accueil et choisissez **Voir la démo**.
-2. Lancez-la avec **Lancer la démo maintenant**.
-3. Vous travaillez dans un projet d’exemple avec des surfaces, des cultures, des séries et des fournisseurs sur plusieurs saisons.
+1. Ouvrez la page d’accueil et choisissez **Démo** ou, plus bas sur la page, **Lancer la démo**. La démo démarre aussitôt.
+2. Vous travaillez dans un projet d’exemple avec des surfaces, des cultures, des séries et des fournisseurs sur plusieurs saisons.
 
 La démo ne demande aucune inscription. Les modifications sont supprimées automatiquement ; n’y saisissez pas de vraies données de votre ferme.
 
