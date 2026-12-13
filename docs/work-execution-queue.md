@@ -480,6 +480,20 @@ day.
 - **Independence is decided by model family, not by client:** Claude, Codex/GPT
   and Gemini. An Antigravity review run with a Claude model counts as Claude;
   an Antigravity implementation with a Claude model counts as a Claude
+  implementation. The Gemini review (`gemini-pr.yml`) counts as
+  Gemini.
+- **Gemini review:** runs only when the coordinator adds the `gemini-review`
+  label, that is when the PR needs a second code review or a security review
+  and Gemini is next in the order below; a push does not re-run it, so the
+  coordinator removes and re-adds the label for each new head that still needs
+  it. It reviews code and security in one run. Its findings are JSON lines in
+  the `Gemini review` job log; it fixes nothing, so the coordinator fixes
+  findings on the branch. Security findings block that head and cannot be
+  dismissed: the fix push is a new head that needs a new review. It is
+  unavailable for a head when its job reports `gemini_unavailable` (a provider
+  outage such as a free-tier limit, HTTP 429; the check stays green) or
+  `gemini_failed`; the coordinator then moves to the next step without waiting. The key stays on the free tier: nothing is
+  bought and no billing is set up. It is a same-provider review for a Gemini
   implementation.
 - **Authoring session:** the session that wrote the head. Its own review never
   counts, not even as a fallback.
@@ -487,16 +501,21 @@ day.
   with no implementation history: `claude-pr.yml` through the `claude-review`
   (or `claude-security`) label, or a new `@codex review` / `@codex security review`
   request. Its result comment says that it is a same-provider review.
-- **The coordinator starts every automatic review itself** (the `claude-review`
-  and `claude-security` labels, `@codex review`, `@codex security review`) and
+- **The coordinator starts every automatic review itself** (the `claude-review`,
+  `claude-security` and `gemini-review` labels, `@codex review`,
+  `@codex security review`) and
   waits only for results that arrive without the owner.
 
 **Second code review, for implementer I:**
 
 1. A cloud provider other than I that has allowance: Claude by adding the
    `claude-review` label (keep the PR's other labels, such as its `release:*`
-   label), Codex by commenting `@codex review`.
-2. A fresh session of I's own provider.
+   label), Codex by commenting `@codex review`. The subscription providers come
+   first.
+2. Gemini, by adding the `gemini-review` label, when the step-1 provider is
+   unavailable on this head. It is billed per request through the API key, so it
+   comes after the subscriptions but before any same-provider review.
+3. A fresh session of I's own provider.
 
 A step is unavailable when its provider answers with a usage-limit or allowance
 message on exactly this head. Only a result for the exact current head counts;
@@ -509,14 +528,17 @@ the exact head still counts, as a review of the model family it ran with
 
 | Implementer | Reviewer | Counts as second code review |
 | --- | --- | --- |
-| Claude | Claude | Step 2: a fresh Claude session through the `claude-review` label, when Codex is unavailable. Marked same-provider. |
+| Claude | Claude | Step 3: a fresh Claude session through the `claude-review` label, when Codex and Gemini are unavailable. Marked same-provider. |
 | Claude | Codex | Step 1: `@codex review`. |
+| Claude | Gemini | Step 2: the `gemini-review` label, when Codex is unavailable. |
 | Claude | Antigravity | Optional: only if the owner posts a result. With a Gemini or GPT model it counts as an independent review; with a Claude model as a same-provider review. |
 | Codex | Claude | Step 1: the `claude-review` label. |
-| Codex | Codex | Step 2: when Claude has no allowance, Codex reviews in a fresh session (a new `@codex review` request). Marked same-provider. |
+| Codex | Codex | Step 3: when Claude and Gemini are unavailable, Codex reviews in a fresh session (a new `@codex review` request). Marked same-provider. |
+| Codex | Gemini | Step 2: the `gemini-review` label, when Claude has no allowance. |
 | Codex | Antigravity | Optional: only if the owner posts a result; independent with a Gemini or Claude model. |
 | Antigravity (Gemini) | Claude | Step 1: the `claude-review` label. |
 | Antigravity (Gemini) | Codex | Step 1: `@codex review`. |
+| Antigravity (Gemini) | Gemini | Step 3: the `gemini-review` label, when neither Claude nor Codex has allowance. Marked same-provider. |
 | Antigravity (Gemini) | Antigravity | Optional: only if the owner posts a result; with a Claude or GPT model it counts as that family, with a Gemini model as a same-provider review. |
 
 **Security gate.** The `security-review-completion` gate must be able to pass
@@ -530,8 +552,11 @@ the coordinator obtains it in this order, without the owner:
    allowance error, the `claude-security` label starts a fresh run.
 2. Codex: a native `@codex security review` (the Codex fallback job requests it
    automatically when Claude reports `claude_allowance_exhausted`).
-3. A fresh session of the implementer's own provider, when the other provider
-   is unavailable: the `claude-security` label for a Claude implementation, or
+3. Gemini, by adding the `gemini-review` label, when Codex is unavailable on
+   this head; a clean result passes the gate as `gemini_completed`
+   ([Gemini review](security-automation.md#automatic-gemini-review)).
+4. A fresh session of the implementer's own provider, when the other providers
+   are unavailable: the `claude-security` label for a Claude implementation, or
    a new `@codex security review` request for a Codex implementation.
 
 The signed local Codex review and the manual human contingency stay available
