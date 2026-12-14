@@ -673,13 +673,24 @@ class WhatsNewApiTest(APITestCase):
 
         # Mark read, then publish a text-only update that adds titles to the older entry.
         self.client.post(
-            ROOT, {'account': self.user.pk, 'event': 'seen', 'entries': ['with-title', 'without-title']},
+            ROOT,
+            {
+                'account': self.user.pk,
+                'event': 'seen',
+                'entries': ['with-title', 'without-title'],
+            },
             format='json',
         )
         updated_untitled = entry('without-title', category='improved', highlight=False)
         for lang in LANGUAGES:
             updated_untitled['text'][lang]['title'] = f'Added {lang}'
-        self.publish([titled, updated_untitled], 'r2', COMMIT_B, at=START + timedelta(hours=2), version='1.8.1')
+        self.publish(
+            [titled, updated_untitled],
+            'r2',
+            COMMIT_B,
+            at=START + timedelta(hours=2),
+            version='1.8.1',
+        )
         after = self.feed('de')
         self.assertEqual(after['unread'], 0)
         self.assertEqual(len(after['releases']), 1)
@@ -731,8 +742,8 @@ class WhatsNewApiTest(APITestCase):
             summary = self.claim()
         self.assertTrue(summary['shown'])
         self.assertEqual([item['id'] for item in summary['entries']], ['hl-3', 'hl-4', 'hl-5'])
-        # 5 highlights + 10 others = 15 unread before claim; 3 shown -> 12 remaining (2 omitted highlights + 10 others).
-        # Excludes seen-old and removed-old (unavailable).
+        # 5 highlights + 10 others = 15 unread before claim; 3 shown -> 12 remaining
+        # (2 omitted highlights + 10 others). Excludes seen-old and removed-old (unavailable).
         self.assertEqual(summary['status']['unread'], 12)
         self.assertFalse(summary['status']['summary_due'])
         # Dismissing without opening history leaves all 12 unread entries untouched.
