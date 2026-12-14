@@ -2817,7 +2817,10 @@
     "noteLanguage": "Companion note language",
     "languageHelp": {
       "edit": "You are editing only notes in this language. Other language versions are preserved."
-    }
+    },
+    "noteShowMore": "Show more",
+    "noteShowLess": "Show less",
+    "sourceLinkPage": "{{host}}, p. {{page}}"
   },
   "timingWindows": {
     "sectionTitle": "Seasonal time windows",
