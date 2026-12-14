@@ -578,6 +578,12 @@
     "details": "Details",
     "open": "Ansehen",
     "empty": "Noch keine Neuigkeiten.",
-    "loadFailed": "Die Neuigkeiten konnten nicht geladen werden."
+    "loadFailed": "Die Neuigkeiten konnten nicht geladen werden.",
+    "versionShort": "v{{version}}",
+    "readMoreCount_one": "{{count}} weitere Neuerung ansehen",
+    "readMoreCount_other": "{{count}} weitere Neuerungen ansehen",
+    "openDestination": "{{destination}} öffnen",
+    "showDetails": "Details zu {{label}} anzeigen",
+    "hideDetails": "Details zu {{label}} ausblenden"
   }
 }

@@ -11,6 +11,7 @@ export interface WhatsNewStatus {
 }
 
 export interface WhatsNewText {
+  title?: string | null;
   summary: string;
   details: string | null;
 }

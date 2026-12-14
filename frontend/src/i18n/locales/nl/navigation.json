@@ -578,6 +578,12 @@
     "details": "Details",
     "open": "Bekijken",
     "empty": "Nog geen nieuws.",
-    "loadFailed": "Het nieuws kon niet worden geladen."
+    "loadFailed": "Het nieuws kon niet worden geladen.",
+    "versionShort": "v{{version}}",
+    "readMoreCount_one": "{{count}} andere vernieuwing bekijken",
+    "readMoreCount_other": "{{count}} andere vernieuwingen bekijken",
+    "openDestination": "{{destination}} openen",
+    "showDetails": "Details voor {{label}} tonen",
+    "hideDetails": "Details voor {{label}} verbergen"
   }
 }

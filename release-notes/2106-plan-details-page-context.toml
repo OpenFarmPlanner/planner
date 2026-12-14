@@ -4,22 +4,29 @@ highlight = false
 link = "/app/planting-plans"
 
 [text.de]
+title = "Seitentitel in Anbauplandetails"
 summary = "Die Anbauplan-Details behalten jetzt „Anbaupläne“ als Seitentitel, markierten Menüeintrag und Titel des Browser-Tabs."
 
 [text.en]
+title = "Page context in planting plan details"
 summary = "Plan details now keep “Planting plans” as the page title, the highlighted menu entry and the browser tab title."
 
 [text.fr]
+title = "Contexte de page dans les détails de série"
 summary = "Les détails de la série conservent désormais « Plan de culture » comme titre de page, entrée de menu active et titre de l’onglet."
 
 [text.es]
+title = "Contexto de página en los detalles del plan"
 summary = "Los detalles de la serie mantienen ahora «Plan de cultivos» como título de página, entrada de menú activa y título de la pestaña."
 
 [text.it]
+title = "Contesto di pagina nei dettagli del piano"
 summary = "I dettagli della serie mantengono ora «Piano colturale» come titolo della pagina, voce di menu attiva e titolo della scheda."
 
 [text.pt]
+title = "Contexto de página nos detalhes do plano"
 summary = "Os detalhes da série mantêm agora «Plano de cultivo» como título da página, entrada de menu ativa e título do separador."
 
 [text.nl]
+title = "Paginacontext in teeltplandetails"
 summary = "Teeltdetails houden nu ‘Teeltplan’ als paginatitel, actief menu-item en titel van het browsertabblad."

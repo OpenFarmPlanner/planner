@@ -130,6 +130,31 @@ class FragmentValidationTests(unittest.TestCase):
         self.assert_problem(without_french, 'details must be given in every language or in none')
         self.assert_problem(base.replace('The plant family', '\n\nThe plant family'), 'single blank line')
 
+    def test_title_is_optional_all_or_nothing_and_plain_text(self) -> None:
+        base = fixture('seed-export-date-fix')
+        with_titles = base
+        for lang in notes.LANGUAGES:
+            marker = f'[text.{lang}]\n'
+            with_titles = with_titles.replace(marker, f'{marker}title = "Title {lang}"\n', 1)
+        entries, _ = notes.collect_entries({'release-notes/titled.toml': with_titles.encode()})
+        self.assertEqual(entries[0].as_manifest()['text']['de']['title'], 'Title de')
+        # Omitting title in one language is rejected.
+        missing_nl = with_titles.replace('title = "Title nl"\n', '')
+        self.assert_problem(missing_nl, 'title must be given in every language or in none')
+        # Markup, newlines, whitespace and >80 chars are rejected in title.
+        for bad, expected in [
+            ('<b>Title</b>', 'HTML markup'),
+            ('Line 1\nLine 2', 'single line'),
+            ('x' * 81, 'the limit is 80'),
+            (' padded', 'whitespace'),
+            ('Café', 'NFC'),
+        ]:
+            with self.subTest(bad=bad):
+                self.assert_problem(with_titles.replace('"Title en"', json.dumps(bad)), expected)
+        # Untitled fragments omit the title key in the manifest so digests stay backward-compatible.
+        untitled, _ = notes.collect_entries({'release-notes/untitled.toml': base.encode()})
+        self.assertNotIn('title', untitled[0].as_manifest()['text']['de'])
+
     def test_links_must_stay_inside_the_application(self) -> None:
         base = fixture('bed-rotation-hint')
         for link in ['https://evil.example/app', '//evil.example/app', 'javascript:alert(1)', '/app/../admin',

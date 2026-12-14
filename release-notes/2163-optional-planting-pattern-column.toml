@@ -4,22 +4,29 @@ highlight = false
 link = "/app/planting-plans"
 
 [text.de]
+title = "Optionale Spalte „Pflanzmuster“"
 summary = "In Anbauplänen kannst du die Spalte „Pflanzmuster“ bei Bedarf einblenden."
 
 [text.en]
+title = "Optional Planting pattern column"
 summary = "Show the optional Planting pattern column in Planting Plans."
 
 [text.es]
+title = "Columna opcional de patrón de plantación"
 summary = "Muestra la columna opcional «Patrón de plantación» en los planes de cultivo."
 
 [text.fr]
+title = "Colonne facultative Schéma de plantation"
 summary = "Affichez la colonne facultative « Motif de plantation » dans les plans de culture."
 
 [text.it]
+title = "Colonna opzionale Schema di impianto"
 summary = "Mostra la colonna facoltativa «Schema di impianto» nei piani di coltivazione."
 
 [text.nl]
+title = "Optionele kolom Plantpatroon"
 summary = "Toon de optionele kolom ‘Plantpatroon’ in de teeltplannen."
 
 [text.pt]
+title = "Coluna opcional Padrão de plantação"
 summary = "Mostra a coluna opcional «Padrão de plantação» nos planos de cultivo."

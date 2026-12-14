@@ -47,11 +47,13 @@ link = "/app/fields-beds"         # optional: where in the app to try it
 # replaces = ["older-entry-id"]   # optional, see "Lifecycle" below
 
 [text.de]
+title = "Fruchtfolge-Warnung bei der Beetplanung"  # optional: short title, max. 80 characters, all languages or none
 summary = "Die Beetplanung warnt jetzt, wenn eine Pflanzenfamilie zu früh auf dasselbe Beet zurückkehrt."
 details = """
 Beim Planen einer Kultur siehst du sofort, ob die Fruchtfolge auf diesem Beet eingehalten wird."""
 
 [text.en]
+title = "Crop rotation warning during bed planning"
 summary = "Bed planning now warns you when a plant family returns to the same bed too early."
 details = """
 When you plan a crop, you immediately see whether the crop rotation on that bed is kept."""
@@ -69,6 +71,11 @@ Content rules:
   are required, German first. Use the terms and forms of address in
   [`i18n-glossary.md`](./i18n-glossary.md) (*du*, *vous*, *tú*, *tu*, neutral
   pt-PT, *je*), as for UI text.
+- `title`: optional, one line, at most 80 characters, given in every language
+  or in none. When present, the app renders it as the bold entry heading above
+  `summary`; avoid redundant "New:" prefixes when the category already conveys
+  this. Omitting `title` keeps backward-compatible manifests and renders
+  `summary` alone without duplication.
 - `summary`: one line, at most 160 characters. `details`: optional, at most
   1200 characters, paragraphs separated by one blank line, and given in every
   language or in none.
@@ -284,18 +291,26 @@ to retry.
   menu button carries a small dot (on the compact layout only when no
   notification count is shown) and the entry a "Neu" marker.
 - **History.** A dialog titled "Was ist neu?" lists every active or retained
-  entry in one section per publication that first activated it, newest
-  first, and within it by New / Improved / Fixed, in the active UI language,
-  with optional details and the entry's in-app link. Each section is headed
-  by that publication's version and activation date ("Version 1.8.0 ·
-  4. Dezember 2026"); when two headings would read alike (an unchanged-version
-  hotfix on the same day), both also show the time, with seconds if they share
-  the minute, and are numbered in activation order ("(1)", "(2)") if they
-  share even the second. Sections are keyed by the
-  publication's identity, never by version or date, so identical versions
-  and same-day publications stay separate. Opening it acknowledges exactly
-  the unread entries of that fetched snapshot; content activated afterwards
-  stays unread.
+  entry as a compact activity feed with one section per publication that first
+  activated it, newest first, and within it by New / Improved / Fixed, in the
+  active UI language. Each section uses the localized activation date as the
+  primary heading with the short version (`v1.8.0`) as a secondary label; when
+  two headings would read alike (an unchanged-version hotfix on the same day),
+  both also show the time, with seconds if they share the minute, and are
+  numbered in activation order ("(1)", "(2)") if they share even the second.
+  Sections are keyed by the publication's identity, never by version or date,
+  so identical versions and same-day publications stay separate. Highlighted
+  entries stand out above divider-separated compact rows; entries with an
+  optional localized `title` render it bold above `summary`, while older
+  untitled entries render `summary` alone. Unread entries carry a subtle green
+  dot with an accessible text equivalent (no extra tab stop). Entries with
+  details expand inline via a compact chevron button; destination links use
+  localized route names (visible inline for highlights and detail-less entries,
+  and inside expanded details for routine entries with details). Highlighted
+  new entries targeting a route currently marked Beta in `mainNavigation.ts`
+  show a small Beta label only while that route remains in Beta. Opening the
+  history acknowledges exactly the unread entries of that fetched snapshot;
+  content activated afterwards stays unread.
 - **Release attribution.** The version is the activated manifest's
   `source.app_version` and the date the activation in this environment
   (`ReleaseNotePublication.activated_at`), never a build, merge or tag time or
@@ -313,9 +328,14 @@ to retry.
   their version and a rollback can go back ("Versionen 1.8.0 und 1.9.0 ·
   1.–4. Dezember 2026"), and the highlights are grouped under their own
   publication's version and date, so earlier highlights are never attributed
-  to the latest update. It appears only when an unread
-  highlight was activated after the last overview, the last overview is at
-  least seven days old, the account has "Show updates automatically" on, a
+  to the latest update. When additional unread available entries remain after
+  the claim across eligible publications (the post-claim `status.unread`
+  returned by the summary endpoint, including omitted highlights and ordinary
+  improvements/fixes), the existing Read more button shows that localized
+  count (e.g. "12 weitere Neuerungen ansehen" / "See 12 more updates"); when
+  zero remain, it keeps the unnumbered Read more label. It appears only when an
+  unread highlight was activated after the last overview, the last overview is
+  at least seven days old, the account has "Show updates automatically" on, a
   project is open outside onboarding/setup prompts, and the page is at a safe
   point: no unsaved edits (anything using `useNavigationBlocker` or
   `useBeforeUnloadProtection`), no pressed pointer or drag, no open dialog,

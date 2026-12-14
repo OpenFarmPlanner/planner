@@ -25,6 +25,10 @@ async function publish(request: APIRequestContext, release: string, entries: obj
 const releaseName = (version: string) =>
   new RegExp(`^Version ${version.replaceAll('.', '[.]')} · \\d{1,2}\\. \\p{L}+ \\d{4}(?: um \\d{2}:\\d{2}(?::\\d{2}(?: \\([1-9]\\d*\\))?)?)?$`, 'u');
 
+/** Date-first history section heading with secondary vX.Y.Z version label. */
+const historyHeadingName = (version: string) =>
+  new RegExp(`^\\d{1,2}\\. \\p{L}+ \\d{4}(?: um \\d{2}:\\d{2}(?::\\d{2}(?: \\([1-9]\\d*\\))?)?)? v${version.replaceAll('.', '[.]')}$`, 'u');
+
 async function signIn(browser: Browser, user: LoginCredentials, options: { serviceWorkers?: 'block' } = {}): Promise<Page> {
   const context = await browser.newContext({ locale: 'de-DE', timezoneId: 'UTC', ...options });
   const page = await context.newPage();
@@ -80,10 +84,13 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await expect(dialog.getByRole('heading', { level: 3 })).toHaveCount(0);
     await expect(dialog.getByRole('listitem')).toHaveCount(3);
     await expect(dialog.getByText('Neuerung fix (de)')).toHaveCount(0);
-    await expect(dialog.getByRole('button', { name: 'Mehr lesen' })).toBeFocused();
+    // 5 unread entries published, 3 shown -> 2 additional unread remain.
+    await expect(dialog.getByRole('button', { name: '2 weitere Neuerungen ansehen' })).toBeFocused();
     await first.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(menuButton(first)).toHaveAccessibleName('Mehr, neue Updates verfügbar');
+    // Until the dashboard finishes its first load, no main controls follow the menu button, so Tab would leave the document (#2328).
+    await expect(first.getByRole('button', { name: 'Aufgabe hinzufügen' })).toBeVisible();
     await expectFocusAndTab(first, menuButton(first));
 
     // A restored session and a second browser context of the same account see no repeat.
@@ -94,7 +101,7 @@ test('overview, history, cooldown and account isolation follow the activated tim
 
     const firstHistory = await openHistory(second);
     await expect(firstHistory.getByRole('heading', { level: 3 })).toHaveCount(1);
-    await expect(firstHistory.getByRole('region')).toHaveAccessibleName(releaseName('1.8.0'));
+    await expect(firstHistory.getByRole('region')).toHaveAccessibleName(historyHeadingName('1.8.0'));
     await expect(firstHistory.getByRole('heading', { name: 'Behoben' })).toBeVisible();
     await expect(firstHistory.getByText('Neuerung delta (de)')).toBeVisible();
     await expect(firstHistory.getByText('Ungelesen')).toHaveCount(2);
@@ -116,12 +123,13 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await expect(overview(first)).toHaveAccessibleDescription(releaseName('1.8.0'));
     await expect(overview(first).getByRole('listitem')).toHaveCount(1);
     await expect(overview(first).getByText('Neuerung epsilon (de)')).toBeVisible();
+    // Zero additional unread entries remain -> unnumbered Read more label.
     await overview(first).getByRole('button', { name: 'Mehr lesen' }).click();
     // The hotfix keeps its own section although it kept the version.
     const sections = history(first).getByRole('region');
     await expect(sections).toHaveCount(2);
-    await expect(sections.nth(0)).toHaveAccessibleName(releaseName('1.8.0'));
-    await expect(sections.nth(1)).toHaveAccessibleName(releaseName('1.8.0'));
+    await expect(sections.nth(0)).toHaveAccessibleName(historyHeadingName('1.8.0'));
+    await expect(sections.nth(1)).toHaveAccessibleName(historyHeadingName('1.8.0'));
     await expect(sections.nth(0).getByText('Neuerung epsilon (de)')).toBeVisible();
     await expect(sections.nth(0).getByText('Neuerung alpha (de)')).toHaveCount(0);
     await expect(sections.nth(1).getByText('Neuerung alpha (de)')).toBeVisible();
@@ -138,6 +146,7 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await expect(groups.nth(0).getByText('Neuerung epsilon (de)')).toBeVisible();
     await expect(groups.nth(1).getByRole('listitem')).toHaveCount(2);
     await expect(groups.nth(1).getByText('Neuerung alpha (de)')).toBeVisible();
+    await expect(combined.getByRole('button', { name: '3 weitere Neuerungen ansehen' })).toBeVisible();
     await other.getByRole('button', { name: 'Schließen' }).last().click();
 
     // Switching the language keeps the account state; the history follows the new language.
@@ -155,7 +164,7 @@ test('overview, history, cooldown and account isolation follow the activated tim
     const englishHistory = other.getByRole('dialog', { name: "What's new?" });
     await expect(englishHistory.getByRole('region')).toHaveCount(2);
     await expect(englishHistory.getByRole('region').first())
-      .toHaveAccessibleName(/^Version 1\.8\.0 · \p{L}+ \d{1,2}, \d{4}/u);
+      .toHaveAccessibleName(/^\p{L}+ \d{1,2}, \d{4}.* v1\.8\.0$/u);
     // gamma, delta and the fix were neither in the overview nor in an opened history.
     await expect(englishHistory.getByText('Unread')).toHaveCount(3);
     await englishHistory.getByRole('button', { name: 'Close' }).click();
@@ -184,7 +193,7 @@ test('overview, history, cooldown and account isolation follow the activated tim
     await overview(first).getByRole('button', { name: 'Mehr lesen' }).click();
     const latest = history(first).getByRole('region');
     await expect(latest).toHaveCount(3);
-    await expect(latest.nth(0)).toHaveAccessibleName(releaseName('1.9.0'));
+    await expect(latest.nth(0)).toHaveAccessibleName(historyHeadingName('1.9.0'));
     await expect(latest.nth(0).getByText('Neuerung zeta (de)')).toBeVisible();
   } finally {
     await resetE2EScenario(request, SCENARIO);
@@ -260,7 +269,7 @@ test('restored sessions return focus to an existing control after the overview a
     const planSearch = page.getByRole('searchbox', { name: 'Anbaupläne durchsuchen' });
     const withLink = await openRestored('link', planSearch);
     await withLink.getByRole('button', { name: 'Mehr lesen' }).press('Enter');
-    await timeline.getByRole('link', { name: 'Ansehen' }).first().press('Enter');
+    await timeline.getByRole('link', { name: 'Meine Kulturen öffnen' }).first().press('Enter');
     await expect(page).toHaveURL(/\/app\/crops$/);
     await expect(timeline).toBeHidden();
     await expect(planSearch).toHaveCount(0);
@@ -296,11 +305,11 @@ test('distinguishes publications in the same day, minute and second', async ({ b
   const date = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
   const label = `Version ${version} · ${date}`;
   const publications = [
-    { key: 'alpha', time: at(9, 59, 15), label: `${label} um 09:59` },
-    { key: 'beta', time: at(10, 0, 11), label: `${label} um 10:00:11` },
-    { key: 'gamma', time: at(10, 0, 35, 100), label: `${label} um 10:00:35 (1)` },
-    { key: 'omega', time: at(10, 0, 35, 400), label: `${label} um 10:00:35 (2)` },
-    { key: 'zeta', time: at(10, 0, 35, 400), label: `${label} um 10:00:35 (3)` },
+    { key: 'alpha', time: at(9, 59, 15), label: `${label} um 09:59`, historyLabel: `${date} um 09:59 v${version}` },
+    { key: 'beta', time: at(10, 0, 11), label: `${label} um 10:00:11`, historyLabel: `${date} um 10:00:11 v${version}` },
+    { key: 'gamma', time: at(10, 0, 35, 100), label: `${label} um 10:00:35 (1)`, historyLabel: `${date} um 10:00:35 (1) v${version}` },
+    { key: 'omega', time: at(10, 0, 35, 400), label: `${label} um 10:00:35 (2)`, historyLabel: `${date} um 10:00:35 (2) v${version}` },
+    { key: 'zeta', time: at(10, 0, 35, 400), label: `${label} um 10:00:35 (3)`, historyLabel: `${date} um 10:00:35 (3) v${version}` },
   ];
   try {
     for (const [index, publication] of publications.entries()) {
@@ -321,17 +330,95 @@ test('distinguishes publications in the same day, minute and second', async ({ b
       await expect(group.getByText(`Neuerung ${publication.key} (de)`)).toBeVisible();
     }
 
-    await dialog.getByRole('button', { name: 'Mehr lesen' }).click();
+    await dialog.getByRole('button', { name: '2 weitere Neuerungen ansehen' }).click();
     const timeline = history(page);
     const sections = timeline.getByRole('region');
     await expect(sections).toHaveCount(5);
     for (const [index, publication] of publications.slice(0, 3).reverse().entries()) {
-      await expect(sections.nth(index + 2)).toHaveAccessibleName(publication.label);
+      await expect(sections.nth(index + 2)).toHaveAccessibleName(publication.historyLabel);
     }
     for (const publication of publications) {
-      const section = timeline.getByRole('region', { name: publication.label, exact: true });
-      await expect(section).toHaveAccessibleName(releaseName(version));
+      const section = timeline.getByRole('region', { name: publication.historyLabel, exact: true });
+      await expect(section).toHaveAccessibleName(historyHeadingName(version));
       await expect(section.getByText(`Neuerung ${publication.key} (de)`)).toBeVisible();
+    }
+  } finally {
+    await resetE2EScenario(request, SCENARIO);
+  }
+});
+
+test('shows 12 remaining unread updates in the overview and renders the compact activity feed (#2392)', async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  await resetE2EScenario(request, SCENARIO);
+  const { admin } = await invokeE2EAction(request, 'setup_demo', {
+    scenario_id: SCENARIO, invitation_state: 'accepted',
+  }) as { admin: LoginCredentials };
+  try {
+    const firstBatch = [
+      { key: 'hl-1', category: 'new', highlight: true, title: true, link: '/app/graphic-planning' },
+      { key: 'hl-2', category: 'new', highlight: true, title: true, link: '/app/crops' },
+      ...Array.from({ length: 5 }, (_, i) => ({
+        key: `imp-${i + 1}`,
+        category: 'improved',
+        highlight: false,
+        title: i < 3,
+        details: i < 2,
+        link: i === 0 ? '/app/suppliers' : '/app/crops',
+      })),
+    ];
+    await publish(request, 'batch-1', firstBatch, '1.8.0');
+    const secondBatch = [
+      ...firstBatch,
+      { key: 'hl-3', category: 'new', highlight: true, title: true, link: '/app/graphic-planning' },
+      { key: 'hl-4', category: 'new', highlight: true, title: true, link: '/app/planting-plans' },
+      { key: 'hl-5', category: 'new', highlight: true, title: false, link: '/app/fields-beds' },
+      ...Array.from({ length: 5 }, (_, i) => ({
+        key: `fix-${i + 1}`,
+        category: 'fixed',
+        highlight: false,
+        title: i < 2,
+        details: i === 0,
+        link: i === 0 ? '/app/harvests' : null,
+      })),
+    ];
+    await publish(request, 'batch-2', secondBatch, '1.9.0');
+
+    const page = await signIn(browser, admin);
+    const dialog = overview(page);
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await expect(dialog.getByRole('listitem')).toHaveCount(3);
+    // 5 highlights + 10 other unread = 15; 3 shown -> 12 remaining.
+    await expect(dialog.getByRole('button', { name: '12 weitere Neuerungen ansehen' })).toBeVisible();
+    // Dismissing leaves the 12 omitted entries unread and respects the 7-day cooldown.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(menuButton(page)).toHaveAccessibleName('Mehr, neue Updates verfügbar');
+    await page.reload();
+    await expectNoOverview(page);
+
+    const timeline = await openHistory(page);
+    await expect(timeline.getByRole('region')).toHaveCount(2);
+    await expect(timeline.getByText('Beta')).toHaveCount(2);
+    await expect(timeline.getByText('Ungelesen')).toHaveCount(12);
+    // Routine entry with details expands inline via its chevron and exposes its secondary link.
+    const routineToggle = timeline.getByRole('button', { name: 'Details zu Titel imp-1 (de) anzeigen' });
+    await expect(routineToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(timeline.getByRole('link', { name: 'Lieferanten öffnen' })).toHaveCount(0);
+    await routineToggle.click();
+    await expect(timeline.getByRole('button', { name: 'Details zu Titel imp-1 (de) ausblenden' }))
+      .toHaveAttribute('aria-expanded', 'true');
+    await expect(timeline.getByRole('link', { name: 'Lieferanten öffnen' })).toBeVisible();
+    // Entry without details has no disclosure button.
+    await expect(timeline.getByRole('button', { name: /Details zu Titel imp-3/ })).toHaveCount(0);
+    // Check no horizontal overflow across desktop, phone portrait and phone landscape.
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 375, height: 800 },
+      { width: 800, height: 375 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const overflows = await timeline.evaluate((node) => node.scrollWidth > node.clientWidth + 1);
+      expect(overflows, `overflow at ${viewport.width}x${viewport.height}`).toBe(false);
     }
   } finally {
     await resetE2EScenario(request, SCENARIO);
