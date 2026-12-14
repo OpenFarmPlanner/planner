@@ -2263,6 +2263,8 @@
       },
       "review": "Prüfen",
       "reviewNamed": "{{name}} prüfen",
+      "update": "Aktualisieren",
+      "updateNamed": "{{name}} aktualisieren",
       "skip": "Überspringen",
       "linkHelp": "Wähle Bibliothekswerte oder behalte Projektwerte lokal. Spätere Bibliotheksänderungen werden zur Prüfung angeboten.",
       "resumePending": "Importergebnis prüfen",
