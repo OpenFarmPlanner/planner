@@ -27,6 +27,16 @@ La planificación usa los buenos y malos vecinos de un cultivo para comprobar la
 - El **plazo hasta la primera cosecha** cuenta desde el trasplante. Con 0 o un campo vacío, la cosecha es posible desde el trasplante.
 - Planifica árboles y arbustos como plantas individuales en la vista [gráfica](manual:graphic).
 
+## Plantillas de tareas y tareas recurrentes
+
+En **Plantillas de tareas** dentro de un cultivo defines labores puntuales o periódicas que se generan automáticamente como tareas individuales en el **Resumen** para cada serie de ese cultivo:
+
+1. Elige **Añadir plantilla** en el cultivo e introduce un **Título** y una descripción opcional.
+2. Elige el **Evento de referencia** (**Iniciar el semillero**, **Siembra directa**, **Trasplantar**, **Iniciar la cosecha** o **Finalizar la cosecha**) y el **Desfase en días** (valores negativos antes del evento, positivos después, de −3650 a 3650 días).
+3. Para trabajos repetitivos —como escardar o destallar cada semana— activa **Repetir**, indica el **Intervalo en días** y elige en **Repetir hasta** si generar un **Número de tareas** fijo (hasta 1000 por plantilla y serie) o repetir hasta **Iniciar la cosecha** o **Finalizar la cosecha**.
+
+Cada repetición se crea como una tarea independiente que puedes marcar o reprogramar por separado. Si borras una plantilla más adelante, las tareas ya completadas y las fechas editadas manualmente se conservan.
+
 ## Biblioteca de cultivos
 
 La biblioteca de cultivos contiene cultivos mantenidos por la comunidad que cualquier proyecto puede usar.

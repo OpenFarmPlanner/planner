@@ -27,6 +27,16 @@ Planning uses a crop's good and bad neighbours to check companion planting on th
 - The **first-harvest delay** counts from planting. Zero or a blank field allows harvest from the planting date.
 - Plan trees and shrubs as individual plants in the [Graphic](manual:graphic).
 
+## Task templates and recurring tasks
+
+Under **Task templates** on a crop, you define recurring or one-off care steps that are generated automatically as individual tasks in the **Overview** for every planting plan of that crop:
+
+1. Choose **Add template** on the crop and enter a **Title** and optional description.
+2. Choose the **Reference event** (**Start propagation**, **Direct sowing**, **Transplant**, **Start harvesting** or **Finish harvesting**) and the **Offset in days** (negative values fall before the event, positive values after, from −3650 to 3650 days).
+3. For repeating work—such as weekly hoeing or pruning—enable **Repeat**, enter the **Interval in days**, and choose under **Repeat until** whether to generate a fixed **Number of tasks** (up to 1000 per template and planting plan) or repeat until **Start harvesting** or **Finish harvesting**.
+
+Each occurrence is created as its own task that can be checked off or rescheduled independently. Deleting a template later keeps already completed tasks and manually edited dates.
+
 ## Crop library
 
 The crop library contains community-maintained crops that every project can use.

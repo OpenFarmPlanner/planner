@@ -590,6 +590,31 @@
         "metaTitle": "Primi passi – Manuale – OpenFarmPlanner",
         "description": "Crea un account o avvia la demo, configura il tuo primo progetto e arriva in pochi passi al tuo primo piano colturale."
       },
+      "seasonCycle": {
+        "title": "Una stagione con OpenFarmPlanner",
+        "metaTitle": "Una stagione con OpenFarmPlanner – Manuale – OpenFarmPlanner",
+        "description": "L’intero ciclo stagionale raccontato con un orto fittizio: pianificare, ordinare, coltivare, raccogliere, analizzare e preparare la stagione successiva."
+      },
+      "movingFromSpreadsheets": {
+        "title": "Passare dai fogli di calcolo",
+        "metaTitle": "Passare dai fogli di calcolo – Manuale – OpenFarmPlanner",
+        "description": "Passa da Excel o LibreOffice nell’ordine corretto: superfici coltivate, colture e piani di coltivazione partendo dalla stagione più vecchia."
+      },
+      "terms": {
+        "title": "Termini chiave",
+        "metaTitle": "Termini chiave – Manuale – OpenFarmPlanner",
+        "description": "Specie coltivata, coltura e varietà, biblioteca delle colture con collegamento e blocco dei valori, stagione e date pianificate ed effettive."
+      },
+      "entryByRole": {
+        "title": "Iniziare per area di lavoro",
+        "metaTitle": "Iniziare per area di lavoro – Manuale – OpenFarmPlanner",
+        "description": "Guide brevi per pianificazione, raccolta e resa e membri del team nella pratica quotidiana, distinte dai ruoli di permesso del progetto."
+      },
+      "workingAsATeam": {
+        "title": "Lavorare in squadra",
+        "metaTitle": "Lavorare in squadra – Manuale – OpenFarmPlanner",
+        "description": "Chi inserisce cosa, ruoli Membro e Amministratore, cronologia delle versioni e buone abitudini per lavorare insieme in azienda."
+      },
       "projectsAndSeasons": {
         "title": "Progetti e stagioni",
         "metaTitle": "Progetti e stagioni – Manuale – OpenFarmPlanner",

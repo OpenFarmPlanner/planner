@@ -18,4 +18,15 @@ As séries pertencem sempre a uma **época**. O que alterar numa tabela fica atu
 - O **?** junto ao título da página explica os conceitos principais da página e liga ao capítulo correspondente deste manual.
 - `Ctrl` + `K` ou `Alt` + `K` pesquisa ações; `?` mostra todos os atalhos de teclado. Ver [Atalhos de teclado e gestos](manual:shortcuts-and-gestures).
 
+## Guia prático
+
+Seis capítulos curtos orientam-no no uso diário da exploração:
+
+- [Primeiros passos](manual:getting-started): testar a demonstração, criar conta, configuração em cinco passos e lista para a primeira semana.
+- [Uma época com o OpenFarmPlanner](manual:season-cycle): o ciclo anual desde o planeamento até à colheita e mudança de época numa exploração de exemplo.
+- [Migrar de folhas de cálculo](manual:moving-from-spreadsheets): preparação, ordem certa de importação e diferenças entre importações.
+- [Termos-chave](manual:terms): espécie, cultura, variedade, biblioteca de culturas, fixar campos, época e datas planeadas e reais.
+- [Começar por área de trabalho](manual:entry-by-role): pontos de partida breves para planeamento, colheita e equipa de campo.
+- [Trabalhar em equipa](manual:working-as-a-team): funções, permissões e rotinas úteis na exploração.
+
 > É a primeira vez? Comece pelos [Primeiros passos](manual:getting-started) e experimente tudo na demonstração, sem registo.

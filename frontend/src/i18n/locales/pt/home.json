@@ -590,6 +590,31 @@
         "metaTitle": "Primeiros passos – Manual – OpenFarmPlanner",
         "description": "Criar uma conta ou iniciar a demonstração, configurar o primeiro projeto e chegar em poucos passos ao primeiro plano de cultivo."
       },
+      "seasonCycle": {
+        "title": "Uma época com o OpenFarmPlanner",
+        "metaTitle": "Uma época com o OpenFarmPlanner – Manual – OpenFarmPlanner",
+        "description": "Todo o ciclo de uma época contado através de uma quinta hortícola fictícia: planear, encomendar, cultivar, colher, rever e preparar a época seguinte."
+      },
+      "movingFromSpreadsheets": {
+        "title": "Migrar de folhas de cálculo",
+        "metaTitle": "Migrar de folhas de cálculo – Manual – OpenFarmPlanner",
+        "description": "Migre a partir do Excel ou LibreOffice na ordem certa: áreas de cultivo, culturas e planos de cultivo da época mais antiga para a mais recente."
+      },
+      "terms": {
+        "title": "Termos-chave",
+        "metaTitle": "Termos-chave – Manual – OpenFarmPlanner",
+        "description": "Espécie cultivada, cultura e variedade, biblioteca de culturas com ligação e fixação de valores, época e datas planeadas face às reais."
+      },
+      "entryByRole": {
+        "title": "Começar por área de trabalho",
+        "metaTitle": "Começar por área de trabalho – Manual – OpenFarmPlanner",
+        "description": "Guias curtos para planeamento, colheita e rendimento e membros da equipa no dia a dia, distintos dos papéis de permissão do projeto."
+      },
+      "workingAsATeam": {
+        "title": "Trabalhar em equipa",
+        "metaTitle": "Trabalhar em equipa – Manual – OpenFarmPlanner",
+        "description": "Quem regista o quê, papéis de Membro e Administrador, histórico de versões e rotinas úteis para trabalhar em equipa na exploração."
+      },
       "projectsAndSeasons": {
         "title": "Projetos e épocas",
         "metaTitle": "Projetos e épocas – Manual – OpenFarmPlanner",
