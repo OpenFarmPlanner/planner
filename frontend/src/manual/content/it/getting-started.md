@@ -22,6 +22,26 @@ In un nuovo progetto, la **Panoramica** mostra la lista «Avvio del progetto». 
 
 Dopo, la Panoramica mostra le attività della stagione attiva.
 
+## Configurazione in cinque passi
+
+Quando imposti la tua vera azienda, segui questo ordine:
+
+1. **Impostare progetto e modello di stagione:** controlla nelle [Impostazioni progetto](manual:projects-and-seasons#stagioni) in quale mese inizia la tua stagione.
+2. **Creare o importare le superfici:** inserisci siti, parcelle e aiuole in [Superfici coltivate](manual:growing-areas) o importale da fogli di calcolo ([Passare dai fogli di calcolo](manual:moving-from-spreadsheets)).
+3. **Preparare le colture:** importa le colture comuni dalla [Biblioteca delle colture](manual:crops#biblioteca-delle-colture) o dal tuo foglio e aggiungi, se utile, [Modelli di attività](manual:crops#modelli-di-attivita-e-attivita-ricorrenti).
+4. **Creare le prime serie:** pianifica le prime serie in [Piani colturali](manual:planting-plans) e controlla occupazione e rotazione nel [Calendario colturale](manual:planting-plans#calendario-colturale).
+5. **Controllare il fabbisogno e invitare il team:** verifica [Fabbisogno di sementi e piantine](manual:purchasing) e invita i collaboratori nelle [Impostazioni progetto](manual:working-as-a-team#ruoli-e-permessi-del-progetto).
+
+## Lista per la tua prima settimana
+
+- **Giorno 1:** provare la demo o creare il proprio progetto e verificare il modello di stagione.
+- **Giorno 2:** inserire parcelle e aiuole (o almeno un primo blocco) in [Superfici coltivate](manual:growing-areas).
+- **Giorno 3:** importare le colture e varietà principali dalla [Biblioteca delle colture](manual:crops#biblioteca-delle-colture) o da fogli di calcolo.
+- **Giorno 4:** pianificare un primo gruppo di colture in [Piani colturali](manual:planting-plans) e verificare il [Calendario colturale](manual:planting-plans#calendario-colturale).
+- **Giorno 5:** rivedere le attività nella **Panoramica**, invitare una prima persona ([Lavorare in squadra](manual:working-as-a-team)) e installare OpenFarmPlanner come app sullo smartphone.
+
+Per vedere come tutti i passaggi si collegano nell’arco dell’anno, leggi [Una stagione con OpenFarmPlanner](manual:season-cycle); per le definizioni, consulta [Termini chiave](manual:terms).
+
 ## Le attività nella Panoramica
 
 Le tue serie generano attività di vivaio, semina, trapianto e raccolta. La Panoramica le ordina in **Da fare**, **In corso** e **Completate**.

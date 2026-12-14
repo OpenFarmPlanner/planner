@@ -108,9 +108,10 @@ or says in its description why the manual stays unchanged
 The search field above the chapter list searches all chapters of the page's
 language. It follows the [search rules](search.md): the same normalization
 (case, diacritics), every term must occur (AND), and a term may occur inside a
-word. Each `##`/`###` section is one entry. Sections whose heading contains a
-term (for a chapter's introduction: its title) rank first, then reading order
-applies.
+word. Each `##`/`###` section is one entry. Ranking: a heading (for a chapter's
+introduction: its title) with a word starting with a term, then a heading
+containing the term mid-word, then a section text with a word-start match, then
+other text matches; reading order breaks ties.
 Results link to the section's anchor.
 
 The index is built in the browser from the same Markdown on the first query,

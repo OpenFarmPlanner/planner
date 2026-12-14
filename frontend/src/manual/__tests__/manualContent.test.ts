@@ -156,4 +156,24 @@ describe('manual search', () => {
     expect(searchManual(index, 'zeitraume').some((hit) => hit.entry.anchor === 'saisonale-zeitraume')).toBe(true);
     expect(searchManual(index, '   ')).toEqual([]);
   });
+
+  it('indexes the practical-guide chapters and crop task templates', () => {
+    expect(searchManual(index, 'bachwiese').map((hit) => hit.entry.chapter)).toEqual(
+      expect.arrayContaining(['season-cycle', 'moving-from-spreadsheets']),
+    );
+    expect(searchManual(index, 'aufgabenvorlagen').some((hit) => hit.entry.chapter === 'crops')).toBe(true);
+    expect(searchManual(index, 'projektrollen').some((hit) => hit.entry.chapter === 'working-as-a-team')).toBe(true);
+  });
+
+  it('ranks word-start hits like API ahead of incidental mid-word matches like Kapitel', () => {
+    const topFive = searchManual(index, 'API', 5);
+    expect(topFive.some((hit) => hit.entry.chapter === 'import-and-export' && hit.entry.heading === 'Programmierschnittstelle')).toBe(true);
+  });
+});
+
+describe('practical getting-started guide', () => {
+  it.each(MANUAL_LANGUAGES)('uses the same fictional farm across season-cycle and moving-from-spreadsheets in %s', (language) => {
+    expect(chapterText(language, 'season-cycle')).toContain('Bachwiese');
+    expect(chapterText(language, 'moving-from-spreadsheets')).toContain('Bachwiese');
+  });
 });
