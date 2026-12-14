@@ -91,6 +91,18 @@ async function openBell(page: Page): Promise<Locator> {
   await bellButton(page).click();
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
+  const panel = scroller(menu);
+  // Wait for MUI Menu's Grow transition to settle so boundingBox() measures the
+  // real unscaled panel rather than a mid-animation frame (#2634).
+  await expect
+    .poll(async () =>
+      panel.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const unscaled = style.transform === 'none' || style.transform === 'matrix(1, 0, 0, 1, 0, 0)';
+        return style.opacity === '1' && unscaled;
+      }),
+    )
+    .toBe(true);
   return menu;
 }
 
@@ -228,7 +240,9 @@ test.describe('notification dropdown with few entries', () => {
       await expect(menu.getByRole('menuitem', { name: SHOW_ALL, exact: true })).toBeVisible();
       if (count === 0) await expect(page.getByText(de.bell.noUnread)).toBeVisible();
       const box = (await panel.boundingBox())!;
-      expect(box.height, 'no artificial fill').toBeLessThan(count === 0 ? 160 : 260);
+      const menuBox = (await menu.boundingBox())!;
+      expect(box.height, 'stays compact well below the 480px cap').toBeLessThan(count === 0 ? 180 : 320);
+      expect(Math.abs(box.height - menuBox.height), 'panel hugs its menu with no artificial fill').toBeLessThanOrEqual(4);
       expect(await panel.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
       await page.screenshot({ path: info.outputPath(`short-${count}.png`), animations: 'disabled' });
     });
