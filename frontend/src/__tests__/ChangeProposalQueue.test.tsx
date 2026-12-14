@@ -801,6 +801,41 @@ describe('ChangeProposalQueue field-group review', () => {
     expect(within(dialog()).getByRole('button', { name: 'Ablehnen' })).toBeEnabled();
   });
 
+  it('shows the name hints and the contributor explanation of a new variety (#2421)', async () => {
+    const user = userEvent.setup();
+    const item = proposal({ id: 20 });
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(groupReview(item, {
+        name_suggestions: [{
+          id: 91, name: 'Möhre', variety: 'Nantaise 2/Milan', version: 2, kind: 'composite_name',
+          matched_name: 'Nantaise 2/Milan', matched_trade_name: null,
+        }],
+        type_name_match: { name: 'Möhre', source: 'name', language_code: '' },
+        contributor_note: 'Andere Züchtung',
+      })),
+    });
+    await openReview(user);
+
+    const hints = await within(dialog()).findByTestId('proposal-name-hints');
+    expect(within(hints).getByText('Mögliche Dubletten nach Namensähnlichkeit')).toBeVisible();
+    expect(within(hints).getByText('Möhre (Nantaise 2/Milan)')).toBeVisible();
+    expect(within(hints).getByText(/Zusammengesetzter Name: „Nantaise 2\/Milan“/)).toBeVisible();
+    expect(within(hints).getByText(/Der Sortenname entspricht dem Namen der Kulturart/)).toBeVisible();
+    expect(within(hints).getByText('Anmerkung der einreichenden Person: Andere Züchtung')).toBeVisible();
+    expect(within(hints).getByRole('link', { name: 'Eintrag ansehen' }))
+      .toHaveAttribute('href', '/app/crop-library?cropId=91');
+  });
+
+  it('shows no name hint box for an ordinary review', async () => {
+    const user = userEvent.setup();
+    const item = proposal({ id: 21 });
+    renderQueue({ proposals: [item], loadReview: () => Promise.resolve(groupReview(item)) });
+    await openReview(user);
+
+    expect(within(dialog()).queryByTestId('proposal-name-hints')).toBeNull();
+  });
+
   it('shows revision chip and merge candidates, allowing merge only for same-contributor duplicates (#2416)', async () => {
     const user = userEvent.setup();
     const item = proposal({ id: 10, revision: 3 });

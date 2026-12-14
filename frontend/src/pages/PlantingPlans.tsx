@@ -1244,21 +1244,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
           const option = cultivationTypeOptions.find((item) => item.value === value);
           return option?.shortLabel ?? "";
         },
-        cellClassName: (params) => {
-          const option = cultivationTypeOptions.find((item) => item.value === params.value);
-          return option && option.shortLabel !== option.label ? FULL_CELL_TOOLTIP_CELL_CLASS : "";
-        },
         renderCell: (params) => {
           const formattedValue =
             typeof params.formattedValue === "string" ? params.formattedValue : "";
-          const option = cultivationTypeOptions.find((item) => item.value === params.value);
-          if (option && option.shortLabel !== option.label) {
-            return (
-              <FullCellTooltip title={option.label} cellHasFocus={params.hasFocus}>
-                <CellHint marked><SearchHighlightedText text={formattedValue} /></CellHint>
-              </FullCellTooltip>
-            );
-          }
           return <SearchHighlightedText text={formattedValue} />;
         },
         renderEditCell: (params) => {

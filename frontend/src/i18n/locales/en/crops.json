@@ -2003,6 +2003,22 @@
       "reviewNoticeMixed": "New entries and missing values are published directly. Changes to existing or protected values are reviewed by the moderation team first.",
       "contribute": "Contribute"
     },
+    "nameHints": {
+      "intro": "Similar variety names already exist for this crop species. Check whether it is the same variety. This is only a hint; moderators review the entry.",
+      "kind": {
+        "spelling_variant": "Same name apart from accents, punctuation or spacing: “{{name}}”",
+        "composite_name": "Composite name: “{{name}}”",
+        "similar_spelling": "Similar spelling: “{{name}}”"
+      },
+      "tradeName": "Recorded as a trade name ({{language}}).",
+      "typeName": "The variety name matches the name of the crop species (“{{name}}”). It can be a real variety; moderators will review the entry.",
+      "reasonLabel": "Why is it a distinct variety? (optional)",
+      "reasonHelper": "Shown to moderators.",
+      "moderation": {
+        "title": "Possible duplicates by name similarity",
+        "contributorNote": "Note from the contributor: {{note}}"
+      }
+    },
     "filters": {
       "variety": "Variety",
       "nutrientDemand": "Nutrient demand",

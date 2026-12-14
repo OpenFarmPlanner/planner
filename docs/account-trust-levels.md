@@ -24,6 +24,7 @@ for every account ([Rate limits](#rate-limits)).
 - [Risk-based contributions](#risk-based-contributions) (#2419)
   - [Activation](#activation)
 - [Retention of trust and moderation data](#retention-of-trust-and-moderation-data) (#2531)
+- [Privacy policy text and information notice](#privacy-policy-text-and-information-notice) (#2528)
 - [Provenance flags](#provenance-flags)
 - [Registration hardening](#registration-hardening) (incl. activation email resend)
 - [Settings reference](#settings-reference)
@@ -580,8 +581,9 @@ notifications are those of a single approval
   has a conflicting group (`conflict`), gives an invalid entry (`invalid`),
   has no recorded base (`unknown_base`), duplicates a published identity
   (`identity_conflict`), changes a protected group (`protected`, #2418), has
-  another pending proposal for the same entry or identity
-  (`possible_duplicate`, #2416) or waits for an unpublished general entry
+  another pending proposal for the same entry or identity, a similar name
+  within its species or the crop type's own name (`possible_duplicate`,
+  #2416, #2421) or waits for an unpublished general entry
   (`dependency_pending`). A waiting variety is eligible when its general
   entry's proposal is selected and eligible too. Nothing is ever approved in
   part: a bulk approval sends no `group_decisions`, so proposals needing a
@@ -734,11 +736,15 @@ germination temperature waits as an edit proposal. No intermediate state is
 invalid: the variety exists only once its identity is accepted, and an
 override that is not yet accepted is simply inherited.
 
-**Duplicates without fuzzy detection.** #2421 (fuzzy duplicate detection) is
-not available yet, so identity checks are exact (normalized name and
-variety); an existing pending identity, an exact duplicate, a proposed crop
-species (`species_pending`) or an ambiguous identity sends the whole
-publication to review.
+**Duplicates and name hints.** The identity checks stay exact (normalized
+name and variety, trade names included) and block. Beyond them, #2421 adds
+advisory name hints for a new variety within its species (see
+[Crop library architecture](./crop-library-architecture.md#name-hints-for-new-varieties)):
+a hint never blocks, but an existing pending identity, an exact duplicate, a
+similar name (`possible_duplicate`), a variety named like its crop type
+(`identity_ambiguous`), a proposed crop species (`species_pending`) or an
+ambiguous identity sends the whole publication to review, whatever the
+contributor explains.
 
 **Budgets.** The #2376 write budgets apply to every route
 (`is_library_write` now also counts `link-public-crop` with shared fields).
@@ -810,7 +816,7 @@ classification is needed for moderating it. No other retention exception,
 hashed ban list, reputation score or automatic promotion exists.
 
 The privacy policy text for this rule is published by #2528 from the strings
-fixed in #2531; this implementation matches them, including the 14-day
+fixed in #2531 ([see below](#privacy-policy-text-and-information-notice)); this implementation matches them, including the 14-day
 recovery window of the final deletion ([account-deletion.md](./account-deletion.md)).
 
 ### What is stored, why and for how long
@@ -894,6 +900,97 @@ a day** in production and staging and a non-zero exit **alerts the operator**
 the same way as the other nightly jobs; two consecutive failed runs use up the
 two-day lead. Production activation of contributor trust (#2528) presupposes
 this schedule.
+
+## Privacy policy text and information notice
+
+Issue #2528 corrects the privacy policy and informs existing accounts. The
+owner decided on 2026-12-11 to **inform, not to ask for renewed consent**.
+
+### What the policy says now
+
+All in `legal.privacy.sections` of the seven `home.json` bundles, rendered by
+`PrivacyPolicyPage`:
+
+| Key | Content |
+| --- | --- |
+| `publicLibrary.bullets.moderation` | Replaces the false "no review" promise (`noReview`): contributions may be published at once in whole or in part or reviewed first, may be reviewed afterwards, undone or removed, and further contributions of an account may need prior review or be blocked (library only) |
+| `publicLibrary.trustHeading` / `trust` | The internal trust level and the moderation history (previous and new level, time, reason, moderator), Art. 6(1)(f) GDPR, internal access only |
+| `publicLibrary.objectionHeading` / `objection` | Right to object under Art. 21 GDPR for this processing, via the existing contact address |
+| `storageDuration.storageHeading` / `storage` | The retention rule of [the section above](#retention-of-trust-and-moderation-data): six months at the latest after supersession, the 14-day recovery window of the final deletion |
+
+The texts are the strings fixed in #2528 and #2531, used verbatim; a change
+of wording is a change of the privacy policy and needs the owner. They
+describe only the manual process: no automatic promotion, no score.
+
+### Version stamp and consent
+
+`legal.privacy.version` (all seven languages) and
+`CURRENT_VERSIONS[DOCUMENT_PRIVACY]` in `accounts/consent.py` carry the same
+date. Privacy stays out of `REQUIRED_DOCUMENTS`: bumping its stamp asks for no
+acceptance, and Terms are not asked again.
+
+### The notice
+
+An existing account sees one dismissible dialog (`PrivacyNoticeDialog`,
+mounted in `RootLayout`) with the title, text, a link to the policy in the
+current language and a close button. Copy: `legal.privacy.notice.*`.
+
+- **Effective date.** `PRIVACY_TRUST_NOTICE_EFFECTIVE_DATE` (ISO date) is the
+  only source. The API reports it as `privacy_notice.effective_date`; the
+  frontend formats it for the UI language and interpolates `{{effectiveDate}}`.
+  Empty or invalid means no notice is delivered: no date is ever invented.
+- **Who.** Accounts created before the effective date, except guest demos.
+  Accounts created on or after it saw the policy when they registered.
+- **Once.** Closing it (button, header icon, Escape or backdrop) stores the
+  notice ID in `UserProjectSettings.dismissed_policy_notice`
+  (`POST /auth/policy-notice/dismiss/`). Nothing else is stored: no
+  `DocumentConsent`, no change to `pending_consents`, no loss of access. A
+  later, different notice needs a new ID and its own copy
+  (`accounts/policy_notices.py`).
+- **Order.** It waits while the first-run season setup is open and keeps the
+  What's New overview from opening on top of it.
+
+### Rollout (activation boundary)
+
+The processing boundary is production activation of
+`CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED`, not merge order. Before switching it
+on in production:
+
+1. the privacy text and its version stamp are deployed;
+2. `PRIVACY_TRUST_NOTICE_EFFECTIVE_DATE` is set to the coordinated date and
+   the notice has been delivered for the lead time the owner chose;
+3. the daily `purge_deleted_accounts` schedule exists in Ops (see
+   [the cleanup](#the-cleanup));
+4. the owner has confirmed the assessment below.
+
+A later notice does not retroactively authorise earlier processing. No email
+is sent by this change. Whether accounts that do not return before activation
+get an account-related email (title, text and link above, in the recipient's
+language, normal email shell) is an owner decision recorded with the rollout
+date; this text is the source if it is needed.
+
+### Legitimate-interest assessment (draft, owner review required)
+
+Not complete until the owner has confirmed it; the notice wording does not
+replace it.
+
+- **Purposes:** quality of the public library, protection against abusive
+  contributions, review of moderation decisions.
+- **Data and access:** current level, and per decision from/to level, time,
+  a factual reason and the moderator; internal, moderators only; never public,
+  not part of the self-service export.
+- **Less intrusive alternatives:** none equally effective was found for
+  restricting an abusive account; no score, no automatic promotion and no
+  ban list of hashed identifiers are used.
+- **Impact and expectations:** a restriction changes only how contributions
+  to the public library are routed; private projects are unaffected. The old
+  "no review" promise was already inaccurate; the corrected text and the
+  notice address that.
+- **Storage limitation:** [six calendar months](#retention-of-trust-and-moderation-data)
+  after supersession; deletion with the account after the 14-day window.
+- **Human review and rights:** every change is a moderator decision with a
+  reason; access and correction requests and Art. 21 objections go to the
+  contact address and are assessed by a person.
 
 ## Provenance flags
 
@@ -1221,6 +1318,7 @@ All are read from the environment in `backend/config/settings.py`.
 | `TRUSTED_PROXY_UPSTREAM_CIDRS` | *(empty)* | Additional proxy hops skipped only behind a trusted immediate peer |
 | `TRUSTED_PROXY_IP_HEADER` | `HTTP_CF_CONNECTING_IP` | Deprecated compatibility setting; ignored for identity |
 | `CACHE_REDIS_URL` | *(empty)* | Redis used for rate limits and registration counters, shared by all Gunicorn workers. Required as soon as more than one worker runs, otherwise every limit is multiplied by the worker count. If Redis is unreachable, limits lapse and the app keeps working (`config.cache.FailOpenRedisCache`). Empty uses Django's per-process cache (development, tests) |
+| `PRIVACY_TRUST_NOTICE_EFFECTIVE_DATE` | *(empty)* | ISO date named in the [privacy information notice](#privacy-policy-text-and-information-notice) (#2528); empty delivers no notice |
 | `CROP_LIBRARY_CONTRIBUTOR_TRUST_ENABLED` | `False` | Activates [risk-based contributions and contributor trust](#activation) (#2419); production only after #2528 and #2531 |
 | `TURNSTILE_SITE_KEY` | *(empty)* | This deployment's Turnstile widget key; must match the frontend's `VITE_TURNSTILE_SITE_KEY` |
 | `TURNSTILE_SECRET_KEY` | *(empty)* | Turnstile secret; when set, registration requires a verified token |
@@ -1253,11 +1351,11 @@ Stated plainly so nobody re-derives them from the code:
   becomes unreachable from the UI, so a backlog that deep needs a "load more"
   control before it can be worked through. The queue's filters (#2394) work
   on the loaded page only.
-- **Exact duplicate detection only.** Until #2421 adds fuzzy matching, a
-  near-duplicate spelling of an existing entry is not recognized as a
-  possible duplicate and can publish directly as a new entry (general or
-  variety for an official species); moderators catch it in the recent-live
-  feed and revert it.
+- **Name hints are advisory.** Close spellings, composite names and
+  type-name matches of a new variety (#2421) route it to review, but only
+  within the same species and only up to the documented bounds; a different
+  spelling beyond them can still publish directly as a new entry, and
+  moderators catch it in the recent-live feed and revert it.
 - **The live feed is a review aid, not a queue.** Unseen live contributions
   are counted in the summary notification, but nothing forces a moderator to
   look at them.

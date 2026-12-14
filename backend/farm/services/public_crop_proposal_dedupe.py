@@ -49,6 +49,10 @@ OUTCOME_UNCHANGED = 'unchanged'
 OUTCOME_NO_OP = 'no_op'
 OUTCOME_WITHDRAWN = 'withdrawn'
 
+# The contributor's own words with a new publication (e.g. why it is a distinct
+# cultivar, #2421). Private approval metadata shown only in the moderator review.
+CONTRIBUTOR_NOTE_KEY = '_contributor_note'
+
 _MAX_CONSOLIDATION_EVENTS = 100
 _RESTORE_VERSION_KEY = '_restore_version'
 _RESTORE_BASE_VERSION_KEY = '_restore_base_version'
@@ -834,7 +838,9 @@ def _update_existing_new_publish(
         crop_species_id=crop_species.pk if crop_species else None,
         original_language_code=original_language_code,
     )
-    meta_keys = ('_variety_parent', '_batch_public_parent_id', '_publish_as_general')
+    meta_keys = (
+        '_variety_parent', '_batch_public_parent_id', '_publish_as_general', CONTRIBUTOR_NOTE_KEY,
+    )
     existing_meta = {key: (existing.proposed_data or {}).get(key) for key in meta_keys}
     next_meta = {key: proposed_data.get(key) for key in meta_keys}
     merged_prov, prov_changed = _merge_proposed_provenance(
@@ -922,6 +928,8 @@ def submit_new_publish_proposal(
         '_source_crop_id': crop.pk,
         '_publish_as_general': publish_as_general,
     }
+    if reason:
+        proposed_data[CONTRIBUTOR_NOTE_KEY] = reason
     if parent_decision is not None:
         proposed_data['_variety_parent'] = parent_decision
         proposed_data['_source_updated_at'] = crop.updated_at.isoformat()

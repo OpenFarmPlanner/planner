@@ -189,7 +189,10 @@ access to the crop-library moderation queue:
   against the base revision (identical to the moderation UI),
   `decision_history`, `moderator_comments`, privacy-safe `contributor`
   (`display_name` and `trust_level` only, never email or private account data),
-  `possible_duplicates`, `merge_candidates` (same-contributor duplicates with
+  `possible_duplicates`, `review.name_suggestions` / `review.type_name_match` /
+  `review.contributor_note` (advisory name hints of a new variety within its
+  species and the contributor's own explanation, #2421),
+  `merge_candidates` (same-contributor duplicates with
   `can_merge: true` and privacy-safe cross-contributor/identity overlaps with
   `can_merge: false`), `curation_status`, `field_provenance`, and
   `available_actions` (the actions the caller could perform in the web UI, e.g.

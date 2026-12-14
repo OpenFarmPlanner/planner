@@ -3,22 +3,29 @@ category = "fixed"
 highlight = false
 
 [text.de]
+title = "Tastaturfokus nach „Was ist neu?“"
 summary = "Nach „Was ist neu?“ kehrt der Tastaturfokus zum vorherigen Bedienelement zurück. War keines aktiv, landet er auf „Mehr“."
 
 [text.en]
+title = "Keyboard focus after closing What's New"
 summary = "Closing the automatic What's New overview returns keyboard focus to the previous control, or to the More menu if no control was focused."
 
 [text.es]
+title = "Foco del teclado al cerrar Novedades"
 summary = "Al cerrar el resumen automático de novedades, el foco del teclado vuelve al control anterior o al menú Más si no había ningún control enfocado."
 
 [text.fr]
+title = "Focus clavier après la fermeture des nouveautés"
 summary = "En fermant l’aperçu automatique des nouveautés, le focus clavier revient à la commande précédente ou au menu Plus si aucune commande n’avait le focus."
 
 [text.it]
+title = "Focus da tastiera alla chiusura di Novità"
 summary = "Chiudendo il riepilogo automatico delle novità, il focus della tastiera torna al controllo precedente o al menu Altro se nessun controllo era attivo."
 
 [text.nl]
+title = "Toetsenbordfocus na sluiten van Wat is er nieuw"
 summary = "Na het sluiten van het automatische overzicht met nieuws gaat de toetsenbordfocus terug naar het vorige bedieningselement of naar het menu Meer."
 
 [text.pt]
+title = "Foco do teclado ao fechar as novidades"
 summary = "Ao fechar a vista geral automática das novidades, o foco do teclado regressa ao controlo anterior ou ao menu Mais quando nenhum controlo tinha o foco."

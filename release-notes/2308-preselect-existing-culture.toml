@@ -4,22 +4,29 @@ highlight = false
 link = "/app/crop-library"
 
 [text.de]
+title = "Passende Projektkultur vorausgewählt"
 summary = "Beim Import aus der Kulturbibliothek ist eine eindeutig passende Kultur deines Projekts jetzt vorausgewählt. Gibt es mehrere, wählst du weiterhin selbst."
 
 [text.en]
+title = "Matching project crop preselected on import"
 summary = "When importing from the crop library, a clearly matching crop in your project is now preselected. If several match, you still choose."
 
 [text.fr]
+title = "Culture correspondante présélectionnée à l’import"
 summary = "Lors d'un import depuis la bibliothèque, une culture du projet clairement correspondante est désormais présélectionnée. S'il y en a plusieurs, vous choisissez."
 
 [text.es]
+title = "Cultivo coincidente preseleccionado al importar"
 summary = "Al importar de la biblioteca, un cultivo de tu proyecto que coincide claramente ya viene preseleccionado. Si coinciden varios, sigues eligiendo tú."
 
 [text.it]
+title = "Coltura corrispondente preselezionata all’import"
 summary = "Importando dalla biblioteca, una coltura del progetto chiaramente corrispondente ora è preselezionata. Se ne corrispondono diverse, scegli tu."
 
 [text.pt]
+title = "Cultura correspondente pré-selecionada"
 summary = "Ao importar da biblioteca, uma cultura do projeto claramente correspondente fica agora pré-selecionada. Se houver várias, continua a ser preciso escolher."
 
 [text.nl]
+title = "Passend projectgewas voorgeselecteerd bij import"
 summary = "Bij een import uit de bibliotheek is een duidelijk passend gewas uit je project nu voorgeselecteerd. Passen er meerdere, dan kies je zelf."

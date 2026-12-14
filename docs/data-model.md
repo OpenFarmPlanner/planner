@@ -48,6 +48,7 @@ erDiagram
   independent of project membership and project content. The Italian (0017),
   Portuguese (0018) and Dutch (0019) migrations extend choices only; forward and reverse SQL are
   no-ops. They do not rewrite preferences or crop data.
+- `UserProjectSettings.dismissed_policy_notice` (migration 0025) holds the ID of the newest privacy information notice the account closed. It informs only and is never a consent ([account-trust-levels.md](./account-trust-levels.md#privacy-policy-text-and-information-notice)).
 - Account hints also belong to `UserProjectSettings`. Migration 0020 adds
   `retired_hints` for the bounded lesson IDs, `hint_generation` for the reset
   revision, and `table_edit_hint_display_ids` for up to three display receipts
