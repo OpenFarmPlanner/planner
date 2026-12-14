@@ -164,6 +164,11 @@ describe('manual search', () => {
     expect(searchManual(index, 'aufgabenvorlagen').some((hit) => hit.entry.chapter === 'crops')).toBe(true);
     expect(searchManual(index, 'projektrollen').some((hit) => hit.entry.chapter === 'working-as-a-team')).toBe(true);
   });
+
+  it('ranks word-start hits like API ahead of incidental mid-word matches like Kapitel', () => {
+    const topFive = searchManual(index, 'API', 5);
+    expect(topFive.some((hit) => hit.entry.chapter === 'import-and-export' && hit.entry.heading === 'Programmierschnittstelle')).toBe(true);
+  });
 });
 
 describe('practical getting-started guide', () => {
