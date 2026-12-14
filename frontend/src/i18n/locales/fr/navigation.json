@@ -401,7 +401,8 @@
       "nextRegion": "Zone de focus suivante",
       "previousRegion": "Zone de focus précédente",
       "nextControl": "Commande suivante ou précédente",
-      "closeDialog": "Fermer la boîte de dialogue ou le menu"
+      "closeDialog": "Fermer la boîte de dialogue ou le menu",
+      "saveRow": "Enregistrer la ligne"
     },
     "currentRegionShortcutsTitle": "Zone de focus actuelle",
     "allPageShortcutsTitle": "Raccourcis propres à la page",

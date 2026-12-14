@@ -47,6 +47,7 @@ Scope: `frontend/src`
 | `Alt+U` / `Alt+R` / `Alt+A` | AI complete / re-research / complete all crops | `pages/Crops.tsx` |
 | `Ctrl+Enter` / `Cmd+Enter` | Save notes drawer | `components/data-grid/NotesDrawer.tsx` |
 | `Ctrl+S` / `Cmd+S` | Save grid row while editing | `components/data-grid/DataGrid.tsx` |
+| `Ctrl+Enter` / `Cmd+Enter` | Save the edited grid row from any editor, dropdowns included | `components/data-grid/DataGrid.tsx`, `components/hierarchy/hooks/useHierarchyGridKeyboard.ts` (matcher: `components/data-grid/rowSaveShortcut.ts`) |
 | `Esc` | Close dialogs / cancel edit in many places | `CommandPalette.tsx`, `App.tsx`, `pages/Crops.tsx`, several dialogs/components |
 | `Esc` (while dragging a bar) | Cancel the calendar drag; all bars of the planting plan return to their stored dates | `gantt-chart/src/components/task/TaskRow/index.tsx` (`handleDragKeyDown`) |
 

@@ -401,7 +401,8 @@
       "nextRegion": "Região de foco seguinte",
       "previousRegion": "Região de foco anterior",
       "nextControl": "Controlo seguinte ou anterior",
-      "closeDialog": "Fechar diálogo ou menu"
+      "closeDialog": "Fechar diálogo ou menu",
+      "saveRow": "Guardar linha"
     },
     "currentRegionShortcutsTitle": "Região de foco atual",
     "allPageShortcutsTitle": "Atalhos específicos da página",

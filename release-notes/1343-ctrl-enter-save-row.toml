@@ -1,0 +1,25 @@
+id = "1343-ctrl-enter-save-row"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Mit Strg+Eingabe speicherst du eine bearbeitete Tabellenzeile jetzt aus jeder Zelle, auch wenn eine Auswahlliste wie Licht oder Bodenfeuchte den Fokus hat."
+
+[text.en]
+summary = "Press Ctrl+Enter to save an edited table row from any cell, even while a dropdown such as light or soil moisture has the focus."
+
+[text.fr]
+summary = "Ctrl+Entrée enregistre une ligne de tableau modifiée depuis n’importe quelle cellule, même si une liste déroulante comme la lumière en a le focus."
+
+[text.es]
+summary = "Con Ctrl+Intro guardas una fila de tabla editada desde cualquier celda, incluso cuando una lista desplegable como la luz o la humedad del suelo tiene el foco."
+
+[text.it]
+summary = "Con Ctrl+Invio salvi una riga di tabella modificata da qualsiasi cella, anche quando il focus è su un menu a tendina come luce o umidità del suolo."
+
+[text.pt]
+summary = "Prima Ctrl+Enter para guardar uma linha de tabela editada a partir de qualquer célula, mesmo quando uma lista como a luz tem o foco."
+
+[text.nl]
+summary = "Met Ctrl+Enter sla je een bewerkte tabelrij op vanuit elke cel, ook als een keuzelijst zoals licht of bodemvocht de focus heeft."
