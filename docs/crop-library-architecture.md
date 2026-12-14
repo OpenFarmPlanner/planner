@@ -2887,7 +2887,15 @@ skip it. The batch default applies to ready rows that have no individual
 decision. A refreshed preview retains a reviewed target only while it can
 verify the same public version and local snapshot. The preview shows ready, needs-review and skipped counts and explains
 which entries will be excluded. Already linked entries stay unchanged and show
-whether a library update is available.
+whether a library update is available. A row marked "Linked · update available"
+(`project_import_status.is_up_to_date` is false) also offers **Update**
+(`BatchImportUpdateAction`). It opens the single-entry update flow
+(`usePublicCropUpdate` / `PublicCropUpdateDialog`, with version check, local and
+pinned values) for that row's project crop only, even while **Import** is
+disabled. It is not part of the batch plan. After an update the preview reloads
+in place, so the row statuses refresh while the selection, individual choices
+and **Include varieties** stay, and **Import** is disabled until the reload
+finishes. Bulk updates from My crops are a separate workflow.
 
 `POST /api/public-crops/import-batch/` takes `expected_project_id`, a client UUID
 in `request_id`, and explicit `groups` containing `parent_id` and versioned
