@@ -93,10 +93,15 @@ test.describe('reopening a saved plan before the refresh arrives', () => {
     await gotoAppPage(page, '/app/planting-plans', 'Anbaupläne');
 
     let releaseRefresh: () => void = () => undefined;
+    let markRefreshIntercepted: () => void = () => undefined;
     let holdRefresh = false;
     const refreshGate = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+    const refreshIntercepted = new Promise<void>((resolve) => { markRefreshIntercepted = resolve; });
     await page.route(/\/api\/planting-plans\/(\?.*)?$/, async (route) => {
-      if (holdRefresh && route.request().method() === 'GET') await refreshGate;
+      if (holdRefresh && route.request().method() === 'GET') {
+        markRefreshIntercepted();
+        await refreshGate;
+      }
       await route.continue();
     });
 
@@ -117,8 +122,21 @@ test.describe('reopening a saved plan before the refresh arrives', () => {
     await editDialog.getByRole('button', { name: 'Abbrechen' }).click();
 
     // Menu opened before the refresh arrives, Edit chosen after it.
+    await refreshIntercepted;
     await actions.click();
+    const refreshResponse = page.waitForResponse(
+      (response) =>
+        /\/api\/planting-plans\/(\?.*)?$/.test(response.url()) &&
+        response.request().method() === 'GET',
+    );
+    holdRefresh = false;
     releaseRefresh();
+    const completedRefresh = await refreshResponse;
+    expect(completedRefresh.ok()).toBe(true);
+    expect(await completedRefresh.finished()).toBeNull();
+    await page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
     await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
     await expect(editDialog.getByRole('textbox', { name: 'Pflanztermin' })).toHaveValue('15.06.2026');
   });
