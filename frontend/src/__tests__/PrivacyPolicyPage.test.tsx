@@ -266,8 +266,10 @@ describe('PrivacyPolicyPage', () => {
     renderPrivacyPolicyPage();
 
     expect(screen.getByRole('heading', { name: 'Aufbewahrung von Vertrauens- und Moderationsdaten' })).toBeInTheDocument();
-    const storage = screen.getByText(/Die aktuelle Vertrauensstufe und die für ihre Überprüfung erforderliche Begründung/);
+    const storage = screen.getByText(/Die aktuelle Vertrauensstufe und die zugehörige Begründung/);
+    expect(storage).toHaveTextContent(/solange Ihr Konto besteht/);
     expect(storage).toHaveTextContent(/spätestens 6 Monate/);
     expect(storage).toHaveTextContent(/14-tägigen Wiederherstellungsfrist/);
+    expect(storage).toHaveTextContent(/E-Mail-Adressen Ihres Kontos/);
   });
 });
