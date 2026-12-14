@@ -82,8 +82,13 @@ safe. Preserve pending/unfiled status when a handoff or safe issue cannot be
 completed. Follow the [security review procedure](../security-review-protocol/SKILL.md)
 without copying sensitive details into public issues or reports.
 
-File the follow-up without routine confirmation, but add it to #1058 only on
-explicit owner instruction. Filing does not commission its implementation.
+File the follow-up without routine confirmation, and add it to #1058 only on
+explicit owner instruction. Outside commissioned queue execution, filing does
+not commission implementation; during commissioned #1058 queue execution (owner
+decision 2026-12-14), the coordinator may fix reproducible pre-existing defects
+and `main` CI/build/release-E2E blockers directly in a narrowly scoped PR under
+[automatic maintenance](../../../docs/work-execution-queue.md#automatic-maintenance-during-commissioned-queue-execution)
+when no product, design or security-policy decision is required.
 
 ## 4. Apply the smallest queue edit
 
