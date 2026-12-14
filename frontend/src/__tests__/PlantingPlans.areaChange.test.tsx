@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PlantingPlans from "../pages/PlantingPlans";
+import { stubDesktopViewport } from "../test-utils/appHarness";
 
 const apiMocks = vi.hoisted(() => ({
   cropList: vi.fn(),
@@ -108,6 +109,7 @@ const changeGrowingAreaToBedB = async (
 describe("PlantingPlans growing-area change", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    stubDesktopViewport();
     for (const [property, value] of GRID_VIEWPORT_SIZE) {
       Object.defineProperty(HTMLElement.prototype, property, {
         configurable: true,

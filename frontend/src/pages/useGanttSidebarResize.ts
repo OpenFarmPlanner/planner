@@ -100,7 +100,11 @@ export function useGanttSidebarResize({
 
     const target = event.currentTarget;
     if (target.setPointerCapture) {
-      target.setPointerCapture(event.pointerId);
+      try {
+        target.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic pointer events cannot be captured.
+      }
     }
 
     const forMobile = useMobileLimits;

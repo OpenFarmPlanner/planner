@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
 # Container side of run-in-docker.sh; not meant to be run on the host.
-# Installs the pinned uv for the Django backend (the Playwright image ships
-# Python but no uv/pip), installs npm dependencies when the lockfile changed,
-# builds the production bundle and runs the cross-browser suite.
+# Installs the pinned uv for the Django backend (falling back to a cached
+# uv-managed Python when the Playwright image omits system python3), installs
+# npm dependencies when the lockfile changed, builds the production bundle and
+# runs the cross-browser suite.
 set -euo pipefail
 
 UV_VERSION="0.11.32"
@@ -12,10 +13,11 @@ export HOME=/cache/home
 export npm_config_cache=/cache/npm
 export UV_CACHE_DIR=/cache/uv
 export UV_PROJECT_ENVIRONMENT=/cache/backend-venv
-export UV_PYTHON=python3
-export UV_PYTHON_DOWNLOADS=never
+export UV_PYTHON=3.12
+export UV_PYTHON_INSTALL_DIR=/cache/uv-python
+export UV_PYTHON_DOWNLOADS=automatic
 export PATH="/cache/bin:$PATH"
-mkdir -p "$HOME" /cache/bin
+mkdir -p "$HOME" /cache/bin "$UV_PYTHON_INSTALL_DIR"
 
 # The container runs as root; hand everything it wrote into the bind-mounted
 # checkout back to the host user.
