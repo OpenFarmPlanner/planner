@@ -412,6 +412,23 @@ describe('CropForm', () => {
     expect(screen.getByTestId('botanical-fallback-hint')).toBeEmptyDOMElement();
   });
 
+  it('shows the Latin-name hint of a crop passed in later without remounting', async () => {
+    const props = { onSave: vi.fn().mockResolvedValue(undefined), onCancel: () => {} };
+    const { rerender } = render(
+      <CropForm crop={{ ...CROP_A, crop_species: 5, crop_species_scientific_name: 'Daucus carota' }} {...props} />,
+    );
+    expect(screen.getByTestId('botanical-fallback-hint')).toHaveTextContent('Daucus carota');
+
+    rerender(
+      <CropForm
+        crop={{ ...CROP_B, crop_species: 9, botanical_name: '', crop_species_scientific_name: 'Pisum sativum' }}
+        {...props}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('botanical-fallback-hint')).toHaveTextContent('Pisum sativum'));
+  });
+
   it('falls back to crop.name when there is no linked species', async () => {
     render(
       <CropForm

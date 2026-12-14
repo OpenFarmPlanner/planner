@@ -406,7 +406,10 @@ export function CropForm({
   const showVarietyValueLegend = Boolean(formData.variety && selectedSpeciesCrop);
   // The scientific name belongs to the species the crop was loaded with; once the
   // form links another species or none, it no longer applies.
-  const [loadedSpeciesId] = useState(formData.crop_species ?? null);
+  const loadedSpeciesId = useMemo(
+    () => buildInitialFormData(crop, initialDraft).crop_species ?? null,
+    [crop, initialDraft],
+  );
   const loadedSpeciesScientificName = formData.crop_species != null
     && formData.crop_species === loadedSpeciesId
     ? formData.crop_species_scientific_name
