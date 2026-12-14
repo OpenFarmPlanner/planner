@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import CloseIcon from '@mui/icons-material/Close';
 import {
   Alert, Box, CircularProgress, Dialog, DialogContent, DialogTitle, Divider, IconButton, List, ListItem, Stack,
@@ -9,7 +10,8 @@ import { useTranslation } from '../i18n';
 import type { WhatsNewRelease } from './types';
 import { useWhatsNewFeed } from './useWhatsNewFeed';
 import { WhatsNewEntryContent } from './WhatsNewEntryContent';
-import { useWhatsNewReleaseText } from './whatsNewReleaseText';
+import { useWhatsNewReleaseText, type WhatsNewReleaseHeading } from './whatsNewReleaseText';
+import { whatsNewStyles } from './whatsNewStyles';
 import { WHATS_NEW_CATEGORIES, whatsNewLanguage } from './whatsNewText';
 
 interface WhatsNewHistoryDialogProps {
@@ -22,36 +24,79 @@ interface WhatsNewHistoryDialogProps {
 
 interface ReleaseSectionProps {
   release: WhatsNewRelease;
-  /** Version and publication date of this section. */
-  label: string | undefined;
+  /** Date-first primary heading and secondary short version label of this section. */
+  heading: WhatsNewReleaseHeading | undefined;
   onFollowLink: () => void;
 }
 
-function ReleaseSection({ release, label, onFollowLink }: ReleaseSectionProps) {
+function ReleaseSection({ release, heading, onFollowLink }: ReleaseSectionProps) {
   const { t, i18n } = useTranslation('navigation');
   const language = whatsNewLanguage(i18n.language);
   const headingId = `whats-new-release-${release.id}`;
   return (
     <Box component="section" aria-labelledby={headingId}>
-      <Typography id={headingId} variant="subtitle1" component="h3" sx={{ fontWeight: 600 }}>{label}</Typography>
-      {WHATS_NEW_CATEGORIES.map(category => {
-        const entries = release.entries.filter(entry => entry.category === category);
-        if (entries.length === 0) return null;
-        return (
-          <Box key={category} sx={{ mt: 1 }}>
-            <Typography variant="overline" component="h4" color="text.secondary" sx={{ lineHeight: 1.5 }}>
-              {t(`whatsNew.categories.${category}`)}
-            </Typography>
-            <List disablePadding>
-              {entries.map(entry => (
-                <ListItem key={entry.id} disableGutters sx={{ display: 'block', py: 0.75 }}>
-                  <WhatsNewEntryContent entry={entry} language={language} showDetails onFollowLink={onFollowLink} />
-                </ListItem>
-              ))}
-            </List>
-          </Box>
-        );
-      })}
+      <Box component="h3" id={headingId} sx={whatsNewStyles.releaseHeading}>
+        <Typography component="span" variant="subtitle1" sx={whatsNewStyles.releaseDate}>
+          {heading?.date}
+        </Typography>
+        {heading?.version ? (
+          <Typography component="span" variant="caption" color="text.secondary" sx={whatsNewStyles.releaseVersion}>
+            {' '}
+            {heading.version}
+          </Typography>
+        ) : null}
+      </Box>
+      <Stack spacing={1.75} sx={{ mt: 1.25 }}>
+        {WHATS_NEW_CATEGORIES.map(category => {
+          const entries = release.entries.filter(entry => entry.category === category);
+          if (entries.length === 0) return null;
+          const featured = entries.filter(entry => entry.highlight);
+          const compact = entries.filter(entry => !entry.highlight);
+          return (
+            <Box key={category}>
+              <Typography variant="overline" component="h4" color="text.secondary" sx={whatsNewStyles.categoryHeading}>
+                {t(`whatsNew.categories.${category}`)}
+              </Typography>
+              {featured.length > 0 ? (
+                <List disablePadding sx={{ display: 'flex', flexDirection: 'column', gap: 1, mb: compact.length > 0 ? 1 : 0 }}>
+                  {featured.map(entry => (
+                    <ListItem key={entry.id} disableGutters sx={whatsNewStyles.featuredRow}>
+                      <Box sx={{ width: '100%', minWidth: 0 }}>
+                        <WhatsNewEntryContent
+                          entry={entry}
+                          language={language}
+                          showDetails
+                          showUnreadSlot
+                          showBeta
+                          onFollowLink={onFollowLink}
+                        />
+                      </Box>
+                    </ListItem>
+                  ))}
+                </List>
+              ) : null}
+              {compact.length > 0 ? (
+                <List disablePadding>
+                  {compact.map((entry, index) => (
+                    <Fragment key={entry.id}>
+                      {index > 0 ? <Divider component="li" /> : null}
+                      <ListItem disableGutters sx={{ display: 'block', ...whatsNewStyles.compactRow }}>
+                        <WhatsNewEntryContent
+                          entry={entry}
+                          language={language}
+                          showDetails
+                          showUnreadSlot
+                          onFollowLink={onFollowLink}
+                        />
+                      </ListItem>
+                    </Fragment>
+                  ))}
+                </List>
+              ) : null}
+            </Box>
+          );
+        })}
+      </Stack>
     </Box>
   );
 }
@@ -60,7 +105,7 @@ function WhatsNewHistoryContent({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation('navigation');
   const { state, retry } = useWhatsNewFeed(whatsNewLanguage(i18n.language));
   const releases = state.status === 'ready' ? state.feed.releases : [];
-  const labels = useWhatsNewReleaseText().labels(releases);
+  const headings = useWhatsNewReleaseText().headings(releases);
   return (
     <DialogContent sx={{ pb: 3 }} aria-busy={state.status === 'loading'}>
       {state.status === 'loading' ? (
@@ -72,16 +117,16 @@ function WhatsNewHistoryContent({ onClose }: { onClose: () => void }) {
       {state.status === 'ready' && releases.length === 0 ? (
         <Typography variant="body2" color="text.secondary">{t('whatsNew.empty')}</Typography>
       ) : null}
-      <Stack spacing={2} divider={<Divider flexItem />}>
+      <Stack spacing={2.5} divider={<Divider flexItem />}>
         {releases.map(release => (
-          <ReleaseSection key={release.id} release={release} label={labels.get(release.id)} onFollowLink={onClose} />
+          <ReleaseSection key={release.id} release={release} heading={headings.get(release.id)} onFollowLink={onClose} />
         ))}
       </Stack>
     </DialogContent>
   );
 }
 
-/** The history per publication (version and date), grouped into New / Improved / Fixed; always in the app menu. */
+/** The history per publication (date-first heading and short version), grouped into New / Improved / Fixed; always in the app menu. */
 export function WhatsNewHistoryDialog({ open, onClose, disableRestoreFocus, onExited }: WhatsNewHistoryDialogProps) {
   const { t } = useTranslation(['navigation', 'common']);
   const theme = useTheme();

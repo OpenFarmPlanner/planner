@@ -581,8 +581,9 @@ notifications are those of a single approval
   has a conflicting group (`conflict`), gives an invalid entry (`invalid`),
   has no recorded base (`unknown_base`), duplicates a published identity
   (`identity_conflict`), changes a protected group (`protected`, #2418), has
-  another pending proposal for the same entry or identity
-  (`possible_duplicate`, #2416) or waits for an unpublished general entry
+  another pending proposal for the same entry or identity, a similar name
+  within its species or the crop type's own name (`possible_duplicate`,
+  #2416, #2421) or waits for an unpublished general entry
   (`dependency_pending`). A waiting variety is eligible when its general
   entry's proposal is selected and eligible too. Nothing is ever approved in
   part: a bulk approval sends no `group_decisions`, so proposals needing a
@@ -735,11 +736,15 @@ germination temperature waits as an edit proposal. No intermediate state is
 invalid: the variety exists only once its identity is accepted, and an
 override that is not yet accepted is simply inherited.
 
-**Duplicates without fuzzy detection.** #2421 (fuzzy duplicate detection) is
-not available yet, so identity checks are exact (normalized name and
-variety); an existing pending identity, an exact duplicate, a proposed crop
-species (`species_pending`) or an ambiguous identity sends the whole
-publication to review.
+**Duplicates and name hints.** The identity checks stay exact (normalized
+name and variety, trade names included) and block. Beyond them, #2421 adds
+advisory name hints for a new variety within its species (see
+[Crop library architecture](./crop-library-architecture.md#name-hints-for-new-varieties)):
+a hint never blocks, but an existing pending identity, an exact duplicate, a
+similar name (`possible_duplicate`), a variety named like its crop type
+(`identity_ambiguous`), a proposed crop species (`species_pending`) or an
+ambiguous identity sends the whole publication to review, whatever the
+contributor explains.
 
 **Budgets.** The #2376 write budgets apply to every route
 (`is_library_write` now also counts `link-public-crop` with shared fields).
@@ -1346,11 +1351,11 @@ Stated plainly so nobody re-derives them from the code:
   becomes unreachable from the UI, so a backlog that deep needs a "load more"
   control before it can be worked through. The queue's filters (#2394) work
   on the loaded page only.
-- **Exact duplicate detection only.** Until #2421 adds fuzzy matching, a
-  near-duplicate spelling of an existing entry is not recognized as a
-  possible duplicate and can publish directly as a new entry (general or
-  variety for an official species); moderators catch it in the recent-live
-  feed and revert it.
+- **Name hints are advisory.** Close spellings, composite names and
+  type-name matches of a new variety (#2421) route it to review, but only
+  within the same species and only up to the documented bounds; a different
+  spelling beyond them can still publish directly as a new entry, and
+  moderators catch it in the recent-live feed and revert it.
 - **The live feed is a review aid, not a queue.** Unseen live contributions
   are counted in the summary notification, but nothing forces a moderator to
   look at them.

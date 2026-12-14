@@ -3,22 +3,29 @@ category = "fixed"
 highlight = false
 
 [text.de]
+title = "Zuverlässige Pfeiltasten in Kontextmenüs"
 summary = "Mit den Pfeiltasten wechselst du in Kontextmenüs zuverlässig zur nächsten Aktion, auch wenn der Mauszeiger über einem anderen Eintrag steht."
 
 [text.en]
+title = "Reliable arrow keys in context menus"
 summary = "Arrow keys now move one action at a time in context menus, even when the pointer rests on another item."
 
 [text.fr]
+title = "Navigation clavier fiable dans les menus contextuels"
 summary = "Dans les menus contextuels, les flèches passent d’une action à la suivante, même si le pointeur reste sur une autre entrée."
 
 [text.es]
+title = "Teclas de flecha fiables en menús contextuales"
 summary = "En los menús contextuales, las flechas avanzan una acción por pulsación aunque el puntero esté sobre otra opción."
 
 [text.it]
+title = "Tasti freccia affidabili nei menu contestuali"
 summary = "Nei menu contestuali, i tasti freccia spostano il focus di una voce alla volta, anche con il puntatore su un’altra voce."
 
 [text.pt]
+title = "Teclas de seta fiáveis nos menus de contexto"
 summary = "Nos menus de contexto, as setas percorrem uma ação de cada vez, mesmo quando o ponteiro está sobre outra opção."
 
 [text.nl]
+title = "Betrouwbare pijltjestoetsen in contextmenu's"
 summary = "Met de pijltjestoetsen ga je in contextmenu’s één actie tegelijk verder, ook als de muisaanwijzer op een andere optie staat."

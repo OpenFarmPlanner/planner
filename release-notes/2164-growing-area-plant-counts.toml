@@ -4,22 +4,29 @@ highlight = false
 link = "/app/fields-beds"
 
 [text.de]
+title = "Geplante Pflanzenzahlen je Anbaufläche"
 summary = "Die Anbauflächen-Liste zeigt alle zugeordneten Kulturen und summiert ihre geplanten Pflanzen pro Beet, Parzelle und Standort."
 
 [text.en]
+title = "Planned plant counts per growing area"
 summary = "The Growing Areas list shows all assigned crops and totals their planned plants by bed, parcel, and location."
 
 [text.es]
+title = "Conteo de plantas previstas por área"
 summary = "La lista de zonas de cultivo muestra todos los cultivos asignados y suma las plantas previstas por bancal, parcela y ubicación."
 
 [text.fr]
+title = "Nombre de plants prévus par surface"
 summary = "La liste des espaces de culture affiche toutes les cultures affectées et le total des plants prévus par planche, parcelle et site."
 
 [text.it]
+title = "Conteggio piante previste per area"
 summary = "L’elenco delle aree di coltivazione mostra tutte le colture assegnate e somma le piante previste per aiuola, particella e sito."
 
 [text.nl]
+title = "Geplande aantallen planten per teeltvlak"
 summary = "De lijst met teeltgebieden toont alle toegewezen gewassen en telt de geplande planten per bed, perceel en locatie op."
 
 [text.pt]
+title = "Contagem de plantas previstas por área"
 summary = "A lista de zonas de cultivo mostra todas as culturas atribuídas e soma as plantas previstas por canteiro, parcela e local."

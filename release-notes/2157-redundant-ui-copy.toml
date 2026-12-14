@@ -4,22 +4,29 @@ highlight = false
 link = "/app/account-settings"
 
 [text.de]
+title = "Weniger doppelte Titel und Hinweise"
 summary = "Bibliotheksmoderation und Benachrichtigungen zeigen ihren Seitentitel einmal. Beim Löschen des Kontos stehen alle Folgen in einem Warnhinweis."
 
 [text.en]
+title = "Cleaner page titles and account warning"
 summary = "Library moderation and notification history show each page title once. The account deletion dialog lists every consequence in a single warning."
 
 [text.es]
+title = "Títulos de página y aviso más claros"
 summary = "La moderación y las notificaciones muestran un solo título por página. El diálogo de eliminación de la cuenta reúne las consecuencias en un aviso."
 
 [text.fr]
+title = "Titres de page et avertissement allégés"
 summary = "La modération et les notifications affichent un seul titre par page. La suppression du compte présente toutes les conséquences dans un avertissement."
 
 [text.it]
+title = "Titoli di pagina e avviso più essenziali"
 summary = "Moderazione e notifiche mostrano un solo titolo per pagina. La finestra di eliminazione dell’account riunisce le conseguenze in un avviso."
 
 [text.nl]
+title = "Minder dubbele paginatitels en meldingen"
 summary = "Bibliotheekmoderatie en meldingen tonen één titel per pagina. Het dialoogvenster voor accountverwijdering vermeldt alle gevolgen in één waarschuwing."
 
 [text.pt]
+title = "Títulos de página e aviso mais claros"
 summary = "A moderação e as notificações mostram um único título por página. O diálogo de eliminação da conta reúne todas as consequências num aviso."

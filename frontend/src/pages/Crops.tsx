@@ -566,6 +566,7 @@ function Crops() {
     cropUpdatedAt?: string;
     varietyParent?: import('../api/types').VarietyParentPublicationDecision;
     proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
+    proposalReason?: string;
     onError?: (message: string, code?: string) => void;
   }) => {
     const hasFieldUpdates = Boolean(data.fieldUpdates && Object.keys(data.fieldUpdates).length > 0);
@@ -580,6 +581,7 @@ function Crops() {
       ...(hasFieldUpdates ? { fieldUpdates: data.fieldUpdates } : {}),
       ...(data.healthMappings?.length || hasFieldUpdates ? { cropUpdatedAt: data.cropUpdatedAt } : {}),
       ...(data.proposedProvenance ? { proposedProvenance: data.proposedProvenance } : {}),
+      ...(data.proposalReason ? { proposalReason: data.proposalReason } : {}),
     });
     if (success) setPublishWizardOpen(false);
     return success;

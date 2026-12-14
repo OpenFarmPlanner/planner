@@ -4,22 +4,29 @@ highlight = false
 link = "/app/crops"
 
 [text.de]
+title = "Zurück zu den Suchergebnissen am Handy"
 summary = "Beim Import aus der Kulturbibliothek kommst du auf dem Handy mit „Zurück zur Liste“ oder der Zurück-Geste wieder zu deinen Suchergebnissen."
 
 [text.en]
+title = "Return to library search results on phones"
 summary = "When importing from the crop library on a phone, “Back to list” or the Back gesture now returns you to your search results."
 
 [text.fr]
+title = "Retour aux résultats de recherche sur téléphone"
 summary = "En important depuis la bibliothèque de cultures sur téléphone, « Retour à la liste » ou le geste Retour ramène désormais à vos résultats de recherche."
 
 [text.es]
+title = "Volver a los resultados de búsqueda en el teléfono"
 summary = "Al importar desde la biblioteca de cultivos en el móvil, «Volver a la lista» o el gesto Atrás te devuelven ahora a tus resultados de búsqueda."
 
 [text.it]
+title = "Ritorno ai risultati di ricerca su smartphone"
 summary = "Importando dalla biblioteca delle colture sullo smartphone, «Torna all'elenco» o il gesto Indietro riportano ora ai risultati della ricerca."
 
 [text.pt]
+title = "Voltar aos resultados de pesquisa no telemóvel"
 summary = "Ao importar da biblioteca de culturas no telemóvel, «Voltar à lista» ou o gesto Voltar levam agora de novo aos resultados da pesquisa."
 
 [text.nl]
+title = "Terug naar zoekresultaten op telefoons"
 summary = "Bij importeren uit de gewassenbibliotheek op de telefoon brengen ‘Terug naar de lijst’ of het terug-gebaar je nu terug naar je zoekresultaten."

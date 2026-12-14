@@ -3,22 +3,29 @@ category = "fixed"
 highlight = false
 
 [text.de]
+title = "Durchgängige Du-Ansprache"
 summary = "Die deutsche Oberfläche spricht dich durchgängig mit „du“ an."
 
 [text.en]
+title = "Consistent informal German address"
 summary = "The German interface consistently uses the informal form of address."
 
 [text.es]
+title = "Trato informal coherente en alemán"
 summary = "La interfaz en alemán mantiene un trato informal uniforme."
 
 [text.fr]
+title = "Tutoiement cohérent en allemand"
 summary = "L’interface en allemand emploie systématiquement le tutoiement."
 
 [text.it]
+title = "Linguaggio informale coerente in tedesco"
 summary = "L’interfaccia in tedesco usa in modo coerente la forma informale."
 
 [text.nl]
+title = "Consistente informele aanspreking in het Duits"
 summary = "De Duitstalige interface gebruikt consequent de informele aanspreekvorm."
 
 [text.pt]
+title = "Tratamento informal consistente em alemão"
 summary = "A interface em alemão usa de forma consistente o tratamento informal."
