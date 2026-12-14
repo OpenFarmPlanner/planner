@@ -1056,4 +1056,15 @@ describe('ChangeProposalQueue risk-based routing (#2419)', () => {
     expect(within(panel).getByTestId('proposal-review-reasons'))
       .toHaveTextContent('Zur Prüfung, weil: Kulturart noch in Prüfung');
   });
+
+  it('opens the review dialog for a legacy proposal with empty routing (#2602)', async () => {
+    const user = userEvent.setup();
+    renderQueue({
+      showRoutingDetails: true,
+      proposals: [proposal({ routing: {} })],
+    });
+
+    const panel = await openReview(user);
+    expect(within(panel).queryByTestId('proposal-review-reasons')).not.toBeInTheDocument();
+  });
 });
