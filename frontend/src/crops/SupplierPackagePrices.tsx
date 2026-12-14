@@ -13,8 +13,15 @@ const blockSx = {
   gridColumn: '1 / -1', minWidth: 0, maxWidth: '24em', overflowWrap: 'normal',
   '@container (min-width: 56rem)': { gridColumn: 'auto' },
 } as const;
-const rowSx = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 1.5, minWidth: 0, py: 0.125 } as const;
-const priceSx = { flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
+// Wraps instead of overlapping when a size and its price no longer fit on one line;
+// the price then stays right-aligned on its own line.
+const rowSx = {
+  display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between',
+  columnGap: 1.5, minWidth: 0, py: 0.125,
+} as const;
+const priceSx = {
+  flexShrink: 0, ml: 'auto', textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
+} as const;
 
 interface SupplierPackagePricesProps {
   offer: CropSupplierData;
@@ -42,7 +49,7 @@ export function SupplierPackagePrices({ offer, locale }: SupplierPackagePricesPr
       </Typography>
       <Box component="ul" role="list" aria-labelledby={headingId} sx={{ m: 0, p: 0, listStyle: 'none' }}>
         {packages.map(({ size, price }, index) => <Box component="li" key={`${size}-${index}`} sx={rowSx}>
-          <Typography variant="body2" component="span" sx={{ minWidth: 0, whiteSpace: 'nowrap' }}>{size}</Typography>
+          <Typography variant="body2" component="span" sx={{ whiteSpace: 'nowrap' }}>{size}</Typography>
           {price == null
             ? <Typography variant="body2" component="span" color="text.secondary" sx={priceSx}>
               <span aria-hidden="true">–</span>

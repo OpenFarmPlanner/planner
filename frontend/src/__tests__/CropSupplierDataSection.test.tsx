@@ -257,6 +257,8 @@ describe('CropSupplierDataSection', () => {
       render(<Harness crop={offer({ packaging_sizes: [{ size_value: 25, size_unit: 'g', price: 4.5 }] })} />);
       const row = within(screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' })).getByRole('listitem');
       expect(getComputedStyle(row).justifyContent).toBe('space-between');
+      // A size and price that no longer fit wrap instead of painting over each other.
+      expect(getComputedStyle(row).flexWrap).toBe('wrap');
       const price = within(row).getByText(/4,50/);
       expect(getComputedStyle(price).whiteSpace).toBe('nowrap');
       expect(getComputedStyle(price).textAlign).toBe('right');
