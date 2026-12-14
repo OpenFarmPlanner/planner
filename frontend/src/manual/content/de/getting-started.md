@@ -22,6 +22,26 @@ In einem neuen Projekt zeigt die **Übersicht** die Checkliste „Projektstart�
 
 Danach zeigt die Übersicht die Aufgaben der aktiven Saison.
 
+## Einrichtung in fünf Schritten
+
+Wenn du deinen Betrieb produktiv einrichtest, folge dieser Reihenfolge:
+
+1. **Projekt und Saison-Muster festlegen:** Prüfe in den [Projekteinstellungen](manual:projects-and-seasons#saisonen), in welchem Monat dein Wirtschaftsjahr beginnt.
+2. **Anbauflächen anlegen oder importieren:** Erfasse Standorte, Parzellen und Beete unter [Anbauflächen](manual:growing-areas) oder übernehme sie aus bestehenden Tabellen ([Aus Tabellenkalkulationen umziehen](manual:moving-from-spreadsheets)).
+3. **Kulturen zusammenstellen:** Übernimm bewährte Kulturen aus der [Kulturbibliothek](manual:crops#kulturbibliothek), importiere deine Kulturliste und lege bei Bedarf [Aufgabenvorlagen](manual:crops#aufgabenvorlagen-und-wiederkehrende-aufgaben) an.
+4. **Erste Anbaupläne erstellen:** Plane deine ersten Sätze unter [Anbaupläne](manual:planting-plans) und prüfe Belegung und Fruchtfolge im [Anbaukalender](manual:planting-plans#anbaukalender).
+5. **Bedarf prüfen und Team einladen:** Kontrolliere [Saatgut- und Jungpflanzenbedarf](manual:purchasing) und lade Mitarbeitende über die [Projekteinstellungen](manual:working-as-a-team#projektrollen-und-rechte) ein.
+
+## Checkliste für die erste Woche
+
+- **Tag 1:** Demo testen oder ein eigenes Projekt anlegen und das Saison-Muster prüfen.
+- **Tag 2:** Parzellen und Beete (oder zumindest einen ersten Block) unter [Anbauflächen](manual:growing-areas) erfassen.
+- **Tag 3:** Die wichtigsten Kulturen und Sorten aus der [Kulturbibliothek](manual:crops#kulturbibliothek) übernehmen oder aus Tabellen importieren.
+- **Tag 4:** Eine erste Kulturgruppe in den [Anbauplänen](manual:planting-plans) durchplanen und den [Anbaukalender](manual:planting-plans#anbaukalender) prüfen.
+- **Tag 5:** Aufgaben in der **Übersicht** durchgehen, eine erste Person ins Team einladen ([Im Team arbeiten](manual:working-as-a-team)) und OpenFarmPlanner auf dem Handy als App installieren.
+
+Wie alle Schritte über das ganze Jahr zusammenspielen, zeigt [Eine Saison mit OpenFarmPlanner](manual:season-cycle); Grundbegriffe findest du unter [Wichtige Begriffe](manual:terms).
+
 ## Aufgaben in der Übersicht
 
 Aus deinen Anbauplänen entstehen Aufgaben für Anzucht, Aussaat, Pflanzung und Ernte. Die Übersicht ordnet sie in **Offen**, **In Arbeit** und **Erledigt**.

@@ -4,22 +4,29 @@ highlight = false
 link = "/app/crops"
 
 [text.de]
+title = "Vollständige Kultur-Importvorlagen"
 summary = "Die ODS- und XLSX-Importvorlagen enthalten jetzt Beispiele für Kulturen, Lieferantendaten, Packungsgrößen und Pflanzengesundheit."
 
 [text.en]
+title = "Complete crop import templates"
 summary = "ODS and XLSX import templates now include examples for crops, supplier data, package sizes and plant health."
 
 [text.es]
+title = "Plantillas de importación más completas"
 summary = "Las plantillas ODS y XLSX incluyen ejemplos de cultivos, datos de proveedores, tamaños de envase y sanidad vegetal."
 
 [text.fr]
+title = "Modèles d’importation de cultures complets"
 summary = "Les modèles ODS et XLSX incluent des exemples de cultures, données fournisseurs, conditionnements et santé des plantes."
 
 [text.it]
+title = "Modelli di importazione colture completi"
 summary = "I modelli ODS e XLSX includono esempi per colture, dati dei fornitori, confezioni e salute delle piante."
 
 [text.nl]
+title = "Volledige import-sjablonen voor gewassen"
 summary = "De ODS- en XLSX-importsjablonen bevatten nu voorbeelden voor gewassen, leveranciersgegevens, verpakkingsgroottes en plantgezondheid."
 
 [text.pt]
+title = "Modelos de importação de culturas completos"
 summary = "Os modelos ODS e XLSX incluem exemplos de culturas, dados de fornecedores, tamanhos de embalagem e sanidade vegetal."

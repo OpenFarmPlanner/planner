@@ -37,49 +37,56 @@ replaces = [
 ]
 
 [text.de]
-summary = "Neu: In der Grafik planst du Pflanzungen direkt im Beet. Sie ist noch in Arbeit und wird in den nächsten Wochen deutlich überarbeitet."
+title = "Pflanzungen direkt im Beet planen"
+summary = "In der Grafik planst du Pflanzungen direkt im Beet. Sie ist noch in Arbeit und wird in den nächsten Wochen deutlich überarbeitet."
 details = """
 Du kannst Pflanzen einzeln, als Reihe oder als Fläche setzen, mehrere Reihen für einen Anbauplan zeichnen, Pflanzmuster verschieben oder in ein anderes Beet ziehen und Änderungen rückgängig machen.
 
 Einzelne Abläufe und Bezeichnungen können sich noch ändern. Wenn dir etwas auffällt, schreib uns gern über „Feedback geben“ im Menü."""
 
 [text.en]
-summary = "New: in Graphic you plan plantings directly in the bed. It is still a work in progress and will be substantially reworked in the coming weeks."
+title = "Plan plantings directly in the bed"
+summary = "In Graphic you plan plantings directly in the bed. It is still a work in progress and will be substantially reworked in the coming weeks."
 details = """
 You can place plants one by one, as a row or as an area, draw several rows for one planting plan, move planting layouts or drag them into another bed, and undo changes.
 
 Some steps and names may still change. If you notice anything, let us know via “Send feedback” in the menu."""
 
 [text.fr]
-summary = "Nouveau : dans la vue Graphique, vous planifiez vos séries sur la planche. Encore en chantier, elle sera nettement remaniée dans les semaines à venir."
+title = "Planifier vos séries directement sur la planche"
+summary = "Dans la vue Graphique, vous planifiez vos séries sur la planche. Encore en chantier, elle sera nettement remaniée dans les semaines à venir."
 details = """
 Vous pouvez placer des plants un à un, en rang ou en zone, tracer plusieurs rangs pour une série, déplacer des dispositions de plantation ou les faire glisser vers une autre planche, et annuler vos modifications.
 
 Certaines étapes et dénominations peuvent encore changer. Si vous remarquez quelque chose, écrivez-nous via « Envoyer un retour » dans le menu."""
 
 [text.es]
-summary = "Novedad: en Gráfico planificas tus series directamente en el bancal. Todavía está en desarrollo y se revisará a fondo en las próximas semanas."
+title = "Planifica tus series directamente en el bancal"
+summary = "En Gráfico planificas tus series directamente en el bancal. Todavía está en desarrollo y se revisará a fondo en las próximas semanas."
 details = """
 Puedes colocar plantas una a una, en fila o como zona, dibujar varias filas para una serie, mover disposiciones de plantación o arrastrarlas a otro bancal y deshacer cambios.
 
 Algunos pasos y nombres aún pueden cambiar. Si notas algo, escríbenos desde «Enviar comentarios» en el menú."""
 
 [text.it]
-summary = "Novità: in Grafica pianifichi le serie direttamente nell’aiuola. È ancora in lavorazione e verrà rivista a fondo nelle prossime settimane."
+title = "Pianifica le serie direttamente nell’aiuola"
+summary = "In Grafica pianifichi le serie direttamente nell’aiuola. È ancora in lavorazione e verrà rivista a fondo nelle prossime settimane."
 details = """
 Puoi posizionare le piante singolarmente, in fila o come area, disegnare più file per una serie, spostare le disposizioni delle colture o trascinarle in un’altra aiuola e annullare le modifiche.
 
 Alcuni passaggi e nomi possono ancora cambiare. Se noti qualcosa, scrivici tramite «Invia feedback» nel menu."""
 
 [text.pt]
-summary = "Novo: no Gráfico, pode planear as séries diretamente no canteiro. Ainda está em desenvolvimento e será profundamente revisto nas próximas semanas."
+title = "Planear séries diretamente no canteiro"
+summary = "No Gráfico, pode planear as séries diretamente no canteiro. Ainda está em desenvolvimento e será profundamente revisto nas próximas semanas."
 details = """
 Pode colocar plantas uma a uma, em linha ou como zona, desenhar várias linhas para uma série, mover disposições de plantação ou arrastá-las para outro canteiro e anular alterações.
 
 Alguns passos e designações ainda podem mudar. Se notar algo, escreva-nos através de «Enviar comentários» no menu."""
 
 [text.nl]
-summary = "Nieuw: in Grafisch plan je teelten direct in het bed. Het is nog in ontwikkeling en wordt de komende weken flink herzien."
+title = "Teelten direct in het bed plannen"
+summary = "In Grafisch plan je teelten direct in het bed. Het is nog in ontwikkeling en wordt de komende weken flink herzien."
 details = """
 Je kunt planten los, als rij of als vlak plaatsen, meerdere rijen voor één teelt tekenen, plantpatronen verplaatsen of naar een ander bed slepen en wijzigingen ongedaan maken.
 

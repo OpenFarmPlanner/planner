@@ -28,6 +28,7 @@ SCHEMA_VERSION = 1
 ID_PATTERN = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 ID_MAX_LENGTH = 80
 FILENAME_PATTERN = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*\.toml')
+TITLE_MAX_LENGTH = 80
 SUMMARY_MAX_LENGTH = 160
 DETAILS_MAX_LENGTH = 1200
 SEGMENT = r'[A-Za-z0-9_~-][A-Za-z0-9._~-]*'
@@ -45,7 +46,7 @@ UNSAFE_TEXT = (
 )
 FRAGMENT_KEYS = {'id', 'category', 'highlight', 'link', 'replaces', 'text'}
 REQUIRED_KEYS = {'id', 'category', 'highlight', 'text'}
-TEXT_KEYS = {'summary', 'details'}
+TEXT_KEYS = {'title', 'summary', 'details'}
 VERSION_FILE = 'backend/config/version.py'
 VERSION_LINE = re.compile(r'^VERSION = "(\d+\.\d+\.\d+)"$', re.MULTILINE)
 RELEASE_TYPES = {'feat', 'fix', 'perf'}
@@ -160,12 +161,22 @@ def check_language_text(data: object, path: str) -> tuple[dict[str, dict[str, st
             problems.append(f'{where} is missing (all of {", ".join(LANGUAGES)} are required)')
             continue
         problems += [f'{where}.{key} is not a known field' for key in sorted(set(values) - TEXT_KEYS)]
+        title = values.get('title')
+        if title is not None:
+            problems += check_text(title, f'{where}.title', multiline=False, max_length=TITLE_MAX_LENGTH)
         problems += check_text(values.get('summary'), f'{where}.summary', multiline=False,
                                max_length=SUMMARY_MAX_LENGTH)
         details = values.get('details')
         if details is not None:
             problems += check_text(details, f'{where}.details', multiline=True, max_length=DETAILS_MAX_LENGTH)
-        text[language] = {'summary': values.get('summary'), 'details': details}
+        entry_text: dict[str, str | None] = {'summary': values.get('summary'), 'details': details}
+        if title is not None:
+            entry_text['title'] = title
+        text[language] = entry_text
+    with_title = {language for language, values in text.items() if 'title' in values}
+    if with_title and with_title != set(text):
+        problems.append(f'{path}: title must be given in every language or in none '
+                        f'(missing: {", ".join(sorted(set(text) - with_title))})')
     with_details = {language for language, values in text.items() if values['details'] is not None}
     if with_details and with_details != set(text):
         problems.append(f'{path}: details must be given in every language or in none '

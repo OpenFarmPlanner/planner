@@ -8,12 +8,14 @@ User = get_user_model()
 
 # Single, central place to bump a document's version. Bumping a version here
 # means every user (new or existing) will be asked to re-accept that
-# document. Keep in sync with the corresponding "Stand"/version string shown
+# document, if it is in REQUIRED_DOCUMENTS; for the privacy policy it only
+# changes the stamp (information notices: accounts/policy_notices.py).
+# Keep in sync with the corresponding "Stand"/version string shown
 # on the document's page (e.g. frontend/src/i18n/locales/de/home.json,
 # legal.terms.version for DOCUMENT_TERMS).
 CURRENT_VERSIONS: dict[str, str] = {
     DocumentConsent.DOCUMENT_TERMS: '2026-07-15',
-    DocumentConsent.DOCUMENT_PRIVACY: '2026-12-13',
+    DocumentConsent.DOCUMENT_PRIVACY: '2026-12-14',
     DocumentConsent.DOCUMENT_PUBLIC_LIBRARY: '2026-07-15',
 }
 

@@ -1,0 +1,38 @@
+id = "2528-privacy-notice-library-review"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Die Datenschutzerklärung beschreibt jetzt genau, wie Beiträge zur Kulturbibliothek geprüft werden und wie lange Moderationsdaten gespeichert bleiben."
+details = """
+Ein Hinweis in der App fasst die Änderung zusammen und führt zur Datenschutzerklärung. Du musst nicht erneut zustimmen und kannst die App weiter wie gewohnt nutzen."""
+
+[text.en]
+summary = "The privacy policy now explains exactly how crop library contributions are reviewed and how long moderation data is kept."
+details = """
+A notice in the app summarizes the change and links to the privacy policy. You do not need to agree again and can keep using the app as usual."""
+
+[text.fr]
+summary = "La politique de confidentialité précise l'examen des contributions à la bibliothèque de cultures et la durée de conservation des données de modération."
+details = """
+Un message dans l'application résume la modification et renvoie vers la politique de confidentialité. Vous n'avez pas à donner de nouveau votre consentement et pouvez continuer à utiliser l'application comme d'habitude."""
+
+[text.es]
+summary = "La política de privacidad explica cómo se revisan las contribuciones a la biblioteca de cultivos y cuánto tiempo se conservan los datos de moderación."
+details = """
+Un aviso en la aplicación resume el cambio y enlaza con la política de privacidad. No tienes que volver a dar tu consentimiento y puedes seguir usando la aplicación como siempre."""
+
+[text.it]
+summary = "L'informativa sulla privacy spiega come si esaminano i contributi alla biblioteca delle colture e per quanto tempo si conservano i dati di moderazione."
+details = """
+Un avviso nell'app riassume la modifica e rimanda all'informativa sulla privacy. Non devi prestare di nuovo il consenso e puoi continuare a usare l'app come al solito."""
+
+[text.pt]
+summary = "A política de privacidade explica como se analisam os contributos para a biblioteca de culturas e quanto tempo se conservam os dados de moderação."
+details = """
+Um aviso na aplicação resume a alteração e remete para a política de privacidade. Não é necessário dar novamente o consentimento e pode continuar a utilizar a aplicação como habitualmente."""
+
+[text.nl]
+summary = "De privacyverklaring legt nu precies uit hoe bijdragen aan de gewassenbibliotheek worden beoordeeld en hoe lang moderatiegegevens worden bewaard."
+details = """
+Een melding in de app vat de wijziging samen en verwijst naar de privacyverklaring. Je hoeft niet opnieuw toestemming te geven en kunt de app gewoon blijven gebruiken."""

@@ -578,6 +578,12 @@
     "details": "Details",
     "open": "Take a look",
     "empty": "No news yet.",
-    "loadFailed": "The news could not be loaded."
+    "loadFailed": "The news could not be loaded.",
+    "versionShort": "v{{version}}",
+    "readMoreCount_one": "See {{count}} more update",
+    "readMoreCount_other": "See {{count}} more updates",
+    "openDestination": "Open {{destination}}",
+    "showDetails": "Show details for {{label}}",
+    "hideDetails": "Hide details for {{label}}"
   }
 }

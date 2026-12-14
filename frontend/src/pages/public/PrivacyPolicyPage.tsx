@@ -32,10 +32,21 @@ const privacySectionBulletKeys: Partial<Record<(typeof privacySections)[number],
   hosting: ['ipAddress', 'requestTime', 'requestedResource', 'browser', 'operatingSystem', 'referrerUrl'],
   registration: ['emailAddress', 'nameOptional', 'encryptedPassword'],
   socialLogin: ['receivedData', 'storedData', 'purpose', 'disconnect'],
-  publicLibrary: ['publicContent', 'attribution', 'noReview', 'persistence', 'removal', 'futureOutlook'],
+  publicLibrary: ['publicContent', 'attribution', 'moderation', 'persistence', 'removal', 'futureOutlook'],
   emailCommunication: ['registration', 'accountActivation', 'passwordReset', 'projectInvitations', 'systemNotifications'],
   cookies: ['sessionCookies', 'securityCookies'],
   rights: ['access', 'rectification', 'deletion', 'restriction', 'portability', 'objection', 'consentWithdrawal'],
+} as const;
+
+/** Titled paragraphs shown after a section's own text; each pair is a heading key and a text key. */
+const privacySectionSubsections: Partial<
+  Record<(typeof privacySections)[number], ReadonlyArray<{ heading: string; text: string }>>
+> = {
+  publicLibrary: [
+    { heading: 'trustHeading', text: 'trust' },
+    { heading: 'objectionHeading', text: 'objection' },
+  ],
+  storageDuration: [{ heading: 'storageHeading', text: 'storage' }],
 } as const;
 
 export default function PrivacyPolicyPage() {
@@ -53,6 +64,7 @@ export default function PrivacyPolicyPage() {
     >
       {privacySections.map((sectionKey, index) => {
         const bulletKeys = privacySectionBulletKeys[sectionKey];
+        const subsections = privacySectionSubsections[sectionKey] ?? [];
         return (
           <Stack key={sectionKey} spacing={1}>
             <Typography variant="h6">{`${index + 1}. ${t(`legal.privacy.sections.${sectionKey}.title`)}`}</Typography>
@@ -74,6 +86,14 @@ export default function PrivacyPolicyPage() {
             {i18n.exists(`home:legal.privacy.sections.${sectionKey}.contact`) ? (
               <Typography color="text.secondary">{t(`legal.privacy.sections.${sectionKey}.contact`)}</Typography>
             ) : null}
+            {subsections.map(({ heading, text }) => (
+              <Stack key={text} spacing={0.5} id={`privacy-${sectionKey}-${text}`} sx={{ pt: 1 }}>
+                <Typography variant="subtitle1" component="h6" sx={{ fontWeight: 600 }}>
+                  {t(`legal.privacy.sections.${sectionKey}.${heading}`)}
+                </Typography>
+                <Typography color="text.secondary">{t(`legal.privacy.sections.${sectionKey}.${text}`)}</Typography>
+              </Stack>
+            ))}
           </Stack>
         );
       })}

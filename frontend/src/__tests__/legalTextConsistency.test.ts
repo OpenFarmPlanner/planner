@@ -72,3 +72,37 @@ describe('legal texts say the same in every language', () => {
     }
   });
 });
+
+describe('privacy notice and trust/moderation copy (#2528)', () => {
+  const NEW_KEYS = [
+    'privacy.sections.publicLibrary.bullets.moderation',
+    'privacy.sections.publicLibrary.trustHeading',
+    'privacy.sections.publicLibrary.trust',
+    'privacy.sections.publicLibrary.objectionHeading',
+    'privacy.sections.publicLibrary.objection',
+    'privacy.sections.storageDuration.storageHeading',
+    'privacy.sections.storageDuration.storage',
+    'privacy.notice.title',
+    'privacy.notice.body',
+    'privacy.notice.link',
+    'privacy.notice.dismiss',
+  ];
+
+  it.each(Object.keys(LEGAL) as Array<keyof typeof LEGAL>)('%s has every new text and not the old no-review promise', (language) => {
+    for (const key of NEW_KEYS) {
+      expect(LEGAL[language].get(key), `${language}:${key}`).toBeTruthy();
+    }
+    expect(LEGAL[language].has('privacy.sections.publicLibrary.bullets.noReview')).toBe(false);
+  });
+
+  it.each(Object.keys(LEGAL) as Array<keyof typeof LEGAL>)('%s notice interpolates the effective date and never shows a placeholder date', (language) => {
+    const body = LEGAL[language].get('privacy.notice.body') ?? '';
+    expect(body.match(/\{\{\s*effectiveDate\s*\}\}/g)).toHaveLength(1);
+    expect(body.replace(/\{\{\s*effectiveDate\s*\}\}/, '')).not.toMatch(/\d{4}|\{\{/);
+  });
+
+  it.each(Object.keys(LEGAL) as Array<keyof typeof LEGAL>)('%s names the objection contact and the six-month limit', (language) => {
+    expect(LEGAL[language].get('privacy.sections.publicLibrary.objection')).toContain('info@openfarmplanner.org');
+    expect(LEGAL[language].get('privacy.sections.storageDuration.storage')).toMatch(/\b6\b/);
+  });
+});

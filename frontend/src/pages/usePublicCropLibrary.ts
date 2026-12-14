@@ -385,6 +385,7 @@ export function usePublicCropLibrary({
       fieldUpdates?: import('../api/types').PublishInlineFieldUpdates;
       cropUpdatedAt?: string;
       proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
+      proposalReason?: string;
       onError?: (message: string, code?: string) => void;
     },
   ): Promise<boolean> => {
@@ -417,6 +418,7 @@ export function usePublicCropLibrary({
           ...(publishingData.publishAsGeneral !== undefined ? { publish_as_general: publishingData.publishAsGeneral } : {}),
           ...(publishingData.varietyParent ? { variety_parent: publishingData.varietyParent } : {}),
           ...(hasProposedProvenance ? { proposed_provenance: publishingData.proposedProvenance } : {}),
+          ...(publishingData.proposalReason ? { proposal_reason: publishingData.proposalReason } : {}),
           ...(varieties.length ? { varieties: varieties.map(variety => ({
             crop_id: variety.cropId,
             expected_updated_at: variety.cropUpdatedAt ?? '',

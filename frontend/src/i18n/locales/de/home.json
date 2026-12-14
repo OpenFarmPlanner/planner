@@ -306,7 +306,7 @@
     },
     "privacy": {
       "title": "Datenschutzerklärung",
-      "version": "Stand: 13. Dezember 2026",
+      "version": "Stand: 14. Dezember 2026",
       "sections": {
         "controller": {
           "title": "Verantwortlicher",
@@ -376,12 +376,16 @@
           "bullets": {
             "publicContent": "Veröffentlicht werden ausschließlich die landwirtschaftlichen Anbaudaten der Kultur (z. B. Name, Sorte, Wachstums- und Erntedauer, Pflanzabstände, Saatgutmenge). Notizen aus dem privaten Projekt sowie projektinterne Angaben wie Saatgutlieferanten werden nicht mitveröffentlicht.",
             "attribution": "Als Urheber eines veröffentlichten Eintrags wird der von Ihnen in den Kontoeinstellungen frei wählbare öffentliche Anzeigename angezeigt. Dieser Name gehört zu Ihrem Konto, nicht zum einzelnen Eintrag: Legen Sie ihn erstmals fest oder ändern ihn, erscheint er automatisch bei allen bereits von Ihnen veröffentlichten Kulturen als Urheber; entfernen Sie ihn wieder, werden diese Einträge wieder anonym angezeigt. Frühere Namen werden dabei nicht an einzelnen Einträgen gespeichert. Haben Sie keinen öffentlichen Anzeigenamen festgelegt, erfolgt die Veröffentlichung anonym, ohne Namensangabe. Der Anzeigename muss eindeutig sein; bei der Vergabe wird technisch geprüft, ob er bereits von einem anderen Konto verwendet wird. Ihr Benutzername und Ihre E-Mail-Adresse sind zu keinem Zeitpunkt Bestandteil eines öffentlichen Eintrags; die E-Mail-Adresse dient ausschließlich der Kontoverwaltung und unserer Kommunikation mit Ihnen (siehe Abschnitt „E-Mail-Kommunikation“).",
-            "noReview": "Die Veröffentlichung erfolgt unmittelbar durch Sie selbst; es findet aktuell keine inhaltliche Prüfung oder Freigabe durch uns statt.",
+            "moderation": "Beiträge zur öffentlichen Kulturbibliothek können je nach Art der Änderung und den für Ihr Konto geltenden Beitragsregeln ganz oder teilweise sofort veröffentlicht oder zunächst der Moderation zur Prüfung vorgelegt werden. Auch sofort veröffentlichte Beiträge können wir nachträglich prüfen, Änderungen rückgängig machen oder Inhalte aus der Bibliothek entfernen. Bei Missbrauch können wir weitere Beiträge eines Kontos einer vorherigen Prüfung unterstellen oder die Möglichkeit sperren, Beiträge zur öffentlichen Kulturbibliothek einzureichen.",
             "persistence": "Ein veröffentlichter Eintrag bleibt grundsätzlich dauerhaft Teil der öffentlichen Bibliothek, auch wenn Sie die ursprüngliche Kultur in Ihrem privaten Projekt später ändern oder löschen.",
             "removal": "Eine Entfernung ist nicht als normale Benutzerfunktion vorgesehen. Sie kommt nur in Ausnahmefällen in Betracht, etwa bei Rechtsverletzungen, personenbezogenen Daten im veröffentlichten Datensatz, Spam, offensichtlichem Missbrauch oder einer Moderationsentscheidung.",
             "futureOutlook": "Langfristig soll die Kulturbibliothek kollaborativ weiterentwickelt werden. Rückmeldungen zu Einträgen sollen künftig über Funktionen innerhalb der Anwendung erfolgen – etwa Kommentare, Bewertungen, Versionshistorien, öffentliche APIs oder Datenexporte – und nicht über persönliche Kontaktdaten anderer Nutzer."
           },
-          "legalBasis": "Rechtsgrundlage: Art. 6(1)(b) DSGVO, soweit wir Ihren Beitrag auf Grundlage der Nutzungsbedingungen und Ihrer ausdrücklichen Veröffentlichungshandlung in der öffentlichen Kulturbibliothek bereitstellen. Soweit veröffentlichte Beiträge noch personenbezogene Bezüge enthalten, etwa durch den öffentlichen Anzeigenamen, und wir sie zur Integrität und Nachvollziehbarkeit der gemeinschaftlichen Wissensdatenbank dauerhaft erhalten, stützen wir uns ergänzend auf Art. 6(1)(f) DSGVO. Unser berechtigtes Interesse liegt im Aufbau und Erhalt einer verlässlichen offenen Kulturdatenbank. Rein sachliche oder anonymisierte Kulturdaten fallen nicht unter die DSGVO."
+          "legalBasis": "Rechtsgrundlage: Art. 6(1)(b) DSGVO, soweit wir Ihren Beitrag auf Grundlage der Nutzungsbedingungen und Ihrer ausdrücklichen Veröffentlichungshandlung in der öffentlichen Kulturbibliothek bereitstellen. Soweit veröffentlichte Beiträge noch personenbezogene Bezüge enthalten, etwa durch den öffentlichen Anzeigenamen, und wir sie zur Integrität und Nachvollziehbarkeit der gemeinschaftlichen Wissensdatenbank dauerhaft erhalten, stützen wir uns ergänzend auf Art. 6(1)(f) DSGVO. Unser berechtigtes Interesse liegt im Aufbau und Erhalt einer verlässlichen offenen Kulturdatenbank. Rein sachliche oder anonymisierte Kulturdaten fallen nicht unter die DSGVO.",
+          "trustHeading": "Interne Vertrauensstufe und Moderationsverlauf",
+          "trust": "Zur Qualitätssicherung der öffentlichen Kulturbibliothek und zum Schutz vor Missbrauch speichern wir zu Ihrem Konto eine interne Vertrauensstufe. Änderungen dieser Einstufung nimmt die Moderation vor. Dabei dokumentieren wir die bisherige und neue Stufe, den Zeitpunkt, die Begründung und die handelnde Moderationsperson. Diese Angaben dienen außerdem dazu, Moderationsentscheidungen nachzuvollziehen und zu überprüfen. Sie werden nicht öffentlich angezeigt und sind intern nur den hierfür berechtigten Personen zugänglich. Rechtsgrundlage ist Art. 6(1)(f) DSGVO. Unsere berechtigten Interessen liegen in einer verlässlichen Kulturbibliothek, dem Schutz vor missbräuchlichen Beiträgen und einer nachvollziehbaren Moderation.",
+          "objectionHeading": "Widerspruchsrecht",
+          "objection": "Sie können dieser Verarbeitung aus Gründen, die sich aus Ihrer besonderen Situation ergeben, widersprechen. Wenden Sie sich dafür an info@openfarmplanner.org. Wir prüfen Ihren Widerspruch nach Art. 21 DSGVO."
         },
         "emailCommunication": {
           "title": "E-Mail-Kommunikation",
@@ -421,7 +425,9 @@
         },
         "storageDuration": {
           "title": "Speicherdauer",
-          "content": "Ihre Kontodaten werden gespeichert, solange Ihr Benutzerkonto besteht. Nicht aktivierte Benutzerkonten werden nach Ablauf der Aktivierungsfrist gelöscht; Aktivierungslinks sind derzeit 7 Tage gültig. Passwort-Reset-Links sind derzeit 3 Tage gültig; E-Mail-Änderungslinks sind derzeit 24 Stunden gültig. Projekt-Einladungen sind derzeit 14 Tage gültig; nach Ablauf dieser Frist bleibt die Einladung zwar als Datensatz bestehen, kann aber nicht mehr angenommen werden. Nutzen Sie die unangemeldete Demo-Funktion („Demo ausprobieren“), werden die dabei angelegten Daten spätestens 8 Stunden nach Sitzungsbeginn automatisch gelöscht.\n\nWenn Sie Ihr Konto löschen lassen, wird es sofort deaktiviert und zunächst für 14 Tage als „zur Löschung vorgemerkt“ geführt; in diesem Zeitraum können Sie die Löschung rückgängig machen. Nach Ablauf dieser Frist löschen wir Ihr Benutzerkonto endgültig, einschließlich E-Mail-Adresse, Benutzername, Name, öffentlichem Anzeigenamen, Passwort, verknüpften Anmeldungen (etwa mit Google), Zugangsschlüsseln, Einstellungen und Projektmitgliedschaften – soweit dem keine gesetzlichen Pflichten oder sonstige zwingende Gründe entgegenstehen. Inhalte, die bestehen bleiben (siehe nächsten Absatz), sind danach nicht mehr mit Ihrem Konto verknüpft. Namen, die ohne Verknüpfung mit Ihrem Konto im Änderungsverlauf eines weiterhin bestehenden gemeinsam genutzten Projekts gespeichert wurden, insbesondere bei älteren Änderungen, können für dessen Mitglieder sichtbar bleiben.\n\nProjekte bleiben bestehen, solange mindestens ein Mitglied vorhanden ist. Hat ein Projekt nach der Kontolöschung kein Mitglied mehr, löschen wir das Projekt einschließlich der projektspezifischen Daten. Veröffentlichte Einträge in der öffentlichen Kulturbibliothek sind davon nicht betroffen und bleiben Bestandteil der öffentlichen Wissensdatenbank (siehe Abschnitte „Projekt- und Anwendungsdaten“ und „Öffentliche Kulturbibliothek“). Server-Logfiles des Hosting-Anbieters werden nach 7 Tagen gelöscht; IP-Adressen werden dabei von Uberspace gekürzt gespeichert. Eigene Protokolle unserer geplanten Wartungsaufgaben (Cron-Jobs) löschen wir automatisiert spätestens nach 14 Tagen. Die Fehlerausgaben unserer Anwendung selbst (Django/Gunicorn) legen wir nicht in eigenen, von uns verwalteten Protokolldateien ab; sie werden über die Prozessverwaltung unseres Hosting-Anbieters erfasst, dessen eigene technische Konfiguration die Aufbewahrungsdauer bestimmt. Darüber hinausgehende gesetzliche Aufbewahrungspflichten bestehen für die von uns verarbeiteten Daten derzeit nicht, da OpenFarmPlanner keine abrechnungs- oder steuerrelevanten Daten verarbeitet."
+          "content": "Ihre Kontodaten werden gespeichert, solange Ihr Benutzerkonto besteht. Nicht aktivierte Benutzerkonten werden nach Ablauf der Aktivierungsfrist gelöscht; Aktivierungslinks sind derzeit 7 Tage gültig. Passwort-Reset-Links sind derzeit 3 Tage gültig; E-Mail-Änderungslinks sind derzeit 24 Stunden gültig. Projekt-Einladungen sind derzeit 14 Tage gültig; nach Ablauf dieser Frist bleibt die Einladung zwar als Datensatz bestehen, kann aber nicht mehr angenommen werden. Nutzen Sie die unangemeldete Demo-Funktion („Demo ausprobieren“), werden die dabei angelegten Daten spätestens 8 Stunden nach Sitzungsbeginn automatisch gelöscht.\n\nWenn Sie Ihr Konto löschen lassen, wird es sofort deaktiviert und zunächst für 14 Tage als „zur Löschung vorgemerkt“ geführt; in diesem Zeitraum können Sie die Löschung rückgängig machen. Nach Ablauf dieser Frist löschen wir Ihr Benutzerkonto endgültig, einschließlich E-Mail-Adresse, Benutzername, Name, öffentlichem Anzeigenamen, Passwort, verknüpften Anmeldungen (etwa mit Google), Zugangsschlüsseln, Einstellungen und Projektmitgliedschaften – soweit dem keine gesetzlichen Pflichten oder sonstige zwingende Gründe entgegenstehen. Inhalte, die bestehen bleiben (siehe nächsten Absatz), sind danach nicht mehr mit Ihrem Konto verknüpft. Namen, die ohne Verknüpfung mit Ihrem Konto im Änderungsverlauf eines weiterhin bestehenden gemeinsam genutzten Projekts gespeichert wurden, insbesondere bei älteren Änderungen, können für dessen Mitglieder sichtbar bleiben.\n\nProjekte bleiben bestehen, solange mindestens ein Mitglied vorhanden ist. Hat ein Projekt nach der Kontolöschung kein Mitglied mehr, löschen wir das Projekt einschließlich der projektspezifischen Daten. Veröffentlichte Einträge in der öffentlichen Kulturbibliothek sind davon nicht betroffen und bleiben Bestandteil der öffentlichen Wissensdatenbank (siehe Abschnitte „Projekt- und Anwendungsdaten“ und „Öffentliche Kulturbibliothek“). Server-Logfiles des Hosting-Anbieters werden nach 7 Tagen gelöscht; IP-Adressen werden dabei von Uberspace gekürzt gespeichert. Eigene Protokolle unserer geplanten Wartungsaufgaben (Cron-Jobs) löschen wir automatisiert spätestens nach 14 Tagen. Die Fehlerausgaben unserer Anwendung selbst (Django/Gunicorn) legen wir nicht in eigenen, von uns verwalteten Protokolldateien ab; sie werden über die Prozessverwaltung unseres Hosting-Anbieters erfasst, dessen eigene technische Konfiguration die Aufbewahrungsdauer bestimmt. Darüber hinausgehende gesetzliche Aufbewahrungspflichten bestehen für die von uns verarbeiteten Daten derzeit nicht, da OpenFarmPlanner keine abrechnungs- oder steuerrelevanten Daten verarbeitet.",
+          "storageHeading": "Aufbewahrung von Vertrauens- und Moderationsdaten",
+          "storage": "Die aktuelle Vertrauensstufe und die zugehörige Begründung speichern wir, solange Ihr Konto besteht oder bis die Einstufung durch eine neue Entscheidung ersetzt wird. Frühere Einstufungen und nicht mehr aktuelle Begründungen löschen wir spätestens 6 Monate, nachdem sie durch eine neue Einstufung oder Begründung ersetzt wurden; entfällt der Zweck früher, löschen wir sie früher. Bei der endgültigen Löschung Ihres Kontos nach Ablauf der 14-tägigen Wiederherstellungsfrist löschen wir auch die diesem Konto zugeordneten Vertrauensdaten und die zugehörigen Moderationsbegründungen. Aus verbleibenden Moderationsverläufen entfernen wir Verweise auf Ihr Konto sowie darin enthaltene E-Mail-Adressen Ihres Kontos."
         },
         "rights": {
           "title": "Ihre Rechte",
@@ -449,6 +455,12 @@
           "title": "Sprachfassungen",
           "content": "Dieses Dokument wird in deutscher, englischer, französischer, spanischer, italienischer, portugiesischer und niederländischer Sprache bereitgestellt. Bei Widersprüchen oder Unklarheiten zwischen den Sprachfassungen ist die englische Fassung maßgeblich."
         }
+      },
+      "notice": {
+        "title": "Datenschutzhinweise zur Kulturbibliothek",
+        "body": "Wir haben die Datenschutzerklärung zur Kulturbibliothek ergänzt. Sie beschreibt die Prüfung von Beiträgen sowie die Speicherung interner Vertrauensstufen, Moderationsbegründungen und Änderungsverläufe. Die beschriebenen Änderungen gelten ab {{effectiveDate}}. Du musst nicht erneut zustimmen. Informationen zu deinen Datenschutzrechten und zur Aufbewahrung findest du in der Datenschutzerklärung.",
+        "link": "Datenschutzerklärung lesen",
+        "dismiss": "Schließen"
       }
     },
     "terms": {
@@ -573,6 +585,31 @@
         "title": "Erste Schritte",
         "metaTitle": "Erste Schritte – Handbuch – OpenFarmPlanner",
         "description": "Konto anlegen oder die Demo starten, das erste Projekt einrichten und in wenigen Schritten zum ersten Anbauplan."
+      },
+      "seasonCycle": {
+        "title": "Eine Saison mit OpenFarmPlanner",
+        "metaTitle": "Eine Saison mit OpenFarmPlanner – Handbuch – OpenFarmPlanner",
+        "description": "Der gesamte Saisonkreislauf am Beispiel eines fiktiven Gemüsebaubetriebs: planen, einkaufen, anbauen, ernten, auswerten und die nächste Saison vorbereiten."
+      },
+      "movingFromSpreadsheets": {
+        "title": "Aus Tabellenkalkulationen umziehen",
+        "metaTitle": "Aus Tabellenkalkulationen umziehen – Handbuch – OpenFarmPlanner",
+        "description": "In der richtigen Reihenfolge aus Excel oder LibreOffice umsteigen: Flächen, Kulturen und Anbaupläne älteste Saison zuerst, mit Vorschau und Rücknahme."
+      },
+      "terms": {
+        "title": "Wichtige Begriffe",
+        "metaTitle": "Wichtige Begriffe – Handbuch – OpenFarmPlanner",
+        "description": "Kulturart, Kultur und Sorte, Kulturbibliothek mit Verknüpfen und Fixieren, Saison sowie geplante und tatsächliche Termine verständlich erklärt."
+      },
+      "entryByRole": {
+        "title": "Einstieg nach Aufgabenbereich",
+        "metaTitle": "Einstieg nach Aufgabenbereich – Handbuch – OpenFarmPlanner",
+        "description": "Kompakte Einstiege für Anbauplanung, Ernte und Ertrag sowie Teammitglieder im Alltag – unabhängig von den Projektrollen."
+      },
+      "workingAsATeam": {
+        "title": "Im Team arbeiten",
+        "metaTitle": "Im Team arbeiten – Handbuch – OpenFarmPlanner",
+        "description": "Wer pflegt welche Daten, wie unterscheiden sich Mitglied und Admin, wie hilft der Versionsverlauf und welche Routinen sich im Betrieb bewähren."
       },
       "projectsAndSeasons": {
         "title": "Projekte und Saisonen",

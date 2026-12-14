@@ -22,6 +22,26 @@ In a new project, the **Overview** shows the "Project start" checklist. It guide
 
 After that, the Overview shows the tasks of the active season.
 
+## Setup in five steps
+
+When setting up your real farm, follow this order:
+
+1. **Set project and season pattern:** check in [Project settings](manual:projects-and-seasons#seasons) which month your farming year starts.
+2. **Add or import growing areas:** enter sites, parcels and beds under [Growing areas](manual:growing-areas) or import them from spreadsheets ([Moving from spreadsheets](manual:moving-from-spreadsheets)).
+3. **Build your crop list:** import common crops from the [Crop library](manual:crops#crop-library), import your own crop table and optionally add [Task templates](manual:crops#task-templates-and-recurring-tasks).
+4. **Create your first planting plans:** schedule your first plantings in [Planting plans](manual:planting-plans) and review occupancy and rotation in the [Planting calendar](manual:planting-plans#planting-calendar).
+5. **Check demand and invite your team:** review [Seed and transplant demand](manual:purchasing) and invite teammates in [Project settings](manual:working-as-a-team#project-roles-and-permissions).
+
+## Checklist for your first week
+
+- **Day 1:** try the demo or create your own project and check the season pattern.
+- **Day 2:** enter your parcels and beds (or at least a first block) under [Growing areas](manual:growing-areas).
+- **Day 3:** import your key crops and varieties from the [Crop library](manual:crops#crop-library) or from spreadsheets.
+- **Day 4:** plan one crop group in [Planting plans](manual:planting-plans) and check the [Planting calendar](manual:planting-plans#planting-calendar).
+- **Day 5:** review tasks in the **Overview**, invite a teammate ([Working as a team](manual:working-as-a-team)) and install OpenFarmPlanner as an app on your phone.
+
+To see how all steps fit together across the year, read [A season with OpenFarmPlanner](manual:season-cycle); for definitions, see [Key terms](manual:terms).
+
 ## Tasks in the Overview
 
 Your planting plans create tasks for propagation, sowing, planting and harvest. The Overview sorts them into **Open**, **In progress** and **Completed**.

@@ -81,3 +81,20 @@ export function stubCompactTopbarViewport(): void {
     dispatchEvent: vi.fn(),
   })));
 }
+
+/**
+ * Models a wide desktop viewport (>= 1200px, MUI `lg`+) for tests that assert
+ * full desktop layout rather than jsdom's default 1024px `md` viewport.
+ */
+export function stubDesktopViewport(): void {
+  vi.stubGlobal('matchMedia', vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('min-width') || query.includes('pointer: fine') || query.includes('hover: hover'),
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })));
+}

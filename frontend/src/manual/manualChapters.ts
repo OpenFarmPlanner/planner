@@ -11,6 +11,11 @@
 export const MANUAL_CHAPTER_IDS = [
   'overview',
   'getting-started',
+  'season-cycle',
+  'moving-from-spreadsheets',
+  'terms',
+  'entry-by-role',
+  'working-as-a-team',
   'projects-and-seasons',
   'growing-areas',
   'crops',
@@ -47,6 +52,26 @@ const CHAPTER_SLUGS: Readonly<Record<Exclude<ManualChapterId, 'overview'>, Reado
   'getting-started': {
     de: 'erste-schritte', en: 'getting-started', fr: 'premiers-pas', es: 'primeros-pasos',
     it: 'primi-passi', pt: 'primeiros-passos', nl: 'aan-de-slag',
+  },
+  'season-cycle': {
+    de: 'saisonkreislauf', en: 'season-cycle', fr: 'cycle-de-saison', es: 'ciclo-de-temporada',
+    it: 'ciclo-stagionale', pt: 'ciclo-da-epoca', nl: 'seizoenscyclus',
+  },
+  'moving-from-spreadsheets': {
+    de: 'umzug-aus-tabellen', en: 'moving-from-spreadsheets', fr: 'migrer-depuis-des-tableurs', es: 'migrar-desde-hojas-de-calculo',
+    it: 'passare-dai-fogli-di-calcolo', pt: 'migrar-de-folhas-de-calculo', nl: 'overstappen-van-spreadsheets',
+  },
+  terms: {
+    de: 'begriffe', en: 'terms', fr: 'termes', es: 'terminos-clave',
+    it: 'termini-chiave', pt: 'termos-chave', nl: 'begrippen',
+  },
+  'entry-by-role': {
+    de: 'einstieg-nach-aufgabenbereich', en: 'entry-by-role', fr: 'demarrer-par-role', es: 'empezar-por-funcion',
+    it: 'iniziare-per-ruolo', pt: 'comecar-por-funcao', nl: 'starten-per-taakgebied',
+  },
+  'working-as-a-team': {
+    de: 'im-team-arbeiten', en: 'working-as-a-team', fr: 'travailler-en-equipe', es: 'trabajar-en-equipo',
+    it: 'lavorare-in-squadra', pt: 'trabalhar-em-equipa', nl: 'samenwerken-in-een-team',
   },
   'projects-and-seasons': {
     de: 'projekte-und-saisonen', en: 'projects-and-seasons', fr: 'projets-et-saisons', es: 'proyectos-y-temporadas',

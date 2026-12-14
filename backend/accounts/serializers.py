@@ -24,6 +24,7 @@ from .account_hints import serialize_account_hints
 from .consent import get_pending_consent_documents, has_accepted_current, record_acceptance
 from .disposable_domains import is_disposable_email_domain
 from .models import AccountDeletionRequest, DocumentConsent, PublicProfile, UserProjectSettings
+from .policy_notices import TRUST_MODERATION_NOTICE_ID, pending_policy_notice
 from .table_edit_hint import TABLE_EDIT_HINT_EVENTS, TableEditHintState, serialize_table_edit_hint
 from .trust import contributor_trust_enabled
 
@@ -86,6 +87,7 @@ class UserSerializer(serializers.ModelSerializer):
     table_edit_hint = serializers.SerializerMethodField()
     task_drag_hint_done = serializers.SerializerMethodField()
     account_hints = serializers.SerializerMethodField()
+    privacy_notice = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -116,6 +118,7 @@ class UserSerializer(serializers.ModelSerializer):
             'table_edit_hint',
             'task_drag_hint_done',
             'account_hints',
+            'privacy_notice',
         )
         read_only_fields = fields
 
@@ -133,6 +136,13 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_account_hints(self, obj: User) -> dict:
         return serialize_account_hints(getattr(obj, 'project_settings', None))
+
+    def get_privacy_notice(self, obj: User) -> dict[str, str] | None:
+        """The privacy information notice this account still has to be shown (#2528), if any."""
+        notice = pending_policy_notice(obj)
+        if notice is None:
+            return None
+        return {'id': notice.id, 'effective_date': notice.effective_date.isoformat()}
 
     def get_display_name(self, obj: User) -> str:
         full_name = f'{obj.first_name} {obj.last_name}'.strip()
@@ -461,6 +471,10 @@ class TurnstileClientErrorSerializer(serializers.Serializer):
         if not _SITE_KEY_PATTERN.match(value):
             raise serializers.ValidationError('Ungültiger Site Key.')
         return value
+
+
+class PolicyNoticeDismissSerializer(serializers.Serializer):
+    notice = serializers.ChoiceField(choices=[TRUST_MODERATION_NOTICE_ID])
 
 
 class TaskDragHintEventSerializer(serializers.Serializer):

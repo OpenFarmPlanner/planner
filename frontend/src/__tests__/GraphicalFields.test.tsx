@@ -1042,7 +1042,7 @@ describe("GraphicalFields", async () => {
     const stage = screen.getByTestId("konva-stage");
     const startX = Number(stage.getAttribute("data-x"));
     const startY = Number(stage.getAttribute("data-y"));
-    const stageObject = {};
+    const stageObject = { container: () => ({ style: {} }) };
     const nonStageTarget = {
       getStage: () => stageObject, hasName: () => false, draggable: () => true, getParent: () => null,
       getAttrs: () => ({ 'data-graphical-object-key': 'field:10' }),

@@ -1,0 +1,25 @@
+id = "2561-cultivation-type-no-tooltip"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Die Spalte „Anbauart“ in den Anbauplänen zeigt die kompakten Bezeichnungen jetzt ruhig ohne gepunktete Unterstreichung und Tooltip."
+
+[text.en]
+summary = "The cultivation-type column in Planting Plans now shows its compact labels without a dotted underline or hover tooltip."
+
+[text.fr]
+summary = "La colonne Mode de culture du plan de culture affiche ses libellés courts sans soulignement pointillé ni infobulle."
+
+[text.es]
+summary = "La columna Tipo de cultivo en el plan de cultivos muestra ahora sus etiquetas breves sin subrayado punteado ni cuadro emergente."
+
+[text.it]
+summary = "La colonna Tipo di coltivazione nel piano colturale mostra ora le etichette brevi senza sottolineatura punteggiata né tooltip."
+
+[text.pt]
+summary = "A coluna Tipo de cultivo no plano de cultivo mostra agora as etiquetas curtas sem sublinhado pontilhado nem dica flutuante."
+
+[text.nl]
+summary = "De kolom Teeltwijze in het teeltplan toont nu de korte labels zonder gestippelde onderstreping of tooltip."

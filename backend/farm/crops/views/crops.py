@@ -100,6 +100,7 @@ from farm.services.public_crop_contribution_policy import (
     ContributionPolicy,
     resolve_contribution_policy,
 )
+from farm.services.public_crop_name_suggestions import serialize_name_suggestion
 from farm.services.public_crop_proposal_dedupe import (
     OUTCOME_NO_OP,
     OUTCOME_WITHDRAWN,
@@ -1858,6 +1859,12 @@ class CropViewSet(
                 for item in result.missing_recommended_fields
             ],
             'duplicates': self._serialize_duplicates(result.duplicates),
+            'name_suggestions': [
+                serialize_name_suggestion(item) for item in result.name_suggestions
+            ],
+            'type_name_match': (
+                result.type_name_match.as_dict() if result.type_name_match else None
+            ),
             'unpublishable_companion_count': result.unpublishable_companion_count,
             'unpublishable_plant_health_count': result.unpublishable_plant_health_count,
             'can_publish': result.can_publish,

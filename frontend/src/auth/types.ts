@@ -11,6 +11,13 @@ export interface ProjectMembershipInfo {
 
 export type ProjectRegion = 'germany' | 'austria' | 'switzerland';
 
+/** A privacy information notice an existing account still has to be shown (#2528). Informs only: no consent. */
+export interface PrivacyNotice {
+  id: string;
+  /** ISO calendar date (YYYY-MM-DD) from which the described changes apply. */
+  effective_date: string;
+}
+
 export interface AuthUser {
   id: number;
   email: string;
@@ -45,6 +52,8 @@ export interface AuthUser {
   table_edit_hint?: TableEditHintState;
   task_drag_hint_done?: boolean;
   account_hints?: AccountHintsState;
+  /** The privacy information notice still to show this account, or null. */
+  privacy_notice?: PrivacyNotice | null;
 }
 
 export type DismissibleAccountHint =

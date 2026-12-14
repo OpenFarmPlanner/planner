@@ -22,6 +22,26 @@ In een nieuw project toont het **Overzicht** de checklist ‘Projectstart’. Di
 
 Daarna toont het Overzicht de taken van het actieve seizoen.
 
+## Inrichten in vijf stappen
+
+Volg deze volgorde wanneer je je eigen bedrijf inricht:
+
+1. **Project en seizoenspatroon instellen:** controleer in de [Projectinstellingen](manual:projects-and-seasons#seizoenen) in welke maand jouw teeltjaar begint.
+2. **Teeltoppervlakken aanmaken of importeren:** voer locaties, percelen en bedden in onder [Teeltoppervlakken](manual:growing-areas) of importeer ze uit spreadsheets ([Overstappen van spreadsheets](manual:moving-from-spreadsheets)).
+3. **Gewassenlijst samenstellen:** neem gangbare gewassen over uit de [Gewassenbibliotheek](manual:crops#gewassenbibliotheek) of importeer je eigen lijst en voeg zo nodig [Taaksjablonen](manual:crops#taaksjablonen-en-terugkerende-taken) toe.
+4. **Eerste teelten plannen:** maak je eerste teelten aan onder [Teeltplan](manual:planting-plans) en controleer bezetting en vruchtwisseling in de [Teeltkalender](manual:planting-plans#teeltkalender).
+5. **Behoefte bekijken en team uitnodigen:** controleer [Zaad- en plantgoedbehoefte](manual:purchasing) en nodig collega’s uit in de [Projectinstellingen](manual:working-as-a-team#projectrollen-en-rechten).
+
+## Checklist voor je eerste week
+
+- **Dag 1:** demo proberen of je eigen project aanmaken en het seizoenspatroon controleren.
+- **Dag 2:** percelen en bedden (of minstens een eerste blok) invoeren onder [Teeltoppervlakken](manual:growing-areas).
+- **Dag 3:** belangrijkste gewassen en rassen overnemen uit de [Gewassenbibliotheek](manual:crops#gewassenbibliotheek) of uit spreadsheets importeren.
+- **Dag 4:** één eerste gewasgroep doorplannen in [Teeltplan](manual:planting-plans) en de [Teeltkalender](manual:planting-plans#teeltkalender) controleren.
+- **Dag 5:** taken in het **Overzicht** bekijken, een eerste teamlid uitnodigen ([Samenwerken in een team](manual:working-as-a-team)) en OpenFarmPlanner als app op je telefoon installeren.
+
+Hoe alle stappen door het jaar heen samenkomen lees je in [Een seizoen met OpenFarmPlanner](manual:season-cycle); definities staan onder [Belangrijke begrippen](manual:terms).
+
 ## Taken in het Overzicht
 
 Je teelten maken taken aan voor opkweek, zaai, uitplanten en oogst. Het Overzicht verdeelt ze over **Te doen**, **Bezig** en **Voltooid**.

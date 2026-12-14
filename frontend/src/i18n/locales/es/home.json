@@ -310,7 +310,7 @@
     },
     "privacy": {
       "title": "Política de privacidad",
-      "version": "Versión del 13 de diciembre de 2026",
+      "version": "Versión del 14 de diciembre de 2026",
       "sections": {
         "controller": {
           "title": "Responsable del tratamiento",
@@ -380,12 +380,16 @@
           "bullets": {
             "publicContent": "Solo se publican los datos agronómicos del cultivo (por ejemplo, nombre, variedad, duración del cultivo y de la cosecha, distancia entre plantas, cantidad de semillas). Las notas del proyecto privado y la información interna del proyecto, como los proveedores de semillas, no se publican.",
             "attribution": "El autor de una ficha publicada se muestra con el nombre visible público que puede elegir libremente en los ajustes de su cuenta. Este nombre pertenece a su cuenta, no a la ficha concreta: si lo define por primera vez o lo cambia, aparecerá automáticamente como autor en todos los cultivos que ya haya publicado; si vuelve a quitarlo, esas fichas volverán a mostrarse de forma anónima. Los nombres anteriores no se almacenan en las fichas concretas. Si no ha definido un nombre visible público, la publicación es anónima, sin ningún nombre. El nombre visible debe ser único; al definirlo, una comprobación técnica verifica si ya lo utiliza otra cuenta. Su nombre de usuario y su dirección de correo electrónico nunca forman parte de una ficha pública; la dirección de correo electrónico se utiliza únicamente para la gestión de la cuenta y para nuestra comunicación con usted (véase la sección «Comunicación por correo electrónico»).",
-            "noReview": "La publicación se produce de inmediato y directamente por usted; actualmente no realizamos ninguna revisión ni aprobación del contenido.",
+            "moderation": "Las contribuciones a la biblioteca pública de cultivos pueden publicarse de inmediato, en su totalidad o en parte, o someterse primero a revisión por parte del equipo de moderación, según el tipo de modificación y las reglas de contribución aplicables a su cuenta. También podemos revisar posteriormente las contribuciones publicadas de inmediato, revertir modificaciones o retirar contenidos de la biblioteca. En caso de uso indebido, podemos someter las nuevas contribuciones de una cuenta a revisión previa o bloquear la posibilidad de enviar contribuciones a la biblioteca pública de cultivos.",
             "persistence": "Por regla general, una ficha publicada sigue formando parte de la biblioteca pública de forma permanente, aunque usted modifique o elimine posteriormente el cultivo original en su proyecto privado.",
             "removal": "La retirada no está prevista como función normal del usuario. Solo se contempla en casos excepcionales, como infracciones legales, datos personales en la ficha publicada, spam, abusos evidentes o una decisión de moderación.",
             "futureOutlook": "A largo plazo, la biblioteca de cultivos está pensada para desarrollarse de forma colaborativa. En el futuro, las observaciones sobre las fichas deberán realizarse mediante funciones dentro de la aplicación —como comentarios, valoraciones, historiales de versiones, API públicas o exportaciones de datos— y no a través de los datos de contacto personales de otros usuarios."
           },
-          "legalBasis": "Base jurídica: art. 6(1)(b) RGPD, en la medida en que ponemos su contribución a disposición en la biblioteca de cultivos pública sobre la base de los términos de uso y de su acto explícito de publicación. En la medida en que las contribuciones publicadas sigan conteniendo elementos de carácter personal, por ejemplo a través del nombre visible público, y las conservemos de forma permanente para la integridad y la trazabilidad de la base de conocimiento colaborativa, nos basamos además en el art. 6(1)(f) RGPD. Nuestro interés legítimo reside en crear y mantener una base de datos de cultivos abierta y fiable. Los datos de cultivo puramente fácticos o anonimizados no están sujetos al RGPD."
+          "legalBasis": "Base jurídica: art. 6(1)(b) RGPD, en la medida en que ponemos su contribución a disposición en la biblioteca de cultivos pública sobre la base de los términos de uso y de su acto explícito de publicación. En la medida en que las contribuciones publicadas sigan conteniendo elementos de carácter personal, por ejemplo a través del nombre visible público, y las conservemos de forma permanente para la integridad y la trazabilidad de la base de conocimiento colaborativa, nos basamos además en el art. 6(1)(f) RGPD. Nuestro interés legítimo reside en crear y mantener una base de datos de cultivos abierta y fiable. Los datos de cultivo puramente fácticos o anonimizados no están sujetos al RGPD.",
+          "trustHeading": "Nivel de confianza interno e historial de moderación",
+          "trust": "Para garantizar la calidad de la biblioteca pública de cultivos y protegerla frente al uso indebido, almacenamos un nivel de confianza interno asociado a su cuenta. El equipo de moderación modifica esta clasificación. Para ello, registramos el nivel anterior y el nuevo, la fecha y la hora, el motivo y la persona del equipo de moderación que realiza la modificación. Estos datos también sirven para comprender y revisar las decisiones de moderación. No se muestran públicamente y, a nivel interno, solo son accesibles para las personas autorizadas para ello. La base jurídica es el art. 6(1)(f) del RGPD. Nuestros intereses legítimos consisten en mantener una biblioteca de cultivos fiable, protegerla frente a contribuciones abusivas y garantizar la trazabilidad de la moderación.",
+          "objectionHeading": "Derecho de oposición",
+          "objection": "Puede oponerse a este tratamiento por motivos relacionados con su situación particular. Para ello, póngase en contacto con info@openfarmplanner.org. Examinaremos su oposición conforme al art. 21 del RGPD."
         },
         "emailCommunication": {
           "title": "Comunicación por correo electrónico",
@@ -425,7 +429,9 @@
         },
         "storageDuration": {
           "title": "Plazo de conservación",
-          "content": "Los datos de su cuenta se conservan mientras exista su cuenta de usuario. Las cuentas de usuario no activadas se eliminan al expirar el plazo de activación; actualmente, los enlaces de activación son válidos durante 7 días. Los enlaces de restablecimiento de contraseña son válidos actualmente durante 3 días; los enlaces de cambio de correo electrónico, durante 24 horas. Las invitaciones a proyectos son válidas actualmente durante 14 días; transcurrido ese plazo, el registro de la invitación sigue existiendo, pero ya no puede aceptarse. Si utiliza la función de demostración sin iniciar sesión («Probar la demo»), los datos creados durante esa sesión se eliminan automáticamente, a más tardar, 8 horas después del inicio de la sesión.\n\nSi solicita la eliminación de su cuenta, esta se desactiva de inmediato y queda marcada primero para su eliminación durante 14 días; durante este periodo puede deshacer la eliminación. Transcurrido ese plazo, eliminamos definitivamente su cuenta de usuario, incluidos su dirección de correo electrónico, su nombre de usuario, su nombre, su nombre visible público, su contraseña, los inicios de sesión vinculados (por ejemplo, con Google), las claves de acceso, los ajustes y su condición de miembro de los proyectos, salvo que obligaciones legales u otros motivos imperiosos lo impidan. Los contenidos que se mantienen (véase el párrafo siguiente) dejan entonces de estar vinculados a su cuenta. Los nombres que se guardaron sin vínculo con su cuenta en el historial de cambios de un proyecto compartido que sigue existiendo, en particular en cambios antiguos, pueden seguir siendo visibles para sus miembros.\n\nLos proyectos se mantienen mientras exista al menos un miembro. Si un proyecto no tiene miembros tras la eliminación de una cuenta, eliminamos el proyecto junto con sus datos específicos. Las fichas publicadas en la biblioteca de cultivos pública no se ven afectadas y siguen formando parte de la base de conocimiento pública (véanse las secciones Datos de proyecto y de la aplicación y Biblioteca de cultivos pública). Los archivos de registro del servidor del proveedor de alojamiento se eliminan al cabo de 7 días; Uberspace almacena las direcciones IP de forma acortada. Eliminamos automáticamente los registros de nuestras propias tareas de mantenimiento programadas (tareas cron) a más tardar 14 días después de su creación. La salida de errores de nuestra propia aplicación (Django/Gunicorn) no se almacena en archivos de registro gestionados por nosotros; la recoge la gestión de procesos de nuestro proveedor de alojamiento, cuya propia configuración técnica determina durante cuánto tiempo se conserva. Actualmente no existen otras obligaciones legales de conservación para los datos que tratamos, ya que OpenFarmPlanner no trata datos relevantes a efectos de facturación ni fiscales."
+          "content": "Los datos de su cuenta se conservan mientras exista su cuenta de usuario. Las cuentas de usuario no activadas se eliminan al expirar el plazo de activación; actualmente, los enlaces de activación son válidos durante 7 días. Los enlaces de restablecimiento de contraseña son válidos actualmente durante 3 días; los enlaces de cambio de correo electrónico, durante 24 horas. Las invitaciones a proyectos son válidas actualmente durante 14 días; transcurrido ese plazo, el registro de la invitación sigue existiendo, pero ya no puede aceptarse. Si utiliza la función de demostración sin iniciar sesión («Probar la demo»), los datos creados durante esa sesión se eliminan automáticamente, a más tardar, 8 horas después del inicio de la sesión.\n\nSi solicita la eliminación de su cuenta, esta se desactiva de inmediato y queda marcada primero para su eliminación durante 14 días; durante este periodo puede deshacer la eliminación. Transcurrido ese plazo, eliminamos definitivamente su cuenta de usuario, incluidos su dirección de correo electrónico, su nombre de usuario, su nombre, su nombre visible público, su contraseña, los inicios de sesión vinculados (por ejemplo, con Google), las claves de acceso, los ajustes y su condición de miembro de los proyectos, salvo que obligaciones legales u otros motivos imperiosos lo impidan. Los contenidos que se mantienen (véase el párrafo siguiente) dejan entonces de estar vinculados a su cuenta. Los nombres que se guardaron sin vínculo con su cuenta en el historial de cambios de un proyecto compartido que sigue existiendo, en particular en cambios antiguos, pueden seguir siendo visibles para sus miembros.\n\nLos proyectos se mantienen mientras exista al menos un miembro. Si un proyecto no tiene miembros tras la eliminación de una cuenta, eliminamos el proyecto junto con sus datos específicos. Las fichas publicadas en la biblioteca de cultivos pública no se ven afectadas y siguen formando parte de la base de conocimiento pública (véanse las secciones Datos de proyecto y de la aplicación y Biblioteca de cultivos pública). Los archivos de registro del servidor del proveedor de alojamiento se eliminan al cabo de 7 días; Uberspace almacena las direcciones IP de forma acortada. Eliminamos automáticamente los registros de nuestras propias tareas de mantenimiento programadas (tareas cron) a más tardar 14 días después de su creación. La salida de errores de nuestra propia aplicación (Django/Gunicorn) no se almacena en archivos de registro gestionados por nosotros; la recoge la gestión de procesos de nuestro proveedor de alojamiento, cuya propia configuración técnica determina durante cuánto tiempo se conserva. Actualmente no existen otras obligaciones legales de conservación para los datos que tratamos, ya que OpenFarmPlanner no trata datos relevantes a efectos de facturación ni fiscales.",
+          "storageHeading": "Conservación de los datos de confianza y moderación",
+          "storage": "Conservamos el nivel de confianza actual y el motivo asociado mientras su cuenta exista o hasta que la clasificación sea sustituida por una nueva decisión. Eliminamos las clasificaciones anteriores y los motivos que ya no están vigentes a más tardar 6 meses después de que hayan sido sustituidos por una nueva clasificación o un nuevo motivo; si la finalidad deja de existir antes, los eliminamos antes. Cuando eliminamos definitivamente su cuenta tras finalizar el plazo de recuperación de 14 días, también eliminamos los datos de confianza asociados a ella y los motivos de moderación correspondientes. De los historiales de moderación que se conserven eliminamos las referencias a su cuenta, así como las direcciones de correo electrónico de su cuenta que figuren en ellos."
         },
         "rights": {
           "title": "Sus derechos",
@@ -453,6 +459,12 @@
           "title": "Versiones lingüísticas",
           "content": "Este documento se ofrece en alemán, inglés, francés, español, italiano, portugués y neerlandés. En caso de discrepancia o ambigüedad entre las versiones lingüísticas, prevalecerá la versión inglesa."
         }
+      },
+      "notice": {
+        "title": "Información sobre protección de datos de la biblioteca de cultivos",
+        "body": "Hemos añadido información sobre la biblioteca de cultivos a la política de privacidad. Esta describe la revisión de las contribuciones y el almacenamiento de los niveles de confianza internos, los motivos de moderación y los historiales de cambios. Las modificaciones descritas se aplican a partir del {{effectiveDate}}. No tienes que volver a dar tu consentimiento. Encontrarás información sobre tus derechos en materia de protección de datos y sobre la conservación de los datos en la política de privacidad.",
+        "link": "Leer la política de privacidad",
+        "dismiss": "Cerrar"
       }
     },
     "terms": {
@@ -577,6 +589,31 @@
         "title": "Primeros pasos",
         "metaTitle": "Primeros pasos – Manual – OpenFarmPlanner",
         "description": "Crea una cuenta o inicia la demo, configura tu primer proyecto y llega en pocos pasos a tu primer plan de cultivo."
+      },
+      "seasonCycle": {
+        "title": "Una temporada con OpenFarmPlanner",
+        "metaTitle": "Una temporada con OpenFarmPlanner – Manual – OpenFarmPlanner",
+        "description": "El ciclo completo de una temporada explicado con una huerta ficticia: planificar, comprar, cultivar, cosechar, revisar y preparar la siguiente temporada."
+      },
+      "movingFromSpreadsheets": {
+        "title": "Migrar desde hojas de cálculo",
+        "metaTitle": "Migrar desde hojas de cálculo – Manual – OpenFarmPlanner",
+        "description": "Migra desde Excel o LibreOffice en el orden correcto: superficies, cultivos y planes de cultivo empezando por la temporada más antigua."
+      },
+      "terms": {
+        "title": "Términos clave",
+        "metaTitle": "Términos clave – Manual – OpenFarmPlanner",
+        "description": "Especie de cultivo, cultivo y variedad, biblioteca de cultivos con vinculación y fijación de valores, temporada y fechas planificadas frente a reales."
+      },
+      "entryByRole": {
+        "title": "Empezar según tu función",
+        "metaTitle": "Empezar según tu función – Manual – OpenFarmPlanner",
+        "description": "Accesos breves para planificación, cosecha y rendimiento, y trabajo diario en campo, separados de los roles de permisos del proyecto."
+      },
+      "workingAsATeam": {
+        "title": "Trabajar en equipo",
+        "metaTitle": "Trabajar en equipo – Manual – OpenFarmPlanner",
+        "description": "Quién registra qué, permisos de Miembro y Administrador, historial de versiones y hábitos útiles para el trabajo diario en equipo."
       },
       "projectsAndSeasons": {
         "title": "Proyectos y temporadas",
