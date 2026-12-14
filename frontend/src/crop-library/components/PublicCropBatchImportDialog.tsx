@@ -9,6 +9,7 @@ import type {
   PublicCrop, PublicCropBatchImportRequest, PublicCropBatchImportResult,
   PublicCropSelectionImportResult,
 } from '../../api/types';
+import { BatchImportUpdateAction } from './BatchImportUpdateAction';
 import { ExistingCropLinkDialog } from '../../crops/ExistingCropLinkDialog';
 import { useTranslation } from '../../i18n';
 import {
@@ -40,6 +41,9 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
   const [comparison, setComparison] = useState<BatchImportRow | null>(null);
   const [returnFocusId, setReturnFocusId] = useState<number | null>(null);
   const [error, setError] = useState<ImportError | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const updatedRowId = useRef<number | null>(null);
+  const rowRefs = useRef(new Map<number, HTMLElement>());
   const [applying, setApplying] = useState(false);
   const [requestStarted, setRequestStarted] = useState(false);
   const [resultOpen, setResultOpen] = useState(false);
@@ -62,9 +66,10 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
       }
     };
     void loadBatchImportPreview(parents, includeVarieties, checkProject, setCheckingCount)
-      .then(data => { if (!cancelled) setPreview(data); })
+      .then(data => { if (!cancelled) { setPreview(data); setRefreshing(false); } })
       .catch(failure => {
         if (cancelled) return;
+        setRefreshing(false);
         setError(Number(localStorage.getItem('activeProjectId')) !== projectId ? 'project'
           : failure instanceof BatchImportLimitError ? 'limit' : 'preview');
       });
@@ -78,6 +83,25 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
   const linkedCount = [...results.values()].filter(value => value === 'linked').length;
   const skippedCount = [...results.values()].filter(value => value === 'unchanged' || value === 'skipped').length;
   const excludedCount = [...results.values()].filter(value => value === 'excluded').length;
+
+  const ensureActiveProject = () => {
+    if (Number(localStorage.getItem('activeProjectId')) === projectId) return true;
+    setError('project');
+    return false;
+  };
+
+  // Reload the row statuses in place: selection, choices and "Sorten einbeziehen" stay untouched.
+  const refreshAfterUpdate = (rowId: number) => {
+    updatedRowId.current = rowId;
+    setRefreshing(true);
+    setAttempt(value => value + 1);
+  };
+
+  useEffect(() => {
+    if (updatedRowId.current === null || refreshing) return;
+    rowRefs.current.get(updatedRowId.current)?.focus();
+    updatedRowId.current = null;
+  }, [refreshing, preview]);
 
   const resetPreview = () => {
     setPreview(null);
@@ -220,7 +244,11 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
                   : row.status === 'ready'
                     ? t(row.decision?.link_to_library ? 'library.batchImport.link' : 'library.importDecision.copy')
                     : t(`library.batchImport.rowStatus.${row.status}`);
-                return <Stack key={row.crop.id} component="li" direction="row" useFlexGap sx={{
+                return <Stack key={row.crop.id} component="li" direction="row" useFlexGap tabIndex={-1}
+                  ref={(element: HTMLElement | null) => {
+                    if (element) rowRefs.current.set(row.crop.id, element); else rowRefs.current.delete(row.crop.id);
+                  }} sx={{
+                  outline: 'none',
                   alignItems: 'center', flexWrap: 'wrap', gap: 0.5, py: 0.5, pl: row.crop.variety ? 2 : 0,
                   borderTop: '1px solid', borderColor: 'divider',
                 }}>
@@ -237,6 +265,10 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
                     onClick={() => { setReturnFocusId(row.crop.id); setComparison(row); }}>
                     {t('library.batchImport.review')}
                   </Button>}
+                  {row.status === 'linkedUpdate' && !row.parentBlocked && row.crop.project_import_status && <BatchImportUpdateAction
+                    cropId={row.crop.project_import_status.crop_id} cropName={row.crop.project_import_status.crop_name}
+                    displayName={name} ensureActiveProject={ensureActiveProject}
+                    onUpdated={() => refreshAfterUpdate(row.crop.id)} />}
                 </Stack>;
               })}
             </Box>
@@ -252,7 +284,7 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
         : error === 'preview' ? <Button variant="contained" onClick={() => { resetPreview(); setAttempt(value => value + 1); }}>
           {t('common:runtime.retryAction')}
         </Button> : error === 'request' ? <Button variant="contained" onClick={() => void apply()}>{t('common:runtime.retryAction')}</Button>
-          : <Button variant="contained" disabled={applying || !plan?.ready || Boolean(error)} onClick={() => void apply()}>
+          : <Button variant="contained" disabled={applying || refreshing || !plan?.ready || Boolean(error)} onClick={() => void apply()}>
             {t('library.batchImport.import')}
           </Button>}
     </DialogActions>

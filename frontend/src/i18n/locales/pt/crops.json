@@ -2319,6 +2319,8 @@
       },
       "review": "Rever",
       "reviewNamed": "Rever {{name}}",
+      "update": "Atualizar",
+      "updateNamed": "Atualizar {{name}}",
       "skip": "Ignorar",
       "linkHelp": "Escolha os valores da biblioteca ou mantenha os do projeto localmente. Poderá rever futuras alterações da biblioteca.",
       "resumePending": "Verificar o resultado da importação",

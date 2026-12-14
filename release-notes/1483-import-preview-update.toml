@@ -1,0 +1,25 @@
+id = "1483-import-preview-update"
+category = "new"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Die Importvorschau der Kulturbibliothek bietet bei verknüpften Kulturen mit verfügbarem Update jetzt direkt „Aktualisieren“ an."
+
+[text.en]
+summary = "In the crop library import preview, you can now update already linked crops with an available update directly using \"Update\"."
+
+[text.fr]
+summary = "L'aperçu d'import de la bibliothèque propose « Mettre à jour » pour les cultures liées dont une mise à jour est disponible."
+
+[text.es]
+summary = "La vista previa de importación de la biblioteca ofrece «Actualizar» para los cultivos vinculados con una actualización disponible."
+
+[text.it]
+summary = "L'anteprima di importazione della libreria offre «Aggiorna» per le colture collegate con un aggiornamento disponibile."
+
+[text.pt]
+summary = "A pré-visualização de importação da biblioteca oferece «Atualizar» para as culturas associadas com atualização disponível."
+
+[text.nl]
+summary = "In het importoverzicht van de gewasbibliotheek kun je reeds gekoppelde gewassen met een beschikbare update nu rechtstreeks bijwerken met 'Bijwerken'."

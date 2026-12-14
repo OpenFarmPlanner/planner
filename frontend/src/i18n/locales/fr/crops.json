@@ -2319,6 +2319,8 @@
       },
       "review": "Examiner",
       "reviewNamed": "Examiner {{name}}",
+      "update": "Mettre à jour",
+      "updateNamed": "Mettre à jour {{name}}",
       "skip": "Ignorer",
       "linkHelp": "Choisissez les valeurs de la bibliothèque ou gardez celles du projet en local. Les futures modifications de la bibliothèque vous seront proposées pour examen.",
       "resumePending": "Vérifier le résultat de l’importation",

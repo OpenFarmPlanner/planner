@@ -2319,6 +2319,8 @@
       },
       "review": "Esamina",
       "reviewNamed": "Esamina {{name}}",
+      "update": "Aggiorna",
+      "updateNamed": "Aggiorna {{name}}",
       "skip": "Salta",
       "linkHelp": "Scegli i valori della biblioteca o mantieni quelli del progetto in locale. Potrai esaminare le modifiche future della biblioteca.",
       "resumePending": "Verifica l’esito dell’importazione",
