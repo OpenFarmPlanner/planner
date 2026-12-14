@@ -92,7 +92,7 @@ const chooseEdit = async (user: ReturnType<typeof userEvent.setup>): Promise<HTM
 const plantingDateOf = (dialog: HTMLElement): HTMLElement => within(dialog).getByRole("textbox", { name: "Pflanztermin" });
 
 // Saves the planting date and leaves the post-save collection GET pending.
-const saveAndHoldRefresh = async (user: ReturnType<typeof userEvent.setup>): Promise<() => void> => {
+const saveAndHoldRefresh = async (user: ReturnType<typeof userEvent.setup>): Promise<() => Promise<void>> => {
   let release = (): void => undefined;
   apiMocks.planList.mockImplementationOnce(() => new Promise((resolve) => {
     release = () => resolve(planResponse(PLAN_AFTER));
@@ -105,7 +105,13 @@ const saveAndHoldRefresh = async (user: ReturnType<typeof userEvent.setup>): Pro
   await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Anbauplan bearbeiten" })).not.toBeInTheDocument(), { timeout: 5000 });
   await waitFor(() => expect(apiMocks.planList).toHaveBeenCalledTimes(2));
-  return () => act(() => release());
+  // Resolves the held refresh and lets reloadPlans commit its state before returning.
+  return async () => {
+    await act(async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  };
 };
 
 describe("PlantingPlans mobile edit after a save", () => {
@@ -140,7 +146,7 @@ describe("PlantingPlans mobile edit after a save", () => {
     const dialog = await chooseEdit(user);
 
     expect(plantingDateOf(dialog)).toHaveValue("15.06.2026");
-    release();
+    await release();
   });
 
   it("uses the saved values when Edit is chosen after the refresh arrived", async () => {
@@ -149,8 +155,7 @@ describe("PlantingPlans mobile edit after a save", () => {
 
     await user.click(await actionsButton());
     await screen.findByRole("menuitem", { name: /Bearbeiten/ });
-    release();
-    await waitFor(() => expect(apiMocks.planList).toHaveBeenCalledTimes(2));
+    await release();
     const dialog = await chooseEdit(user);
 
     expect(plantingDateOf(dialog)).toHaveValue("15.06.2026");
@@ -167,7 +172,7 @@ describe("PlantingPlans mobile edit after a save", () => {
 
     await waitFor(() => expect(apiMocks.planUpdate).toHaveBeenCalledTimes(2));
     expect(apiMocks.planUpdate.mock.calls[1][1]).toMatchObject({ planting_date: "2026-06-15", notes: "Mulch" });
-    release();
+    await release();
   });
 
   it("keeps unsaved edits in an open editor when a refresh arrives", async () => {
@@ -178,8 +183,7 @@ describe("PlantingPlans mobile edit after a save", () => {
     const dialog = await chooseEdit(user);
     await user.clear(plantingDateOf(dialog));
     await user.type(plantingDateOf(dialog), "20.06.2026");
-    release();
-    await waitFor(() => expect(apiMocks.planList).toHaveBeenCalledTimes(2));
+    await release();
 
     expect(plantingDateOf(screen.getByRole("dialog", { name: "Anbauplan bearbeiten" }))).toHaveValue("20.06.2026");
   });
