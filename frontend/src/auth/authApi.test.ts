@@ -4,6 +4,7 @@ import i18n from '../i18n/config';
 import {
   AuthApiError,
   acceptConsent,
+  dismissPrivacyNotice,
   activate,
   changePassword,
   confirmEmailChange,
@@ -510,6 +511,8 @@ describe('auth endpoints', () => {
   const cases: [string, () => Promise<unknown>, string, string, unknown][] = [
     ['acceptConsent', () => acceptConsent('privacy'), '/auth/consent/accept/', 'POST',
       { document: 'privacy' }],
+    ['dismissPrivacyNotice', () => dismissPrivacyNotice('trust-moderation-2026-12'),
+      '/auth/policy-notice/dismiss/', 'POST', { notice: 'trust-moderation-2026-12' }],
     ['activate', () => activate('u1', 'tok'), '/auth/activate/', 'POST',
       { uid: 'u1', token: 'tok' }],
     ['login', () => login('a@b.de', 'pw'), '/auth/login/', 'POST',
