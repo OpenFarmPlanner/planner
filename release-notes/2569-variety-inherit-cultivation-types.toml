@@ -1,0 +1,32 @@
+id = "2569-variety-inherit-cultivation-types"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Sorten behalten geerbte Anbauarten beim Bearbeiten"
+summary = "Verknüpfte Sorten, die ihre Anbauarten von der Kultur erben, behalten diese beim Bearbeiten anderer Felder statt auf „Anzucht“ umzuspringen."
+
+[text.en]
+title = "Varieties keep inherited cultivation types when edited"
+summary = "Editing other fields on a linked variety that inherits cultivation types now keeps inheritance intact instead of overwriting them with pre-cultivation."
+
+[text.fr]
+title = "Les variétés gardent leurs modes de culture hérités"
+summary = "Modifier d’autres champs d’une variété liée qui hérite de ses modes de culture conserve l’héritage au lieu de le remplacer par le semis sous abri."
+
+[text.es]
+title = "Las variedades mantienen los tipos de cultivo heredados"
+summary = "Al editar otros campos en una variedad vinculada que hereda tipos de cultivo, la herencia se conserva en lugar de sobrescribirse con semillero."
+
+[text.it]
+title = "Le varietà mantengono i tipi di coltivazione ereditati"
+summary = "Modificando altri campi di una varietà collegata che eredita i tipi di coltivazione, l’ereditarietà resta attiva invece di passare a precoltivazione."
+
+[text.pt]
+title = "As variedades mantêm os tipos de cultivo herdados"
+summary = "Ao editar outros campos numa variedade ligada que herda os tipos de cultivo, a herança mantém-se em vez de ser substituída por viveiro."
+
+[text.nl]
+title = "Rassen behouden geërfde teeltwijzen bij bewerken"
+summary = "Bij het bewerken van andere velden op een gekoppeld ras blijven geërfde teeltwijzen behouden in plaats van overschreven te worden met voorkweek."

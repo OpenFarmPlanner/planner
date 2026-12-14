@@ -752,7 +752,6 @@
   },
   "bedMetres": {
     "width": {
-      "bed": "Larghezza aiuola: {{width}} m",
       "assumed": "Senza aiuola: si assume la larghezza predefinita aiuola delle impostazioni progetto ({{width}} m)"
     },
     "unavailable": {

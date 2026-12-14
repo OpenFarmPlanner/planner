@@ -71,8 +71,16 @@ test('bed metres follow the plan date width and a typed length becomes area and 
   await expect(cell(page, plans.narrow, 'bed_metres')).toHaveText('2,50 m');
   await expect(cell(page, plans.unassigned, 'bed_metres')).toHaveText('≈ 2,50 m');
   await expect(cell(page, plans.unmeasured, 'bed_metres')).toHaveText('—');
-  // Each value explains which width it used, so each carries the hint underline (#2373).
-  for (const plan of [plans.narrow, plans.unassigned, plans.unmeasured]) {
+  // Only assumed-width and unavailable-width cells carry the hint underline and tooltip (#2596);
+  // a plan on a measured bed renders as an ordinary cell without underline or tooltip.
+  const narrowCell = cell(page, plans.narrow, 'bed_metres');
+  await expect(narrowCell.getByTestId('cell-hint')).toHaveCount(0);
+  await narrowCell.hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await narrowCell.focus();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+
+  for (const plan of [plans.unassigned, plans.unmeasured]) {
     await expect(cell(page, plan, 'bed_metres').getByTestId('cell-hint')).toHaveCSS('text-decoration-style', 'dotted');
   }
   await cell(page, plans.unassigned, 'bed_metres').locator('span').hover();

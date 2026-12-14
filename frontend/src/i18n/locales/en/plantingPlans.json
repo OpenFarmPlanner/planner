@@ -733,7 +733,6 @@
   },
   "bedMetres": {
     "width": {
-      "bed": "Bed width: {{width}} m",
       "assumed": "No bed: assumes the default bed width from the project settings ({{width}} m)"
     },
     "unavailable": {
