@@ -10,6 +10,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Link,
   Paper,
   Stack,
   Table,
@@ -41,6 +42,7 @@ import type {
   PublicCropProposalReview,
 } from '../../api/types';
 import { AppTooltip } from '../../components/AppTooltip';
+import { PublicCropNameHintList } from './PublicCropNameHintList';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
 import type { TFunction } from 'i18next';
@@ -517,6 +519,44 @@ export default function ChangeProposalQueue({
                   {t('library.moderation.contributions.groups.identityConflict', {
                     name: groupReview.identity_conflict.label,
                   })}
+                </Alert>
+              ) : null}
+              {groupReview && (
+                (groupReview.name_suggestions?.length ?? 0) > 0
+                || groupReview.type_name_match
+                || groupReview.contributor_note
+              ) ? (
+                <Alert severity="warning" data-testid="proposal-name-hints">
+                  <Stack spacing={1}>
+                    {(groupReview.name_suggestions?.length ?? 0) > 0 || groupReview.type_name_match ? (
+                      <>
+                        <Typography variant="subtitle2">
+                          {t('library.nameHints.moderation.title')}
+                        </Typography>
+                        <PublicCropNameHintList
+                          suggestions={groupReview.name_suggestions ?? []}
+                          typeNameMatch={groupReview.type_name_match}
+                          renderActions={(item) => (
+                            <Link
+                              href={`/app/crop-library?cropId=${item.id}`}
+                              target="_blank"
+                              rel="noopener"
+                              variant="body2"
+                            >
+                              {t('library.publishWizard.duplicateViewLink')}
+                            </Link>
+                          )}
+                        />
+                      </>
+                    ) : null}
+                    {groupReview.contributor_note ? (
+                      <Typography variant="body2">
+                        {t('library.nameHints.moderation.contributorNote', {
+                          note: groupReview.contributor_note,
+                        })}
+                      </Typography>
+                    ) : null}
+                  </Stack>
                 </Alert>
               ) : null}
               {groupReview?.merge_candidates && groupReview.merge_candidates.length > 0 ? (

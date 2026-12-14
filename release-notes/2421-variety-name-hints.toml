@@ -1,0 +1,39 @@
+id = "2421-variety-name-hints"
+category = "new"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Veröffentlichen einer Sorte weist die Kulturbibliothek jetzt auf ähnliche Sortennamen derselben Kulturart hin."
+details = """
+Zum Beispiel wird „Nantaise 2“ mit „Nantaise 2/Milan“ in Verbindung gebracht. Du kannst dich mit dem bestehenden Eintrag verknüpfen oder kurz erklären, warum deine Sorte eigenständig ist; die Moderation prüft den Eintrag."""
+
+[text.en]
+summary = "When you publish a variety, the crop library now points out similar variety names of the same crop species."
+details = """
+For example, “Nantaise 2” is linked to “Nantaise 2/Milan”. You can link to the existing entry or briefly explain why your variety is distinct; moderators review the entry."""
+
+[text.fr]
+summary = "Lors de la publication d'une variété, la bibliothèque de cultures signale désormais les noms de variétés proches de la même espèce cultivée."
+details = """
+Par exemple, « Nantaise 2 » est rapprochée de « Nantaise 2/Milan ». Vous pouvez vous lier à la fiche existante ou expliquer brièvement pourquoi votre variété est distincte ; la modération vérifie la fiche."""
+
+[text.es]
+summary = "Al publicar una variedad, la biblioteca de cultivos señala ahora nombres de variedad similares de la misma especie de cultivo."
+details = """
+Por ejemplo, «Nantaise 2» se relaciona con «Nantaise 2/Milan». Puedes vincularte a la ficha existente o explicar brevemente por qué tu variedad es distinta; la moderación revisa la ficha."""
+
+[text.it]
+summary = "Quando pubblichi una varietà, la biblioteca delle colture segnala ora nomi di varietà simili della stessa specie coltivata."
+details = """
+Ad esempio «Nantaise 2» viene collegata a «Nantaise 2/Milan». Puoi collegarti alla voce esistente o spiegare brevemente perché la tua varietà è distinta; la moderazione verifica la voce."""
+
+[text.pt]
+summary = "Ao publicar uma variedade, a biblioteca de culturas indica agora nomes de variedades semelhantes da mesma espécie cultivada."
+details = """
+Por exemplo, «Nantaise 2» é associada a «Nantaise 2/Milan». Pode ligar-se à entrada existente ou explicar brevemente porque é que a sua variedade é distinta; a moderação revê a entrada."""
+
+[text.nl]
+summary = "Bij het publiceren van een ras wijst de gewassenbibliotheek nu op vergelijkbare rasnamen van dezelfde gewassoort."
+details = """
+Bijvoorbeeld “Nantaise 2” wordt gekoppeld aan “Nantaise 2/Milan”. Je kunt aan het bestaande item koppelen of kort uitleggen waarom je ras apart is; de moderatie controleert het item."""

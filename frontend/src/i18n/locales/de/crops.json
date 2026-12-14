@@ -2003,6 +2003,22 @@
       "reviewNoticeMixed": "Neue Einträge und fehlende Werte werden direkt veröffentlicht. Änderungen an bestehenden oder geschützten Werten prüft zuerst die Moderation.",
       "contribute": "Beitragen"
     },
+    "nameHints": {
+      "intro": "Für diese Kulturart gibt es bereits ähnliche Sortennamen. Prüfe, ob es dieselbe Sorte ist. Das ist nur ein Hinweis; die Moderation prüft den Eintrag.",
+      "kind": {
+        "spelling_variant": "Gleicher Name bis auf Akzente, Satzzeichen oder Leerzeichen: „{{name}}“",
+        "composite_name": "Zusammengesetzter Name: „{{name}}“",
+        "similar_spelling": "Ähnliche Schreibweise: „{{name}}“"
+      },
+      "tradeName": "Als Handelsname ({{language}}) erfasst.",
+      "typeName": "Der Sortenname entspricht dem Namen der Kulturart („{{name}}“). Das kann eine echte Sorte sein; die Moderation prüft den Eintrag.",
+      "reasonLabel": "Warum ist es eine eigene Sorte? (optional)",
+      "reasonHelper": "Wird der Moderation angezeigt.",
+      "moderation": {
+        "title": "Mögliche Dubletten nach Namensähnlichkeit",
+        "contributorNote": "Anmerkung der einreichenden Person: {{note}}"
+      }
+    },
     "filters": {
       "variety": "Sorte",
       "nutrientDemand": "Nährstoffbedarf",

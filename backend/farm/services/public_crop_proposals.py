@@ -243,6 +243,11 @@ class ProposalReview:
     decisions: list[dict[str, Any]] = dataclass_field(default_factory=list)
     # Related pending duplicate / merge candidates (#2416).
     merge_candidates: tuple[dict[str, Any], ...] = ()
+    # Advisory name hints of a new variety within its species and a match with
+    # the crop type's own names (#2421), with the contributor's own explanation.
+    name_suggestions: tuple[dict[str, Any], ...] = ()
+    type_name_match: dict[str, str] | None = None
+    contributor_note: str = ''
 
     @property
     def bulk_blocker(self) -> str | None:
@@ -261,7 +266,7 @@ class ProposalReview:
             return BULK_BLOCKER_UNKNOWN_BASE
         if any(group.protected for group in self.groups if group.decidable):
             return BULK_BLOCKER_PROTECTED
-        if self.merge_candidates:
+        if self.merge_candidates or self.name_suggestions or self.type_name_match:
             return BULK_BLOCKER_POSSIBLE_DUPLICATE
         if self.status != REVIEW_APPROVABLE:
             return self.status
@@ -291,6 +296,9 @@ class ProposalReview:
             'identity_conflict': self.identity_conflict,
             'decisions': self.decisions,
             'merge_candidates': list(self.merge_candidates),
+            'name_suggestions': list(self.name_suggestions),
+            'type_name_match': self.type_name_match,
+            'contributor_note': self.contributor_note,
         }
 
 
@@ -803,7 +811,37 @@ def review_change_proposal(
         candidates = tuple(moderation_queue.merge_candidates_for_proposal(proposal))
         if candidates:
             review = replace(review, merge_candidates=candidates)
+        if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+            review = replace(review, **_new_publish_name_review(proposal, public_crop))
     return review
+
+
+def _new_publish_name_review(
+    proposal: PublicCropChangeProposal, draft: PublicCrop,
+) -> dict[str, Any]:
+    """Name hints and the contributor's note for the moderator review of a new variety."""
+    from farm.services.public_crop_name_suggestions import (
+        find_name_suggestions,
+        find_type_name_match,
+        serialize_name_suggestion,
+    )
+    from farm.services.public_crop_proposal_dedupe import CONTRIBUTOR_NOTE_KEY
+
+    note = str((proposal.proposed_data or {}).get(CONTRIBUTOR_NOTE_KEY) or '')
+    species = draft.crop_species
+    if species is None or not draft.variety_normalized:
+        return {'contributor_note': note}
+    match = find_type_name_match(crop_species=species, variety=draft.variety)
+    return {
+        'contributor_note': note,
+        'name_suggestions': tuple(
+            serialize_name_suggestion(item)
+            for item in find_name_suggestions(
+                crop_species=species, variety=draft.variety, exclude_ids=[draft.pk],
+            )
+        ),
+        'type_name_match': match.as_dict() if match else None,
+    }
 
 
 def _decided_new_publish_diff(

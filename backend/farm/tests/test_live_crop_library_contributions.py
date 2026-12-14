@@ -1945,3 +1945,121 @@ class ContributorSourcesTests(LiveContributionTestBase):
         self.assertFalse(prov['protected'])
         self.assertEqual(prov['sources'][0]['title'], SOURCE['title'])
         self.assertEqual(prov['scope'], 'Farm 2026')
+
+
+class NameSuggestionRoutingTests(LiveContributionTestBase):
+    """Advisory name hints for new varieties never block but always route to review (#2421)."""
+
+    def _variety_entry(self, variety: str, species: CropSpecies | None = None) -> PublicCrop:
+        species = species or self.species
+        return PublicCrop.objects.create(
+            name=species.name, variety=variety, status=PublicCrop.STATUS_PUBLISHED,
+            crop_species=species, original_language_code='de', created_by=self.moderator,
+            version=1,
+        )
+
+    def _preview(self, client: APIClient, crop: Crop):
+        return client.get(
+            f'{API}/crops/{crop.id}/publish-public/preview/',
+            {'crop_species_id': self.species.id, 'original_language_code': 'de'},
+        )
+
+    def test_clean_variety_still_publishes_live_for_a_trusted_account(self) -> None:
+        crop = self._local_spinach(variety='Nantaise 2')
+
+        response = self._publish(self._client(self.trusted), crop)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+
+    def test_preview_suggests_the_composite_name_without_blocking(self) -> None:
+        entry = self._variety_entry('Nantaise 2/Milan')
+        crop = self._local_spinach(variety='Nantaise 2')
+
+        response = self._preview(self._client(self.trusted), crop)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertTrue(response.data['can_publish'])
+        self.assertEqual(response.data['duplicates'], [])
+        self.assertEqual(
+            [(item['id'], item['kind']) for item in response.data['name_suggestions']],
+            [(entry.id, 'composite_name')],
+        )
+        self.assertIsNone(response.data['type_name_match'])
+
+    def test_a_suggested_new_variety_is_reviewed_with_the_contributors_explanation(self) -> None:
+        self._variety_entry('Nantaise 2/Milan')
+        crop = self._local_spinach(variety='Nantaise 2')
+
+        response = self._publish(
+            self._client(self.trusted), crop,
+            proposal_reason='Different breeder, shorter roots',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+        self.assertEqual(
+            response.data['contribution']['whole_review_reason'], 'possible_duplicate',
+        )
+        proposal = PublicCropChangeProposal.objects.get(
+            proposed_by=self.trusted, status=PublicCropChangeProposal.STATUS_PENDING,
+        )
+        detail = self._client(self.moderator).get(
+            f'{API}/public-crops/moderation-queue/{proposal.pk}/',
+        )
+        self.assertEqual(detail.status_code, status.HTTP_200_OK, detail.data)
+        review = detail.data['review']
+        self.assertEqual(review['contributor_note'], 'Different breeder, shorter roots')
+        self.assertEqual(
+            [item['variety'] for item in review['name_suggestions']], ['Nantaise 2/Milan'],
+        )
+        self.assertFalse(review['bulk_eligible'])
+        self.assertNotIn('_contributor_note', detail.data['proposed_data'])
+
+    def test_exact_known_name_stays_a_blocking_duplicate(self) -> None:
+        self._variety_entry('Nantaise 2')
+        crop = self._local_spinach(variety='nantaise 2')
+
+        preview = self._preview(self._client(self.trusted), crop)
+        response = self._publish(self._client(self.trusted), crop)
+
+        self.assertFalse(preview.data['can_publish'])
+        self.assertEqual(len(preview.data['duplicates']), 1)
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.data['code'], 'duplicate_public_crop')
+
+    def test_f1_and_f2_and_other_species_are_not_hinted(self) -> None:
+        other = CropSpecies.objects.create(
+            name='Lauchtest', name_normalized='lauchtest', status=CropSpecies.STATUS_PUBLISHED,
+        )
+        self._variety_entry('Sungold F1')
+        self._variety_entry('Nantaise 2/Milan', species=other)
+        for variety in ('Sungold F2', 'Nantaise 2'):
+            with self.subTest(variety=variety):
+                crop = self._local_spinach(variety=variety)
+                response = self._preview(self._client(self.trusted), crop)
+                self.assertEqual(response.data['name_suggestions'], [])
+                self.assertTrue(response.data['can_publish'])
+
+    def test_a_variety_named_like_its_crop_type_is_flagged_and_reviewed(self) -> None:
+        crop = self._local_spinach(variety='Spinat')
+
+        preview = self._preview(self._client(self.trusted), crop)
+        response = self._publish(
+            self._client(self.trusted), crop, proposal_reason='Marketed cultivar name',
+        )
+
+        self.assertEqual(preview.data['type_name_match']['source'], 'name')
+        self.assertTrue(preview.data['can_publish'])
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.data)
+        self.assertEqual(
+            response.data['contribution']['whole_review_reason'], 'identity_ambiguous',
+        )
+
+    def test_name_hints_alone_block_a_bulk_approval(self) -> None:
+        from farm.services.public_crop_proposals import REVIEW_APPROVABLE, ProposalReview
+
+        review = ProposalReview(
+            proposal_id=1, proposal_updated_at='', kind='new_publish', status=REVIEW_APPROVABLE,
+            base_status='not_applicable', base_version=None, current_version=1,
+            name_suggestions=({'id': 2},),
+        )
+        self.assertEqual(review.bulk_blocker, 'possible_duplicate')

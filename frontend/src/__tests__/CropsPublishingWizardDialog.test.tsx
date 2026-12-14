@@ -960,6 +960,119 @@ describe('CropsPublishingWizardDialog', () => {
     expect(viewLink).toHaveAttribute('href', '/app/crop-library?cropId=55');
   });
 
+  describe('advisory name hints (#2421)', () => {
+    const NANTAISE: Crop = { ...CROP, name: 'Möhre', variety: 'Nantaise 2' };
+    const hintPreview = (extra: Record<string, unknown>) => ({
+      data: {
+        crop_species: { id: 1, name: 'Tomate' },
+        original_language_code: 'de',
+        available_language_codes: ['de'],
+        missing_required_fields: [],
+        duplicates: [],
+        can_publish: true,
+        blocking_reasons: [],
+        general_crop_notice: null,
+        ...extra,
+      },
+    });
+    const suggestion = {
+      id: 91, name: 'Möhre', variety: 'Nantaise 2/Milan', version: 2, kind: 'composite_name',
+      matched_name: 'Nantaise 2/Milan', matched_trade_name: null,
+    };
+
+    it('suggests the composite name without blocking and sends the explanation', async () => {
+      publishPreviewMock.mockResolvedValue(hintPreview({ name_suggestions: [suggestion] }));
+      const onPublish = vi.fn();
+      const user = userEvent.setup();
+
+      renderWizard(NANTAISE, { onPublish });
+      await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
+      await selectSpeciesOption('Tomate');
+
+      const hints = await screen.findByTestId('publish-name-hints');
+      expect(within(hints).getByText('Möhre (Nantaise 2/Milan)')).toBeInTheDocument();
+      expect(within(hints).getByText(/Zusammengesetzter Name: „Nantaise 2\/Milan“/)).toBeInTheDocument();
+      expect(within(hints).getByRole('link', { name: 'Eintrag ansehen' }))
+        .toHaveAttribute('href', '/app/crop-library?cropId=91');
+
+      await user.type(
+        within(hints).getByRole('textbox', { name: /Warum ist es eine eigene Sorte/ }),
+        'Andere Züchtung',
+      );
+      await user.click(await findEnabledPublishButton());
+
+      expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
+        proposalReason: 'Andere Züchtung',
+      }));
+    });
+
+    it('publishes without an explanation when the contributor gives none', async () => {
+      publishPreviewMock.mockResolvedValue(hintPreview({ name_suggestions: [suggestion] }));
+      const onPublish = vi.fn();
+      const user = userEvent.setup();
+
+      renderWizard(NANTAISE, { onPublish });
+      await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
+      await selectSpeciesOption('Tomate');
+      await screen.findByTestId('publish-name-hints');
+      await user.click(await findEnabledPublishButton());
+
+      expect(onPublish).toHaveBeenCalledWith(expect.not.objectContaining({
+        proposalReason: expect.anything(),
+      }));
+    });
+
+    it('links to the suggested entry from the keyboard', async () => {
+      publishPreviewMock.mockResolvedValue(hintPreview({ name_suggestions: [suggestion] }));
+      publicCropGetMock.mockResolvedValue({
+        data: { id: 91, status: 'published', name: 'Möhre', variety: 'Nantaise 2/Milan', crop_species: 1, version: 2 },
+      });
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 91, public_version: 2, requires_moderation: false, changes: [],
+        },
+      });
+      const user = userEvent.setup();
+
+      renderWizard(NANTAISE);
+      await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
+      await selectSpeciesOption('Tomate');
+      const hints = await screen.findByTestId('publish-name-hints');
+
+      within(hints).getByRole('button', { name: 'Mit diesem Eintrag verknüpfen' }).focus();
+      await user.keyboard('{Enter}');
+
+      await waitFor(() => expect(publicCropGetMock).toHaveBeenCalledWith(91));
+    });
+
+    it('flags a variety named like the crop species without blocking', async () => {
+      publishPreviewMock.mockResolvedValue(hintPreview({
+        name_suggestions: [],
+        type_name_match: { name: 'Zuckerhut', source: 'name', language_code: '' },
+      }));
+
+      renderWizard({ ...CROP, name: 'Zuckerhut', variety: 'Zuckerhut' });
+      await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
+      await selectSpeciesOption('Tomate');
+
+      const hints = await screen.findByTestId('publish-name-hints');
+      expect(within(hints).getByText(/Der Sortenname entspricht dem Namen der Kulturart/)).toBeInTheDocument();
+      expect(within(hints).queryByRole('button', { name: 'Mit diesem Eintrag verknüpfen' })).toBeNull();
+      expect(await findEnabledPublishButton()).toBeEnabled();
+    });
+
+    it('shows no hints for a clean preview', async () => {
+      publishPreviewMock.mockResolvedValue(hintPreview({ name_suggestions: [], type_name_match: null }));
+
+      renderWizard(NANTAISE);
+      await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
+      await selectSpeciesOption('Tomate');
+      await findEnabledPublishButton();
+
+      expect(screen.queryByTestId('publish-name-hints')).toBeNull();
+    });
+  });
+
   describe('linking a general Kultur to a foreign duplicate', () => {
     const foreignGeneralEntry: PublicCrop = {
       id: 77,

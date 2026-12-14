@@ -15,6 +15,7 @@ import {
   FormGroup,
   Link,
   Stack,
+  TextField,
   Typography,
 } from '@mui/material';
 import { Link as RouterLink } from 'react-router';
@@ -25,6 +26,7 @@ import type {
   StagedPlantHealthMapping,
   PublicCrop,
   PublicCropDuplicateCandidate,
+  PublicCropNameSuggestion,
   PublishBlockingReason,
   PublishInlineFieldUpdates,
   PublishPublicCropPreview,
@@ -59,6 +61,7 @@ import {
   normalizeCropSpeciesSearchValue,
 } from '../crops/cropSpeciesMatching';
 import { useContributorTrustEnabled } from '../crop-library/contributorTrust';
+import { PublicCropNameHintList } from '../crop-library/components/PublicCropNameHintList';
 import { ContributorSourceSection } from '../crops/ContributorSourceSection';
 import {
   buildContributorProposedProvenance,
@@ -95,6 +98,8 @@ interface CropsPublishingWizardDialogProps {
     fieldUpdates?: PublishInlineFieldUpdates;
     cropUpdatedAt?: string;
     proposedProvenance?: Record<string, import('../api/types').PublicCropProposedProvenance>;
+    /** The contributor's explanation why a suggested entry is a distinct cultivar (#2421). */
+    proposalReason?: string;
     onError?: (message: string, code?: string) => void;
   }) => void | Promise<boolean>;
   /**
@@ -141,6 +146,8 @@ interface CropsPublishingWizardDialogProps {
 
 const EMPTY_REQUIRED_FIELDS: PublishPublicCropPreview['missing_required_fields'] = [];
 const EMPTY_DUPLICATES: PublishPublicCropPreview['duplicates'] = [];
+const EMPTY_NAME_SUGGESTIONS: PublicCropNameSuggestion[] = [];
+const DISTINCT_REASON_MAX_LENGTH = 200;
 const EMPTY_VARIETIES: Crop[] = [];
 const DETAILED_BLOCKING_REASONS: ReadonlySet<PublishBlockingReason> = new Set(['missing_required_fields', 'duplicates']);
 
@@ -218,6 +225,7 @@ export function CropsPublishingWizardDialog({
   const [showLinkConfirmation, setShowLinkConfirmation] = useState(false);
   const [linkConfirmLoadingId, setLinkConfirmLoadingId] = useState<number | null>(null);
   const [linkConfirmError, setLinkConfirmError] = useState('');
+  const [distinctReason, setDistinctReason] = useState('');
   // Whether the "Verknüpfen" submit itself is in flight, separate from
   // `publishing` (which the parent also uses for the ordinary publish flow).
   const [linkConfirmSubmitting, setLinkConfirmSubmitting] = useState(false);
@@ -565,6 +573,11 @@ export function CropsPublishingWizardDialog({
       .filter((item) => !requiredKeys.has(item.field));
   }, [displayedRequiredFields, missingRecommendedFields, rememberedRecommendedFields]);
   const duplicates = validationResult?.duplicates ?? EMPTY_DUPLICATES;
+  const nameSuggestions = validationResult?.name_suggestions ?? EMPTY_NAME_SUGGESTIONS;
+  const typeNameMatch = validationResult?.type_name_match ?? null;
+  // Advisory hints never block; an exact duplicate is the louder warning.
+  const showNameHints = !selectedPublicCrop && duplicates.length === 0
+    && (nameSuggestions.length > 0 || typeNameMatch !== null);
   const licenseAccepted = termsAlreadyAccepted || acceptedLicense;
   const speciesNotYetChosen = !parentSpeciesId && !selectedSpecies;
   const rawBlockingReasons = validationResult?.blocking_reasons ?? [];
@@ -733,7 +746,7 @@ export function CropsPublishingWizardDialog({
     }
   };
 
-  const handleLinkDuplicate = async (candidate: PublicCropDuplicateCandidate) => {
+  const handleLinkDuplicate = async (candidate: Pick<PublicCropDuplicateCandidate, 'id'>) => {
     setLinkConfirmError('');
     setLinkConfirmLoadingId(candidate.id);
     try {
@@ -750,7 +763,9 @@ export function CropsPublishingWizardDialog({
   const handleCancelLinkConfirmation = () => {
     setShowLinkConfirmation(false);
     setManualSpeciesChoice(true);
-    if (validationResult?.duplicates.length) setSelectedPublicCrop(null);
+    if (validationResult?.duplicates.length || validationResult?.name_suggestions?.length) {
+      setSelectedPublicCrop(null);
+    }
     setLinkConfirmError('');
     setShowLicenseConfirmation(false);
   };
@@ -922,6 +937,7 @@ export function CropsPublishingWizardDialog({
       ...(currentHealthMappings.length || hasInlineFieldUpdates ? { cropUpdatedAt: crop.updated_at } : {}),
       ...(isCropLevelPublish ? { publishAsGeneral: true } : {}),
       ...(proposedProvenance ? { proposedProvenance } : {}),
+      ...(showNameHints && distinctReason.trim() ? { proposalReason: distinctReason.trim() } : {}),
       onError: (message, code) => {
         setSyncError(message);
         if (code === 'variety_parent_changed' || code === 'stale_public_crop_version') {
@@ -1365,6 +1381,45 @@ export function CropsPublishingWizardDialog({
               ) : null}
               {linkConfirmError ? <Alert severity="error">{linkConfirmError}</Alert> : null}
             </Stack>
+          ) : null}
+
+          {showNameHints ? (
+            <Alert severity="info" data-testid="publish-name-hints">
+              <Stack spacing={1}>
+                <Typography variant="body2">{t('library.nameHints.intro')}</Typography>
+                <PublicCropNameHintList
+                  suggestions={nameSuggestions}
+                  typeNameMatch={typeNameMatch}
+                  renderActions={(item) => (
+                    <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                      <Link component={RouterLink} to={`/app/crop-library?cropId=${item.id}`} target="_blank" rel="noopener">
+                        {t('library.publishWizard.duplicateViewLink')}
+                      </Link>
+                      <Button
+                        size="small"
+                        sx={{ textAlign: 'left', justifyContent: 'flex-start' }}
+                        onClick={() => void handleLinkDuplicate(item)}
+                        disabled={linkConfirmLoadingId !== null || publishing}
+                      >
+                        {linkConfirmLoadingId === item.id
+                          ? t('library.publishing')
+                          : t('library.publishWizard.duplicateLinkAction')}
+                      </Button>
+                    </Stack>
+                  )}
+                />
+                <TextField
+                  size="small"
+                  fullWidth
+                  label={t('library.nameHints.reasonLabel')}
+                  helperText={t('library.nameHints.reasonHelper')}
+                  value={distinctReason}
+                  onChange={(event) => setDistinctReason(event.target.value)}
+                  disabled={publishing}
+                  slotProps={{ htmlInput: { maxLength: DISTINCT_REASON_MAX_LENGTH } }}
+                />
+              </Stack>
+            </Alert>
           ) : null}
 
           {!selectedPublicCrop && publishSourceGroups.length > 0 ? (

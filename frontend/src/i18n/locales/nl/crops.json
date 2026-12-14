@@ -2003,6 +2003,22 @@
       "reviewNoticeMixed": "Nieuwe vermeldingen en ontbrekende waarden worden direct gepubliceerd. Wijzigingen aan bestaande of beschermde waarden beoordeelt eerst de moderatie.",
       "contribute": "Bijdragen"
     },
+    "nameHints": {
+      "intro": "Voor deze gewassoort bestaan al vergelijkbare rasnamen. Controleer of het hetzelfde ras is. Dit is slechts een hint; de moderatie controleert het item.",
+      "kind": {
+        "spelling_variant": "Dezelfde naam op accenten, leestekens of spaties na: “{{name}}”",
+        "composite_name": "Samengestelde naam: “{{name}}”",
+        "similar_spelling": "Vergelijkbare spelling: “{{name}}”"
+      },
+      "tradeName": "Vastgelegd als handelsnaam ({{language}}).",
+      "typeName": "De rasnaam komt overeen met de naam van de gewassoort (“{{name}}”). Het kan een echt ras zijn; de moderatie controleert het item.",
+      "reasonLabel": "Waarom is dit een apart ras? (optioneel)",
+      "reasonHelper": "Wordt aan de moderatie getoond.",
+      "moderation": {
+        "title": "Mogelijke dubbelen op basis van naamovereenkomst",
+        "contributorNote": "Opmerking van de inzender: {{note}}"
+      }
+    },
     "filters": {
       "variety": "Ras",
       "nutrientDemand": "Voedingsbehoefte",
