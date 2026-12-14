@@ -3093,7 +3093,10 @@
   "supplierData": {
     "germination": "Germinação {{rate}} %",
     "source": "Fonte",
-    "legacyPrice": "Preço anterior sem embalagem nem moeda {{amount}}",
+    "legacyPrice": "Preço (anterior)",
+    "legacyPriceInfo": "Este valor vem de dados anteriores e não pode ser atribuído com segurança a um tamanho de embalagem nem a uma moeda.",
+    "packagesAndPrices": "Tamanhos de embalagem e preços",
+    "priceMissing": "Sem preço indicado",
     "price": "Preço",
     "title": "Dados do fornecedor",
     "assign": "Atribuir fornecedor",

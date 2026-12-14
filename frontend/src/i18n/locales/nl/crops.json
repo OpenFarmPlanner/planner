@@ -2999,7 +2999,10 @@
   "supplierData": {
     "germination": "Kiemkracht {{rate}}%",
     "source": "Bron",
-    "legacyPrice": "Oude prijs zonder verpakking of valuta {{amount}}",
+    "legacyPrice": "Prijs (oud)",
+    "legacyPriceInfo": "Dit bedrag komt uit oudere gegevens en kan niet betrouwbaar aan een verpakkingsgrootte of valuta worden toegewezen.",
+    "packagesAndPrices": "Verpakkingsgroottes en prijzen",
+    "priceMissing": "Geen prijs opgegeven",
     "price": "Prijs",
     "title": "Leveranciersgegevens",
     "assign": "Leverancier toewijzen",

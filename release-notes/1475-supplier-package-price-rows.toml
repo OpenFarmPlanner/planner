@@ -1,0 +1,39 @@
+id = "1475-supplier-package-price-rows"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "In den Lieferantendaten einer Kultur stehen Packungsgrößen und Preise jetzt übersichtlich untereinander."
+details = """
+Jede Packungsgröße hat eine eigene Zeile mit dem Preis rechts daneben. Ein Preis von 0 wird als 0 angezeigt, ein fehlender Preis als „–“, und ein älterer Preis ohne Packung und Währung steht getrennt als „Preis (Altdaten)“."""
+
+[text.en]
+summary = "In a crop’s supplier data, package sizes and prices are now listed clearly one below the other."
+details = """
+Each package size has its own row with its price on the right. A price of 0 is shown as 0, a missing price as “–”, and an older price without package and currency appears separately as “Price (legacy)”."""
+
+[text.fr]
+summary = "Dans les données fournisseurs d’une culture, les conditionnements et les prix sont désormais listés clairement l’un sous l’autre."
+details = """
+Chaque conditionnement a sa propre ligne, avec son prix à droite. Un prix de 0 s’affiche comme 0, un prix manquant comme « – », et un ancien prix sans conditionnement ni devise apparaît à part sous « Prix (ancien) »."""
+
+[text.es]
+summary = "En los datos de proveedor de un cultivo, los tamaños de envase y los precios se muestran ahora claramente uno debajo de otro."
+details = """
+Cada tamaño de envase tiene su propia fila con su precio a la derecha. Un precio de 0 se muestra como 0, un precio ausente como «–», y un precio anterior sin envase ni moneda aparece aparte como «Precio (anterior)»."""
+
+[text.it]
+summary = "Nei dati del fornitore di una coltura, formati delle confezioni e prezzi sono ora elencati con chiarezza uno sotto l’altro."
+details = """
+Ogni formato di confezione ha una propria riga con il prezzo a destra. Un prezzo pari a 0 viene mostrato come 0, un prezzo mancante come «–», e un vecchio prezzo senza confezione e valuta compare a parte come «Prezzo (dati precedenti)»."""
+
+[text.pt]
+summary = "Nos dados de fornecedor de uma cultura, os tamanhos de embalagem e os preços aparecem agora claramente uns debaixo dos outros."
+details = """
+Cada tamanho de embalagem tem a sua própria linha, com o preço à direita. Um preço de 0 aparece como 0, um preço em falta como «–», e um preço antigo sem embalagem nem moeda surge à parte como «Preço (anterior)»."""
+
+[text.nl]
+summary = "In de leveranciersgegevens van een teelt staan verpakkingsgroottes en prijzen nu overzichtelijk onder elkaar."
+details = """
+Elke verpakkingsgrootte heeft een eigen regel met de prijs rechts. Een prijs van 0 wordt als 0 getoond, een ontbrekende prijs als „–”, en een oude prijs zonder verpakking en valuta staat apart als „Prijs (oud)”."""
