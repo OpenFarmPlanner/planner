@@ -19,7 +19,9 @@ import { useNotificationSelection, type NotificationsController } from './useNot
  * badge on that menu's own button.
  *
  * Mirrors the bell one-for-one: unread entries only, a subtle hint when there
- * are none, and a permanent link to the full history.
+ * are none, and a permanent link to the full history. The link comes first:
+ * this menu scrolls as a whole and has no sticky footer, so with many unread
+ * entries a link placed after them would sit far below the fold.
  *
  * A hook returning an array rather than a component, because MUI's `Menu`
  * reads its direct children to drive keyboard navigation: a wrapping component
@@ -54,25 +56,26 @@ export function useNotificationMenuItems(
 
     if (hasError) {
       return [
+        showAllItem,
         <MenuItem key="notifications-error" disabled sx={{ opacity: 1 }}>
           <Typography variant="body2" color="error.main" sx={{ whiteSpace: 'normal' }}>
             {t('bell.loadError')}
           </Typography>
         </MenuItem>,
-        showAllItem,
       ];
     }
 
     if (unreadNotifications.length === 0) {
       return [
+        showAllItem,
         <MenuItem key="notifications-empty" disabled sx={{ opacity: 1 }}>
           <Typography variant="body2" color="text.secondary">{t('bell.noUnread')}</Typography>
         </MenuItem>,
-        showAllItem,
       ];
     }
 
     return [
+      showAllItem,
       ...unreadNotifications.map((notification) => (
         <MenuItem
           key={`notification-${notification.id}`}
@@ -85,7 +88,6 @@ export function useNotificationMenuItems(
           <NotificationItemContent notification={notification} />
         </MenuItem>
       )),
-      showAllItem,
     ];
   }, [hasError, navigate, onClose, selectNotification, t, unreadNotifications]);
 }

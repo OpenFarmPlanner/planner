@@ -160,4 +160,12 @@ describe('GlobalMenu notifications section', () => {
     expect(screen.queryByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.')).not.toBeInTheDocument();
     expect(screen.queryByText('Benachrichtigungen')).not.toBeInTheDocument();
   });
+  it('puts the link to the full history before the rows, so it stays near the top with many entries', async () => {
+    renderMenu();
+
+    const row = await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.');
+    const showAll = screen.getByText('Alle Benachrichtigungen anzeigen');
+
+    expect(showAll.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
