@@ -20,13 +20,19 @@ export function BatchImportUpdateAction({ cropId, cropName, displayName, ensureA
   const { t } = useTranslation('crops');
   const crop = { id: cropId, name: cropName, public_update_available: true } as Crop;
   const controller = usePublicCropUpdate(crop, onUpdated);
+  // On a project change the comparison closes, so the preview's error is not hidden behind it.
+  const inActiveProject = () => {
+    if (ensureActiveProject()) return true;
+    controller.closeDiff();
+    return false;
+  };
   const guarded = {
     ...controller,
     applyUpdate: (decision?: Parameters<typeof controller.applyUpdate>[0]) => {
-      if (ensureActiveProject()) controller.applyUpdate(decision);
+      if (inActiveProject()) controller.applyUpdate(decision);
     },
     rejectUpdate: () => {
-      if (ensureActiveProject()) controller.rejectUpdate();
+      if (inActiveProject()) controller.rejectUpdate();
     },
   };
   return <>

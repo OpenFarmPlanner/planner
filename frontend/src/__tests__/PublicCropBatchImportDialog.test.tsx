@@ -120,6 +120,20 @@ describe('PublicCropBatchImportDialog update action', () => {
     expect(apiMocks.publicUpdate).toHaveBeenCalledWith(12);
   });
 
+  it('closes the open comparison and shows the error when the project changes before applying', async () => {
+    setup();
+    await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
+    await userEvent.click(updateButton('Tomato (Roma)')!);
+    const apply = await screen.findByRole('button', { name: text.publicUpdate.apply });
+    window.localStorage.setItem('activeProjectId', '99');
+
+    await userEvent.click(apply);
+
+    await waitFor(() => expect(screen.queryByText(text.publicUpdate.dialogTitle)).toBeNull());
+    expect(apiMocks.importToProject).not.toHaveBeenCalled();
+    expect(screen.getByText(text.importProjectChanged)).toBeVisible();
+  });
+
   it('refuses to open the update when the active project changed', async () => {
     setup();
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
