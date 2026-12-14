@@ -293,6 +293,51 @@ describe('Crops save payload', () => {
     expect(payload.seed_rate_unit).toBeNull();
   });
 
+  it('preserves empty cultivation_types on an inheriting linked variety instead of defaulting to pre_cultivation (#2569)', () => {
+    const payload = buildCropSavePayload({
+      id: 42,
+      name: 'Karotte',
+      variety: 'Rodelika',
+      crop_species: 7,
+      cultivation_type: '',
+      cultivation_types: [],
+      effective_values: {
+        cultivation_type: 'direct_sowing',
+        cultivation_types: ['direct_sowing'],
+      },
+      seed_rate_direct_value: 2.5,
+      seed_rate_direct_unit: 'g_per_m2',
+    } as Crop);
+
+    expect(payload.cultivation_types).toEqual([]);
+    expect(payload.cultivation_type).toBe('');
+    expect(payload.seed_rate_by_cultivation).toEqual({
+      direct_sowing: { value: 2.5, unit: 'g_per_m2' },
+    });
+  });
+
+  it('still defaults empty cultivation_types to pre_cultivation on general and unlinked crops (#2569)', () => {
+    const generalPayload = buildCropSavePayload({
+      id: 10,
+      name: 'Karotte',
+      variety: '',
+      crop_species: 7,
+      cultivation_type: '',
+      cultivation_types: [],
+    } as Crop);
+    expect(generalPayload.cultivation_types).toEqual(['pre_cultivation']);
+
+    const unlinkedPayload = buildCropSavePayload({
+      id: 11,
+      name: 'Karotte',
+      variety: 'Freitext',
+      crop_species: null,
+      cultivation_type: '',
+      cultivation_types: [],
+    } as Crop);
+    expect(unlinkedPayload.cultivation_types).toEqual(['pre_cultivation']);
+  });
+
   it('includes supplier_data row ids so nested records update instead of duplicate create', async () => {
     saveCropMock.mockReturnValue({
       id: 1,
