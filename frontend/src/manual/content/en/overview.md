@@ -18,4 +18,15 @@ Planting plans always belong to a **season**. What you change in one table is up
 - The **?** next to the page title explains the key concepts of the page and links to the matching chapter of this manual.
 - Press `Ctrl` + `K` or `Alt` + `K` to search for actions; `?` shows all keyboard shortcuts. See [Keyboard shortcuts and gestures](manual:shortcuts-and-gestures).
 
+## Practical guide
+
+Six compact chapters walk you through day-to-day farm use:
+
+- [Getting started](manual:getting-started): try the demo, create an account, five-step setup and a first-week checklist.
+- [A season with OpenFarmPlanner](manual:season-cycle): the yearly cycle from planning through growing and harvesting to season rollover on an example farm.
+- [Moving from spreadsheets](manual:moving-from-spreadsheets): preparation, the right import order and how the imports differ.
+- [Key terms](manual:terms): crop species, crop, variety, crop library, pinning, seasons, and planned versus actual dates.
+- [Entry by responsibility](manual:entry-by-role): short entry points for planning, harvesting and field teams.
+- [Working as a team](manual:working-as-a-team): roles, permissions and useful farm habits.
+
 > New here? Start with [Getting started](manual:getting-started) and try everything in the demo, without registering.

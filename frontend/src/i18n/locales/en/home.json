@@ -574,6 +574,31 @@
         "metaTitle": "Getting started – User manual – OpenFarmPlanner",
         "description": "Create an account or start the demo, set up your first project and reach your first planting plan in a few steps."
       },
+      "seasonCycle": {
+        "title": "A season with OpenFarmPlanner",
+        "metaTitle": "A season with OpenFarmPlanner – Manual – OpenFarmPlanner",
+        "description": "The full season cycle told along a fictional vegetable farm: plan, order, grow, harvest, review, and carry lessons into the next season."
+      },
+      "movingFromSpreadsheets": {
+        "title": "Moving from spreadsheets",
+        "metaTitle": "Moving from spreadsheets – Manual – OpenFarmPlanner",
+        "description": "Migrate from Excel or LibreOffice in the right order: growing areas, crops, then planting plans oldest season first, with previews and undo."
+      },
+      "terms": {
+        "title": "Key terms",
+        "metaTitle": "Key terms – Manual – OpenFarmPlanner",
+        "description": "Crop species, crop and variety, crop library linking and pinning, seasons, and planned versus actual dates explained clearly."
+      },
+      "entryByRole": {
+        "title": "Entry by responsibility",
+        "metaTitle": "Entry by responsibility – Manual – OpenFarmPlanner",
+        "description": "Short starting points for crop planning, harvest and yield, and day-to-day team members, separate from project permission roles."
+      },
+      "workingAsATeam": {
+        "title": "Working as a team",
+        "metaTitle": "Working as a team – Manual – OpenFarmPlanner",
+        "description": "Who enters what, Member versus Admin permissions, version history, and practical habits for running OpenFarmPlanner together."
+      },
       "projectsAndSeasons": {
         "title": "Projects and seasons",
         "metaTitle": "Projects and seasons – User manual – OpenFarmPlanner",

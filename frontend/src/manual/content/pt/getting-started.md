@@ -22,6 +22,26 @@ Num projeto novo, a **Visão geral** mostra a lista «Início do projeto». Esta
 
 Depois disso, a Visão geral mostra as tarefas da época ativa.
 
+## Configuração em cinco passos
+
+Ao configurar a sua exploração real, siga esta ordem:
+
+1. **Definir projeto e padrão de épocas:** verifique nas [Definições do projeto](manual:projects-and-seasons#epocas) em que mês começa o ano agrícola.
+2. **Criar ou importar áreas de cultivo:** registe locais, parcelas e canteiros em [Áreas de cultivo](manual:growing-areas) ou importe-os de folhas de cálculo ([Migrar de folhas de cálculo](manual:moving-from-spreadsheets)).
+3. **Preparar as culturas:** importe culturas comuns da [Biblioteca de culturas](manual:crops#biblioteca-de-culturas) ou da sua folha e adicione, se útil, [Modelos de tarefas](manual:crops#modelos-de-tarefas-e-tarefas-recorrentes).
+4. **Criar as primeiras séries:** planeie as primeiras séries em [Planos de cultivo](manual:planting-plans) e verifique ocupação e rotação no [Calendário de cultivo](manual:planting-plans#calendario-de-cultivo).
+5. **Verificar necessidades e convidar a equipa:** consulte [Necessidades de sementes e plantas jovens](manual:purchasing) e convide colegas nas [Definições do projeto](manual:working-as-a-team#funcoes-e-permissoes-do-projeto).
+
+## Lista para a primeira semana
+
+- **Dia 1:** experimentar a demonstração ou criar o seu projeto e verificar o padrão de épocas.
+- **Dia 2:** introduzir parcelas e canteiros (ou pelo menos um primeiro bloco) em [Áreas de cultivo](manual:growing-areas).
+- **Dia 3:** importar as principais culturas e variedades da [Biblioteca de culturas](manual:crops#biblioteca-de-culturas) ou de folhas de cálculo.
+- **Dia 4:** planear um primeiro grupo de culturas em [Planos de cultivo](manual:planting-plans) e verificar o [Calendário de cultivo](manual:planting-plans#calendario-de-cultivo).
+- **Dia 5:** rever as tarefas na **Visão geral**, convidar uma primeira pessoa ([Trabalhar em equipa](manual:working-as-a-team)) e instalar o OpenFarmPlanner como aplicação no telemóvel.
+
+Para ver como todas as etapas se ligam ao longo do ano, leia [Uma época com o OpenFarmPlanner](manual:season-cycle); para definições, consulte [Termos-chave](manual:terms).
+
 ## Tarefas na Visão geral
 
 As séries criam tarefas de viveiro, sementeira, transplantação e colheita. A Visão geral organiza-as em **Por fazer**, **Em curso** e **Concluídas**.

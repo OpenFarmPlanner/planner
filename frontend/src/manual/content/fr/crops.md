@@ -27,6 +27,16 @@ La planification utilise les bons et mauvais voisins d’une culture pour vérif
 - Le **délai avant la première récolte** commence à la plantation. Avec 0 ou un champ vide, la récolte est possible dès la plantation.
 - Planifiez les arbres et arbustes comme plantes individuelles dans la vue [graphique](manual:graphic).
 
+## Modèles de tâches et tâches récurrentes
+
+Sous **Modèles de tâches** sur une culture, vous définissez les opérations d’entretien qui seront générées automatiquement comme tâches individuelles dans la **Vue d’ensemble** pour chaque série de cette culture :
+
+1. Choisissez **Ajouter un modèle** sur la culture et saisissez un **Titre** ainsi qu’une description facultative.
+2. Choisissez l’**Événement de référence** (**Commencer les semis en pépinière**, **Semis direct**, **Repiquer**, **Commencer la récolte** ou **Terminer la récolte**) et le **Décalage en jours** (les valeurs négatives se placent avant l’événement, les positives après, de −3650 à 3650 jours).
+3. Pour des travaux répétés — comme un binage ou un égourmandage hebdomadaire — cochez **Répéter**, saisissez l’**Intervalle en jours** et choisissez sous **Répéter jusqu’à** soit un **Nombre de tâches** fixe (jusqu’à 1000 par modèle et par série), soit une répétition jusqu’à **Commencer la récolte** ou **Terminer la récolte**.
+
+Chaque occurrence est créée comme une tâche distincte que vous pouvez cocher ou décaler indépendamment. Si vous supprimez un modèle par la suite, les tâches déjà terminées et les dates modifiées manuellement sont conservées.
+
 ## Bibliothèque de cultures
 
 La bibliothèque de cultures contient des cultures entretenues par la communauté, utilisables par tous les projets.

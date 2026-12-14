@@ -27,6 +27,16 @@ De planning gebruikt de goede en slechte buren van een gewas om de combinatietee
 - De **jaren tot de eerste oogst** tellen vanaf het uitplanten. Nul of een leeg veld staat oogst vanaf de plantdatum toe.
 - Plan bomen en struiken als losse planten in de [grafische weergave](manual:graphic).
 
+## Taaksjablonen en terugkerende taken
+
+Onder **Taaksjablonen** bij een gewas leg je losse of terugkerende verzorgingsstappen vast die voor elke teelt van dat gewas automatisch als afzonderlijke taken in het **Overzicht** ontstaan:
+
+1. Kies **Sjabloon toevoegen** bij het gewas en vul een **Titel** en optioneel een beschrijving in.
+2. Kies de **Referentiegebeurtenis** (**Opkweek starten**, **Directe zaai**, **Uitplanten**, **Begin oogst** of **Einde oogst**) en de **Verschuiving in dagen** (negatieve waarden liggen vóór de gebeurtenis, positieve erna, van −3650 tot 3650 dagen).
+3. Schakel voor herhalend werk — zoals wekelijks schoffelen of dieven — **Herhalen** in, vul het **Interval in dagen** in en kies onder **Herhalen tot** een vast **Aantal taken** (maximaal 1000 per sjabloon en teelt) of herhaling tot **Begin oogst** of **Einde oogst**.
+
+Elke herhaling wordt als eigen taak aangemaakt en kan los worden afgevinkt of verplaatst. Verwijder je een sjabloon later, dan blijven voltooide taken en handmatig gewijzigde datums behouden.
+
 ## Gewassenbibliotheek
 
 De gewassenbibliotheek bevat gewassen die de gemeenschap bijhoudt en die elk project kan gebruiken.

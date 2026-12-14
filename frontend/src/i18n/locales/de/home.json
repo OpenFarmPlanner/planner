@@ -574,6 +574,31 @@
         "metaTitle": "Erste Schritte – Handbuch – OpenFarmPlanner",
         "description": "Konto anlegen oder die Demo starten, das erste Projekt einrichten und in wenigen Schritten zum ersten Anbauplan."
       },
+      "seasonCycle": {
+        "title": "Eine Saison mit OpenFarmPlanner",
+        "metaTitle": "Eine Saison mit OpenFarmPlanner – Handbuch – OpenFarmPlanner",
+        "description": "Der gesamte Saisonkreislauf am Beispiel eines fiktiven Gemüsebaubetriebs: planen, einkaufen, anbauen, ernten, auswerten und die nächste Saison vorbereiten."
+      },
+      "movingFromSpreadsheets": {
+        "title": "Aus Tabellenkalkulationen umziehen",
+        "metaTitle": "Aus Tabellenkalkulationen umziehen – Handbuch – OpenFarmPlanner",
+        "description": "In der richtigen Reihenfolge aus Excel oder LibreOffice umsteigen: Flächen, Kulturen und Anbaupläne älteste Saison zuerst, mit Vorschau und Rücknahme."
+      },
+      "terms": {
+        "title": "Wichtige Begriffe",
+        "metaTitle": "Wichtige Begriffe – Handbuch – OpenFarmPlanner",
+        "description": "Kulturart, Kultur und Sorte, Kulturbibliothek mit Verknüpfen und Fixieren, Saison sowie geplante und tatsächliche Termine verständlich erklärt."
+      },
+      "entryByRole": {
+        "title": "Einstieg nach Aufgabenbereich",
+        "metaTitle": "Einstieg nach Aufgabenbereich – Handbuch – OpenFarmPlanner",
+        "description": "Kompakte Einstiege für Anbauplanung, Ernte und Ertrag sowie Teammitglieder im Alltag – unabhängig von den Projektrollen."
+      },
+      "workingAsATeam": {
+        "title": "Im Team arbeiten",
+        "metaTitle": "Im Team arbeiten – Handbuch – OpenFarmPlanner",
+        "description": "Wer pflegt welche Daten, wie unterscheiden sich Mitglied und Admin, wie hilft der Versionsverlauf und welche Routinen sich im Betrieb bewähren."
+      },
       "projectsAndSeasons": {
         "title": "Projekte und Saisonen",
         "metaTitle": "Projekte und Saisonen – Handbuch – OpenFarmPlanner",

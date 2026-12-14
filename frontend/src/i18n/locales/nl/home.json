@@ -574,6 +574,31 @@
         "metaTitle": "Aan de slag – Handleiding – OpenFarmPlanner",
         "description": "Maak een account aan of start de demo, richt je eerste project in en kom in een paar stappen tot je eerste teeltplan."
       },
+      "seasonCycle": {
+        "title": "Een seizoen met OpenFarmPlanner",
+        "metaTitle": "Een seizoen met OpenFarmPlanner – Handleiding – OpenFarmPlanner",
+        "description": "De volledige seizoenscyclus aan de hand van een fictieve tuinderij: plannen, bestellen, telen, oogsten, terugkijken en het nieuwe seizoen voorbereiden."
+      },
+      "movingFromSpreadsheets": {
+        "title": "Overstappen van spreadsheets",
+        "metaTitle": "Overstappen van spreadsheets – Handleiding – OpenFarmPlanner",
+        "description": "Stap in de juiste volgorde over vanuit Excel of LibreOffice: teeltoppervlakken, gewassen en teeltplannen met het oudste seizoen eerst."
+      },
+      "terms": {
+        "title": "Belangrijke begrippen",
+        "metaTitle": "Belangrijke begrippen – Handleiding – OpenFarmPlanner",
+        "description": "Gewassoort, gewas en ras, gewassenbibliotheek met koppelen en vastzetten van waarden, seizoen en geplande tegenover werkelijke datums."
+      },
+      "entryByRole": {
+        "title": "Starten per taakgebied",
+        "metaTitle": "Starten per taakgebied – Handleiding – OpenFarmPlanner",
+        "description": "Korte startpunten voor teeltplanning, oogst en opbrengst en teamleden op het land, los van de projectrollen."
+      },
+      "workingAsATeam": {
+        "title": "Samenwerken in een team",
+        "metaTitle": "Samenwerken in een team – Handleiding – OpenFarmPlanner",
+        "description": "Wie vult wat in, rollen Lid en Beheerder, versiegeschiedenis en praktische gewoonten voor samenwerking op het bedrijf."
+      },
       "projectsAndSeasons": {
         "title": "Projecten en seizoenen",
         "metaTitle": "Projecten en seizoenen – Handleiding – OpenFarmPlanner",

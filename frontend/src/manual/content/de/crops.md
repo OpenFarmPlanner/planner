@@ -27,6 +27,16 @@ Gute und schlechte Nachbarn einer Kultur nutzt die Planung, um Mischkultur auf d
 - Die **Jahre bis zur ersten Ernte** zählen ab dem Pflanzdatum. Bei 0 oder leerem Feld ist die Ernte ab der Pflanzung möglich.
 - Bäume und Sträucher planst du als Einzelpflanzen in der [Grafik](manual:graphic).
 
+## Aufgabenvorlagen und wiederkehrende Aufgaben
+
+Unter **Aufgabenvorlagen** direkt an einer Kultur legst du Pflege- und Arbeitsgänge fest, die für alle Anbaupläne dieser Kultur automatisch als einzelne Aufgaben in der **Übersicht** entstehen:
+
+1. Wähle bei der Kultur **Vorlage hinzufügen** und gib **Titel** sowie optional eine Beschreibung ein.
+2. Wähle das **Referenzereignis** (**Anzucht beginnen**, **Direktsaat**, **Pflanzen**, **Ernte beginnen** oder **Ernte abschließen**) und den **Abstand in Tagen** (negative Werte liegen vor dem Ereignis, positive danach, von −3650 bis 3650 Tagen).
+3. Für wiederkehrende Arbeiten – etwa regelmäßiges Hacken oder Ausgeizen – aktiviere **Wiederholen**, trage das **Intervall in Tagen** ein und wähle unter **Wiederholen bis**, ob eine feste **Anzahl Aufgaben** (bis zu 1000 pro Vorlage und Anbauplan) entsteht oder die Serie bis **Ernte beginnen** bzw. **Ernte abschließen** läuft.
+
+Jede Wiederholung wird als eigene Aufgabe erzeugt und lässt sich unabhängig abhaken oder verschieben. Löschst du eine Vorlage später, bleiben bereits erledigte Aufgaben und manuell geänderte Daten erhalten.
+
 ## Kulturbibliothek
 
 Die Kulturbibliothek enthält gemeinschaftlich gepflegte Kulturen, die alle Projekte nutzen können.
