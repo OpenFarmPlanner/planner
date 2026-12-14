@@ -733,7 +733,6 @@
   },
   "bedMetres": {
     "width": {
-      "bed": "Beetbreite: {{width}} m",
       "assumed": "Ohne Beet: angenommene Standard-Beetbreite aus den Projekteinstellungen ({{width}} m)"
     },
     "unavailable": {

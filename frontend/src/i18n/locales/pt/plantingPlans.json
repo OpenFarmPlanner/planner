@@ -752,7 +752,6 @@
   },
   "bedMetres": {
     "width": {
-      "bed": "Largura do canteiro: {{width}} m",
       "assumed": "Sem canteiro: assume-se a largura predefinida do canteiro das definições do projeto ({{width}} m)"
     },
     "unavailable": {
