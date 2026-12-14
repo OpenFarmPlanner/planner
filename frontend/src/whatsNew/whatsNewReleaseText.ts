@@ -60,6 +60,64 @@ export function releaseLabels(
   return new Map(releases.map(release => [release.id, labels.get(release.id) ?? '']));
 }
 
+export interface WhatsNewReleaseHeading {
+  /** Primary localized publication date (refined with time/seconds/occurrence only when needed). */
+  date: string;
+  /** Secondary short version label (e.g. "v1.348.0"), or null when absent. */
+  version: string | null;
+}
+
+/**
+ * Date-first headings for the history dialog: the localized activation date is
+ * primary and the version (`vX.Y.Z`) is secondary. Disambiguation precision
+ * escalates (time -> seconds -> occurrence) whenever two publications with the
+ * same version would share the same heading.
+ */
+export function releaseHeadings(
+  releases: readonly WhatsNewPublication[], t: NavigationT, locale: string,
+): Map<number, WhatsNewReleaseHeading> {
+  const versionLabel = (version: string) => (version ? t('whatsNew.versionShort', { version }) : null);
+  const formatDate = (release: WhatsNewPublication, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, options).format(new Date(release.date));
+  const disambiguationKey = (release: WhatsNewPublication, dateText: string) =>
+    `${release.version}\0${dateText}`;
+
+  const resolved = new Map<number, WhatsNewReleaseHeading>();
+  let ambiguous = [...releases];
+  LABEL_PRECISIONS.forEach(options => {
+    const pairs = ambiguous.map(release => {
+      const dateText = formatDate(release, options);
+      return { release, dateText, key: disambiguationKey(release, dateText) };
+    });
+    const keys = pairs.map(pair => pair.key);
+    ambiguous = pairs.filter(pair => {
+      if (keys.indexOf(pair.key) !== keys.lastIndexOf(pair.key)) return true;
+      resolved.set(pair.release.id, { date: pair.dateText, version: versionLabel(pair.release.version) });
+      return false;
+    }).map(pair => pair.release);
+  });
+
+  const finest = LABEL_PRECISIONS[LABEL_PRECISIONS.length - 1];
+  const positions = new Map<string, number>();
+  [...ambiguous]
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date) || a.id - b.id)
+    .forEach(release => {
+      const dateText = formatDate(release, finest);
+      const key = disambiguationKey(release, dateText);
+      const position = (positions.get(key) ?? 0) + 1;
+      positions.set(key, position);
+      resolved.set(release.id, {
+        date: t('whatsNew.releaseOccurrence', { label: dateText, position }),
+        version: versionLabel(release.version),
+      });
+    });
+
+  return new Map(releases.map(release => [
+    release.id,
+    resolved.get(release.id) ?? { date: '', version: versionLabel(release.version) },
+  ]));
+}
+
 /**
  * The overview's metadata line: each represented version once, in
  * publication order and never as a range (hotfixes keep their version and a
@@ -82,6 +140,7 @@ export function useWhatsNewReleaseText() {
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
   return useMemo(() => ({
     labels: (releases: readonly WhatsNewPublication[]) => releaseLabels(releases, t, locale),
+    headings: (releases: readonly WhatsNewPublication[]) => releaseHeadings(releases, t, locale),
     metadata: (releases: readonly WhatsNewPublication[]) => overviewMetadata(releases, t, locale),
   }), [locale, t]);
 }

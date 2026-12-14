@@ -1,11 +1,13 @@
+import { Fragment } from 'react';
 import CloseIcon from '@mui/icons-material/Close';
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, List, ListItem, Stack, Typography,
+  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, List, ListItem, Stack, Typography,
 } from '@mui/material';
 import { useTranslation } from '../i18n';
 import type { WhatsNewEntry, WhatsNewPublication } from './types';
 import { WhatsNewEntryContent } from './WhatsNewEntryContent';
 import { useWhatsNewReleaseText } from './whatsNewReleaseText';
+import { whatsNewStyles } from './whatsNewStyles';
 import { whatsNewLanguage } from './whatsNewText';
 
 const TITLE_ID = 'whats-new-overview-title';
@@ -16,6 +18,8 @@ interface WhatsNewOverviewDialogProps {
   entries: WhatsNewEntry[];
   /** The publications the entries come from, newest first. */
   releases: WhatsNewPublication[];
+  /** Post-claim count of still-unread entries outside the presented highlights. */
+  additionalUnread?: number;
   onClose: () => void;
   onExited: () => void;
   onReadMore: () => void;
@@ -33,7 +37,15 @@ function groupByRelease(entries: WhatsNewEntry[]): [number, WhatsNewEntry[]][] {
  * come from several publications, each group names its own version and date,
  * so earlier highlights are never attributed to the latest update.
  */
-export function WhatsNewOverviewDialog({ open, entries, releases, onClose, onExited, onReadMore }: WhatsNewOverviewDialogProps) {
+export function WhatsNewOverviewDialog({
+  open,
+  entries,
+  releases,
+  additionalUnread = 0,
+  onClose,
+  onExited,
+  onReadMore,
+}: WhatsNewOverviewDialogProps) {
   const { t, i18n } = useTranslation(['navigation', 'common']);
   const language = whatsNewLanguage(i18n.language);
   const releaseText = useWhatsNewReleaseText();
@@ -41,6 +53,10 @@ export function WhatsNewOverviewDialog({ open, entries, releases, onClose, onExi
   const labels = releaseText.labels(releases);
   const groups = groupByRelease(entries);
   const attributed = groups.length > 1;
+  const historyActionLabel = additionalUnread > 0
+    ? t('navigation:whatsNew.readMoreCount', { count: additionalUnread })
+    : t('navigation:whatsNew.readMore');
+
   return (
     <Dialog open={open} onClose={onClose} disableRestoreFocus slotProps={{ transition: { onExited } }}
       fullWidth maxWidth="xs" aria-labelledby={TITLE_ID}
@@ -65,13 +81,16 @@ export function WhatsNewOverviewDialog({ open, entries, releases, onClose, onExi
                   <Typography id={headingId} variant="subtitle2" component="h3">{labels.get(release)}</Typography>
                 ) : null}
                 <List disablePadding>
-                  {items.map(entry => (
-                    <ListItem key={entry.id} disableGutters sx={{ display: 'block', py: 1 }}>
-                      <Typography variant="overline" color="text.secondary" component="p" sx={{ lineHeight: 1.5 }}>
-                        {t(`navigation:whatsNew.categories.${entry.category}`)}
-                      </Typography>
-                      <WhatsNewEntryContent entry={{ ...entry, unread: false }} language={language} />
-                    </ListItem>
+                  {items.map((entry, index) => (
+                    <Fragment key={entry.id}>
+                      {index > 0 ? <Divider component="li" /> : null}
+                      <ListItem disableGutters sx={{ display: 'block', ...whatsNewStyles.overviewRow }}>
+                        <Typography variant="overline" color="text.secondary" component="p" sx={whatsNewStyles.categoryHeading}>
+                          {t(`navigation:whatsNew.categories.${entry.category}`)}
+                        </Typography>
+                        <WhatsNewEntryContent entry={{ ...entry, unread: false }} language={language} showBeta />
+                      </ListItem>
+                    </Fragment>
                   ))}
                 </List>
               </Box>
@@ -79,9 +98,9 @@ export function WhatsNewOverviewDialog({ open, entries, releases, onClose, onExi
           })}
         </Stack>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: { xs: 2, sm: 3 }, pb: 2 }}>
         <Button onClick={onClose}>{t('common:actions.close')}</Button>
-        <Button variant="contained" onClick={onReadMore} autoFocus>{t('navigation:whatsNew.readMore')}</Button>
+        <Button variant="contained" onClick={onReadMore} autoFocus>{historyActionLabel}</Button>
       </DialogActions>
     </Dialog>
   );

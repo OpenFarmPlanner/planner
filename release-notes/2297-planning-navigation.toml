@@ -4,29 +4,36 @@ highlight = false
 link = "/app/graphic-planning"
 
 [text.de]
+title = "Navigation in vier Bereiche gegliedert"
 summary = "Die Navigation ist in vier Bereiche gegliedert: Stammdaten, Anbauplanung mit Tabelle, Kalender und Grafik, Ernte & Ertrag sowie Beschaffung."
 details = "Über „Grafisch bearbeiten“ öffnest du die ausgewählte Anbaufläche direkt in der Grafik."
 
 [text.en]
+title = "Navigation grouped into four sections"
 summary = "The navigation is grouped into four sections: Master data, Planting planning with Table, Calendar and Graphic, Harvest & yield, and Purchasing."
 details = "Use Edit graphically to open the selected growing area in the planner."
 
 [text.fr]
+title = "Navigation organisée en quatre sections"
 summary = "La navigation compte quatre sections : Données de base, Planification des cultures (tableau, calendrier, graphique), Récolte et rendement, Approvisionnement."
 details = "« Modifier graphiquement » ouvre la surface sélectionnée."
 
 [text.es]
+title = "Navegación organizada en cuatro secciones"
 summary = "La navegación tiene cuatro secciones: Datos maestros, Planificación de cultivos (tabla, calendario, gráfico), Cosecha y rendimiento y Aprovisionamiento."
 details = "«Editar gráficamente» abre la zona de cultivo seleccionada."
 
 [text.it]
+title = "Navigazione organizzata in quattro sezioni"
 summary = "La navigazione è divisa in quattro sezioni: Dati di base, Pianificazione colturale (tabella, calendario, grafica), Raccolta e resa, Approvvigionamento."
 details = "«Modifica nella vista grafica» apre la superficie selezionata."
 
 [text.nl]
+title = "Navigatie ingedeeld in vier onderdelen"
 summary = "De navigatie is verdeeld in vier secties: Stamgegevens, Teeltplanning met Tabel, Kalender en Grafisch, Oogst en opbrengst, en Inkoop."
 details = "Met Grafisch bewerken open je het geselecteerde teeltoppervlak op de kaart."
 
 [text.pt]
+title = "Navegação organizada em quatro secções"
 summary = "A navegação está organizada em quatro secções: Dados de base, Planeamento de culturas (tabela, calendário, gráfico), Colheita e rendimento e Aprovisionamento."
 details = "«Editar graficamente» abre a área de cultivo selecionada."

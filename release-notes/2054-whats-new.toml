@@ -4,6 +4,7 @@ highlight = true
 link = "/app/account-settings#whats-new"
 
 [text.de]
+title = "Neuerungen direkt in der App"
 summary = "Unter „Was ist neu?“ im Menü siehst du jetzt, was sich in OpenFarmPlanner verbessert hat."
 details = """
 Nach größeren Updates zeigt dir die App höchstens einmal pro Woche eine kurze Übersicht der wichtigsten Neuerungen. Der vollständige Verlauf bleibt jederzeit im Menü abrufbar.
@@ -11,6 +12,7 @@ Nach größeren Updates zeigt dir die App höchstens einmal pro Woche eine kurze
 In den Kontoeinstellungen kannst du die automatische Übersicht ausschalten."""
 
 [text.en]
+title = "Product updates right in the app"
 summary = "Under “What's new?” in the menu you can now see what has improved in OpenFarmPlanner."
 details = """
 After major updates, the app shows you a short overview of the most important changes at most once a week. The full history is always available in the menu.
@@ -18,6 +20,7 @@ After major updates, the app shows you a short overview of the most important ch
 You can turn off the automatic overview in your account settings."""
 
 [text.fr]
+title = "Les nouveautés directement dans l’application"
 summary = "Sous « Quoi de neuf ? » dans le menu, vous voyez désormais ce qui s'est amélioré dans OpenFarmPlanner."
 details = """
 Après les mises à jour importantes, l'application vous présente au plus une fois par semaine un bref aperçu des principales nouveautés. L'historique complet reste accessible à tout moment dans le menu.
@@ -25,6 +28,7 @@ Après les mises à jour importantes, l'application vous présente au plus une f
 Vous pouvez désactiver l'aperçu automatique dans les paramètres de votre compte."""
 
 [text.es]
+title = "Novedades directamente en la aplicación"
 summary = "En «¿Qué hay de nuevo?» del menú ahora ves qué ha mejorado en OpenFarmPlanner."
 details = """
 Tras las actualizaciones importantes, la aplicación te muestra como máximo una vez por semana un breve resumen de las principales novedades. El historial completo sigue disponible en el menú en todo momento.
@@ -32,6 +36,7 @@ Tras las actualizaciones importantes, la aplicación te muestra como máximo una
 Puedes desactivar el resumen automático en los ajustes de tu cuenta."""
 
 [text.it]
+title = "Novità direttamente nell’app"
 summary = "In «Novità» nel menu ora vedi cosa è migliorato in OpenFarmPlanner."
 details = """
 Dopo gli aggiornamenti importanti, l'app ti mostra al massimo una volta a settimana una breve panoramica delle novità principali. La cronologia completa resta sempre disponibile nel menu.
@@ -39,6 +44,7 @@ Dopo gli aggiornamenti importanti, l'app ti mostra al massimo una volta a settim
 Puoi disattivare la panoramica automatica nelle impostazioni del tuo account."""
 
 [text.pt]
+title = "Novidades diretamente na aplicação"
 summary = "Em «O que há de novo?» no menu, é agora possível ver o que melhorou no OpenFarmPlanner."
 details = """
 Após atualizações importantes, a aplicação mostra no máximo uma vez por semana um breve resumo das principais novidades. O histórico completo continua sempre disponível no menu.
@@ -46,6 +52,7 @@ Após atualizações importantes, a aplicação mostra no máximo uma vez por se
 A apresentação automática pode ser desativada nas definições da conta."""
 
 [text.nl]
+title = "Vernieuwingen direct in de app"
 summary = "Onder ‘Wat is er nieuw?’ in het menu zie je nu wat er in OpenFarmPlanner is verbeterd."
 details = """
 Na grotere updates toont de app je hoogstens één keer per week een kort overzicht van de belangrijkste vernieuwingen. De volledige geschiedenis blijft altijd in het menu beschikbaar.

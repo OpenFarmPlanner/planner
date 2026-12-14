@@ -27,6 +27,7 @@ ID_MAX_LENGTH = 80
 SHA1_PATTERN = re.compile(r'[0-9a-f]{40}')
 SHA256_PATTERN = re.compile(r'[0-9a-f]{64}')
 VERSION_PATTERN = re.compile(r'\d+\.\d+\.\d+')
+TITLE_MAX_LENGTH = 80
 SUMMARY_MAX_LENGTH = 160
 DETAILS_MAX_LENGTH = 1200
 LINK_MAX_LENGTH = 500
@@ -107,7 +108,11 @@ def _entry_text(data: object, where: str) -> tuple[dict[str, dict[str, str | Non
         if not isinstance(values, Mapping):
             problems.append(f'{place} is missing')
             continue
-        summary, details = values.get('summary'), values.get('details')
+        title, summary, details = values.get('title'), values.get('summary'), values.get('details')
+        if title is not None:
+            problems += _text_problems(
+                title, f'{place}.title', multiline=False, max_length=TITLE_MAX_LENGTH
+            )
         problems += _text_problems(
             summary, f'{place}.summary', multiline=False, max_length=SUMMARY_MAX_LENGTH
         )
@@ -115,7 +120,13 @@ def _entry_text(data: object, where: str) -> tuple[dict[str, dict[str, str | Non
             problems += _text_problems(
                 details, f'{place}.details', multiline=True, max_length=DETAILS_MAX_LENGTH
             )
-        text[language] = {'summary': summary, 'details': details}
+        entry_text: dict[str, str | None] = {'summary': summary, 'details': details}
+        if title is not None:
+            entry_text['title'] = title
+        text[language] = entry_text
+    with_title = {language for language, values in text.items() if 'title' in values}
+    if with_title and with_title != set(text):
+        problems.append(f'{where}.text: title must be given in every language or in none')
     return text, problems
 
 
