@@ -310,7 +310,7 @@ export const cropAPI = {
     params.plant_health_mappings?.length || (params.field_updates && Object.keys(params.field_updates).length > 0)
       ? http.post<PublishPublicCropPreview>(`/crops/${id}/publish-public/preview/`, params)
       : http.get<PublishPublicCropPreview>(`/crops/${id}/publish-public/preview/`, { params }),
-  publishPublic: (id: number, data: { accepted_public_library_terms: boolean; crop_species_id?: number | null; original_language_code?: string; publish_as_general?: boolean; plant_health_mappings?: StagedPlantHealthMapping[]; expected_updated_at?: string; field_updates?: import('./types').PublishInlineFieldUpdates; variety_parent?: VarietyParentPublicationDecision; varieties?: CoPublishedVariety[]; proposed_provenance?: Record<string, import('./types').PublicCropProposedProvenance> }) =>
+  publishPublic: (id: number, data: { accepted_public_library_terms: boolean; crop_species_id?: number | null; original_language_code?: string; publish_as_general?: boolean; plant_health_mappings?: StagedPlantHealthMapping[]; expected_updated_at?: string; field_updates?: import('./types').PublishInlineFieldUpdates; variety_parent?: VarietyParentPublicationDecision; varieties?: CoPublishedVariety[]; proposed_provenance?: Record<string, import('./types').PublicCropProposedProvenance>; proposal_reason?: string }) =>
     http.post<PublishPublicCropResponse>(`/crops/${id}/publish-public/`, data),
   copyPublicCrop: (id: number, publicCropId: number, fields: string[], baseVersion: number, cropUpdatedAt?: string) =>
     http.post<Crop>(`/crops/${id}/copy-public-crop/`, {

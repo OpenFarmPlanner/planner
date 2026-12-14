@@ -17,6 +17,7 @@ two disagree about what exists, this file wins.
 | `crops` Django app with `CropSpecies` (+ translations) and a moderator-request model | **implemented** |
 | Publishing wizard (species mapping, original language, duplicate gate, species proposals) | **implemented** |
 | Duplicate detection on `crop_species` + normalized `variety` (cross-language) | **implemented** |
+| Advisory name hints for new varieties (composite, spelling, type-name) | **implemented** (#2421), see [Name hints for new varieties](#name-hints-for-new-varieties) |
 | Per-language variety trade names (`PublicCropTradeName`): read API, search, duplicate detection, unmoderated editing API with history, revert, reports and throttles | **implemented** (phases 1–2 of [rfc-variety-trade-names.md](./rfc-variety-trade-names.md)); the frontend follows in phase 3 |
 | Direct editing of public entries (library moderators only since #2417) + immutable `PublicCropRevision` history + revert | **implemented** |
 | Threaded discussions (`PublicCropDiscussionTopic` → `…Comment`, soft delete) | **implemented** |
@@ -2475,6 +2476,52 @@ differences. There is no species picker, variety selection or Sorten
 co-publication in this dialog, which also rules out accidentally relinking to a
 different public crop. Pushing own values asks for the CC BY-SA contribution
 consent first when it has not been accepted yet.
+
+### Name hints for new varieties
+
+The exact identity check (normalized original name or trade name within the
+same `CropSpecies`, `variety_identity_query`) stays the only *blocking*
+duplicate rule, including its recheck at approval. #2421 adds advisory hints
+beyond it, in `farm/services/public_crop_name_suggestions.py`; a hint never
+says two entries are identical and never merges anything.
+
+- **Scope.** Only a *new variety* entry, only published varieties of the same
+  species (never other species), and never the exact identity matches or the
+  caller's own entry. A general (variety-less) publication or an update of the
+  caller's own entry gets no hints.
+- **Kinds** (`name_suggestions[].kind`): `spelling_variant` (equal after
+  folding case, accents, ligatures, punctuation and spacing, e.g.
+  `Black-Krim` / `Black Krim`), `composite_name` (one name is a `/`, `|`, `;`,
+  ` + ` or parenthesis composite that contains the other, e.g. `Nantaise 2` /
+  `Nantaise 2/Milan`) and `similar_spelling` (edit distance 1, or 2 from ten
+  compact characters, at least five). Trade names of the other entries are
+  compared the same way and reported in `matched_trade_name`.
+- **F1/F2 and numbers.** Names whose digit groups differ are never hinted
+  (`Sungold F1` / `Sungold F2`, `Nantaise 2` / `Nantaise 3`, and `Sungold F1`
+  / `Sungold`), so generations and numbered selections stay distinct.
+- **Type-name match** (`type_name_match`): the variety equals (folded, no fuzzy
+  matching) the canonical species name, a translation, a synonym or a regional
+  name from `CropSpecies` / `CropSpeciesTranslation`. A variety named like its
+  crop type can be legitimate (`Zuckerhut`), so it is only flagged.
+- **Bounds.** At most five hints; two queries over at most 5000 entries and
+  5000 trade names of the species, plus one exact-identity query and, for the
+  type-name match, one translation query. Constant in the number of entries.
+- **Routing.** `publish-public/preview/` returns `name_suggestions` and
+  `type_name_match` next to `duplicates` (never in `blocking_reasons`). A new
+  variety with a hint goes to whole-entry review (`possible_duplicate` for
+  similar names, `identity_ambiguous` for a type-name match) for every
+  account that does not publish everything directly, whatever the contributor
+  explains. The same review is recomputed live for moderators
+  (`review.name_suggestions`, `review.type_name_match`) and blocks bulk
+  approval (`possible_duplicate`).
+- **Link or explain.** The wizard lists each hint with the entry's name, the
+  evidence and, per entry, "Eintrag ansehen" and the existing link action
+  ("Mit diesem Eintrag verknüpfen"). An optional explanation (200 characters,
+  `proposal_reason`) is stored with the new-publish proposal as
+  `proposed_data._contributor_note` (private metadata, also in the proposal
+  summary) and shown to moderators as `review.contributor_note`. It routes
+  nothing and cannot bypass exact-identity validation, permissions or stale
+  version checks.
 
 ## 8. Withdrawal, removal, and hard delete
 

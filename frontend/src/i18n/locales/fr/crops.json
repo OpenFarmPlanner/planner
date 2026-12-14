@@ -2053,6 +2053,22 @@
       "reviewNoticeMixed": "Les nouvelles entrées et les valeurs manquantes sont publiées directement. Les modifications de valeurs existantes ou protégées sont d'abord examinées par la modération.",
       "contribute": "Contribuer"
     },
+    "nameHints": {
+      "intro": "Des noms de variétés similaires existent déjà pour cette espèce cultivée. Vérifiez s'il s'agit de la même variété. Ce n'est qu'une indication ; la modération vérifie la fiche.",
+      "kind": {
+        "spelling_variant": "Même nom, aux accents, à la ponctuation ou aux espaces près : « {{name}} »",
+        "composite_name": "Nom composé : « {{name}} »",
+        "similar_spelling": "Orthographe proche : « {{name}} »"
+      },
+      "tradeName": "Enregistré comme nom commercial ({{language}}).",
+      "typeName": "Le nom de la variété correspond au nom de l'espèce cultivée (« {{name}} »). Il peut s'agir d'une vraie variété ; la modération vérifiera la fiche.",
+      "reasonLabel": "Pourquoi s'agit-il d'une variété distincte ? (facultatif)",
+      "reasonHelper": "Affiché à la modération.",
+      "moderation": {
+        "title": "Doublons possibles selon la similarité des noms",
+        "contributorNote": "Remarque de la personne contributrice : {{note}}"
+      }
+    },
     "filters": {
       "variety": "Variété",
       "nutrientDemand": "Besoins nutritifs",

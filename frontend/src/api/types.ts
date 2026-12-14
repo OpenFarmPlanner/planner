@@ -1109,6 +1109,11 @@ export interface PublicCropProposalReview {
   identity_conflict: PublicCropEntryReference | null;
   decisions: PublicCropProposalGroupDecision[];
   merge_candidates?: PublicCropProposalMergeCandidate[];
+  /** Advisory name hints of a new variety within its species (#2421). */
+  name_suggestions?: PublicCropNameSuggestion[];
+  type_name_match?: PublicCropTypeNameMatch | null;
+  /** The contributor's own explanation submitted with a new publication. */
+  contributor_note?: string;
 }
 
 /** Why a bulk approval leaves a proposal to single review (#2394). */
@@ -1359,6 +1364,30 @@ export interface PublicCropDuplicateCandidate {
   published_at?: string | null;
   created_by_label?: string;
   is_mine: boolean;
+}
+
+/** How a published entry's name resembles a new variety's name (#2421); advisory only. */
+export type PublicCropNameSuggestionKind =
+  | 'spelling_variant'
+  | 'composite_name'
+  | 'similar_spelling';
+
+export interface PublicCropNameSuggestion {
+  id: number;
+  name: string;
+  variety: string;
+  version: number;
+  kind: PublicCropNameSuggestionKind;
+  /** The original name or trade name that matched. */
+  matched_name: string;
+  matched_trade_name: { language_code: string; name: string } | null;
+}
+
+/** The canonical species name, translation, synonym or regional name a variety name equals. */
+export interface PublicCropTypeNameMatch {
+  name: string;
+  source: 'name' | 'translation' | 'synonym' | 'regional_name';
+  language_code: string;
 }
 
 export interface GeneralCropNotice {
@@ -1778,6 +1807,9 @@ export interface PublishPublicCropPreview {
   variety_parent?: VarietyPublicationParent | null;
   pending_draft_proposal?: PendingDraftProposalSummary | null;
   pending_duplicates?: PendingDuplicateCandidate[];
+  /** Advisory name hints within the species; never blocking (#2421). */
+  name_suggestions?: PublicCropNameSuggestion[];
+  type_name_match?: PublicCropTypeNameMatch | null;
 }
 
 export interface PublishPublicCropResponse {

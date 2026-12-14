@@ -121,6 +121,12 @@ from farm.services.public_crop_contribution_policy import (
     ContributionRouting,
     GroupRoute,
 )
+from farm.services.public_crop_name_suggestions import (
+    NameSuggestion,
+    TypeNameMatch,
+    find_name_suggestions,
+    find_type_name_match,
+)
 from farm.services.public_crop_trade_names import (
     find_variety_identity_conflict,
     matched_trade_name,
@@ -306,6 +312,9 @@ class PublishingCheckResult:
     # text, or a neighbouring Kultur without a crop species).
     unpublishable_companion_count: int = 0
     unpublishable_plant_health_count: int = 0
+    # Advisory only (#2421): never part of ``blocking_reasons``.
+    name_suggestions: list[NameSuggestion] = dataclass_field(default_factory=list)
+    type_name_match: TypeNameMatch | None = None
 
     @property
     def can_publish(self) -> bool:
@@ -3197,6 +3206,12 @@ def build_publishing_check_result(
     update_target = find_owned_public_crop_for_update(crop=crop, user=user)
     if update_target:
         duplicates = [item for item in duplicates if item.id != update_target.id]
+    name_suggestions, type_name_match = _advisory_name_hints(
+        crop=crop,
+        crop_species=crop_species,
+        publish_as_general=publish_as_general,
+        is_update=update_target is not None,
+    )
     missing_required_fields = get_public_required_field_gaps(crop, require_variety=not publish_as_general)
     missing_recommended_fields = get_public_recommended_field_gaps(crop)
     blocking_reasons = _publishing_blocking_reasons(
@@ -3220,6 +3235,8 @@ def build_publishing_check_result(
         missing_required_fields=missing_required_fields,
         missing_recommended_fields=missing_recommended_fields,
         duplicates=duplicates,
+        name_suggestions=name_suggestions,
+        type_name_match=type_name_match,
         blocking_reasons=blocking_reasons,
         general_crop_notice=general_crop_notice,
         variety_parent=_variety_publication_parent(parent, crop_species),
@@ -3231,6 +3248,25 @@ def build_publishing_check_result(
             existing_value=update_target.plant_health if update_target else None,
         )[1],
     )
+
+
+def _advisory_name_hints(
+    *,
+    crop: Crop,
+    crop_species: CropSpecies | None,
+    publish_as_general: bool,
+    is_update: bool,
+) -> tuple[list[NameSuggestion], TypeNameMatch | None]:
+    """Name hints for a *new* variety entry; never blocking (#2421)."""
+    variety = (crop.variety or '').strip()
+    if crop_species is None or publish_as_general or is_update or not variety:
+        return [], None
+    suggestions = find_name_suggestions(
+        crop_species=crop_species,
+        variety=variety,
+        exclude_ids=[crop.source_public_crop_id] if crop.source_public_crop_id else [],
+    )
+    return suggestions, find_type_name_match(crop_species=crop_species, variety=variety)
 
 
 def _publishing_blocking_reasons(
@@ -4819,9 +4855,10 @@ def _new_variety_identity_review_reason(
 ) -> str | None:
     """Why the exact identity safeguards leave a new entry's identity to a moderator.
 
-    There is no fuzzy duplicate detection yet (#2421): only the existing exact
-    checks and official-species requirement decide, and whatever they cannot
-    settle is reviewed as a whole.
+    The exact checks and the official-species requirement decide first. The
+    advisory name hints (#2421) never block, but a new variety that resembles
+    an existing entry or carries the crop type's name is ambiguous and is
+    reviewed as a whole, whatever the contributor explains.
     """
     from farm.services.public_crop_contribution_policy import (
         REASON_IDENTITY_AMBIGUOUS,
@@ -4847,6 +4884,11 @@ def _new_variety_identity_review_reason(
     if not publish_as_general and general_entry is None:
         if pending_exact_identity_matches(crop_species_id=species_id, variety=''):
             return REASON_POSSIBLE_DUPLICATE
+    if not publish_as_general:
+        if checks.name_suggestions:
+            return REASON_POSSIBLE_DUPLICATE
+        if checks.type_name_match is not None:
+            return REASON_IDENTITY_AMBIGUOUS
     return None
 
 
