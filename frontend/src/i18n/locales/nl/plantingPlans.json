@@ -733,7 +733,6 @@
   },
   "bedMetres": {
     "width": {
-      "bed": "Bedbreedte: {{width}} m",
       "assumed": "Zonder bed: de standaardbedbreedte uit de projectinstellingen wordt aangenomen ({{width}} m)"
     },
     "unavailable": {

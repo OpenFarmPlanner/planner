@@ -1613,9 +1613,10 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         renderCell: ({ row, formattedValue, hasFocus }) => {
           if (isIndividualPlacement(row)) return null;
           const width = getBedMetresWidth(row);
+          if (width.kind === "bed") return formattedValue;
           const title = width.kind === "unavailable"
             ? t(`plantingPlans:bedMetres.unavailable.${width.reason}`)
-            : t(`plantingPlans:bedMetres.width.${width.kind}`, {
+            : t("plantingPlans:bedMetres.width.assumed", {
               width: formatLocalizedNumber(width.widthM, numberLocale, { maximumFractionDigits: 2 }),
             });
           return (

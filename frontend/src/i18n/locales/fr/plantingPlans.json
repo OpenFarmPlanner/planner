@@ -752,7 +752,6 @@
   },
   "bedMetres": {
     "width": {
-      "bed": "Largeur de planche : {{width}} m",
       "assumed": "Sans planche : largeur de planche par défaut des paramètres du projet supposée ({{width}} m)"
     },
     "unavailable": {
