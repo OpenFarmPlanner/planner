@@ -121,6 +121,7 @@ export const UNIVERSAL_SHORTCUT_HELP_ENTRIES: readonly ShortcutHelpEntry[] = [
   { labelKey: 'commandPalette.universalShortcuts.previousRegion', shortcutHint: 'Shift+F6' },
   { labelKey: 'commandPalette.universalShortcuts.nextControl', shortcutHint: 'Tab / Shift+Tab' },
   { labelKey: 'commandPalette.universalShortcuts.closeDialog', shortcutHint: 'Esc' },
+  { labelKey: 'commandPalette.universalShortcuts.saveRow', shortcutHint: 'Ctrl+Enter' },
 ];
 
 /**

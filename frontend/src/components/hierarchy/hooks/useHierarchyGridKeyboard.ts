@@ -17,6 +17,7 @@ import {
   type SpreadsheetCellEditing,
 } from "../../data-grid/useSpreadsheetCellEditing";
 import { isComboboxInteractionTarget } from "../../data-grid/domEventTargets";
+import { isRowSaveEnterShortcut } from "../../data-grid/rowSaveShortcut";
 import { getTabbableBeyond, getTabbableNeighbour } from "../../../focus/focusableElements";
 import type { HierarchyRow } from "../utils/types";
 
@@ -392,6 +393,20 @@ export function useHierarchyGridKeyboard({
       return;
     }
 
+    // Ctrl/Cmd+Enter saves the edited row from any editor, selects included,
+    // through the same path as clicking outside (incomplete drafts keep their
+    // dialog, a rejected save keeps the row in edit mode). MUI would treat it
+    // as a plain Enter and move on to the cell below.
+    if (isRowSaveEnterShortcut(keyboardEvent) && isRowEditing(rowModesModel, params.id)) {
+      keyboardEvent.preventDefault();
+      keyboardEvent.defaultMuiPrevented = true;
+      if (!keyboardEvent.repeat) {
+        gridApiRef.current?.getCellElement?.(params.id, params.field)?.focus({ preventScroll: true });
+        stopEditingRow(params.id);
+      }
+      return;
+    }
+
     // Enter on a closed select editor opens its menu (the Select's own
     // handler); it must not also save the row, as in EditableDataGrid.
     if (
@@ -467,6 +482,7 @@ export function useHierarchyGridKeyboard({
   }, [
     cellEditing,
     discardRowEdit,
+    gridApiRef,
     navigateCell,
     navigateEdgeOrPage,
     notesEditor,
@@ -474,6 +490,7 @@ export function useHierarchyGridKeyboard({
     rememberFocusedField,
     rowModesModel,
     rows,
+    stopEditingRow,
     toggleExpand,
   ]);
 
