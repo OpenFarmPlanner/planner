@@ -601,6 +601,32 @@ describe('PublicCropLibraryPage', () => {
     expect(screen.queryByText('Keine Angabe')).not.toBeInTheDocument();
   });
 
+  it('shows the species scientific name as a derived fallback for an empty Latin name', async () => {
+    publicCropApiMocks.list.mockResolvedValue(paginated([
+      {
+        id: 22,
+        status: 'published',
+        name: 'Radieschen',
+        variety: '',
+        crop_species_name: 'Radieschen',
+        botanical_name: '',
+        crop_species_scientific_name: 'Raphanus sativus',
+        version: 1,
+        original_language_code: 'de',
+        published_at: '2026-07-24T10:00:00Z',
+        created_at: '2026-07-21T08:00:00Z',
+        updated_at: '2026-07-25T12:00:00Z',
+      },
+    ]));
+
+    renderPage(['/app/crop-library?cropId=22']);
+
+    await screen.findByRole('heading', { level: 2, name: 'Radieschen' });
+    expect(screen.getByText('Lateinischer Name')).toBeInTheDocument();
+    expect(screen.getByText('Raphanus sativus')).toBeInTheDocument();
+    expect(screen.getByText('Aus der Kulturart')).toBeInTheDocument();
+  });
+
   it('uses the project seed layout without package sizes in public crop details', async () => {
     publicCropApiMocks.list.mockResolvedValue(paginated([
       {

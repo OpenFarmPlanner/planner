@@ -46,6 +46,22 @@ the row ends the edit — the same as `EditableDataGrid`'s
 closed select editor only opens its menu and does not save the row
 (`useHierarchyGridKeyboard.ts`); Enter in the open menu picks the option.
 
+Ctrl/Cmd+Enter saves the edited row from whichever editor has focus, a select
+(closed or with its option list open) included, in both grids (#1343). The key
+matcher is `isRowSaveEnterShortcut` / `isRowSaveShortcut` in
+`data-grid/rowSaveShortcut.ts`; Ctrl/Cmd+S stays in `EditableDataGrid` only.
+Both grids set `defaultMuiPrevented`, because MUI would otherwise treat
+Ctrl+Enter as a plain Enter and move on to the cell below. `EditableDataGrid`
+saves through `saveRowFromShortcut` (the same `saveRow` path as Ctrl+S, one
+save in flight per row, auto-repeat ignored, focus behavior as before); the hierarchy goes through `stopEditingRow`, the click-away path,
+so incomplete drafts keep their dialog and a rejected save keeps the row in
+edit mode. An open option list is portaled, but React still bubbles its keydown
+through the cell: MUI's `MenuItem` first picks the focused option (Enter on a
+non-native button), then the cell handler saves, so the latest choice is in the
+draft before `prepareRowForSave` / MUI's `stopRowEditMode` read it. Plain Enter
+in the open list is unchanged (`useSelectMenuEnterCommit.ts` ignores modified
+Enter).
+
 ## File map
 
 ```text

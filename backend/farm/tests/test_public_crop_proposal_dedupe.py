@@ -315,6 +315,74 @@ class ProposalDeduplicationTests(DRFAPITestCase):
         self.assertEqual(PublicCropChangeProposal.objects.count(), 0)
         self.assertEqual(Notification.objects.count(), 0)
 
+    def test_repeating_the_taxonomy_fallback_botanical_name_is_a_noop(self) -> None:
+        """A Latin name equal to the species' scientific name is not a contribution (#2420)."""
+        self.lettuce_species.scientific_name = 'Lactuca sativa'
+        self.lettuce_species.save()
+        entry = self._public_entry(variety='FallbackVar')
+
+        repeated = submit_edit_proposal(
+            public_crop=entry,
+            user=self.contributor,
+            data={'botanical_name': '  Lactuca   sativa '},
+            summary='Repeat canonical name',
+        )
+        self.assertEqual(repeated.outcome, OUTCOME_NO_OP)
+        self.assertEqual(PublicCropChangeProposal.objects.count(), 0)
+        entry.refresh_from_db()
+        self.assertEqual(entry.botanical_name, '')
+
+        precise = submit_edit_proposal(
+            public_crop=entry,
+            user=self.contributor,
+            data={'botanical_name': 'Lactuca sativa var. capitata'},
+            summary='More precise name',
+        )
+        self.assertEqual(precise.outcome, OUTCOME_CREATED)
+
+    def test_taxonomy_fallback_does_not_hide_an_explicit_different_name(self) -> None:
+        self.lettuce_species.scientific_name = 'Lactuca sativa'
+        self.lettuce_species.save()
+        entry = self._public_entry(
+            variety='ExplicitVar', botanical_name='Lactuca sativa var. crispa',
+        )
+
+        result = submit_edit_proposal(
+            public_crop=entry,
+            user=self.contributor,
+            data={'botanical_name': 'Lactuca sativa'},
+            summary='Back to the canonical name',
+        )
+
+        self.assertEqual(result.outcome, OUTCOME_CREATED)
+
+    def test_species_entry_name_beats_the_taxonomy_fallback(self) -> None:
+        self.lettuce_species.scientific_name = 'Lactuca sativa'
+        self.lettuce_species.save()
+        self._public_entry(botanical_name='Lactuca sativa var. longifolia')
+        entry = self._public_entry(variety='InheritVar')
+
+        result = submit_edit_proposal(
+            public_crop=entry,
+            user=self.contributor,
+            data={'botanical_name': 'Lactuca sativa'},
+            summary='Canonical name',
+        )
+
+        self.assertEqual(result.outcome, OUTCOME_CREATED)
+
+    def test_missing_scientific_name_stays_unknown(self) -> None:
+        entry = self._public_entry(variety='NoTaxonomyVar')
+
+        result = submit_edit_proposal(
+            public_crop=entry,
+            user=self.contributor,
+            data={'botanical_name': 'Lactuca sativa'},
+            summary='First name',
+        )
+
+        self.assertEqual(result.outcome, OUTCOME_CREATED)
+
     def test_explicit_baseline_restoration_cancels_group_and_withdraws_when_empty(self) -> None:
         """Restoring a group to its baseline cancels it; cancelling the last withdraws proposal."""
         entry = self._public_entry(variety='RestoreTest')

@@ -64,8 +64,8 @@ export function extractRoutingReasons(
     : routing.whole_live_reason;
   const reasons: CropLibraryContributionRouteReason[] = [
     ...(wholeReason ? [wholeReason] : []),
-    ...routing.groups
-      .filter((group) => group.route === routeKind)
+    ...(Array.isArray(routing.groups) ? routing.groups : [])
+      .filter((group) => group?.route === routeKind)
       .map((group) => group.reason),
   ];
   return [...new Set(reasons)].filter((reason) => allowed.has(reason));

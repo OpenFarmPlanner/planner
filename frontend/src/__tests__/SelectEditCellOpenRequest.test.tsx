@@ -15,6 +15,8 @@ import {
 } from '../components/data-grid/selectEditMenuClose';
 import { StandardSingleSelectEditCell } from '../components/data-grid/StandardSingleSelectEditCell';
 import { CultivationTypeEditCell } from '../pages/CultivationTypeEditCell';
+import { SiteConditionEditCell } from '../components/hierarchy/SiteConditionEditCell';
+import { isRowSaveEnterShortcut } from '../components/data-grid/rowSaveShortcut';
 
 const createEditCellParams = (
   overrides: Partial<GridRenderEditCellParams> = {},
@@ -179,5 +181,76 @@ describe('select edit cell open requests', () => {
     expect(isSelectEditMenuEscapeClose({ key: 'Escape' })).toBe(true);
     expect(isSelectEditMenuEscapeClose({ nativeEvent: new KeyboardEvent('keydown', { key: 'Escape' }) })).toBe(true);
     expect(isSelectEditMenuEscapeClose({ key: 'Enter' })).toBe(false);
+  });
+});
+
+describe('row save shortcut from a real select editor', () => {
+  const options = [
+    { value: '', label: 'Inherit' },
+    { value: 'sun', label: 'Sun' },
+    { value: 'shade', label: 'Shade' },
+  ];
+
+  function renderSelectInCell() {
+    const calls: string[] = [];
+    const setEditCellValue = vi.fn((params: { value: unknown }) => {
+      calls.push(`value:${String(params.value)}`);
+      return Promise.resolve(true);
+    });
+    const onSave = vi.fn((event: React.KeyboardEvent) => {
+      calls.push('save');
+      event.preventDefault();
+    });
+    render(
+      <div
+        data-testid="cell"
+        onKeyDown={(event) => {
+          if (isRowSaveEnterShortcut(event)) onSave(event);
+        }}
+      >
+        <SiteConditionEditCell
+          {...createEditCellParams({
+            field: 'light_condition',
+            value: '',
+            api: { setEditCellValue },
+          } as never) as never}
+          options={options}
+        />
+      </div>,
+    );
+    return { calls, onSave, setEditCellValue };
+  }
+
+  it('reaches the row save from a closed select without changing its value', () => {
+    const { onSave, setEditCellValue } = renderSelectInCell();
+
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Enter', ctrlKey: true });
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(setEditCellValue).not.toHaveBeenCalled();
+  });
+
+  it('commits the focused option of the open portal list before the row save runs', async () => {
+    const { calls, onSave } = renderSelectInCell();
+
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+    const shade = await screen.findByRole('option', { name: 'Shade' });
+    shade.focus();
+    fireEvent.keyDown(shade, { key: 'Enter', ctrlKey: true });
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual(['value:shade', 'save']);
+  });
+
+  it('still commits and does not save on a plain Enter in the open list', async () => {
+    const { calls, onSave } = renderSelectInCell();
+
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' });
+    const sun = await screen.findByRole('option', { name: 'Sun' });
+    sun.focus();
+    fireEvent.keyDown(sun, { key: 'Enter' });
+
+    expect(onSave).not.toHaveBeenCalled();
+    expect(calls).toEqual(['value:sun']);
   });
 });

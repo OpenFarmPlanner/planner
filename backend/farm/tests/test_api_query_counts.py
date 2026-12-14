@@ -488,6 +488,7 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             # `proposed` row too, not only against published ones.
             species = CropSpecies.objects.create(
                 name=f'Query count species {index}',
+                scientific_name=f'Queryus species{index} L.',
                 specific_property_profile='solanum_tuberosum',
                 status=CropSpecies.STATUS_PROPOSED if index == 0 else CropSpecies.STATUS_PUBLISHED,
             )
@@ -682,10 +683,14 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
             self.assertIn(f'Synonym {index}', names)
             self.assertIn(f'Regional {index}', names)
             self.assertIn(f'Species {index}', names)
+            self.assertEqual(
+                rows_by_id[crop.id]['crop_species_scientific_name'], f'Queryus species{index} L.',
+            )
         unlinked = [row for row in response.data['results'] if row['crop_species'] is None]
         self.assertTrue(unlinked)
         for row in unlinked:
             self.assertEqual(row['crop_species_search_names'], [])
+            self.assertEqual(row['crop_species_scientific_name'], '')
 
     def test_crops_list_query_count_is_flat_for_unpublished_links(self):
         """Withdrawn/removed linked entries add the link description
@@ -1558,6 +1563,15 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         variety trade names behind `variety_display`/`trade_names` are one
         prefetch per page."""
         self.assert_list_query_count('/openfarmplanner/api/public-crops/', 12)
+
+    def test_public_crops_list_carries_the_species_scientific_name(self):
+        """The derived fallback reads the already joined species: no extra query."""
+        response = self.client.get('/openfarmplanner/api/public-crops/')
+        self.assertEqual(response.status_code, 200)
+        rows = [row for row in response.data['results'] if row['crop_species']]
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertTrue(row['crop_species_scientific_name'].startswith('Queryus species'))
 
     def test_projects_list_query_count(self):
         self.assert_list_query_count('/openfarmplanner/api/projects/', 4, expected_rows=1)

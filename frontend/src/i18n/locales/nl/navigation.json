@@ -380,7 +380,8 @@
       "nextRegion": "Volgend focusgebied",
       "previousRegion": "Vorig focusgebied",
       "nextControl": "Volgend of vorig bedieningselement",
-      "closeDialog": "Dialoogvenster of menu sluiten"
+      "closeDialog": "Dialoogvenster of menu sluiten",
+      "saveRow": "Rij opslaan"
     },
     "currentRegionShortcutsTitle": "Huidig focusgebied",
     "allPageShortcutsTitle": "Paginaspecifieke sneltoetsen",

@@ -729,6 +729,23 @@ def resolve_crop_field(
     return own_value if is_unset_crop_value(general_value) else general_value
 
 
+def taxonomy_botanical_name_fallback(
+    crop_species: Any,
+    effective_botanical_name: Any,
+) -> str:
+    """The linked species' scientific name while no Latin name is set, else ``''``.
+
+    Derived display data only (#2420): ``Crop.botanical_name`` and
+    ``PublicCrop.botanical_name`` stay empty, so the fallback follows every
+    taxonomy correction and is never mistaken for a contributor's value.
+    ``effective_botanical_name`` is the already-resolved value (own, else the
+    Kultur's or the species entry's); an explicit value of any precision wins.
+    """
+    if crop_species is None or not is_unset_crop_value(effective_botanical_name):
+        return ''
+    return ' '.join((getattr(crop_species, 'scientific_name', '') or '').split())
+
+
 def validate_individual_plan_lifecycles(previous: dict, current: dict) -> None:
     """Protect existing perennial placements while crops are edited or archived."""
     project_id = current['project_id']

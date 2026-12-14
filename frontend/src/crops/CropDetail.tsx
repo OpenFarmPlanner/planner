@@ -1,3 +1,4 @@
+import { resolveBotanicalNameDisplay } from './botanicalNameFallback';
 import { SpecificPropertiesDetails } from './SpecificPropertiesDetails';
 import { CropSupplierDataSection } from './CropSupplierDataSection';
 import { CropTaskTemplatesSection } from './CropTaskTemplatesSection';
@@ -637,6 +638,10 @@ const detailSectionGridSx = {
       : undefined
   );
 
+  const botanicalNameDisplay = resolveBotanicalNameDisplay(
+    getCropValue('botanical_name', selectedCrop?.botanical_name),
+    selectedCrop?.crop_species_scientific_name,
+  );
   const showSeedType = !isSpeciesView && Boolean(selectedCrop?.variety);
   const lifeCycle = getCropValue('life_cycle', selectedCrop?.life_cycle);
   const lifeCycleRows = selectedCrop ? lifeCycleDetailFields(lifeCycle)
@@ -1163,7 +1168,7 @@ const detailSectionGridSx = {
             {/* General Information: identity and life-cycle details */}
             {lifeCycleRows.length > 0 || hasAnyDetailValue(
               showSeedType ? selectedCrop.seed_type : undefined,
-              getCropValue('botanical_name', selectedCrop.botanical_name),
+              botanicalNameDisplay.value,
               getEffectiveCropTags(selectedCrop),
             ) ? (
                 <Box sx={{ mb: 3 }} data-testid="crop-detail-general">
@@ -1183,16 +1188,25 @@ const detailSectionGridSx = {
                         </ValueWithLibraryPin>
                       </Box>
                     )}
-                    {hasDetailValue(getCropValue('botanical_name', selectedCrop.botanical_name)) && (
+                    {hasDetailValue(botanicalNameDisplay.value) && (
                       <Box>
                         <Typography variant="body2" color="text.secondary">
                           {t('form.botanicalName')}
                         </Typography>
                         <ValueWithLibraryPin pin={getLibraryPin('botanical_name')}>
                           <Typography variant="body1" sx={[{ fontStyle: 'italic' }, getOwnValueSx('botanical_name') ?? {}]}>
-                            {getCropValue('botanical_name', selectedCrop.botanical_name)}
+                            {botanicalNameDisplay.value}
                           </Typography>
                         </ValueWithLibraryPin>
+                        {botanicalNameDisplay.derived ? (
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            data-testid="crop-detail-botanical-name-derived"
+                          >
+                            {t('form.botanicalNameFromSpecies')}
+                          </Typography>
+                        ) : null}
                       </Box>
                     )}
                     {hasDetailValue(getEffectiveCropTags(selectedCrop)) && (

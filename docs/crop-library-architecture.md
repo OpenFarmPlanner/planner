@@ -1258,7 +1258,8 @@ Pending contributions are deduplicated and safely consolidated in
 `farm/services/public_crop_proposal_dedupe.py` (#2416):
 - **Canonical no-op dropping**: field groups whose normalized values match the
   entry's current/inherited baseline (including Decimal precision, whitespace,
-  unordered lists, and effective inherited values) are dropped before saving;
+  unordered lists, effective inherited values and, for the Latin name, the
+  species' scientific name as taxonomy fallback, #2420) are dropped before saving;
   if no effective groups remain, no proposal is created and moderators are not
   notified.
 - **Single active edit proposal per contributor and target entry**: repeated
@@ -1297,6 +1298,32 @@ its own. It is separate from the crop species' `scientific_name`, travels
 through publishing, import, the spreadsheet column (also read under
 "Lateinische Bezeichnung") and the library like the other copied fields, and
 can be pinned locally.
+
+**Taxonomy fallback (#2420).** While the *effective* Latin name is empty (no
+own value, none inherited from the Kultur or the species entry), clients show
+the linked `CropSpecies.scientific_name` as a derived fallback, captioned
+"Aus der Kulturart". It is derived data, not a value:
+
+- `botanical_name`, `effective_values.botanical_name` and `inherited_fields`
+  keep meaning the stored/inherited value only, so an empty field stays empty
+  and a Sorte's explicit or inherited name always wins. Nothing is copied onto
+  crops or library entries, which keeps snapshots, history, restore, the
+  spreadsheet/JSON export and import unchanged and lets the display follow
+  every taxonomy correction.
+- `CropSerializer` and `PublicCropSerializer` expose the read-only
+  `crop_species_scientific_name` (empty without a species or a name; it reads
+  the already joined species, so no extra query). The client applies the
+  one rule `resolveBotanicalNameDisplay()` (`frontend/src/crops/botanicalNameFallback.ts`):
+  effective name, else this value, marked as derived. The crop form only uses
+  it as the field's placeholder; it is never written into the field.
+- A library contribution whose Latin name equals the fallback (whitespace
+  normalized, case-sensitive) while the entry has no effective name is a
+  canonical no-op in `submit_edit_proposal`: `_field_states()` records the
+  fallback as `taxonomy_fallback` in the base state and `_holds()` counts it as
+  already shown (`taxonomy_botanical_name_fallback()` in
+  `farm/services/crop_inheritance.py`). A different or more precise name is a
+  normal proposal; a direct editor/moderator write stays an explicit, stored
+  choice.
 
 The species → variety pairing described above (a general "no variety" row plus
 the rows that carry a variety) is also the **value** fallback for project
@@ -2860,7 +2887,15 @@ skip it. The batch default applies to ready rows that have no individual
 decision. A refreshed preview retains a reviewed target only while it can
 verify the same public version and local snapshot. The preview shows ready, needs-review and skipped counts and explains
 which entries will be excluded. Already linked entries stay unchanged and show
-whether a library update is available.
+whether a library update is available. A row marked "Linked · update available"
+(`project_import_status.is_up_to_date` is false) also offers **Update**
+(`BatchImportUpdateAction`). It opens the single-entry update flow
+(`usePublicCropUpdate` / `PublicCropUpdateDialog`, with version check, local and
+pinned values) for that row's project crop only, even while **Import** is
+disabled. It is not part of the batch plan. After an update the preview reloads
+in place, so the row statuses refresh while the selection, individual choices
+and **Include varieties** stay, and **Import** is disabled until the reload
+finishes. Bulk updates from My crops are a separate workflow.
 
 `POST /api/public-crops/import-batch/` takes `expected_project_id`, a client UUID
 in `request_id`, and explicit `groups` containing `parent_id` and versioned

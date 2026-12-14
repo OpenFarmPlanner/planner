@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { loginWithDeterministicProject, startNewFieldFromLocationRow, tabSaveHierarchyRow as tabSaveRow } from './utils';
 
 test.describe('fields-beds Enter key behavior', () => {
@@ -122,5 +122,50 @@ test.describe('fields-beds Enter key behavior', () => {
       // If a row entered edit mode, it must be the BED (not the field)
       expect(value).toBe('TestBeet');
     }
+  });
+
+  const createFieldWithoutDimensions = async (page: Page, name: string): Promise<void> => {
+    await startNewFieldFromLocationRow(page);
+    await page.waitForTimeout(400);
+    const createInput = page.locator('.MuiDataGrid-row--editing input[type="text"]').first();
+    await expect(createInput).toBeVisible({ timeout: 5000 });
+    await createInput.fill(name);
+    await tabSaveRow(page);
+    await expect(page.getByText(name)).toBeVisible({ timeout: 5000 });
+  };
+
+  test('Ctrl+Enter saves the edited row from a text editor', async ({ page }) => {
+    await createFieldWithoutDimensions(page, 'FeldStrgEnter');
+    await page.locator('[role="row"][data-id]').filter({ hasText: 'FeldStrgEnter' }).first()
+      .locator('[data-field="name"]').dblclick();
+    const editInput = page.locator('.MuiDataGrid-row--editing input[type="text"]').first();
+    await expect(editInput).toBeVisible({ timeout: 3000 });
+    await editInput.fill('FeldStrgEnterNeu');
+    await page.waitForTimeout(100);
+
+    await editInput.press('Control+Enter');
+
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByText('FeldStrgEnterNeu')).toBeVisible({ timeout: 5000 });
+  });
+
+  test('Ctrl+Enter saves the edited row while a dropdown option list is open', async ({ page }) => {
+    await createFieldWithoutDimensions(page, 'FeldStrgEnterSelect');
+    // Show the Light column, an inline dropdown.
+    await page.evaluate(() => window.localStorage.setItem('tableColumns.fieldsBedsHierarchy', '{"light_condition":true}'));
+    await page.reload();
+    const fieldRow = page.locator('[role="row"][data-id]').filter({ hasText: 'FeldStrgEnterSelect' }).first();
+    await fieldRow.locator('[data-field="name"]').dblclick();
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1, { timeout: 3000 });
+
+    const select = page.locator('.MuiDataGrid-row--editing [role="combobox"]').first();
+    await select.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Control+Enter');
+
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+    await expect(page.getByRole('listbox')).toHaveCount(0);
   });
 });

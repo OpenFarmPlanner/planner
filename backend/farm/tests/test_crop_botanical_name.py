@@ -3,6 +3,7 @@
 from accounts.trust import grant_established_trust
 from crops.models import CropSpecies
 from farm.models import Crop, Project, ProjectMembership, PublicCrop, PublicCropRevision
+from farm.services.crop_inheritance import taxonomy_botanical_name_fallback
 from farm.services.public_crops import build_public_crop_snapshot, restore_public_crop_version
 from farm.tests.api_base import ProjectApiTestCase
 
@@ -105,3 +106,88 @@ class CropBotanicalNameTests(ProjectApiTestCase):
 
         restored.refresh_from_db()
         self.assertEqual(restored.botanical_name, '')
+
+
+class CropBotanicalNameTaxonomyFallbackTests(ProjectApiTestCase):
+    """The species' scientific name is derived display data, never a stored value (#2420)."""
+
+    def setUp(self):
+        super().setUp()
+        self.species = CropSpecies.objects.create(
+            name='Fallback test chard', scientific_name='Beta vulgaris',
+        )
+
+    def _get(self, crop):
+        return self.client.get(f'{CROPS_URL}{crop.id}/').data
+
+    def test_the_api_exposes_the_species_name_and_keeps_the_stored_value_empty(self):
+        crop = Crop.objects.create(
+            project=self.project, name='Mangold', variety='', crop_species=self.species,
+        )
+
+        data = self._get(crop)
+
+        self.assertEqual(data['crop_species_scientific_name'], 'Beta vulgaris')
+        self.assertEqual(data['botanical_name'], '')
+        crop.refresh_from_db()
+        self.assertEqual(crop.botanical_name, '')
+
+    def test_a_taxonomy_correction_is_followed_without_touching_the_crop(self):
+        crop = Crop.objects.create(
+            project=self.project, name='Mangold', variety='', crop_species=self.species,
+        )
+        self.species.scientific_name = 'Beta vulgaris subsp. cicla'
+        self.species.save()
+
+        data = self._get(crop)
+        self.assertEqual(data['crop_species_scientific_name'], 'Beta vulgaris subsp. cicla')
+        crop.refresh_from_db()
+        self.assertEqual(crop.botanical_name, '')
+
+    def test_an_unknown_scientific_name_and_a_free_text_crop_stay_unknown(self):
+        unnamed = CropSpecies.objects.create(name='Fallback test unnamed')
+        linked = Crop.objects.create(
+            project=self.project, name='Unbenannt', variety='', crop_species=unnamed,
+        )
+        free_text = Crop.objects.create(project=self.project, name='Freitext', variety='')
+
+        self.assertEqual(self._get(linked)['crop_species_scientific_name'], '')
+        self.assertEqual(self._get(free_text)['crop_species_scientific_name'], '')
+
+    def test_effective_values_stay_the_stored_inheritance_result(self):
+        Crop.objects.create(
+            project=self.project, name='Mangold', variety='', crop_species=self.species,
+        )
+        variety = Crop.objects.create(
+            project=self.project, name='Mangold', variety='Bright Lights',
+            crop_species=self.species,
+        )
+
+        data = self._get(variety)
+
+        self.assertEqual(data['effective_values']['botanical_name'], '')
+        self.assertNotIn('botanical_name', data['inherited_fields'])
+        self.assertEqual(data['crop_species_scientific_name'], 'Beta vulgaris')
+
+    def test_the_stored_value_is_what_the_serializer_returns_and_an_explicit_name_wins(self):
+        crop = Crop.objects.create(
+            project=self.project, name='Mangold', variety='', crop_species=self.species,
+        )
+
+        response = self.client.get(f'{CROPS_URL}{crop.id}/')
+        self.assertEqual(response.data['botanical_name'], '')
+        self.assertTrue(taxonomy_botanical_name_fallback(self.species, ''))
+        explicit = taxonomy_botanical_name_fallback(self.species, 'Beta vulgaris var. cicla')
+        self.assertEqual(explicit, '')
+
+    def test_the_public_api_exposes_it_for_species_and_variety_entries(self):
+        entry = PublicCrop.objects.create(
+            name='Mangold', variety='', crop_species=self.species,
+            status=PublicCrop.STATUS_PUBLISHED,
+        )
+
+        response = self.client.get(f'/openfarmplanner/api/public-crops/{entry.id}/')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['crop_species_scientific_name'], 'Beta vulgaris')
+        self.assertEqual(response.data['botanical_name'], '')

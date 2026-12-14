@@ -318,4 +318,56 @@ describe('NotificationBell', () => {
       }
     });
   });
+  describe('compact panel', () => {
+    const manyUnread = () => ({
+      data: {
+        count: 25,
+        next: null,
+        previous: null,
+        results: Array.from({ length: 25 }, (_, index) => notification({ id: index + 1, context: { name: `Sorte ${index + 1}` } })),
+        unread_count: 25,
+      },
+    });
+
+    it('caps the panel height and keeps title row and footer sticky around the rows', async () => {
+      notificationListMock.mockResolvedValue(manyUnread());
+
+      renderBell();
+
+      fireEvent.click(await screen.findByRole('button', { name: /25 ungelesen/i }));
+      const footer = await screen.findByRole('menuitem', { name: 'Alle Benachrichtigungen anzeigen' });
+      const menu = screen.getByRole('menu');
+      const paper = menu.parentElement as HTMLElement;
+
+      expect(paper.style.maxHeight || getComputedStyle(paper).maxHeight).toContain('480px');
+      expect(footer).toHaveStyle({ position: 'sticky', bottom: '0px' });
+      expect(menu.lastElementChild).toBe(footer);
+      expect(menu.firstElementChild).toHaveStyle({ position: 'sticky', top: '0px' });
+      expect(screen.getByRole('menuitem', { name: 'Alle als gelesen markieren' })).toBeInTheDocument();
+    });
+
+    it('keeps arrow-key navigation across the rows and the footer', async () => {
+      notificationListMock.mockResolvedValue(manyUnread());
+
+      renderBell();
+
+      fireEvent.click(await screen.findByRole('button', { name: /25 ungelesen/i }));
+      const footer = await screen.findByRole('menuitem', { name: 'Alle Benachrichtigungen anzeigen' });
+      const rows = (await screen.findAllByText(/Dein Vorschlag für die Kulturart „Sorte \d+“ wurde angenommen\./))
+        .map((text) => text.closest('[role="menuitem"]') as HTMLElement);
+      const firstRow = rows[0];
+
+      firstRow.focus();
+      fireEvent.keyDown(firstRow, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(rows[1]);
+
+      // Above the first row sits "mark all as read"; above that the list wraps to the footer.
+      firstRow.focus();
+      fireEvent.keyDown(firstRow, { key: 'ArrowUp' });
+      const markAll = screen.getByRole('menuitem', { name: 'Alle als gelesen markieren' });
+      expect(document.activeElement).toBe(markAll);
+      fireEvent.keyDown(markAll, { key: 'ArrowUp' });
+      expect(document.activeElement).toBe(footer);
+    });
+  });
 });

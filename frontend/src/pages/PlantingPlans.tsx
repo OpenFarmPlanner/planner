@@ -2862,7 +2862,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
 
     const updateDateIso = toIsoDateString(parseGermanDateText(mobileCreateForm.planting_date)) ?? mobileCreateForm.planting_date;
     try {
-      await plantingPlanAPI.update(mobileEditId, {
+      const { data: savedPlan } = await plantingPlanAPI.update(mobileEditId, {
         crop: Number(mobileCreateForm.crop),
         bed: mobileDirectArea ? undefined : Number(mobileCreateForm.bed),
         planting_date: updateDateIso,
@@ -2872,6 +2872,8 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
         ...areaPayload,
         ...getRotationAcceptancePayload(mobileRotationKey),
       } as PlantingPlan);
+      // Reopening the plan before the refresh arrives must show the saved values.
+      gridCommandApiRef.current?.applySavedRowValues?.(mobileEditId, mapPlanToRow({ ...savedPlan, id: mobileEditId }));
       closeMobileCreateDialog();
       await reloadPlans();
     } catch (error) {
@@ -2881,6 +2883,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
   const hasFields = fields.length > 0;
   const hasCrops = crops.length > 0;
   const hasBeds = beds.length > 0;
+  // The menu keeps the row it was opened with; resolve it at use time so Edit and
+  // the other actions see rows acknowledged or refreshed since.
+  const mobileMenuRow = mobileActionMenuRow
+    ? mobileRows.find((item) => item.id === mobileActionMenuRow.id) ?? mobileActionMenuRow
+    : null;
   const hasPlans = mobileRows.length > 0;
   const firstMissingRequirement = getFirstMissingCultivationPlanRequirement({
     hasFields,
@@ -3222,9 +3229,9 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
             />
             <MobilePlanActionsMenu
               anchorEl={mobileActionMenuAnchor}
-              row={mobileActionMenuRow}
-              navigationActions={mobileActionMenuRow ? getPlanNavigationActions(mobileActionMenuRow) : undefined}
-              recordActions={mobileActionMenuRow ? getPlanRecordActions(mobileActionMenuRow) : undefined}
+              row={mobileMenuRow}
+              navigationActions={mobileMenuRow ? getPlanNavigationActions(mobileMenuRow) : undefined}
+              recordActions={mobileMenuRow ? getPlanRecordActions(mobileMenuRow) : undefined}
               onClose={closeMobileActionMenu}
               onEdit={openMobileEditDialog}
               onDuplicate={openMobileDuplicateDialog}
