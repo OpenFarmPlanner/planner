@@ -1360,12 +1360,13 @@ export function CropsPublishingWizardDialog({
                         <Typography variant="body2">
                           {item.variety ? `${item.name} (${item.variety})` : item.name}
                         </Typography>
-                        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                           <Link component={RouterLink} to={`/app/crop-library?cropId=${item.id}`} target="_blank" rel="noopener">
                             {t('library.publishWizard.duplicateViewLink')}
                           </Link>
                           <Button
                             size="small"
+                            sx={{ textAlign: 'left', justifyContent: 'flex-start', minWidth: 0, px: { xs: 0, sm: 3 } }}
                             onClick={() => void handleLinkDuplicate(item)}
                             disabled={linkConfirmLoadingId !== null}
                           >
@@ -1397,7 +1398,7 @@ export function CropsPublishingWizardDialog({
                       </Link>
                       <Button
                         size="small"
-                        sx={{ textAlign: 'left', justifyContent: 'flex-start' }}
+                        sx={{ textAlign: 'left', justifyContent: 'flex-start', minWidth: 0, px: { xs: 0, sm: 3 } }}
                         onClick={() => void handleLinkDuplicate(item)}
                         disabled={linkConfirmLoadingId !== null || publishing}
                       >
