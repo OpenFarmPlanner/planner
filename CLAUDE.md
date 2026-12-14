@@ -63,8 +63,14 @@ user impact, available evidence, an appropriate existing epic and P0–P3 priori
 Use `needs-decision` only for a concrete product or design decision, and state
 the open question. Link the issue in the originating PR or task report.
 
-Filing these follow-ups is authorized without routine confirmation; implementing
-them or adding them to #1058 requires the corresponding owner instruction.
+Filing these follow-ups is authorized without routine confirmation. Outside
+commissioned queue execution, implementing them or adding them to #1058
+requires explicit owner instruction; during commissioned #1058 queue execution
+(owner decision 2026-12-14), the coordinator is authorized to fix reproducible
+pre-existing defects and `main` CI/build/release-E2E blockers in a separate
+narrowly scoped PR through the normal review and full-release-E2E gates when no
+product, design or security-policy decision is needed (see
+[`docs/work-execution-queue.md`](docs/work-execution-queue.md#automatic-maintenance-during-commissioned-queue-execution)).
 If GitHub writes are unavailable, preserve the reproduction details in the
 report and explicitly mark the follow-up **unfiled**. Preserve the existing
 handling of private security findings; the
