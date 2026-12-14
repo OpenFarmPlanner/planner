@@ -1179,7 +1179,8 @@ describe('CropDetail Component', () => {
     expect(screen.getByRole('heading', { level: 6, name: 'Lieferantendaten' })).toBeInTheDocument();
     expect(screen.queryByText('Die folgenden Angaben gelten nur für den ausgewählten Lieferanten dieser Kultur.')).not.toBeInTheDocument();
     expect(screen.getByText('ReinSaat')).toBeInTheDocument();
-    expect(screen.getByText('5 g, 10 g, 25 g')).toBeInTheDocument();
+    const sizes = within(screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' })).getAllByRole('listitem');
+    expect(sizes.map((item) => item.textContent)).toEqual(['5 g–Kein Preis angegeben', '10 g–Kein Preis angegeben', '25 g–Kein Preis angegeben']);
     expect(screen.getByText('4 g')).toBeInTheDocument();
   });
 

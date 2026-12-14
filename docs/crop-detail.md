@@ -178,6 +178,18 @@ Reason and note appear below linked names. General information is distinct from
 actual good/bad neighbours; see the companion documentation above.
 
 
+## Supplier data package list (#1475)
+
+Each supplier offer in the read-only **Supplier data** section lists its
+package sizes as an always-expanded list ("Package sizes and prices", one row
+per size, quantity and unit on the left, price right-aligned) rendered by
+`crops/SupplierPackagePrices.tsx`. No collapse, nested scroll region or table.
+A stored price of 0 shows as a formatted zero in the offer's currency; a
+missing price shows a subdued dash with a visually hidden "no price" text. A
+legacy `price` without package and currency is a separate "Price (legacy)" row
+with an information tooltip; no currency or package is implied. Editing,
+storage and cost computations are unchanged.
+
 ## Planting prerequisites
 
 Crop details and crop-list contexts do not show plot/bed setup callouts.

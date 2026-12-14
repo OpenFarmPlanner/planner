@@ -216,8 +216,64 @@ describe('CropSupplierDataSection', () => {
     render(<Harness />);
     const row = screen.getAllByRole('listitem').find(item => item.textContent?.includes('Second supplier'))!;
     expect(within(row).getByText('Second article')).toBeVisible();
-    expect(within(row).getByText(/250 Korn/)).toBeVisible();
-    expect(within(row).getByText('Bisheriger Preis ohne Packung und Währung 3,5')).toBeVisible();
+    expect(within(row).getByText('250 Korn')).toBeVisible();
+    expect(within(row).getByText('Preis (Altdaten)')).toBeVisible();
+    expect(within(row).getByText('3,5')).toBeVisible();
     expect(within(row).getByText('Keep offer notes')).toBeVisible();
+  });
+
+  describe('package sizes and prices list', () => {
+    const offer = (partial: Partial<NonNullable<Crop['supplier_data']>[number]>): Crop => ({
+      id: 8, name: 'Carrot',
+      supplier_data: [{ id: 71, supplier: suppliers[0], package_currency: 'EUR', ...partial }],
+    });
+
+    it('renders one row per package with its own price, zero and missing prices distinct', () => {
+      render(<Harness crop={offer({ packaging_sizes: [
+        { size_value: 100, size_unit: 'seeds', price: 4 },
+        { size_value: 25, size_unit: 'g', price: 0 },
+        { size_value: 500, size_unit: 'seeds', price: null },
+      ] })} />);
+      const rows = within(screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' })).getAllByRole('listitem');
+      expect(rows).toHaveLength(3);
+      expect(rows[0]).toHaveTextContent(/^100 Korn4,00\sEUR$/);
+      expect(rows[1]).toHaveTextContent(/^25 g0,00\sEUR$/);
+      expect(within(rows[1]).queryByText('–')).not.toBeInTheDocument();
+      expect(within(rows[2]).getByText('–')).toHaveAttribute('aria-hidden', 'true');
+      expect(within(rows[2]).getByText('Kein Preis angegeben')).toBeInTheDocument();
+    });
+
+    it('keeps ten or more packages visible without a collapse or scroll region', () => {
+      const sizes = Array.from({ length: 12 }, (_, index) => ({ size_value: index + 1, size_unit: 'g' as const, price: index }));
+      render(<Harness crop={offer({ packaging_sizes: sizes })} />);
+      const list = screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' });
+      expect(within(list).getAllByRole('listitem')).toHaveLength(12);
+      expect(list).toBeVisible();
+      expect(screen.queryByRole('button', { name: /ausklappen|einklappen/i })).not.toBeInTheDocument();
+      expect(getComputedStyle(list).overflow).not.toMatch(/auto|scroll/);
+    });
+
+    it('right-aligns prices without letting them break', () => {
+      render(<Harness crop={offer({ packaging_sizes: [{ size_value: 25, size_unit: 'g', price: 4.5 }] })} />);
+      const row = within(screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' })).getByRole('listitem');
+      expect(getComputedStyle(row).justifyContent).toBe('space-between');
+      const price = within(row).getByText(/4,50/);
+      expect(getComputedStyle(price).whiteSpace).toBe('nowrap');
+      expect(getComputedStyle(price).textAlign).toBe('right');
+    });
+
+    it('shows a legacy amount with its own label and explanation, without package rows or a currency', async () => {
+      render(<Harness crop={offer({ package_currency: undefined, price: 3.5 })} />);
+      expect(screen.queryByRole('list', { name: 'Verpackungsgrößen und Preise' })).not.toBeInTheDocument();
+      expect(screen.getByText('Preis (Altdaten)')).toBeVisible();
+      expect(screen.getByText('3,5')).toBeVisible();
+      expect(screen.queryByText(/EUR/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/lässt sich keiner Packungsgröße und keiner Währung sicher zuordnen/)).toHaveAttribute('tabindex', '0');
+    });
+
+    it('renders no package list for an offer without usable packages', () => {
+      render(<Harness crop={offer({ packaging_sizes: [{ size_value: 0, size_unit: 'g' }] })} />);
+      expect(screen.queryByRole('list', { name: 'Verpackungsgrößen und Preise' })).not.toBeInTheDocument();
+    });
   });
 });
