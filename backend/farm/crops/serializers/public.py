@@ -39,7 +39,11 @@ from farm.models import (
 )
 from farm.project_context import get_active_project_optional
 from farm.services.crop_companions import CompanionRelationIndex, attach_relation_index
-from farm.services.crop_inheritance import GeneralCropIndex, build_general_crop_index
+from farm.services.crop_inheritance import (
+    GeneralCropIndex,
+    build_general_crop_index,
+    taxonomy_botanical_name_fallback,
+)
 from farm.services.crop_plant_health import canonical_public_plant_health
 from farm.services.public_crop_proposals import proposal_base_status
 from farm.services.public_crops import (
@@ -210,6 +214,13 @@ class PublicCropSerializer(serializers.ModelSerializer):
         default='',
     )
     eppo_code = serializers.SerializerMethodField()
+    crop_species_scientific_name = serializers.SerializerMethodField(
+        help_text=(
+            'Read-only scientific name of the linked crop species, or empty string. A client '
+            'shows it, marked as derived, only while the effective botanical_name is empty; '
+            'it is never stored on the entry.'
+        ),
+    )
     display_name = serializers.SerializerMethodField()
     display_language_code = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
@@ -279,6 +290,7 @@ class PublicCropSerializer(serializers.ModelSerializer):
             'crop_species_search_names',
             'crop_species_status',
             'eppo_code',
+            'crop_species_scientific_name',
             'display_name',
             'display_language_code',
             'description',
@@ -512,6 +524,11 @@ class PublicCropSerializer(serializers.ModelSerializer):
         if obj.crop_species is None:
             return []
         return obj.crop_species.search_names()
+
+    def get_crop_species_scientific_name(self, obj: PublicCrop) -> str:
+        if not obj.crop_species_id:
+            return ''
+        return taxonomy_botanical_name_fallback(obj.crop_species, None)
 
     def get_eppo_code(self, obj: PublicCrop) -> str:
         return obj.crop_species.eppo_code if obj.crop_species_id else ''

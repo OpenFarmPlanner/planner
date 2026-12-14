@@ -1,3 +1,4 @@
+import { resolveBotanicalNameDisplay } from './botanicalNameFallback';
 import { buildInitialFormData, buildDraftFromPublicCrop, getPublicCropDraftName, emptyInheritableValue } from './cropFormDraft';
 import { SpecificPropertiesSection } from './sections/SpecificPropertiesSection';
 /**
@@ -403,6 +404,20 @@ export function CropForm({
     [crops, formData.variety, formData.crop_species, formData.crop_display_name, formData.name],
   );
   const showVarietyValueLegend = Boolean(formData.variety && selectedSpeciesCrop);
+  // The scientific name belongs to the species the crop was loaded with; once the
+  // form links another species or none, it no longer applies.
+  const loadedSpeciesId = useMemo(
+    () => buildInitialFormData(crop, initialDraft).crop_species ?? null,
+    [crop, initialDraft],
+  );
+  const loadedSpeciesScientificName = formData.crop_species != null
+    && formData.crop_species === loadedSpeciesId
+    ? formData.crop_species_scientific_name
+    : undefined;
+  const botanicalNameFallbackHint = resolveBotanicalNameDisplay(
+    formData.botanical_name || (formData.variety ? selectedSpeciesCrop?.botanical_name : ''),
+    loadedSpeciesScientificName,
+  ).derived ? loadedSpeciesScientificName : undefined;
   // A Sorte linked to a crop species takes crop family, nutrient demand and
   // rotation break from its general Kultur — those fields describe the species,
   // so the form shows them read-only here and they are edited on the Kultur.
@@ -1506,6 +1521,7 @@ export function CropForm({
               getFieldHighlightSx={getFieldHighlightSx}
               getFieldPinProps={getFieldPinProps}
               speciesInvariantFieldsReadOnly={isSpeciesLinkedVariety}
+              botanicalNameFallbackHint={botanicalNameFallbackHint}
               showIdentityFields={isProjectForm}
               showVarietyField={showVarietyField}
               varietyRequired={isProjectForm}

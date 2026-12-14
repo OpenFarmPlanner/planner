@@ -208,6 +208,11 @@ export interface Crop {
   crop_species_search_names?: string[];
   /** Read-only EPPO code of the linked crop species (used for exports; not shown in project crop details). */
   eppo_code?: string;
+  /**
+   * Read-only scientific name of the linked crop species. Derived display fallback for an empty
+   * effective `botanical_name` (see `botanicalNameFallback.ts`); never stored on the crop.
+   */
+  crop_species_scientific_name?: string;
   variety?: string;
   seed_supplier?: string;
   supplier?: Supplier | null;
@@ -491,6 +496,8 @@ export interface PublicCrop {
   crop_species_status?: CropSpecies['status'] | '';
   /** Read-only EPPO code of the linked crop species. */
   eppo_code?: string;
+  /** Read-only scientific name of the linked crop species; derived fallback for an empty `botanical_name`. */
+  crop_species_scientific_name?: string;
   /** Species name in the request language, after the fallback chain. */
   display_name?: string;
   /** Language `display_name` actually came from; '' when no translation exists. */

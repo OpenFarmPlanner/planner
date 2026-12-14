@@ -759,6 +759,33 @@ describe('CropDetail Component', () => {
     notes: 'Gleichmäßig feucht halten.',
   };
 
+  it('shows the species scientific name as a derived fallback for an empty Latin name', () => {
+    renderCropDetail(
+      <CropDetail
+        crops={[{ ...fullCrop, botanical_name: '', crop_species_scientific_name: 'Daucus carota subsp. sativus' }]}
+        selectedCropId={50}
+        onCropSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Daucus carota subsp. sativus')).toBeInTheDocument();
+    expect(screen.getByTestId('crop-detail-botanical-name-derived')).toHaveTextContent('Aus der Kulturart');
+  });
+
+  it('prefers the crop\'s own Latin name and shows nothing derived for it', () => {
+    renderCropDetail(
+      <CropDetail
+        crops={[{ ...fullCrop, crop_species_scientific_name: 'Daucus carota subsp. sativus' }]}
+        selectedCropId={50}
+        onCropSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Daucus carota')).toBeInTheDocument();
+    expect(screen.queryByText('Daucus carota subsp. sativus')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('crop-detail-botanical-name-derived')).not.toBeInTheDocument();
+  });
+
   it('does not display the species EPPO code in project crop details', () => {
     renderCropDetail(
       <CropDetail crops={[{ ...fullCrop, eppo_code: 'DAUCA' }]} selectedCropId={50} onCropSelect={vi.fn()} />,
