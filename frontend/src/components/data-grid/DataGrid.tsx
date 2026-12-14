@@ -22,6 +22,7 @@
  */
 
 import { useState, useEffect, useCallback, useId, useRef, useMemo, forwardRef, type KeyboardEvent, type ReactNode } from 'react';
+import { isRowSaveEnterShortcut, isRowSaveShortcut } from './rowSaveShortcut';
 import {
   DataGrid,
   GridCell,
@@ -1709,6 +1710,20 @@ export function EditableDataGrid<T extends EditableRow>({
     [saveRow],
   );
 
+  const rowShortcutSaveInFlightRef = useRef(new Set<string>());
+  const saveRowFromShortcut = useCallback(async (rowId: GridRowId): Promise<void> => {
+    const rowKey = String(rowId);
+    if (rowShortcutSaveInFlightRef.current.has(rowKey)) {
+      return;
+    }
+    rowShortcutSaveInFlightRef.current.add(rowKey);
+    try {
+      await handleSaveRow(rowId);
+    } finally {
+      rowShortcutSaveInFlightRef.current.delete(rowKey);
+    }
+  }, [handleSaveRow]);
+
   const handleSelectEditMenuClose = useCallback((rowId: GridRowId, _field: string, event: unknown): void => {
     const rowMode = rowModesModel[rowId] ?? rowModesModel[String(rowId)];
     if (rowMode?.mode !== GridRowModes.Edit || isSelectEditMenuInternalCloseTarget(event)) {
@@ -3260,9 +3275,17 @@ export function EditableDataGrid<T extends EditableRow>({
               handleDiscardRowChanges(params.id);
               return;
             }
-            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+            if (isRowSaveShortcut(event)) {
+              const isEnterShortcut = isRowSaveEnterShortcut(event);
+              if (isEnterShortcut && rowModesModel[params.id]?.mode !== GridRowModes.Edit) {
+                return;
+              }
               event.preventDefault();
-              void handleSaveRow(params.id);
+              // MUI would treat Ctrl+Enter as a plain Enter (save and move down).
+              event.defaultMuiPrevented = true;
+              if (!event.repeat) {
+                void saveRowFromShortcut(params.id);
+              }
             }
           }}
           localeText={gridLocaleText}

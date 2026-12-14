@@ -401,7 +401,8 @@
       "nextRegion": "Siguiente zona de foco",
       "previousRegion": "Zona de foco anterior",
       "nextControl": "Control siguiente o anterior",
-      "closeDialog": "Cerrar el cuadro de diálogo o el menú"
+      "closeDialog": "Cerrar el cuadro de diálogo o el menú",
+      "saveRow": "Guardar fila"
     },
     "currentRegionShortcutsTitle": "Zona de foco actual",
     "allPageShortcutsTitle": "Atajos específicos de la página",
