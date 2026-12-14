@@ -113,7 +113,7 @@ import {
   activeCropLayout, cropLayoutChanged, cropLayoutFromEdit, cropLayoutRect, cropLayoutSiblings, cropLayoutSpacing, invalidCropLayoutOptions,
   isMultiPartCropLayout, useCropLayoutEdit, type CropLayoutEdit,
 } from "./useCropLayoutEdit";
-import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
+import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS, isInViewport } from "./individualPlantAggregation";
 import { automaticBedLayouts } from '../planting-plans/automaticBedLayouts';
 import { canModifyCropLayout, canPlaceCropLayout, cropLayoutParent, type EditableCropLayoutPlan } from '../planting-plans/cropLayoutPlacement';
 import { CropLayoutRemovalDialog } from '../planting-plans/CropLayoutRemovalDialog';
@@ -140,7 +140,7 @@ import {
 import { graphicalBedCropFill, graphicalCropPhaseColor, graphicalGeometryOutline } from './graphicalDisplayStyle';
 import { GraphicalCanvasTools } from "./GraphicalCanvasTools";
 import { GraphicalLayersControl } from './GraphicalDisplayControls';
-import { bedTaskColors } from "./graphicalBedTaskStyle";
+import { BED_TASK_SYMBOLS, bedTaskColors } from "./graphicalBedTaskStyle";
 import { useBedTaskDateBounds } from "../components/tasks/useBedTaskDateBounds";
 import { orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrgency";
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
@@ -165,7 +165,10 @@ import { useGraphicalAnnotationOverlays } from './useGraphicalAnnotationOverlays
 import {
   ANNOTATION_TEXT_INSET, layoutAreaAnnotations, type AreaAnnotationObstacle, type AreaAnnotationSubject,
 } from './graphicalAnnotationLayout';
-import { AREA_ANNOTATION_FONTS, createCanvasTextMeasurer, PLANT_LABEL_FONT } from './graphicalLabelFonts';
+import {
+  AREA_ANNOTATION_FONTS, createCachedCanvasTextMeasurer, createCanvasTextMeasurer,
+  layoutLabelFont, measureTaskMarker, plantLabelFont, TASK_MARKER_FONT,
+} from './graphicalLabelFonts';
 import { bedCropRowEntries, getBedLabelGeometry } from './graphicalBedLabelLayout';
 import { createGraphicPlacementContext, createParentLocalPlacement, parcelLayoutScene, type GraphicPlacementContext, type GraphicPlacementResolution } from "./graphicalPlantPlacement";
 import { GraphicalGeometryWarnings } from "./GraphicalGeometryWarnings";
@@ -405,10 +408,10 @@ export default function GraphicalFields({
   } | null>(null);
   const focusedPlanId = individualPlants.editor.draft ? individualPlants.editor.draft.planId ?? null : null;
   const measureText = useMemo(() => ({
-    plant: createCanvasTextMeasurer(PLANT_LABEL_FONT),
+    forFont: createCachedCanvasTextMeasurer(),
     location: createCanvasTextMeasurer(AREA_ANNOTATION_FONTS.location),
     parcel: createCanvasTextMeasurer(AREA_ANNOTATION_FONTS.field),
-    layout: createCanvasTextMeasurer(AREA_ANNOTATION_FONTS.layout),
+    task: createCanvasTextMeasurer(TASK_MARKER_FONT),
   }), []);
   const [layoutsByBed, setLayoutsByBed] = useState<
     Record<number, BedLayoutEntry>
@@ -5801,10 +5804,40 @@ export default function GraphicalFields({
           const isRaisedBed = (bed: { id: number }) => raisedAreaKeys.has(graphicalObjectKey('bed', bed.id));
           const drawnParcels = raiseSelected(parcels, ({ rect, layout }) => (
             raisedAreaKeys.has(graphicalObjectKey('field', rect.id)) || layout.bedRects.some(isRaisedBed)));
+          const activePlantLabelFont = plantLabelFont(viewport.scale);
+          const activeLayoutLabelFont = layoutLabelFont(viewport.scale);
+          const measurePlantLabel = measureText.forFont(activePlantLabelFont);
+          const measureLayoutLabel = measureText.forFont(activeLayoutLabelFont);
+          const stemTaskMarkers = new Map<string, { width: number; height: number }>();
+          if (showTasks && !locationIsEditable && plantObjects.size) {
+            const claimedTaskPlans = new Set<number>();
+            for (const plant of plantObjects.values()) {
+              if (plant.plan.id === stemDraft?.planId || claimedTaskPlans.has(plant.plan.id)) continue;
+              const summary = plantTaskSummaries.get(plant.plan.id);
+              if (!summary?.outstanding || !summary.urgency) continue;
+              if (!isInViewport(plant.rect, plantViewport)) continue;
+              claimedTaskPlans.add(plant.plan.id);
+              stemTaskMarkers.set(
+                plant.stemId,
+                measureTaskMarker(`${BED_TASK_SYMBOLS[summary.urgency]} ${summary.outstanding}`, measureText.task),
+              );
+            }
+          }
+          const selectedPlantStemIds = new Set<string>();
+          for (const plant of plantObjects.values()) {
+            if (plant.key === overlayKey || selectedPlantKeys.has(plant.key) || plant.key === graphicEditPlantKey
+              || (Boolean(showIndividualPanel) && plant.stemId === individualPlants.editor.selectedKey)) {
+              selectedPlantStemIds.add(plant.stemId);
+            }
+          }
           const plantLabels = browseIndividualPlants && showCrops && plantObjects.size
             ? getIndividualPlantLabels([...plantObjects.values()], [...areaObjects.values()].flatMap(object =>
               object.type === 'bed' && object.rect ? [object.rect] : []), viewport,
-              { width: stageWidth, height: stageHeight }, measureText.plant) : null;
+              { width: stageWidth, height: stageHeight }, measurePlantLabel, {
+                font: activePlantLabelFont,
+                selectedStemIds: selectedPlantStemIds,
+                markerBounds: stemTaskMarkers,
+              }) : null;
           const viewportSize = { width: stageWidth, height: stageHeight };
           const projectedBoundary = boundary && projectViewportRect(boundary, viewport);
           const showFallbackLocationLabel = !projectedBoundary
@@ -5889,7 +5922,7 @@ export default function GraphicalFields({
                   const { reserved } = getBedLabelGeometry(rect, viewport.scale, {
                     cropCount: bedCropRowEntries(entries, shownMode).length, taskCount: tasks.length, urgency,
                     tasksShown: includesTasks(shownMode),
-                  });
+                  }, measureText.task);
                   obstacles.push(...reserved.map(area => ({ rect: { ...area, x: footprint.x + area.x, y: footprint.y + area.y } })));
                 }
               }
@@ -5924,16 +5957,23 @@ export default function GraphicalFields({
                 }
                 // The crop and variety, else the crop alone, else no label (#2347).
                 const texts = [...new Set([formatCropDisplayName(plan), getCropDisplayName(plan)])]
-                  .map(text => ({ text, width: measureText.layout(text) }));
+                  .map(text => ({ text, width: measureLayoutLabel(text) }));
                 subjects.push({
                   key: layoutKey, testId: `crop-layout-label-${plan.id}`, kind: 'layout', footprint, texts,
-                  parentKeys, gaps: [],
+                  parentKeys, gaps: [], font: activeLayoutLabelFont,
+                  selected: Boolean(draft || member || selectedCropLayout?.plan.id === plan.id),
                 });
               }
             }
             const reserveStem = (world: Point, stemId?: string) => {
               const point = project({ ...world, width: 0, height: 0 });
-              obstacles.push({ rect: { x: point.x - 8, y: point.y - 8, width: 16, height: 16 } });
+              const taskMarker = stemId ? stemTaskMarkers.get(stemId) : undefined;
+              const markerWidth = Math.max(16, taskMarker?.width ?? 0);
+              const markerHeight = Math.max(16, taskMarker?.height ?? 0);
+              obstacles.push({ rect: {
+                x: point.x - markerWidth / 2, y: point.y - markerHeight / 2,
+                width: markerWidth, height: markerHeight,
+              } });
               const label = stemId ? plantLabels?.get(stemId) : undefined;
               if (label) obstacles.push({ rect: { ...label, x: point.x + label.x, y: point.y + label.y } });
             };
@@ -6257,6 +6297,7 @@ export default function GraphicalFields({
               onOpenPlan={objectInteractionEnabled ? onOpenIndividualPlan : undefined}
               rotation={placementRotation} zoom={viewport.scale} stems={stems} visibleRect={visibleRect}
               mode={locationIsEditable ? 'geometry' : displayMode}
+              labelFont={activePlantLabelFont}
               activeDragKey={movingStem?.key}
               shouldCancelDrag={() => activePinches.current.has(locationId)}
               claimDrag={claimSavedStemDrag}

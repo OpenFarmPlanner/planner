@@ -768,9 +768,14 @@ or ellipsized. A layout label also needs a visible footprint at least as large
 as the label in CSS pixels, so the overview keeps only the colored geometry.
 Site and parcel names are placed before crop labels, and each drawn bed
 reserves its name, task badge and own rows (`getBedLabelGeometry`, shared with
-`GraphicalBedLabels`). `graphicalLabelFonts.ts` holds the one font of each
-label kind, used both to measure and to draw, so a measured name always fits
-its box.
+`GraphicalBedLabels`). `graphicalLabelFonts.ts` holds the shared typography
+helpers used both to measure and to draw: task-count markers keep a readable,
+screen-stable size (`TASK_MARKER_FONT` 13 px bold, 21–22 px pill height,
+measured width for multi-digit counts) whose bounds are reserved against crop
+and area labels, while crop-layout and individual-plant labels scale gently
+with zoom from compact overview sizes (11–12 px) to a firm 14 px detail cap
+(#2562). Selected labels receive placement priority within their kind without
+forcing overlap or clipping.
 The location also keeps a fixed preview button when its boundary is unmeasured
 or outside the viewport. The canvas has no numeric zoom readout; the metric
 scale is the size reference (#1993).

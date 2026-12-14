@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useMemo } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Circle, Text } from 'react-konva';
 import type { Task } from '../api/types';
@@ -7,9 +7,13 @@ import { taskDisplayTitle } from '../components/tasks/taskTitles';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import type { BedViewModel } from './graphicalFieldsGeometry';
-import { BED_DETAIL_ROW_HEIGHT, BED_DETAIL_ROW_TOP, bedCropRowEntries, getBedLabelGeometry } from './graphicalBedLabelLayout';
+import {
+  BED_DETAIL_ROW_HEIGHT, BED_DETAIL_ROW_TOP, BED_TASK_BADGE_HEIGHT, BED_TASK_BADGE_TOP,
+  bedCropRowEntries, getBedLabelGeometry,
+} from './graphicalBedLabelLayout';
 import { bedTaskColors } from './graphicalBedTaskStyle';
 import { bedCropDisplayName, includesTasks, type BedCultivationEntry, type GraphicalRenderMode } from './graphicalCultivation';
+import { createCanvasTextMeasurer, TASK_MARKER_FONT } from './graphicalLabelFonts';
 
 interface Props {
   bed: BedViewModel;
@@ -24,12 +28,13 @@ interface Props {
 export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, tasks, urgency }: Props) {
   const { t, i18n } = useTranslation(['fields', 'dashboard', 'common', 'ganttChart']);
   const theme = useTheme();
+  const measureTaskBadge = useMemo(() => createCanvasTextMeasurer(TASK_MARKER_FONT), []);
   const width = bed.width * scale;
   const origin = { x: 0, y: 0 };
   const cropList = bedCropRowEntries(crops, mode);
   const { badgeText, badgeWidth, name: label, cropRow, taskRows, moreTasksRow } = getBedLabelGeometry(bed, scale, {
     cropCount: cropList.length, taskCount: tasks.length, urgency, tasksShown: includesTasks(mode),
-  });
+  }, measureTaskBadge);
   const showTasks = includesTasks(mode) && tasks.length > 0 && urgency && urgency !== 'completed';
   const colors = showTasks ? bedTaskColors(theme, urgency) : null;
   const names = cropList.slice(0, 2).map(({ plan }) => bedCropDisplayName(plan, t, width >= 160));
@@ -52,9 +57,9 @@ export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, task
   return (
     <>
       {badgeWidth > 0 && badgeText && (
-        <Text x={origin.x + bed.width - badgeWidth / scale} y={origin.y + 4 / scale}
-          width={badgeWidth - 2} height={14} align="right" text={badgeText}
-          fontSize={12} fontStyle="bold" fill={colors?.glyph}
+        <Text x={origin.x + bed.width - badgeWidth / scale} y={origin.y + BED_TASK_BADGE_TOP / scale}
+          width={badgeWidth - 2} height={BED_TASK_BADGE_HEIGHT} align="right" verticalAlign="middle" text={badgeText}
+          {...TASK_MARKER_FONT} fill={colors?.glyph}
           listening={false} scaleX={1 / scale} scaleY={1 / scale}
           aria-label={urgency ? `${bedTaskUrgencyLabel(urgency, t)} · ${t('graphical.taskLayer.outstanding', { count: tasks.length })}` : undefined}
           data-testid={`bed-task-icon-${bed.id}`} />
