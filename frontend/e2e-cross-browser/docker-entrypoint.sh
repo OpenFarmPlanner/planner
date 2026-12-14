@@ -19,6 +19,13 @@ export UV_PYTHON_DOWNLOADS=automatic
 export PATH="/cache/bin:$PATH"
 mkdir -p "$HOME" /cache/bin "$UV_PYTHON_INSTALL_DIR"
 
+# Playwright v1.66+ noble images omit the tzdata package, which Django's
+# zoneinfo lookups require when running with uv-managed Python.
+if [ ! -d /usr/share/zoneinfo ]; then
+  DEBIAN_FRONTEND=noninteractive apt-get update -qq \
+    && apt-get install -y -qq --no-install-recommends tzdata >/dev/null
+fi
+
 # The container runs as root; hand everything it wrote into the bind-mounted
 # checkout back to the host user.
 restore_ownership() {
