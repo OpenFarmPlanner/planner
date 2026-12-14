@@ -22,6 +22,26 @@ En un proyecto nuevo, el **Resumen** muestra la lista «Inicio del proyecto». T
 
 Después, el Resumen muestra las tareas de la temporada activa.
 
+## Configuración en cinco pasos
+
+Cuando configures tu finca real, sigue este orden:
+
+1. **Definir proyecto y patrón de temporadas:** comprueba en [Configuración del proyecto](manual:projects-and-seasons#temporadas) en qué mes empieza tu año agrícola.
+2. **Crear o importar superficies:** registra emplazamientos, parcelas y bancales en [Superficies de cultivo](manual:growing-areas) o impórtalos desde tablas ([Migrar desde hojas de cálculo](manual:moving-from-spreadsheets)).
+3. **Preparar tus cultivos:** importa cultivos desde la [Biblioteca de cultivos](manual:crops#biblioteca-de-cultivos) o desde tu hoja y añade si quieres [Plantillas de tareas](manual:crops#plantillas-de-tareas-y-tareas-recurrentes).
+4. **Crear las primeras series:** planifica tus primeros cultivos en [Planes de cultivo](manual:planting-plans) y revisa ocupación y rotación en el [Calendario de cultivos](manual:planting-plans#calendario-de-cultivos).
+5. **Revisar necesidades e invitar al equipo:** consulta [Necesidad de semillas y plantones](manual:purchasing) e invita a tus compañeros en [Configuración del proyecto](manual:working-as-a-team#roles-y-permisos-del-proyecto).
+
+## Lista para tu primera semana
+
+- **Día 1:** probar la demo o crear tu proyecto y revisar el patrón de temporadas.
+- **Día 2:** introducir parcelas y bancales (o al menos un primer bloque) en [Superficies de cultivo](manual:growing-areas).
+- **Día 3:** importar los cultivos y variedades principales desde la [Biblioteca de cultivos](manual:crops#biblioteca-de-cultivos) o desde hojas de cálculo.
+- **Día 4:** planificar un primer grupo de cultivos en [Planes de cultivo](manual:planting-plans) y revisar el [Calendario de cultivos](manual:planting-plans#calendario-de-cultivos).
+- **Día 5:** revisar las tareas en **Resumen**, invitar a una primera persona ([Trabajar en equipo](manual:working-as-a-team)) e instalar OpenFarmPlanner como aplicación en el móvil.
+
+Para ver cómo encaja todo durante el año, lee [Una temporada con OpenFarmPlanner](manual:season-cycle); para definiciones, consulta [Términos clave](manual:terms).
+
 ## Tareas en el Resumen
 
 Tus series generan tareas de semillero, siembra, trasplante y cosecha. El Resumen las ordena en **Pendientes**, **En curso** y **Completadas**.

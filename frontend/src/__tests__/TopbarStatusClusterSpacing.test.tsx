@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import App from '../App';
 import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
 import { createAuthStateMock, createTestUser, stubCompactTopbarViewport } from '../test-utils/appHarness';
+import theme from '../theme';
 
 // The topbar's trailing items (season switcher, project switcher, notification
 // bell, "Mehr" overflow menu) intentionally keep the trailing controls tight
@@ -33,7 +35,11 @@ describe('topbar trailing status cluster spacing', () => {
 
   it('keeps equal gaps between the trailing topbar controls', async () => {
     window.history.pushState({}, '', '/app/crops');
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(
+      <ThemeProvider theme={theme}>
+        <FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>
+      </ThemeProvider>,
+    );
 
     const projectButton = await screen.findByRole('button', { name: 'Aktives Projekt wechseln' }, { timeout: 10000 });
     const cluster = projectButton.parentElement!;
@@ -66,7 +72,11 @@ describe('topbar trailing status cluster spacing', () => {
     // action-group gap this assertion is meant to catch.
     window.history.pushState({}, '', '/app/dashboard');
     stubCompactTopbarViewport();
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(
+      <ThemeProvider theme={theme}>
+        <FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>
+      </ThemeProvider>,
+    );
 
     // The compact topbar folds the notifications into its overflow menu, so
     // that button carries the notification label as soon as anything is unread.

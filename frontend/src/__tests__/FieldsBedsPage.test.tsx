@@ -7,6 +7,7 @@ import { createMemoryRouter, RouterProvider, Link, MemoryRouter, Outlet, Route, 
 import { useContext, useState, type ReactNode } from 'react';
 import { ParcelRotationContext } from '../components/hierarchy/rotation/parcelRotationContext';
 import type { GraphicalFieldsProps } from '../pages/graphicalFieldsGeometry';
+import { stubDesktopViewport } from '../test-utils/appHarness';
 
 const { locationListMock, locationCreateMock, fieldListMock, bedListMock, addFieldMock, rotationListMock } = vi.hoisted(() => ({
   rotationListMock: vi.fn(),
@@ -425,6 +426,7 @@ describe('FieldsBedsPage', () => {
   });
 
   it('keeps location selection across representations and falls back safely after removal', async () => {
+    stubDesktopViewport();
     projectRequirementState.activeProjectMembership = { project_id: 1 };
     locationListMock.mockResolvedValue({ data: { results: [{ id: 1, name: 'Hof Nord' }, { id: 2, name: 'Hof Süd' }] } });
     fieldListMock.mockResolvedValue({ data: { results: [{ id: 11, name: 'Nord', location: 1 }, { id: 21, name: 'Süd', location: 2 }] } });

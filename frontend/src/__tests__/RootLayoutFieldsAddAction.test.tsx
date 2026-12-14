@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
 import { createAuthStateMock, createTestUser, stubCompactTopbarViewport } from '../test-utils/appHarness';
 import i18n from '../i18n/config';
+import theme from '../theme';
 
 // Regression tests for the fields-beds topbar "add" button:
 // 1) it used to render twice in multi-location mode (registered through
@@ -80,7 +82,7 @@ describe('RootLayout fields-beds topbar "add location" action', () => {
   });
 
   it('renders a single plain "Standort hinzufügen" button when multiple locations exist', async () => {
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await waitFor(() => expect(locationListMock).toHaveBeenCalled(), { timeout: 10000 });
 
@@ -96,7 +98,7 @@ describe('RootLayout fields-beds topbar "add location" action', () => {
     locationListMock.mockResolvedValue({
       data: { results: [{ id: 1, name: 'Hofstelle' }] },
     });
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     const topbar = within(screen.getByRole('banner'));
     const addLocation = await topbar.findByRole('button', { name: /Standort hinzufügen/ }, { timeout: 10000 });
@@ -111,7 +113,7 @@ describe('RootLayout fields-beds topbar "add location" action', () => {
   it('renders a single "Standort hinzufügen" add button on the compact mobile topbar too', async () => {
     // setupTests' shared afterEach unstubs matchMedia again.
     stubCompactTopbarViewport();
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await waitFor(() => expect(locationListMock).toHaveBeenCalled(), { timeout: 10000 });
 

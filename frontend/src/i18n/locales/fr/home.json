@@ -590,6 +590,31 @@
         "metaTitle": "Premiers pas – Manuel – OpenFarmPlanner",
         "description": "Créez un compte ou lancez la démo, configurez votre premier projet et arrivez en quelques étapes à votre premier plan de culture."
       },
+      "seasonCycle": {
+        "title": "Une saison avec OpenFarmPlanner",
+        "metaTitle": "Une saison avec OpenFarmPlanner – Manuel – OpenFarmPlanner",
+        "description": "Tout le cycle d’une saison illustré sur une ferme maraîchère fictive : planifier, commander, cultiver, récolter, analyser et préparer la saison suivante."
+      },
+      "movingFromSpreadsheets": {
+        "title": "Migrer depuis des tableurs",
+        "metaTitle": "Migrer depuis des tableurs – Manuel – OpenFarmPlanner",
+        "description": "Passer d’Excel ou LibreOffice dans le bon ordre : surfaces, cultures puis plans de culture en commençant par la saison la plus ancienne."
+      },
+      "terms": {
+        "title": "Termes clés",
+        "metaTitle": "Termes clés – Manuel – OpenFarmPlanner",
+        "description": "Espèce cultivée, culture et variété, bibliothèque de cultures, liaison et épinglage des champs, saison et dates prévues ou réelles."
+      },
+      "entryByRole": {
+        "title": "Démarrer par domaine",
+        "metaTitle": "Démarrer par domaine – Manuel – OpenFarmPlanner",
+        "description": "Points d’entrée courts pour la planification, la récolte et le rendement, et les membres de l’équipe au quotidien, distincts des rôles d’accès."
+      },
+      "workingAsATeam": {
+        "title": "Travailler en équipe",
+        "metaTitle": "Travailler en équipe – Manuel – OpenFarmPlanner",
+        "description": "Qui saisit quoi, rôles Membre et Administrateur, historique des versions et bonnes habitudes d’équipe au fil de la saison."
+      },
       "projectsAndSeasons": {
         "title": "Projets et saisons",
         "metaTitle": "Projets et saisons – Manuel – OpenFarmPlanner",

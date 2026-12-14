@@ -18,4 +18,15 @@ Teelten horen altijd bij een **seizoen**. Wat je in een tabel wijzigt, is meteen
 - Het **?** naast de paginatitel legt de belangrijkste begrippen van de pagina uit en linkt naar het bijbehorende hoofdstuk van deze handleiding.
 - Met `Ctrl` + `K` of `Alt` + `K` zoek je naar acties; `?` toont alle sneltoetsen. Zie [Sneltoetsen en gebaren](manual:shortcuts-and-gestures).
 
+## Praktijkgids
+
+Zes compacte hoofdstukken helpen je snel op weg in de dagelijkse praktijk:
+
+- [Aan de slag](manual:getting-started): demo testen, account aanmaken, inrichten in vijf stappen en checklist voor de eerste week.
+- [Een seizoen met OpenFarmPlanner](manual:season-cycle): de jaarcyclus van plannen tot oogsten en seizoenswissel bij een voorbeeldbedrijf.
+- [Overstappen van spreadsheets](manual:moving-from-spreadsheets): voorbereiding, juiste importvolgorde en verschillen tussen de imports.
+- [Belangrijke begrippen](manual:terms): gewassoort, gewas, ras, gewassenbibliotheek, vastzetten, seizoen en geplande versus werkelijke datums.
+- [Starten per taakgebied](manual:entry-by-role): korte startpunten voor planning, oogst en veldteam.
+- [Samenwerken in een team](manual:working-as-a-team): rollen, rechten en handige routines op het bedrijf.
+
 > Nieuw hier? Begin met [Aan de slag](manual:getting-started) en probeer alles uit in de demo, zonder registratie.
