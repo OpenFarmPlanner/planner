@@ -380,7 +380,8 @@
       "nextRegion": "Next focus region",
       "previousRegion": "Previous focus region",
       "nextControl": "Next or previous control",
-      "closeDialog": "Close dialog or menu"
+      "closeDialog": "Close dialog or menu",
+      "saveRow": "Save row"
     },
     "currentRegionShortcutsTitle": "Current focus region",
     "allPageShortcutsTitle": "Page-specific shortcuts",

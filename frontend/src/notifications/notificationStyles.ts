@@ -11,15 +11,53 @@ import type { SxProps, Theme } from '@mui/material/styles';
 export const NOTIFICATION_DROPDOWN_ROW_SX: SxProps<Theme> = {
   alignItems: 'flex-start',
   display: 'block',
+  minHeight: 0,
   px: 2,
   py: 0.75,
+  // Menu items default to a single nowrap line; rows hold wrapped messages.
+  whiteSpace: 'normal',
   borderBottom: '1px solid',
   borderColor: 'divider',
-  '&:last-of-type': { borderBottom: 'none' },
+  // The row before the footer (always the last child) leaves the divider to the footer.
+  '&:nth-last-child(2)': { borderBottom: 'none' },
+};
+
+/** Height of the sticky title row and footer, reserved so focused rows scroll clear of them. */
+const NOTIFICATION_MENU_STICKY_ROW_HEIGHT = 6;
+
+/**
+ * The bell dropdown's panel: a compact preview capped at 480px and never taller
+ * than the viewport allows. The paper is the scroll area; the title row and the
+ * footer stick to its edges.
+ */
+export const NOTIFICATION_MENU_PAPER_SX: SxProps<Theme> = {
+  mt: 0.5,
+  width: { xs: 280, sm: 360 },
+  maxWidth: '100vw',
+  maxHeight: 'min(480px, calc(100% - 32px))',
+  scrollPaddingTop: (theme) => theme.spacing(NOTIFICATION_MENU_STICKY_ROW_HEIGHT),
+  scrollPaddingBottom: (theme) => theme.spacing(NOTIFICATION_MENU_STICKY_ROW_HEIGHT),
+};
+
+/** The bell dropdown's "show all" footer: always visible, set off by a subtle divider. */
+export const NOTIFICATION_MENU_FOOTER_SX: SxProps<Theme> = {
+  position: 'sticky',
+  bottom: 0,
+  zIndex: 1,
+  minHeight: 48,
+  bgcolor: 'background.paper',
+  borderTop: '1px solid',
+  borderColor: 'divider',
 };
 
 /** The bell dropdown's title row: title left, "mark all as read" right. */
 export const NOTIFICATION_MENU_HEADER_SX: SxProps<Theme> = {
+  position: 'sticky',
+  top: 0,
+  zIndex: 1,
+  bgcolor: 'background.paper',
+  borderBottom: '1px solid',
+  borderColor: 'divider',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',

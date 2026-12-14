@@ -204,6 +204,17 @@ you verify every acceptance criterion and each one passes. Use `Partial` when
 any criterion fails, is blocked or remains unchecked. Record the affected criteria
 and their reasons in `problems`.
 
+The dashboard shows `status` as a coloured badge in the issue list and on the
+card. A `Passed` card shows only that badge and nothing else about its status:
+keep its `problems` empty, have only `Passed` criteria, and put caveats such as
+"covered by tests only" into the criterion's `evidence`. Any other status adds
+a "QA-Status" box at the top of the card that counts the passed criteria and
+lists every `problems` entry and every criterion that did not pass with its
+own status. Write each `problems` entry as one self-contained sentence that
+names the criterion or check and the reason (blocked by, not checked live,
+failed). The "Discuss in …" links already copy `status` and `problems` into
+their prompt, so the box needs no discussion links of its own.
+
 For new captures use the [screenshot evidence format](../../../docs/testing-and-ci.md#screenshot-evidence).
 Keep the existing `screenshots` paths and give each original criterion a
 stable `id` that survives reordering. Add the caption and its `criterionIds`
@@ -289,10 +300,11 @@ After writing:
   before recording each caption. Mark missing or ambiguous evidence in the card.
 - Verify `curl http://127.0.0.1:4174/api` shows the new cards with the
   expected statuses, and that re-running `build()` does not duplicate rows.
-- The project box ("Projekt wählen") and the "Discuss in …" links live in
-  `.qa-review/dashboard/app.js`. Its "Discuss in …" links (`CHAT_TARGETS`) point
-  to the owner's OpenFarmPlanner projects, in this order (Claude is the
-  current default and has the `D` shortcut):
+- The QA-Status box, the project box ("Projekt wählen") and the "Discuss in …"
+  links live in `.qa-review/dashboard/app.js` (styles in `style.css`). Its
+  "Discuss in …" links (`CHAT_TARGETS`) point to the owner's OpenFarmPlanner
+  projects, in this order (Claude is the current default and has the `D`
+  shortcut):
   1. Claude: `https://claude.ai/project/019fd150-0ca7-76bd-a2e4-85a67e2405a8`
   2. Gemini: `https://gemini.google.com/notebook/ee780d2e-ba95-46ab-9cb6-189797ae0ee8`
   3. ChatGPT: `https://chatgpt.com/g/g-p-6933f3a40ff481919089fd5e5df8d485/project`
@@ -300,7 +312,7 @@ After writing:
   Never use the generic `claude.ai`, `gemini.google.com` or `chatgpt.com`
   start pages. Never regenerate or hand-edit `app.js` or `shortcuts.js` as
   part of a refresh; if they're ever touched for an unrelated reason, keep all
-  three links and their order.
+  three links and their order, and the status badge and QA-Status box.
 
 ## Project cleanup
 

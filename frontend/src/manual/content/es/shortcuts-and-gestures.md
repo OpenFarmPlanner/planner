@@ -16,6 +16,7 @@ En Mac, usa `⌘` en lugar de `Ctrl`.
 ## Tablas
 
 - Haz doble clic en una celda, pulsa `Intro` o empieza a escribir para editarla. `Esc` descarta la entrada incluso tras hacer clic fuera de la fila; si aparece un mensaje de error, también tienes **Descartar cambios** junto a él.
+- `Ctrl` + `Intro` guarda la fila editada desde cualquier celda, incluso cuando una lista desplegable tiene el foco o está abierta. Se aplica la opción resaltada en la lista abierta; `Intro` solo sigue abriendo la lista o confirmando la opción como antes.
 - El clic derecho abre el menú contextual de una fila.
 - En pantallas táctiles basta con tocar una celda para editarla.
 

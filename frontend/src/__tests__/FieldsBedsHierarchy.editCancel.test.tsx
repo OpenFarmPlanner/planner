@@ -298,6 +298,29 @@ vi.mock('@mui/x-data-grid', async () => {
               >
                 {`Escape ${row.id}`}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const combobox = document.createElement('div');
+                  combobox.setAttribute('role', 'combobox');
+                  onCellKeyDown?.(
+                    { id: row.id, field: 'name', isEditable: true, row },
+                    {
+                      key: 'Enter',
+                      target: combobox,
+                      preventDefault: vi.fn(),
+                      stopPropagation: vi.fn(),
+                      defaultMuiPrevented: false,
+                      altKey: false,
+                      ctrlKey: true,
+                      metaKey: false,
+                      shiftKey: false,
+                    } as unknown as React.KeyboardEvent,
+                  );
+                }}
+              >
+                {`Ctrl+Enter ${row.id}`}
+              </button>
               <button type="button" onClick={() => void commitBlur(row)}>
                 {`Blur ${row.id}`}
               </button>
@@ -543,6 +566,36 @@ describe('FieldsBedsHierarchy edit cancellation', () => {
     await waitFor(() => {
       expect(locationUpdateMock).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Teilweise gefuellt' }));
     });
+  });
+
+  it('saves the edited Standort row with Ctrl+Enter from a select editor and leaves edit mode', async () => {
+    const user = userEvent.setup();
+    useMultipleLocations();
+    renderHierarchy();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit location-1' }));
+    await user.click(screen.getByRole('button', { name: 'Partial name location-1' }));
+    await user.click(screen.getByRole('button', { name: 'Ctrl+Enter location-1' }));
+
+    await waitFor(() => {
+      expect(locationUpdateMock).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Teilweise gefuellt' }));
+    });
+    expect(locationUpdateMock).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByTestId('mode-location-1')).toHaveTextContent('view'));
+  });
+
+  it('keeps an invalid Standort row in edit mode with its validation message on Ctrl+Enter', async () => {
+    const user = userEvent.setup();
+    useMultipleLocations();
+    renderHierarchy();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit location-1' }));
+    await user.click(screen.getByRole('button', { name: 'Partial invalid location-1' }));
+    await user.click(screen.getByRole('button', { name: 'Ctrl+Enter location-1' }));
+
+    expect(await screen.findByText('Name ist ein Pflichtfeld')).toBeInTheDocument();
+    expect(locationUpdateMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('mode-location-1')).toHaveTextContent('edit');
   });
 
   it('keeps Standort name validation consistent with other hierarchy rows', async () => {

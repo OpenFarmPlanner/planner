@@ -1,0 +1,25 @@
+id = "2401-compact-notification-dropdown"
+category = "improved"
+highlight = false
+link = "/app/notifications"
+
+[text.de]
+summary = "Das Benachrichtigungsmenü bleibt auch bei vielen Einträgen kompakt, und „Alle Benachrichtigungen anzeigen“ ist immer sofort erreichbar."
+
+[text.en]
+summary = "The notification menu stays compact even with many entries, and “Show all notifications” is always within reach."
+
+[text.fr]
+summary = "Le menu des notifications reste compact même avec de nombreuses entrées, et « Afficher toutes les notifications » reste toujours accessible."
+
+[text.es]
+summary = "El menú de notificaciones sigue siendo compacto incluso con muchas entradas, y «Mostrar todas las notificaciones» siempre está a mano."
+
+[text.it]
+summary = "Il menu delle notifiche resta compatto anche con molte voci e «Mostra tutte le notifiche» è sempre a portata di mano."
+
+[text.pt]
+summary = "O menu de notificações mantém-se compacto mesmo com muitas entradas, e «Mostrar todas as notificações» está sempre à mão."
+
+[text.nl]
+summary = "Het meldingenmenu blijft compact, ook bij veel items, en ‘Alle meldingen tonen’ is altijd direct bereikbaar."

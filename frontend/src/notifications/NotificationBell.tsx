@@ -4,9 +4,7 @@ import {
   Badge,
   Box,
   CircularProgress,
-  Divider,
   IconButton,
-  ListItemButton,
   Menu,
   MenuItem,
   Typography,
@@ -17,7 +15,13 @@ import { useTranslation } from '../i18n';
 import { MarkAllNotificationsReadButton } from './MarkAllNotificationsReadButton';
 import { NOTIFICATION_HISTORY_ROUTE } from './notificationDisplay';
 import { NotificationItemContent } from './NotificationItemContent';
-import { NOTIFICATION_DROPDOWN_ROW_SX, NOTIFICATION_HINT_SX, NOTIFICATION_MENU_HEADER_SX } from './notificationStyles';
+import {
+  NOTIFICATION_DROPDOWN_ROW_SX,
+  NOTIFICATION_HINT_SX,
+  NOTIFICATION_MENU_FOOTER_SX,
+  NOTIFICATION_MENU_HEADER_SX,
+  NOTIFICATION_MENU_PAPER_SX,
+} from './notificationStyles';
 import {
   useMarkAllNotificationsRead,
   useNotificationSelection,
@@ -44,6 +48,13 @@ interface NotificationBellProps {
  * everything else lives one click away on the history page it links to. Rows
  * read while the menu is open (through "Alle als gelesen markieren") stay in
  * place in the read style until the next open.
+ *
+ * The panel is a compact preview: its height is capped (and bounded by the
+ * viewport), and the title row and the "show all" footer are sticky inside the
+ * menu's own scroll area. They stay in the `Menu`'s list on purpose — MUI's
+ * arrow-key navigation walks the list's direct children, so wrapping the rows
+ * in a separate scroller would cut them off from the keyboard. The rows are
+ * `MenuItem`s for the same reason: only registered items take arrow-key focus.
  *
  * Opening the menu deliberately marks nothing as read — only clicking a single
  * entry does (which then navigates to the object the notification is about),
@@ -106,7 +117,7 @@ export function NotificationBell({ controller, buttonSize }: NotificationBellPro
         onClose={() => setAnchorElement(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{ paper: { sx: { mt: 0.5, width: { xs: 280, sm: 360 }, maxWidth: '100vw' } } }}
+        slotProps={{ paper: { sx: NOTIFICATION_MENU_PAPER_SX }, list: { sx: { py: 0 } } }}
       >
         <Box sx={NOTIFICATION_MENU_HEADER_SX}>
           <Typography variant="subtitle2">{t('bell.title')}</Typography>
@@ -117,7 +128,6 @@ export function NotificationBell({ controller, buttonSize }: NotificationBellPro
             onClick={() => { void markAllRead(); }}
           />
         </Box>
-        <Divider />
         {isLoading && notifications.length === 0 ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
             <CircularProgress size={20} />
@@ -134,16 +144,15 @@ export function NotificationBell({ controller, buttonSize }: NotificationBellPro
           </Typography>
         ) : null}
         {notifications.map((notification) => (
-          <ListItemButton
+          <MenuItem
             key={notification.id}
             onClick={() => handleSelect(notification)}
             sx={NOTIFICATION_DROPDOWN_ROW_SX}
           >
             <NotificationItemContent notification={notification} showUnreadDot />
-          </ListItemButton>
+          </MenuItem>
         ))}
-        <Divider />
-        <MenuItem onClick={handleShowAll}>
+        <MenuItem onClick={handleShowAll} sx={NOTIFICATION_MENU_FOOTER_SX}>
           <Typography variant="body2" color="primary.main">{t('bell.showAll')}</Typography>
         </MenuItem>
       </Menu>
