@@ -5,8 +5,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { Box, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Typography } from '@mui/material';
 import { AppTooltip } from '../components/AppTooltip';
 import { useTranslation } from '../i18n';
-
-const wideList = '@container (min-width: 38rem)';
+import { wideCropDetailList as wideList } from './cropDetailListStyles';
 
 export function CropDetailList({ children }: { children: ReactNode }) {
   return <Box component="ul" role="list" sx={{

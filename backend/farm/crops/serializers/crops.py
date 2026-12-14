@@ -91,6 +91,7 @@ from farm.services.crop_inheritance import (
     resolve_effective_rotation_break_years,
     resolve_effective_timing_windows,
     resolve_plants_per_m2,
+    taxonomy_botanical_name_fallback,
     validate_crop_identity,
 )
 from farm.services.crop_plant_health import canonical_plant_health
@@ -211,6 +212,14 @@ class CropSerializer(serializers.ModelSerializer):
     eppo_code = serializers.SerializerMethodField(
         read_only=True,
         help_text='Read-only EPPO code of the linked crop species, or empty string.',
+    )
+    crop_species_scientific_name = serializers.SerializerMethodField(
+        read_only=True,
+        help_text=(
+            'Read-only scientific name of the linked crop species, or empty string. A client '
+            'shows it, marked as derived, only while the effective botanical_name is empty; '
+            'it is never stored on the crop.'
+        ),
     )
     crop_species_translations = serializers.SerializerMethodField(read_only=True)
     crop_species_search_names = serializers.SerializerMethodField(
@@ -604,6 +613,10 @@ class CropSerializer(serializers.ModelSerializer):
     def get_eppo_code(self, obj: Crop) -> str:
         species = self._get_crop_species(obj)
         return species.eppo_code if species is not None else ''
+
+    def get_crop_species_scientific_name(self, obj: Crop) -> str:
+        species = self._get_crop_species(obj)
+        return taxonomy_botanical_name_fallback(species, None) if species is not None else ''
 
     def get_crop_species_translations(self, obj: Crop) -> dict[str, str]:
         species = self._get_crop_species(obj)

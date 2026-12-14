@@ -9,9 +9,9 @@ import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { useTranslation } from '../i18n';
 import { mapSupplierDataRowToInput } from '../pages/cropsSaveUtils';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
-import { formatOfferPrice } from '../utils/currency';
 import { CropSupplierOfferEditor } from './CropSupplierOfferEditor';
-import { formatNumber, formatPackageSizes } from './cropDetailFormatters';
+import { formatNumber } from './cropDetailFormatters';
+import { SupplierPackagePrices } from './SupplierPackagePrices';
 import { offerSupplierId } from './supplierDataRows';
 import { CropDetailList, CropDetailListRow } from './CropDetailList';
 
@@ -96,16 +96,6 @@ export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, 
       {rows.map((row, index) => {
         const name = supplierName(row);
         const label = (key: string) => t(`crops:${key}`);
-        const packages = row.packaging_sizes ?? [];
-        const currency = row.package_currency;
-        const noData = label('noData');
-        const packageLabel = currency && packages.some((pkg) => pkg.price != null)
-          ? packages.flatMap((pkg) => {
-            const size = formatPackageSizes([pkg], label, locale);
-            if (size === noData) return [];
-            return pkg.price == null ? size : `${size} · ${formatOfferPrice(pkg.price, currency, locale)}`;
-          }).join(', ')
-          : formatPackageSizes(packages, label, locale);
         return <CropDetailListRow
           key={row.id ?? `${row.supplier?.id ?? row.supplier_id ?? 'supplier'}-${index}`}
           name={name}
@@ -116,17 +106,12 @@ export function CropSupplierDataSection({ crop, crops, onSaved, requestedOffer, 
               {row.supplier_product_url && <Link variant="body2" href={row.supplier_product_url}
                 target="_blank" rel="noopener noreferrer" underline="hover">{row.supplier_product_url}</Link>}
             </Box>}
-            {packageLabel && packageLabel !== noData && <Typography variant="body2" color="text.secondary">
-              {t('crops:form.seedPackagesLabel')}: <Box component="span">{packageLabel}</Box>
-            </Typography>}
+            <SupplierPackagePrices offer={row} locale={locale} />
             {row.germination_rate != null && <Typography variant="body2" color="text.secondary">
               {t('crops:supplierData.germination', { rate: formatNumber(row.germination_rate, label, locale) })}
             </Typography>}
             {row.source_url && <Link variant="body2" href={row.source_url} target="_blank"
               rel="noopener noreferrer" underline="hover">{t('crops:supplierData.source')}</Link>}
-            {row.price != null && <Typography variant="body2" color="text.secondary">
-              {t('crops:supplierData.legacyPrice', { amount: formatNumber(row.price, label, locale) })}
-            </Typography>}
           </>}
           disabled={crop.id === undefined || row.id === undefined}
           editLabel={t('crops:supplierData.editNamed', { supplier: name })}

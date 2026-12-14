@@ -75,6 +75,8 @@ interface BasicInfoSectionProps {
    * describe the crop species and are edited only on the general Kultur.
    */
   speciesInvariantFieldsReadOnly?: boolean;
+  /** Species name shown as the Latin name's placeholder while no own or inherited name exists. */
+  botanicalNameFallbackHint?: string;
 }
 
 
@@ -123,6 +125,7 @@ export function BasicInfoSection({
   getFieldHighlightSx,
   getFieldPinProps,
   speciesInvariantFieldsReadOnly = false,
+  botanicalNameFallbackHint,
   tagOptions,
 }: BasicInfoSectionProps) {
   const nameAutocomplete = nameOptions && onNameSearchChange && onNameOptionSelect
@@ -179,6 +182,8 @@ export function BasicInfoSection({
   // A read-only field (linked Sorte) gets no info icon: the heading's icon explains it.
   const showRotationBreakInfo = !speciesInvariantFieldsReadOnly;
   const botanicalNamePin = getFieldPinProps?.('botanical_name');
+  // Greyed hint only: the derived species name is never written into the field (#2420).
+  const botanicalNameFallback = botanicalNameFallbackHint?.trim() ?? '';
   const seedTypePin = getFieldPinProps?.('seed_type');
   // In the library form a blank variety marks the species-level entry, which has no seed type.
   const showSeedTypeField = showVarietyField && (varietyRequired || Boolean((formData.variety ?? '').trim()));
@@ -384,7 +389,7 @@ export function BasicInfoSection({
         <TextField
           sx={mergeVarietyFieldSx(formGridFieldSx, getFieldHighlightSx?.('botanical_name'), botanicalNamePin?.fieldSx)}
           label={t('form.botanicalName')}
-          placeholder={t('form.botanicalNamePlaceholder')}
+          placeholder={botanicalNameFallback || t('form.botanicalNamePlaceholder')}
           value={formData.botanical_name ?? ''}
           onChange={(event) => onChange('botanical_name', event.target.value)}
           slotProps={{

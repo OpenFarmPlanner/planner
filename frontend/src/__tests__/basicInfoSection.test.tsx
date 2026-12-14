@@ -121,6 +121,22 @@ describe('BasicInfoSection', () => {
     expect(screen.queryByRole('combobox', { name: 'form.seedType' })).not.toBeInTheDocument();
   });
 
+  it('hints the species name as the Latin name placeholder without filling the field', () => {
+    render(
+      <Section
+        formData={{ name: 'Mangold', variety: '' }}
+        errors={{}}
+        onChange={vi.fn()}
+        t={t}
+        botanicalNameFallbackHint="Beta vulgaris"
+      />
+    );
+
+    const field = screen.getByLabelText('form.botanicalName');
+    expect(field).toHaveAttribute('placeholder', 'Beta vulgaris');
+    expect(field).toHaveValue('');
+  });
+
   it('updates basic text fields', () => {
     const onChange = vi.fn();
 

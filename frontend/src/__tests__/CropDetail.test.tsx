@@ -759,6 +759,33 @@ describe('CropDetail Component', () => {
     notes: 'Gleichmäßig feucht halten.',
   };
 
+  it('shows the species scientific name as a derived fallback for an empty Latin name', () => {
+    renderCropDetail(
+      <CropDetail
+        crops={[{ ...fullCrop, botanical_name: '', crop_species_scientific_name: 'Daucus carota subsp. sativus' }]}
+        selectedCropId={50}
+        onCropSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Daucus carota subsp. sativus')).toBeInTheDocument();
+    expect(screen.getByTestId('crop-detail-botanical-name-derived')).toHaveTextContent('Aus der Kulturart');
+  });
+
+  it('prefers the crop\'s own Latin name and shows nothing derived for it', () => {
+    renderCropDetail(
+      <CropDetail
+        crops={[{ ...fullCrop, crop_species_scientific_name: 'Daucus carota subsp. sativus' }]}
+        selectedCropId={50}
+        onCropSelect={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Daucus carota')).toBeInTheDocument();
+    expect(screen.queryByText('Daucus carota subsp. sativus')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('crop-detail-botanical-name-derived')).not.toBeInTheDocument();
+  });
+
   it('does not display the species EPPO code in project crop details', () => {
     renderCropDetail(
       <CropDetail crops={[{ ...fullCrop, eppo_code: 'DAUCA' }]} selectedCropId={50} onCropSelect={vi.fn()} />,
@@ -1179,7 +1206,8 @@ describe('CropDetail Component', () => {
     expect(screen.getByRole('heading', { level: 6, name: 'Lieferantendaten' })).toBeInTheDocument();
     expect(screen.queryByText('Die folgenden Angaben gelten nur für den ausgewählten Lieferanten dieser Kultur.')).not.toBeInTheDocument();
     expect(screen.getByText('ReinSaat')).toBeInTheDocument();
-    expect(screen.getByText('5 g, 10 g, 25 g')).toBeInTheDocument();
+    const sizes = within(screen.getByRole('list', { name: 'Verpackungsgrößen und Preise' })).getAllByRole('listitem');
+    expect(sizes.map((item) => item.textContent)).toEqual(['5 g–Kein Preis angegeben', '10 g–Kein Preis angegeben', '25 g–Kein Preis angegeben']);
     expect(screen.getByText('4 g')).toBeInTheDocument();
   });
 
