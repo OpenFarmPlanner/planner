@@ -196,14 +196,23 @@ boundary.
 
 - `NotificationBell.tsx` — the **full topbar** only: an icon with an unread
   `Badge` (no badge at zero, which is MUI's default for `badgeContent={0}`)
-  and a `Menu` of the unread entries plus a link to the full history.
+  and a `Menu` of the unread entries plus a link to the full history. The
+  panel is a compact preview (#2401): at most 480px and never taller than the
+  viewport allows. The title row with "Alle als gelesen markieren" and the
+  "show all" footer are `position: sticky` inside the menu's own scroll area, so
+  they stay visible at every scroll position; a short or empty list shrinks the
+  panel to its content. They stay direct children of the `Menu` list, and the
+  rows are `MenuItem`s, because MUI only gives arrow-key focus to registered
+  items; a separate scrolling wrapper would cut rows or footer off the keyboard.
 - `useNotificationMenuItems.tsx` — the same entries as items of the **compact
   topbar's** "Mehr" (⋮) menu, with the unread `Badge` moved onto that menu's
   own button. The compact topbar has no room for another icon: adding a
   standalone bell collapsed the page title to a single letter at 375px on
   action-heavy pages (Anbauflächen), which is what made the responsive
   screenshot baseline fail. Collapsing a secondary action into that menu is
-  the pattern the topbar already uses elsewhere.
+  the pattern the topbar already uses elsewhere. The "show all" link comes
+  first in that section: the whole More menu scrolls and has no sticky footer,
+  so a link after many entries would sit far below the fold.
   It is a hook returning an array, not a component, because MUI's `Menu` reads
   its direct children for keyboard navigation. `RootLayout` calls it and hands
   the result to `GlobalMenu` as `notificationItems`, so `GlobalMenu` itself
