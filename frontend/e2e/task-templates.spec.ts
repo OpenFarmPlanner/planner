@@ -82,8 +82,10 @@ test('crop detail lists keep localized values and actions usable at narrow width
       await expect(offer.getByText(supplierName, { exact: true })).toBeVisible();
       await expect(offer.getByText(product, { exact: true })).toBeVisible();
       await expect(offer.getByText(notes)).toHaveCSS('white-space', 'pre-wrap');
-      await expect(offer.getByText('25 ' + text.detail.packageUnits.grams, { exact: false })).toContainText('250 ' + text.detail.packageUnits.seeds);
-      await expect(offer.getByText(text.supplierData.legacyPrice.replace('{{amount}}', '0'), { exact: true })).toBeVisible();
+      await expect(offer.getByRole('list', { name: text.supplierData.packagesAndPrices }).getByRole('listitem')).toHaveCount(2);
+      await expect(offer.getByText('25 ' + text.detail.packageUnits.grams, { exact: false })).toBeVisible();
+      await expect(offer.getByText('250 ' + text.detail.packageUnits.seeds, { exact: false })).toBeVisible();
+      await expect(offer.getByText(text.supplierData.legacyPrice, { exact: true })).toBeVisible();
       await expect(taskSection.getByRole('button', { name: text.taskTemplates.add, exact: true })).toBeEnabled();
       await expect(supplierSection.getByRole('button', { name: text.supplierData.assign, exact: true })).toBeEnabled();
 
