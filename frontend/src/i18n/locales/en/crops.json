@@ -2263,6 +2263,8 @@
       },
       "review": "Review",
       "reviewNamed": "Review {{name}}",
+      "update": "Update",
+      "updateNamed": "Update {{name}}",
       "skip": "Skip",
       "linkHelp": "Choose library values or keep project values local. Later library changes are offered for review.",
       "resumePending": "Check import result",

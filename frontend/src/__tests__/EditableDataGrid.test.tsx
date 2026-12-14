@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useGridApiRef, type GridColDef } from '@mui/x-data-grid';
 import { AxiosError } from 'axios';
@@ -1025,6 +1025,71 @@ describe('EditableDataGrid', () => {
       expect(updateSpy).toHaveBeenCalledWith(1, expect.objectContaining({ area_sqm: 4 }));
     });
     expect(onBeforeSaveRow).toHaveBeenCalledTimes(1);
+  });
+
+  describe('row save shortcuts', () => {
+    const startEditingFirstRow = async (props = baseProps(() => null)) => {
+      const updateSpy = vi.spyOn(props.api, 'update');
+      render(<EditableDataGrid {...props} showDeleteAction={false} />);
+      const cell = await screen.findByRole('button', { name: 'Zelle 1-name' });
+      fireEvent.doubleClick(cell);
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      return { cell, updateSpy };
+    };
+
+    it.each([
+      ['Ctrl+Enter', { key: 'Enter', ctrlKey: true }],
+      ['Cmd+Enter', { key: 'Enter', metaKey: true }],
+      ['Ctrl+S', { key: 's', ctrlKey: true }],
+    ])('saves the edited row once with %s and leaves edit mode', async (_name, keyInit) => {
+      const { cell, updateSpy } = await startEditingFirstRow();
+
+      fireEvent.keyDown(cell, keyInit);
+      fireEvent.keyDown(cell, { ...keyInit, repeat: true });
+
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('claims the Ctrl+Enter keystroke from the browser', async () => {
+      const { cell } = await startEditingFirstRow();
+      const event = createEvent.keyDown(cell, { key: 'Enter', ctrlKey: true });
+
+      fireEvent(cell, event);
+
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('ignores Ctrl+Shift+Enter and Alt+Ctrl+Enter', async () => {
+      const { cell, updateSpy } = await startEditingFirstRow();
+
+      fireEvent.keyDown(cell, { key: 'Enter', ctrlKey: true, shiftKey: true });
+      fireEvent.keyDown(cell, { key: 'Enter', ctrlKey: true, altKey: true });
+
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+    });
+
+    it('does nothing on Ctrl+Enter for a row that is not being edited', async () => {
+      const props = baseProps(() => null);
+      const updateSpy = vi.spyOn(props.api, 'update');
+      render(<EditableDataGrid {...props} showDeleteAction={false} />);
+
+      fireEvent.keyDown(await screen.findByRole('button', { name: 'Zelle 1-name' }), { key: 'Enter', ctrlKey: true });
+
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps an invalid row in edit mode with its validation message', async () => {
+      const props = baseProps((row) => (row.name === 'Beet A' ? 'Name ist erforderlich' : null));
+      const { cell, updateSpy } = await startEditingFirstRow(props);
+
+      fireEvent.keyDown(cell, { key: 'Enter', ctrlKey: true });
+
+      expect(await screen.findByText('Name ist erforderlich')).toBeInTheDocument();
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+    });
   });
 
   it('adds the shared edit renderer to date columns without changing column width', async () => {

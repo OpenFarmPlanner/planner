@@ -380,7 +380,8 @@
       "nextRegion": "Nächster Fokusbereich",
       "previousRegion": "Vorheriger Fokusbereich",
       "nextControl": "Nächstes oder vorheriges Bedienelement",
-      "closeDialog": "Dialog oder Menü schließen"
+      "closeDialog": "Dialog oder Menü schließen",
+      "saveRow": "Zeile speichern"
     },
     "currentRegionShortcutsTitle": "Aktueller Fokusbereich",
     "allPageShortcutsTitle": "Seitenspezifische Tastenkürzel",

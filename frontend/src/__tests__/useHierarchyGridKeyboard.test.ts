@@ -447,6 +447,74 @@ describe('useHierarchyGridKeyboard', () => {
     expect(event.defaultMuiPrevented).toBe(false);
   });
 
+  describe.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Cmd', { metaKey: true }],
+  ])('%s+Enter in an edited row', (_name, modifier) => {
+    const combobox = (): HTMLElement => {
+      const element = document.createElement('div');
+      element.setAttribute('role', 'combobox');
+      return element;
+    };
+
+    it.each([
+      ['a select editor', 'light_condition', combobox],
+      ['a text editor', 'length_m', () => document.createElement('input')],
+    ])('saves the row once from %s through the click-away path', (_label, field, makeTarget) => {
+      const { result, stopEditingRow } = renderKeyboardHook({ 101: { mode: GridRowModes.Edit } });
+      const event = makeKeyboardEvent('Enter', { ...modifier, target: makeTarget() });
+
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams(101, field), event);
+      });
+
+      expect(event.defaultMuiPrevented).toBe(true);
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(stopEditingRow).toHaveBeenCalledTimes(1);
+      expect(stopEditingRow).toHaveBeenCalledWith(101);
+    });
+
+    it('ignores auto-repeated key events', () => {
+      const { result, stopEditingRow } = renderKeyboardHook({ 101: { mode: GridRowModes.Edit } });
+      const event = makeKeyboardEvent('Enter', { ...modifier, repeat: true, target: combobox() });
+
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams(101, 'light_condition'), event);
+      });
+
+      expect(event.defaultMuiPrevented).toBe(true);
+      expect(stopEditingRow).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for a row that is not being edited', () => {
+      const { result, stopEditingRow } = renderKeyboardHook();
+      const event = makeKeyboardEvent('Enter', { ...modifier });
+
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams(101, 'length_m'), event);
+      });
+
+      expect(stopEditingRow).not.toHaveBeenCalled();
+    });
+  });
+
+  it('does not treat Ctrl+Shift+Enter or Alt+Ctrl+Enter as the row save shortcut', () => {
+    const { result, stopEditingRow } = renderKeyboardHook({ 101: { mode: GridRowModes.Edit } });
+
+    act(() => {
+      result.current.handleCellKeyDown(
+        makeCellParams(101, 'length_m'),
+        makeKeyboardEvent('Enter', { ctrlKey: true, shiftKey: true, target: document.createElement('input') }),
+      );
+      result.current.handleCellKeyDown(
+        makeCellParams(101, 'length_m'),
+        makeKeyboardEvent('Enter', { ctrlKey: true, altKey: true, target: document.createElement('input') }),
+      );
+    });
+
+    expect(stopEditingRow).not.toHaveBeenCalled();
+  });
+
   it('opens notes from the keyboard without starting row edit mode', () => {
     const { result, notesOpen, setRowModesModel } = renderKeyboardHook();
     const event = makeKeyboardEvent('Enter');
