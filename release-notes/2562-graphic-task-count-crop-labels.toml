@@ -1,0 +1,32 @@
+id = "2562-graphic-task-count-crop-labels"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+title = "Grafik: besser lesbare Aufgabenzahlen und Kulturbeschriftungen"
+summary = "Aufgabenzahlen in der grafischen Planung sind besser lesbar und passen sich mehrstelligen Zahlen an; Kulturbeschriftungen wachsen beim Hineinzoomen sanft mit."
+
+[text.en]
+title = "Graphic: clearer task counts and crop labels"
+summary = "Task-count markers in Graphic planning are easier to read and fit multi-digit counts without clipping; crop labels grow gently as you zoom in."
+
+[text.fr]
+title = "Plan graphique : compteurs de tâches et noms plus lisibles"
+summary = "Les compteurs de tâches du plan graphique sont plus lisibles, y compris à plusieurs chiffres, et les noms de cultures grandissent doucement au zoom."
+
+[text.es]
+title = "Gráfico: contadores de tareas y nombres más legibles"
+summary = "Los contadores de tareas del plano gráfico son más legibles incluso con varias cifras, y los nombres de cultivos crecen suavemente al acercar."
+
+[text.it]
+title = "Grafica: contatori attività e nomi colture più leggibili"
+summary = "I contatori delle attività nella vista grafica sono più leggibili anche con più cifre e i nomi delle colture crescono leggermente allo zoom."
+
+[text.pt]
+title = "Gráfico: contadores de tarefas e nomes mais legíveis"
+summary = "Os contadores de tarefas no plano gráfico estão mais legíveis, mesmo com vários dígitos, e os nomes das culturas crescem suavemente ao aproximar."
+
+[text.nl]
+title = "Grafisch: beter leesbare taaktellers en gewasnamen"
+summary = "Taaktellers in de grafische planning zijn beter leesbaar, ook met meerdere cijfers, en gewasnamen groeien bij inzoomen subtiel mee."

@@ -1,7 +1,10 @@
 import type { PlantingPlan, Season } from '../api/types';
 import { cultivationPlan, projectBedCultivation, type BedCultivationEntry, type CropReference } from './graphicalCultivation';
 import { planPlacementParent, stemToCanvas, type PlacementDimensions, type PlacementParent } from './individualPlantGeometry';
-import type { GraphicalRotation, Rect } from './graphicalLayoutUtils';
+import type { GraphicalRotation, Rect, RectSize } from './graphicalLayoutUtils';
+import {
+  PLANT_LABEL_FONT, PLANT_LABEL_PADDING_X, plantLabelHeight, plantLabelMaxWidth, type GraphicalLabelFont,
+} from './graphicalLabelFonts';
 import { graphicalObjectKey } from './useGraphicalObjectInteraction';
 import { projectViewportRect, type ViewportState } from './graphicalViewport';
 
@@ -77,7 +80,14 @@ interface PlantLabel {
   text: string;
 }
 
-const PLANT_LABEL_MAX_WIDTH = 185;
+export interface IndividualPlantLabelOptions {
+  /** Effective font matching both `measure` and the rendered `<Text>` (#2562). */
+  font?: GraphicalLabelFont;
+  /** Selected stems get earlier placement priority without allowing overlap (#2562). */
+  selectedStemIds?: ReadonlySet<string>;
+  /** Screen-pixel dimensions of task markers centered on specific stems (#2562). */
+  markerBounds?: ReadonlyMap<string, RectSize>;
+}
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width
   && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -85,18 +95,30 @@ const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.widt
 export function getIndividualPlantLabels(
   plants: readonly GraphicalIndividualPlant[], beds: readonly Rect[], viewport: ViewportState,
   size: { width: number; height: number }, measure: (text: string) => number,
+  options?: IndividualPlantLabelOptions,
 ) {
   const labels = new Map<string, PlantLabel>();
+  const font = options?.font ?? PLANT_LABEL_FONT;
+  const maxWidth = plantLabelMaxWidth(font);
+  const height = plantLabelHeight(font);
+  const markerBounds = options?.markerBounds;
+  const selectedStemIds = options?.selectedStemIds;
   const inset = 8;
   const right = size.width - (size.width < 650 ? 58 : 116);
   const cellSize = 24;
   const markerRadius = 8;
   const markers = new Map<string, Rect[]>();
   const points = plants.map(plant => ({ plant, point: projectViewportRect(plant.rect, viewport) }));
-  for (const { point } of points) {
+  let maxMarkerHalfW = markerRadius;
+  let maxMarkerHalfH = markerRadius;
+  for (const { plant, point } of points) {
+    const marker = markerBounds?.get(plant.stemId);
+    const halfW = Math.max(markerRadius, Math.ceil((marker?.width ?? 0) / 2));
+    const halfH = Math.max(markerRadius, Math.ceil((marker?.height ?? 0) / 2));
+    if (halfW > maxMarkerHalfW) maxMarkerHalfW = halfW;
+    if (halfH > maxMarkerHalfH) maxMarkerHalfH = halfH;
     const key = `${Math.floor(point.x / cellSize)}:${Math.floor(point.y / cellSize)}`;
-    const bounds = { x: point.x - markerRadius, y: point.y - markerRadius,
-      width: 2 * markerRadius, height: 2 * markerRadius };
+    const bounds = { x: point.x - halfW, y: point.y - halfH, width: 2 * halfW, height: 2 * halfH };
     const cell = markers.get(key);
     if (cell) cell.push(bounds);
     else markers.set(key, [bounds]);
@@ -106,11 +128,11 @@ export function getIndividualPlantLabels(
     return { ...screen, height: Math.min(screen.height, screen.width < 64 ? screen.height : 45) };
   });
   const coversMarker = (rect: Rect) => {
-    const { x, y, width, height } = rect;
-    const firstX = Math.floor((x - markerRadius) / cellSize);
-    const lastX = Math.floor((x + width + markerRadius) / cellSize);
-    const firstY = Math.floor((y - markerRadius) / cellSize);
-    const lastY = Math.floor((y + height + markerRadius) / cellSize);
+    const { x, y, width, height: rectHeight } = rect;
+    const firstX = Math.floor((x - maxMarkerHalfW) / cellSize);
+    const lastX = Math.floor((x + width + maxMarkerHalfW) / cellSize);
+    const firstY = Math.floor((y - maxMarkerHalfH) / cellSize);
+    const lastY = Math.floor((y + rectHeight + maxMarkerHalfH) / cellSize);
     for (let column = firstX; column <= lastX; column += 1) {
       for (let row = firstY; row <= lastY; row += 1) {
         if (markers.get(`${column}:${row}`)?.some(marker => overlaps(marker, rect))) return true;
@@ -124,15 +146,15 @@ export function getIndividualPlantLabels(
     const remembered = measuredPlans.get(plant.id);
     if (remembered) return remembered;
     const texts = [...new Set([plant.name, plant.shortName])].filter(text => text.trim())
-      .map(text => ({ text, width: Math.ceil(measure(text)) + 10 }))
-      .filter(({ width }) => width <= PLANT_LABEL_MAX_WIDTH);
+      .map(text => ({ text, width: Math.ceil(measure(text)) + 2 * PLANT_LABEL_PADDING_X }))
+      .filter(({ width }) => width <= maxWidth);
     measuredPlans.set(plant.id, texts);
     return texts;
   };
-  const height = 17;
-  const place = (point: Rect, width: number) => {
+  const place = (point: Rect, width: number, ownMarker?: RectSize) => {
     const top = point.y - height / 2;
-    for (const x of [point.x + 18, point.x - 18 - width]) {
+    const offset = Math.max(18, Math.ceil((ownMarker?.width ?? 0) / 2) + 6);
+    for (const x of [point.x + offset, point.x - offset - width]) {
       const rect = { x, y: top, width, height };
       if (x < inset || x + width > right || top < inset || top + height > size.height - inset) continue;
       if (occupied.some(area => overlaps(area, rect)) || coversMarker(rect)) continue;
@@ -140,11 +162,16 @@ export function getIndividualPlantLabels(
     }
     return null;
   };
-  for (const { plant, point } of points) {
+  const ordered = selectedStemIds?.size
+    ? [...points.filter(({ plant }) => selectedStemIds.has(plant.stemId)),
+      ...points.filter(({ plant }) => !selectedStemIds.has(plant.stemId))]
+    : points;
+  for (const { plant, point } of ordered) {
     if (labels.size >= 36) break;
     if (point.x < inset || point.x >= right || point.y < inset || point.y >= size.height - inset) continue;
+    const ownMarker = markerBounds?.get(plant.stemId);
     for (const { text, width } of textsOf(plant)) {
-      const rect = place(point, width);
+      const rect = place(point, width, ownMarker);
       if (!rect) continue;
       labels.set(plant.stemId, { ...rect, x: rect.x - point.x, y: rect.y - point.y, text });
       occupied.push({ ...rect, x: rect.x - 2, y: rect.y - 2, width: width + 4, height: height + 4 });

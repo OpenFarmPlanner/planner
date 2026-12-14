@@ -1,4 +1,5 @@
 import { rectsOverlap, type Position, type Rect, type RectSize } from './graphicalLayoutUtils';
+import { annotationLabelHeight, AREA_ANNOTATION_FONTS, type GraphicalLabelFont } from './graphicalLabelFonts';
 
 /** One complete text a label may show, with its width measured in the label's font. */
 export interface AnnotationText {
@@ -18,6 +19,10 @@ export interface AreaAnnotationSubject {
   footprint: Rect;
   gaps: readonly Rect[];
   parentKeys?: readonly string[];
+  /** Effective typography used to measure and draw this label (#2562). */
+  font?: GraphicalLabelFont;
+  /** Selected subjects get higher placement priority within their kind without forcing overlap (#2562). */
+  selected?: boolean;
 }
 
 export interface AreaAnnotationObstacle {
@@ -35,7 +40,6 @@ export interface AreaAnnotation {
 }
 
 const CELL_SIZE = 64;
-const LABEL_HEIGHT = 20;
 /** Text inset within a label box; the box adds one pixel so a measured text never touches its edge. */
 export const ANNOTATION_TEXT_INSET = { x: 6, y: 4 } as const;
 const LABEL_INSET = 6;
@@ -165,13 +169,15 @@ export function layoutAreaAnnotations(
   obstacles.forEach(collisions.add);
   const placed: AreaAnnotation[] = [];
   const ordered = [...subjects].sort((a, b) => KIND_PRIORITY[a.kind] - KIND_PRIORITY[b.kind]
+    || Number(Boolean(b.selected)) - Number(Boolean(a.selected))
     || a.key.localeCompare(b.key, 'en'));
   for (const subject of ordered) {
     const shown = clipRect(subject.footprint, view);
     if (!shown || shown.width < 4 || shown.height < 4) continue;
+    const labelHeight = annotationLabelHeight(subject.font ?? AREA_ANNOTATION_FONTS[subject.kind], ANNOTATION_TEXT_INSET.y);
     for (const { text, width } of subject.texts) {
       if (!text.trim()) continue;
-      const size = { width: Math.ceil(width) + 2 * ANNOTATION_TEXT_INSET.x + 1, height: LABEL_HEIGHT };
+      const size = { width: Math.ceil(width) + 2 * ANNOTATION_TEXT_INSET.x + 1, height: labelHeight };
       // A crop label is shown only while its layout's visible footprint is at least as large as the
       // label, so a zoomed-out or tiny layout keeps its colored geometry free (#2347).
       if (subject.kind === 'layout' && size.width * size.height > shown.width * shown.height) continue;

@@ -33,15 +33,25 @@ export function bedCropRowEntries(crops: readonly BedCultivationEntry[], mode: G
 
 export const BED_DETAIL_ROW_TOP = 19;
 export const BED_DETAIL_ROW_HEIGHT = 15;
+export const BED_TASK_BADGE_TOP = 3;
+export const BED_TASK_BADGE_HEIGHT = 16;
 
-export function getBedLabelGeometry(bed: RectSize, scale: number, content: BedLabelContent): BedLabelGeometry {
+export function getBedLabelGeometry(
+  bed: RectSize,
+  scale: number,
+  content: BedLabelContent,
+  measureBadge?: (value: string) => number,
+): BedLabelGeometry {
   const width = bed.width * scale;
   const height = bed.height * scale;
   const { cropCount, taskCount, urgency } = content;
   const showTasks = content.tasksShown && taskCount > 0 && urgency && urgency !== 'completed';
   const badge = showTasks ? BED_TASK_SYMBOLS[urgency] : null;
   const badgeText = badge && width >= 64 ? `${badge} ${taskCount}` : badge;
-  const badgeWidth = badgeText && width >= 44 && height >= 20 ? badgeText.length * 7 + 7 : 0;
+  const measuredBadge = badgeText
+    ? Math.ceil(measureBadge ? measureBadge(badgeText) : Array.from(badgeText).length * 8.1) + 8
+    : 0;
+  const badgeWidth = badgeText && width >= 44 && height >= 20 ? measuredBadge : 0;
   const label = getBedLabelLayout({ ...bed, width: bed.width - badgeWidth / scale }, scale);
   const detailRows = width >= 64 ? Math.max(0, Math.floor((height - 20) / 15)) : 0;
   const cropRow = detailRows >= 1 && cropCount > 0;
@@ -56,7 +66,7 @@ export function getBedLabelGeometry(bed: RectSize, scale: number, content: BedLa
   const rows = label ? Number(cropRow) + taskRows + Number(moreTasksRow) : 0;
   const name = label ? { ...label, top: rows ? 4 : label.y * scale } : null;
   const reserved: Rect[] = [];
-  if (badgeWidth) reserved.push({ x: width - badgeWidth, y: 4, width: badgeWidth, height: 14 });
+  if (badgeWidth) reserved.push({ x: width - badgeWidth, y: BED_TASK_BADGE_TOP, width: badgeWidth, height: BED_TASK_BADGE_HEIGHT });
   else if (showTasks) reserved.push({ x: width - 8, y: 0, width: 8, height: 8 });
   if (name) reserved.push({ x: 4, y: name.top, width: name.width, height: name.fontSize });
   if (rows) reserved.push({ x: 4, y: BED_DETAIL_ROW_TOP, width: width - 8, height: (rows - 1) * BED_DETAIL_ROW_HEIGHT + 12 });

@@ -157,6 +157,25 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
     .toMatchObject({ phase: 'growth', urgency: 'overdue', fill: overdueFill, taskCount: 2 });
   await expect.poll(() => stem(page, second.id))
     .toMatchObject({ phase: 'growth', fill: overdueFill, taskCount: null });
+  const taskPill = await page.evaluate(planId => {
+    const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+      .find(item => item.container()?.isConnected);
+    const node = stage?.findOne((item: Konva.Node) => item.getAttr('data-testid') === `individual-task-count-${planId}`) as Konva.Text | null;
+    if (!node) return null;
+    const rect = node.getClientRect();
+    return {
+      text: node.text(),
+      lines: (node as unknown as { textArr: { text: string }[] }).textArr.map(line => line.text),
+      fontSize: node.fontSize(),
+      height: Math.round(rect.height),
+      width: Math.round(rect.width),
+    };
+  }, plan.id);
+  expect(taskPill).not.toBeNull();
+  expect(taskPill!.fontSize).toBe(13);
+  expect(taskPill!.height).toBeGreaterThanOrEqual(20);
+  expect(taskPill!.height).toBeLessThanOrEqual(22);
+  expect(taskPill!.lines).toEqual([taskPill!.text]);
   const position = await point(page, first.id);
   await page.mouse.move(position.x, position.y);
   const tooltip = page.getByRole('tooltip');
@@ -204,6 +223,7 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
       .filter(group => String(group.getAttr('data-testid') ?? '').startsWith('individual-label-'))
       .map(group => (group as Konva.Group).find('Text').map(node => ({
         text: (node as Konva.Text).text(),
+        fontSize: (node as Konva.Text).fontSize(),
         // The lines Konva draws: one complete line means the name was neither cut nor ellipsized (#2347).
         lines: (node as unknown as { textArr: { text: string }[] }).textArr.map(line => line.text),
       })));
@@ -212,6 +232,8 @@ test('shows phases and shared plan tasks on orchard and mixed-bed markers in all
   for (const texts of labelTexts) {
     expect(texts).toHaveLength(1);
     expect(texts[0].text).not.toMatch(/Geplante|Geplantes|Ernte|Wachstum|Belegung/);
+    expect(texts[0].fontSize).toBeGreaterThanOrEqual(11);
+    expect(texts[0].fontSize).toBeLessThanOrEqual(14);
     expect(texts[0].lines).toEqual([texts[0].text]);
   }
   await page.screenshot({ path: info.outputPath('individual-crop-labels-zoom.png') });

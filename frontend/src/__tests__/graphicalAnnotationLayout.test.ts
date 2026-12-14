@@ -158,4 +158,35 @@ describe('growing-area annotations', () => {
       }
     }
   });
+
+  it('uses the effective detail font height and clears enlarged task markers (#2562)', () => {
+    const detailFont = { fontSize: 14, fontFamily: 'Arial, sans-serif', fontStyle: 'normal' as const };
+    const rows = { x: 100, y: 120, width: 150, height: 60 };
+    const crop = subject(rows, {
+      key: 'layout:9', kind: 'layout', font: detailFont,
+      texts: [{ text: 'Wassermelone', width: 84 }],
+    });
+    const taskMarker = { x: 155, y: 89, width: 42, height: 21 };
+    const [label] = layoutAreaAnnotations([crop], [{ rect: taskMarker }], viewport);
+    expect(label.rect.height).toBe(22);
+    expect(rectsOverlap(label.rect, taskMarker)).toBe(false);
+  });
+
+  it('gives a selected layout placement priority without forcing overlap or clipping (#2562)', () => {
+    const footprint = { x: 100, y: 120, width: 140, height: 54 };
+    const first = subject(footprint, { key: 'layout:1', kind: 'layout', texts: cropTexts('Paprika (Pusztagold)', 'Paprika') });
+    const selected = subject(footprint, {
+      key: 'layout:2', kind: 'layout', selected: true, texts: cropTexts('Wassermelone (Sugar Baby)', 'Wassermelone'),
+    });
+    const labels = layoutAreaAnnotations([first, selected], [], { width: 280, height: 200 });
+    expect(labels[0].subject.key).toBe('layout:2');
+    for (const [index, label] of labels.entries()) {
+      for (const other of labels.slice(index + 1)) expect(rectsOverlap(label.rect, other.rect)).toBe(false);
+    }
+    // Even when selected, an oversized label is never forced into insufficient space.
+    const tinySelected = subject({ x: 100, y: 120, width: 20, height: 12 }, {
+      key: 'layout:3', kind: 'layout', selected: true, texts: cropTexts('Wassermelone (Sugar Baby)', 'Wassermelone'),
+    });
+    expect(layoutAreaAnnotations([tinySelected], [], viewport)).toEqual([]);
+  });
 });
