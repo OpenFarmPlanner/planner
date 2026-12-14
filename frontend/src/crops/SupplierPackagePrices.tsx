@@ -7,11 +7,13 @@ import { AppTooltip } from '../components/AppTooltip';
 import { useTranslation } from '../i18n';
 import { formatOfferPrice } from '../utils/currency';
 import { formatNumber, formatPackageSizes } from './cropDetailFormatters';
+import { wideCropDetailList } from './cropDetailListStyles';
 
-// Full metadata row while the list is narrow; beside the other values (as before) once the list container is wide.
+// Full metadata row while the list is narrow; beside the other values (as before) once the list
+// switches to its wide layout.
 const blockSx = {
   gridColumn: '1 / -1', minWidth: 0, maxWidth: '24em', overflowWrap: 'normal',
-  '@container (min-width: 56rem)': { gridColumn: 'auto' },
+  [wideCropDetailList]: { gridColumn: 'auto' },
 } as const;
 // Wraps instead of overlapping when a size and its price no longer fit on one line;
 // the price then stays right-aligned on its own line.

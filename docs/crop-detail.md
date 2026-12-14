@@ -187,8 +187,11 @@ per size, quantity and unit on the left, price right-aligned) rendered by
 A stored price of 0 shows as a formatted zero in the offer's currency; a
 missing price shows a subdued dash with a visually hidden "no price" text. A
 legacy `price` without package and currency is a separate "Price (legacy)" row
-with an information tooltip; no currency or package is implied. Editing,
-storage and cost computations are unchanged.
+with an information tooltip; no currency or package is implied. While the
+list is narrow the package list spans the full metadata row; once the list
+switches to its wide layout (`cropDetailListStyles.ts`, shared with
+`CropDetailList`) it sits beside the product as before. Editing, storage and
+cost computations are unchanged.
 
 ## Planting prerequisites
 
