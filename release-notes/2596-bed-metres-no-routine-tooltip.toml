@@ -5,28 +5,28 @@ link = "/app/planting-plans"
 
 [text.de]
 title = "Ruhigere Spalte „Beetmeter“ in den Anbauplänen"
-summary = "Beetmeter-Werte mit erfasster Beetbreite erscheinen jetzt als normale Zellen ohne gepunktete Unterstreichung und Tooltip. Nur angenommene Standardbreiten (≈) und fehlende Breiten (—) zeigen weiter den Hinweis."
+summary = "Beetmeter mit erfasster Beetbreite erscheinen jetzt ruhig ohne Unterstreichung und Tooltip; angenommene (≈) und fehlende (—) Breiten behalten ihren Hinweis."
 
 [text.en]
 title = "Cleaner Bed metres column in Planting Plans"
-summary = "Bed metres computed from a recorded bed width now render as ordinary cells without a dotted underline or hover tooltip. Assumed default widths (≈) and unavailable widths (—) keep their hint."
+summary = "Bed metres with a recorded bed width now render as ordinary cells without underline or tooltip; assumed (≈) and unavailable (—) widths keep their hint."
 
 [text.fr]
-title = "Colonne Mètres de planche plus sobre dans le plan de culture"
-summary = "Les mètres de planche calculés avec une largeur enregistrée s’affichent désormais comme des cellules ordinaires sans soulignement pointillé ni infobulle. Les largeurs supposées (≈) et indisponibles (—) conservent leur indication."
+title = "Colonne Mètres de planche plus sobre"
+summary = "Les mètres de planche avec largeur enregistrée s’affichent sans soulignement ni infobulle ; les largeurs supposées (≈) et indisponibles (—) gardent l’indice."
 
 [text.es]
-title = "Columna Metros de bancal más limpia en el plan de cultivos"
-summary = "Los metros de bancal calculados con una anchura registrada se muestran ahora como celdas normales sin subrayado punteado ni cuadro emergente. Las anchuras supuestas (≈) y no disponibles (—) mantienen su aviso."
+title = "Columna Metros de bancal más limpia"
+summary = "Los metros de bancal con anchura registrada se muestran sin subrayado ni aviso emergente; las anchuras supuestas (≈) y no disponibles (—) mantienen la ayuda."
 
 [text.it]
-title = "Colonna Metri di aiuola più pulita nel piano colturale"
-summary = "I metri di aiuola calcolati da una larghezza registrata vengono ora mostrati come celle normali senza sottolineatura punteggiata né tooltip. Le larghezze assunte (≈) e non disponibili (—) mantengono il suggerimento."
+title = "Colonna Metri di aiuola più pulita"
+summary = "I metri di aiuola con larghezza registrata appaiono senza sottolineatura né tooltip; le larghezze assunte (≈) e non disponibili (—) mantengono il suggerimento."
 
 [text.pt]
-title = "Coluna Metros de canteiro mais limpa no plano de cultivo"
-summary = "Os metros de canteiro calculados a partir de uma largura registada aparecem agora como células normais sem sublinhado pontilhado nem dica flutuante. As larguras assumidas (≈) e indisponíveis (—) mantêm a indicação."
+title = "Coluna Metros de canteiro mais limpa"
+summary = "Os metros de canteiro com largura registada aparecem sem sublinhado nem dica; as larguras assumidas (≈) e indisponíveis (—) mantêm a indicação."
 
 [text.nl]
 title = "Rustigere kolom Bedmeters in het teeltplan"
-summary = "Bedmeters berekend met een vastgelegde bedbreedte worden nu als gewone cellen getoond zonder gestippelde onderstreping of tooltip. Aangenomen standaardbreedtes (≈) en ontbrekende breedtes (—) behouden hun toelichting."
+summary = "Bedmeters met vastgelegde bedbreedte worden zonder onderstreping of tooltip getoond; aangenomen (≈) en ontbrekende (—) breedtes behouden hun toelichting."
