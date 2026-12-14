@@ -1,0 +1,25 @@
+id = "2017-mobile-plan-reopen-saved-date"
+category = "fixed"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+summary = "Ein Anbauplan, den du am Handy gerade gespeichert hast, öffnet sich beim sofortigen Bearbeiten wieder mit dem neuen Pflanztermin statt mit dem alten."
+
+[text.en]
+summary = "A planting plan you just saved on your phone now reopens with the new planting date instead of the old one when you edit it right away."
+
+[text.fr]
+summary = "Un plan de culture enregistré à l'instant sur mobile se rouvre désormais avec la nouvelle date de plantation, et non l'ancienne, si vous le modifiez aussitôt."
+
+[text.es]
+summary = "Un plan de cultivo que acabas de guardar en el móvil ahora se vuelve a abrir con la nueva fecha de plantación y no con la anterior si lo editas enseguida."
+
+[text.it]
+summary = "Un piano colturale appena salvato dal telefono si riapre ora con la nuova data di trapianto invece di quella vecchia, se lo modifichi subito."
+
+[text.pt]
+summary = "Um plano de cultivo que acabou de guardar no telemóvel volta a abrir com a nova data de plantação, e não com a antiga, se o editar logo a seguir."
+
+[text.nl]
+summary = "Een teeltplan dat je net op je telefoon hebt opgeslagen, opent bij direct opnieuw bewerken nu met de nieuwe plantdatum in plaats van de oude."

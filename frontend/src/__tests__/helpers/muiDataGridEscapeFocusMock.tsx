@@ -58,6 +58,7 @@ export function createMuiDataGridEscapeFocusMock() {
       const api = apiRef.current;
       api.state = api.state ?? { focus: { cell: null } };
       api.getVisibleColumns = () => columns;
+      api.getRowMode = () => 'view';
       api.getAllRowIds = () => rows.map((row) => row.id);
       api.getRowWithUpdatedValues = (id: string | number) =>
         rows.find((row) => String(row.id) === String(id)) ?? null;

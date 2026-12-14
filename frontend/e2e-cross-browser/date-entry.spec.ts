@@ -79,3 +79,47 @@ test('a Pflanztermin entered in the UI is stored as the same calendar day', asyn
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await getPlantingPlan(page, plan.id)).planting_date).toBe('2026-06-20');
 });
+
+// Reopening a plan right after a save must show the acknowledged date even
+// while the collection refresh is still on its way (#2017).
+test.describe('reopening a saved plan before the refresh arrives', () => {
+  // A service worker would answer the collection GET out of reach of page.route().
+  test.use({ serviceWorkers: 'block' });
+
+  test('a saved Pflanztermin is shown when the plan is reopened before the refresh arrives', async ({ page }, testInfo) => {
+    test.skip(!isMobileProject(testInfo), 'The card list and its action menu are mobile-only.');
+    await loginToFixtureProject(page, testInfo);
+    const plan = await findPlantingPlan(page, FIXTURE_PLANTING_DATE);
+    await gotoAppPage(page, '/app/planting-plans', 'Anbaupläne');
+
+    let releaseRefresh: () => void = () => undefined;
+    let holdRefresh = false;
+    const refreshGate = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+    await page.route(/\/api\/planting-plans\/(\?.*)?$/, async (route) => {
+      if (holdRefresh && route.request().method() === 'GET') await refreshGate;
+      await route.continue();
+    });
+
+    const actions = page.getByRole('button', { name: 'Aktionen für Anbauplan Gurke (Arola)' });
+    const editDialog = page.getByRole('dialog', { name: 'Anbauplan bearbeiten' });
+    await actions.click();
+    await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
+    await editDialog.getByRole('textbox', { name: 'Pflanztermin' }).fill('15.06.2026');
+    holdRefresh = true;
+    await editDialog.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(editDialog).toBeHidden();
+    await expect.poll(async () => (await getPlantingPlan(page, plan.id)).planting_date).toBe('2026-06-15');
+
+    // Menu opened and Edit chosen while the refresh is still pending.
+    await actions.click();
+    await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
+    await expect(editDialog.getByRole('textbox', { name: 'Pflanztermin' })).toHaveValue('15.06.2026');
+    await editDialog.getByRole('button', { name: 'Abbrechen' }).click();
+
+    // Menu opened before the refresh arrives, Edit chosen after it.
+    await actions.click();
+    releaseRefresh();
+    await page.getByRole('menuitem', { name: /Bearbeiten/ }).click();
+    await expect(editDialog.getByRole('textbox', { name: 'Pflanztermin' })).toHaveValue('15.06.2026');
+  });
+});
