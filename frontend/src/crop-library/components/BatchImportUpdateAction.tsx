@@ -9,12 +9,14 @@ import { useTranslation } from '../../i18n';
  * version. It hands the linked project crop to the existing single-entry update
  * flow (diff dialog with local and pinned values) and never changes the batch plan.
  */
-export function BatchImportUpdateAction({ cropId, cropName, displayName, ensureActiveProject, onUpdated }: {
+export function BatchImportUpdateAction({ cropId, cropName, displayName, ensureActiveProject, disabled = false, onUpdated }: {
   cropId: number;
   cropName: string;
   displayName: string;
   /** Returns false (and reports it) when the active project is no longer the preview's project. */
   ensureActiveProject: () => boolean;
+  /** While the preview reloads after an update, no further update may start. */
+  disabled?: boolean;
   onUpdated: () => void;
 }) {
   const { t } = useTranslation('crops');
@@ -37,6 +39,7 @@ export function BatchImportUpdateAction({ cropId, cropName, displayName, ensureA
   };
   return <>
     <Button size="small"
+      disabled={disabled}
       aria-label={t('library.batchImport.updateNamed', { name: displayName })}
       onClick={() => { if (!controller.isLoading && ensureActiveProject()) controller.openDiff(); }}>
       {t('library.batchImport.update')}

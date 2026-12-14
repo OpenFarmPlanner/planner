@@ -262,12 +262,13 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
                   {!linked && !row.parentBlocked && <Button size="small"
                     aria-label={t('library.batchImport.reviewNamed', { name })}
                     autoFocus={returnFocusId === row.crop.id}
+                    disabled={refreshing}
                     onClick={() => { setReturnFocusId(row.crop.id); setComparison(row); }}>
                     {t('library.batchImport.review')}
                   </Button>}
                   {row.status === 'linkedUpdate' && !row.parentBlocked && row.crop.project_import_status && <BatchImportUpdateAction
                     cropId={row.crop.project_import_status.crop_id} cropName={row.crop.project_import_status.crop_name}
-                    displayName={name} ensureActiveProject={ensureActiveProject}
+                    displayName={name} ensureActiveProject={ensureActiveProject} disabled={refreshing}
                     onUpdated={() => refreshAfterUpdate(row.crop.id)} />}
                 </Stack>;
               })}

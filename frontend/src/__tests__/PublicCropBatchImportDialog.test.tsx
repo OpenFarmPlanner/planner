@@ -109,6 +109,26 @@ describe('PublicCropBatchImportDialog update action', () => {
     await waitFor(() => expect(rowOf('Tomato (Roma)')).toHaveFocus());
   });
 
+  it('disables the row actions until the refreshed statuses arrive', async () => {
+    setup();
+    await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
+    let resolveRefresh: (value: unknown) => void = () => undefined;
+    apiMocks.listAll.mockReturnValue(new Promise((resolve) => { resolveRefresh = resolve; }));
+    await userEvent.click(updateButton('Tomato (Roma)')!);
+    await userEvent.click(await screen.findByRole('button', { name: text.publicUpdate.apply }));
+    await waitFor(() => expect(apiMocks.listAll).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText(text.publicUpdate.dialogTitle)).toBeNull());
+
+    const review = within(rowOf('Tomato (Beef)'))
+      .getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Tomato (Beef)') });
+    await waitFor(() => expect(review).toBeDisabled());
+    expect(updateButton('Tomato (Roma)')).toBeDisabled();
+
+    resolveRefresh({ results: [parent, { ...behind, project_import_status: status(12, true) }, current, missing] });
+    await waitFor(() => expect(within(rowOf('Tomato (Beef)'))
+      .getByRole('button', { name: text.batchImport.reviewNamed.replace('{{name}}', 'Tomato (Beef)') })).toBeEnabled());
+  });
+
   it('works while Importieren is disabled and is operable with the keyboard', async () => {
     setup([parent, behind, current]);
     await screen.findByText(text.batchImport.rowStatus.linkedUpdate);
