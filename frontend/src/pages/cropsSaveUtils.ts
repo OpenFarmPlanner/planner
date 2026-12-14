@@ -129,17 +129,23 @@ export function buildCropSavePayload(crop: Crop): CropSavePayload {
     });
   }
 
+  const isLinkedVariety = crop.crop_species != null && Boolean((crop.variety ?? '').trim());
   const cultivationTypes: CultivationType[] = (crop.cultivation_types && crop.cultivation_types.length > 0)
     ? crop.cultivation_types.filter(isSeedRateCultivationType)
     : (crop.cultivation_type
       ? [normalizeCultivationType(crop.cultivation_type)].filter(isSeedRateCultivationType)
-      : ['pre_cultivation']);
+      : (isLinkedVariety ? [] : ['pre_cultivation']));
+  const effectiveCultivationTypes: CultivationType[] = cultivationTypes.length > 0
+    ? cultivationTypes
+    : (Array.isArray(crop.effective_values?.cultivation_types)
+      ? crop.effective_values.cultivation_types.filter(isSeedRateCultivationType)
+      : []);
   const seedRateUnit = normalizeSeedRateUnit(crop.seed_rate_unit) ?? null;
   const seedRateDirectUnit = normalizeSeedRateUnit(crop.seed_rate_direct_unit) ?? null;
   const seedRatePreCultivationUnit = normalizeSeedRateUnit(crop.seed_rate_pre_cultivation_unit) ?? null;
   const seedRateFallbackFields = buildSeedRateByCultivation(
     crop,
-    cultivationTypes,
+    effectiveCultivationTypes,
     seedRateUnit,
     seedRateDirectUnit,
     seedRatePreCultivationUnit,

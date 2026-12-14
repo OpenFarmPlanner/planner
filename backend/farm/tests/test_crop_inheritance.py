@@ -323,3 +323,230 @@ class EffectiveRotationBreakTest(TestCase):
                 resolve_effective_rotation_break_years(crop, family_default_breaks={'Brassicaceae': 5}),
                 5,
             )
+
+
+class LinkedVarietyCultivationTypesInheritanceTest(TestCase):
+    """Regression coverage for #2569: linked Sorten keep inherited cultivation types on edit."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+
+        from farm.models import ProjectApiToken, ProjectMembership
+
+        user_model = get_user_model()
+        self.user = user_model.objects.create_user(
+            username='sorte_tester',
+            email='sorte@example.com',
+            password='password123',
+        )
+        self.project = Project.objects.create(
+            name='Cultivation Inheritance',
+            slug='cultivation-inheritance',
+        )
+        ProjectMembership.objects.create(
+            user=self.user,
+            project=self.project,
+            role=ProjectMembership.ROLE_ADMIN,
+        )
+        _, self.raw_token = ProjectApiToken.create_token(
+            user=self.user,
+            project=self.project,
+            name='Crop Sync Token',
+            scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        self.client = APIClient()
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.raw_token}')
+        self.species = CropSpecies.objects.create(name='Daucus carota')
+        self.general = Crop.objects.create(
+            name='Karotte',
+            variety='',
+            project=self.project,
+            crop_species=self.species,
+            cultivation_types=['direct_sowing'],
+            cultivation_type='direct_sowing',
+            seed_rate_direct_value=2.0,
+            seed_rate_direct_unit='g_per_m2',
+        )
+        self.variety = Crop.objects.create(
+            name='Karotte',
+            variety='Rodelika',
+            project=self.project,
+            crop_species=self.species,
+            cultivation_types=[],
+            cultivation_type='',
+        )
+
+    def _assert_inheriting_direct_sowing(self, data: dict) -> None:
+        self.assertEqual(data['cultivation_types'], [])
+        self.assertEqual(data['cultivation_type'], '')
+        self.assertIn('cultivation_types', data['inherited_fields'])
+        self.assertIn('cultivation_type', data['inherited_fields'])
+        self.assertEqual(data['effective_values']['cultivation_types'], ['direct_sowing'])
+        self.assertEqual(data['effective_values']['cultivation_type'], 'direct_sowing')
+
+    def test_patch_unrelated_fields_via_token_preserves_inherited_cultivation_types(self):
+        url = f'/openfarmplanner/api/crops/{self.variety.pk}/'
+        for payload, field, expected in (
+            ({'growth_duration_days': 102}, 'growth_duration_days', 102),
+            ({'notes': 'Gute Lagersorte'}, 'notes', 'Gute Lagersorte'),
+            ({'row_spacing_m': 0.35}, 'row_spacing_m', 0.35),
+        ):
+            response = self.client.patch(url, payload, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertEqual(response.data[field], expected)
+            self._assert_inheriting_direct_sowing(response.data)
+
+            fetched = self.client.get(url)
+            self.assertEqual(fetched.status_code, 200)
+            self._assert_inheriting_direct_sowing(fetched.data)
+
+    def test_put_omitting_cultivation_types_preserves_inheritance(self):
+        url = f'/openfarmplanner/api/crops/{self.variety.pk}/'
+        response = self.client.put(
+            url,
+            {
+                'name': 'Karotte',
+                'variety': 'Rodelika',
+                'crop_species': self.species.pk,
+                'growth_duration_days': 95,
+                'notes': 'Updated via PUT',
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['growth_duration_days'], 95)
+        self._assert_inheriting_direct_sowing(response.data)
+
+    def test_explicit_empty_list_or_null_resets_linked_variety_to_inherit(self):
+        url = f'/openfarmplanner/api/crops/{self.variety.pk}/'
+        for reset_value in ([], None):
+            override = self.client.patch(
+                url,
+                {'cultivation_types': ['pre_cultivation']},
+                format='json',
+            )
+            self.assertEqual(override.status_code, 200, override.data)
+            self.assertEqual(override.data['cultivation_types'], ['pre_cultivation'])
+            self.assertNotIn('cultivation_types', override.data['inherited_fields'])
+
+            reset = self.client.patch(
+                url,
+                {'cultivation_types': reset_value},
+                format='json',
+            )
+            self.assertEqual(reset.status_code, 200, reset.data)
+            self._assert_inheriting_direct_sowing(reset.data)
+
+    def test_general_and_unlinked_crops_still_default_empty_to_pre_cultivation(self):
+        unlinked = Crop.objects.create(
+            name='Radieschen',
+            variety='Sora',
+            project=self.project,
+            crop_species=None,
+            cultivation_types=['direct_sowing'],
+            cultivation_type='direct_sowing',
+        )
+        for crop_obj in (self.general, unlinked):
+            for empty_val in ([], None):
+                response = self.client.patch(
+                    f'/openfarmplanner/api/crops/{crop_obj.pk}/',
+                    {'cultivation_types': empty_val},
+                    format='json',
+                )
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.data['cultivation_types'], ['pre_cultivation'])
+                self.assertEqual(response.data['cultivation_type'], 'pre_cultivation')
+
+    def test_model_clean_keeps_empty_on_linked_variety_and_defaults_otherwise(self):
+        self.variety.growth_duration_days = 100
+        self.variety.clean()
+        self.assertEqual(self.variety.cultivation_types, [])
+        self.assertEqual(self.variety.cultivation_type, '')
+
+        general_clean = Crop(
+            name='Kürbis',
+            variety='',
+            project=self.project,
+            cultivation_types=[],
+            cultivation_type='',
+        )
+        general_clean.clean()
+        self.assertEqual(general_clean.cultivation_types, ['pre_cultivation'])
+        self.assertEqual(general_clean.cultivation_type, 'pre_cultivation')
+
+        unlinked_clean = Crop(
+            name='Kürbis',
+            variety='Hokkaido',
+            project=self.project,
+            crop_species=None,
+            cultivation_types=[],
+            cultivation_type='',
+        )
+        unlinked_clean.clean()
+        self.assertEqual(unlinked_clean.cultivation_types, ['pre_cultivation'])
+        self.assertEqual(unlinked_clean.cultivation_type, 'pre_cultivation')
+
+    def test_seed_rate_validation_uses_effective_inherited_cultivation_types(self):
+        url = f'/openfarmplanner/api/crops/{self.variety.pk}/'
+        valid = self.client.patch(
+            url,
+            {
+                'seed_rate_direct_value': 2.5,
+                'seed_rate_direct_unit': 'g_per_m2',
+                'seed_rate_by_cultivation': {
+                    'direct_sowing': {'value': 2.5, 'unit': 'g_per_m2'},
+                },
+            },
+            format='json',
+        )
+        self.assertEqual(valid.status_code, 200, valid.data)
+        self._assert_inheriting_direct_sowing(valid.data)
+
+        # Model clean also validates seed rates against effective inherited types.
+        self.variety.refresh_from_db()
+        self.variety.clean()
+
+        # Mismatched cultivation method is rejected against inherited direct_sowing.
+        mismatched = self.client.patch(
+            url,
+            {
+                'seed_rate_by_cultivation': {
+                    'pre_cultivation': {'value': 1, 'unit': 'seeds_per_plant'},
+                },
+            },
+            format='json',
+        )
+        self.assertEqual(mismatched.status_code, 400)
+        self.assertIn('seed_rate_by_cultivation', mismatched.data)
+
+        # Missing unit for an inherited direct_sowing rate is still caught.
+        missing_unit = self.client.patch(
+            url,
+            {
+                'seed_rate_direct_value': 3.0,
+                'seed_rate_direct_unit': '',
+            },
+            format='json',
+        )
+        self.assertEqual(missing_unit.status_code, 400)
+        self.assertIn('seed_rate_direct_unit', missing_unit.data)
+
+    def test_reimporting_inheriting_variety_without_cultivation_types_is_change_free(self):
+        preview = self.client.post(
+            '/openfarmplanner/api/crop-imports/preview/',
+            {
+                'items': [
+                    {
+                        'name': 'Karotte',
+                        'variety': 'Rodelika',
+                    },
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(preview.status_code, 200, preview.data)
+        row = preview.data['items'][0]
+        self.assertEqual(row['action'], 'skip')
+        self.assertFalse(any(field['changes_existing'] for field in row['fields']))
+
