@@ -360,6 +360,7 @@
     "displayColorAria": "Color del cultivo",
     "botanicalName": "Nombre latino",
     "botanicalNamePlaceholder": "p. ej., Beta vulgaris var. flavescens",
+    "botanicalNameFromSpecies": "De la especie de cultivo",
     "tags": "Etiquetas",
     "tagsPlaceholder": "p. ej. Aromáticas, Hortalizas de conserva",
     "seedStatus": "Estado de las semillas",

@@ -353,6 +353,7 @@
     "displayColorAria": "Gewaskleur",
     "botanicalName": "Latijnse naam",
     "botanicalNamePlaceholder": "bijv. Beta vulgaris var. flavescens",
+    "botanicalNameFromSpecies": "Van de gewassoort",
     "tags": "Labels",
     "tagsPlaceholder": "bijv. Kruiden, Bewaargroenten",
     "seedStatus": "Zaadstatus",
