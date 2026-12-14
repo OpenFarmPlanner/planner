@@ -600,6 +600,13 @@
     "details": "Detalles",
     "open": "Ver",
     "empty": "Todavía no hay novedades.",
-    "loadFailed": "No se pudieron cargar las novedades."
+    "loadFailed": "No se pudieron cargar las novedades.",
+    "versionShort": "v{{version}}",
+    "readMoreCount_one": "Ver {{count}} novedad más",
+    "readMoreCount_many": "Ver {{count}} novedades más",
+    "readMoreCount_other": "Ver {{count}} novedades más",
+    "openDestination": "Abrir {{destination}}",
+    "showDetails": "Mostrar detalles de {{label}}",
+    "hideDetails": "Ocultar detalles de {{label}}"
   }
 }

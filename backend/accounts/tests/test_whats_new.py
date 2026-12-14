@@ -659,6 +659,86 @@ class WhatsNewApiTest(APITestCase):
         self.assertIsNotNone(row.whats_new_summary_at)
         self.assertLessEqual(row.whats_new_summary_at, timezone.now())
 
+    def test_optional_title_roundtrips_and_text_update_preserves_read_state(self):
+        titled = entry('with-title', details=True)
+        for lang in LANGUAGES:
+            titled['text'][lang]['title'] = f'Title {lang}'
+        untitled = entry('without-title', category='improved', highlight=False)
+        self.publish([titled, untitled], 'r1', at=START, version='1.8.0')
+
+        feed = self.feed('en')
+        by_id = {item['id']: item for item in feed['releases'][0]['entries']}
+        self.assertEqual(by_id['with-title']['text']['en']['title'], 'Title en')
+        self.assertNotIn('title', by_id['without-title']['text']['en'])
+
+        # Mark read, then publish a text-only update that adds titles to the older entry.
+        self.client.post(
+            ROOT, {'account': self.user.pk, 'event': 'seen', 'entries': ['with-title', 'without-title']},
+            format='json',
+        )
+        updated_untitled = entry('without-title', category='improved', highlight=False)
+        for lang in LANGUAGES:
+            updated_untitled['text'][lang]['title'] = f'Added {lang}'
+        self.publish([titled, updated_untitled], 'r2', COMMIT_B, at=START + timedelta(hours=2), version='1.8.1')
+        after = self.feed('de')
+        self.assertEqual(after['unread'], 0)
+        self.assertEqual(len(after['releases']), 1)
+        self.assertEqual(after['releases'][0]['version'], '1.8.0')
+        updated_by_id = {item['id']: item for item in after['releases'][0]['entries']}
+        self.assertEqual(updated_by_id['without-title']['text']['de']['title'], 'Added de')
+        self.assertFalse(updated_by_id['without-title']['unread'])
+
+        # Partial or unsafe titles are rejected by parse_manifest.
+        partial = entry('partial-title')
+        partial['text']['de']['title'] = 'Nur Deutsch'
+        unsafe = entry('unsafe-title')
+        for lang in LANGUAGES:
+            unsafe['text'][lang]['title'] = '<b>Bad</b>'
+        too_long = entry('long-title')
+        for lang in LANGUAGES:
+            too_long['text'][lang]['title'] = 'x' * 81
+        for bad in (partial, unsafe, too_long):
+            with self.assertRaises(ManifestError):
+                parse_manifest(manifest_bytes([bad]))
+
+    def test_claim_summary_post_claim_unread_counts_remaining_across_publications(self):
+        # Publish an older seen entry and an entry that will become unavailable.
+        seen_old = entry('seen-old', category='improved', highlight=False)
+        removed = entry('removed-old', category='fixed', highlight=False)
+        self.publish([seen_old, removed], 'r0', at=START, version='1.7.0')
+        self.client.post(
+            ROOT, {'account': self.user.pk, 'event': 'seen', 'entries': ['seen-old']},
+            format='json',
+        )
+        # Across two missed publications: 5 eligible unread highlights + 10 other unread entries.
+        r1_entries = [
+            seen_old,
+            entry('hl-1', 'new', True),
+            entry('hl-2', 'new', True),
+            *(entry(f'imp-{i}', 'improved', False) for i in range(1, 6)),
+        ]
+        self.publish(r1_entries, 'r1', COMMIT_B, at=START + timedelta(hours=2), version='1.8.0')
+        r2_entries = [
+            *r1_entries,
+            entry('hl-3', 'new', True),
+            entry('hl-4', 'new', True),
+            entry('hl-5', 'new', True),
+            *(entry(f'fix-{i}', 'fixed', False) for i in range(1, 6)),
+        ]
+        self.publish(r2_entries, 'r2', COMMIT_C, at=START + timedelta(hours=4), version='1.9.0')
+
+        with self.at(START + timedelta(hours=5)):
+            summary = self.claim()
+        self.assertTrue(summary['shown'])
+        self.assertEqual([item['id'] for item in summary['entries']], ['hl-3', 'hl-4', 'hl-5'])
+        # 5 highlights + 10 others = 15 unread before claim; 3 shown -> 12 remaining (2 omitted highlights + 10 others).
+        # Excludes seen-old and removed-old (unavailable).
+        self.assertEqual(summary['status']['unread'], 12)
+        self.assertFalse(summary['status']['summary_due'])
+        # Dismissing without opening history leaves all 12 unread entries untouched.
+        status_after = self.client.get(f'{ROOT}status/?account={self.user.pk}').json()
+        self.assertEqual(status_after['unread'], 12)
+
 
 class E2ETimelineFixtureTest(TestCase):
     def test_publishes_scenario_timeline_and_resets_only_its_rows(self):

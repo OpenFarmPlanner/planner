@@ -9,7 +9,7 @@ import type { WhatsNewEntry, WhatsNewPublication, WhatsNewRelease, WhatsNewStatu
 const { readFeedMock } = vi.hoisted(() => ({ readFeedMock: vi.fn() }));
 vi.mock('../whatsNewApi', () => ({ readWhatsNewFeed: readFeedMock }));
 
-const status: WhatsNewStatus = { account: 3, published: true, auto_show: true, unread: 4, summary_due: true };
+const status: WhatsNewStatus = { account: 3, published: true, auto_show: true, unread: 0, summary_due: true };
 // Midday UTC, so the calendar day is the same in every test time zone.
 const release180: WhatsNewPublication = { id: 11, version: '1.8.0', date: '2026-12-01T12:00:00+00:00' };
 const release190: WhatsNewPublication = { id: 12, version: '1.9.0', date: '2026-12-04T12:00:00+00:00' };
@@ -73,8 +73,36 @@ describe('WhatsNewHost', () => {
     expect(within(dialog).queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
     expect(screen.getByText('Neu: a <b>bleibt Text</b>')).toBeInTheDocument();
     expect(value.claimSummary).toHaveBeenCalledTimes(1);
+    // Zero additional unread entries keep the unnumbered Read more button.
     fireEvent.click(screen.getByRole('button', { name: 'Mehr lesen' }));
     expect(value.openHistory).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['de', 0, 'Mehr lesen'],
+    ['de', 1, '1 weitere Neuerung ansehen'],
+    ['de', 12, '12 weitere Neuerungen ansehen'],
+    ['en', 0, 'Read more'],
+    ['en', 1, 'See 1 more update'],
+    ['en', 12, 'See 12 more updates'],
+  ])('labels the overview history button in %s for %i additional unread entries', async (language, unread, expected) => {
+    await i18n.changeLanguage(language);
+    const value = context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true,
+        entries: [entry('a'), entry('b'), entry('c')],
+        releases: [release180],
+        status: { ...status, unread },
+      }),
+    });
+    renderHost(value);
+    await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS); });
+    const title = language === 'de' ? 'OpenFarmPlanner wurde aktualisiert' : 'OpenFarmPlanner has been updated';
+    const dialog = await screen.findByRole('dialog', { name: title });
+    const button = within(dialog).getByRole('button', { name: expected });
+    expect(button).toBeInTheDocument();
+    fireEvent.click(button);
+    expect(value.openHistory).toHaveBeenCalledTimes(1);
   });
 
   it('attributes highlights of several updates to their own version and date', async () => {
@@ -83,7 +111,7 @@ describe('WhatsNewHost', () => {
         shown: true,
         entries: [entry('b', { release: release190.id }), entry('a'), entry('c', { category: 'improved' })],
         releases: [release190, release180],
-        status,
+        status: { ...status, unread: 12 },
       }),
     }));
     expect(dialog).toHaveAccessibleDescription('Versionen 1.8.0 und 1.9.0 · 1.–4. Dezember 2026');
@@ -96,15 +124,25 @@ describe('WhatsNewHost', () => {
     expect(within(dialog).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
       'Version 1.9.0 · 4. Dezember 2026', 'Version 1.8.0 · 1. Dezember 2026',
     ]);
+    expect(within(dialog).getByRole('button', { name: '12 weitere Neuerungen ansehen' })).toBeInTheDocument();
   });
 
   it('keeps the open overview when the language changes and formats it anew', async () => {
-    const value = context();
+    const value = context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true,
+        entries: [entry('a'), entry('b')],
+        releases: [release180],
+        status: { ...status, unread: 3 },
+      }),
+    });
     await openOverview(value);
+    expect(screen.getByRole('button', { name: '3 weitere Neuerungen ansehen' })).toBeInTheDocument();
     await act(async () => { await i18n.changeLanguage('en'); });
     const dialog = screen.getByRole('dialog', { name: 'OpenFarmPlanner has been updated' });
     expect(dialog).toHaveAccessibleDescription('Version 1.8.0 · December 1, 2026');
     expect(within(dialog).getByText('New: a')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'See 3 more updates' })).toBeInTheDocument();
     await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS * 2); });
     expect(value.claimSummary).toHaveBeenCalledTimes(1);
   });
@@ -145,19 +183,100 @@ describe('WhatsNewHost', () => {
     expect(onboarding.claimSummary).not.toHaveBeenCalled();
   });
 
-  it('renders the history per publication grouped by category and acknowledges only that snapshot', async () => {
+  it('renders the redesigned history with date-first headings, titles, beta label, chevron disclosure and destination links', async () => {
     vi.useRealTimers();
     const value = renderHistory([{
       ...release180,
-      entries: [entry('a'), entry('fix', { category: 'fixed', highlight: false, unread: false, available: false })],
+      entries: [
+        entry('graphic', {
+          category: 'new',
+          highlight: true,
+          link: '/app/graphic-planning',
+          unread: true,
+          text: {
+            de: {
+              title: 'Pflanzungen direkt im Beet planen',
+              summary: 'In der Grafik planst du Pflanzungen direkt im Beet. Noch in Arbeit.',
+              details: 'Erster Detailabsatz.\n\nZweiter Detailabsatz.',
+            },
+          },
+        }),
+        entry('routine-with-details', {
+          category: 'improved',
+          highlight: false,
+          link: '/app/crops',
+          unread: true,
+          text: {
+            de: {
+              title: 'Bessere Tabellenexporte',
+              summary: 'Lesbare Spaltennamen in deiner Sprache.',
+              details: 'Weitere Details zu Exporten.',
+            },
+          },
+        }),
+        entry('routine-no-details', {
+          category: 'improved',
+          highlight: false,
+          link: '/app/suppliers',
+          unread: false,
+          text: {
+            de: {
+              summary: 'Alte Meldung ohne Titel und ohne Details.',
+              details: null,
+            },
+          },
+        }),
+        entry('fix', {
+          category: 'fixed',
+          highlight: false,
+          link: '/app/fields-beds',
+          unread: false,
+          available: false,
+          text: {
+            de: {
+              summary: 'Behobener Eintrag ohne Details.',
+              details: null,
+            },
+          },
+        }),
+      ],
     }]);
-    expect(await screen.findByText('Neu: a <b>bleibt Text</b>')).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Was ist neu?' })).toBeInTheDocument();
-    expect(screen.getByText('Behoben')).toBeInTheDocument();
-    expect(screen.getByText('Nicht mehr verfügbar')).toBeInTheDocument();
-    expect(screen.getByText('Ungelesen')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Version 1.8.0 · 1. Dezember 2026' })).toBeInTheDocument();
-    await waitFor(() => expect(value.markSeen).toHaveBeenCalledWith(['a']));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Was ist neu?' });
+    expect(within(dialog).getByRole('region', { name: '1. Dezember 2026 v1.8.0' })).toBeInTheDocument();
+    expect(within(dialog).getByText('Pflanzungen direkt im Beet planen')).toBeInTheDocument();
+    expect(within(dialog).getByText('In der Grafik planst du Pflanzungen direkt im Beet. Noch in Arbeit.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Beta')).toBeInTheDocument();
+    // Untitled entry renders summary once without duplication.
+    expect(within(dialog).getAllByText('Alte Meldung ohne Titel und ohne Details.')).toHaveLength(1);
+    // Unread indicators expose accessible text without MUI chips or extra tab stops.
+    expect(within(dialog).getAllByText('Ungelesen')).toHaveLength(2);
+    expect(dialog.querySelector('.MuiChip-root')).toBeNull();
+    expect(within(dialog).getByText('Nicht mehr verfügbar')).toBeInTheDocument();
+
+    // Featured entry link and detail-less entry link are directly visible with destination-specific text.
+    expect(within(dialog).getByRole('link', { name: 'Grafische Anbauplanung öffnen' })).toHaveAttribute('href', '/app/graphic-planning');
+    expect(within(dialog).getByRole('link', { name: 'Lieferanten öffnen' })).toHaveAttribute('href', '/app/suppliers');
+    // Secondary link for a routine entry with details stays inside expanded details until opened.
+    expect(within(dialog).queryByRole('link', { name: 'Meine Kulturen öffnen' })).not.toBeInTheDocument();
+
+    // Only entries with details get a chevron disclosure button (2 of 4 entries).
+    const expandButtons = within(dialog).getAllByRole('button', { name: /^Details zu .* anzeigen$/ });
+    expect(expandButtons).toHaveLength(2);
+    const routineToggle = within(dialog).getByRole('button', { name: 'Details zu Bessere Tabellenexporte anzeigen' });
+    expect(routineToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(routineToggle);
+    expect(routineToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(dialog).getByText('Weitere Details zu Exporten.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Meine Kulturen öffnen' })).toHaveAttribute('href', '/app/crops');
+    // Expanding never triggers navigation / closing the dialog.
+    expect(value.closeHistory).not.toHaveBeenCalled();
+
+    // Following a destination link closes the history dialog.
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Grafische Anbauplanung öffnen' }));
+    expect(value.closeHistory).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(value.markSeen).toHaveBeenCalledWith(['graphic', 'routine-with-details']));
     expect(readFeedMock).toHaveBeenCalledWith(3, 'de');
   });
 
@@ -173,15 +292,61 @@ describe('WhatsNewHost', () => {
     const headings = screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent ?? '');
     expect(headings).toHaveLength(2);
     expect(new Set(headings).size).toBe(2);
-    headings.forEach(heading => expect(heading).toMatch(/^Version 1\.8\.0 · 1\. Dezember 2026 um \d{2}:\d{2}$/));
+    headings.forEach(heading => expect(heading).toMatch(/^1\. Dezember 2026 um \d{2}:\d{2} v1\.8\.0$/));
     expect(consoleError.mock.calls.flat().join(' ')).not.toContain('same key');
 
     readFeedMock.mockResolvedValue({
       ...status, language: 'en', releases: [{ ...release190, entries: [entry('b', { release: release190.id })] }],
     });
     await act(async () => { await i18n.changeLanguage('en'); });
-    expect(await screen.findByRole('region', { name: 'Version 1.9.0 · December 4, 2026' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'December 4, 2026 v1.9.0' })).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: "What's new?" })).toBeInTheDocument();
     consoleError.mockRestore();
   });
+
+  it('uses fallback focus when browser history navigates before useLocation updates', async () => {
+    const originalUrl = window.location.href;
+    const rect = {
+      top: 10, bottom: 40, left: 10, right: 120, width: 110, height: 30,
+      x: 10, y: 10, toJSON: () => ({}),
+    } as DOMRect;
+    const prior = document.createElement('button');
+    prior.textContent = 'Old page control';
+    prior.style.visibility = 'visible';
+    prior.getBoundingClientRect = () => rect;
+    const fallback = document.createElement('button');
+    fallback.textContent = 'Shell menu';
+    fallback.style.visibility = 'visible';
+    fallback.getBoundingClientRect = () => rect;
+    document.body.append(prior, fallback);
+    prior.focus();
+
+    try {
+      const value = context({
+        claimSummary: vi.fn().mockResolvedValue({
+          shown: true, entries: [entry('a')], releases: [release180], status,
+        }),
+      });
+      render(
+        <MemoryRouter>
+          <WhatsNewContext.Provider value={value}>
+            <WhatsNewHost autoOpenAllowed fallbackFocusRef={{ current: fallback }} />
+          </WhatsNewContext.Provider>
+        </MemoryRouter>,
+      );
+      await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS); });
+      const dialog = await screen.findByRole('dialog', { name: 'OpenFarmPlanner wurde aktualisiert' });
+      // Simulate React Router updating window.location synchronously during a transition before useLocation() commits.
+      window.history.pushState({}, '', '/app/crops');
+      fireEvent.click(within(dialog).getAllByRole('button', { name: 'Schließen', exact: true })[1]);
+      await act(async () => { vi.advanceTimersByTime(400); });
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(document.activeElement).toBe(fallback));
+    } finally {
+      window.history.replaceState({}, '', originalUrl);
+      prior.remove();
+      fallback.remove();
+    }
+  });
 });
+

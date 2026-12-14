@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import i18n from '../../i18n/config';
 import { resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import type { WhatsNewPublication } from '../types';
-import { overviewMetadata, releaseLabels } from '../whatsNewReleaseText';
+import { overviewMetadata, releaseHeadings, releaseLabels } from '../whatsNewReleaseText';
 
 // Midday UTC, so the calendar day is the same in every test time zone.
 const publication = (
@@ -93,5 +93,43 @@ describe('release labels', () => {
     expect(labels[1]).toMatch(/ \(2\)$/);
     expect(labels[2]).toMatch(/ \(1\)$/);
     expect(labels[3]).toBe('Version 1.7.0 · 1. Dezember 2026');
+  });
+});
+
+describe('release headings (date-first)', () => {
+  const headingsFor = (language: string, releases: WhatsNewPublication[]) => {
+    const t = i18n.getFixedT(language, 'navigation');
+    const locale = resolveLocaleFromLanguage(language);
+    return [...releaseHeadings(releases, t, locale).values()];
+  };
+
+  it('returns localized date as primary heading and short v-version as secondary', () => {
+    expect(headingsFor('de', [publication(2, '1.9.0', 4), publication(1, '1.8.0', 1)])).toEqual([
+      { date: '4. Dezember 2026', version: 'v1.9.0' },
+      { date: '1. Dezember 2026', version: 'v1.8.0' },
+    ]);
+    expect(headingsFor('en', [publication(1, '1.348.0', 8)])).toEqual([
+      { date: 'December 8, 2026', version: 'v1.348.0' },
+    ]);
+  });
+
+  it('disambiguates same-day, same-minute and same-second publications with the same version', () => {
+    const headings = headingsFor('de', [
+      publication(4, '1.8.0', 1, 12, 5),
+      publication(3, '1.8.0', 1, 12, 5),
+      publication(2, '1.8.0', 1, 14, 0),
+      publication(1, '1.7.0', 1, 12, 5),
+    ]);
+    expect(headings[0].date).toMatch(/^1\. Dezember 2026 um \d{2}:\d{2}:05 \(2\)$/);
+    expect(headings[0].version).toBe('v1.8.0');
+    expect(headings[1].date).toMatch(/^1\. Dezember 2026 um \d{2}:\d{2}:05 \(1\)$/);
+    expect(headings[2].date).toMatch(/^1\. Dezember 2026 um \d{2}:\d{2}$/);
+    expect(headings[3]).toEqual({ date: '1. Dezember 2026', version: 'v1.7.0' });
+  });
+
+  it('omits the version label when a publication carries no version', () => {
+    expect(headingsFor('de', [publication(1, '', 4)])).toEqual([
+      { date: '4. Dezember 2026', version: null },
+    ]);
   });
 });

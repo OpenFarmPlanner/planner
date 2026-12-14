@@ -49,19 +49,29 @@ def _entry(entry_id: str, key: str, spec: dict[str, Any]) -> dict[str, Any]:
     category = spec.get('category', 'new')
     if category not in CATEGORIES or not is_entry_id(entry_id):
         raise ValidationError({'entries': f'Invalid entry {key!r}.'})
+    title_spec = spec.get('title')
+    has_details = spec.get('details', True)
+    link = spec['link'] if 'link' in spec else '/app/crops'
+    text: dict[str, dict[str, str | None]] = {}
+    for language in LANGUAGES:
+        item: dict[str, str | None] = {
+            'summary': f'Neuerung {key} ({language})',
+            'details': (
+                f'Details zu {key} ({language}).\n\nZweiter Absatz.' if has_details else None
+            ),
+        }
+        if title_spec is True:
+            item['title'] = f'Titel {key} ({language})'
+        elif isinstance(title_spec, str) and title_spec.strip():
+            item['title'] = title_spec
+        text[language] = item
     return {
         'id': entry_id,
         'category': category,
         'highlight': bool(spec.get('highlight', True)),
-        'link': '/app/crops',
+        'link': link,
         'replaces': [],
-        'text': {
-            language: {
-                'summary': f'Neuerung {key} ({language})',
-                'details': f'Details zu {key} ({language}).\n\nZweiter Absatz.',
-            }
-            for language in LANGUAGES
-        },
+        'text': text,
     }
 
 

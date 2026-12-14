@@ -42,11 +42,18 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [historyFromOverview, setHistoryFromOverview] = useState(false);
   // Kept while the dialog closes, so its content does not collapse during the transition.
-  const [overview, setOverview] = useState<Pick<WhatsNewSummary, 'entries' | 'releases'>>({ entries: [], releases: [] });
+  const [overview, setOverview] = useState<Pick<WhatsNewSummary, 'entries' | 'releases'> & { additionalUnread: number }>({
+    entries: [], releases: [], additionalUnread: 0,
+  });
   const openingStartedAt = useRef<{ account: number; at: number } | null>(null);
   const account = whatsNew?.account ?? null;
   const openingStatus = whatsNew?.openingStatus ?? null;
-  const previousFocus = useRef<{ element: HTMLElement | null; routeKey: string; account: number } | null>(null);
+  const previousFocus = useRef<{
+    element: HTMLElement | null;
+    routeKey: string;
+    pathname: string;
+    account: number;
+  } | null>(null);
   const restoreFrame = useRef(0);
 
   const mounted = useRef(true);
@@ -73,7 +80,9 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
       const active = document.activeElement;
       if (!mounted.current || latest.current?.account !== owner || hasOpenAppLayer()
         || (active && active !== document.body && active !== document.documentElement)) return;
-      if (previous?.routeKey === currentRoute.current && focusIfVisible(previous.element)) return;
+      // Check window.location.pathname too: React Router transitions can update history before committing useLocation().
+      if (previous?.routeKey === currentRoute.current && previous.pathname === window.location.pathname
+        && focusIfVisible(previous.element)) return;
       focusIfVisible(fallbackFocusRef?.current);
     });
   }
@@ -100,9 +109,14 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
         previousFocus.current = {
           element: active instanceof HTMLElement ? active : null,
           routeKey: currentRoute.current,
+          pathname: window.location.pathname,
           account,
         };
-        setOverview({ entries: summary.entries, releases: summary.releases });
+        setOverview({
+          entries: summary.entries,
+          releases: summary.releases,
+          additionalUnread: summary.status.unread,
+        });
         setOverviewOpen(true);
       }, () => undefined);
     }, OPENING_SETTLE_MS);
@@ -116,6 +130,7 @@ export function WhatsNewHost({ autoOpenAllowed, fallbackFocusRef }: WhatsNewHost
         open={overviewOpen}
         entries={overview.entries}
         releases={overview.releases}
+        additionalUnread={overview.additionalUnread}
         onClose={() => setOverviewOpen(false)}
         onExited={() => {
           if (!historyFromOverview) restoreFocus();

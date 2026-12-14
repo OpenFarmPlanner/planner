@@ -1,0 +1,59 @@
+id = "2392-whats-new-activity-feed"
+category = "improved"
+highlight = false
+
+[text.de]
+title = "Übersichtlicheres „Was ist neu?“"
+summary = "Die Änderungshistorie zeigt Datum, Titel, dezente Ungelesen-Punkte und aufklappbare Details. Die Übersicht nennt verbleibende ungelesene Neuerungen."
+details = """
+Neue Funktionen heben sich klar von kleineren Verbesserungen und Fehlerbehebungen ab, und Links nennen das jeweilige Ziel direkt.
+
+Wenn nach mehreren Updates mehr als drei Highlights zusammengekommen sind, zeigt die Schaltfläche in der automatischen Übersicht, wie viele weitere ungelesene Neuerungen im Verlauf warten."""
+
+[text.en]
+title = "Clearer What's New history"
+summary = "The update history shows date-first headings, bold titles, subtle unread dots and expandable details. The overview shows how many more updates remain."
+details = """
+Major new capabilities stand out from routine improvements and fixes, and links name their destination directly.
+
+When you return after several updates and more unread changes remain beyond the highlights shown, the automatic overview's history button shows how many more updates are waiting."""
+
+[text.fr]
+title = "Historique « Quoi de neuf » plus lisible"
+summary = "L’historique affiche la date en premier, des titres courts, des points discrets et des détails dépliables. L’aperçu indique les autres nouveautés non lues."
+details = """
+Les nouveautés majeures se distinguent des améliorations courantes et corrections, et les liens nomment directement la vue cible.
+
+Si d’autres nouveautés non lues restent après l’aperçu automatique, le bouton d’accès à l’historique indique combien attendent encore."""
+
+[text.es]
+title = "Historial de novedades más claro"
+summary = "El historial muestra la fecha primero, títulos breves, puntos discretos y detalles desplegables. El resumen indica cuántas novedades sin leer quedan."
+details = """
+Las novedades principales destacan sobre las mejoras y correcciones habituales, y los enlaces indican directamente su destino.
+
+Si tras varias actualizaciones quedan más novedades sin leer además de las mostradas, el botón del resumen automático indica cuántas faltan por ver."""
+
+[text.it]
+title = "Cronologia Novità più chiara"
+summary = "La cronologia mostra prima la data, titoli brevi, punti discreti e dettagli espandibili. La panoramica indica quante altre novità non lette restano."
+details = """
+Le novità principali si distinguono da miglioramenti e correzioni, e i collegamenti indicano direttamente la pagina di destinazione.
+
+Se dopo più aggiornamenti restano altre novità non lette oltre a quelle mostrate, il pulsante nella panoramica automatica ne indica il numero."""
+
+[text.pt]
+title = "Histórico de novidades mais legível"
+summary = "O histórico mostra a data primeiro, títulos breves, pontos discretos e detalhes expansíveis. O resumo indica quantas novidades por ler restam."
+details = """
+As novidades principais destacam-se das melhorias e correções habituais, e as ligações indicam diretamente o destino.
+
+Quando restam mais novidades por ler além dos destaques mostrados no resumo automático, o botão do histórico indica quantas faltam consultar."""
+
+[text.nl]
+title = "Overzichtelijker Wat is er nieuw"
+summary = "Het overzicht toont eerst de datum, korte titels, subtiele ongelezen stippen en uitklapbare details. De samenvatting noemt overige ongelezen updates."
+details = """
+Grote nieuwe functies vallen duidelijker op naast kleine verbeteringen en oplossingen, en links noemen direct de bestemming.
+
+Wanneer er na meerdere updates nog ongelezen vernieuwingen overblijven naast de getoonde hoogtepunten, toont de knop in het automatische overzicht hoeveel er nog wachten."""

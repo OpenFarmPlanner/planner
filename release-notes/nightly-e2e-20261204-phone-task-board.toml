@@ -4,22 +4,29 @@ highlight = false
 link = "/app/dashboard"
 
 [text.de]
+title = "Schaltfläche „Aufgabe hinzufügen“ am Smartphone"
 summary = "Auf dem Smartphone nimmt „Aufgabe hinzufügen“ in der Übersicht wieder die volle Breite ein."
 
 [text.en]
+title = "Full-width Add task button on phones"
 summary = "On phones, “Add task” in the overview takes up the full width again."
 
 [text.fr]
+title = "Bouton Ajouter une tâche en pleine largeur"
 summary = "Sur smartphone, « Ajouter une tâche » occupe de nouveau toute la largeur dans la vue d'ensemble."
 
 [text.es]
+title = "Botón Añadir tarea a ancho completo en móvil"
 summary = "En el móvil, «Añadir tarea» vuelve a ocupar todo el ancho en el resumen."
 
 [text.it]
+title = "Pulsante Aggiungi attività a tutta larghezza"
 summary = "Su smartphone, «Aggiungi attività» occupa di nuovo tutta la larghezza nella panoramica."
 
 [text.pt]
+title = "Botão Adicionar tarefa em largura total"
 summary = "No telemóvel, «Adicionar tarefa» volta a ocupar toda a largura na visão geral."
 
 [text.nl]
+title = "Knop Taak toevoegen weer op volle breedte"
 summary = "Op de telefoon neemt ‘Taak toevoegen’ in het overzicht weer de volledige breedte in."

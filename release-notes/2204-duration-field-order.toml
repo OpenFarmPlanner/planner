@@ -4,22 +4,29 @@ highlight = false
 link = "/app/crops"
 
 [text.de]
+title = "Feste Reihenfolge der Anbau-Dauern"
 summary = "Die Zeitplanung zeigt Anzucht-, Wachstums- und Erntedauer in dieser Reihenfolge. Bei Direktsaat bleibt die Anzuchtdauer ausgegraut an erster Stelle."
 
 [text.en]
+title = "Fixed order for duration fields"
 summary = "Time planning shows propagation, growth and harvest duration in that order. For direct sowing, propagation stays first and is disabled."
 
 [text.fr]
+title = "Ordre fixe des durées de culture"
 summary = "La planification affiche les durées de pépinière, de croissance et de récolte dans cet ordre. En semis direct, le premier champ reste désactivé."
 
 [text.es]
+title = "Orden fijo de los campos de duración"
 summary = "La planificación muestra las duraciones de semillero, crecimiento y cosecha en ese orden. En siembra directa, el primer campo queda desactivado."
 
 [text.it]
+title = "Ordine fisso dei campi di durata"
 summary = "La pianificazione mostra le durate di semenzaio, crescita e raccolta in quest’ordine. Con la semina diretta, il primo campo resta disattivato."
 
 [text.nl]
+title = "Vaste volgorde van teeltduren"
 summary = "De tijdplanning toont de opkweek-, groei- en oogstduur in die volgorde. Bij directe zaai blijft de opkweekduur als eerste veld uitgeschakeld."
 
 [text.pt]
+title = "Ordem fixa dos campos de duração"
 summary = "O planeamento mostra as durações de viveiro, crescimento e colheita por esta ordem. Na sementeira direta, o primeiro campo fica desativado."
