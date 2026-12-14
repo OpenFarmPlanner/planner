@@ -338,7 +338,7 @@ describe('WhatsNewHost', () => {
       const dialog = await screen.findByRole('dialog', { name: 'OpenFarmPlanner wurde aktualisiert' });
       // Simulate React Router updating window.location synchronously during a transition before useLocation() commits.
       window.history.pushState({}, '', '/app/crops');
-      fireEvent.click(within(dialog).getAllByRole('button', { name: 'Schließen', exact: true })[1]);
+      fireEvent.click(within(dialog).getAllByRole('button', { name: 'Schließen' })[1]);
       await act(async () => { vi.advanceTimersByTime(400); });
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       await waitFor(() => expect(document.activeElement).toBe(fallback));
