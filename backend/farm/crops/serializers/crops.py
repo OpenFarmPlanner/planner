@@ -1808,43 +1808,48 @@ class CropSerializer(serializers.ModelSerializer):
             return list(general.cultivation_types)
         return [general.cultivation_type] if general.cultivation_type else []
 
+    def _resolve_cultivation_type_inputs(
+        self,
+        attrs: dict[str, Any],
+    ) -> tuple[Any, str, bool]:
+        """Return (raw_types, legacy_type, explicitly_sent) for cultivation_types validation."""
+        has_types = 'cultivation_types' in attrs
+        has_legacy = 'cultivation_type' in attrs
+        if has_types:
+            raw_types = attrs['cultivation_types']
+            legacy = attrs.get('cultivation_type', '') if has_legacy else ''
+        elif has_legacy:
+            raw_types = None
+            legacy = attrs['cultivation_type'] or ''
+        else:
+            raw_types = getattr(self.instance, 'cultivation_types', None) if self.instance else None
+            legacy = getattr(self.instance, 'cultivation_type', '') if self.instance else ''
+        if raw_types is None:
+            raw_types = [legacy] if legacy else []
+        return raw_types, str(legacy or '').strip(), has_types or has_legacy
+
     def _validate_cultivation_types(self, attrs, errors):
         """Normalize cultivation_types; returns the resolved own value."""
-        has_types_input = 'cultivation_types' in attrs
-        has_legacy_input = 'cultivation_type' in attrs
-        if has_types_input:
-            cultivation_types = attrs['cultivation_types']
-            legacy_cultivation_type = attrs.get('cultivation_type', '') if has_legacy_input else ''
-        elif has_legacy_input:
-            cultivation_types = None
-            legacy_cultivation_type = attrs['cultivation_type'] or ''
-        else:
-            cultivation_types = (
-                getattr(self.instance, 'cultivation_types', None) if self.instance else None
-            )
-            legacy_cultivation_type = (
-                getattr(self.instance, 'cultivation_type', '') if self.instance else ''
-            )
-
-        if cultivation_types is None:
-            cultivation_types = [legacy_cultivation_type] if legacy_cultivation_type else []
+        cultivation_types, legacy_type, has_explicit_input = self._resolve_cultivation_type_inputs(
+            attrs,
+        )
         if not isinstance(cultivation_types, list):
             errors['cultivation_types'] = 'Cultivation types must be a list.'
             return cultivation_types
         normalized_types = [str(item).strip() for item in cultivation_types if str(item).strip()]
-        if not normalized_types and legacy_cultivation_type and not has_types_input:
-            normalized_types = [str(legacy_cultivation_type).strip()]
-        allowed_types = {'pre_cultivation', 'direct_sowing'}
+        if not normalized_types and legacy_type and 'cultivation_types' not in attrs:
+            normalized_types = [legacy_type]
         if not normalized_types and self._is_linked_variety(attrs):
             # Left empty on a linked Sorte (on create, omitted on update, or
             # explicitly reset via [] / null), the variety inherits its general
             # Kultur's cultivation types instead of defaulting to pre_cultivation.
-            if has_types_input or has_legacy_input:
+            if has_explicit_input:
                 attrs['cultivation_types'] = []
                 attrs['cultivation_type'] = ''
             return []
         if not normalized_types:
             normalized_types = ['pre_cultivation']
+        allowed_types = {'pre_cultivation', 'direct_sowing'}
         if len(set(normalized_types)) != len(normalized_types):
             errors['cultivation_types'] = 'Cultivation types must be unique.'
         elif any(item not in allowed_types for item in normalized_types):
