@@ -439,7 +439,10 @@ helper with its own two columns.
   `bed_width_m` (recorded on the plan date), a bed picked in the open edit
   from the season's bed list, and without a bed the project default bed width
   as an explicit assumption (≈). An assigned bed without a width makes the
-  cell read-only rather than falling back to the default.
+  cell read-only rather than falling back to the default. Only the assumed
+  default-width (`≈`) and unavailable-width (`—`) cells carry the dotted hint
+  underline and explanatory tooltip; values computed from a recorded bed width
+  render as ordinary cells (#2596).
 - **Aussaattermin (`sowing_date`) / Pflanztermin (`planting_date`)** —
   Direct sowing uses the same date for both columns. For standard Anzucht,
   the sowing date is the planting date minus the crop's propagation duration

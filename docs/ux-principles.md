@@ -85,6 +85,7 @@ Examples:
 - Passive cell tooltips open after about 600 ms on hover, so moving across the table opens nothing; keyboard focus shows them at once. Header help keeps its own behavior.
 - Owner-approved exception: the Crop Calendar's −/+ buttons next to the Areas heading show no tooltip; they explain themselves there and change the tree at once. They keep their accessible names. Growing Areas keeps its −/+ tooltips.
 - Owner-approved exception: the Planting Plans cultivation-type column shows its compact labels without a full-label tooltip or dotted hint underline; full choice labels remain in the cell editor ([#2561](https://github.com/OpenFarmPlanner/planner/issues/2561)).
+- Owner-approved refinement: the Planting Plans Bed metres column renders values computed from a recorded bed width as ordinary cells without a tooltip or dotted hint underline; cells using the assumed project default width (`≈`) and cells without a valid width (`—`) keep their tooltip and dotted underline ([#2596](https://github.com/OpenFarmPlanner/planner/issues/2596)).
 
 Put essential warnings, requirements, errors and reasons an action is unavailable in the visible UI or behind an explicit control that supports keyboard and touch. Use the active UI language for tooltip text and accessible names. Keep explanatory tooltip availability independent of account age and feature use. Use one shared behavior across accounts and revisit a personal opt-out only if targeted cleanup leaves demonstrable overload.
 

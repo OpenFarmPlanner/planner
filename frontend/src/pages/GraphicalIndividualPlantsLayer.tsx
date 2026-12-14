@@ -1,5 +1,5 @@
 import { GRAPHICAL_DRAG_DISTANCE, isAdditiveClick } from './useGraphicalObjectInteraction';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Circle, Group, Rect, Text } from 'react-konva';
 import type Konva from 'konva';
@@ -15,7 +15,10 @@ import { canvasToStem, displayedStemPoint, stemToCanvas, type PlacementDimension
 import { AGGREGATE_MIN_TASK_STEMS, aggregateDenseStems, aggregateZoomTarget, isInViewport } from './individualPlantAggregation';
 import type { GraphicalRotation, Position, Rect as CanvasRect } from './graphicalLayoutUtils';
 import type { PlantSnapResult } from './individualPlantSnapping';
-import { PLANT_LABEL_FONT } from './graphicalLabelFonts';
+import {
+  AGGREGATE_COUNT_FONT, AGGREGATE_TASK_MARKER_HEIGHT, createCanvasTextMeasurer, measureTaskMarker,
+  PLANT_LABEL_PADDING_X, PLANT_LABEL_PADDING_Y, plantLabelFont, TASK_MARKER_FONT, type GraphicalLabelFont,
+} from './graphicalLabelFonts';
 
 export interface CanvasStem extends StemCoordinates {
   key: string;
@@ -43,7 +46,7 @@ const setCursor = (event: KonvaEventObject<MouseEvent>, cursor: string) => {
 
 export function GraphicalIndividualPlantsLayer({
   field, surface, rotation, stems, zoom, mode = 'cropsAndTasks', canDragDraft, onSelect, onMove, onMoveWorld, onDragPreview,
-  resolveDragPoint, onDragReapply, claimDrag, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo, onOpenPlan,
+  resolveDragPoint, onDragReapply, claimDrag, shouldCancelDrag, visibleRect, activeDragKey, onZoomTo, onOpenPlan, labelFont,
 }: {
   field: PlacementDimensions;
   surface: CanvasRect;
@@ -66,8 +69,13 @@ export function GraphicalIndividualPlantsLayer({
   /** Zooms to a world rectangle; a dense plan's count marker zooms to its plants. */
   onZoomTo?: (rect: CanvasRect) => void;
   onOpenPlan?: (planId: number) => void;
+  /** Effective crop-label typography matching measurement (#2562). */
+  labelFont?: GraphicalLabelFont;
 }) {
   const theme = useTheme();
+  const effectiveLabelFont = labelFont ?? plantLabelFont(zoom);
+  const measureTaskText = useMemo(() => createCanvasTextMeasurer(TASK_MARKER_FONT), []);
+  const measureCountText = useMemo(() => createCanvasTextMeasurer(AGGREGATE_COUNT_FONT), []);
   const press = useRef<{ target: Press['target']; position: Position } | null>(null);
   const drag = useRef<{ key: string; target: string | null; apply: (bypass: boolean) => void } | null>(null);
   const beginPress = (event: Press) => {
@@ -104,7 +112,7 @@ export function GraphicalIndividualPlantsLayer({
     { preserveSelection: detail, viewport: visibleRect,
       ...(mode === 'tasks' && { minimum: AGGREGATE_MIN_TASK_STEMS, maximumSpacing: Infinity }) });
   const shownTaskBadges = new Set<number>();
-  const markerMargin = 32 / zoom;
+  const markerMargin = 48 / zoom;
 
   return (
     <Group>
@@ -112,8 +120,10 @@ export function GraphicalIndividualPlantsLayer({
         const { stem } = aggregate;
         const urgency = stem.urgency;
         const colors = graphicalPlantColors(theme, stem.phaseColor, urgency ? bedTaskColors(theme, urgency) : null, stem.neutralCrop);
-        const text = mode === 'tasks' && urgency ? `${BED_TASK_SYMBOLS[urgency]} ${stem.taskCount ?? ''}` : String(aggregate.count);
-        const radius = Math.max(12, 4 + text.length * 3);
+        const isTaskAggregate = Boolean(mode === 'tasks' && urgency);
+        const text = isTaskAggregate && urgency ? `${BED_TASK_SYMBOLS[urgency]} ${stem.taskCount ?? ''}` : String(aggregate.count);
+        const taskPill = isTaskAggregate ? measureTaskMarker(text, measureTaskText, AGGREGATE_TASK_MARKER_HEIGHT) : null;
+        const radius = taskPill ? 0 : Math.max(13, Math.ceil(measureCountText(text) / 2) + 6);
         const openPlan = mode === 'geometry' ? undefined : onOpenPlan;
         const activate = openPlan || onZoomTo ? (event: Press) => {
           event.cancelBubble = true;
@@ -131,11 +141,21 @@ export function GraphicalIndividualPlantsLayer({
           data-task-urgency={urgency} data-task-count={stem.taskCount}>
           <Rect name="aggregate-bounds" {...aggregate.bounds} listening={false} />
           <Group {...aggregate.centre} scaleX={1 / zoom} scaleY={1 / zoom}>
-            <Circle radius={radius} fill={colors.stem} stroke={theme.palette.common.white} strokeWidth={2}
-              data-testid={`individual-aggregate-marker-${aggregate.planId}`}
-              listening={Boolean(activate)} />
-            <Text x={-radius} y={-6} width={radius * 2} height={12} text={text} fontSize={10}
-              fontStyle="bold" align="center" fill={theme.palette.common.white} listening={false} />
+            {taskPill ? <>
+              <Rect x={-taskPill.width / 2} y={-taskPill.height / 2} width={taskPill.width} height={taskPill.height}
+                cornerRadius={taskPill.height / 2} fill={colors.stem} stroke={theme.palette.common.white} strokeWidth={2}
+                data-testid={`individual-aggregate-marker-${aggregate.planId}`}
+                listening={Boolean(activate)} />
+              <Text x={-taskPill.width / 2} y={-taskPill.height / 2} width={taskPill.width} height={taskPill.height}
+                text={text} {...TASK_MARKER_FONT} align="center" verticalAlign="middle"
+                fill={theme.palette.common.white} listening={false} />
+            </> : <>
+              <Circle radius={radius} fill={colors.stem} stroke={theme.palette.common.white} strokeWidth={2}
+                data-testid={`individual-aggregate-marker-${aggregate.planId}`}
+                listening={Boolean(activate)} />
+              <Text x={-radius} y={-7} width={radius * 2} height={14} text={text} {...AGGREGATE_COUNT_FONT}
+                align="center" verticalAlign="middle" fill={theme.palette.common.white} listening={false} />
+            </>}
           </Group>
         </Group>;
       })}
@@ -160,7 +180,7 @@ export function GraphicalIndividualPlantsLayer({
         if (taskBadge && stem.planId !== null) shownTaskBadges.add(stem.planId);
         const radius = stem.urgency || stem.selected ? 6 : 4.5;
         const taskLabel = taskBadge && `${BED_TASK_SYMBOLS[taskBadge]} ${stem.taskCount}`;
-        const taskLabelWidth = taskLabel ? Math.max(19, taskLabel.length * 6 + 8) : 0;
+        const taskMarker = taskLabel ? measureTaskMarker(taskLabel, measureTaskText) : null;
         const label = stem.label;
         return <Group key={stem.key} {...point} draggable={canDrag} dragDistance={GRAPHICAL_DRAG_DISTANCE}
           // Only the listening stem hits this group. The canopy follows without intercepting gestures.
@@ -242,10 +262,10 @@ export function GraphicalIndividualPlantsLayer({
             onMouseLeave={canDrag ? event => setCursor(event, '') : undefined}
             onClick={selectStem ? event => click(event, () => selectStem(event)) : undefined}
             onTap={selectStem ? event => click(event, () => selectStem(event)) : undefined} />
-          {taskLabel && <Group x={-taskLabelWidth / (2 * zoom)} y={-7 / zoom}
+          {taskLabel && taskMarker && <Group x={-taskMarker.width / (2 * zoom)} y={-taskMarker.height / (2 * zoom)}
             listening={false} scaleX={1 / zoom} scaleY={1 / zoom}>
-            <Rect width={taskLabelWidth} height={14} cornerRadius={7} fill={colors.stem} />
-            <Text width={taskLabelWidth} height={14} text={taskLabel} fontSize={10} fontStyle="bold"
+            <Rect width={taskMarker.width} height={taskMarker.height} cornerRadius={taskMarker.height / 2} fill={colors.stem} />
+            <Text width={taskMarker.width} height={taskMarker.height} text={taskLabel} {...TASK_MARKER_FONT}
               align="center" verticalAlign="middle" fill={theme.palette.common.white}
               data-testid={`individual-task-count-${stem.planId}`} />
           </Group>}
@@ -253,8 +273,9 @@ export function GraphicalIndividualPlantsLayer({
             listening={false} data-testid={`individual-label-${stem.key}`}>
             <Rect width={label.width} height={label.height} cornerRadius={3} fill={theme.palette.background.paper}
               stroke={theme.palette.divider} strokeWidth={1} />
-            <Text x={5} y={3} width={label.width - 10} height={12} text={label.name} {...PLANT_LABEL_FONT}
-              wrap="none" ellipsis fill={theme.palette.text.primary} />
+            <Text x={PLANT_LABEL_PADDING_X} y={PLANT_LABEL_PADDING_Y}
+              width={label.width - 2 * PLANT_LABEL_PADDING_X} height={effectiveLabelFont.fontSize + 1}
+              text={label.name} {...effectiveLabelFont} wrap="none" ellipsis fill={theme.palette.text.primary} />
           </Group>}
         </Group>;
       })}

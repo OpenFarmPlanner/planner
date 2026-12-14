@@ -752,7 +752,6 @@
   },
   "bedMetres": {
     "width": {
-      "bed": "Anchura del bancal: {{width}} m",
       "assumed": "Sin bancal: se supone la anchura predeterminada del bancal de los ajustes del proyecto ({{width}} m)"
     },
     "unavailable": {

@@ -2405,7 +2405,7 @@ test('draws dense individual plants of a plan as one count at low zoom and zooms
     }> }> } }).Konva?.stages.find(item => item.container()?.isConnected);
     if (!stage) return [];
     const box = stage.container().getBoundingClientRect();
-    return stage.find('Group, Circle, Text').filter(node => String(node.getAttr('data-testid') ?? '').startsWith(start))
+    return stage.find('Group, Circle, Rect, Text').filter(node => String(node.getAttr('data-testid') ?? '').startsWith(start))
       .map(node => {
         const rect = node.getClientRect();
         return { id: node.getAttr('data-testid') as string, count: node.getAttr('data-count') as number | undefined,

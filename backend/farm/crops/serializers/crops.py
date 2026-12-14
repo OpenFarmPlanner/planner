@@ -338,7 +338,15 @@ class CropSerializer(serializers.ModelSerializer):
     cultivation_types = serializers.ListField(
         child=serializers.CharField(),
         required=False,
-        allow_empty=False,
+        allow_empty=True,
+        allow_null=True,
+        help_text=(
+            "Allowed cultivation methods ('pre_cultivation', 'direct_sowing'). "
+            'On a variety linked to a crop species, omitting this field keeps an '
+            'empty list inheriting from its general crop, and sending [] or null '
+            'resets it to inherit. General and unlinked crops default an empty '
+            "list or null to ['pre_cultivation']."
+        ),
     )
     seed_rate_by_cultivation = serializers.JSONField(required=False, allow_null=True)
     tags = serializers.ListField(
@@ -1758,37 +1766,90 @@ class CropSerializer(serializers.ModelSerializer):
     def _raise_identity_conflict_if_named_constraint(exc: IntegrityError) -> None:
         raise_crop_identity_conflict(exc)
 
-    def _creates_inheriting_variety(self, attrs: dict[str, Any]) -> bool:
-        return (
-            self.instance is None
-            and attrs.get('crop_species') is not None
-            and bool((attrs.get('variety') or '').strip())
+    def _is_linked_variety(self, attrs: dict[str, Any]) -> bool:
+        crop_species = attrs.get(
+            'crop_species',
+            getattr(self.instance, 'crop_species', None) if self.instance is not None else None,
         )
+        variety = attrs.get(
+            'variety',
+            getattr(self.instance, 'variety', '') if self.instance is not None else '',
+        )
+        return crop_species is not None and bool((variety or '').strip())
+
+    def _creates_inheriting_variety(self, attrs: dict[str, Any]) -> bool:
+        return self.instance is None and self._is_linked_variety(attrs)
+
+    def _effective_cultivation_types(
+        self,
+        attrs: dict[str, Any],
+        cultivation_types: list[str] | None,
+    ) -> list[str]:
+        own = attrs.get('cultivation_types') if 'cultivation_types' in attrs else cultivation_types
+        if own:
+            return list(own)
+        if not self._is_linked_variety(attrs):
+            return []
+        project = self._resolve_project(attrs, instance_first=True)
+        crop_species = attrs.get(
+            'crop_species',
+            getattr(self.instance, 'crop_species', None) if self.instance is not None else None,
+        )
+        if project is None or crop_species is None:
+            return []
+        general = find_general_crop(
+            getattr(project, 'id', None),
+            crop_species.id,
+            exclude_pk=self.instance.pk if self.instance is not None else None,
+        )
+        if general is None:
+            return []
+        if general.cultivation_types:
+            return list(general.cultivation_types)
+        return [general.cultivation_type] if general.cultivation_type else []
+
+    def _resolve_cultivation_type_inputs(
+        self,
+        attrs: dict[str, Any],
+    ) -> tuple[Any, str, bool]:
+        """Return (raw_types, legacy_type, explicitly_sent) for cultivation_types validation."""
+        has_types = 'cultivation_types' in attrs
+        has_legacy = 'cultivation_type' in attrs
+        if has_types:
+            raw_types = attrs['cultivation_types']
+            legacy = attrs.get('cultivation_type', '') if has_legacy else ''
+        elif has_legacy:
+            raw_types = None
+            legacy = attrs['cultivation_type'] or ''
+        else:
+            raw_types = getattr(self.instance, 'cultivation_types', None) if self.instance else None
+            legacy = getattr(self.instance, 'cultivation_type', '') if self.instance else ''
+        if raw_types is None:
+            raw_types = [legacy] if legacy else []
+        return raw_types, str(legacy or '').strip(), has_types or has_legacy
 
     def _validate_cultivation_types(self, attrs, errors):
-        """Normalize cultivation_types; returns the resolved raw value."""
-        cultivation_types = attrs.get(
-            'cultivation_types',
-            getattr(self.instance, 'cultivation_types', None) if self.instance else None,
+        """Normalize cultivation_types; returns the resolved own value."""
+        cultivation_types, legacy_type, has_explicit_input = self._resolve_cultivation_type_inputs(
+            attrs,
         )
-        legacy_cultivation_type = attrs.get(
-            'cultivation_type',
-            getattr(self.instance, 'cultivation_type', '') if self.instance else '',
-        )
-        if cultivation_types is None:
-            cultivation_types = [legacy_cultivation_type] if legacy_cultivation_type else []
         if not isinstance(cultivation_types, list):
             errors['cultivation_types'] = 'Cultivation types must be a list.'
             return cultivation_types
         normalized_types = [str(item).strip() for item in cultivation_types if str(item).strip()]
-        allowed_types = {'pre_cultivation', 'direct_sowing'}
-        if not normalized_types and self._creates_inheriting_variety(attrs):
-            # Left empty, a new linked Sorte inherits its Kultur's cultivation
-            # types; the default below would override them (e.g. a carrot
-            # variety imported from a sheet without that column).
-            return cultivation_types
+        if not normalized_types and legacy_type and 'cultivation_types' not in attrs:
+            normalized_types = [legacy_type]
+        if not normalized_types and self._is_linked_variety(attrs):
+            # Left empty on a linked Sorte (on create, omitted on update, or
+            # explicitly reset via [] / null), the variety inherits its general
+            # Kultur's cultivation types instead of defaulting to pre_cultivation.
+            if has_explicit_input:
+                attrs['cultivation_types'] = []
+                attrs['cultivation_type'] = ''
+            return []
         if not normalized_types:
             normalized_types = ['pre_cultivation']
+        allowed_types = {'pre_cultivation', 'direct_sowing'}
         if len(set(normalized_types)) != len(normalized_types):
             errors['cultivation_types'] = 'Cultivation types must be unique.'
         elif any(item not in allowed_types for item in normalized_types):
@@ -1796,7 +1857,7 @@ class CropSerializer(serializers.ModelSerializer):
         else:
             attrs['cultivation_types'] = normalized_types
             attrs['cultivation_type'] = normalized_types[0]
-        return cultivation_types
+        return normalized_types
 
     def _apply_seed_requirements_alias(
         self,
@@ -1885,7 +1946,7 @@ class CropSerializer(serializers.ModelSerializer):
         seed_requirements: dict[str, Any],
     ) -> str | None:
         """Return a method-level validation error for the seed requirements object."""
-        target_types = set(attrs.get('cultivation_types') or cultivation_types or [])
+        target_types = set(self._effective_cultivation_types(attrs, cultivation_types))
         allowed_methods = set(self._seed_requirement_method_fields())
         unknown_methods = set(seed_requirements) - allowed_methods
         if unknown_methods:
@@ -1989,7 +2050,7 @@ class CropSerializer(serializers.ModelSerializer):
         if not isinstance(seed_rate_by_cultivation, dict):
             errors['seed_rate_by_cultivation'] = 'Seed rate by cultivation must be an object.'
             return
-        target_types = set(attrs.get('cultivation_types') or cultivation_types or [])
+        target_types = set(self._effective_cultivation_types(attrs, cultivation_types))
         if not set(seed_rate_by_cultivation.keys()).issubset(target_types):
             errors['seed_rate_by_cultivation'] = 'Seed rate keys must be subset of cultivation_types.'
         else:
@@ -2038,7 +2099,7 @@ class CropSerializer(serializers.ModelSerializer):
             'seed_rate_pre_cultivation_unit',
             getattr(self.instance, 'seed_rate_pre_cultivation_unit', None) if self.instance else None,
         )
-        active_types = set(attrs.get('cultivation_types') or cultivation_types or [])
+        active_types = set(self._effective_cultivation_types(attrs, cultivation_types))
         direct_unit = _normalize_seed_rate_unit_value(direct_unit)
         pre_unit = _normalize_seed_rate_unit_value(pre_unit)
         if 'seed_rate_direct_unit' in attrs:

@@ -509,7 +509,12 @@ Enums: `nutrient_demand` (`low`/`medium`/`high`), `harvest_method`
 (`per_plant`/`per_sqm`), `seed_type` (`open_pollinated`/`f1_hybrid`, empty means
 unknown, rejected on a row without a variety), `cultivation_types`
 (`pre_cultivation`/`direct_sowing`). German spellings (`hoch`, `Anzucht`,
-`Direktsaat`) are normalized; anything else is rejected.
+`Direktsaat`) are normalized; anything else is rejected. On a variety linked to
+a crop species, omitting `cultivation_types` leaves an empty own list untouched
+so it continues inheriting from its general crop, and sending `[]` or `null`
+resets it to inherit (restoring `cultivation_type` / `cultivation_types` in
+`inherited_fields` and `effective_values`); general and unlinked crops still
+default an empty list or `null` to `["pre_cultivation"]`.
 
 ## Validation rules
 

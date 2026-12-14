@@ -66,15 +66,21 @@ describe('graphical bed labels', () => {
     expect(screen.queryByTestId('bed-phase-label-1-1')).not.toBeInTheDocument();
   });
 
-  it('reserves the drawn name, task badge and rows that crop labels must leave free (#2347)', () => {
+  it('reserves the drawn name, task badge and rows that crop labels must leave free (#2347, #2562)', () => {
     const geometry = getBedLabelGeometry(bed, 1, { cropCount: 1, taskCount: 4, urgency: 'upcoming', tasksShown: true });
     expect(geometry).toMatchObject({ cropRow: true, taskRows: 2, moreTasksRow: true });
     expect(geometry.badgeWidth).toBeGreaterThan(0);
     expect(geometry.reserved).toEqual([
-      { x: 190 - geometry.badgeWidth, y: 4, width: geometry.badgeWidth, height: 14 },
+      { x: 190 - geometry.badgeWidth, y: 3, width: geometry.badgeWidth, height: 16 },
       { x: 4, y: 4, width: 190 - geometry.badgeWidth - 8, height: 12 },
       { x: 4, y: 19, width: 182, height: 3 * 15 + 12 },
     ]);
+    const twoDigit = getBedLabelGeometry(bed, 1, { cropCount: 1, taskCount: 12, urgency: 'upcoming', tasksShown: true });
+    const threeDigit = getBedLabelGeometry(bed, 1, { cropCount: 1, taskCount: 120, urgency: 'upcoming', tasksShown: true });
+    expect(twoDigit.badgeText).toBe('◷ 12');
+    expect(threeDigit.badgeText).toBe('◷ 120');
+    expect(twoDigit.badgeWidth).toBeGreaterThan(geometry.badgeWidth);
+    expect(threeDigit.badgeWidth).toBeGreaterThan(twoDigit.badgeWidth);
     // Without rows the name sits in the middle of the bed.
     const plain = getBedLabelGeometry(bed, 1, { cropCount: 0, taskCount: 0, urgency: null, tasksShown: false });
     expect(plain.reserved).toEqual([{ x: 4, y: (115 - 12) / 2, width: 182, height: 12 }]);

@@ -792,6 +792,28 @@ class Crop(TimestampedModel):
             if getattr(self, field_name) == '-':
                 setattr(self, field_name, None)
 
+    def _is_linked_variety(self) -> bool:
+        return self.crop_species_id is not None and bool((self.variety or '').strip())
+
+    def _effective_cultivation_types(self) -> list[str]:
+        if self.cultivation_types:
+            return list(self.cultivation_types)
+        if self.cultivation_type:
+            return [self.cultivation_type]
+        if self._is_linked_variety() and self.project_id:
+            from farm.services.crop_inheritance import find_general_crop
+
+            general = find_general_crop(
+                self.project_id,
+                self.crop_species_id,
+                exclude_pk=self.pk,
+            )
+            if general is not None:
+                if general.cultivation_types:
+                    return list(general.cultivation_types)
+                return [general.cultivation_type] if general.cultivation_type else []
+        return []
+
     def _clean_cultivation_types(self, errors: dict[str, str]) -> None:
         """Normalize cultivation_types and keep cultivation_type consistent with it."""
         if not isinstance(self.cultivation_types, list):
@@ -800,6 +822,10 @@ class Crop(TimestampedModel):
         normalized_types = [str(item).strip() for item in self.cultivation_types if str(item).strip()]
         if not normalized_types and self.cultivation_type:
             normalized_types = [self.cultivation_type]
+        if not normalized_types and self._is_linked_variety():
+            self.cultivation_types = []
+            self.cultivation_type = ''
+            return
         if not normalized_types:
             normalized_types = ['pre_cultivation']
         if len(set(normalized_types)) != len(normalized_types):
@@ -837,7 +863,7 @@ class Crop(TimestampedModel):
             errors['seed_rate_by_cultivation'] = 'Seed rate by cultivation must be an object.'
             return
         key_set = set(self.seed_rate_by_cultivation.keys())
-        if not key_set.issubset(set(self.cultivation_types or [])):
+        if not key_set.issubset(set(self._effective_cultivation_types())):
             errors['seed_rate_by_cultivation'] = 'Seed rate by cultivation keys must be a subset of cultivation_types.'
         for method, payload in self.seed_rate_by_cultivation.items():
             if not isinstance(payload, dict):
@@ -883,7 +909,7 @@ class Crop(TimestampedModel):
             and self.seed_rate_direct_unit not in self.DIRECT_SOWING_SEED_RATE_UNITS
         ):
             errors['seed_rate_direct_unit'] = 'Direct sowing seed rate unit is unsupported.'
-        has_direct = 'direct_sowing' in (self.cultivation_types or [])
+        has_direct = 'direct_sowing' in self._effective_cultivation_types()
         if has_direct and self.seed_rate_direct_value is not None and not self.seed_rate_direct_unit:
             errors['seed_rate_direct_unit'] = 'Direct sowing seed rate unit is required when direct sowing value is set.'
 
@@ -896,7 +922,7 @@ class Crop(TimestampedModel):
             and self.seed_rate_pre_cultivation_unit not in self.PRE_CULTIVATION_AUTO_SEED_RATE_UNITS
         ):
             errors['seed_rate_pre_cultivation_unit'] = 'Pre-cultivation seed rate unit is unsupported.'
-        has_pre = 'pre_cultivation' in (self.cultivation_types or [])
+        has_pre = 'pre_cultivation' in self._effective_cultivation_types()
         if has_pre and self.seed_rate_pre_cultivation_value is not None and not self.seed_rate_pre_cultivation_unit:
             errors['seed_rate_pre_cultivation_unit'] = 'Pre-cultivation seed rate unit is required when pre-cultivation value is set.'
 
