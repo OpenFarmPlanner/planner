@@ -84,6 +84,7 @@ vi.mock('../crops/sections/BasicInfoSection', () => ({
     onFirstVarietyCommit,
     identityRowControl,
     existingCropHint,
+    botanicalNameFallbackHint,
   }: {
     formData: Partial<Crop>;
     errors: Record<string, string>;
@@ -102,8 +103,10 @@ vi.mock('../crops/sections/BasicInfoSection', () => ({
     onFirstVarietyCommit?: (variety: string, reason?: 'selectOption') => void;
     identityRowControl?: ReactNode;
     existingCropHint?: ReactNode;
+    botanicalNameFallbackHint?: string;
   }) => (
     <div>
+      <span data-testid="botanical-fallback-hint">{botanicalNameFallbackHint ?? ''}</span>
       <input
         aria-label="name-input"
         value={formData.name ?? ''}
@@ -387,6 +390,26 @@ describe('CropForm', () => {
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Butternut' }), undefined);
+  });
+
+  it('shows the species scientific name as the Latin-name hint only while that species is linked', async () => {
+    render(
+      <CropForm
+        crop={{
+          ...CROP_A, name: 'Karotte', crop_species: 5, crop_display_name: 'Karotte',
+          botanical_name: '', crop_species_scientific_name: 'Daucus carota',
+        }}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        onCancel={() => {}}
+      />,
+    );
+
+    expect(screen.getByTestId('botanical-fallback-hint')).toHaveTextContent('Daucus carota');
+
+    fireEvent.change(screen.getByLabelText('name-input'), { target: { value: 'Pastinake' } });
+
+    await waitFor(() => expect(screen.getByTestId('botanical-fallback-hint')).toHaveTextContent(''));
+    expect(screen.getByTestId('botanical-fallback-hint')).toBeEmptyDOMElement();
   });
 
   it('falls back to crop.name when there is no linked species', async () => {
