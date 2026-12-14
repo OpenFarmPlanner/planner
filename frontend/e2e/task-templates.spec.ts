@@ -106,7 +106,7 @@ test('crop detail lists keep localized values and actions usable at narrow width
             const productBounds = (await offer.getByText(product, { exact: true }).boundingBox())!;
             const packageBounds = (await offer.getByText('25 ' + text.detail.packageUnits.grams, { exact: false }).boundingBox())!;
             const offerAction = (await offer.getByRole('button').boundingBox())!;
-            expect(packageBounds.y).toBeGreaterThan(productBounds.y + productBounds.height);
+            expect(packageBounds.x).toBeGreaterThan(productBounds.x + productBounds.width);
             expect(offerAction.x).toBeGreaterThan(packageBounds.x + packageBounds.width);
           }
         }

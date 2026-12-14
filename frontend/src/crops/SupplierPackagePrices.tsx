@@ -8,7 +8,11 @@ import { useTranslation } from '../i18n';
 import { formatOfferPrice } from '../utils/currency';
 import { formatNumber, formatPackageSizes } from './cropDetailFormatters';
 
-const blockSx = { gridColumn: '1 / -1', minWidth: 0, maxWidth: '24em', overflowWrap: 'normal' } as const;
+// Full metadata row while the list is narrow; beside the other values (as before) once the list container is wide.
+const blockSx = {
+  gridColumn: '1 / -1', minWidth: 0, maxWidth: '24em', overflowWrap: 'normal',
+  '@container (min-width: 56rem)': { gridColumn: 'auto' },
+} as const;
 const rowSx = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 1.5, minWidth: 0, py: 0.125 } as const;
 const priceSx = { flexShrink: 0, textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 
