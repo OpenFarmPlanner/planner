@@ -224,10 +224,13 @@
   },
   "runtime": {
     "applicationUpdatedFallback": "No se ha podido actualizar la aplicación automáticamente. Vuelve a cargar la página.",
-    "routeErrorFallback": "No se ha podido restaurar la página automáticamente. Vuelve a cargar la página.",
+    "routeErrorFallback": "No se ha podido mostrar la página.",
+    "sectionErrorFallback": "No se ha podido mostrar esta sección. Vuelve a cargar la página o elige otra sección en el menú.",
     "serverUnavailable": "Ahora mismo no se puede acceder al servidor. Inténtalo de nuevo en un momento.",
     "reloadAction": "Volver a cargar la página",
-    "retryAction": "Reintentar"
+    "retryAction": "Reintentar",
+    "goToDashboardAction": "Ir al panel",
+    "goToHomeAction": "Inicio"
   },
   "language": {
     "label": "Idioma",

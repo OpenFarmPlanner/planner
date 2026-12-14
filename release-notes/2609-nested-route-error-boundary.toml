@@ -1,0 +1,31 @@
+id = "2609-nested-route-error-boundary"
+category = "fixed"
+highlight = false
+
+[text.de]
+title = "Navigation bleibt bei Seitenfehlern nutzbar"
+summary = "Tritt auf einer App-Seite ein Fehler auf, bleibt das Menü bedienbar; die äußere Fehlerseite bietet zudem einen Weg zur Übersicht oder Startseite."
+
+[text.en]
+title = "Navigation stays usable when a page fails"
+summary = "Errors on an app page now appear inside the content area so the menu stays usable; the outer error page also links back to the dashboard or home."
+
+[text.fr]
+title = "La navigation reste utilisable en cas d’erreur de page"
+summary = "En cas d’erreur sur une page de l’application, le menu reste utilisable et la page d’erreur globale propose un retour au tableau de bord ou à l’accueil."
+
+[text.es]
+title = "La navegación sigue usable si falla una página"
+summary = "Si falla una página de la aplicación, el menú sigue disponible y la página de error general ofrece un enlace al panel o al inicio."
+
+[text.it]
+title = "La navigazione resta utilizzabile in caso di errore"
+summary = "Se si verifica un errore in una pagina dell’app, il menu resta utilizzabile e la pagina di errore esterna rimanda alla panoramica o alla pagina iniziale."
+
+[text.pt]
+title = "A navegação mantém-se utilizável quando uma página falha"
+summary = "Se ocorrer um erro numa página da aplicação, o menu mantém-se utilizável e a página de erro externa liga de volta à visão geral ou à página inicial."
+
+[text.nl]
+title = "Navigatie blijft bruikbaar bij een paginafout"
+summary = "Bij een fout op een app-pagina blijft het menu bruikbaar; de buitenste foutpagina biedt ook een weg terug naar het overzicht of de startpagina."

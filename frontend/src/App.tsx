@@ -8,7 +8,7 @@
  * @returns The main App component with routing
  */
 
-import { createBrowserRouter, Outlet, redirect, useLocation, Navigate, type RouteObject } from 'react-router';
+import { createBrowserRouter, Outlet, redirect, useLocation, useOutletContext, Navigate, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import React, { Suspense, useEffect, useMemo } from 'react';
 import ProtectedRoute from './auth/ProtectedRoute';
@@ -23,6 +23,7 @@ import RootLayout from './navigation/RootLayout';
 // See docs/seo-and-indexing.md. Cost: ~12 KB (~4 KB gzip) folded into the
 // main chunk, which loads before anything else regardless.
 import HomePage from './pages/public/HomePage';
+import type { RootLayoutOutletContext } from './navigation/topbarTypes';
 export type { RootLayoutOutletContext, TopbarContextAction } from './navigation/topbarTypes';
 import { buildInvitationAcceptPath } from './pages/invitationAcceptance';
 import { resolveRouterBasename } from './routerBasename';
@@ -144,6 +145,13 @@ function RootSeoLayout() {
   );
 }
 
+// Preserves RootLayoutOutletContext across the nested error boundary segment;
+// a pathless route without an element would drop the parent outlet context.
+function AppContentOutlet() {
+  const outletContext = useOutletContext<RootLayoutOutletContext>();
+  return <Outlet context={outletContext} />;
+}
+
 function createAppRouter(basename: string) {
   return createBrowserRouter([
     {
@@ -209,42 +217,48 @@ function createAppRouter(basename: string) {
               element: <RootLayout />,
               children: [
                 {
-                  index: true,
-                  loader: () => redirect('/app/dashboard'),
+                  element: <AppContentOutlet />,
+                  errorElement: <RouteErrorBoundary surface="content" />,
+                  children: [
+                    {
+                      index: true,
+                      loader: () => redirect('/app/dashboard'),
+                    },
+                    { path: 'dashboard', handle: routeHandle('dashboard'), element: withLazyFallback(<Dashboard />) },
+                    { path: 'locations', handle: routeHandle('areas'), element: withLazyFallback(<Locations />) },
+                    { path: 'graphic-planning', handle: routeHandle('areas'), element: withLazyFallback(<FieldsBedsPage />) },
+                    { path: 'fields-beds', handle: routeHandle('areas'), element: withLazyFallback(<FieldsBedsPage />) },
+                    {
+                      path: 'fields-beds/:entityType/:entityId', handle: routeHandle('areas'),
+                      element: withLazyFallback(<GrowingAreaDetailPage />),
+                    },
+                    { path: 'crops', handle: routeHandle('crops'), element: withLazyFallback(<Crops />) },
+                    // Deprecated pre-"Crop" route. Bookmarks and pasted links to
+                    // it are out in the wild; without this they would fall through
+                    // to the catch-all and land on the dashboard. The query string
+                    // carries the selection, so it has to survive the redirect.
+                    {
+                      path: 'cultures', handle: routeHandle('crops'),
+                      loader: ({ request }) =>
+                        redirect(`/app/crops${new URL(request.url).search}`),
+                    },
+                    { path: 'crop-library', handle: routeHandle('library'), element: withLazyFallback(<PublicCropLibraryPage />) },
+                    { path: 'public-library-moderation', handle: routeHandle('library'), element: withLazyFallback(<PublicLibraryModerationPage />) },
+                    { path: 'anbauplaene/:plantingPlanId?', handle: routeHandle('planting_plans'), element: withLazyFallback(<PlantingPlansRoute />) },
+                    { path: 'suppliers', handle: routeHandle('suppliers'), element: withLazyFallback(<Suppliers />) },
+                    { path: 'planting-plans/:plantingPlanId?', handle: routeHandle('planting_plans'), element: withLazyFallback(<PlantingPlansRoute />) },
+                    { path: 'gantt-chart', handle: routeHandle('calendar'), element: withLazyFallback(<GanttChart />) },
+                    { path: 'yield-overview', handle: routeHandle('harvest'), element: withLazyFallback(<YieldOverviewPage />) },
+                    { path: 'harvests', handle: routeHandle('harvest'), element: withLazyFallback(<HarvestsPage />) },
+                    { path: 'seed-demand', handle: routeHandle('demand'), element: withLazyFallback(<SeedDemandPage />) },
+                    { path: 'young-plant-demand', handle: routeHandle('demand'), element: withLazyFallback(<YoungPlantDemandPage />) },
+                    { path: 'project-selection', handle: routeHandle('projects'), element: withLazyFallback(<ProjectSelectionPage />) },
+                    { path: 'account-settings', handle: routeHandle('auth'), element: withLazyFallback(<AccountSettingsPage />) },
+                    { path: 'notifications', handle: routeHandle('notifications'), element: withLazyFallback(<NotificationHistoryPage />) },
+                    { path: 'project-settings', handle: routeHandle('projects'), element: withLazyFallback(<ProjectSettingsPage />) },
+                    { path: '*', element: <Navigate to="/app/dashboard" replace /> },
+                  ],
                 },
-                { path: 'dashboard', handle: routeHandle('dashboard'), element: withLazyFallback(<Dashboard />) },
-                { path: 'locations', handle: routeHandle('areas'), element: withLazyFallback(<Locations />) },
-                { path: 'graphic-planning', handle: routeHandle('areas'), element: withLazyFallback(<FieldsBedsPage />) },
-                { path: 'fields-beds', handle: routeHandle('areas'), element: withLazyFallback(<FieldsBedsPage />) },
-                {
-                  path: 'fields-beds/:entityType/:entityId', handle: routeHandle('areas'),
-                  element: withLazyFallback(<GrowingAreaDetailPage />),
-                },
-                { path: 'crops', handle: routeHandle('crops'), element: withLazyFallback(<Crops />) },
-                // Deprecated pre-"Crop" route. Bookmarks and pasted links to
-                // it are out in the wild; without this they would fall through
-                // to the catch-all and land on the dashboard. The query string
-                // carries the selection, so it has to survive the redirect.
-                {
-                  path: 'cultures', handle: routeHandle('crops'),
-                  loader: ({ request }) =>
-                    redirect(`/app/crops${new URL(request.url).search}`),
-                },
-                { path: 'crop-library', handle: routeHandle('library'), element: withLazyFallback(<PublicCropLibraryPage />) },
-                { path: 'public-library-moderation', handle: routeHandle('library'), element: withLazyFallback(<PublicLibraryModerationPage />) },
-                { path: 'anbauplaene/:plantingPlanId?', handle: routeHandle('planting_plans'), element: withLazyFallback(<PlantingPlansRoute />) },
-                { path: 'suppliers', handle: routeHandle('suppliers'), element: withLazyFallback(<Suppliers />) },
-                { path: 'planting-plans/:plantingPlanId?', handle: routeHandle('planting_plans'), element: withLazyFallback(<PlantingPlansRoute />) },
-                { path: 'gantt-chart', handle: routeHandle('calendar'), element: withLazyFallback(<GanttChart />) },
-                { path: 'yield-overview', handle: routeHandle('harvest'), element: withLazyFallback(<YieldOverviewPage />) },
-                { path: 'harvests', handle: routeHandle('harvest'), element: withLazyFallback(<HarvestsPage />) },
-                { path: 'seed-demand', handle: routeHandle('demand'), element: withLazyFallback(<SeedDemandPage />) },
-                { path: 'young-plant-demand', handle: routeHandle('demand'), element: withLazyFallback(<YoungPlantDemandPage />) },
-                { path: 'project-selection', handle: routeHandle('projects'), element: withLazyFallback(<ProjectSelectionPage />) },
-                { path: 'account-settings', handle: routeHandle('auth'), element: withLazyFallback(<AccountSettingsPage />) },
-                { path: 'notifications', handle: routeHandle('notifications'), element: withLazyFallback(<NotificationHistoryPage />) },
-                { path: 'project-settings', handle: routeHandle('projects'), element: withLazyFallback(<ProjectSettingsPage />) },
-                { path: '*', element: <Navigate to="/app/dashboard" replace /> },
               ],
             },
           ],
