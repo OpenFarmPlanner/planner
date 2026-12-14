@@ -342,6 +342,7 @@ export function CropsPublishingWizardDialog({
       setLinkConfirmLoadingId(null);
       setLinkConfirmError('');
       setLinkConfirmSubmitting(false);
+      setDistinctReason('');
       setSyncSubmitting(false);
       setSyncError('');
       setSourceState(createEmptyContributorSourcesState());

@@ -1006,6 +1006,48 @@ describe('CropsPublishingWizardDialog', () => {
       }));
     });
 
+    it('starts with an empty explanation when reopened', async () => {
+      publishPreviewMock.mockResolvedValue(hintPreview({ name_suggestions: [suggestion] }));
+      const onPublish = vi.fn();
+      const user = userEvent.setup();
+      const wizard = (open: boolean) => (
+        <MemoryRouter>
+          <CropsPublishingWizardDialog
+            open={open}
+            crop={NANTAISE}
+            termsAlreadyAccepted
+            publishing={false}
+            onClose={vi.fn()}
+            onPublish={onPublish}
+            onLinkPublicCrop={vi.fn().mockResolvedValue(true)}
+            onSyncPublicCrop={vi.fn().mockResolvedValue({ success: true })}
+          />
+        </MemoryRouter>
+      );
+
+      const view = render(wizard(true));
+      await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
+      await selectSpeciesOption('Tomate');
+      await user.type(
+        within(await screen.findByTestId('publish-name-hints'))
+          .getByRole('textbox', { name: /Warum ist es eine eigene Sorte/ }),
+        'Andere Züchtung',
+      );
+
+      view.rerender(wizard(false));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      view.rerender(wizard(true));
+      await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
+      await selectSpeciesOption('Tomate');
+
+      expect(within(await screen.findByTestId('publish-name-hints'))
+        .getByRole('textbox', { name: /Warum ist es eine eigene Sorte/ })).toHaveValue('');
+      await user.click(await findEnabledPublishButton());
+      expect(onPublish).toHaveBeenCalledWith(expect.not.objectContaining({
+        proposalReason: expect.anything(),
+      }));
+    });
+
     it('publishes without an explanation when the contributor gives none', async () => {
       publishPreviewMock.mockResolvedValue(hintPreview({ name_suggestions: [suggestion] }));
       const onPublish = vi.fn();
