@@ -53,8 +53,7 @@ matcher is `isRowSaveEnterShortcut` / `isRowSaveShortcut` in
 Both grids set `defaultMuiPrevented`, because MUI would otherwise treat
 Ctrl+Enter as a plain Enter and move on to the cell below. `EditableDataGrid`
 saves through `saveRowFromShortcut` (the same `saveRow` path as Ctrl+S, one
-save in flight per row, auto-repeat ignored, focus returned to the edited cell
-afterwards); the hierarchy goes through `stopEditingRow`, the click-away path,
+save in flight per row, auto-repeat ignored, focus behavior as before); the hierarchy goes through `stopEditingRow`, the click-away path,
 so incomplete drafts keep their dialog and a rejected save keeps the row in
 edit mode. An open option list is portaled, but React still bubbles its keydown
 through the cell: MUI's `MenuItem` first picks the focused option (Enter on a

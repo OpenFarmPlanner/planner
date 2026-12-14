@@ -1711,20 +1711,18 @@ export function EditableDataGrid<T extends EditableRow>({
   );
 
   const rowShortcutSaveInFlightRef = useRef(new Set<string>());
-  const saveRowFromShortcut = useCallback(async (rowId: GridRowId, field: string): Promise<void> => {
+  const saveRowFromShortcut = useCallback(async (rowId: GridRowId): Promise<void> => {
     const rowKey = String(rowId);
     if (rowShortcutSaveInFlightRef.current.has(rowKey)) {
       return;
     }
     rowShortcutSaveInFlightRef.current.add(rowKey);
     try {
-      if (await handleSaveRow(rowId)) {
-        focusKeyboardNavigableCell(rowId, field, { startEdit: false });
-      }
+      await handleSaveRow(rowId);
     } finally {
       rowShortcutSaveInFlightRef.current.delete(rowKey);
     }
-  }, [focusKeyboardNavigableCell, handleSaveRow]);
+  }, [handleSaveRow]);
 
   const handleSelectEditMenuClose = useCallback((rowId: GridRowId, _field: string, event: unknown): void => {
     const rowMode = rowModesModel[rowId] ?? rowModesModel[String(rowId)];
@@ -3286,7 +3284,7 @@ export function EditableDataGrid<T extends EditableRow>({
               // MUI would treat Ctrl+Enter as a plain Enter (save and move down).
               event.defaultMuiPrevented = true;
               if (!event.repeat) {
-                void saveRowFromShortcut(params.id, params.field);
+                void saveRowFromShortcut(params.id);
               }
             }
           }}
