@@ -782,10 +782,14 @@ export interface CropLibraryContributionGroupRoute {
   reason: CropLibraryContributionRouteReason;
 }
 
+/**
+ * Routing recorded for a contribution. Contributions created before routing
+ * was stored are serialized as `{}`, so every member may be absent (#2602).
+ */
 export type CropLibraryContributionRouting = {
-  whole_review_reason: CropLibraryContributionRouteReason | null;
+  whole_review_reason?: CropLibraryContributionRouteReason | null;
   whole_live_reason?: CropLibraryContributionRouteReason | null;
-  groups: CropLibraryContributionGroupRoute[];
+  groups?: CropLibraryContributionGroupRoute[];
 };
 
 /** Which field groups of one submission went live and which wait for review (#2419). */

@@ -350,6 +350,30 @@ describe('MyContributionsView', () => {
     expect(reviewLine).not.toHaveTextContent('Konto mit Prüfpflicht');
   });
 
+  it.each([
+    ['pending', { ...PARTIAL_DETAIL, id: 107, status: 'pending' as const, routing: {} }],
+    ['live', { ...LIVE_DETAIL, id: 108, routing: {} }],
+  ])('opens a legacy %s contribution with empty routing without crashing (#2602)', async (_label, legacy: CropLibraryContributionDetail) => {
+    apiMocks.myContributions.mockResolvedValue({
+      data: {
+        ...LIST_RESPONSE,
+        count: 1,
+        status_counts: { ...LIST_RESPONSE.status_counts, all: 1 },
+        results: [legacy],
+      },
+    });
+    apiMocks.myContribution.mockResolvedValue({ data: legacy });
+    const user = userEvent.setup();
+    renderView();
+
+    await waitFor(() => expect(screen.getByTestId(`contribution-row-${legacy.id}`)).toBeInTheDocument());
+    await user.click(screen.getByTestId(`contribution-open-${legacy.id}`));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('contribution-detail-status')).toBeInTheDocument();
+    expect(within(dialog).queryByTestId('contribution-review-reasons')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('contribution-live-reasons')).not.toBeInTheDocument();
+  });
+
   it('offers a back link to the crop library only when a handler is given', async () => {
     const onBack = vi.fn();
     const { unmount } = renderView({ onBack });
