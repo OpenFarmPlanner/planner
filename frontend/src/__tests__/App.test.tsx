@@ -212,7 +212,7 @@ describe('App', () => {
   });
 
   it('renders public home page on root path', async () => {
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     expect(await screen.findByText('OpenFarmPlanner')).toBeInTheDocument();
     // "Anmelden" appears both in the sticky topbar and in the hero actions.
@@ -226,7 +226,7 @@ describe('App', () => {
     // as a blank Suspense fallback, since that would wipe the build-time
     // prerendered hero image out of the DOM until a lazy chunk round-trips.
     // See docs/seo-and-indexing.md.
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     expect(screen.getByText('OpenFarmPlanner')).toBeInTheDocument();
   });
@@ -241,7 +241,7 @@ describe('App', () => {
       return demoUser;
     });
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await user.click(await screen.findByRole('button', { name: 'Demo ohne Registrierung ansehen' }));
 
@@ -254,7 +254,7 @@ describe('App', () => {
   it('renders the shareable demo link without starting a session automatically', async () => {
     window.history.pushState({}, '', '/demo');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     expect(await screen.findByRole('heading', { name: 'Demo ausprobieren' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Demo jetzt starten' })).toBeInTheDocument();
@@ -272,7 +272,7 @@ describe('App', () => {
       return demoUser;
     });
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await user.click(await screen.findByRole('button', { name: 'Demo jetzt starten' }));
 
@@ -288,7 +288,7 @@ describe('App', () => {
       resolveRequest = resolve;
     }));
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     const button = await screen.findByRole('button', { name: 'Demo ohne Registrierung ansehen' });
     fireEvent.click(button);
@@ -318,7 +318,7 @@ describe('App', () => {
       payload: { retry_after: 1 },
     }));
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     const heroDemoButton = await screen.findByRole('button', { name: 'Demo ohne Registrierung ansehen' });
     // The hero pill shows the short label; the full meaning is its accessible name.
@@ -346,7 +346,7 @@ describe('App', () => {
       payload: { retry_after: 30 },
     }));
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Demo ohne Registrierung ansehen' }));
 
@@ -366,7 +366,7 @@ describe('App', () => {
       payload: { retry_after: 'later' },
     }));
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Demo ohne Registrierung ansehen' }));
 
@@ -379,7 +379,7 @@ describe('App', () => {
   it('shows a network-specific error when the public guest demo is unreachable', async () => {
     authState.startGuestDemo.mockRejectedValueOnce(new AuthApiError('network', { isNetworkError: true }));
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Demo ohne Registrierung ansehen' }));
 
@@ -391,7 +391,7 @@ describe('App', () => {
   it('shows a server-specific error when the public guest demo fails on the backend', async () => {
     authState.startGuestDemo.mockRejectedValueOnce(new AuthApiError('server', { status: 500 }));
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Demo ohne Registrierung ansehen' }));
 
@@ -406,7 +406,7 @@ describe('App', () => {
       code: 'unexpected_response',
     }));
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Demo ohne Registrierung ansehen' }));
 
@@ -420,7 +420,7 @@ describe('App', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     authState.startGuestDemo.mockRejectedValueOnce(new Error('boom'));
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await user.click(await screen.findByRole('button', { name: 'Demo ohne Registrierung ansehen' }));
 
@@ -432,7 +432,7 @@ describe('App', () => {
   it('renders imprint route', async () => {
     window.history.pushState({}, '', '/impressum');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     expect(await screen.findByRole('heading', { name: 'Impressum' })).toBeInTheDocument();
   });
@@ -440,7 +440,7 @@ describe('App', () => {
   it('renders privacy route', async () => {
     window.history.pushState({}, '', '/datenschutz');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     expect(await screen.findByRole('heading', { name: 'Datenschutzerklärung' })).toBeInTheDocument();
   });
@@ -464,7 +464,7 @@ describe('App', () => {
     authState.activeProjectId = null;
     window.history.pushState({}, '', '/app/anbauplaene');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     // Without any project, project-dependent nav items stay visible for
     // onboarding but are disabled — not real navigable links — until a
@@ -498,7 +498,7 @@ describe('App', () => {
     authState.activeProjectId = null;
     window.history.pushState({}, '', '/app/anbauplaene');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     // Still visible, so new users can see what OpenFarmPlanner offers...
     const cropLabel = await screen.findByText(translations.navigation.crops);
@@ -532,7 +532,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/locations');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     const logoLinks = await screen.findAllByRole('link', { name: 'Zur Übersicht' });
     expect(logoLinks[0]).toHaveAttribute('href', '/app/dashboard');
@@ -556,7 +556,7 @@ describe('App', () => {
     };
     window.history.pushState({}, '', '/app');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
     fireEvent.click(await screen.findByLabelText('Mehr'));
     expect(await screen.findByText('Kontoeinstellungen')).toBeInTheDocument();
     expect(screen.getByText('Projekteinstellungen')).toBeInTheDocument();
@@ -571,7 +571,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', path);
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
   });
@@ -602,7 +602,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/cultures');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await screen.findByRole('heading', { level: 1, name: 'Meine Kulturen' });
     expect(window.location.pathname).toBe('/app/crops');
@@ -613,7 +613,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/cultures?cultureId=1&tab=details');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await screen.findByRole('heading', { level: 1, name: 'Meine Kulturen' });
     expect(window.location.pathname).toBe('/app/crops');
@@ -626,7 +626,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/project-settings');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await screen.findByRole('heading', { level: 1, name: 'Projekteinstellungen' });
     expect(screen.getAllByRole('heading', { name: 'Projekteinstellungen' })).toHaveLength(1);
@@ -638,7 +638,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/project-settings');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await screen.findByRole('heading', { level: 1, name: 'Projekteinstellungen' });
     expect(screen.getAllByRole('heading', { name: 'Projekteinstellungen' })).toHaveLength(1);
@@ -675,7 +675,7 @@ describe('App', () => {
       authState.user = zeroProjectUser();
       window.history.pushState({}, '', '/app/project-selection');
 
-      render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+      render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
       expect(await screen.findByRole('heading', { name: 'Erstes Projekt starten' })).toBeInTheDocument();
 
       fireEvent.click(await screen.findByLabelText('Mehr'));
@@ -696,7 +696,7 @@ describe('App', () => {
       authState.user = zeroProjectUser();
       window.history.pushState({}, '', '/app/project-selection');
 
-      render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+      render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
       expect(await screen.findByRole('heading', { name: 'Erstes Projekt starten' })).toBeInTheDocument();
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -708,7 +708,7 @@ describe('App', () => {
       authState.user = zeroProjectUser();
       window.history.pushState({}, '', '/app/fields-beds');
 
-      render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+      render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
       expect(await screen.findByRole('heading', { name: 'Erstes Projekt starten' })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/app/project-selection');
@@ -718,7 +718,7 @@ describe('App', () => {
       authState.user = zeroProjectUser();
       window.history.pushState({}, '', '/app/account-settings');
 
-      render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+      render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
       expect(await screen.findByRole('heading', { name: 'Kontoeinstellungen' }, { timeout: 5000 })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/app/account-settings');
@@ -743,7 +743,7 @@ describe('App', () => {
       authState.activeProjectId = 1;
       window.history.pushState({}, '', '/app/account-settings');
 
-      render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+      render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
       expect(await screen.findByRole('heading', { name: 'Kontoeinstellungen' }, { timeout: 5000 })).toBeInTheDocument();
       expect(window.location.pathname).toBe('/app/account-settings');
@@ -755,7 +755,7 @@ describe('App', () => {
     authState.activeProjectId = 9;
     window.history.pushState({}, '', '/app/fields-beds');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     fireEvent.click(await screen.findByLabelText('Mehr'));
     expect(await screen.findByText('Demo verlassen')).toBeInTheDocument();
@@ -782,7 +782,7 @@ describe('App', () => {
     authState.activeProjectId = 9;
     window.history.pushState({}, '', '/app/fields-beds');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     fireEvent.click(await screen.findByLabelText('Mehr'));
     expect(await screen.findByText(/Abmelden/)).toBeInTheDocument();
@@ -794,7 +794,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/dashboard');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     fireEvent.click(await screen.findByLabelText('Mehr'));
     expect(screen.queryByText('Demo verlassen')).not.toBeInTheDocument();
@@ -828,7 +828,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/anbauplaene');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Aktives Projekt wechseln' }));
     expect(await screen.findByText('Projekteinstellungen')).toBeInTheDocument();
     expect(screen.queryByText('Mitglieder verwalten')).not.toBeInTheDocument();
@@ -848,7 +848,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/anbauplaene');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Aktives Projekt wechseln' }));
     fireEvent.click(await screen.findByText('Beta'));
 
@@ -889,7 +889,7 @@ describe('App', () => {
     });
     window.history.pushState({}, '', '/app/dashboard');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Aktives Projekt wechseln' }));
     fireEvent.click(await screen.findByText('Papierkorb (1)'));
 
@@ -917,7 +917,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/dashboard');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Aktives Projekt wechseln' }));
     fireEvent.click(await screen.findByText('Demo-Projekt laden'));
 
@@ -946,7 +946,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/anbauplaene');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Aktives Projekt wechseln' }));
     fireEvent.click(await screen.findByText('Projekteinstellungen'));
 
@@ -972,7 +972,7 @@ describe('App', () => {
     authState.activeProjectId = null;
     window.history.pushState({}, '', '/app/fields-beds');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Aktives Projekt wechseln' }));
     fireEvent.click(await screen.findByText('Neues Projekt'));
     expect(await screen.findByRole('heading', { name: 'Projekt anlegen' })).toBeInTheDocument();
@@ -998,7 +998,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/dashboard');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Aktives Projekt wechseln' }));
     fireEvent.click(await screen.findByText('Neues Projekt'));
 
@@ -1036,7 +1036,7 @@ describe('App', () => {
     authState.activeProjectId = null;
     window.history.pushState({}, '', '/app/crops');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     expect(await screen.findByRole('heading', { name: 'Erstes Projekt starten' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/app/project-selection');
@@ -1062,7 +1062,7 @@ describe('App', () => {
     authState.activeProjectId = null;
     window.history.pushState({}, '', '/app/suppliers?create=1');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     expect(await screen.findByRole('heading', { name: 'Erstes Projekt starten' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '+ Lieferant anlegen' })).not.toBeInTheDocument();
@@ -1095,7 +1095,7 @@ describe('App', () => {
         localStorage.setItem('selectedCropId', '1');
       }
       window.history.pushState({}, '', initialPath);
-      const { unmount } = render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+      const { unmount } = render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
       await screen.findByText('Anbauflächen');
       const fieldsBedsLink = screen
@@ -1126,7 +1126,7 @@ describe('App', () => {
 
   it('redirects unauthenticated users from /app to login', async () => {
     window.history.pushState({}, '', '/app');
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
     expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
   });
 
@@ -1149,7 +1149,7 @@ describe('App', () => {
     authState.activeProjectId = 1;
     window.history.pushState({}, '', '/app/this-does-not-exist');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     await screen.findByText('Anbauflächen');
     // The redirect is part of the routed page, which RootLayout only mounts
@@ -1160,7 +1160,7 @@ describe('App', () => {
   it('redirects unknown top-level routes to home', async () => {
     window.history.pushState({}, '', '/this-page-does-not-exist');
 
-    render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+    render(<ThemeProvider theme={theme}><FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider></ThemeProvider>);
 
     expect(await screen.findByText('OpenFarmPlanner')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');

@@ -27,6 +27,16 @@ La pianificazione usa i buoni e cattivi vicini di una coltura per verificare la 
 - Il **ritardo fino alla prima raccolta** si conta dal trapianto. Con 0 o un campo vuoto la raccolta è possibile dal trapianto.
 - Pianifica alberi e arbusti come piante singole nella vista [grafica](manual:graphic).
 
+## Modelli di attività e attività ricorrenti
+
+In **Modelli di attività** su una coltura definisci lavori singoli o periodici che vengono creati automaticamente come attività individuali nella **Panoramica** per ogni serie di quella coltura:
+
+1. Scegli **Aggiungi modello** sulla coltura e inserisci un **Titolo** e una descrizione facoltativa.
+2. Scegli l’**Evento di riferimento** (**Avvio del vivaio**, **Semina diretta**, **Trapianto**, **Avvia raccolta** o **Termina raccolta**) e lo **Scostamento in giorni** (valori negativi prima dell’evento, positivi dopo, da −3650 a 3650 giorni).
+3. Per lavori ripetitivi — come sarchiatura o sfemminellatura settimanale — attiva **Ripeti**, inserisci l’**Intervallo in giorni** e scegli in **Ripeti fino a** se generare un **Numero di attività** fisso (fino a 1000 per modello e serie) oppure ripetere fino a **Avvia raccolta** o **Termina raccolta**.
+
+Ogni ripetizione viene creata come attività separata che puoi spuntare o spostare indipendentemente. Se elimini un modello in seguito, le attività già completate e le date modificate manualmente vengono mantenute.
+
 ## Biblioteca delle colture
 
 La biblioteca delle colture contiene colture curate dalla comunità che tutti i progetti possono usare.

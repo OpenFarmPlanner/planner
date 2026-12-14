@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import App from '../App';
@@ -6,6 +7,7 @@ import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
 import i18n from '../i18n/config';
 import { createAuthStateMock, createTestUser } from '../test-utils/appHarness';
+import theme from '../theme';
 
 const auth = createAuthStateMock();
 vi.mock('../auth/useAuth', () => ({ useAuth: () => auth }));
@@ -22,7 +24,11 @@ it('offers the crop import menu once the page can handle its actions', async () 
   window.history.pushState({}, '', '/app/crops');
   await i18n.changeLanguage('de');
   const user = userEvent.setup();
-  render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+  render(
+    <ThemeProvider theme={theme}>
+      <FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>
+    </ThemeProvider>,
+  );
 
   await screen.findByRole('banner');
   await vi.waitFor(() => expect(finishLoadingCrops).toBeTypeOf('function'));

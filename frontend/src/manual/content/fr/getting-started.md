@@ -22,6 +22,26 @@ Dans un nouveau projet, la **Vue d’ensemble** affiche la liste « Démarrage
 
 Ensuite, la Vue d’ensemble affiche les tâches de la saison active.
 
+## Mise en place en cinq étapes
+
+Pour configurer votre véritable exploitation, suivez cet ordre :
+
+1. **Définir le projet et le modèle de saison :** vérifiez dans les [Paramètres du projet](manual:projects-and-seasons#saisons) le mois de début de votre saison.
+2. **Créer ou importer les surfaces :** saisissez sites, parcelles et planches sous [Surfaces de culture](manual:growing-areas) ou importez vos tableurs ([Migrer depuis des tableurs](manual:moving-from-spreadsheets)).
+3. **Constituer votre liste de cultures :** importez des cultures depuis la [Bibliothèque de cultures](manual:crops#bibliotheque-de-cultures) ou votre fichier, et ajoutez si besoin des [Modèles de tâches](manual:crops#modeles-de-taches-et-taches-recurrentes).
+4. **Créer vos premières séries :** planifiez vos premières séries sous [Plan de culture](manual:planting-plans) et contrôlez l’occupation et la rotation dans le [Calendrier de culture](manual:planting-plans#calendrier-de-culture).
+5. **Vérifier les besoins et inviter l’équipe :** consultez le [Besoin en semences et en plants](manual:purchasing) et invitez vos collègues dans les [Paramètres du projet](manual:working-as-a-team#roles-et-droits-dans-le-projet).
+
+## Liste pour votre première semaine
+
+- **Jour 1 :** tester la démo ou créer votre projet et vérifier le modèle de saison.
+- **Jour 2 :** saisir vos parcelles et planches (ou au moins un premier bloc) sous [Surfaces de culture](manual:growing-areas).
+- **Jour 3 :** importer vos principales cultures et variétés depuis la [Bibliothèque de cultures](manual:crops#bibliotheque-de-cultures) ou depuis vos tableurs.
+- **Jour 4 :** planifier un premier groupe de cultures dans [Plan de culture](manual:planting-plans) et vérifier le [Calendrier de culture](manual:planting-plans#calendrier-de-culture).
+- **Jour 5 :** passer en revue les tâches dans la **Vue d’ensemble**, inviter une première personne ([Travailler en équipe](manual:working-as-a-team)) et installer OpenFarmPlanner sur votre téléphone.
+
+Pour voir comment toutes ces étapes s’articulent sur l’année, lisez [Une saison avec OpenFarmPlanner](manual:season-cycle) ; pour les définitions, consultez [Termes clés](manual:terms).
+
 ## Les tâches dans la Vue d’ensemble
 
 Vos séries génèrent des tâches de pépinière, de semis, de plantation et de récolte. La Vue d’ensemble les classe en **À faire**, **En cours** et **Terminées**.

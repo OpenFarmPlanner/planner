@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ThemeProvider } from '@mui/material/styles';
 import App from '../App';
 import { CommandProvider } from '../commands/CommandProvider';
 import { FocusManagerProvider } from '../focus/FocusManager';
 import { createAuthStateMock, createTestUser } from '../test-utils/appHarness';
+import theme from '../theme';
 
 // The privacy information notice (#2528) informs only: an existing account
 // sees it once, closing it never records a consent, and the app stays usable.
@@ -22,7 +24,11 @@ const NOTICE = { id: 'trust-moderation-2026-12', effective_date: '2027-01-15' };
 const NOTICE_TITLE = 'Datenschutzhinweise zur Kulturbibliothek';
 
 const renderApp = () =>
-  render(<FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>);
+  render(
+    <ThemeProvider theme={theme}>
+      <FocusManagerProvider><CommandProvider><App /></CommandProvider></FocusManagerProvider>
+    </ThemeProvider>,
+  );
 
 describe('RootLayout privacy information notice', () => {
   beforeEach(() => {

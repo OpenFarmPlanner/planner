@@ -27,6 +27,16 @@ O planeamento usa os bons e maus vizinhos de uma cultura para verificar a consoc
 - Os **anos até à primeira colheita** contam a partir da transplantação. Zero ou um campo vazio permite colher a partir da data de transplantação.
 - Planeie árvores e arbustos como plantas individuais na [vista gráfica](manual:graphic).
 
+## Modelos de tarefas e tarefas recorrentes
+
+Em **Modelos de tarefas** numa cultura define operações culturais pontuais ou periódicas que são criadas automaticamente como tarefas individuais na **Visão geral** para cada série dessa cultura:
+
+1. Escolha **Adicionar modelo** na cultura e introduza um **Título** e uma descrição opcional.
+2. Escolha o **Evento de referência** (**Iniciar viveiro**, **Sementeira direta**, **Transplantação**, **Iniciar colheita** ou **Terminar colheita**) e o **Desfasamento em dias** (valores negativos ficam antes do evento, positivos depois, de −3650 a 3650 dias).
+3. Para trabalhos repetidos — como monda ou desladroamento semanal — ative **Repetir**, indique o **Intervalo em dias** e escolha em **Repetir até** se gera um **Número de tarefas** fixo (até 1000 por modelo e série) ou se repete até **Iniciar colheita** ou **Terminar colheita**.
+
+Cada repetição é criada como uma tarefa separada que pode marcar ou reagendar de forma independente. Se eliminar um modelo mais tarde, as tarefas já concluídas e as datas alteradas manualmente mantêm-se.
+
 ## Biblioteca de culturas
 
 A biblioteca de culturas contém culturas mantidas pela comunidade, que qualquer projeto pode usar.

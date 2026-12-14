@@ -18,4 +18,15 @@ Les séries appartiennent toujours à une **saison**. Ce que vous modifiez dans 
 - Le **?** à côté du titre de la page explique les notions clés de la page et renvoie au chapitre correspondant de ce manuel.
 - `Ctrl` + `K` ou `Alt` + `K` recherche une action ; `?` affiche tous les raccourcis clavier. Voir [Raccourcis clavier et gestes](manual:shortcuts-and-gestures).
 
+## Guide pratique
+
+Six chapitres courts vous accompagnent pour démarrer concrètement sur votre ferme :
+
+- [Premiers pas](manual:getting-started) : tester la démo, créer un compte, mise en place en cinq étapes et liste pour la première semaine.
+- [Une saison avec OpenFarmPlanner](manual:season-cycle) : le cycle annuel de la planification à la récolte et au changement de saison sur une ferme d’exemple.
+- [Migrer depuis des tableurs](manual:moving-from-spreadsheets) : préparation, bon ordre d’importation et différences entre les imports.
+- [Termes clés](manual:terms) : espèce, culture, variété, bibliothèque de cultures, verrouillage, saison et dates prévues/réelles.
+- [Démarrer par domaine](manual:entry-by-role) : points d’entrée courts pour la planification, les récoltes et l’équipe terrain.
+- [Travailler en équipe](manual:working-as-a-team) : rôles, droits et habitudes utiles à la ferme.
+
 > Nouveau ici ? Commencez par les [Premiers pas](manual:getting-started) et essayez tout dans la démo, sans inscription.

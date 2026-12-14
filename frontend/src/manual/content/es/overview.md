@@ -18,4 +18,15 @@ Las series pertenecen siempre a una **temporada**. Lo que cambias en una tabla q
 - El **?** junto al título de la página explica los conceptos clave de la página y enlaza con el capítulo correspondiente de este manual.
 - Con `Ctrl` + `K` o `Alt` + `K` buscas acciones; `?` muestra todos los atajos de teclado. Consulta [Atajos de teclado y gestos](manual:shortcuts-and-gestures).
 
+## Guía práctica
+
+Seis capítulos breves te guían en el uso diario de la finca:
+
+- [Primeros pasos](manual:getting-started): probar la demo, crear cuenta, configuración en cinco pasos y lista para la primera semana.
+- [Una temporada con OpenFarmPlanner](manual:season-cycle): el ciclo anual desde la planificación hasta la cosecha y el cambio de temporada en una finca de ejemplo.
+- [Migrar desde hojas de cálculo](manual:moving-from-spreadsheets): preparación, orden correcto de importación y diferencias entre importaciones.
+- [Términos clave](manual:terms): especie, cultivo, variedad, biblioteca de cultivos, fijar campos, temporada y fechas previstas frente a reales.
+- [Empezar según tu función](manual:entry-by-role): puntos de entrada breves para planificación, cosecha y equipo de campo.
+- [Trabajar en equipo](manual:working-as-a-team): roles, permisos y rutinas útiles en la finca.
+
 > ¿Eres nuevo? Empieza por [Primeros pasos](manual:getting-started) y pruébalo todo en la demo, sin registrarte.
