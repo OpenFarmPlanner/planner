@@ -33,13 +33,26 @@ export function hasOpenAppLayer(): boolean {
   return Boolean(document.querySelector(OPEN_LAYER_SELECTOR));
 }
 
+function hasPendingUserWork(): boolean {
+  if (hasUnsavedWork() || pressedPointers > 0) return true;
+  if (hasOpenAppLayer() || document.querySelector(ACTIVE_EDIT_SELECTOR)) return true;
+  return isTyping(document.activeElement);
+}
+
 /**
  * Whether an app-level overview may open now without interrupting the user:
  * no unsaved edits, drag, open dialog/menu or typing, and the tab is visible.
  */
 export function isSafeAppOpeningPoint(): boolean {
   if (typeof document === 'undefined' || document.visibilityState !== 'visible') return false;
-  if (hasUnsavedWork() || pressedPointers > 0) return false;
-  if (hasOpenAppLayer() || document.querySelector(ACTIVE_EDIT_SELECTOR)) return false;
-  return !isTyping(document.activeElement);
+  return !hasPendingUserWork();
+}
+
+/**
+ * Whether a tab the user is not looking at may reload itself now: it is hidden
+ * and holds no unsaved edits, open dialog/menu, active edit or typed text.
+ */
+export function isSafeBackgroundReloadPoint(): boolean {
+  if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return false;
+  return !hasPendingUserWork();
 }

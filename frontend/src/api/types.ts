@@ -4234,6 +4234,16 @@ export interface AppNotification {
   created_at: string;
 }
 
+/**
+ * What the backend says about an announced deploy: the seconds left (computed
+ * by the server, so the browser clock never matters) and the running version.
+ * The same shape arrives by REST and as the `deploy.announcement` socket event.
+ */
+export interface DeployAnnouncementPayload {
+  announcement: { remaining_seconds: number } | null;
+  version: string;
+}
+
 export interface NotificationListResponse extends PaginatedResponse<AppNotification> {
   unread_count: number;
 }

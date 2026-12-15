@@ -157,6 +157,50 @@ worker can take over immediately and keep serving its own precached, now
 mismatched, assets on every reload, so a plain reload alone would not recover
 from that worker itself being the stale part.
 
+## New version after a deploy
+
+Open tabs keep running the build they loaded. The
+[deploy announcement](./realtime-updates.md#deploy-announcement) (#2653) warns
+them before a deploy and brings them to the new version afterwards, without
+caching anything: the announcement is read from `GET /api/deploy-announcement/`
+(`NetworkOnly` like all API calls) and the socket.
+
+Banner (`src/deployAnnouncement/`, rendered by `RootLayout` right under the
+topbar): a countdown in whole minutes (the German reference copy "wird in
+{{minutes}} Minuten aktualisiert"), then "is being updated" once the countdown
+has run out (the same wording as the refused-save message), then "new version
+available" with a reload button. It sits in the page flow, so on phones it
+pushes content down instead of covering controls, and it never blocks. Screen
+readers hear each state once, through a separate `role="status"` region; the
+visible text changes every minute but is not a live region.
+
+**How "the update is finished" is detected.** Every answer carries the running
+backend `version`. The tab knows its own build (`import.meta.env.CLIENT_RELEASE`,
+read from `backend/config/version.py` at build time). A server version that
+differs from it means the new build is installed; this is checked on every
+answer (socket event, mount, reconnect, the 10-second poll during the update,
+a tab becoming visible), so it works for tabs that missed the announcement and
+needs no extra signal from `ops`. While the update runs the socket and reads are
+refused (maintenance mode), so the poll simply keeps trying until the backend
+answers. A build that does not know its own version (a development checkout,
+`unknown`) cannot compare; it takes the end of an announcement whose countdown
+had run out as the signal instead.
+
+Once the update is detected:
+
+| Tab | Behaviour |
+| --- | --- |
+| Visible | Never reloads under the user. The next in-app page change (a link or Back/Forward, not a redirect by the app, not a change of query only) reloads the document on the requested URL, so the new version opens on the page the user asked for. Until then the banner offers **Neu laden**. |
+| Hidden (background) | Reloads at once if it holds no unsaved work, open dialog or menu, active edit or typed text (`isSafeBackgroundReloadPoint()` in `whatsNew/safeOpeningPoint.ts`, which shares its checks with `isSafeAppOpeningPoint()`, the visible-tab variant). A visible tab that becomes hidden while still idle reloads then. |
+| Unsaved work | No tab reloads by itself, hidden or not; the reload button stays. The existing leave-page prompt keeps working. After saving, a visible tab follows the visible row above. |
+
+Every reload goes through `reloadPage()` in `runtime/chunkLoadErrors.ts`, which
+unregisters stale service workers first. An automatic reload happens **once per
+server version** (`sessionStorage`, `deployAnnouncement/deployReloadGuard.ts`),
+so a stale cache cannot loop; the user's own click on the button is never
+guarded. Writes are never replayed: a refused save keeps its input as described in
+[maintenance-mode.md](./maintenance-mode.md#what-the-app-shows).
+
 ## Connection indicator
 
 `src/pwa/ConnectionStatusIndicator.tsx`, fed by `useOnlineStatus`

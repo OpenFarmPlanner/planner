@@ -24,7 +24,7 @@ from .agent_api.views import (
     CropImportPreviewView,
     ProjectApiTokenViewSet,
 )
-from .common.views import VersionView
+from .common.views import DeployAnnouncementView, VersionView
 from .crops.views import (
     CropCompanionViewSet,
     CropSupplierDataViewSet,
@@ -150,6 +150,11 @@ legacy_router.register(r'public-cultures', PublicCropViewSet, basename='legacy-p
 
 urlpatterns = [
     path('version/', VersionView.as_view(), name='api-version'),
+    path(
+        'deploy-announcement/',
+        DeployAnnouncementView.as_view(),
+        name='deploy-announcement',
+    ),
     path('feedback/', FeedbackView.as_view(), name='feedback'),
     path('crops/bulk-delete/', BulkCropDeletionView.as_view(), name='crop-bulk-delete'),
     path(
