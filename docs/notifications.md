@@ -92,7 +92,7 @@ Further producers are the exception, and live next to the code that raises
 the situation rather than in `crops.services`:
 
 - `farm.services.public_crops._notify_relink_request_cancelled()`, reached
-  whenever a parked "Kulturart korrigieren" correction
+  whenever a parked "Andere Kulturart zuordnen" correction
   (`PublicCropSpeciesRelinkRequest`, see
   [crop-library-architecture.md §9](./crop-library-architecture.md)) is
   cancelled instead of applied — the proposed target species was rejected, the

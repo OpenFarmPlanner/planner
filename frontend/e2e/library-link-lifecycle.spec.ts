@@ -211,8 +211,8 @@ test('correcting the crop species to one that already has the variety shows the 
 
   await page.goto(`/app/crop-library?cropId=${publicCropId}`);
   await page.getByRole('button', { name: /Moderation/ }).first().click();
-  await page.getByRole('menuitem', { name: 'Kulturart korrigieren' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Kulturart korrigieren' });
+  await page.getByRole('menuitem', { name: 'Andere Kulturart zuordnen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Andere Kulturart zuordnen' });
 
   // Nothing changed yet: the submit is disabled and says why.
   await expect(dialog.getByRole('button', { name: 'Kulturart ändern' })).toBeDisabled();
@@ -1392,4 +1392,50 @@ test('a variety selection over the import limit is explained before any preview 
   }
 });
 
+});
+
+test('a moderator edits the crop species from the library entry form without losing unsaved changes', async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
+  const failures = trackFailedApiCalls(page);
+  await loginWithDeterministicProject(page, request, `library-species-dialog-${Date.now()}`, {
+    loginAsAdmin: true, libraryModerator: true,
+  });
+  const entry = await prepareCarrotEntry(page);
+  const code = 'DAUCA';
+
+  for (const viewport of [{ width: 375, height: 800 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`/app/crop-library?cropId=${entry.id}`);
+    await page.getByRole('button', { name: 'Bearbeiten', exact: true }).first().click();
+    const editDialog = page.getByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' });
+    const identity = editDialog.getByTestId('public-crop-identity');
+    await expect(identity).toContainText('EPPO');
+    await page.screenshot({ path: testInfo.outputPath(`identity-${viewport.width}.png`) });
+
+    const open = identity.getByRole('button', { name: 'Kulturart bearbeiten' });
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: 'Kulturart bearbeiten' });
+    const eppo = dialog.getByLabel(/EPPO-Code/);
+    await expect(eppo).toBeVisible();
+    await expect(dialog.getByText('Änderungen gelten für alle Einträge und Sorten dieser Kulturart.')).toBeVisible();
+    await eppo.fill(viewport.width === 375 ? 'AB' : code);
+    if (viewport.width === 375) {
+      await dialog.getByRole('button', { name: 'Speichern' }).click();
+      await expect(dialog.getByText(/5 oder 6 Buchstaben/)).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`species-dialog-invalid-${viewport.width}.png`) });
+      await eppo.fill(code);
+    }
+    await expect(dialog.getByRole('link', { name: 'In der EPPO-Datenbank prüfen' })).toBeVisible();
+    await expectNoHorizontalPageOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath(`species-dialog-${viewport.width}.png`) });
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(identity.getByRole('link', { name: new RegExp(code) })).toBeVisible();
+    await expect(open).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath(`identity-saved-${viewport.width}.png`) });
+    await page.keyboard.press('Escape');
+  }
+  const species = await apiRequest<{ eppo_code: string; eppo_source_url: string }>(page, 'GET', `/crop-species/${entry.crop_species}/`);
+  expect(species).toMatchObject({ eppo_code: code, eppo_source_url: `https://gd.eppo.int/taxon/${code}` });
+  expect(failures).toEqual([]);
 });

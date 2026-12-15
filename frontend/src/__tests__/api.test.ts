@@ -494,10 +494,17 @@ describe('untested endpoint groups', () => {
     expect(postMock.mock.calls[0]?.[1]).not.toHaveProperty('translations');
   });
 
-  it('curates search aliases through a PATCH on the species itself', () => {
+  it('curates species data through a PATCH that carries only the given fields', () => {
     const translations = [{ language_code: 'de', common_name: 'Möhre' }];
-    cropSpeciesAPI.updateTranslations(3, translations as never);
+    cropSpeciesAPI.update(3, { translations } as never);
     expect(patchMock).toHaveBeenCalledWith('/crop-species/3/', { translations });
+    cropSpeciesAPI.update(3, { eppo_code: '', eppo_source_url: '' });
+    expect(patchMock).toHaveBeenLastCalledWith('/crop-species/3/', { eppo_code: '', eppo_source_url: '' });
+  });
+
+  it('loads a single species by id', () => {
+    cropSpeciesAPI.get(3);
+    expect(getMock).toHaveBeenCalledWith('/crop-species/3/');
   });
 
   it('routes moderator requests through the public-library namespace', () => {

@@ -1,0 +1,25 @@
+id = "2660-edit-crop-species-from-library"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Moderatoren bearbeiten EPPO-Code, lateinischen Namen und Synonyme einer Kulturart jetzt direkt beim Bearbeiten eines Bibliothekseintrags."
+
+[text.en]
+summary = "Moderators can now edit a crop species' EPPO code, Latin name and aliases right when editing a library entry; the EPPO source URL follows from the code."
+
+[text.fr]
+summary = "Les modérateurs modifient désormais le code OEPP, le nom latin et les alias d'une espèce cultivée directement depuis la fiche de la bibliothèque."
+
+[text.es]
+summary = "Los moderadores editan ahora el código EPPO, el nombre latino y los alias de una especie de cultivo directamente al editar una ficha de la biblioteca."
+
+[text.it]
+summary = "I moderatori modificano ora codice EPPO, nome latino e nomi alternativi di una specie coltivata direttamente dalla voce della biblioteca."
+
+[text.pt]
+summary = "Os moderadores editam agora o código EPPO, o nome latino e os nomes alternativos de uma espécie cultivada diretamente na entrada da biblioteca."
+
+[text.nl]
+summary = "Moderators bewerken de EPPO-code, Latijnse naam en aliassen van een gewassoort nu direct vanuit het bibliotheekitem; de EPPO-bron-URL volgt uit de code."

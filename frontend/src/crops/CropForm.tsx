@@ -54,6 +54,9 @@ import { useDialogKeyboardScroll } from '../hooks/useDialogKeyboardScroll';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { AppTooltip } from '../components/AppTooltip';
+import EditIcon from '@mui/icons-material/Edit';
+import { EppoCodeLink } from '../crop-library/components/EppoCodeLink';
+import { getEppoTaxonUrl } from './eppoCode';
 import { hasEffectiveCropFormChanges } from './cropFormChangeDetection';
 import { isValidRotationBreakYears, validateCrop } from './validation';
 import { buildCropIdentityKey, normalizeCropIdentityValue } from './cropIdentity';
@@ -179,6 +182,13 @@ interface CropFormProps {
   importedCopiesCount?: number;
   /** Prevent public-library identity edits for users without administrator privileges. */
   publicIdentityReadOnly?: boolean;
+  /**
+   * The linked crop species of a library entry (`variant="publicLibrary"`):
+   * its read-only EPPO code is shown in the identity box. `onEdit`, given to
+   * moderators only, opens the shared species editor. Omitted when the entry
+   * has no linked species, which hides both the EPPO line and the button.
+   */
+  publicSpecies?: { eppoCode: string; onEdit?: () => void };
 }
 
 // Default color for display color picker
@@ -285,6 +295,7 @@ export function CropForm({
   initialDraft,
   importedCopiesCount,
   publicIdentityReadOnly = false,
+  publicSpecies,
   saveErrorOverride,
 }: CropFormProps) {
   const { t, i18n } = useTranslation(['crops', 'fields', 'common']);
@@ -1492,6 +1503,24 @@ export function CropForm({
                     {t('form.publicCropIdentityLabel')}
                   </Typography>
                 </Box>
+                {publicSpecies ? (
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 0.5, mt: 0.5 }}>
+                    <Typography variant="caption" color="text.secondary" data-testid="public-crop-eppo">
+                      {getEppoTaxonUrl(publicSpecies.eppoCode) ? (
+                        <>
+                          {t('library.eppoCode')}
+                          {': '}
+                          <EppoCodeLink code={publicSpecies.eppoCode} variant="caption" />
+                        </>
+                      ) : t('library.speciesEditor.eppoNone')}
+                    </Typography>
+                    {publicSpecies.onEdit ? (
+                      <Button size="small" variant="outlined" startIcon={<EditIcon />} onClick={publicSpecies.onEdit}>
+                        {t('library.speciesEditor.title')}
+                      </Button>
+                    ) : null}
+                  </Box>
+                ) : null}
                 {typeof importedCopiesCount === 'number' ? (
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                     {t('form.publicCropImportedCopiesCount', { count: importedCopiesCount })}

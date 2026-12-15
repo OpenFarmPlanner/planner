@@ -19,13 +19,14 @@ import { parseCropImportJson } from '../crops/importUtils';
 import { buildCropExchangeSheets, buildEditableCropWorkbook, buildSheetData } from '../crops/spreadsheetExport';
 import { parseSpreadsheetFile } from '../crops/spreadsheetImport';
 import { writeTabularFile } from '../export/tabularFile';
-import { validateEppoInputs } from '../crops/eppoCode';
+import { deriveEppoSourceUrl, isInvalidEppoCodeInput } from '../crops/eppoCode';
 
 const moderationMocks = vi.hoisted(() => ({
   cropSpeciesList: vi.fn(),
   cropSpeciesApprove: vi.fn(),
   cropSpeciesReject: vi.fn(),
-  cropSpeciesUpdateTranslations: vi.fn(),
+  cropSpeciesGet: vi.fn(),
+  cropSpeciesUpdate: vi.fn(),
   publicCropList: vi.fn(),
   publicCropListAll: vi.fn(),
   publicCropGet: vi.fn(),
@@ -44,7 +45,8 @@ vi.mock('../api/api', async (importOriginal) => {
       list: moderationMocks.cropSpeciesList,
       approve: moderationMocks.cropSpeciesApprove,
       reject: moderationMocks.cropSpeciesReject,
-      updateTranslations: moderationMocks.cropSpeciesUpdateTranslations,
+      get: moderationMocks.cropSpeciesGet,
+      update: moderationMocks.cropSpeciesUpdate,
     },
     publicCropAPI: {
       ...actual.publicCropAPI,
@@ -122,26 +124,15 @@ describe('Crop species EPPO codes (#2467)', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('validates EPPO code format and matching gd.eppo.int/taxon/<CODE> URLs', () => {
-    expect(validateEppoInputs('', '')).toBeNull();
-    expect(validateEppoInputs('cumsa', 'https://gd.eppo.int/taxon/CUMSA')).toBeNull();
-    expect(validateEppoInputs('PHYTIN', 'https://gd.eppo.int/taxon/PHYTIN')).toBeNull();
-    expect(validateEppoInputs('AB', 'https://gd.eppo.int/taxon/AB')).toEqual({
-      field: 'eppo_code',
-      errorKey: 'invalidCode',
-    });
-    expect(validateEppoInputs('CUMSA', '')).toEqual({
-      field: 'eppo_source_url',
-      errorKey: 'sourceUrlRequired',
-    });
-    expect(validateEppoInputs('CUMSA', 'https://gd.eppo.int/taxon/SOLLC')).toEqual({
-      field: 'eppo_source_url',
-      errorKey: 'sourceUrlMismatch',
-    });
-    expect(validateEppoInputs('', 'https://gd.eppo.int/taxon/CUMSA')).toEqual({
-      field: 'eppo_source_url',
-      errorKey: 'codeRequiredForSourceUrl',
-    });
+  it('derives the EPPO source URL from the code and flags only malformed codes', () => {
+    expect(deriveEppoSourceUrl('')).toBe('');
+    expect(deriveEppoSourceUrl(' cumsa ')).toBe('https://gd.eppo.int/taxon/CUMSA');
+    expect(deriveEppoSourceUrl('AB')).toBe('');
+    expect(isInvalidEppoCodeInput('')).toBe(false);
+    expect(isInvalidEppoCodeInput('cumsa')).toBe(false);
+    expect(isInvalidEppoCodeInput('PHYTIN')).toBe(false);
+    expect(isInvalidEppoCodeInput('AB')).toBe(true);
+    expect(isInvalidEppoCodeInput('BAD!!!')).toBe(true);
   });
 
   it('displays and searches EPPO codes in CropSpeciesPicker and public crop search with folding', async () => {
@@ -294,7 +285,7 @@ describe('Crop species EPPO codes (#2467)', () => {
     expect(screen.queryByText('EPPO-Code')).not.toBeInTheDocument();
   });
 
-  it('displays and edits EPPO code + matching source URL on the moderation page', async () => {
+  it('edits the EPPO code on the moderation page without typing a source URL', async () => {
     const user = userEvent.setup();
     const publishedSpecies: CropSpecies = {
       id: 12,
@@ -316,7 +307,8 @@ describe('Crop species EPPO codes (#2467)', () => {
         ? Promise.resolve({ data: { results: [] } })
         : Promise.resolve({ data: { results: [publishedSpecies] } })
     ));
-    moderationMocks.cropSpeciesUpdateTranslations.mockResolvedValue({
+    moderationMocks.cropSpeciesGet.mockResolvedValue({ data: publishedSpecies });
+    moderationMocks.cropSpeciesUpdate.mockResolvedValue({
       data: {
         ...publishedSpecies,
         eppo_code: 'SOLLC',
@@ -326,43 +318,37 @@ describe('Crop species EPPO codes (#2467)', () => {
 
     render(withProviders(<PublicLibraryModerationPage />));
 
-    const aliasTable = await screen.findByRole('table', { name: 'Kulturart-Synonyme' });
-    const eppoLink = within(aliasTable).getByRole('link', { name: /CUMSA/i });
+    const speciesTable = await screen.findByRole('table', { name: 'Kulturarten' });
+    const eppoLink = within(speciesTable).getByRole('link', { name: /CUMSA/i });
     expect(eppoLink).toHaveAttribute('href', 'https://gd.eppo.int/taxon/CUMSA');
 
-    await user.click(within(aliasTable).getByRole('button', { name: 'Synonyme bearbeiten' }));
-    const dialog = await screen.findByRole('dialog');
-    const codeInput = within(dialog).getByLabelText(/EPPO-Code/i);
-    const urlInput = within(dialog).getByLabelText(/EPPO-Quellen-URL/i);
+    await user.click(within(speciesTable).getByRole('button', { name: 'Kulturart bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kulturart bearbeiten' });
+    const codeInput = await within(dialog).findByLabelText(/EPPO-Code/i);
+    expect(within(dialog).queryByLabelText(/Quellen-URL/i)).not.toBeInTheDocument();
     expect(codeInput).toHaveValue('CUMSA');
-    expect(urlInput).toHaveValue('https://gd.eppo.int/taxon/CUMSA');
+    expect(within(dialog).getByRole('link', { name: 'In der EPPO-Datenbank prüfen' }))
+      .toHaveAttribute('href', 'https://gd.eppo.int/taxon/CUMSA');
 
-    // Mismatched URL is blocked inline without calling the API.
+    // A malformed code is blocked at the field without calling the API.
+    await user.clear(codeInput);
+    await user.type(codeInput, 'ab');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(moderationMocks.cropSpeciesUpdate).not.toHaveBeenCalled();
+    expect(within(dialog).getByText('Ein EPPO-Code besteht aus 5 oder 6 Buchstaben oder Ziffern.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('link', { name: 'In der EPPO-Datenbank prüfen' })).not.toBeInTheDocument();
+
     await user.clear(codeInput);
     await user.type(codeInput, 'sollc');
-    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-    expect(moderationMocks.cropSpeciesUpdateTranslations).not.toHaveBeenCalled();
-    expect(within(dialog).getByText(/https:\/\/gd\.eppo\.int\/taxon\/SOLLC/)).toBeInTheDocument();
-
-    // Matching URL succeeds and sends normalized EPPO fields.
-    await user.clear(urlInput);
-    await user.type(urlInput, 'https://gd.eppo.int/taxon/SOLLC');
+    expect(within(dialog).getByRole('link', { name: 'In der EPPO-Datenbank prüfen' }))
+      .toHaveAttribute('href', 'https://gd.eppo.int/taxon/SOLLC');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => {
-      expect(moderationMocks.cropSpeciesUpdateTranslations).toHaveBeenCalledWith(
-        12,
-        [{
-          language_code: 'de',
-          common_name: 'Schlangengurke',
-          synonyms: ['Salatgurke'],
-          regional_names: {},
-        }],
-        {
-          eppoCode: 'SOLLC',
-          eppoSourceUrl: 'https://gd.eppo.int/taxon/SOLLC',
-        },
-      );
+      expect(moderationMocks.cropSpeciesUpdate).toHaveBeenCalledWith(12, {
+        eppo_code: 'SOLLC',
+        eppo_source_url: 'https://gd.eppo.int/taxon/SOLLC',
+      });
     });
   });
 
