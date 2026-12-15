@@ -1967,9 +1967,7 @@
       "translationsOptional": "Missing translations can be added later.",
       "translationAvailable": "Available",
       "translationMissingOptional": "Missing, optional",
-      "requiredComplete": "All required fields are complete.",
       "requiredFieldsBlocking": "Required fields are still missing before publication: {{fields}}.",
-      "recommendedFieldsInfo": "These details are still missing. They help others with planning, but you can also publish without them.",
       "noDuplicates": "No possible duplicate found.",
       "duplicateBlockingIntro": "This crop appears to already exist publicly. Please review the existing entry first:",
       "duplicateBlockingLinkHint": "You can link your crop to the existing entry instead of creating a new one.",
@@ -2003,9 +2001,7 @@
       },
       "fields": {
         "variety": "Variety",
-        "growth_duration_days": "Growth duration",
-        "harvest_duration_days": "Harvest duration",
-        "standing_time_years": "Productive lifespan (years)"
+        "growth_duration_days": "Growth duration"
       },
       "blockingReasons": {
         "missingCropSpecies": "Please select an official crop species.",
@@ -2016,7 +2012,12 @@
       "pendingDuplicatesNotice_one": "There is already 1 pending proposal for the same entry. Moderators will review any overlap.",
       "pendingDuplicatesNotice_other": "There are already {{count}} pending proposals for the same entry. Moderators will review any overlap.",
       "reviewNoticeMixed": "New entries and missing values are published directly. Changes to existing or protected values are reviewed by the moderation team first.",
-      "contribute": "Contribute"
+      "contribute": "Contribute",
+      "requiredFieldHelper": "Required for the crop library",
+      "requiredFieldTooltip": {
+        "growth_duration_days": "Enter the growth duration first.",
+        "annual_harvest_window": "Enter the harvest window first."
+      }
     },
     "nameHints": {
       "intro": "Similar variety names already exist for this crop species. Check whether it is the same variety. This is only a hint; moderators review the entry.",
@@ -2592,16 +2593,35 @@
         "toggleTitle": "Cite a source (optional)",
         "activeCount_one": "{{count}} source",
         "activeCount_other": "{{count}} sources",
-        "intro": "Optional: share where your values come from — your own growing experience is welcome too. Providing a source is optional and never changes whether values publish directly or go to review.",
-        "anonymousNotice": "You have not set a public display name yet. Your source will be published anonymously — or set a public name below.",
-        "titlePlaceholder": "e.g. Own growing experience 2026 or seed catalogue",
-        "notePlaceholder": "e.g. measured 2026, three sowings, direct sowing",
-        "overrideIntro": "This source applies to every shared field group. If needed, override individual field groups below.",
-        "overrideSelectLabel": "Override for field group",
-        "removeOverride": "Remove separate source for {{group}}",
         "queueBadge_one": "{{count}} source",
         "queueBadge_other": "{{count}} sources",
-        "liveSourcesLabel": "Source"
+        "liveSourcesLabel": "Source",
+        "kinds": {
+          "community": "Own experience",
+          "reference": "Literature / factsheet",
+          "seed_supplier": "Seed supplier",
+          "other": "Other"
+        },
+        "titlePlaceholders": {
+          "community": "e.g. 3 sowings 2025, open field",
+          "reference": "e.g. Title of the book or factsheet",
+          "seed_supplier": "e.g. Seed catalogue 2026",
+          "other": "Briefly describe where the values come from"
+        },
+        "sourceQuestion": "Where do the values come from?",
+        "sourceQuestionRest": "Where do the remaining values come from?",
+        "titleLabel": "Details (optional)",
+        "urlLabel": "Link (optional)",
+        "urlPlaceholder": "https://…",
+        "anonymousLine": "Your source appears without a name.",
+        "publicNamePlaceholder": "e.g. first name or farm name",
+        "publicNameRequired": "Enter a name first.",
+        "addSpecific": "Add a source for specific values",
+        "specificTitle": "Source for specific values",
+        "removeSpecific": "Remove source for specific values",
+        "appliesTo": "Applies to",
+        "appliesToHint": "Select which values this source applies to.",
+        "specificNeedsGroups": "Select which values the additional source applies to."
       }
     },
     "contributionOutcome": {

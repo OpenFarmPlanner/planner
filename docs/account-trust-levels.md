@@ -690,7 +690,9 @@ plant health, neighbours, quantities outside the low-risk list, a
 proposed/pending crop species (`species_pending`), a variety waiting for a
 queued general entry (`new_general_entry`), a possible duplicate and an
 ambiguous identity. Trade names keep their own live policy (D4 below). Citing a
-source (#2579) is optional and never changes routing or curation status: a live
+source (#2579, simplified in #2629: one kind chip, optional title and link; a
+kind alone or a link alone is a valid source) is optional and never changes
+routing or curation status: a live
 group carries its contributor source live as unreviewed `community` provenance
 (`protected=False`), while a reviewed group carries it in
 `proposal.proposed_provenance` and applies it on approval. Invalid values fail

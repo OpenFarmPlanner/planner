@@ -92,12 +92,15 @@ export function approvalBlocker(
   return null;
 }
 
-/** A group's name: the labels of the fields it was proposed for, or of all its fields. */
+/**
+ * A group's name: the labels of the fields it was proposed for, or of all its
+ * fields, without repeating a label that several fields share (#2629).
+ */
 export function groupLabel(
   fields: readonly string[],
   t: TFunction<'crops'>,
 ): string {
-  return fields.map((field) => getCropFieldLabel(field, t)).join(' / ');
+  return [...new Set(fields.map((field) => getCropFieldLabel(field, t)))].join(' / ');
 }
 
 export function proposedGroupFields(group: PublicCropProposalGroupReview): string[] {

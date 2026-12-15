@@ -305,7 +305,6 @@ class PublishingCheckResult:
     missing_required_fields: list[MissingRequiredField]
     duplicates: list[DuplicateCandidate]
     blocking_reasons: list[str]
-    missing_recommended_fields: list[MissingRequiredField] = dataclass_field(default_factory=list)
     general_crop_notice: GeneralCropNotice | None = None
     variety_parent: VarietyPublicationParent | None = None
     # Neighbours of the crop's Kultur that cannot go into the library (free
@@ -1597,28 +1596,6 @@ def get_public_required_field_gaps(crop: Crop, *, require_variety: bool = True) 
                 MissingRequiredField(field, f'library.publishWizard.fields.{field}')
                 for field in missing_durations
             )
-    return gaps
-
-
-def get_public_recommended_field_gaps(crop: Crop) -> list[MissingRequiredField]:
-    """Return non-blocking timing fields that help other growers plan (#2576)."""
-    gaps: list[MissingRequiredField] = []
-    is_perennial = resolve_crop_field(crop, 'life_cycle') == 'perennial'
-    has_window = is_perennial and bool(resolve_crop_field(crop, 'annual_harvest_window'))
-    has_growth = resolve_crop_field(crop, 'growth_duration_days') is not None
-    if (
-        (not is_perennial or (not has_window and has_growth))
-        and resolve_crop_field(crop, 'harvest_duration_days') is None
-    ):
-        gaps.append(MissingRequiredField(
-            field='harvest_duration_days',
-            label_key='library.publishWizard.fields.harvest_duration_days',
-        ))
-    if is_perennial and not resolve_crop_field(crop, 'standing_time_years'):
-        gaps.append(MissingRequiredField(
-            field='standing_time_years',
-            label_key='library.publishWizard.fields.standing_time_years',
-        ))
     return gaps
 
 
@@ -3213,7 +3190,6 @@ def build_publishing_check_result(
         is_update=update_target is not None,
     )
     missing_required_fields = get_public_required_field_gaps(crop, require_variety=not publish_as_general)
-    missing_recommended_fields = get_public_recommended_field_gaps(crop)
     blocking_reasons = _publishing_blocking_reasons(
         crop=crop,
         crop_species_id=crop_species_id,
@@ -3233,7 +3209,6 @@ def build_publishing_check_result(
         original_language_code=language_code,
         available_language_codes=available_language_codes,
         missing_required_fields=missing_required_fields,
-        missing_recommended_fields=missing_recommended_fields,
         duplicates=duplicates,
         name_suggestions=name_suggestions,
         type_name_match=type_name_match,

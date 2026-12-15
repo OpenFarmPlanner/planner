@@ -1602,22 +1602,20 @@ describe('CropsPublishingWizardDialog', () => {
     });
   });
 
-  describe('inline required and recommended timing gaps (#2576)', () => {
-    it('shows required and recommended gaps at once, re-checks on inline input, and publishes with recommended empty', async () => {
-      publishPreviewMock.mockImplementation((_id, params?: { field_updates?: { growth_duration_days?: number; harvest_duration_days?: number } }) => {
+  describe('inline required timing gaps (#2576, #2629)', () => {
+    const requiredGrowthGap = [
+      { field: 'growth_duration_days', label_key: 'library.publishWizard.fields.growth_duration_days' },
+    ];
+
+    it('shows the required field without alert boxes, keeps it while typing and publishes with the value', async () => {
+      publishPreviewMock.mockImplementation((_id, params?: { field_updates?: { growth_duration_days?: number } }) => {
         const hasGrowth = typeof params?.field_updates?.growth_duration_days === 'number';
-        const hasHarvest = typeof params?.field_updates?.harvest_duration_days === 'number';
         return Promise.resolve({
           data: {
             crop_species: { id: 1, name: 'Tomate' },
             original_language_code: 'de',
             available_language_codes: ['de'],
-            missing_required_fields: hasGrowth ? [] : [
-              { field: 'growth_duration_days', label_key: 'library.publishWizard.fields.growth_duration_days' },
-            ],
-            missing_recommended_fields: hasHarvest ? [] : [
-              { field: 'harvest_duration_days', label_key: 'library.publishWizard.fields.harvest_duration_days' },
-            ],
+            missing_required_fields: hasGrowth ? [] : requiredGrowthGap,
             duplicates: [],
             can_publish: hasGrowth,
             blocking_reasons: hasGrowth ? [] : ['missing_required_fields'],
@@ -1635,34 +1633,27 @@ describe('CropsPublishingWizardDialog', () => {
       };
       renderWizard(cropWithoutTiming, { onPublish });
 
-      const requiredAlert = await screen.findByTestId('publish-required-gaps-alert');
-      const recommendedAlert = await screen.findByTestId('publish-recommended-gaps-alert');
-      expect(requiredAlert).toHaveTextContent('Vor der Veröffentlichung fehlen noch Pflichtfelder: Wachstumsdauer.');
-      expect(recommendedAlert).toHaveTextContent(
-        'Diese Angaben fehlen noch. Sie helfen anderen bei der Planung, du kannst aber auch ohne sie veröffentlichen.',
-      );
+      const growthInput = await screen.findByLabelText(/^Wachstumsdauer \(Tage\)/);
+      expect(growthInput).toBeRequired();
+      expect(growthInput).toHaveAccessibleDescription('Pflichtangabe für die Kulturbibliothek');
+      expect(screen.queryByText(/Alle Pflichtfelder sind ausgefüllt/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Diese Angaben fehlen noch/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Erntedauer/)).not.toBeInTheDocument();
+      expect(screen.getByRole('dialog').querySelector('.MuiAlert-root')).toBeNull();
 
-      const growthInput = within(requiredAlert).getByLabelText('Wachstumsdauer (Tage)');
-      const harvestInput = within(recommendedAlert).getByLabelText('Erntedauer (Tage)');
-      expect(growthInput).toBeVisible();
-      expect(harvestInput).toBeVisible();
-
-      const blockedButton = screen.getByRole('button', { name: 'Warnungen zuerst lösen' });
+      const blockedButton = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
       expect(blockedButton).toBeDisabled();
-      expect(blockedButton.parentElement).toHaveAttribute(
-        'title',
-        'Vor der Veröffentlichung fehlen noch Pflichtfelder: Wachstumsdauer.',
-      );
+      expect(blockedButton.parentElement).toHaveAttribute('title', 'Trag zuerst die Wachstumsdauer ein.');
       expect(onPublish).not.toHaveBeenCalled();
 
-      // Enter only growth duration inline: preview re-runs with field_updates and enables publish without closing.
+      // The field stays on screen once it is filled; the check re-runs and enables the action.
       const user = userEvent.setup();
       await user.type(growthInput, '60');
 
       const publishButton = await findEnabledPublishButton();
       expect(screen.getByRole('dialog')).toBeVisible();
-      // Input stays mounted so the user can keep adjusting it without losing focus.
-      expect(within(screen.getByTestId('publish-required-gaps-alert')).getByLabelText('Wachstumsdauer (Tage)')).toHaveValue(60);
+      expect(screen.getByLabelText(/^Wachstumsdauer \(Tage\)/)).toHaveValue(60);
+      expect(screen.queryByText(/Alle Pflichtfelder sind ausgefüllt/)).not.toBeInTheDocument();
       expect(onPublish).not.toHaveBeenCalled();
 
       await user.click(publishButton);
@@ -1675,16 +1666,13 @@ describe('CropsPublishingWizardDialog', () => {
       })));
     });
 
-    it('publishes an annual crop with only a recommended harvest duration gap left empty', async () => {
+    it('shows no timing fields when nothing required is missing', async () => {
       publishPreviewMock.mockResolvedValue({
         data: {
           crop_species: { id: 1, name: 'Tomate' },
           original_language_code: 'de',
           available_language_codes: ['de'],
           missing_required_fields: [],
-          missing_recommended_fields: [
-            { field: 'harvest_duration_days', label_key: 'library.publishWizard.fields.harvest_duration_days' },
-          ],
           duplicates: [],
           can_publish: true,
           blocking_reasons: [],
@@ -1695,14 +1683,9 @@ describe('CropsPublishingWizardDialog', () => {
       const onPublish = vi.fn().mockResolvedValue(true);
       renderWizard({ ...GENERAL_CROP, growth_duration_days: 60, harvest_duration_days: undefined }, { onPublish });
 
-      const recommendedAlert = await screen.findByTestId('publish-recommended-gaps-alert');
-      expect(recommendedAlert).toHaveTextContent(
-        'Diese Angaben fehlen noch. Sie helfen anderen bei der Planung, du kannst aber auch ohne sie veröffentlichen.',
-      );
-      expect(within(recommendedAlert).getByLabelText('Erntedauer (Tage)')).toBeVisible();
-      expect(screen.queryByTestId('publish-required-gaps-alert')).not.toBeInTheDocument();
-
       const publishButton = await findEnabledPublishButton();
+      expect(screen.queryByLabelText(/Erntedauer|Wachstumsdauer/)).not.toBeInTheDocument();
+
       fireEvent.click(publishButton);
 
       await waitFor(() => expect(onPublish).toHaveBeenCalledWith(expect.objectContaining({
@@ -1712,7 +1695,7 @@ describe('CropsPublishingWizardDialog', () => {
       expect(onPublish.mock.calls[0][0]).not.toHaveProperty('fieldUpdates');
     });
 
-    it('renders perennial window and standing time inline inputs and discards edits on cancel', async () => {
+    it('asks a perennial for its harvest window with the matching tooltip and discards edits on cancel', async () => {
       publishPreviewMock.mockResolvedValue({
         data: {
           crop_species: { id: 1, name: 'Tomate' },
@@ -1720,9 +1703,6 @@ describe('CropsPublishingWizardDialog', () => {
           available_language_codes: ['de'],
           missing_required_fields: [
             { field: 'annual_harvest_window', label_key: 'annualHarvest.window' },
-          ],
-          missing_recommended_fields: [
-            { field: 'standing_time_years', label_key: 'library.publishWizard.fields.standing_time_years' },
           ],
           duplicates: [],
           can_publish: false,
@@ -1735,19 +1715,123 @@ describe('CropsPublishingWizardDialog', () => {
       const onClose = vi.fn();
       renderWizard({ ...GENERAL_CROP, life_cycle: 'perennial' }, { onPublish, onClose });
 
-      const requiredAlert = await screen.findByTestId('publish-required-gaps-alert');
-      const recommendedAlert = await screen.findByTestId('publish-recommended-gaps-alert');
-      expect(within(requiredAlert).getByLabelText('Jährlicher Erntebeginn')).toBeVisible();
-      expect(within(requiredAlert).getByLabelText('Jährliches Ernteende')).toBeVisible();
-      const standingInput = within(recommendedAlert).getByLabelText('Standzeit (Jahre)');
-      expect(standingInput).toBeVisible();
+      expect(await screen.findByLabelText(/^Jährlicher Erntebeginn/)).toBeVisible();
+      expect(screen.getByLabelText(/^Jährliches Ernteende/)).toBeVisible();
+      expect(screen.queryByLabelText(/Standzeit/)).not.toBeInTheDocument();
+      expect(screen.getByText('Pflichtangabe für die Kulturbibliothek')).toBeVisible();
+      const blockedButton = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
+      expect(blockedButton).toBeDisabled();
+      expect(blockedButton.parentElement).toHaveAttribute('title', 'Trag zuerst das Erntefenster ein.');
 
-      const user = userEvent.setup();
-      await user.type(standingInput, '10');
-      await user.click(screen.getByRole('button', { name: 'Abbrechen', exact: true }));
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Abbrechen', exact: true }));
 
       expect(onClose).toHaveBeenCalledOnce();
       expect(onPublish).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('contributor sources (#2629)', () => {
+    it('sends the chosen source with a sync push and blocks an unassigned additional source', async () => {
+      publicCropGetMock.mockResolvedValue({
+        data: { id: 55, status: 'published', name: 'Bohne', display_name: 'Bohne', variety: '', crop_species: 1, version: 6 },
+      });
+      publicSyncPreviewMock.mockResolvedValue({
+        data: {
+          public_crop_id: 55,
+          public_version: 6,
+          requires_moderation: false,
+          changes: [
+            { field: 'thousand_kernel_weight_g', local_value: 472, public_value: 400, pushable: true },
+            { field: 'harvest_duration_days', local_value: 60, public_value: null, pushable: true },
+          ],
+        },
+      });
+      const onSyncPublicCrop = vi.fn().mockResolvedValue({ success: true });
+      renderWizard({ ...GENERAL_CROP, owned_public_crop_id: 55 }, { onSyncPublicCrop });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Alle teilen' }));
+      const user = userEvent.setup();
+      await user.click(screen.getByTestId('contributor-source-toggle'));
+      await user.click(screen.getByRole('button', { name: 'Saatgutanbieter' }));
+      await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
+      await user.click(within(screen.getByTestId('contributor-source-specific')).getByRole('button', { name: 'Andere' }));
+
+      const blocked = screen.getByRole('button', { name: 'Abgleichen' });
+      expect(blocked).toBeDisabled();
+      expect(blocked.parentElement).toHaveAttribute(
+        'title',
+        'Wähle aus, für welche Werte die zusätzliche Quelle gilt.',
+      );
+
+      await user.click(within(screen.getByRole('group', { name: 'Gilt für' })).getAllByRole('button')[0]);
+      await user.click(screen.getByRole('button', { name: 'Abgleichen' }));
+
+      await waitFor(() => expect(onSyncPublicCrop).toHaveBeenCalled());
+      const provenance = onSyncPublicCrop.mock.calls[0][0].proposedProvenance;
+      expect(Object.values(provenance).map((entry) => (entry as { sources: Array<{ kind: string }> }).sources[0].kind).sort())
+        .toEqual(['other', 'seed_supplier']);
+    });
+
+    const expandSources = async () => {
+      const user = userEvent.setup();
+      await user.click(await screen.findByTestId('contributor-source-toggle'));
+      return user;
+    };
+
+    it('publishes a chosen source kind alone as the source of every contributed group', async () => {
+      const onPublish = vi.fn().mockResolvedValue(true);
+      renderWizard(GENERAL_CROP, { onPublish });
+      const user = await expandSources();
+
+      await user.click(screen.getByRole('button', { name: 'Eigene Erfahrung' }));
+      await user.click(await findEnabledPublishButton());
+
+      await waitFor(() => expect(onPublish).toHaveBeenCalled());
+      expect(onPublish.mock.calls[0][0].proposedProvenance).toEqual({
+        growth_duration_days: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+        harvest_duration_days: { sources: [{ kind: 'community', title: '', url: '' }], scope: '' },
+      });
+    });
+
+    it('sends no source when none was chosen', async () => {
+      const onPublish = vi.fn().mockResolvedValue(true);
+      renderWizard(GENERAL_CROP, { onPublish });
+
+      fireEvent.click(await findEnabledPublishButton());
+      await waitFor(() => expect(onPublish).toHaveBeenCalled());
+      expect(onPublish.mock.calls[0][0]).not.toHaveProperty('proposedProvenance');
+    });
+
+    it('keeps the action disabled until the additional source has a field group, then maps both sources', async () => {
+      const onPublish = vi.fn().mockResolvedValue(true);
+      renderWizard(GENERAL_CROP, { onPublish });
+      const user = await expandSources();
+
+      await user.click(screen.getByRole('button', { name: 'Literatur / Merkblatt' }));
+      // Nothing creates the block by itself; only the button does.
+      expect(screen.queryByTestId('contributor-source-specific')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
+      const block = screen.getByTestId('contributor-source-specific');
+
+      // An empty block is ignored.
+      expect(await findEnabledPublishButton()).toBeEnabled();
+
+      await user.click(within(block).getByRole('button', { name: 'Saatgutanbieter' }));
+      const blocked = screen.getByRole('button', { name: 'Jetzt veröffentlichen' });
+      expect(blocked).toBeDisabled();
+      expect(blocked.parentElement).toHaveAttribute(
+        'title',
+        'Wähle aus, für welche Werte die zusätzliche Quelle gilt.',
+      );
+
+      await user.click(within(screen.getByRole('group', { name: 'Gilt für' })).getByRole('button', { name: 'Erntedauer (Tage)' }));
+      await user.click(await findEnabledPublishButton());
+
+      await waitFor(() => expect(onPublish).toHaveBeenCalled());
+      expect(onPublish.mock.calls[0][0].proposedProvenance).toEqual({
+        growth_duration_days: { sources: [{ kind: 'reference', title: '', url: '' }], scope: '' },
+        harvest_duration_days: { sources: [{ kind: 'seed_supplier', title: '', url: '' }], scope: '' },
+      });
     });
   });
 });

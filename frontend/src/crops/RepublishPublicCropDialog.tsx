@@ -175,6 +175,7 @@ export function RepublishPublicCropDialog({
 
   const confirmDisabled = checkState === 'checking'
     || proposing
+    || sourceValidation.specificNeedsGroups
     || (speciesRequired && !selectedSpecies && !proposalName);
 
   return (

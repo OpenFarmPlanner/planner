@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from django.contrib.auth import get_user_model
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from rest_framework import status
+from rest_framework.exceptions import ValidationError as ApiValidationError
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.consent import record_acceptance
@@ -22,6 +23,7 @@ from farm.models import (
     PublicCropRevision,
 )
 from farm.services.public_crop_proposals import approve_change_proposal, review_change_proposal
+from farm.services.public_crop_provenance import validate_source_reference, validate_sources
 from farm.services.public_crops import (
     PublicCropProtectedFieldError,
     ensure_public_crop_revision,
@@ -881,3 +883,33 @@ class PublicCropProvenanceTests(APITestCase):
                 user=self.trusted,
                 version=2,
             )
+
+
+class SourceReferenceValidationTests(SimpleTestCase):
+    """Contributor sources may be a kind alone or a link alone (#2629)."""
+
+    def test_kind_only_source_is_accepted(self) -> None:
+        self.assertEqual(
+            validate_source_reference({'kind': 'community'}),
+            {'url': '', 'title': '', 'kind': 'community', 'note': ''},
+        )
+
+    def test_link_only_source_is_accepted_with_default_kind(self) -> None:
+        cleaned = validate_source_reference({'url': 'https://example.org/guide'})
+        self.assertEqual(cleaned['url'], 'https://example.org/guide')
+        self.assertEqual(cleaned['title'], '')
+        self.assertEqual(cleaned['kind'], 'other')
+
+    def test_source_without_kind_url_or_title_is_rejected(self) -> None:
+        with self.assertRaises(ApiValidationError):
+            validate_source_reference({'note': 'Only a note'})
+
+    def test_invalid_kind_is_still_rejected(self) -> None:
+        with self.assertRaises(ApiValidationError):
+            validate_source_reference({'kind': 'unknown'})
+
+    def test_kind_only_sources_of_different_kinds_are_not_deduplicated(self) -> None:
+        cleaned = validate_sources([
+            {'kind': 'community'}, {'kind': 'reference'}, {'kind': 'community'},
+        ])
+        self.assertEqual([source['kind'] for source in cleaned], ['community', 'reference'])

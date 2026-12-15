@@ -1967,9 +1967,7 @@
       "translationsOptional": "Ontbrekende vertalingen kunnen later worden toegevoegd.",
       "translationAvailable": "Beschikbaar",
       "translationMissingOptional": "Ontbreekt, optioneel",
-      "requiredComplete": "Alle verplichte velden zijn ingevuld.",
       "requiredFieldsBlocking": "Voor publicatie ontbreken nog verplichte velden: {{fields}}.",
-      "recommendedFieldsInfo": "Deze gegevens ontbreken nog. Ze helpen anderen bij de planning, maar je kunt ook zonder publiceren.",
       "noDuplicates": "Geen mogelijk duplicaat gevonden.",
       "duplicateBlockingIntro": "Dit gewas lijkt al openbaar te bestaan. Bekijk eerst het bestaande item:",
       "duplicateBlockingLinkHint": "Je kunt je gewas aan het bestaande item koppelen in plaats van een nieuw item te maken.",
@@ -2003,9 +2001,7 @@
       },
       "fields": {
         "variety": "Ras",
-        "growth_duration_days": "Groeiduur",
-        "harvest_duration_days": "Oogstduur",
-        "standing_time_years": "Productieve levensduur (jaren)"
+        "growth_duration_days": "Groeiduur"
       },
       "blockingReasons": {
         "missingCropSpecies": "Kies een officiële gewassoort.",
@@ -2016,7 +2012,12 @@
       "pendingDuplicatesNotice_one": "Er staat al 1 openstaand voorstel voor hetzelfde item. De moderatie controleert mogelijke overlap.",
       "pendingDuplicatesNotice_other": "Er staan al {{count}} openstaande voorstellen voor hetzelfde item. De moderatie controleert mogelijke overlap.",
       "reviewNoticeMixed": "Nieuwe vermeldingen en ontbrekende waarden worden direct gepubliceerd. Wijzigingen aan bestaande of beschermde waarden beoordeelt eerst de moderatie.",
-      "contribute": "Bijdragen"
+      "contribute": "Bijdragen",
+      "requiredFieldHelper": "Verplicht voor de gewassenbibliotheek",
+      "requiredFieldTooltip": {
+        "growth_duration_days": "Voer eerst de groeiduur in.",
+        "annual_harvest_window": "Voer eerst de oogstperiode in."
+      }
     },
     "nameHints": {
       "intro": "Voor deze gewassoort bestaan al vergelijkbare rasnamen. Controleer of het hetzelfde ras is. Dit is slechts een hint; de moderatie controleert het item.",
@@ -2592,16 +2593,35 @@
         "toggleTitle": "Bron vermelden (optioneel)",
         "activeCount_one": "{{count}} bron",
         "activeCount_other": "{{count}} bronnen",
-        "intro": "Optioneel: geef aan waar je waarden vandaan komen — ook je eigen praktijkervaring is welkom. Een bron opgeven is vrijwillig en verandert niet of waarden direct worden gepubliceerd of worden gecontroleerd.",
-        "anonymousNotice": "Je hebt nog geen openbare naam ingesteld. Je bron wordt anoniem gepubliceerd — of stel hieronder een openbare naam in.",
-        "titlePlaceholder": "bijv. Eigen teeltervaring 2026 of zadencatalogus",
-        "notePlaceholder": "bijv. gemeten in 2026, drie zaaisels, direct zaaien",
-        "overrideIntro": "Deze bron geldt voor alle gedeelde veldgroepen. Indien nodig kun je hieronder voor afzonderlijke veldgroepen een eigen bron opgeven.",
-        "overrideSelectLabel": "Bron per veldgroep",
-        "removeOverride": "Afwijkende bron voor {{group}} verwijderen",
         "queueBadge_one": "{{count}} bron",
         "queueBadge_other": "{{count}} bronnen",
-        "liveSourcesLabel": "Bron"
+        "liveSourcesLabel": "Bron",
+        "kinds": {
+          "community": "Eigen ervaring",
+          "reference": "Literatuur / infoblad",
+          "seed_supplier": "Zaadleverancier",
+          "other": "Andere"
+        },
+        "titlePlaceholders": {
+          "community": "bijv. 3 zaaisels in 2025, buitenteelt",
+          "reference": "bijv. Titel van het boek of infoblad",
+          "seed_supplier": "bijv. Zadencatalogus 2026",
+          "other": "Beschrijf kort waar de waarden vandaan komen"
+        },
+        "sourceQuestion": "Waar komen de waarden vandaan?",
+        "sourceQuestionRest": "Waar komen de overige waarden vandaan?",
+        "titleLabel": "Toelichting (optioneel)",
+        "urlLabel": "Link (optioneel)",
+        "urlPlaceholder": "https://…",
+        "anonymousLine": "Je bron verschijnt zonder naam.",
+        "publicNamePlaceholder": "bijv. voornaam of naam van het bedrijf",
+        "publicNameRequired": "Voer eerst een naam in.",
+        "addSpecific": "Bron voor bepaalde waarden toevoegen",
+        "specificTitle": "Bron voor bepaalde waarden",
+        "removeSpecific": "Bron voor bepaalde waarden verwijderen",
+        "appliesTo": "Geldt voor",
+        "appliesToHint": "Kies voor welke waarden deze bron geldt.",
+        "specificNeedsGroups": "Kies voor welke waarden de extra bron geldt."
       }
     },
     "contributionOutcome": {

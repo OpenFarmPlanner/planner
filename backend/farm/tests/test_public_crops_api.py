@@ -49,7 +49,6 @@ from farm.services.public_crops import (
     ensure_general_public_crop,
     ensure_public_crop_revision,
     find_general_public_crop,
-    get_public_recommended_field_gaps,
     get_public_required_field_gaps,
     has_pending_public_crop_update,
     is_project_crop_up_to_date,
@@ -691,7 +690,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.crop.harvest_duration_days = 0
         self.assertEqual(get_public_required_field_gaps(self.crop), [])
 
-    def test_annual_publishing_requires_only_growth_duration_and_recommends_harvest_duration(
+    def test_annual_publishing_requires_only_growth_duration(
         self,
     ) -> None:
         self.crop.life_cycle = 'annual'
@@ -702,10 +701,6 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(
             [gap.field for gap in get_public_required_field_gaps(self.crop)],
             ['growth_duration_days'],
-        )
-        self.assertEqual(
-            [gap.field for gap in get_public_recommended_field_gaps(self.crop)],
-            ['harvest_duration_days'],
         )
 
         preview = self.client.get(
@@ -719,13 +714,9 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             [item['field'] for item in preview.data['missing_required_fields']],
             ['growth_duration_days'],
         )
-        self.assertEqual(
-            [item['field'] for item in preview.data['missing_recommended_fields']],
-            ['harvest_duration_days'],
-        )
 
-        # Filling only growth_duration_days unblocks publishing while harvest_duration_days
-        # stays a non-blocking recommended gap.
+        # Filling only growth_duration_days unblocks publishing; the preview no longer
+        # reports optional timing fields.
         self.crop.growth_duration_days = 55
         self.crop.save()
         preview_ready = self.client.get(
@@ -735,10 +726,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(preview_ready.status_code, status.HTTP_200_OK)
         self.assertTrue(preview_ready.data['can_publish'])
         self.assertEqual(preview_ready.data['missing_required_fields'], [])
-        self.assertEqual(
-            [item['field'] for item in preview_ready.data['missing_recommended_fields']],
-            ['harvest_duration_days'],
-        )
+        self.assertNotIn('missing_recommended_fields', preview_ready.data)
 
         published = self.publish_current_crop()
         self.assertEqual(published.status_code, status.HTTP_201_CREATED, published.data)
@@ -762,10 +750,6 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.crop.refresh_from_db()
 
         self.assertEqual(get_public_required_field_gaps(self.crop), [])
-        self.assertEqual(
-            [gap.field for gap in get_public_recommended_field_gaps(self.crop)],
-            ['standing_time_years'],
-        )
 
         preview = self.client.get(
             f'/openfarmplanner/api/crops/{self.crop.id}/publish-public/preview/',
@@ -774,10 +758,6 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(preview.status_code, status.HTTP_200_OK)
         self.assertTrue(preview.data['can_publish'])
         self.assertEqual(preview.data['missing_required_fields'], [])
-        self.assertEqual(
-            [item['field'] for item in preview.data['missing_recommended_fields']],
-            ['standing_time_years'],
-        )
 
         published = self.publish_current_crop()
         self.assertEqual(published.status_code, status.HTTP_201_CREATED, published.data)
@@ -785,7 +765,7 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(entry.annual_harvest_window, '06-01/07-15')
         self.assertIsNone(entry.standing_time_years)
 
-    def test_perennial_without_window_lists_window_required_and_standing_time_recommended(
+    def test_perennial_without_window_lists_window_as_required(
         self,
     ) -> None:
         Crop.objects.filter(pk=self.crop.pk).update(
@@ -807,10 +787,6 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
             [item['field'] for item in preview.data['missing_required_fields']],
             ['annual_harvest_window'],
         )
-        self.assertEqual(
-            [item['field'] for item in preview.data['missing_recommended_fields']],
-            ['standing_time_years'],
-        )
 
     def test_publish_inline_field_updates_preview_does_not_write_and_publish_persists_atomically(
         self,
@@ -831,10 +807,6 @@ class PublicCropLibraryApiTest(DRFAPITestCase):
         self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
         self.assertTrue(preview.data['can_publish'])
         self.assertEqual(preview.data['missing_required_fields'], [])
-        self.assertEqual(
-            [item['field'] for item in preview.data['missing_recommended_fields']],
-            ['harvest_duration_days'],
-        )
         self.crop.refresh_from_db()
         self.assertIsNone(self.crop.growth_duration_days)
 

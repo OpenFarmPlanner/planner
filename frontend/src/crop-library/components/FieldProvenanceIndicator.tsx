@@ -103,7 +103,9 @@ export function FieldProvenanceIndicator({
           sx={{ lineHeight: 1.35, overflowWrap: 'anywhere' }}
         >
           {sources.map((source, index) => {
-            const label = source.title || source.url || '';
+            const label = source.title
+              || source.url
+              || (source.kind ? t(`library.provenance.sourceKinds.${source.kind}`) : '');
             const hasUrl = isSafeHttpUrl(source.url);
             const note = source.note?.trim();
             return (

@@ -47,6 +47,7 @@ import { CropSpeciesPicker } from '../crops/CropSpeciesPicker';
 import { PlantHealthPublicationPanel } from '../crops/PlantHealthPublicationPanel';
 import { PublishTimingGapsPanel } from '../crops/PublishTimingGapsPanel';
 import {
+  INLINE_REQUIRED_FIELD_KEYS,
   parsePublishInlineFields,
   type PublishInlineFieldDrafts,
   type PublishInlineFieldKey,
@@ -68,6 +69,7 @@ import {
   contributedGroupsForCrop,
   contributedGroupsForFields,
   createEmptyContributorSourcesState,
+  contributorSourcesBlockedReason,
   validateContributorSourcesState,
   type ContributorSourcesState,
 } from '../crop-library/contributorSources';
@@ -197,7 +199,6 @@ export function CropsPublishingWizardDialog({
   const [validationLoading, setValidationLoading] = useState(false);
   const [inlineFieldDrafts, setInlineFieldDrafts] = useState<PublishInlineFieldDrafts>({});
   const [rememberedRequiredFields, setRememberedRequiredFields] = useState<GapFieldItem[]>([]);
-  const [rememberedRecommendedFields, setRememberedRecommendedFields] = useState<GapFieldItem[]>([]);
   const [healthMappingBusy, setHealthMappingBusy] = useState(false);
   const [healthMappings, setHealthMappings] = useState<StagedPlantHealthMapping[]>([]);
   const [showLicenseConfirmation, setShowLicenseConfirmation] = useState(false);
@@ -316,7 +317,6 @@ export function CropsPublishingWizardDialog({
       setHealthMappings([]);
       setInlineFieldDrafts({});
       setRememberedRequiredFields([]);
-      setRememberedRecommendedFields([]);
       setShowLicenseConfirmation(false);
       // Resolve the species afresh on each opening; publication and linking
       // still require final confirmation.
@@ -523,7 +523,6 @@ export function CropsPublishingWizardDialog({
           if (cancelled) return;
           setValidationResult(response.data);
           setRememberedRequiredFields((prev) => mergeGapFields(prev, response.data.missing_required_fields ?? EMPTY_REQUIRED_FIELDS));
-          setRememberedRecommendedFields((prev) => mergeGapFields(prev, response.data.missing_recommended_fields ?? EMPTY_REQUIRED_FIELDS));
         })
         .catch(() => undefined)
         .finally(() => {
@@ -563,16 +562,10 @@ export function CropsPublishingWizardDialog({
   ]);
 
   const missingRequiredFields = validationResult?.missing_required_fields ?? EMPTY_REQUIRED_FIELDS;
-  const missingRecommendedFields = validationResult?.missing_recommended_fields ?? EMPTY_REQUIRED_FIELDS;
   const displayedRequiredFields = useMemo(
     () => mergeGapFields(rememberedRequiredFields, missingRequiredFields),
     [missingRequiredFields, rememberedRequiredFields],
   );
-  const displayedRecommendedFields = useMemo(() => {
-    const requiredKeys = new Set(displayedRequiredFields.map((item) => item.field));
-    return mergeGapFields(rememberedRecommendedFields, missingRecommendedFields)
-      .filter((item) => !requiredKeys.has(item.field));
-  }, [displayedRequiredFields, missingRecommendedFields, rememberedRecommendedFields]);
   const duplicates = validationResult?.duplicates ?? EMPTY_DUPLICATES;
   const nameSuggestions = validationResult?.name_suggestions ?? EMPTY_NAME_SUGGESTIONS;
   const typeNameMatch = validationResult?.type_name_match ?? null;
@@ -585,9 +578,7 @@ export function CropsPublishingWizardDialog({
   const effectiveBlockingReasons = speciesNotYetChosen
     ? rawBlockingReasons.filter((reason) => reason !== 'missing_crop_species')
     : rawBlockingReasons;
-  const hasVisibleValidationIssues = displayedRequiredFields.length > 0
-    || displayedRecommendedFields.length > 0
-    || duplicates.length > 0;
+  const hasVisibleValidationIssues = displayedRequiredFields.length > 0 || duplicates.length > 0;
   const isBlockedByValidation = !selectedPublicCrop && (
     parsedInlineFields.hasErrors
     || (validationResult !== null && (
@@ -737,7 +728,6 @@ export function CropsPublishingWizardDialog({
       });
       setValidationResult(response.data);
       setRememberedRequiredFields((prev) => mergeGapFields(prev, response.data.missing_required_fields ?? EMPTY_REQUIRED_FIELDS));
-      setRememberedRecommendedFields((prev) => mergeGapFields(prev, response.data.missing_recommended_fields ?? EMPTY_REQUIRED_FIELDS));
       return response.data;
     } catch (error) {
       setSyncError(extractApiErrorMessage(error, t, t('library.publishError')));
@@ -1040,13 +1030,21 @@ export function CropsPublishingWizardDialog({
     ? publishPreview?.contribution_policy?.reviews_everything ?? requiresReview
     : requiresReview;
   const waitingToPublish = publishing || validationLoading || healthMappingBusy || proposingSpecies;
-  const blockingTooltip = missingRequiredFields.length > 0
+  // Only a missing required field is in the way: the action keeps its usual
+  // name and its tooltip says which value to enter, instead of pointing at a warning.
+  const onlyMissingRequiredBlocks = missingRequiredFields.length > 0
     && duplicates.length === 0
-    && otherBlockingMessages.length === 0
-    ? t('library.publishWizard.requiredFieldsBlocking', {
-      fields: missingRequiredFields.map((item) => t(item.label_key)).join(', '),
-    })
-    : t('library.publishWizard.resolveBlockingIssuesTooltip');
+    && otherBlockingMessages.length === 0;
+  const inlineMissingField = missingRequiredFields.find((item) => INLINE_REQUIRED_FIELD_KEYS.has(item.field));
+  const blockingTooltip = !onlyMissingRequiredBlocks
+    ? t('library.publishWizard.resolveBlockingIssuesTooltip')
+    : inlineMissingField
+      ? t(`library.publishWizard.requiredFieldTooltip.${inlineMissingField.field}`)
+      : t('library.publishWizard.requiredFieldsBlocking', {
+        fields: missingRequiredFields.map((item) => t(item.label_key)).join(', '),
+      });
+  const showPublishSourceSection = !selectedPublicCrop && publishSourceGroups.length > 0;
+  const sourcesBlockedReason = contributorSourcesBlockedReason(sourceValidation, t);
   const publishDisabledReason = waitingToPublish
     ? t('common:disabledReasons.busy')
     : parentUnavailable
@@ -1061,7 +1059,9 @@ export function CropsPublishingWizardDialog({
               ? blockingTooltip
               : entryLookupBlocked || varietyConflictsPending
                 ? t(varietyLookupFailed ? 'library.publishWizard.entryLookupFailed' : 'library.publishWizard.varieties.checking')
-                : showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense
+                : showPublishSourceSection && sourcesBlockedReason
+                  ? sourcesBlockedReason
+                  : showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense
                   ? t('library.sync.acceptLicenseFirst')
                   : '';
 
@@ -1128,9 +1128,11 @@ export function CropsPublishingWizardDialog({
         ? t('library.sync.noChanges')
         : !syncPreviewLoaded
           ? t('library.sync.loading')
-          : showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense
-            ? t('library.sync.acceptLicenseFirst')
-            : '';
+          : syncSelection.pushFields.length > 0 && sourcesBlockedReason
+            ? sourcesBlockedReason
+            : showLicenseConfirmation && !termsAlreadyAccepted && !acceptedLicense
+              ? t('library.sync.acceptLicenseFirst')
+              : '';
     return (
       <Dialog {...dialogProps} onClose={publishing || syncSubmitting || healthMappingBusy ? undefined : onClose}>
         <DialogTitle>{t('library.sync.dialogTitle')}</DialogTitle>
@@ -1339,7 +1341,6 @@ export function CropsPublishingWizardDialog({
               <PublishTimingGapsPanel
                 requiredFields={displayedRequiredFields}
                 stillMissingRequiredFields={missingRequiredFields}
-                recommendedFields={displayedRecommendedFields}
                 drafts={inlineFieldDrafts}
                 errors={parsedInlineFields.errors}
                 disabled={publishing || proposingSpecies || syncSubmitting || linkConfirmSubmitting}
@@ -1424,7 +1425,7 @@ export function CropsPublishingWizardDialog({
             </Alert>
           ) : null}
 
-          {!selectedPublicCrop && publishSourceGroups.length > 0 ? (
+          {showPublishSourceSection ? (
             <ContributorSourceSection
               value={sourceState}
               onChange={setSourceState}
@@ -1455,7 +1456,7 @@ export function CropsPublishingWizardDialog({
           >
             {publishing || validationLoading || proposingSpecies
               ? t('library.publishing')
-              : isBlockedByValidation
+              : isBlockedByValidation && !onlyMissingRequiredBlocks
                 ? t('library.publishWizard.resolveBlockingIssues')
                 : isProposingNewSpecies
                     ? t('library.publishWizard.proposeSpeciesSubmit')
