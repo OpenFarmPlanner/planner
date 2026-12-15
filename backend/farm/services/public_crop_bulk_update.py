@@ -110,6 +110,10 @@ CLASSIFICATION_SAFE_UPDATE = 'safe_update'
 CLASSIFICATION_SAFE_FILL = 'safe_fill'
 CLASSIFICATION_PROTECTED_PIN = 'protected_pin'
 CLASSIFICATION_CONFLICT = 'conflict'
+# Internal only: a value the copy holds that the library never had. It is no
+# incoming change, never listed and never pulled, so a library pull cannot
+# clear it.
+_CLASSIFICATION_LOCAL_ONLY = 'local_only'
 
 CONFLICT_REASON_BOTH_CHANGED = 'both_changed'
 CONFLICT_REASON_LOCAL_MODIFIED = 'local_modified'
@@ -192,6 +196,12 @@ class BulkFieldGroup:
     pin_blocked_reason: str | None
     local_inherited: bool
     changes: tuple[BulkFieldChange, ...]
+    local_only_fields: tuple[str, ...] = ()
+
+    @property
+    def pull_fields(self) -> tuple[str, ...]:
+        """The member fields a library pull of this group writes."""
+        return tuple(field for field in self.fields if field not in self.local_only_fields)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -430,6 +440,11 @@ def _classify_field_difference(
     remote_empty = _is_empty_effective_value(field, public_value)
 
     if remote_empty and not local_empty:
+        if not has_baseline:
+            return CLASSIFICATION_CONFLICT, CONFLICT_REASON_MISSING_BASELINE, True
+        if _is_empty_effective_value(field, baseline_value):
+            # The library never had a value here: nothing was removed.
+            return _CLASSIFICATION_LOCAL_ONLY, None, False
         return CLASSIFICATION_CONFLICT, CONFLICT_REASON_LIBRARY_REMOVED, True
 
     if local_empty and not remote_empty:
@@ -451,6 +466,31 @@ def _classify_field_difference(
         return CLASSIFICATION_CONFLICT, CONFLICT_REASON_BOTH_CHANGED, True
 
     return CLASSIFICATION_CONFLICT, CONFLICT_REASON_MISSING_BASELINE, True
+
+
+def _own_comparison_value(
+    *,
+    field: str,
+    local_value: Any,
+    inherited: Collection[str],
+    has_baseline: bool,
+    baseline_value: Any,
+) -> Any:
+    """The local value to classify: empty when it is only inherited and unchanged.
+
+    A Sorte that stores no own value shows its Kultur's value. When the trusted
+    baseline was empty as well, the Sorte did not change this field locally, so
+    an incoming library value fills it instead of conflicting with the
+    inherited one. Without a baseline, or after a local clearing, the resolved
+    value keeps the existing conservative classification.
+    """
+    if (
+        field in inherited
+        and has_baseline
+        and _is_empty_effective_value(field, baseline_value)
+    ):
+        return None
+    return local_value
 
 
 def _pick_conflict_reason(reasons: Sequence[str | None]) -> str:
@@ -564,20 +604,35 @@ def _evaluate_unpinned_group(
     remote: Mapping[str, Any],
     normalized_baseline: Mapping[str, Any] | None,
     inherited: set[str],
-) -> tuple[BulkFieldGroup, bool]:
-    field_results = []
+) -> tuple[BulkFieldGroup | None, bool]:
+    """Classify one unpinned group; ``None`` when it differs only by local-only values."""
+    own_local = dict(local)
+    field_results: list[tuple[str, str | None, bool]] = []
+    local_only_fields: list[str] = []
     for field in differing_fields:
         has_b, b_val = _baseline_value_for_field(normalized_baseline, field, crop)
-        field_results.append(
-            _classify_field_difference(
-                field=field,
-                local_value=local[field],
-                public_value=remote[field],
-                has_baseline=has_b,
-                baseline_value=b_val,
-                crop=crop,
-            ),
+        own_local[field] = _own_comparison_value(
+            field=field,
+            local_value=local[field],
+            inherited=inherited,
+            has_baseline=has_b,
+            baseline_value=b_val,
         )
+        result = _classify_field_difference(
+            field=field,
+            local_value=own_local[field],
+            public_value=remote[field],
+            has_baseline=has_b,
+            baseline_value=b_val,
+            crop=crop,
+        )
+        if result[0] == _CLASSIFICATION_LOCAL_ONLY:
+            local_only_fields.append(field)
+        else:
+            field_results.append(result)
+
+    if not field_results:
+        return None, False
 
     classifications = [result[0] for result in field_results]
     reasons = [result[1] for result in field_results]
@@ -586,7 +641,11 @@ def _evaluate_unpinned_group(
     if CLASSIFICATION_CONFLICT in classifications:
         group_classification = CLASSIFICATION_CONFLICT
         conflict_reason: str | None = _pick_conflict_reason(reasons)
-    elif all(_is_empty_effective_value(field, local[field]) for field in member_fields):
+    elif all(
+        _is_empty_effective_value(field, own_local[field])
+        for field in member_fields
+        if field not in local_only_fields
+    ):
         group_classification = CLASSIFICATION_SAFE_FILL
         conflict_reason = None
     else:
@@ -622,6 +681,7 @@ def _evaluate_unpinned_group(
         pin_blocked_reason=group_pin_blocked,
         local_inherited=any(field in inherited for field in member_fields),
         changes=changes,
+        local_only_fields=tuple(local_only_fields),
     ), group_incoming
 
 
@@ -684,7 +744,8 @@ def _evaluate_crop_groups(
         )
         if incoming:
             has_actionable_incoming = True
-        groups.append(group)
+        if group is not None:
+            groups.append(group)
 
     return groups, has_actionable_incoming
 
@@ -815,7 +876,7 @@ def _simulate_parent_safe_updates(
         field
         for group in groups
         if group.classification in (CLASSIFICATION_SAFE_UPDATE, CLASSIFICATION_SAFE_FILL)
-        for field in group.fields
+        for field in group.pull_fields
         if field != COMPANIONS_FIELD
     ]
     if not safe_fields:
@@ -1314,7 +1375,7 @@ def _apply_single_eligible_crop(
         conflict_strategy=conflict_strategy,
         decisions=decisions,
     )
-    pull_fields = [field for group in pull_groups for field in group.fields]
+    pull_fields = [field for group in pull_groups for field in group.pull_fields]
     new_pin_fields = [
         field
         for group in pin_groups

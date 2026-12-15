@@ -181,6 +181,21 @@ export function getFirstVarietyItem<TCrop extends CropHierarchySource>(
   return items.find((item) => item.parentId === speciesNodeId && item.crop !== null) ?? null;
 }
 
+/** Ids of each Kultur row's Sorten, keyed by the Kultur row id. */
+export function getVarietyCropIdsByParent<TCrop extends CropHierarchySource>(
+  items: readonly CropHierarchyItem<TCrop>[],
+): Map<string, number[]> {
+  const idsByParent = new Map<string, number[]>();
+  for (const item of items) {
+    const id = item.crop?.id;
+    if (item.parentId === null || id === undefined) continue;
+    const ids = idsByParent.get(item.parentId);
+    if (ids) ids.push(id);
+    else idsByParent.set(item.parentId, [id]);
+  }
+  return idsByParent;
+}
+
 export function findSpeciesCrop<TCrop extends CropHierarchySource>(
   crop: TCrop | null | undefined,
   crops: readonly TCrop[],

@@ -1,0 +1,32 @@
+id = "2604-compact-crop-selection-bar"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Die Auswahlleiste unter Meine Kulturen ist kompakter, und Aus Bibliothek übernehmen meldet geerbte Werte nicht mehr als Konflikt."
+details = "Ein Kontrollkästchen wählt alle sichtbaren Kulturen aus, Löschen und Farbe der Kultur verwenden findest du in der Leiste. Kulturen ohne eigenen allgemeinen Eintrag zeigen, ob ihre Sorten ausgewählt sind. Werte, die es in der Bibliothek nie gab, bleiben beim Übernehmen unverändert."
+
+[text.en]
+summary = "The selection bar under My crops is more compact, and Take from library no longer reports inherited values as conflicts."
+details = "One checkbox selects all visible crops, and Delete and Use general crop color sit in the bar. Crops without their own general entry show whether their varieties are selected. Values the library never had stay unchanged when you take library values."
+
+[text.fr]
+summary = "La barre de sélection de Mes cultures est plus compacte, et Reprendre de la bibliothèque ne signale plus les valeurs héritées comme conflits."
+details = "Une case à cocher sélectionne toutes les cultures visibles, et Supprimer ainsi qu’Utiliser la couleur de la culture se trouvent dans la barre. Les cultures sans entrée générale propre indiquent si leurs variétés sont sélectionnées. Les valeurs que la bibliothèque n’a jamais eues restent inchangées."
+
+[text.es]
+summary = "La barra de selección de Mis cultivos es más compacta, y Tomar de la biblioteca ya no muestra los valores heredados como conflictos."
+details = "Una casilla selecciona todos los cultivos visibles, y Eliminar y Usar el color del cultivo están en la barra. Los cultivos sin entrada general propia muestran si sus variedades están seleccionadas. Los valores que la biblioteca nunca tuvo no cambian al tomar los valores de la biblioteca."
+
+[text.it]
+summary = "La barra di selezione di Le mie colture è più compatta e Prendi dalla biblioteca non segnala più i valori ereditati come conflitti."
+details = "Una casella seleziona tutte le colture visibili, mentre Elimina e Usa il colore della coltura si trovano nella barra. Le colture senza una propria voce generale mostrano se le loro varietà sono selezionate. I valori che la biblioteca non ha mai avuto restano invariati."
+
+[text.pt]
+summary = "A barra de seleção de As minhas culturas é mais compacta e Obter da biblioteca já não apresenta valores herdados como conflitos."
+details = "Uma caixa de verificação seleciona todas as culturas visíveis, e Eliminar e Usar a cor da cultura estão na barra. As culturas sem entrada geral própria mostram se as suas variedades estão selecionadas. Os valores que a biblioteca nunca teve mantêm-se inalterados."
+
+[text.nl]
+summary = "De selectiebalk onder Mijn gewassen is compacter, en Uit bibliotheek overnemen meldt overgeërfde waarden niet meer als conflict."
+details = "Eén selectievakje selecteert alle zichtbare gewassen, en Verwijderen en Kleur van het gewas gebruiken staan in de balk. Gewassen zonder eigen algemene vermelding tonen of hun rassen geselecteerd zijn. Waarden die de bibliotheek nooit had, blijven bij het overnemen ongewijzigd."

@@ -2265,7 +2265,8 @@
     "batchImport": {
       "selectCultures": "Gewassen selecteren",
       "selectNamed": "{{name}} selecteren",
-      "selected": "Geselecteerd ({{count}})",
+      "selectedCount_one": "{{count}} geselecteerd",
+      "selectedCount_other": "{{count}} geselecteerd",
       "selectVisible": "Zichtbare gewassen selecteren ({{count}})",
       "clearVisible": "Zichtbare gewassen deselecteren ({{count}})",
       "cancelSelection": "Selectie annuleren",
@@ -2338,9 +2339,9 @@
       "selectionLimit": "Kies maximaal {{limit}} rassen per import. Je kunt de overige rassen later toevoegen via ‘Rassen importeren’."
     },
     "bulkUpdate": {
-      "action": "Bijwerken vanuit gewassenbibliotheek ({{count}})",
+      "action": "Uit bibliotheek overnemen ({{count}})",
       "noEligibleTooltip": "Geen van de geselecteerde gewassen heeft een openstaande update uit de gewassenbibliotheek.",
-      "dialogTitle": "Bijwerken vanuit gewassenbibliotheek",
+      "dialogTitle": "Uit bibliotheek overnemen",
       "loadingPreview": "Wijzigingen uit de gewassenbibliotheek worden gecontroleerd…",
       "noneEligible": "Geen van de geselecteerde gewassen heeft een toepasbare update.",
       "confirm": "Bijwerken",
@@ -2359,6 +2360,7 @@
       "showDetails": "Voorgestelde wijzigingen tonen",
       "hideDetails": "Voorgestelde wijzigingen verbergen",
       "inheritsFromParentNote": "Neemt de bijgewerkte waarden over via overerving van het algemene gewas.",
+      "inheritedValue": "{{value}} (overgeërfd)",
       "skippedPrefix": "Overgeslagen: {{items}}",
       "skippedDetailsTitle": "Overgeslagen items",
       "skippedUpToDate_one": "{{count}} actueel",
@@ -2634,11 +2636,13 @@
     }
   },
   "colorReset": {
-    "action": "Raskleuren herstellen",
-    "confirm_one": "De kleur van {{count}} geselecteerd ras in ‘{{project}}’ herstellen? Het ras neemt de kleur van het gewas over.",
-    "confirm_other": "De kleuren van {{count}} geselecteerde rassen in ‘{{project}}’ herstellen? Ze nemen de kleuren van hun gewassen over.",
-    "done_one": "Kleur van {{count}} ras hersteld.",
-    "done_other": "Kleuren van {{count}} rassen hersteld.",
+    "action": "Kleur van het gewas gebruiken ({{count}})",
+    "noneTooltip": "Geen van de geselecteerde rassen heeft een eigen kleur.",
+    "confirmTitle": "Kleur van het gewas gebruiken?",
+    "confirm_one": "{{count}} geselecteerd ras verliest de eigen kleur en neemt weer de kleur van het gewas over.",
+    "confirm_other": "{{count}} geselecteerde rassen verliezen hun eigen kleur en nemen weer de kleur van hun gewas over.",
+    "done_one": "{{count}} ras gebruikt nu de kleur van het gewas.",
+    "done_other": "{{count}} rassen gebruiken nu de kleur van hun gewas.",
     "restored_one": "Vorige kleur van {{count}} ras teruggezet.",
     "restored_other": "Vorige kleuren van {{count}} rassen teruggezet.",
     "failed": "De geselecteerde kleuren konden niet worden hersteld. Laad de gewassen opnieuw en probeer het nog eens.",

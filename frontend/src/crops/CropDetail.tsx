@@ -67,6 +67,7 @@ import {
   findSpeciesCrop,
   getCropSpeciesKey,
   getFirstVarietyItem,
+  getVarietyCropIdsByParent,
 } from './cropHierarchy';
 import {
   cropMatchesSearchQuery,
@@ -420,6 +421,11 @@ const detailSectionGridSx = {
   const cropHierarchyItems = useMemo(
     () => buildCropHierarchy(filteredCrops),
     [filteredCrops],
+  );
+
+  const varietyCropIdsByRow = useMemo(
+    () => getVarietyCropIdsByParent(cropHierarchyItems),
+    [cropHierarchyItems],
   );
 
   const visibleCropRows = useMemo(
@@ -925,7 +931,8 @@ const detailSectionGridSx = {
                 const toggleRow = () => toggleCropRow(node.id);
 
                 return (
-                  <CropBulkSelectionRow key={node.id} selection={bulkSelection} crop={crop}>
+                  <CropBulkSelectionRow key={node.id} selection={bulkSelection} crop={crop}
+                    groupCropIds={varietyCropIdsByRow.get(node.id)} groupLabel={node.label}>
                     <Box component={bulkSelecting ? 'div' : 'li'} role={bulkSelecting ? undefined : 'presentation'}
                       sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}
                     >

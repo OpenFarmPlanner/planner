@@ -9,6 +9,11 @@ interface DisabledActionTooltipProps {
   fullWidth?: boolean;
   disableInteractive?: boolean;
   placement?: TooltipProps['placement'];
+  /**
+   * Puts the wrapper in the tab order while there is a reason to show, so the
+   * explanation is reachable by keyboard; the tooltip text names the stop.
+   */
+  focusable?: boolean;
 }
 
 /** Keeps explanatory tooltips reachable when a disabled control swallows events. */
@@ -18,10 +23,21 @@ export function DisabledActionTooltip({
   fullWidth = false,
   disableInteractive,
   placement,
+  focusable = false,
 }: DisabledActionTooltipProps) {
+  const focusStop = focusable && Boolean(title);
   return (
-    <AppTooltip title={title} describeChild disableInteractive={disableInteractive} placement={placement}>
-      <Box component="span" sx={{ display: 'inline-flex', width: fullWidth ? '100%' : undefined }}>
+    <AppTooltip title={title} describeChild={!focusStop} disableInteractive={disableInteractive} placement={placement}>
+      <Box
+        component="span"
+        tabIndex={focusStop ? 0 : undefined}
+        sx={{
+          display: 'inline-flex',
+          width: fullWidth ? '100%' : undefined,
+          borderRadius: 1,
+          '&:focus-visible': { outline: (theme) => `2px solid ${theme.palette.primary.main}` },
+        }}
+      >
         {children}
       </Box>
     </AppTooltip>

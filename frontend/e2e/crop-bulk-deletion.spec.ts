@@ -60,10 +60,13 @@ test('edits an inherited color by keyboard and undoes a selected reset on a phon
     await expect(picker.locator('[title$="#993355"], [title$="#227744"]')).toHaveCount(0);
     await picker.getByRole('textbox', { name: de.searchPlaceholder, exact: true }).fill('Farbsorte');
     await picker.getByRole('checkbox', { name: /Farbsorte/ }).tap();
-    await picker.getByRole('button', { name: de.colorReset.action, exact: true }).tap();
-    const confirmation = page.getByRole('dialog', { name: de.colorReset.action, exact: true });
+    await picker.getByRole('button', { name: common.actions.moreActions, exact: true }).tap();
+    await page.getByRole('menuitem', { name: de.colorReset.action.replace('{{count}}', '1'), exact: true }).tap();
+    const confirmation = page.getByRole('dialog', { name: de.colorReset.confirmTitle, exact: true });
+    await expect(confirmation.getByText(de.colorReset.confirm_one.replace('{{count}}', '1'), { exact: true })).toBeVisible();
     await expect(confirmation.getByRole('button', { name: common.actions.cancel, exact: true })).toBeFocused();
-    await confirmation.getByRole('button', { name: de.colorReset.action, exact: true }).tap();
+    await confirmation.getByRole('button', { name: de.form.colorReset, exact: true }).tap();
+    await expect(page.getByTestId('crop-color-reset-undo')).toContainText(de.colorReset.done_one.replace('{{count}}', '1'));
     await expect(page.getByText(`${de.form.colorInherited} · #993355`, { exact: true })).toBeVisible();
     await page.getByTestId('crop-color-reset-undo').getByRole('button', { name: common.actions.undo }).tap();
     await expect(page.getByText(`${de.form.colorOwn} · #227744`, { exact: true })).toBeVisible();
@@ -118,12 +121,16 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     const selectionList = page.getByRole('list', { name: de.title, exact: true });
     const deleteSelection = page.getByRole('button', { name: common.actions.delete, exact: true });
-    const selectionCount = (total: number) => page.getByText(de.library.batchImport.selected.replace('{{count}}', String(total)), { exact: true });
+    const selectionCount = (total: number) => page.getByText(
+      (total === 1 ? de.library.batchImport.selectedCount_one : de.library.batchImport.selectedCount_other)
+        .replace('{{count}}', String(total)),
+      { exact: true },
+    );
     await expect(deleteSelection).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Kulturaktionen', exact: true })).toHaveCount(0);
     await expect(selectionList.getByRole('checkbox', { name: /Solo/ })).toHaveCount(0);
     const visibleCount = before.length;
-    await page.getByRole('button', {
+    await page.getByRole('checkbox', {
       name: de.library.batchImport.selectVisible.replace('{{count}}', String(visibleCount)), exact: true,
     }).click();
     await deleteSelection.click();
@@ -135,7 +142,7 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     await dialog.getByRole('button', { name: de.restoreDialog.cancel, exact: true }).click();
     await expect(dialog).toHaveCount(0);
     expect(await activeCropIds(page)).toEqual(before);
-    await page.getByRole('button', {
+    await page.getByRole('checkbox', {
       name: de.library.batchImport.clearVisible.replace('{{count}}', String(visibleCount)), exact: true,
     }).click();
 
@@ -186,7 +193,7 @@ test('project bulk deletion retains filtered selections, blocks plans and recove
     await filterByOrigin(page, de.bulkDelete.origin.file_import);
     await expect(selectionList.getByRole('checkbox')).toHaveCount(1);
     await expect(selectionList.getByRole('checkbox', { name: selectedLabel('File basil'), exact: true })).toBeVisible();
-    await page.getByRole('button', { name: de.library.batchImport.selectVisible.replace('{{count}}', '1'), exact: true }).click();
+    await page.getByRole('checkbox', { name: de.library.batchImport.selectVisible.replace('{{count}}', '1'), exact: true }).click();
     await filterByOrigin(page, de.filters.all);
     await expect(generalCheckbox).toBeChecked();
     await expect(selectionList.getByRole('checkbox', { name: selectedLabel('File basil'), exact: true })).toBeChecked();
@@ -260,7 +267,7 @@ for (const [width, height] of [[375, 800], [800, 375]]) {
       await toggle.click();
       const input = picker.getByRole('textbox', { name: de.searchPlaceholder, exact: true });
       await input.fill('Visible test herb');
-      await expect(picker.getByRole('checkbox')).toHaveCount(2);
+      await expect(picker.getByRole('list', { name: de.title, exact: true }).getByRole('checkbox')).toHaveCount(2);
       const parent = picker.getByRole('checkbox', { name: selectedLabel(visible.name), exact: true });
       const child = picker.getByRole('checkbox', { name: /Green/ });
       await child.tap();
@@ -273,7 +280,7 @@ for (const [width, height] of [[375, 800], [800, 375]]) {
       await expect(parent).not.toBeChecked();
       await expect(child).not.toBeChecked();
       await expect(picker.getByRole('button', { name: 'Kulturaktionen', exact: true })).toHaveCount(0);
-      await picker.getByRole('button', {
+      await picker.getByRole('checkbox', {
         name: de.library.batchImport.selectVisible.replace('{{count}}', '2'), exact: true,
       }).click();
       await picker.getByRole('button', { name: common.actions.delete, exact: true }).click();
