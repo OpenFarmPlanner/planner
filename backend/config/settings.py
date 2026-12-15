@@ -496,7 +496,7 @@ URL_PREFIX = _normalize_url_prefix(_env_str('URL_PREFIX', ''))
 MAINTENANCE_STATE_DIR = Path(
     _env_str('MAINTENANCE_STATE_DIR') or BASE_DIR / 'var' / 'maintenance'
 )
-MAINTENANCE_DEFAULT_RETRY_AFTER = int(_env_str('MAINTENANCE_DEFAULT_RETRY_AFTER', '60'))
+MAINTENANCE_DEFAULT_RETRY_AFTER = int(_env_str('MAINTENANCE_DEFAULT_RETRY_AFTER', '60') or '60')
 MAINTENANCE_MAX_RETRY_AFTER = 300
 
 _frontend_url_from_env = _env_str('FRONTEND_URL', '')
