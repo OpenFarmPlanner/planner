@@ -757,11 +757,11 @@ natively; the `Parent epic: #N` declaration in each issue body is the durable,
 historical assignment (owner decision on #2399). Native progress on an epic
 shows active and recently completed work, not lifetime totals.
 
-The same workflow reconciles every open epic weekly (Monday 03:17 UTC) and on
+The same workflow reconciles every open epic daily (03:17 UTC) and on
 manual dispatch without an issue number:
 
 - It detaches native children that are still closed and whose current closure is
-  at least 30 days old. Before detaching, it re-reads the child and requires the
+  at least 7 days old. Before detaching, it re-reads the child and requires the
   matching declaration. A trusted child without one gets the canonical
   `Parent epic: #N` line prepended (its other text stays), which is read back
   before the detach. A conflicting declaration, an untrusted author without a
