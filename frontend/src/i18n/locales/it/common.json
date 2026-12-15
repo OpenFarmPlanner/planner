@@ -156,6 +156,10 @@
   "errors": {
     "generic": "Si è verificato un errore imprevisto. Riprova.",
     "sessionExpired": "La sessione è scaduta. Accedi di nuovo.",
+    "maintenanceSave": "OpenFarmPlanner è in aggiornamento. Tra poco potrai salvare di nuovo.",
+    "maintenanceLoad": "OpenFarmPlanner è in aggiornamento. Riprova tra un momento.",
+    "unavailableSave": "OpenFarmPlanner al momento non è raggiungibile. I dati inseriti restano. Tra un momento controlla se la modifica è stata salvata.",
+    "unavailableLoad": "OpenFarmPlanner al momento non è raggiungibile. Riprova tra un momento.",
     "noPublicCrops": "Nessuna coltura pubblica trovata.",
     "bedNotFound": "Aiuola non trovata.",
     "fileTooLarge": "Il file è troppo grande (massimo 10 MB).",

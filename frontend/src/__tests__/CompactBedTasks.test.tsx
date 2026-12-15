@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AxiosError } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../api/types';
 import { BedTaskList } from '../components/tasks/BedTaskList';
@@ -96,6 +97,29 @@ describe('Graphic selection tasks', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     expect(updateStatus).toHaveBeenLastCalledWith(1, 'completed');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a refused completion as not saved: checkbox back to open, update message, no replay (#584)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 3, 12));
+    const refresh = vi.fn();
+    const refusal = new AxiosError('Service Unavailable', 'ERR_BAD_RESPONSE', { method: 'patch' } as never, undefined, {
+      status: 503, statusText: 'Service Unavailable', headers: {}, config: {} as never,
+      data: { code: 'write_locked', detail: 'OpenFarmPlanner is being updated.', retry_after: 60 },
+    });
+    updateStatus.mockRejectedValueOnce(refusal).mockResolvedValueOnce({});
+    render(list([task(1, '2026-12-03')], { canComplete: true, refresh }));
+    const checkbox = screen.getByRole('checkbox', { name: '„Task 1“ als erledigt markieren' });
+    fireEvent.click(checkbox);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.');
+    expect(checkbox).not.toBeChecked();
+    expect(screen.getByText('Task 1')).toBeVisible();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(updateStatus).toHaveBeenCalledTimes(1);
+    // The user saves again on purpose once the update is over.
+    fireEvent.click(within(alert).getByRole('button'));
+    await waitFor(() => expect(updateStatus).toHaveBeenCalledTimes(2));
   });
 
   it('updates dates and urgency across local midnight while the selection stays open', () => {

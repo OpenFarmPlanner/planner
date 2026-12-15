@@ -46,3 +46,4 @@ Thumbs.db
 
 # Enrichment trace outputs
 trace_runs/
+/var/

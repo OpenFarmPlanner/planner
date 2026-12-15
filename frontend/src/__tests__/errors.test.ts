@@ -7,6 +7,7 @@ import {
   isAreaInputSpacingMissingError,
   isAuthenticationExpiredError,
   isGuestDemoRestrictedError,
+  isMaintenanceRefusalError,
   isMissingProjectHeaderError,
 } from '../api/errors';
 import { SUPPORTED_LANGUAGES } from '../i18n/languages';
@@ -672,5 +673,65 @@ describe('isAreaInputSpacingMissingError', () => {
       area_input_unit: ['Crop must be selected to input area as plant count.'],
     }))).toBe(false);
     expect(isAreaInputSpacingMissingError(new Error('boom'))).toBe(false);
+  });
+});
+
+describe('backend maintenance and unavailability', () => {
+  const refusal = (code: string, method: string) => ({
+    ...createAxiosError(503, { code, detail: 'English developer text', retry_after: 60 }),
+    config: { method },
+  });
+  const messages = (language: string, kind: string) => {
+    const t = i18n.getFixedT(language, 'common') as (key: string) => string;
+    return extractApiErrorMessage(kind === 'save' ? refusal('write_locked', 'patch') : refusal('maintenance', 'get'),
+      t, fallbackMessage);
+  };
+
+  const codes = SUPPORTED_LANGUAGES.map(({ code }) => code);
+  beforeEach(async () => {
+    await loadLanguages(codes);
+  });
+
+  it('shows the reference refusal text for a refused save', () => {
+    expect(messages('de', 'save')).toBe(
+      'OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.',
+    );
+  });
+
+  it('shows a retry text, not a saving text, for a refused read', () => {
+    expect(messages('de', 'read')).toBe('OpenFarmPlanner wird gerade aktualisiert. Versuche es gleich noch einmal.');
+  });
+
+  it('treats a write refused in full maintenance mode as a refused save', () => {
+    const t = i18n.getFixedT('de', 'common') as (key: string) => string;
+    expect(extractApiErrorMessage(refusal('maintenance', 'delete'), t, fallbackMessage))
+      .toBe('OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.');
+  });
+
+  it('is localized in every supported language and never leaks the English detail', () => {
+    for (const language of codes) {
+      for (const kind of ['save', 'read']) {
+        const text = messages(language, kind);
+        expect(text).not.toBe(fallbackMessage);
+        expect(text).toContain('OpenFarmPlanner');
+        expect(text).not.toContain('English developer text');
+      }
+    }
+  });
+
+  it('says the outcome is unknown when a proxy answers a write during a restart', () => {
+    const t = i18n.getFixedT('de', 'common') as (key: string) => string;
+    const bad = { ...createAxiosError(502, '<html>Bad Gateway</html>'), config: { method: 'post' } };
+    expect(extractApiErrorMessage(bad, t, fallbackMessage)).toContain('ob die Änderung gespeichert wurde');
+    const gone = { ...createAxiosError(504, ''), config: { method: 'get' } };
+    expect(extractApiErrorMessage(gone, t, fallbackMessage)).toContain('Versuche es gleich noch einmal');
+  });
+
+  it('keeps other 503 answers with an application code on their own path', () => {
+    const t = i18n.getFixedT('de', ['common', 'projectInvitations']) as (key: string) => string;
+    const mail = createAxiosError(503, { code: 'email_send_failed' });
+    expect(extractApiErrorMessage(mail, t, fallbackMessage)).not.toContain('aktualisiert');
+    expect(isMaintenanceRefusalError(mail)).toBe(false);
+    expect(isMaintenanceRefusalError(refusal('write_locked', 'post'))).toBe(true);
   });
 });

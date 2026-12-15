@@ -204,6 +204,13 @@ for step-by-step procedures of recurring tasks, see the skills in
   never cache (API responses, because of the `X-Project-Id`/`X-Season-Id`
   multi-tenancy headers), the manifest and icons, and the topbar connection
   indicator.
+- **[Deploy maintenance mode and write lock](./maintenance-mode.md)** — the
+  503 contract during a deploy (Retry-After, no-store, stable codes, admin
+  HTML, WebSocket close 4503, exempt health probe), which ingress answers in
+  Django maintenance and which does not during a backend restart, the shared
+  sentinel-file state, how running writes are drained before the backup, the
+  `manage.py maintenance` switch ops calls, and how the app keeps a refused
+  save from looking saved.
 - **[Seasons](./seasons-architecture.md)** — the project-scoped `Season` and
   `SeasonPattern` models, the season switcher and its "copy data" action, the
   first-run setup that migrates a project's pre-existing planting plans, and

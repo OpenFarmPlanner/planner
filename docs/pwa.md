@@ -67,6 +67,9 @@ served to another — a cross-tenant leak — and would hand users stale plannin
 figures with no signal that they are stale. Between a plan that is slow and a
 plan that is quietly wrong, this app takes slow.
 
+A deploy refusal (`503` with `Cache-Control: no-store`, see
+[maintenance-mode.md](./maintenance-mode.md)) is never cached either.
+
 The same applies to anything that would need a per-user cache key: the
 authenticated session is a cookie, and a shared cache does not know about it.
 

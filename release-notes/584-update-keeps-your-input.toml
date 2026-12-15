@@ -1,0 +1,24 @@
+id = "584-update-keeps-your-input"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Während einer Aktualisierung zeigt OpenFarmPlanner einen klaren Hinweis, behält deine Eingaben und zeigt nie eine Änderung als gespeichert, die es nicht ist."
+
+[text.en]
+summary = "During an update, OpenFarmPlanner shows a clear notice, keeps what you typed and never shows a change as saved that was not."
+
+[text.fr]
+summary = "Pendant une mise à jour, OpenFarmPlanner affiche un message clair, conserve vos saisies et n’affiche jamais comme enregistrée une modification qui ne l’est pas."
+
+[text.es]
+summary = "Durante una actualización, OpenFarmPlanner muestra un aviso claro, conserva lo que escribiste y nunca muestra como guardado un cambio que no lo está."
+
+[text.it]
+summary = "Durante un aggiornamento OpenFarmPlanner mostra un avviso chiaro, conserva ciò che hai digitato e non mostra mai come salvata una modifica che non lo è."
+
+[text.pt]
+summary = "Durante uma atualização, o OpenFarmPlanner mostra um aviso claro, mantém o que escreveu e nunca mostra como guardada uma alteração que não o foi."
+
+[text.nl]
+summary = "Tijdens een update toont OpenFarmPlanner een duidelijke melding, behoudt wat je hebt getypt en toont nooit een wijziging als opgeslagen die dat niet is."

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router';
 import { createTheme } from '@mui/material/styles';
 import { useEffect } from 'react';
+import { AxiosError } from 'axios';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { useNotifications, type NotificationsController } from '../notifications/useNotifications';
 import type { AppNotification } from '../api/types';
@@ -170,6 +171,29 @@ describe('NotificationBell', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: /1 ungelesen/i, hidden: true })).toBeInTheDocument());
     expect(notificationMarkReadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts a notification back to unread when the deploy write lock refused marking it read (#584)', async () => {
+    notificationListMock.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [notification()], unread_count: 1 },
+    });
+    notificationMarkReadMock.mockRejectedValueOnce(new AxiosError(
+      'Service Unavailable', 'ERR_BAD_RESPONSE', { method: 'post' } as never, undefined, {
+        status: 503, statusText: 'Service Unavailable', headers: {}, config: {} as never,
+        data: { code: 'write_locked', detail: 'OpenFarmPlanner is being updated.', retry_after: 60 },
+      },
+    ));
+    renderBell();
+
+    fireEvent.click(await screen.findByRole('button', { name: /1 ungelesen/i }));
+    const row = await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.');
+    const loadsBeforeRefusal = notificationListMock.mock.calls.length;
+    fireEvent.click(row);
+    await waitFor(() => expect(notificationMarkReadMock).toHaveBeenCalledTimes(1));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /1 ungelesen/i, hidden: true })).toBeInTheDocument());
+    // The badge is reconciled with the server rather than trusting the local +1.
+    await waitFor(() => expect(notificationListMock.mock.calls.length).toBeGreaterThan(loadsBeforeRefusal));
   });
 
   it('always offers the link to the full history, also with nothing unread', async () => {

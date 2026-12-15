@@ -155,6 +155,10 @@
   "errors": {
     "generic": "Er is een onverwachte fout opgetreden. Probeer het opnieuw.",
     "sessionExpired": "Je sessie is verlopen. Meld je opnieuw aan.",
+    "maintenanceSave": "OpenFarmPlanner wordt op dit moment bijgewerkt. Je kunt zo meteen weer opslaan.",
+    "maintenanceLoad": "OpenFarmPlanner wordt op dit moment bijgewerkt. Probeer het zo meteen opnieuw.",
+    "unavailableSave": "OpenFarmPlanner is op dit moment niet bereikbaar. Je invoer blijft behouden. Controleer zo meteen of de wijziging is opgeslagen.",
+    "unavailableLoad": "OpenFarmPlanner is op dit moment niet bereikbaar. Probeer het zo meteen opnieuw.",
     "noPublicCrops": "Er zijn geen openbare gewassen gevonden.",
     "bedNotFound": "Het bed is niet gevonden.",
     "fileTooLarge": "Het bestand is te groot (maximaal 10 MB).",

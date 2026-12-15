@@ -2598,6 +2598,50 @@ describe('EditableDataGrid', () => {
     });
   });
 
+  describe('refused by the deploy write lock (#584)', () => {
+    const writeLocked = () => Object.assign(
+      new AxiosError('Service Unavailable', 'ERR_BAD_RESPONSE', { method: 'patch' } as never, undefined, {
+        status: 503, statusText: 'Service Unavailable', headers: { 'retry-after': '60' }, config: {} as never,
+        data: { code: 'write_locked', detail: 'OpenFarmPlanner is being updated.', retry_after: 60 },
+      }),
+    );
+
+    it('keeps the typed value in the open edit, explains the refusal and saves only when asked again', async () => {
+      const props = baseProps(() => null);
+      const updateSpy = vi.spyOn(props.api, 'update')
+        .mockRejectedValueOnce(writeLocked())
+        .mockResolvedValueOnce({ data: createGridRow({ id: 1, name: 'Beet A', area_sqm: 999 }) });
+      render(<EditableDataGrid {...props} showDeleteAction={false} />);
+
+      fireEvent.doubleClick(await screen.findByRole('button', { name: 'Zelle 1-area_sqm' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('edit'));
+      act(() => {
+        vi.mocked(useGridApiRef).mock.results.at(-1)?.value.current
+          .setEditCellValue({ id: 1, field: 'area_sqm', value: 999 });
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Eingabe per Return 1' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.',
+      );
+      // The input stays visible and unsaved: the row is still being edited and offers discard.
+      expect(screen.getByTestId('mode-1')).toHaveTextContent('edit');
+      expect(screen.getByTestId('edit-input-1-area_sqm')).toHaveValue('999');
+      expect(screen.getByTestId('grid-edit-discard-changes')).toBeInTheDocument();
+
+      // Nothing is replayed automatically.
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+
+      // After the update the user saves the same draft again, without retyping.
+      fireEvent.click(screen.getByRole('button', { name: 'Eingabe per Return 1' }));
+      await waitFor(() => expect(screen.getByTestId('mode-1')).toHaveTextContent('view'));
+      expect(updateSpy).toHaveBeenCalledTimes(2);
+      expect(updateSpy).toHaveBeenLastCalledWith(1, expect.objectContaining({ area_sqm: 999 }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
   describe('rejected row edit cancellation (#2499)', () => {
     it('cancels a rejected edit with Escape after clicking outside without another save attempt', async () => {
       const props = baseProps(() => null);
