@@ -14,6 +14,8 @@ export const i18nMap: Record<string, string> = {
   'common:errorFieldLabels.field': 'Parzelle',
   'common:errorFieldLabels.location': 'Standort',
   'common:errorFieldLabels.non_field_errors': 'Fehler',
+  'common:errors.maintenanceSave': 'OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.',
+  'common:errors.maintenanceLoad': 'OpenFarmPlanner wird gerade aktualisiert. Versuche es gleich noch einmal.',
   'common:messages.unsavedChanges': 'Ungespeicherte Änderungen',
   'common:messages.validationErrors': 'Validierungsfehler vorhanden',
   'actions.edit': 'Bearbeiten',

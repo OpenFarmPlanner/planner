@@ -24,6 +24,10 @@ Una serie pluriennale che prosegue da una stagione precedente è di sola lettura
 
 No. Senza connessione a Internet le modifiche non vengono salvate. La barra superiore indica quando manca la connessione.
 
+## Perché OpenFarmPlanner dice che è in aggiornamento?
+
+Durante un aggiornamento OpenFarmPlanner non può salvare per un breve periodo. I dati inseriti restano sullo schermo e non risultano salvati. Quando l'aggiornamento è terminato, salva di nuovo. OpenFarmPlanner non ripete mai una modifica da solo.
+
 ## Come cambio la lingua?
 
 Scegli la lingua dell’app nelle **Impostazioni account**. Senza una scelta segue il browser. La lingua del manuale si sceglie con il selettore della lingua in alto nella pagina.

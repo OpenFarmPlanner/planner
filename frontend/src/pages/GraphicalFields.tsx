@@ -39,7 +39,7 @@ import { BulkBedCreateDialog } from "../components/hierarchy/BulkBedCreateDialog
 import type { HierarchyRowAction } from "../components/hierarchy/growingAreaActions";
 import { bedAPI, fieldAPI, growingAreaGeometryAPI, locationAPI, plantingPlanAPI } from "../api/api";
 import { normalizeAreaValue, parseAreaValue } from "../components/hierarchy/utils/hierarchyAreaParsing";
-import { extractApiErrorCode, extractApiErrorMessage } from "../api/errors";
+import { extractApiErrorCode, extractApiErrorMessage, unavailableMessage } from "../api/errors";
 import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicConflicts';
 import type { AreaRemovalGraphicLayout, AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { dismissActionSnackbar, removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
@@ -2034,7 +2034,8 @@ export default function GraphicalFields({
         const conflict = readGraphicConflict(failure);
         setMoveError(conflict ? { locationId, refresh: 'areas', message: graphicConflictMessage(t, conflict, 'move') }
           : { locationId, message: code === 'graphic_area_move_layout_unmeasured'
-            ? t('fields:individualPlants.geometryUnknown') : t(`fields:graphical.moveSelection.${message}`),
+            ? t('fields:individualPlants.geometryUnknown')
+            : unavailableMessage(failure, t) ?? t(`fields:graphical.moveSelection.${message}`),
           refresh: code === 'graphic_area_move_changed' ? 'areas' : undefined });
         if (moveModeRef.current) moveSelection.show(session.previousSelection);
         await refreshLocationAfterMove(locationId);

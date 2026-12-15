@@ -24,6 +24,10 @@ A perennial planting plan that continues from an earlier season is read-only in 
 
 No. Without an internet connection, changes are not saved. The top bar shows when the connection is missing.
 
+## Why does OpenFarmPlanner say it is being updated?
+
+During an update, OpenFarmPlanner cannot save for a short time. Your input stays on the screen and counts as not saved. Once the update is finished, save again. OpenFarmPlanner never repeats a change on its own.
+
 ## How do I change the language?
 
 Choose the app language in the **Account settings**. Without a choice, it follows your browser. Choose the manual's language with the language selector at the top of the page.

@@ -156,6 +156,10 @@
   "errors": {
     "generic": "Se ha producido un error inesperado. Inténtalo de nuevo.",
     "sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
+    "maintenanceSave": "OpenFarmPlanner se está actualizando. Podrás volver a guardar en un momento.",
+    "maintenanceLoad": "OpenFarmPlanner se está actualizando. Inténtalo de nuevo en un momento.",
+    "unavailableSave": "OpenFarmPlanner no está disponible en este momento. Tus datos se conservan. Comprueba en un momento si el cambio se ha guardado.",
+    "unavailableLoad": "OpenFarmPlanner no está disponible en este momento. Inténtalo de nuevo en un momento.",
     "noPublicCrops": "No se han encontrado cultivos públicos.",
     "bedNotFound": "No se ha encontrado el bancal.",
     "fileTooLarge": "El archivo es demasiado grande (máximo 10 MB).",
