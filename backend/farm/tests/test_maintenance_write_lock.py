@@ -138,7 +138,9 @@ class MaintenanceWebSocketTests(TransactionTestCase):
 
     async def _connect(self) -> tuple[bool, dict | None]:
         communicator = WebsocketCommunicator(
-            application, '/ws/notifications/', headers=[self.cookie, (b'host', b'localhost'), (b'origin', b'http://localhost')],
+            application,
+            '/ws/notifications/',
+            headers=[self.cookie, (b'host', b'localhost'), (b'origin', b'http://localhost')],
         )
         connected, _ = await communicator.connect()
         message = await communicator.receive_output(timeout=1) if connected else None
@@ -156,7 +158,9 @@ class MaintenanceWebSocketTests(TransactionTestCase):
         maintenance.enable_write_lock(30, drain_timeout=1)
         async def connect_only() -> bool:
             communicator = WebsocketCommunicator(
-                application, '/ws/notifications/', headers=[self.cookie, (b'host', b'localhost'), (b'origin', b'http://localhost')],
+                application,
+                '/ws/notifications/',
+                headers=[self.cookie, (b'host', b'localhost'), (b'origin', b'http://localhost')],
             )
             connected, _ = await communicator.connect()
             await communicator.disconnect()
