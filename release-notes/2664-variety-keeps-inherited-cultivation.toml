@@ -10,7 +10,7 @@ summary = "Eine Sorte, die Anbauart und Sicherheitszuschlag übernimmt, behält 
 summary = "A variety that inherits its cultivation type and safety margin now keeps them after you edit it in the form, instead of switching to pre-cultivation."
 
 [text.fr]
-summary = "Une variété qui hérite du type de culture et de la marge de sécurité les conserve désormais après modification dans le formulaire, au lieu de passer en pré-culture."
+summary = "Une variété qui hérite du type de culture et de la marge de sécurité les conserve désormais après modification dans le formulaire, sans passer en pré-culture."
 
 [text.es]
 summary = "Una variedad que hereda el tipo de cultivo y el margen de seguridad ahora los conserva tras editarla en el formulario, en lugar de pasar a precultivo."
