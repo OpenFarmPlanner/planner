@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from django.core import signing
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -32,7 +33,16 @@ from farm.history import (
 from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import internal_project_versions
-from farm.models import Bed, BedLayout, EntityRevision, Field, Location, PlantingPlan
+from farm.models import (
+    Bed,
+    BedLayout,
+    EntityRevision,
+    Field,
+    GrowingAreaGeometryVersion,
+    Location,
+    PlantingPlan,
+    Season,
+)
 from farm.planning.individual_planting import (
     lock_individual_parcel,
     lock_placement_parent,
@@ -737,6 +747,44 @@ class BedViewSet(
         )
         return list(zip(beds, layouts, strict=True))
 
+    @staticmethod
+    def _has_protected_bulk_undo_geometry(
+        project,
+        bed_pks: list[int],
+        request,
+    ) -> bool:
+        """Mirror guard_area_deletion for bulk bed undo in a single batched query."""
+        protected = (
+            ~Q(
+                origin__in=(
+                    GrowingAreaGeometryVersion.ORIGIN_LEGACY_OBSERVATION,
+                    GrowingAreaGeometryVersion.ORIGIN_NEW_AREA,
+                ),
+            )
+            | Q(superseded=True)
+            | Q(revision__gt=1)
+        )
+        season = project_season(project, resolve_season_id_from_request(request))
+        if season is not None:
+            prior_seasons = Season.objects.filter(
+                project=project,
+                end_date__lt=season.start_date,
+                end_date__gte=OuterRef('effective_from'),
+            )
+            earlier_availability = (
+                Q(state=GrowingAreaGeometryVersion.STATE_ACTIVE) & Q(Exists(prior_seasons))
+            )
+            future_creation = Q(
+                origin=GrowingAreaGeometryVersion.ORIGIN_NEW_AREA,
+                effective_from__gt=season.start_date,
+            )
+            protected |= Q(superseded=False) & (earlier_availability | future_creation)
+        return GrowingAreaGeometryVersion.objects.filter(
+            protected,
+            project=project,
+            bed_id__in=bed_pks,
+        ).exists()
+
     @action(detail=False, methods=['post'], url_path='undo-bulk-create')
     def undo_bulk_create(self, request) -> Response:
         """Remove a still unchanged batch, including its layouts, in one transaction."""
@@ -753,6 +801,7 @@ class BedViewSet(
         expected_ids = self._decode_bulk_undo_ids(snapshot)
         user_name = _current_actor_label(request)
         with transaction.atomic():
+            lock_crop_project(project.pk)
             beds = list(Bed.objects.select_for_update().filter(
                 project=project, pk__in=expected_ids,
             ).order_by('pk'))
@@ -782,13 +831,17 @@ class BedViewSet(
                         layouts[bed.pk].isoformat() if bed.pk in layouts else None,
                     ] for bed in beds
                 )
-            if not unchanged or PlantingPlan.objects.filter(bed_id__in=expected_ids).exists():
+            bed_pks = [bed.pk for bed in beds]
+            if (
+                not unchanged
+                or PlantingPlan.objects.filter(bed_id__in=bed_pks).exists()
+                or self._has_protected_bulk_undo_geometry(project, bed_pks, request)
+            ):
                 return api_error_response(
                     code='bulk_bed_undo_conflict',
                     detail='The batch has changed or beds have planting plans.',
                     status_code=status.HTTP_409_CONFLICT,
                 )
-            bed_pks = [bed.pk for bed in beds]
             bed_snapshots = _serialize_instances_bulk(Bed, bed_pks)
             display_names = {bed.pk: _entity_display_name(bed) for bed in beds}
             _, deleted_models = Bed.objects.filter(project=project, pk__in=bed_pks).delete()

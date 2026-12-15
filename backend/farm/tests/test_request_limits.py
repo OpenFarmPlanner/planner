@@ -132,6 +132,56 @@ class RaisedBulkAndImportLimitsTest(ProjectApiTestCase):
             ).exists()
         )
 
+    def test_undo_bulk_create_preserves_later_dated_geometry_history(self) -> None:
+        from farm.models import GrowingAreaGeometryVersion
+
+        Season.objects.create(
+            project=self.project,
+            start_date=date(2026, 1, 1),
+            end_date=date(2026, 12, 31),
+        )
+        future_season = Season.objects.create(
+            project=self.project,
+            start_date=date(2027, 1, 1),
+            end_date=date(2027, 12, 31),
+        )
+        created = self.client.post(
+            '/openfarmplanner/api/beds/bulk-create/',
+            {
+                'field': self.field.id,
+                'beds': [
+                    {'name': 'Undo Geo 1', 'length_m': 10, 'width_m': 1},
+                    {'name': 'Undo Geo 2', 'length_m': 10, 'width_m': 1},
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.data)
+        undo_token = created['X-Bulk-Bed-Undo']
+        first_bed = Bed.objects.get(pk=created.data[0]['id'])
+
+        # Simulate a confirmed future-season physical change that does not alter bed.updated_at.
+        future_version = GrowingAreaGeometryVersion.objects.create(
+            project=self.project,
+            bed=first_bed,
+            parent_field=self.field,
+            effective_from=future_season.start_date,
+            state=GrowingAreaGeometryVersion.STATE_ACTIVE,
+            origin=GrowingAreaGeometryVersion.ORIGIN_PHYSICAL_CHANGE,
+            length_m=12,
+            width_m=1,
+        )
+
+        undo = self.client.post(
+            '/openfarmplanner/api/beds/undo-bulk-create/',
+            {'token': undo_token},
+            format='json',
+        )
+        self.assertEqual(undo.status_code, status.HTTP_409_CONFLICT, undo.data)
+        self.assertEqual(undo.data['code'], 'bulk_bed_undo_conflict')
+        self.assertTrue(Bed.objects.filter(pk=first_bed.pk).exists())
+        self.assertTrue(GrowingAreaGeometryVersion.objects.filter(pk=future_version.pk).exists())
+
     def test_growing_area_import_allows_5000_areas_and_rejects_5001(self) -> None:
         self.assertEqual(MAX_IMPORT_AREAS, 5000)
         areas = [{'type': 'location', 'name': 'Bulk Loc'}]
