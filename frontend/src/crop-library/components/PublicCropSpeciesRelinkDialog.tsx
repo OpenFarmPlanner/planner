@@ -61,7 +61,7 @@ const INLINE_ERROR_KEYS: Record<string, string> = {
 const languageCodeOf = (i18nLanguage: string): string => (i18nLanguage || 'de').split('-')[0];
 
 /**
- * Moderators' "Kulturart korrigieren" dialog for a published Sorte.
+ * Moderators' "Andere Kulturart zuordnen" dialog for a published Sorte.
  *
  * Corrects a `crop_species` mapping, optionally together with the `variety`
  * label — splitting a too-general species (e.g. "Gurke") into more specific

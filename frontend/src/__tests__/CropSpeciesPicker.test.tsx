@@ -84,7 +84,7 @@ afterEach(() => {
 
 /**
  * The official crop-species picker, shared by the publishing wizard and the
- * moderators' "Kulturart korrigieren" dialog, so both search, match and
+ * moderators' "Andere Kulturart zuordnen" dialog, so both search, match and
  * propose in the same way. The matching helpers have their own tests in
  * `cropSpeciesMatching.test.ts`; what is covered here is the picker's own
  * decisions -- when it offers to propose a new species, and the handshake
@@ -590,9 +590,9 @@ describe('CropSpeciesPicker', () => {
     });
 
     it("takes a caller's own label", () => {
-      setup({ label: 'Kulturart korrigieren' });
+      setup({ label: 'Andere Kulturart zuordnen' });
 
-      expect(field()).toHaveAccessibleName('Kulturart korrigieren');
+      expect(field()).toHaveAccessibleName('Andere Kulturart zuordnen');
     });
 
     it('can be marked required', () => {

@@ -32,6 +32,11 @@ const publicCropApiMocks = vi.hoisted(() => ({
   myContributions: vi.fn(),
 }));
 
+const speciesApiMocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  update: vi.fn(),
+}));
+
 const authMocks = vi.hoisted(() => ({
   user: {
     id: 1,
@@ -89,6 +94,11 @@ vi.mock('../api/api', async () => {
   const actual = await vi.importActual<typeof import('../api/api')>('../api/api');
   return {
     ...actual,
+    cropSpeciesAPI: {
+      ...actual.cropSpeciesAPI,
+      get: speciesApiMocks.get,
+      update: speciesApiMocks.update,
+    },
     publicCropAPI: {
       ...actual.publicCropAPI,
       list: publicCropApiMocks.list,
@@ -2229,6 +2239,106 @@ describe('PublicCropLibraryPage', () => {
     expect(publicCropApiMocks.update.mock.calls[0][1]).not.toHaveProperty('name');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' })).not.toBeInTheDocument());
   }, 30000);
+
+  describe('species identity in the edit dialog', () => {
+    const linkedSpecies = {
+      id: 7,
+      name: 'Tomate',
+      display_name: 'Tomate',
+      scientific_name: 'Solanum lycopersicum',
+      eppo_code: 'LYPES',
+      eppo_source_url: 'https://gd.eppo.int/taxon/LYPES',
+      status: 'published',
+      translations: [{ language_code: 'de', common_name: 'Tomate', synonyms: [], regional_names: {} }],
+    };
+
+    const listWithSpecies = (eppoCode: string, speciesId: number | null = 7): void => {
+      publicCropApiMocks.list.mockResolvedValue(paginated([
+        { ...publicCrops[0], crop_species: speciesId, eppo_code: eppoCode },
+        ...publicCrops.slice(1),
+      ]));
+    };
+
+    it('shows the EPPO code with its link and keeps unsaved entry changes while the species is edited', async () => {
+      authMocks.user.is_public_library_moderator = true;
+      const user = userEvent.setup();
+      listWithSpecies('LYPES');
+      speciesApiMocks.get.mockResolvedValue({ data: linkedSpecies });
+      speciesApiMocks.update.mockResolvedValue({
+        data: { ...linkedSpecies, eppo_code: 'SOLLC', eppo_source_url: 'https://gd.eppo.int/taxon/SOLLC' },
+      });
+      renderPage(['/app/crop-library?cropId=1']);
+
+      await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+      const editDialog = await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' });
+      const identity = within(editDialog).getByTestId('public-crop-identity');
+      expect(within(identity).getByRole('link', { name: /LYPES/ })).toHaveAttribute('href', 'https://gd.eppo.int/taxon/LYPES');
+      fireEvent.change(within(editDialog).getByLabelText('Sorte'), { target: { value: 'Roma VF' } });
+
+      const openButton = within(identity).getByRole('button', { name: 'Kulturart bearbeiten' });
+      await user.click(openButton);
+      const speciesDialog = await screen.findByRole('dialog', { name: 'Kulturart bearbeiten' });
+      expect(within(speciesDialog).getByText('Änderungen gelten für alle Einträge und Sorten dieser Kulturart.')).toBeInTheDocument();
+      const code = await within(speciesDialog).findByLabelText(/EPPO-Code/);
+      expect(speciesApiMocks.get).toHaveBeenCalledWith(7);
+      await user.clear(code);
+      await user.type(code, 'sollc');
+      await user.click(within(speciesDialog).getByRole('button', { name: 'Speichern' }));
+
+      await waitFor(() => expect(speciesApiMocks.update).toHaveBeenCalledWith(7, {
+        eppo_code: 'SOLLC',
+        eppo_source_url: 'https://gd.eppo.int/taxon/SOLLC',
+      }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Kulturart bearbeiten' })).not.toBeInTheDocument());
+      expect(within(identity).getByRole('link', { name: /SOLLC/ })).toBeInTheDocument();
+      expect(within(editDialog).getByLabelText('Sorte')).toHaveValue('Roma VF');
+      await waitFor(() => expect(openButton).toHaveFocus());
+    });
+
+    it('keeps unsaved entry changes when the species dialog is cancelled', async () => {
+      authMocks.user.is_public_library_moderator = true;
+      const user = userEvent.setup();
+      listWithSpecies('LYPES');
+      speciesApiMocks.get.mockResolvedValue({ data: linkedSpecies });
+      renderPage(['/app/crop-library?cropId=1']);
+
+      await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+      const editDialog = await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' });
+      fireEvent.change(within(editDialog).getByLabelText('Sorte'), { target: { value: 'Roma VF' } });
+      const openButton = within(editDialog).getByRole('button', { name: 'Kulturart bearbeiten' });
+      await user.click(openButton);
+      const speciesDialog = await screen.findByRole('dialog', { name: 'Kulturart bearbeiten' });
+      await within(speciesDialog).findByLabelText(/EPPO-Code/);
+      await user.click(within(speciesDialog).getByRole('button', { name: 'Abbrechen' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Kulturart bearbeiten' })).not.toBeInTheDocument());
+      expect(speciesApiMocks.update).not.toHaveBeenCalled();
+      expect(within(editDialog).getByLabelText('Sorte')).toHaveValue('Roma VF');
+      await waitFor(() => expect(openButton).toHaveFocus());
+    });
+
+    it('says when the species has no EPPO code', async () => {
+      authMocks.user.is_public_library_moderator = true;
+      listWithSpecies('');
+      renderPage(['/app/crop-library?cropId=1']);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+      const identity = within(await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' })).getByTestId('public-crop-identity');
+      expect(identity).toHaveTextContent('Kein EPPO-Code hinterlegt');
+      expect(within(identity).getByRole('button', { name: 'Kulturart bearbeiten' })).toBeInTheDocument();
+    });
+
+    it('shows neither the EPPO line nor the button for an entry without a linked species', async () => {
+      authMocks.user.is_public_library_moderator = true;
+      listWithSpecies('', null);
+      renderPage(['/app/crop-library?cropId=1']);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
+      const identity = within(await screen.findByRole('dialog', { name: 'Öffentliche Kultur bearbeiten' })).getByTestId('public-crop-identity');
+      expect(identity).not.toHaveTextContent('EPPO');
+      expect(within(identity).queryByRole('button', { name: 'Kulturart bearbeiten' })).not.toBeInTheDocument();
+    });
+  });
 
   it('submits only the edited harvest duration and keeps the published crop while awaiting approval', async () => {
     authMocks.user.is_public_library_moderator = true;

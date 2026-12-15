@@ -1427,6 +1427,18 @@
     "anonymousAuthor": "Anonimo",
     "eppoCode": "Codice EPPO",
     "eppoLinkAriaLabel": "Apri il codice EPPO {{code}} nella banca dati globale EPPO",
+    "speciesEditor": {
+      "title": "Modifica specie coltivata",
+      "notice": "Le modifiche valgono per tutte le voci e varietà di questa specie coltivata.",
+      "scientificNameLabel": "Nome latino della specie coltivata",
+      "synonymsLabel": "Nomi alternativi ({{language}})",
+      "synonymsHelper": "Separa più nomi alternativi con virgole. Solo nomi della stessa identica coltura. Una caratteristica colturale o di raccolta diversa richiede una specie coltivata distinta.",
+      "eppoNone": "Nessun codice EPPO registrato",
+      "save": "Salva",
+      "saveSuccess": "La specie coltivata è stata salvata.",
+      "saveError": "Impossibile salvare la specie coltivata.",
+      "loadError": "Impossibile caricare la specie coltivata."
+    },
     "moderation": {
       "title": "Modera biblioteca delle colture",
       "forbidden": "Non hai il permesso di moderare la biblioteca delle colture.",
@@ -1458,14 +1470,9 @@
         "sharedScientificName": "Questo nome latino è già usato da: {{names}}. Più specie coltivate possono appartenere alla stessa specie botanica (come cavolo rapa e cavolo riccio). Verifica il nome e poi approva la specie coltivata.",
         "approveAnyway": "Approva comunque",
         "eppoCodeLabel": "Codice EPPO (facoltativo)",
-        "eppoCodeHint": "5 o 6 caratteri (lettere maiuscole o cifre).",
-        "eppoSourceUrlLabel": "URL fonte EPPO",
-        "eppoSourceUrlHint": "Pagina del taxon EPPO corrispondente, ad es. {{exampleUrl}}",
+        "eppoCodeHint": "5 o 6 caratteri (lettere maiuscole o cifre). Viene controllato solo il formato.",
         "eppoErrors": {
-          "invalidCode": "Un codice EPPO deve avere 5 o 6 lettere o cifre.",
-          "sourceUrlRequired": "Inserisci la pagina del taxon EPPO corrispondente ({{exampleUrl}}).",
-          "sourceUrlMismatch": "L’URL fonte deve corrispondere a {{exampleUrl}}.",
-          "codeRequiredForSourceUrl": "Un URL fonte EPPO richiede un codice EPPO."
+          "invalidCode": "Un codice EPPO deve avere 5 o 6 lettere o cifre."
         },
         "commonNameLabel": "Nome ({{language}})",
         "regionalName": {
@@ -1497,7 +1504,8 @@
         "bulkApprove_many": "Approva {{count}} selezionate",
         "bulkConfirmMessage_many": "Queste {{count}} specie coltivate vengono pubblicate con i nomi e sinonimi memorizzati:",
         "bulkApproveSuccess_many": "{{count}} specie coltivate approvate.",
-        "bulkApprovePartial_many": "{{count}} specie coltivate approvate, {{failed}} non riuscite: {{names}}"
+        "bulkApprovePartial_many": "{{count}} specie coltivate approvate, {{failed}} non riuscite: {{names}}",
+        "eppoCheckLink": "Verifica nella banca dati EPPO"
       },
       "contributions": {
         "title": "Contributi alla biblioteca delle colture",
@@ -1691,23 +1699,16 @@
         "reopenConflict": "Questo contributo non può essere riaperto perché il suo stato o la scheda collegata è cambiata nel frattempo.",
         "reopenError": "Impossibile riaprire il contributo."
       },
-      "speciesAliases": {
-        "title": "Nomi alternativi delle specie coltivate",
-        "intro": "I nomi regionali e colloquiali rimandano alla specie coltivata ufficiale, senza crearne una seconda.",
+      "speciesList": {
+        "title": "Specie coltivate",
+        "intro": "Cura i nomi alternativi, il codice EPPO e il nome latino di una specie coltivata. I nomi regionali e colloquiali rimandano alla specie coltivata ufficiale, senza crearne una seconda.",
         "searchLabel": "Cerca specie coltivate",
-        "searchHint": "Cerca una specie coltivata per curarne i nomi alternativi.",
+        "searchHint": "Cerca una specie coltivata per modificarla.",
         "empty": "Nessuna specie coltivata trovata. Modifica il termine di ricerca.",
         "loadError": "Impossibile caricare la specie coltivata.",
         "column": "Nomi alternativi",
         "none": "Nessun nome alternativo",
-        "edit": "Modifica nomi alternativi",
-        "dialogTitle": "Modifica nomi alternativi",
-        "dialogIntro": "Decidi quali altri nomi permettono di trovare «{{name}}». Separa più nomi alternativi con virgole.",
-        "fieldLabel": "Nomi alternativi ({{language}})",
-        "helperText": "Solo nomi della stessa identica coltura. Una caratteristica colturale o di raccolta diversa richiede una specie coltivata distinta.",
-        "save": "Salva",
-        "saveSuccess": "Nomi alternativi salvati.",
-        "saveError": "Impossibile salvare i nomi alternativi."
+        "edit": "Modifica specie coltivata"
       },
       "requests": {
         "title": "Richieste di moderazione",
@@ -2146,8 +2147,8 @@
       "publishAsHelp": "La tua coltura «{{localName}}» verrà pubblicata come «{{officialName}}»."
     },
     "relinkSpecies": {
-      "action": "Correggi specie coltivata",
-      "title": "Correggi specie coltivata",
+      "action": "Assegna un'altra specie coltivata",
+      "title": "Assegna un'altra specie coltivata",
       "description": "Associa «{{name}}» alla specie coltivata corretta e modifica la varietà se necessario. Il nome della voce rimane invariato.",
       "currentSpeciesLabel": "Specie coltivata attuale",
       "noCurrentSpecies": "Nessuna specie coltivata impostata",

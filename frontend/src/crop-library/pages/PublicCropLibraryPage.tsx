@@ -1,4 +1,5 @@
 import { resolveBotanicalNameDisplay } from '../../crops/botanicalNameFallback';
+import { CropSpeciesEditDialog } from '../components/CropSpeciesEditDialog';
 import { PublicCropVarietyImportDialog } from '../components/PublicCropVarietyImportDialog';
 import { PublicCropLinkStatus, PublicCropVarietySummary } from '../components/PublicCropImportMetadata';
 import { countPublicCropVarieties, getPublicCropImportAction, PUBLIC_CROP_IMPORT_LABELS } from '../publicCropImportActions';
@@ -287,6 +288,11 @@ export default function PublicCropLibraryPage() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [translationDialogOpen, setTranslationDialogOpen] = useState(false);
   const [relinkSpeciesDialogOpen, setRelinkSpeciesDialogOpen] = useState(false);
+  const [speciesEditorId, setSpeciesEditorId] = useState<number | null>(null);
+  // The edit form resets whenever its crop changes, so a species saved from
+  // inside it is shown through this override and merged into the list only
+  // once the form closes.
+  const [savedSpeciesEppo, setSavedSpeciesEppo] = useState<{ speciesId: number; eppoCode: string } | null>(null);
   const [provenanceDialogOpen, setProvenanceDialogOpen] = useState(false);
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
   const [removeDialogIsOwn, setRemoveDialogIsOwn] = useState(false);
@@ -1352,6 +1358,10 @@ export default function PublicCropLibraryPage() {
 
   const closeEditDialog = (): void => {
     setEditDialogOpen(false);
+    if (savedSpeciesEppo !== null) {
+      setSavedSpeciesEppo(null);
+      void loadCrops({ preserveExisting: true });
+    }
   };
 
   const openTranslationDialog = useCallback((): void => {
@@ -1613,7 +1623,7 @@ export default function PublicCropLibraryPage() {
         }
       }
       if (updatedCrop) upsertCropInList(updatedCrop);
-      setEditDialogOpen(false);
+      closeEditDialog();
       await reloadCollaboration(selectedCrop.id);
       showGlobalSnackbar({ message, severity: 'success' });
     } catch (error) {
@@ -2884,6 +2894,12 @@ export default function PublicCropLibraryPage() {
           hasExternalChanges={hasDescriptionDraftChanges}
           importedCopiesCount={selectedCrop.imported_crops_count}
           publicIdentityReadOnly={!canManageModeratorRequests}
+          publicSpecies={selectedCrop.crop_species ? {
+            eppoCode: savedSpeciesEppo?.speciesId === selectedCrop.crop_species
+              ? savedSpeciesEppo.eppoCode
+              : selectedCrop.eppo_code ?? '',
+            onEdit: canModeratePublicLibrary ? () => setSpeciesEditorId(selectedCrop.crop_species ?? null) : undefined,
+          } : undefined}
           libraryCompanions={selectedCrop.companions}
           extraSections={(
             <MultilingualTextFieldSection
@@ -2921,6 +2937,11 @@ export default function PublicCropLibraryPage() {
         speciesCrop={!isSpeciesView ? selectedSpeciesCrop : null}
         onClose={() => setProvenanceDialogOpen(false)}
         onSaved={handleProvenanceSaved}
+      />
+      <CropSpeciesEditDialog
+        speciesId={speciesEditorId}
+        onClose={() => setSpeciesEditorId(null)}
+        onSaved={(species) => setSavedSpeciesEppo({ speciesId: species.id, eppoCode: species.eppo_code ?? '' })}
       />
       <PublicCropSpeciesRelinkDialog
         open={relinkSpeciesDialogOpen}

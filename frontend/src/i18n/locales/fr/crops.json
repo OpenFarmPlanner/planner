@@ -1429,6 +1429,18 @@
     "anonymousAuthor": "Anonyme",
     "eppoCode": "Code OEPP",
     "eppoLinkAriaLabel": "Ouvrir le code OEPP {{code}} dans la base de données globale de l’OEPP",
+    "speciesEditor": {
+      "title": "Modifier l'espèce cultivée",
+      "notice": "Les modifications s'appliquent à toutes les fiches et variétés de cette espèce cultivée.",
+      "scientificNameLabel": "Nom latin de l'espèce cultivée",
+      "synonymsLabel": "Alias ({{language}})",
+      "synonymsHelper": "Séparez plusieurs alias par des virgules. Uniquement des noms désignant exactement la même culture. Une caractéristique de culture ou de récolte différente justifie sa propre espèce cultivée.",
+      "eppoNone": "Aucun code OEPP enregistré",
+      "save": "Enregistrer",
+      "saveSuccess": "L'espèce cultivée a été enregistrée.",
+      "saveError": "L'espèce cultivée n'a pas pu être enregistrée.",
+      "loadError": "L'espèce cultivée n'a pas pu être chargée."
+    },
     "moderation": {
       "title": "Modérer la bibliothèque de cultures",
       "forbidden": "Vous n'avez pas l'autorisation de modérer la bibliothèque de cultures.",
@@ -1460,14 +1472,9 @@
         "sharedScientificName": "Ce nom latin est déjà utilisé par : {{names}}. Plusieurs espèces cultivées peuvent appartenir à la même espèce botanique (par exemple le chou-rave et le chou frisé). Vérifiez le nom, puis approuvez l'espèce cultivée.",
         "approveAnyway": "Approuver quand même",
         "eppoCodeLabel": "Code OEPP (facultatif)",
-        "eppoCodeHint": "5 ou 6 caractères (lettres majuscules ou chiffres).",
-        "eppoSourceUrlLabel": "URL source OEPP",
-        "eppoSourceUrlHint": "Page de taxon OEPP correspondante, par ex. {{exampleUrl}}",
+        "eppoCodeHint": "5 ou 6 caractères (lettres majuscules ou chiffres). Seul le format est vérifié.",
         "eppoErrors": {
-          "invalidCode": "Un code OEPP comporte 5 ou 6 lettres ou chiffres.",
-          "sourceUrlRequired": "Indiquez la page de taxon OEPP correspondante ({{exampleUrl}}).",
-          "sourceUrlMismatch": "L’URL source doit correspondre à {{exampleUrl}}.",
-          "codeRequiredForSourceUrl": "Une URL source OEPP nécessite un code OEPP."
+          "invalidCode": "Un code OEPP comporte 5 ou 6 lettres ou chiffres."
         },
         "commonNameLabel": "Nom ({{language}})",
         "regionalName": {
@@ -1499,7 +1506,8 @@
         "translationCompleteness": "Traductions : {{available}}/{{total}}",
         "showAllLanguages": "Afficher toutes les langues",
         "previewSynonyms": "Synonymes : {{synonyms}}",
-        "previewMissing": "manquant"
+        "previewMissing": "manquant",
+        "eppoCheckLink": "Vérifier dans la base de données de l'OEPP"
       },
       "contributions": {
         "title": "Contributions à la bibliothèque de cultures",
@@ -1693,23 +1701,16 @@
         "reopenConflict": "Cette contribution ne peut pas être rouverte, car son statut ou la fiche associée a changé entre-temps.",
         "reopenError": "La contribution n’a pas pu être rouverte."
       },
-      "speciesAliases": {
-        "title": "Alias des espèces cultivées",
-        "intro": "Les noms régionaux et usuels renvoient à l'espèce cultivée officielle au lieu d'en créer une seconde.",
+      "speciesList": {
+        "title": "Espèces cultivées",
+        "intro": "Gérez les alias, le code OEPP et le nom latin d'une espèce cultivée. Les noms régionaux et usuels renvoient à l'espèce cultivée officielle au lieu d'en créer une seconde.",
         "searchLabel": "Rechercher une espèce cultivée",
-        "searchHint": "Recherchez une espèce cultivée pour gérer ses alias.",
+        "searchHint": "Recherchez une espèce cultivée pour la modifier.",
         "empty": "Aucune espèce cultivée trouvée. Modifiez le terme de recherche.",
         "loadError": "Les espèces cultivées n'ont pas pu être chargées.",
         "column": "Alias",
         "none": "Aucun alias",
-        "edit": "Modifier les alias",
-        "dialogTitle": "Modifier les alias",
-        "dialogIntro": "Décidez quels autres noms permettent de trouver « {{name}} ». Séparez plusieurs alias par des virgules.",
-        "fieldLabel": "Alias ({{language}})",
-        "helperText": "Uniquement des noms désignant exactement la même culture. Une caractéristique de culture ou de récolte différente justifie sa propre espèce cultivée.",
-        "save": "Enregistrer",
-        "saveSuccess": "Les alias ont été enregistrés.",
-        "saveError": "Les alias n'ont pas pu être enregistrés."
+        "edit": "Modifier l'espèce cultivée"
       },
       "requests": {
         "title": "Demandes de modérateur",
@@ -2148,8 +2149,8 @@
       "publishAsHelp": "Votre culture « {{localName}} » sera publiée sous le nom « {{officialName}} »."
     },
     "relinkSpecies": {
-      "action": "Corriger l'espèce cultivée",
-      "title": "Corriger l'espèce cultivée",
+      "action": "Associer une autre espèce cultivée",
+      "title": "Associer une autre espèce cultivée",
       "description": "Associez « {{name}} » à la bonne espèce cultivée et ajustez la variété si nécessaire. Le nom de la fiche reste inchangé.",
       "currentSpeciesLabel": "Espèce cultivée actuelle",
       "noCurrentSpecies": "Aucune espèce cultivée définie",

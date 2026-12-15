@@ -1391,6 +1391,18 @@
     "anonymousAuthor": "Anonymous",
     "eppoCode": "EPPO code",
     "eppoLinkAriaLabel": "Open EPPO code {{code}} in the EPPO Global Database",
+    "speciesEditor": {
+      "title": "Edit crop species",
+      "notice": "Changes apply to all entries and varieties of this crop species.",
+      "scientificNameLabel": "Latin name of the crop species",
+      "synonymsLabel": "Aliases ({{language}})",
+      "synonymsHelper": "Separate several aliases with commas. Only names for the very same crop. A different cultivation or harvest characteristic belongs in its own crop species.",
+      "eppoNone": "No EPPO code recorded",
+      "save": "Save",
+      "saveSuccess": "The crop species was saved.",
+      "saveError": "The crop species could not be saved.",
+      "loadError": "The crop species could not be loaded."
+    },
     "moderation": {
       "title": "Moderate crop library",
       "forbidden": "You do not have permission to moderate the crop library.",
@@ -1422,14 +1434,9 @@
         "sharedScientificName": "This Latin name is already used by: {{names}}. Several crop species can belong to the same botanical species (such as kohlrabi and kale). Check the name, then approve the crop species.",
         "approveAnyway": "Approve anyway",
         "eppoCodeLabel": "EPPO code (optional)",
-        "eppoCodeHint": "5–6 characters (uppercase letters or digits).",
-        "eppoSourceUrlLabel": "EPPO source URL",
-        "eppoSourceUrlHint": "Matching EPPO taxon page, e.g. {{exampleUrl}}",
+        "eppoCodeHint": "5–6 characters (uppercase letters or digits). Only the format is checked.",
         "eppoErrors": {
-          "invalidCode": "An EPPO code must have 5 or 6 letters or digits.",
-          "sourceUrlRequired": "Include the matching EPPO taxon page ({{exampleUrl}}).",
-          "sourceUrlMismatch": "The source URL must match {{exampleUrl}}.",
-          "codeRequiredForSourceUrl": "An EPPO source URL requires an EPPO code."
+          "invalidCode": "An EPPO code must have 5 or 6 letters or digits."
         },
         "commonNameLabel": "Name ({{language}})",
         "regionalName": {
@@ -1457,7 +1464,8 @@
         "translationCompleteness": "Translations: {{available}}/{{total}}",
         "showAllLanguages": "Show all languages",
         "previewSynonyms": "Synonyms: {{synonyms}}",
-        "previewMissing": "missing"
+        "previewMissing": "missing",
+        "eppoCheckLink": "Check in the EPPO database"
       },
       "contributions": {
         "title": "Crop library contributions",
@@ -1649,23 +1657,16 @@
         "reopenConflict": "This contribution cannot be reopened because its status or target entry has changed.",
         "reopenError": "The contribution could not be reopened."
       },
-      "speciesAliases": {
-        "title": "Crop species aliases",
-        "intro": "Regional and colloquial names lead to the official crop species instead of creating a second one.",
+      "speciesList": {
+        "title": "Crop species",
+        "intro": "Curate the aliases, EPPO code and Latin name of a crop species. Regional and colloquial names lead to the official crop species instead of creating a second one.",
         "searchLabel": "Search crop species",
-        "searchHint": "Search for a crop species to curate its aliases.",
+        "searchHint": "Search for a crop species to edit it.",
         "empty": "No crop species found. Adjust the search term.",
         "loadError": "The crop species could not be loaded.",
         "column": "Aliases",
         "none": "No aliases",
-        "edit": "Edit aliases",
-        "dialogTitle": "Edit aliases",
-        "dialogIntro": "Decide which other names find \"{{name}}\". Separate multiple aliases with commas.",
-        "fieldLabel": "Aliases ({{language}})",
-        "helperText": "Only names for the very same crop. A different cultivation or harvest characteristic belongs in its own crop species.",
-        "save": "Save",
-        "saveSuccess": "The aliases were saved.",
-        "saveError": "The aliases could not be saved."
+        "edit": "Edit crop species"
       },
       "requests": {
         "title": "Moderator requests",
@@ -2098,8 +2099,8 @@
       "publishAsHelp": "Your crop \"{{localName}}\" will be published as \"{{officialName}}\"."
     },
     "relinkSpecies": {
-      "action": "Correct crop species",
-      "title": "Correct crop species",
+      "action": "Assign a different crop species",
+      "title": "Assign a different crop species",
       "description": "Map \"{{name}}\" to the correct crop species, and adjust the variety if needed. The entry's name stays unchanged.",
       "currentSpeciesLabel": "Current crop species",
       "noCurrentSpecies": "No crop species set",

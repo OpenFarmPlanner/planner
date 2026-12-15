@@ -17,7 +17,8 @@ const apiMocks = vi.hoisted(() => ({
   cropSpeciesList: vi.fn(),
   cropSpeciesApprove: vi.fn(),
   cropSpeciesReject: vi.fn(),
-  cropSpeciesUpdateTranslations: vi.fn(),
+  cropSpeciesGet: vi.fn(),
+  cropSpeciesUpdate: vi.fn(),
   moderatorRequestList: vi.fn(),
   moderatorRequestApprove: vi.fn(),
   moderatorRequestReject: vi.fn(),
@@ -124,7 +125,8 @@ vi.mock('../api/api', () => ({
     list: apiMocks.cropSpeciesList,
     approve: apiMocks.cropSpeciesApprove,
     reject: apiMocks.cropSpeciesReject,
-    updateTranslations: apiMocks.cropSpeciesUpdateTranslations,
+    get: apiMocks.cropSpeciesGet,
+    update: apiMocks.cropSpeciesUpdate,
   },
   publicLibraryModeratorRequestAPI: {
     list: apiMocks.moderatorRequestList,
@@ -829,6 +831,44 @@ describe('PublicLibraryModerationPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Kulturart annehmen' })).not.toBeInTheDocument());
   });
 
+  it('derives the EPPO source URL in the approval dialog instead of asking for it', async () => {
+    const user = userEvent.setup();
+    apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [completeProposal] } });
+
+    render(<PublicLibraryModerationPage />);
+    const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
+    await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
+
+    expect(within(dialog).queryByLabelText(/Quellen-URL/)).not.toBeInTheDocument();
+    const code = within(dialog).getByLabelText(/EPPO-Code/);
+    await user.type(code, 'brsol');
+    expect(within(dialog).getByRole('link', { name: 'In der EPPO-Datenbank prüfen' }))
+      .toHaveAttribute('href', 'https://gd.eppo.int/taxon/BRSOL');
+    await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+    await waitFor(() => expect(apiMocks.cropSpeciesApprove).toHaveBeenCalledWith(
+      31, '', expect.any(Array), expect.objectContaining({
+        eppoCode: 'BRSOL', eppoSourceUrl: 'https://gd.eppo.int/taxon/BRSOL',
+      }),
+    ));
+  });
+
+  it('flags an invalid EPPO code in the approval dialog without approving', async () => {
+    const user = userEvent.setup();
+    apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [completeProposal] } });
+
+    render(<PublicLibraryModerationPage />);
+    const speciesTable = await screen.findByRole('table', { name: 'Kulturart-Vorschläge' });
+    await user.click(within(speciesTable).getByRole('button', { name: 'Annehmen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Kulturart annehmen' });
+    await user.type(within(dialog).getByLabelText(/EPPO-Code/), 'ab');
+    await user.click(within(dialog).getByRole('button', { name: 'Annehmen' }));
+
+    expect(within(dialog).getByText('Ein EPPO-Code besteht aus 5 oder 6 Buchstaben oder Ziffern.')).toBeInTheDocument();
+    expect(apiMocks.cropSpeciesApprove).not.toHaveBeenCalled();
+  });
+
   it('asks for confirmation when published species already carry the Latin name', async () => {
     const user = userEvent.setup();
     apiMocks.cropSpeciesList.mockResolvedValue({ data: { results: [{ ...completeProposal, scientific_name: 'Brassica oleracea' }] } });
@@ -1092,7 +1132,7 @@ describe('PublicLibraryModerationPage', () => {
     expect(screen.getByText('Keine entfernten Kulturen.')).toBeInTheDocument();
   });
 
-  it('edits the search aliases of a published crop species', async () => {
+  it('edits the synonyms of a published crop species in the shared species dialog', async () => {
     const potato = {
       id: 12,
       name: 'Kartoffel',
@@ -1112,7 +1152,8 @@ describe('PublicLibraryModerationPage', () => {
         ? Promise.resolve({ data: { results: [] } })
         : Promise.resolve({ data: { results: [potato] } })
     ));
-    apiMocks.cropSpeciesUpdateTranslations.mockResolvedValue({
+    apiMocks.cropSpeciesGet.mockResolvedValue({ data: potato });
+    apiMocks.cropSpeciesUpdate.mockResolvedValue({
       data: {
         ...potato,
         translations: [{
@@ -1126,28 +1167,36 @@ describe('PublicLibraryModerationPage', () => {
 
     render(<PublicLibraryModerationPage />);
 
-    const aliasSection = await screen.findByRole('table', { name: 'Kulturart-Synonyme' });
-    expect(within(aliasSection).getByText('Kartoffel')).toBeInTheDocument();
-    expect(within(aliasSection).getByText('Erdapfel')).toBeInTheDocument();
+    const speciesSection = await screen.findByRole('table', { name: 'Kulturarten' });
+    expect(screen.getByRole('heading', { name: 'Kulturarten' })).toBeInTheDocument();
+    expect(within(speciesSection).getByText('Kartoffel')).toBeInTheDocument();
+    expect(within(speciesSection).getByText('Erdapfel')).toBeInTheDocument();
 
-    await userEvent.click(within(aliasSection).getByRole('button', { name: 'Synonyme bearbeiten' }));
+    const openButton = within(speciesSection).getByRole('button', { name: 'Kulturart bearbeiten' });
+    await userEvent.click(openButton);
 
+    expect(await screen.findByRole('dialog', { name: 'Kulturart bearbeiten' })).toBeInTheDocument();
     const aliasField = await screen.findByLabelText('Synonyme (Deutsch)');
+    expect(apiMocks.cropSpeciesGet).toHaveBeenCalledWith(12);
     expect(aliasField).toHaveValue('Erdapfel');
     await userEvent.type(aliasField, ', Grundbirne');
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => {
-      expect(apiMocks.cropSpeciesUpdateTranslations).toHaveBeenCalledWith(12, [{
-        language_code: 'de',
-        common_name: 'Kartoffel',
-        synonyms: ['Erdapfel', 'Grundbirne'],
-        regional_names: {},
-      }]);
+      expect(apiMocks.cropSpeciesUpdate).toHaveBeenCalledWith(12, {
+        translations: [{
+          language_code: 'de',
+          common_name: 'Kartoffel',
+          synonyms: ['Erdapfel', 'Grundbirne'],
+          regional_names: {},
+        }],
+      });
     });
     await waitFor(() => {
       expect(screen.queryByLabelText('Synonyme (Deutsch)')).not.toBeInTheDocument();
     });
+    expect(await within(speciesSection).findByText('Grundbirne')).toBeInTheDocument();
+    await waitFor(() => expect(openButton).toHaveFocus());
   });
 
   it('hides moderator request management from non-admin moderators', async () => {
