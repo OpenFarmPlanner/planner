@@ -341,6 +341,7 @@
         "geometry": "Das Muster passt nicht in die gespeicherten Maße der Anbaufläche."
       },
       "spacingInMetres": "{{name}} (m)",
+      "rowCountDoesNotFit": "Diese Reihenanzahl passt nicht in die Größe des Pflanzmusters.",
       "margin": "Randabstand (m, optional)",
       "spacing": "Pflanzabstände",
       "editAction": "Pflanzmuster bearbeiten",

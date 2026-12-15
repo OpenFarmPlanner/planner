@@ -692,6 +692,8 @@
     "centimetres": "{{value}} cm",
     "inRowSpacing": "Espacement sur le rang",
     "rowSpacing": "Espacement entre les rangs",
+    "autoMarker": "auto",
+    "autoDescription": "Calculé automatiquement",
     "suggestionsArea": "Les suggestions utilisent les mesures de la planche et la surface attribuée.",
     "suggestionsBed": "La longueur du rang suit le côté mesuré de la planche.",
     "inheritedSpacing": "Les espacements hérités suivent ceux de la culture.",

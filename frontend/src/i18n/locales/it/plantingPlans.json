@@ -692,6 +692,8 @@
     "centimetres": "{{value}} cm",
     "inRowSpacing": "Distanza sulla fila",
     "rowSpacing": "Distanza tra le file",
+    "autoMarker": "auto",
+    "autoDescription": "Calcolato automaticamente",
     "suggestionsArea": "I suggerimenti usano le misure dell’aiuola e la superficie assegnata.",
     "suggestionsBed": "La lunghezza della fila segue il lato misurato dell’aiuola.",
     "inheritedSpacing": "Le distanze ereditate seguono quelle della coltura.",

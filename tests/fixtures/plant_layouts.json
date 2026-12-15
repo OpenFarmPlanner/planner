@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared cases for generated crop rows in a layout rectangle (#1582). Read by backend/farm/tests/test_plant_layouts.py and frontend/src/__tests__/plantLayouts.test.ts so both implementations stay equivalent. Metres as the API writes them; a null margin keeps half a spacing.",
+  "_comment": "Shared cases for generated crop rows in a layout rectangle (#1582). Read by backend/farm/tests/test_plant_layouts.py and frontend/src/__tests__/plantLayouts.test.ts so both implementations stay equivalent. Metres as the API writes them; a null margin keeps half a spacing. `spreadRowSpacing` (#2662) pins the frontend's even spread of a fixed row count to the backend's row fit: the backend must place `row_count` rows at `spacing_m`, and fewer at one millimetre more.",
   "generateRows": [
     {
       "width_m": "1.2",
@@ -163,6 +163,195 @@
       "plants_per_row": 5,
       "row_length_m": "10",
       "plants": 20
+    },
+    {
+      "width_m": "1.93",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "row_count": 7,
+      "plants_per_row": 34,
+      "row_length_m": "3.4",
+      "plants": 238
+    },
+    {
+      "width_m": "2.3",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "row_count": 9,
+      "plants_per_row": 34,
+      "row_length_m": "3.4",
+      "plants": 306
+    },
+    {
+      "width_m": "1.93",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.643",
+      "margin_m": null,
+      "plant_limit": 102,
+      "row_count": 3,
+      "plants_per_row": 34,
+      "row_length_m": "3.4",
+      "plants": 102
+    },
+    {
+      "width_m": "1.9",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.633",
+      "margin_m": null,
+      "plant_limit": 102,
+      "row_count": 3,
+      "plants_per_row": 34,
+      "row_length_m": "3.4",
+      "plants": 102
+    },
+    {
+      "width_m": "2.3",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.766",
+      "margin_m": null,
+      "plant_limit": 102,
+      "row_count": 3,
+      "plants_per_row": 34,
+      "row_length_m": "3.4",
+      "plants": 102
+    },
+    {
+      "width_m": "1.93",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.241",
+      "margin_m": null,
+      "plant_limit": 272,
+      "row_count": 8,
+      "plants_per_row": 34,
+      "row_length_m": "3.4",
+      "plants": 272
+    }
+  ],
+  "spreadRowSpacing": [
+    {
+      "width_m": "1.93",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 3,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "spacing_m": "0.643"
+    },
+    {
+      "width_m": "1.9",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 3,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "spacing_m": "0.633"
+    },
+    {
+      "width_m": "2.3",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 3,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "spacing_m": "0.766"
+    },
+    {
+      "width_m": "1.93",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 8,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "spacing_m": "0.241"
+    },
+    {
+      "width_m": "1.93",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 3,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": "0.1",
+      "spacing_m": "0.865"
+    },
+    {
+      "width_m": "1.93",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 3,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": "0",
+      "spacing_m": "0.965"
+    },
+    {
+      "width_m": "3.41",
+      "length_m": "1.93",
+      "direction": "across_width",
+      "row_count": 3,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "spacing_m": "0.643"
+    },
+    {
+      "width_m": "1.93",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 3,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "plant_diameter_m": "0.8",
+      "spacing_m": "0.565"
+    },
+    {
+      "width_m": "1.93",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 1,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "spacing_m": "0.25"
+    },
+    {
+      "width_m": "0.5",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 600,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": null,
+      "spacing_m": null
+    },
+    {
+      "width_m": "0.9",
+      "length_m": "3.41",
+      "direction": "along_length",
+      "row_count": 2,
+      "in_row_spacing_m": "0.1",
+      "row_spacing_m": "0.25",
+      "margin_m": "0.5",
+      "spacing_m": null
     }
   ]
 }

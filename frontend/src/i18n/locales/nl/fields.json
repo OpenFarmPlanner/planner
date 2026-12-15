@@ -341,6 +341,7 @@
         "geometry": "De indeling past niet binnen de opgeslagen afmetingen van het teeltgebied."
       },
       "spacingInMetres": "{{name}} (m)",
+      "rowCountDoesNotFit": "Dit aantal rijen past niet in de grootte van het plantpatroon.",
       "margin": "Afstand tot de rand (m, optioneel)",
       "spacing": "Plantafstanden",
       "editAction": "Plantpatroon bewerken",
