@@ -1,0 +1,25 @@
+id = "2663-crop-form-negative-errors"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Negative Werte im Kulturformular zeigen jetzt die Fehlermeldung des jeweiligen Feldes statt der Meldung zur Wachstumsdauer."
+
+[text.en]
+summary = "Negative values in the crop form now show the error message of the field itself instead of the growth duration message."
+
+[text.fr]
+summary = "Les valeurs négatives dans le formulaire de culture affichent désormais le message d’erreur du champ concerné au lieu de celui de la durée de croissance."
+
+[text.es]
+summary = "Los valores negativos en el formulario de cultivo muestran ahora el mensaje de error del propio campo en lugar del de la duración del crecimiento."
+
+[text.it]
+summary = "I valori negativi nel modulo della coltura mostrano ora il messaggio di errore del campo stesso invece di quello della durata di crescita."
+
+[text.pt]
+summary = "Os valores negativos no formulário da cultura mostram agora a mensagem de erro do próprio campo em vez da da duração de crescimento."
+
+[text.nl]
+summary = "Negatieve waarden in het teeltformulier tonen nu de foutmelding van het veld zelf in plaats van die van de groeiduur."
