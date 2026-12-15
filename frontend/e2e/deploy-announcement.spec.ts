@@ -108,9 +108,13 @@ test.describe('deploy announcement', () => {
     await page.waitForTimeout(2_000);
     expect(await sameDocument()).toBe(true);
 
+    // Wait for the reload itself: reading the marker while the old document
+    // unloads would fail on a destroyed execution context.
+    const reloaded = page.waitForEvent('load');
     await page.getByRole('link', { name: /Anbaupläne|Anbauplanung/ }).first().click();
+    await reloaded;
     await expect(page).toHaveURL(/\/app\/planting-plans/);
-    await expect.poll(sameDocument).toBeUndefined();
+    expect(await sameDocument()).toBeUndefined();
     await page.waitForLoadState('networkidle');
     await expect(banner).toContainText('Eine neue Version');
 
