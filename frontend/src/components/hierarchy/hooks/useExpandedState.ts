@@ -6,7 +6,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 
-const EXPANDED_STORAGE_PREFIX = 'hierarchyExpanded.';
+export const EXPANDED_STORAGE_PREFIX = 'hierarchyExpanded.';
 
 const parseExpandedRows = (rawValue: string | null): Set<string | number> => {
   if (!rawValue) {

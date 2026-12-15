@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from functools import cached_property
 from typing import Any
 
 from farm.models import Bed, BedLayout, Field, FieldLayout, Location, Project, Season
@@ -21,6 +22,7 @@ from farm.services.growing_area_geometry import (
     resolve_geometry,
 )
 
+from .default_location import find_replaceable_default_location
 from .limits import (
     SHARED_TEXT_FIELDS,
     SITE_ENUM_FIELDS,
@@ -80,6 +82,13 @@ class PreviewPlan:
             'beds_to_create': by_type['bed'],
         }
 
+    @cached_property
+    def replaceable_default_location(self) -> Location | None:
+        """The untouched default location this import would leave empty (#2639)."""
+        if not self.can_apply:
+            return None
+        return find_replaceable_default_location(self.target, self.items)
+
     @property
     def can_apply(self) -> bool:
         summary = self.summary()
@@ -94,12 +103,16 @@ class PreviewPlan:
                 'start_date': self.season.start_date.isoformat(),
                 'end_date': self.season.end_date.isoformat(),
             }
+        replaceable = self.replaceable_default_location
         return {
             'project': {'id': self.project.pk, 'name': self.project.name},
             'season': season_info,
             'view_date': self.view_date.isoformat(),
             'summary': self.summary(),
             'can_apply': self.can_apply,
+            'replaceable_default_location': (
+                {'id': replaceable.pk, 'name': replaceable.name} if replaceable else None
+            ),
             'items': [item.as_dict() for item in self.items],
         }
 

@@ -1129,6 +1129,7 @@ export interface GrowingAreaImportRequestPayload {
   expected_season_id?: number | null;
   source_project_id?: number | null;
   request_id?: string;
+  replace_default_location_id?: number | null;
 }
 
 export const growingAreaImportAPI = {

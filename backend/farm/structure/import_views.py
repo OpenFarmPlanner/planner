@@ -119,6 +119,11 @@ class GrowingAreaImportApplyView(ProjectHistoryActorMixin, APIView):
         areas, season, source_project_id, error = _parse_import_request(request, project)
         if error is not None:
             return error
+        replace_default_location_id, error = _parse_optional_int(
+            request.data.get('replace_default_location_id'), 'replace_default_location_id',
+        )
+        if error is not None:
+            return error
         actor_label = _current_actor_label(request)
         self.bind_project_history_actor(project)
         ensure_project_checkpoint(project, user_name=actor_label)
@@ -133,6 +138,7 @@ class GrowingAreaImportApplyView(ProjectHistoryActorMixin, APIView):
                 actor_id=request.user.pk,
                 actor_label=actor_label,
                 source_project_id=source_project_id,
+                replace_default_location_id=replace_default_location_id,
             )
         except GrowingAreaImportBlockedError as exc:
             return api_error_response(

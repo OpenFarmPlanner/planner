@@ -4,12 +4,14 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   List,
   ListItem,
   ListItemText,
@@ -152,6 +154,7 @@ export function GrowingAreaImportDialog({
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [clientErrors, setClientErrors] = useState<string[]>([]);
   const [templateError, setTemplateError] = useState(false);
+  const [replaceDefaultLocation, setReplaceDefaultLocation] = useState(true);
 
   const reset = useCallback(() => {
     setStage('select');
@@ -162,6 +165,7 @@ export function GrowingAreaImportDialog({
     setErrorMessage('');
     setClientErrors([]);
     setTemplateError(false);
+    setReplaceDefaultLocation(true);
     requestIdRef.current = generateRequestId();
   }, []);
 
@@ -218,6 +222,7 @@ export function GrowingAreaImportDialog({
         { expectedProjectId: projectId, seasonId: season?.id ?? null },
       );
       setPreview(response.data);
+      setReplaceDefaultLocation(true);
       setStage('preview');
     } catch (error) {
       if (isAxiosError(error)) {
@@ -250,6 +255,9 @@ export function GrowingAreaImportDialog({
           expected_season_id: season?.id ?? null,
           source_project_id: parsed.sourceProjectId,
           request_id: requestIdRef.current,
+          replace_default_location_id: replaceDefaultLocation
+            ? preview.replaceable_default_location?.id ?? null
+            : null,
         },
         { expectedProjectId: projectId, seasonId: season?.id ?? null },
       );
@@ -467,6 +475,27 @@ export function GrowingAreaImportDialog({
                     beds: preview.summary.beds_to_create,
                   })}
                 </Typography>
+              ) : null}
+
+              {preview.can_apply && preview.replaceable_default_location ? (
+                <FormControlLabel
+                  sx={{ m: 0, alignItems: 'flex-start' }}
+                  control={(
+                    <Checkbox
+                      checked={replaceDefaultLocation}
+                      disabled={busy}
+                      onChange={(_, checked) => setReplaceDefaultLocation(checked)}
+                      sx={{ pt: 0 }}
+                    />
+                  )}
+                  label={(
+                    <Typography variant="body2">
+                      {t('hierarchy:import.replaceDefaultLocation', {
+                        name: preview.replaceable_default_location.name,
+                      })}
+                    </Typography>
+                  )}
+                />
               ) : null}
 
               {parsed && parsed.recognizedColumns.length > 0 ? (

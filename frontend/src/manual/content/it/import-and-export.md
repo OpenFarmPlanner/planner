@@ -21,6 +21,8 @@ Nella pagina **Superfici coltivate** puoi esportare siti, appezzamenti e aiuole 
 
 Le superfici esistenti invariate vengono saltate; eventuali differenze vengono segnalate come conflitti senza sovrascrivere i dati. Un’importazione completata può essere annullata in un solo passaggio dalla **Cronologia del progetto**.
 
+Un nuovo progetto include un sito vuoto con il nome del progetto. Se il file porta con sé dei siti propri e non hai mai usato quel sito, l’anteprima mostra una casella (selezionata per impostazione predefinita): «Il sito vuoto «…» verrà sostituito dai siti presenti nel file.» Deselezionala per mantenere il sito. La sostituzione fa parte dell’importazione e viene annullata insieme a essa.
+
 ## Esportare e importare piani di coltivazione
 
 Nella pagina **Piani di coltivazione** puoi esportare la vista corrente, la stagione attiva o tutte le stagioni in **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, e reimportarle:

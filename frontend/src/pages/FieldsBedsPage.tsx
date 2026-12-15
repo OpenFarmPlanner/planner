@@ -23,7 +23,7 @@ import { useTranslation } from '../i18n';
 import PageContainer from '../components/layout/PageContainer';
 import { ConfirmationDialog } from '../components/feedback/ConfirmationDialog';
 import { locationAPI } from '../api/api';
-import type { LocationPathSpacing } from '../api/types';
+import type { GrowingAreaImportApplyResponse, LocationPathSpacing } from '../api/types';
 import { useParcelRotationGroups } from '../components/hierarchy/rotation/useParcelRotationGroups';
 import { GRAPHIC_PLANNING_PATH, GROWING_AREAS_PATH, graphicAreaEditPath, getEntityDetailPath, getGrowingAreaListPath, type HierarchyEntityType } from '../components/hierarchy/details/hierarchyDetailRoutes';
 import {
@@ -42,6 +42,11 @@ import { useTheme, type SxProps, type Theme } from '@mui/material/styles';
 import AddIcon from '@mui/icons-material/Add';
 import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
 import { GrowingAreaImportDialog } from '../components/hierarchy/GrowingAreaImportDialog';
+import {
+  forgetRemovedLocation,
+  graphicalCameraStorageKey,
+  graphicalLocationStorageKey,
+} from '../components/hierarchy/removedLocationState';
 import { useHierarchyData } from '../components/hierarchy/hooks/useHierarchyData';
 import { useIsMobileHierarchyLayout } from '../components/hierarchy/hooks/useIsMobileHierarchyLayout';
 import { hasPersistedEntityId } from '../components/hierarchy/utils/hierarchyUtils';
@@ -266,11 +271,11 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const [locationSelection, setLocationSelection] = useState(() => {
     let id: number | null = previousGraphic?.locationId ?? (Number(query.get('locationId'))
       || creationTarget?.locationId || null);
-    try { const stored = Number(sessionStorage.getItem(`graphicalLocation.${projectId}`)); id ??= stored > 0 ? stored : null; }
+    try { const stored = Number(sessionStorage.getItem(graphicalLocationStorageKey(projectId))); id ??= stored > 0 ? stored : null; }
     catch { /* Storage may be disabled. */ }
     return { locations, id };
   });
-  const cameraKey = `graphicalCamera.${projectId}`;
+  const cameraKey = graphicalCameraStorageKey(projectId);
   const [cameraState, setCameraState] = useState<GraphicalCameraState>(() => {
     try {
       const stored = JSON.parse(sessionStorage.getItem(cameraKey) ?? 'null') as
@@ -352,7 +357,7 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   }, []);
   useEffect(() => {
     if (effectiveViewMode !== 'graphical' || !selectedLocation?.id || !hierarchyData.hasCurrentSeasonData) return;
-    try { sessionStorage.setItem(`graphicalLocation.${projectId}`, String(selectedLocation.id)); } catch { /* Storage may be disabled. */ }
+    try { sessionStorage.setItem(graphicalLocationStorageKey(projectId), String(selectedLocation.id)); } catch { /* Storage may be disabled. */ }
   }, [effectiveViewMode, hierarchyData.hasCurrentSeasonData, projectId, selectedLocation?.id]);
   const switchToTable = useCallback(() => { void navigate(GROWING_AREAS_PATH); }, [navigate]);
   const leaveMeasurementDraft = useCallback((action: () => void) => {
@@ -573,9 +578,10 @@ function FieldsBedsWorkspace({ projectId, effectiveViewMode }: { projectId: numb
   const openImportDialog = useCallback(() => {
     setImportDialogOpen(true);
   }, []);
-  const handleAreasImported = useCallback(async () => {
+  const handleAreasImported = useCallback(async (result: GrowingAreaImportApplyResponse) => {
+    if (result.replaced_default_location) forgetRemovedLocation(projectId, result.replaced_default_location.id);
     await hierarchyData.fetchData();
-  }, [hierarchyData]);
+  }, [hierarchyData, projectId]);
   const emptyAreaActions = useMemo<EmptyStateAction[]>(() => (
     shouldShowMissingFieldsState
       ? []

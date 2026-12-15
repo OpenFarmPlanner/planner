@@ -2478,6 +2478,8 @@ export interface GrowingAreaImportPreviewResponse {
     beds_to_create: number;
   };
   can_apply: boolean;
+  /** Untouched, automatically created location this import would leave empty (#2639). */
+  replaceable_default_location: { id: number; name: string } | null;
   items: GrowingAreaImportPreviewItem[];
 }
 
@@ -2495,6 +2497,7 @@ export interface GrowingAreaImportApplyResponse {
     fields: number[];
     beds: number[];
   };
+  replaced_default_location: { id: number; name: string } | null;
   project: { id: number; name: string };
   season: { id: number; label: string; start_date: string; end_date: string } | null;
 }

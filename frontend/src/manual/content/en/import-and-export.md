@@ -21,6 +21,8 @@ On the **Fields & Beds** page you can export locations, fields and beds as **Ope
 
 Unchanged existing areas are skipped; differing existing areas are reported as conflicts and never overwritten. A completed import can be undone as a single entry from **Project history**.
 
+A new project comes with one empty location named after the project. If your file brings its own locations and you have never used that location, the preview shows a checkbox (checked by default): “The empty location “…” will be replaced by the locations from the file.” Uncheck it to keep the location. The replacement is part of the import and is undone together with it.
+
 ## Export and import planting plans
 
 On the **Planting Plans** page you can export the current view, the active season or all seasons as **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** or **JSON**, and import them back:

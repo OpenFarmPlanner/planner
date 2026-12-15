@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -15,6 +17,7 @@ from farm.models import (
     Bed,
     BedLayout,
     Crop,
+    EntityRevision,
     Field,
     FieldLayout,
     GrowingAreaGeometryVersion,
@@ -672,3 +675,236 @@ class GrowingAreaImportTests(APITestCase):
         self.assertIn(
             token_resp.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
         )
+
+
+class ReplaceDefaultLocationTests(APITestCase):
+    """The untouched, automatically created location is replaced by the file's own (#2639)."""
+
+    def setUp(self) -> None:
+        self.user = User.objects.create_user(
+            username='onboarding', password='pw', email='on@example.org',
+        )
+        self.client.force_authenticate(self.user)
+        response = self.client.post('/api/projects/', {'name': 'Neuer Hof'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.project = Project.objects.get(pk=response.data['id'])
+        self.default_location = Location.objects.get(project=self.project)
+        self.headers = {'HTTP_X_PROJECT_ID': str(self.project.pk)}
+        self.areas = [
+            {'type': 'location', 'name': 'Nordhof'},
+            {'type': 'location', 'name': 'Südhof'},
+            {'type': 'field', 'location': 'Nordhof', 'name': 'Schlag A'},
+        ]
+
+    def _preview(self, areas: list[dict] | None = None) -> dict:
+        response = self.client.post(
+            PREVIEW_URL, {'areas': areas or self.areas}, format='json', **self.headers,
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        return response.data
+
+    def _apply(self, replace: bool, areas: list[dict] | None = None):
+        payload: dict = {'areas': areas or self.areas, 'request_id': str(uuid4())}
+        if replace:
+            payload['replace_default_location_id'] = self.default_location.pk
+        return self.client.post(APPLY_URL, payload, format='json', **self.headers)
+
+    def _location_names(self) -> list[str]:
+        return sorted(Location.objects.filter(project=self.project).values_list('name', flat=True))
+
+    def _listed_location_names(self) -> list[str]:
+        listing = self.client.get('/api/locations/', **self.headers)
+        self.assertEqual(listing.status_code, status.HTTP_200_OK)
+        rows = listing.data['results'] if isinstance(listing.data, dict) else listing.data
+        return sorted(row['name'] for row in rows)
+
+    def _assert_not_offered(self, areas: list[dict] | None = None) -> None:
+        self.assertIsNone(self._preview(areas)['replaceable_default_location'])
+        applied = self._apply(True, areas)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertIsNone(applied.data['replaced_default_location'])
+        self.assertTrue(Location.objects.filter(pk=self.default_location.pk).exists())
+
+    def test_preview_offers_the_untouched_default_location(self) -> None:
+        offered = self._preview()['replaceable_default_location']
+        self.assertEqual(offered, {'id': self.default_location.pk, 'name': 'Neuer Hof'})
+
+    def test_apply_with_the_box_checked_replaces_it_atomically_in_the_import_batch(self) -> None:
+        applied = self._apply(True)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertEqual(
+            applied.data['replaced_default_location'],
+            {'id': self.default_location.pk, 'name': 'Neuer Hof'},
+        )
+        self.assertEqual(self._location_names(), ['Nordhof', 'Südhof'])
+        revision = EntityRevision.objects.get(
+            project=self.project, entity_type='location', object_id=self.default_location.pk,
+            action=EntityRevision.ACTION_DELETED,
+        )
+        self.assertEqual(revision.batch_operation_id, applied.data['batch_id'])
+        self.assertEqual(self._listed_location_names(), ['Nordhof', 'Südhof'])
+
+    def test_undo_restores_the_default_location_and_removes_the_imported_ones(self) -> None:
+        applied = self._apply(True)
+        batch_id = applied.data['batch_id']
+        undo = self.client.post(f'/api/history/batch/{batch_id}/undo-preview/', **self.headers)
+        self.assertEqual(undo.data['conflicts'], [])
+        revert = self.client.post(f'/api/history/batch/{batch_id}/revert/', **self.headers)
+        self.assertEqual(revert.status_code, status.HTTP_200_OK, revert.data)
+        self.assertEqual(self._location_names(), ['Neuer Hof'])
+        self.assertEqual(Location.objects.get(project=self.project).pk, self.default_location.pk)
+
+    def test_apply_with_the_box_unchecked_keeps_the_default_location(self) -> None:
+        applied = self._apply(False)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertIsNone(applied.data['replaced_default_location'])
+        self.assertEqual(self._location_names(), ['Neuer Hof', 'Nordhof', 'Südhof'])
+
+    def test_a_failed_import_keeps_the_default_location(self) -> None:
+        areas = [
+            {'type': 'location', 'name': 'Nordhof'},
+            {'type': 'location', 'name': 'Falsch', 'length_m': -3.0, 'width_m': 2.0},
+        ]
+        self.assertIsNone(self._preview(areas)['replaceable_default_location'])
+        blocked = self._apply(True, areas)
+        self.assertEqual(blocked.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(self._location_names(), ['Neuer Hof'])
+
+    def test_importing_the_same_file_again_creates_no_duplicates_and_offers_nothing(self) -> None:
+        self._apply(True)
+        self.assertIsNone(self._preview()['replaceable_default_location'])
+        again = self._apply(True)
+        self.assertEqual(again.status_code, status.HTTP_200_OK, again.data)
+        self.assertEqual(again.data['created_count'], 0)
+        self.assertEqual(self._location_names(), ['Nordhof', 'Südhof'])
+
+    def test_the_location_list_does_not_recreate_the_removed_location(self) -> None:
+        self._apply(True)
+        self.assertEqual(self._listed_location_names(), ['Nordhof', 'Südhof'])
+        self.assertEqual(self._listed_location_names(), ['Nordhof', 'Südhof'])
+        self.assertEqual(self._location_names(), ['Nordhof', 'Südhof'])
+
+    def test_no_change_when_a_file_location_has_the_default_name(self) -> None:
+        areas = [{'type': 'location', 'name': 'Neuer Hof'}, *self.areas]
+        self._assert_not_offered(areas)
+        self.assertEqual(self._location_names(), ['Neuer Hof', 'Nordhof', 'Südhof'])
+
+    def test_no_change_when_the_file_adds_parcels_to_the_existing_location(self) -> None:
+        areas = [
+            {'type': 'location', 'name': 'Nordhof'},
+            {'type': 'field', 'location': 'Neuer Hof', 'name': 'Schlag A'},
+        ]
+        self._assert_not_offered(areas)
+        self.assertTrue(Field.objects.filter(location=self.default_location).exists())
+
+    def test_no_change_when_the_file_only_adds_beds_to_the_existing_location(self) -> None:
+        areas = [
+            {'type': 'location', 'name': 'Nordhof'},
+            {'type': 'bed', 'location': 'Neuer Hof', 'field': 'Schlag A', 'name': 'Beet 1'},
+            {'type': 'field', 'location': 'Neuer Hof', 'name': 'Schlag A'},
+        ]
+        self._assert_not_offered(areas)
+
+    def test_no_change_without_a_new_location_in_the_file(self) -> None:
+        areas = [
+            {'type': 'field', 'location': 'Neuer Hof', 'name': 'Schlag A'},
+        ]
+        self._assert_not_offered(areas)
+
+    def test_no_change_when_the_project_has_more_than_one_location(self) -> None:
+        Location.objects.create(project=self.project, name='Zweiter Standort')
+        self._assert_not_offered()
+        self.assertEqual(
+            self._location_names(), ['Neuer Hof', 'Nordhof', 'Südhof', 'Zweiter Standort'],
+        )
+
+    def test_no_change_when_the_default_location_has_a_parcel(self) -> None:
+        Field.objects.create(project=self.project, location=self.default_location, name='Alt')
+        self._assert_not_offered()
+
+    def test_no_change_when_the_default_location_has_a_bed(self) -> None:
+        field = Field.objects.create(
+            project=self.project, location=self.default_location, name='Alt',
+        )
+        Bed.objects.create(project=self.project, field=field, name='Beet')
+        self._assert_not_offered()
+
+    def test_no_change_when_the_default_location_has_geometry_or_a_boundary(self) -> None:
+        reset = {
+            'length_m': None, 'width_m': None, 'boundary_x': None, 'boundary_y': None,
+            'latitude': None, 'longitude': None,
+        }
+        for values in (
+            {'length_m': 40.0, 'width_m': 20.0},
+            {'boundary_x': 3.0, 'boundary_y': 4.0},
+            {'latitude': 48.1, 'longitude': 11.5},
+        ):
+            with self.subTest(values=values):
+                Location.objects.filter(pk=self.default_location.pk).update(**values)
+                self.assertIsNone(self._preview()['replaceable_default_location'])
+                Location.objects.filter(pk=self.default_location.pk).update(**reset)
+        self.assertIsNotNone(self._preview()['replaceable_default_location'])
+
+    def test_no_change_when_the_default_location_has_other_content(self) -> None:
+        for values in (
+            {'notes': 'Wichtig'}, {'address': 'Dorfstraße 1'}, {'light_condition': 'sunny'},
+            {'snap_to_path_spacing': False}, {'bed_path_spacing_m': 0.5},
+        ):
+            with self.subTest(values=values):
+                Location.objects.filter(pk=self.default_location.pk).update(**values)
+                self.assertIsNone(self._preview()['replaceable_default_location'])
+                Location.objects.filter(pk=self.default_location.pk).update(
+                    notes='', address='', light_condition=None,
+                    snap_to_path_spacing=True, bed_path_spacing_m=0.3,
+                )
+        self.assertIsNotNone(self._preview()['replaceable_default_location'])
+
+    def test_no_change_when_the_default_location_was_edited_through_the_api(self) -> None:
+        renamed = self.client.patch(
+            f'/api/locations/{self.default_location.pk}/', {'name': 'Mein Hof'},
+            format='json', **self.headers,
+        )
+        self.assertEqual(renamed.status_code, status.HTTP_200_OK, renamed.data)
+        self._assert_not_offered()
+
+    def test_no_change_when_an_update_revision_exists(self) -> None:
+        EntityRevision.objects.create(
+            project=self.project, entity_type='location', object_id=self.default_location.pk,
+            action=EntityRevision.ACTION_UPDATED, snapshot={}, display_name='Neuer Hof',
+        )
+        self._assert_not_offered()
+
+    def test_no_change_when_the_row_was_saved_long_after_creation(self) -> None:
+        Location.objects.filter(pk=self.default_location.pk).update(
+            updated_at=self.default_location.created_at + timedelta(minutes=5),
+        )
+        self._assert_not_offered()
+
+    def test_no_change_when_a_planting_plan_uses_the_default_location(self) -> None:
+        crop = Crop.objects.create(project=self.project, name='Salat')
+        season = Season.objects.create(
+            project=self.project, start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        PlantingPlan.objects.create(
+            project=self.project, crop=crop, site=self.default_location, season=season,
+        )
+        self._assert_not_offered()
+
+    def test_a_stale_location_id_never_removes_another_location(self) -> None:
+        payload = {
+            'areas': self.areas, 'request_id': str(uuid4()),
+            'replace_default_location_id': self.default_location.pk + 999,
+        }
+        applied = self.client.post(APPLY_URL, payload, format='json', **self.headers)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertIsNone(applied.data['replaced_default_location'])
+        self.assertTrue(Location.objects.filter(pk=self.default_location.pk).exists())
+
+    def test_preview_query_count_does_not_grow_with_the_file(self) -> None:
+        small = [{'type': 'location', 'name': 'L0'}]
+        large = [{'type': 'location', 'name': f'L{i}'} for i in range(12)]
+        with CaptureQueriesContext(connection) as small_queries:
+            self._preview(small)
+        with CaptureQueriesContext(connection) as large_queries:
+            self._preview(large)
+        self.assertEqual(len(small_queries), len(large_queries))

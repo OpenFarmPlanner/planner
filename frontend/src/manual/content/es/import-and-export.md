@@ -21,6 +21,8 @@ En la página **Superficies de cultivo** puedes exportar ubicaciones, parcelas y
 
 Las superficies existentes sin cambios se omiten; las diferencias se muestran como conflictos y nunca se sobrescriben. Una importación completada puede deshacerse en un solo paso desde el **Historial del proyecto**.
 
+Un proyecto nuevo trae una ubicación vacía con el nombre del proyecto. Si tu archivo trae sus propias ubicaciones y nunca has usado esa ubicación, la vista previa muestra una casilla (marcada por defecto): «La ubicación vacía «…» se sustituirá por las ubicaciones del archivo.» Desmárcala para conservar la ubicación. La sustitución forma parte de la importación y se deshace junto con ella.
+
 ## Exportar e importar planes de cultivo
 
 En la página **Planes de cultivo** puedes exportar la vista actual, la temporada activa o todas las temporadas en **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** o **JSON**, y volver a importarlas:

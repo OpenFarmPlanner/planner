@@ -631,6 +631,7 @@
     "skippedReadOnlyRows_other": "{{count}} righe del piano colturale in sola lettura verranno ignorate.",
     "nothingToCreate": "Tutte le voci esistono già invariate. Non c’è nulla di nuovo da importare.",
     "conflictsHint": "Le superfici esistenti non vengono mai sovrascritte, spostate o eliminate durante l’importazione.",
+    "replaceDefaultLocation": "Il sito vuoto «{{name}}» verrà sostituito dai siti presenti nel file.",
     "parseErrorHeading": "Impossibile leggere completamente «{{file}}»:",
     "sheetRowPosition": "Foglio «{{sheet}}», riga {{row}}",
     "rowPosition": "Riga {{row}}",

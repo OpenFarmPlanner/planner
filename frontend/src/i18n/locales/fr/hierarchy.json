@@ -631,6 +631,7 @@
     "skippedReadOnlyRows_other": "{{count}} lignes de plan de culture en lecture seule seront ignorées.",
     "nothingToCreate": "Toutes les entrées existent déjà à l’identique. Rien de nouveau à importer.",
     "conflictsHint": "Les surfaces existantes ne sont ni écrasées, ni déplacées, ni supprimées lors de l’import.",
+    "replaceDefaultLocation": "Le site vide « {{name}} » sera remplacé par les sites du fichier.",
     "parseErrorHeading": "Impossible de lire entièrement « {{file}} » :",
     "sheetRowPosition": "Feuille « {{sheet}} », ligne {{row}}",
     "rowPosition": "Ligne {{row}}",

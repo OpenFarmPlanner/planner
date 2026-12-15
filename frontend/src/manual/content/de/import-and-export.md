@@ -21,6 +21,8 @@ Auf der Seite **Anbauflächen** kannst du Standorte, Parzellen und Beete als **O
 
 Bestehende unveränderte Flächen werden übersprungen; abweichende bestehende Flächen werden als Konflikt gemeldet und nicht überschrieben. Ein abgeschlossener Import lässt sich über den **Projektverlauf** als einzelner Schritt rückgängig machen.
 
+Ein neues Projekt bringt einen leeren Standort mit, der nach dem Projekt benannt ist. Bringt deine Datei eigene Standorte mit und hast du diesen Standort noch nie benutzt, zeigt die Vorschau ein Häkchen (standardmäßig gesetzt): „Der leere Standort ‚…‘ wird durch die Standorte aus der Datei ersetzt.“ Ohne Häkchen bleibt der Standort erhalten. Das Ersetzen gehört zum Import und wird mit ihm zusammen rückgängig gemacht.
+
 ## Anbaupläne exportieren und importieren
 
 Auf der Seite **Anbauplanung** kannst du Anbaupläne der aktuellen Ansicht, der gesamten Saison oder aller Saisonen als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** oder **JSON** exportieren und auch wieder importieren:

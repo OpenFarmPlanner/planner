@@ -631,6 +631,7 @@
     "skippedReadOnlyRows_other": "Se ignorarán {{count}} filas de plan de cultivos de solo lectura.",
     "nothingToCreate": "Todas las entradas ya existen sin cambios. No hay nada nuevo que importar.",
     "conflictsHint": "Las superficies existentes nunca se sobrescriben, mueven ni eliminan en esta importación.",
+    "replaceDefaultLocation": "La ubicación vacía «{{name}}» se sustituirá por las ubicaciones del archivo.",
     "parseErrorHeading": "No se pudo leer completamente «{{file}}»:",
     "sheetRowPosition": "Hoja «{{sheet}}», fila {{row}}",
     "rowPosition": "Fila {{row}}",
