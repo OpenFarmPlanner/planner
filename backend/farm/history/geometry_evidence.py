@@ -33,27 +33,26 @@ def geometry_revisions_suppressed() -> Iterator[None]:
         _suppressed.reset(token)
 
 
-def _snapshot(row: dict[str, Any]) -> dict[str, Any]:
-    return {**json.loads(json.dumps(row, cls=DjangoJSONEncoder)), INTERNAL_KEY: True}
-
-
 def record_geometry_rows(rows: Iterable[dict[str, Any]], action: str) -> None:
     """Record one internal revision per version row given as ``values()``."""
     from farm.models import EntityRevision
 
     if _suppressed.get():
         return
+    row_list = list(rows)
+    if not row_list:
+        return
+    serialized = json.loads(json.dumps(row_list, cls=DjangoJSONEncoder))
+    changed = [EntityRevision.ACTION_CREATED] if action == EntityRevision.ACTION_CREATED else []
     revisions = [
         EntityRevision(
             project_id=row['project_id'], entity_type=GEOMETRY_ENTITY_TYPE,
-            object_id=row['id'], action=action, snapshot=_snapshot(row),
-            changed_fields=[EntityRevision.ACTION_CREATED]
-            if action == EntityRevision.ACTION_CREATED else [],
+            object_id=row['id'], action=action, snapshot={**row, INTERNAL_KEY: True},
+            changed_fields=changed,
         )
-        for row in rows
+        for row in serialized
     ]
-    if revisions:
-        EntityRevision.objects.bulk_create(revisions)
+    EntityRevision.objects.bulk_create(revisions, batch_size=500)
 
 
 def record_geometry_ids(model: type, ids: Iterable[int], action: str) -> None:

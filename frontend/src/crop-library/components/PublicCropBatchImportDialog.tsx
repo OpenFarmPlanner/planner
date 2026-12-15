@@ -12,8 +12,9 @@ import type {
 import { BatchImportUpdateAction } from './BatchImportUpdateAction';
 import { ExistingCropLinkDialog } from '../../crops/ExistingCropLinkDialog';
 import { useTranslation } from '../../i18n';
+import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import {
-  BatchImportLimitError, buildBatchImportPlan, loadBatchImportPreview,
+  BatchImportLimitError, buildBatchImportPlan, loadBatchImportPreview, MAX_BATCH_ENTRIES, MAX_GROUP_VARIETIES,
   type BatchImportChoice, type BatchImportPreview, type BatchImportRow,
 } from '../batchImport';
 import { getPublicCropTitle } from '../publicCropDisplay';
@@ -152,8 +153,9 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
       if (!mounted.current) return;
       const code = extractApiErrorCode(failure);
       setError(code === 'public_crop_import_project_changed' ? 'project'
-        : code === 'project_crop_limit_reached' ? 'cropLimit'
-          : code === 'crop_import_operation_unavailable' ? 'receipt' : 'request');
+        : code === 'public_crop_batch_import_limit' ? 'limit'
+          : code === 'project_crop_limit_reached' ? 'cropLimit'
+            : code === 'crop_import_operation_unavailable' ? 'receipt' : 'request');
     } finally {
       applyInFlight.current = false;
       if (mounted.current) setApplying(false);
@@ -275,7 +277,18 @@ export function PublicCropBatchImportDialog({ open, projectId, initialParents, o
             </Box>
           </>}
           {error && <Alert severity="error">{t(error === 'project' ? 'library.importProjectChanged'
-            : error === 'cropLimit' ? 'common:errors.cropLimitReached' : `library.batchImport.errors.${error}`)}</Alert>}
+            : error === 'cropLimit' ? 'common:errors.cropLimitReached' : `library.batchImport.errors.${error}`, error === 'limit' ? {
+              max: formatLocalizedNumber(
+                MAX_BATCH_ENTRIES,
+                resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
+                { maximumFractionDigits: 0 },
+              ),
+              maxVarieties: formatLocalizedNumber(
+                MAX_GROUP_VARIETIES,
+                resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
+                { maximumFractionDigits: 0 },
+              ),
+            } : undefined)}</Alert>}
         </>}
       </Stack>
     </DialogContent>

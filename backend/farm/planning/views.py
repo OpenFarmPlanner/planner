@@ -71,7 +71,11 @@ from farm.planning.crop_layout_writes import (
     record_crop_layout_creation,
 )
 from farm.planning.direct_crop_layout import direct_layout_geometry_issue, pin_direct_layout_frame
-from farm.planning.graphic_group import GraphicGroupSerializer, commit_graphic_group
+from farm.planning.graphic_group import (
+    MAX_GROUP_OPERATIONS,
+    GraphicGroupSerializer,
+    commit_graphic_group,
+)
 from farm.planning.individual_graphic_writes import (
     GraphicMoveRequestSerializer,
     GraphicPlacementRequestSerializer,
@@ -81,6 +85,7 @@ from farm.planning.individual_graphic_writes import (
     save_graphic_placement,
 )
 from farm.planning.individual_planting import (
+    MAX_INDIVIDUAL_POSITIONS,
     check_placement_on_current_parent,
     lock_and_check_individual_crop,
 )
@@ -968,6 +973,13 @@ class PlantingPlanViewSet(
             raise serializers.ValidationError(
                 'Only individual placement fields can be edited here.',
             )
+        raw_positions = request.data.get('individual_positions')
+        if isinstance(raw_positions, list) and len(raw_positions) > MAX_INDIVIDUAL_POSITIONS:
+            return api_error_response(
+                code='individual_position_limit',
+                detail=f'At most {MAX_INDIVIDUAL_POSITIONS} plant positions per planting plan.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
         serializer = self.get_serializer(plan, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         self.perform_update(serializer)
@@ -978,6 +990,13 @@ class PlantingPlanViewSet(
     @transaction.atomic
     def graphic_placement(self, request) -> Response:
         """Place a batch of stems together and group them by their real parents."""
+        raw_points = request.data.get('points') if isinstance(request.data, dict) else None
+        if isinstance(raw_points, list) and len(raw_points) > MAX_INDIVIDUAL_POSITIONS:
+            return api_error_response(
+                code='individual_position_limit',
+                detail=f'At most {MAX_INDIVIDUAL_POSITIONS} plant positions per planting plan.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
         payload = GraphicPlacementRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
@@ -1037,6 +1056,13 @@ class PlantingPlanViewSet(
     @action(detail=False, methods=['post'], url_path='graphic-group')
     def graphic_group(self, request) -> Response:
         """Move or remove a mixed or cross-parent selection in one checked step (#2152)."""
+        raw_ops = request.data.get('operations') if isinstance(request.data, dict) else None
+        if isinstance(raw_ops, list) and len(raw_ops) > MAX_GROUP_OPERATIONS:
+            return api_error_response(
+                code='graphic_group_limit',
+                detail=f'At most {MAX_GROUP_OPERATIONS} group operations can be run at once.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
         payload = GraphicGroupSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         batch, plan_ids, reassignment = commit_graphic_group(

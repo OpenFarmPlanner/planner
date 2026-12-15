@@ -19,7 +19,7 @@ AreaType = Literal['location', 'field', 'bed']
 ItemStatus = Literal['create', 'skip', 'conflict', 'error']
 
 AREA_TYPES: tuple[AreaType, ...] = ('location', 'field', 'bed')
-MAX_IMPORT_AREAS = 2000
+MAX_IMPORT_AREAS = 5000
 MAX_NAME_LENGTH = 200
 MAX_TEXT_LENGTH = 10_000
 MAX_SOURCE_ID_LENGTH = 128

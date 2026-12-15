@@ -925,14 +925,9 @@ class BedBulkCreateApiTest(ProjectApiTestCase):
     def test_position_save_failure_rolls_back_all_beds_and_revisions(self):
         from django.db import IntegrityError
 
-        original_create = BedLayout.objects.create
-        def create_layout(**kwargs):
-            if kwargs['bed'].name.endswith('001'):
-                raise IntegrityError('Unable to save second layout')
-            return original_create(**kwargs)
-
         with mock.patch(
-            'farm.services.bed_layouts.BedLayout.objects.create', side_effect=create_layout,
+            'farm.structure.views.BedLayout.objects.bulk_create',
+            side_effect=IntegrityError('Unable to save layouts'),
         ):
             response = self.client.post(self.url, self._positioned_payload(), format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -986,7 +981,7 @@ class BedBulkCreateApiTest(ProjectApiTestCase):
             self.client.post(self.url, self._payload([]), format='json').status_code,
             status.HTTP_400_BAD_REQUEST,
         )
-        names = [f'E {index}' for index in range(201)]
+        names = [f'E {index}' for index in range(1001)]
         self.assertEqual(
             self.client.post(self.url, self._payload(names), format='json').status_code,
             status.HTTP_400_BAD_REQUEST,
@@ -1018,9 +1013,8 @@ class BedBulkCreateApiTest(ProjectApiTestCase):
         )
 
         ensure_project_checkpoint(self.project)
-        # Validation reads the field and the taken names once for the whole
-        # series; per bed there is only the insert, the revision snapshot
-        # read and the revision insert (the same as a single create).
+        # Validation, bed creation, geometry versions, and revision recording
+        # all run in batched queries, so small batches incur 0 extra queries per bed.
         with CaptureQueriesContext(connection) as small:
             self.client.post(self.url, self._payload(['S 1', 'S 2']), format='json')
         # Use the same starting history state for both guard preflights.
@@ -1029,7 +1023,7 @@ class BedBulkCreateApiTest(ProjectApiTestCase):
             self.client.post(self.url, self._payload(['L 1', 'L 2', 'L 3', 'L 4']), format='json')
 
         per_bed = (len(large.captured_queries) - len(small.captured_queries)) / 2
-        self.assertEqual(per_bed, 3)
+        self.assertEqual(per_bed, 0)
 
 
 class FieldDuplicateApiTest(ProjectApiTestCase):

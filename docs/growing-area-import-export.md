@@ -195,6 +195,9 @@ imported or mutated by this workflow:
   conflict leaves zero partial rows. Committed imports record one
   `BatchOperation` (with `source: "growing_area_import"`) via
   `execute_import_request`, visible and selectively undoable in Project History.
+- **Per-file limit:** one import request accepts up to 5,000 growing areas
+  (`MAX_IMPORT_AREAS`, with `DATA_UPLOAD_MAX_MEMORY_SIZE` set to 10 MiB so
+  5,000-area JSON payloads are accepted). Larger farms split files by location.
 - **Session-only API:** the preview and apply endpoints are session-authenticated
   and require active project membership (`X-Project-Id`); they are not exposed
   on project API tokens or MCP.

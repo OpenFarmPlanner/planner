@@ -35,6 +35,8 @@ function errorCode(error: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 
+export const MAX_AREA_REMOVAL_TARGETS = 50;
+
 /**
  * Removes one or several areas of one kind in one checked step (#1637): the
  * server decides per area whether it is deleted (unused) or retired from the
@@ -106,6 +108,14 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
     season?: number | null, updateNotice = false, page?: AreaRemovalDependencyPage, automatic = false,
   ) => {
     if (confirming.current) return;
+    if (request.targets.length > MAX_AREA_REMOVAL_TARGETS) {
+      setPreview(null);
+      setProblem('area_removal_limit');
+      setBusy(false);
+      decisionRequired.current = true;
+      setDialogOpen(true);
+      return;
+    }
     checking.current?.abort();
     const controller = new AbortController();
     checking.current = controller;
@@ -400,13 +410,14 @@ export function AreaRemovalDialog({ request, onDone, onChecked, groupNames, cont
           </Typography>
         </>}
         {shownTargets.map(planDependencies)}
-        {problem && <Button size="small" sx={{ alignSelf: 'flex-start' }}
+        {problem && problem !== 'area_removal_limit' && <Button size="small" sx={{ alignSelf: 'flex-start' }}
           disabled={busy} onClick={() => { void load(seasonId); }}>{t('removal.recheck')}</Button>}
         {preview?.suggested_season && !canConfirm && <SuggestedSeasonAlert
           season={preview.suggested_season} formatDate={date} disabled={busy} onChoose={chooseSeason} removing />}
         {needsLaterSeason && <Typography variant="body2">{t('removal.noLaterSeason')}</Typography>}
         {rechecked && !busy && !problem && <Alert severity="info">{t('removal.rechecked')}</Alert>}
         {problem && <Alert severity="error">{t(`removal.errors.${problem}`, {
+          max: number(MAX_AREA_REMOVAL_TARGETS),
           defaultValue: t(`geometryChange.errors.${problem}`, { defaultValue: t('removal.errors.checkFailed') }),
         })}</Alert>}
       </Stack>}

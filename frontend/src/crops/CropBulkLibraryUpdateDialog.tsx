@@ -41,8 +41,9 @@ import type {
 } from '../api/types';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
-import { getActiveFormattingLocale } from '../utils/numberLocalization';
+import { formatLocalizedNumber, getActiveFormattingLocale, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { formatBulkLibraryGroupValue, getBulkLibraryGroupLabel } from './bulkLibraryUpdateFormatters';
+import { MAX_BULK_LIBRARY_UPDATE_CROPS } from './CropBulkSelectionControls';
 import type { PublicCropSyncChoice } from './publicCropSync';
 import { syncColumnAccent, syncColumnTextColor, syncColumnTint } from './publicCropSyncStyles';
 import type { CropLibraryUpdateTarget } from './useProjectCropSelection';
@@ -354,7 +355,7 @@ export function CropBulkLibraryUpdateDialog({
   onComplete: (result: CropBulkLibraryUpdateResult) => void;
   onPartialRefresh?: () => void;
 }) {
-  const { t } = useTranslation(['crops', 'common']);
+  const { t, i18n } = useTranslation(['crops', 'common']);
   const locale = getActiveFormattingLocale();
   const titleId = useId();
   const strategyLabelId = useId();
@@ -608,7 +609,13 @@ export function CropBulkLibraryUpdateDialog({
                     </Button>
                   ) : undefined}
                 >
-                  {t(`library.bulkUpdate.errors.${error}`)}
+                  {t(`library.bulkUpdate.errors.${error}`, error === 'limit' ? {
+                    limit: formatLocalizedNumber(
+                      MAX_BULK_LIBRARY_UPDATE_CROPS,
+                      resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
+                      { maximumFractionDigits: 0 },
+                    ),
+                  } : undefined)}
                 </Alert>
               ) : null}
 

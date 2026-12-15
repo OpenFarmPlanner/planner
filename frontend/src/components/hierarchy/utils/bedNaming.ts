@@ -7,7 +7,7 @@
 const LAST_NUMBER_PATTERN = /^(.*?)(\d+)(\D*)$/;
 
 /** Upper bound for one "Mehrere Beete anlegen" run; mirrors the backend limit. */
-export const MAX_BULK_BED_COUNT = 200;
+export const MAX_BULK_BED_COUNT = 1000;
 
 /**
  * Increments the last number in `name`, keeping everything around it

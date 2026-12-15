@@ -1,8 +1,11 @@
 """API endpoints for the farm structure domain (locations, fields, beds, layouts)."""
 
+import hashlib
+import hmac
 import logging
 from contextlib import contextmanager
 from datetime import date
+from decimal import Decimal
 
 from django.core import signing
 from django.db import IntegrityError, transaction
@@ -16,7 +19,16 @@ from rest_framework.views import APIView
 from config.responses import api_error_response
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.common.validation_codes import SaveValidationMixin
-from farm.history import _current_actor_label, _serialize_instance, record_entity_revision
+from farm.history import (
+    _current_actor_label,
+    _diff_changed_fields,
+    _entity_display_name,
+    _entity_type_for,
+    _serialize_instance,
+    _serialize_instances_bulk,
+    record_entity_revision,
+    record_entity_revisions_bulk,
+)
 from farm.history.actors import ProjectHistoryActorMixin
 from farm.history.project_restore import ensure_project_checkpoint
 from farm.history.records import internal_project_versions
@@ -52,6 +64,8 @@ from farm.services.field_duplication import (
     duplicate_field,
 )
 from farm.services.graphic_area_moves import (
+    MAX_AREA_MOVE_GROUPS,
+    MAX_AREA_MOVE_IDS,
     GraphicAreaMoveSerializer,
     GraphicAreaScene,
     load_graphic_area_scene,
@@ -67,7 +81,9 @@ from farm.services.growing_area_geometry import (
     batched_initial_versions,
     geometry_creation_season,
     project_season,
+    sync_saved_area,
 )
+from farm.services.usage_capture import observe_cascaded_deletions
 
 from .dated_geometry import (
     DatedGeometryViewMixin,
@@ -148,6 +164,28 @@ class BedLayoutByLocationView(ProjectHistoryActorMixin, APIView):
 
     def patch(self, request, location_id: int):
         project = get_active_project_or_400(request)
+        if isinstance(request.data, dict):
+            raw_groups = request.data.get('groups')
+            if isinstance(raw_groups, list):
+                if len(raw_groups) > MAX_AREA_MOVE_GROUPS or any(
+                    isinstance(group, dict)
+                    and isinstance(group.get('ids'), list)
+                    and len(group['ids']) > MAX_AREA_MOVE_IDS
+                    for group in raw_groups
+                ):
+                    return api_error_response(
+                        code='graphic_area_move_limit',
+                        detail=f'At most {MAX_AREA_MOVE_IDS} areas can be moved at once.',
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                    )
+            else:
+                raw_ids = request.data.get('ids')
+                if isinstance(raw_ids, list) and len(raw_ids) > MAX_AREA_MOVE_IDS:
+                    return api_error_response(
+                        code='graphic_area_move_limit',
+                        detail=f'At most {MAX_AREA_MOVE_IDS} areas can be moved at once.',
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                    )
         payload = GraphicAreaMoveSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         self.bind_project_history_actor(project)
@@ -527,6 +565,46 @@ class BedViewSet(
             instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot,
         )
 
+    @staticmethod
+    def _bulk_undo_digest(
+        entries: list[tuple[int, str, str | None]],
+    ) -> str:
+        payload = '|'.join(
+            f'{bed_id}:{bed_ts}:{layout_ts or ""}'
+            for bed_id, bed_ts, layout_ts in sorted(entries)
+        )
+        return hashlib.sha256(payload.encode('utf-8')).hexdigest()
+
+    @classmethod
+    def _encode_bulk_undo_token(
+        cls, project_id: int, user_id: int, undo_snapshot: dict[int, list[str | None]],
+    ) -> str:
+        """Encode bulk-undo metadata compactly so 1,000 beds stay well below proxy header caps."""
+        ordered_ids = sorted(undo_snapshot)
+        deltas: list[int] = []
+        prev_id = 0
+        for bed_id in ordered_ids:
+            deltas.append(bed_id - prev_id)
+            prev_id = bed_id
+        digest = cls._bulk_undo_digest([
+            (bed_id, undo_snapshot[bed_id][0] or '', undo_snapshot[bed_id][1])
+            for bed_id in ordered_ids
+        ])
+        return signing.dumps({
+            'v': 2, 'project': project_id, 'user': user_id, 'ids': deltas, 'sig': digest,
+        }, salt=BULK_BED_UNDO_SALT, compress=True)
+
+    @staticmethod
+    def _decode_bulk_undo_ids(snapshot: dict) -> list[int]:
+        if snapshot.get('v') == 2:
+            ids: list[int] = []
+            bed_id = 0
+            for delta in snapshot['ids']:
+                bed_id += int(delta)
+                ids.append(bed_id)
+            return ids
+        return sorted(int(bed_id) for bed_id in snapshot['beds'])
+
     @action(detail=False, methods=['post'], url_path='bulk-create')
     def bulk_create(self, request) -> Response:
         """Create a series of beds in one field atomically ("Mehrere Beete anlegen").
@@ -561,8 +639,24 @@ class BedViewSet(
                         ),
                     )
                 # The dated setup records precede the completed versions (#1981).
+                beds_only = [bed for bed, _ in created_layouts]
+                bed_snapshots = _serialize_instances_bulk(Bed, [bed.pk for bed in beds_only])
+                record_entity_revisions_bulk(
+                    project=request.active_project,
+                    user_name=user_name,
+                    entries=[
+                        {
+                            'entity_type': _entity_type_for(bed),
+                            'object_id': bed.pk,
+                            'action': EntityRevision.ACTION_CREATED,
+                            'snapshot': bed_snapshots[bed.pk],
+                            'display_name': _entity_display_name(bed),
+                            'changed_fields': [EntityRevision.ACTION_CREATED],
+                        }
+                        for bed in beds_only
+                    ],
+                )
                 for bed, layout in created_layouts:
-                    self.record_revision(bed, EntityRevision.ACTION_CREATED)
                     undo_snapshot[bed.pk] = [
                         bed.updated_at.isoformat(),
                         layout.updated_at.isoformat() if layout else None,
@@ -570,9 +664,9 @@ class BedViewSet(
                     created.append(bed)
         except IntegrityError as exc:
             raise DRFValidationError({'beds': [BED_NAME_DUPLICATE_MESSAGE]}) from exc
-        token = signing.dumps({
-            'project': request.active_project.pk, 'user': request.user.pk, 'beds': undo_snapshot,
-        }, salt=BULK_BED_UNDO_SALT, compress=True)
+        token = self._encode_bulk_undo_token(
+            request.active_project.pk, request.user.pk, undo_snapshot,
+        )
         data = BedSerializer(created, many=True, context=dated_context(self, created)).data
         return Response(data, status=status.HTTP_201_CREATED,
                         headers={BULK_BED_UNDO_HEADER: token})
@@ -581,24 +675,67 @@ class BedViewSet(
     def _create_bulk_beds(
         request, field: Field, entries: list[dict], user_name: str, direct_layouts: list[dict],
     ) -> list[tuple[Bed, BedLayout | None]]:
-        created: list[tuple[Bed, BedLayout | None]] = []
-        for entry in entries:
-            bed = Bed.objects.create(
-                project=request.active_project,
+        project = request.active_project
+        bed_objs = [
+            Bed(
+                project=project,
                 field=field,
                 name=entry['name'],
                 length_m=entry['length_m'],
                 width_m=entry['width_m'],
+                area_sqm=Decimal(
+                    str(entry['length_m'] * entry['width_m']),
+                ).quantize(Decimal('0.1')),
                 light_condition=entry.get('light_condition'),
                 soil_moisture=entry.get('soil_moisture'),
                 irrigation=entry.get('irrigation'),
                 soil_type=entry.get('soil_type'),
             )
-            layout = _place_new_child(
-                field, bed, entry.get('layout'), direct_layouts, user_name=user_name,
-            )
-            created.append((bed, layout))
-        return created
+            for entry in entries
+        ]
+        beds = Bed.objects.bulk_create(bed_objs, batch_size=500)
+        for bed in beds:
+            sync_saved_area(bed, created=True)
+
+        has_explicit_layouts = bool(entries) and 'layout' in entries[0]
+        if not has_explicit_layouts and not direct_layouts:
+            return [(bed, None) for bed in beds]
+        if not has_explicit_layouts:
+            return [
+                (
+                    bed,
+                    _place_new_child(field, bed, None, direct_layouts, user_name=user_name),
+                )
+                for bed in beds
+            ]
+
+        layout_objs: list[BedLayout] = []
+        for bed, entry in zip(beds, entries, strict=True):
+            placement = entry['layout']
+            check_child_area_position(field, bed, placement, direct_layouts)
+            layout_objs.append(BedLayout(
+                bed=bed, project=project, location_id=field.location_id, **placement,
+            ))
+        layouts = BedLayout.objects.bulk_create(layout_objs, batch_size=500)
+        layout_snapshots = _serialize_instances_bulk(BedLayout, [layout.pk for layout in layouts])
+        layout_revision_entries: list[dict] = []
+        for layout in layouts:
+            snapshot = layout_snapshots[layout.pk]
+            changed = _diff_changed_fields({}, snapshot)
+            if not changed:
+                continue
+            snapshot['_project_version_internal'] = True
+            layout_revision_entries.append({
+                'entity_type': _entity_type_for(layout),
+                'object_id': layout.pk,
+                'action': EntityRevision.ACTION_CREATED,
+                'snapshot': snapshot,
+                'changed_fields': changed,
+            })
+        record_entity_revisions_bulk(
+            project=project, entries=layout_revision_entries, user_name=user_name,
+        )
+        return list(zip(beds, layouts, strict=True))
 
     @action(detail=False, methods=['post'], url_path='undo-bulk-create')
     def undo_bulk_create(self, request) -> Response:
@@ -613,28 +750,65 @@ class BedViewSet(
         project = request.active_project
         if snapshot['project'] != project.pk or snapshot['user'] != request.user.pk:
             raise DRFValidationError({'token': 'The undo token is invalid for this project.'})
-        original = {int(bed_id): times for bed_id, times in snapshot['beds'].items()}
+        expected_ids = self._decode_bulk_undo_ids(snapshot)
+        user_name = _current_actor_label(request)
         with transaction.atomic():
             beds = list(Bed.objects.select_for_update().filter(
-                project=project, pk__in=original,
+                project=project, pk__in=expected_ids,
             ).order_by('pk'))
             if not beds:
                 return Response(status=status.HTTP_204_NO_CONTENT)
             layouts = dict(BedLayout.objects.select_for_update().filter(
-                project=project, bed_id__in=original,
+                project=project, bed_id__in=expected_ids,
             ).order_by('bed_id').values_list('bed_id', 'updated_at'))
-            unchanged = len(beds) == len(original) and all(
-                original[bed.pk] == [
-                    bed.updated_at.isoformat(),
-                    layouts[bed.pk].isoformat() if bed.pk in layouts else None,
-                ] for bed in beds
-            )
-            if not unchanged or PlantingPlan.objects.filter(bed_id__in=original).exists():
+            if snapshot.get('v') == 2:
+                current_digest = self._bulk_undo_digest([
+                    (
+                        bed.pk,
+                        bed.updated_at.isoformat(),
+                        layouts[bed.pk].isoformat() if bed.pk in layouts else None,
+                    )
+                    for bed in beds
+                ])
+                unchanged = (
+                    len(beds) == len(expected_ids)
+                    and hmac.compare_digest(current_digest, str(snapshot.get('sig', '')))
+                )
+            else:
+                original = {int(bed_id): times for bed_id, times in snapshot['beds'].items()}
+                unchanged = len(beds) == len(original) and all(
+                    original[bed.pk] == [
+                        bed.updated_at.isoformat(),
+                        layouts[bed.pk].isoformat() if bed.pk in layouts else None,
+                    ] for bed in beds
+                )
+            if not unchanged or PlantingPlan.objects.filter(bed_id__in=expected_ids).exists():
                 return api_error_response(
                     code='bulk_bed_undo_conflict',
                     detail='The batch has changed or beds have planting plans.',
                     status_code=status.HTTP_409_CONFLICT,
                 )
-            for bed in beds:
-                self.perform_destroy(bed)
+            bed_pks = [bed.pk for bed in beds]
+            bed_snapshots = _serialize_instances_bulk(Bed, bed_pks)
+            display_names = {bed.pk: _entity_display_name(bed) for bed in beds}
+            _, deleted_models = Bed.objects.filter(project=project, pk__in=bed_pks).delete()
+            revisions = record_entity_revisions_bulk(
+                project=project,
+                user_name=user_name,
+                measure_usage=deleted_models.get(Bed._meta.label, 0) > 0,
+                entries=[
+                    {
+                        'entity_type': _entity_type_for(bed),
+                        'object_id': bed.pk,
+                        'action': EntityRevision.ACTION_DELETED,
+                        'snapshot': bed_snapshots[bed.pk],
+                        'display_name': display_names[bed.pk],
+                        'changed_fields': [],
+                    }
+                    for bed in beds
+                ],
+            )
+            cascaded = {k: v for k, v in deleted_models.items() if k != Bed._meta.label}
+            if revisions and cascaded:
+                observe_cascaded_deletions(revisions[0], cascaded, root_model=Bed._meta.label)
         return Response(status=status.HTTP_204_NO_CONTENT)

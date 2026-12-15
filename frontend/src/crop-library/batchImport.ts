@@ -5,8 +5,9 @@ import { isCropSpeciesPending } from '../crops/cropSpeciesPending';
 import { buildSafeImportSyncChoices, splitSyncChoices } from '../crops/publicCropSync';
 import { loadImportEntryPreviews } from './importVarietyPreviews';
 
-const MAX_GROUP_ENTRIES = 501;
-const MAX_BATCH_ENTRIES = 2000;
+export const MAX_GROUP_VARIETIES = 500;
+export const MAX_GROUP_ENTRIES = MAX_GROUP_VARIETIES + 1;
+export const MAX_BATCH_ENTRIES = 2000;
 
 export class BatchImportLimitError extends Error {}
 

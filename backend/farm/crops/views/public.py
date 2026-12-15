@@ -989,20 +989,61 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
             )
         return None
 
+    def _selection_limit_error(self, request):
+        raw_decisions = request.data.get("decisions") if isinstance(request.data, dict) else None
+        if isinstance(raw_decisions, list) and len(raw_decisions) > 501:
+            return api_error_response(
+                code="public_crop_variety_import_limit",
+                detail="Select at most 500 varieties per import.",
+                status_code=400,
+            )
+        return None
+
+    def _batch_limit_error(self, request):
+        raw_groups = request.data.get('groups') if isinstance(request.data, dict) else None
+        if not isinstance(raw_groups, list):
+            return None
+        total_decisions = sum(
+            len(group['decisions'])
+            for group in raw_groups
+            if isinstance(group, dict) and isinstance(group.get('decisions'), list)
+        )
+        group_too_large = any(
+            isinstance(group, dict)
+            and isinstance(group.get('decisions'), list)
+            and len(group['decisions']) > 501
+            for group in raw_groups
+        )
+        if len(raw_groups) > 2000 or total_decisions > 2000 or group_too_large:
+            return api_error_response(
+                code='public_crop_batch_import_limit',
+                detail='Choose up to 2000 library entries (at most 500 varieties per crop).',
+                status_code=400,
+            )
+        return None
+
+    def _parse_selection_import(self, request, project):
+        if (limit_error := self._selection_limit_error(request)) is not None:
+            return None, limit_error
+        serializer = PublicCropImportSelectionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if data["expected_project_id"] != project.pk:
+            return None, api_error_response(
+                code="public_crop_import_project_changed",
+                detail="Preview the active project again.",
+                status_code=409,
+            )
+        return data, None
+
     @action(detail=True, methods=["post"], url_path="import-selection")
     def import_selection(self, request, pk=None):
         parent = self.get_object()
         project = get_active_project_or_400(request)
         self.bind_project_history_actor(project)
-        serializer = PublicCropImportSelectionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        if data["expected_project_id"] != project.pk:
-            return api_error_response(
-                code="public_crop_import_project_changed",
-                detail="Preview the active project again.",
-                status_code=409,
-            )
+        data, request_error = self._parse_selection_import(request, project)
+        if request_error is not None:
+            return request_error
         sharing = any(item["push_fields"] for item in data["decisions"])
         has_consent = has_accepted_current(request.user, DocumentConsent.DOCUMENT_PUBLIC_LIBRARY)
         if (
@@ -1053,6 +1094,8 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
     def import_batch(self, request):
         project = get_active_project_or_400(request)
         self.bind_project_history_actor(project)
+        if (limit_error := self._batch_limit_error(request)) is not None:
+            return limit_error
         serializer = PublicCropBatchImportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

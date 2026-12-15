@@ -451,6 +451,13 @@ class GrowingAreaRemovalPreviewView(APIView):
 
     def post(self, request: Request) -> Response:
         project = get_active_project_or_400(request)
+        raw_ids = request.data.get('ids') if isinstance(request.data, dict) else None
+        if isinstance(raw_ids, list) and len(raw_ids) > MAX_TARGETS:
+            return api_error_response(
+                code='area_removal_limit',
+                detail=f'At most {MAX_TARGETS} areas can be removed at once.',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
         serializer = AreaRemovalSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

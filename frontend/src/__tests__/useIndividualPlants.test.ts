@@ -301,4 +301,16 @@ describe('useIndividualPlants moves across parents (#2126)', () => {
     act(() => result.current.closeBlockedMove());
     expect(result.current.blockedMove).toBeNull();
   });
+
+  it('maps individual_position_limit separately from individual_count_exhausted', async () => {
+    moveMock.mockRejectedValue(conflict({ code: 'individual_position_limit' }));
+    const { result } = renderHook(() => useIndividualPlants(5, season, true));
+    await waitFor(() => expect(result.current.plans).toHaveLength(2));
+
+    await act(async () => {
+      expect(await result.current.moveSavedStems(result.current.plans[0], ['a'], { dx_m: 0, dy_m: 0 }, points, scene))
+        .toBeNull();
+    });
+    expect(result.current.moveError).toBe('positionLimit');
+  });
 });

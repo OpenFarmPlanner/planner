@@ -14,7 +14,7 @@ import {
   canRemoveIndividualStem, individualRemovalBlock, matchesPlacementParent, placementParentFields, planPlacementParent,
   type IndividualRemovalMode, type PlacementParent,
 } from './individualPlantGeometry';
-import { individualPositionLimit } from './individualPlantGeneration';
+import { individualPositionLimit, MAX_INDIVIDUAL_POSITIONS } from './individualPlantGeneration';
 import type { Rect } from './graphicalLayoutUtils';
 import type { PlantingTool } from './individualPlantTools';
 
@@ -53,7 +53,8 @@ const collisionErrors = {
 
   individual_geometry_changed: 'geometryChanged', individual_geometry_unknown: 'geometryUnknown',
   individual_parent_ambiguous: 'parentAmbiguous', individual_outside_location: 'outsideLocation',
-  individual_parent_unavailable: 'parentUnavailable', individual_split_protected: 'splitProtected', individual_count_exhausted: 'countExhausted',
+  individual_parent_unavailable: 'parentUnavailable', individual_split_protected: 'splitProtected',
+  individual_count_exhausted: 'countExhausted', individual_position_limit: 'positionLimit',
   individual_removal_last_plant: 'removalLastPlant', individual_removal_protected: 'removalProtected',
   individual_append_changed: 'appendChanged', individual_request_changed: 'requestChanged',
   individual_placement_changed: 'placementUnavailable',
@@ -62,10 +63,13 @@ type PlacementError = (typeof collisionErrors)[keyof typeof collisionErrors] | '
 type PlacementFailure = PlacementError | GraphicConflict;
 
 function saveError(error: unknown): PlacementFailure {
-  if (!isAxiosError(error) || error.response?.status !== 409) return 'saveFailed';
+  if (!isAxiosError(error)) return 'saveFailed';
+  const status = error.response?.status;
+  if (status === 400 && error.response?.data?.code === 'individual_position_limit') return 'positionLimit';
+  if (status !== 409) return 'saveFailed';
   const conflict = readGraphicConflict(error);
   if (conflict) return conflict;
-  const key = error.response.data?.code as keyof typeof collisionErrors | undefined;
+  const key = error.response?.data?.code as keyof typeof collisionErrors | undefined;
   return key && Object.hasOwn(collisionErrors, key) ? collisionErrors[key] : 'saveFailed';
 }
 
@@ -321,8 +325,9 @@ export function useIndividualPlants(
     const added = points.map(point => ({ ...point, key: `new-${nextStemId.current++}` }));
     update(value => {
       if (!value.draft || !added.length) return {};
-      const limit = individualPositionLimit(value.draft.count);
-      if (value.draft.stems.length + added.length > limit) return { error: 'countExhausted' };
+      const nextCount = value.draft.stems.length + added.length;
+      if (nextCount > MAX_INDIVIDUAL_POSITIONS) return { error: 'positionLimit' };
+      if (nextCount > individualPositionLimit(value.draft.count)) return { error: 'countExhausted' };
       return {
         draft: withStems(value.draft, [...value.draft.stems, ...added]),
         selectedKey: added[added.length - 1].key, error: null,
@@ -336,7 +341,9 @@ export function useIndividualPlants(
     update(value => {
       if (!value.draft) return {};
       const kept = value.draft.stems.filter(stem => !removed.has(stem.key));
-      if (kept.length + added.length > individualPositionLimit(value.draft.count)) return { error: 'countExhausted' };
+      const nextCount = kept.length + added.length;
+      if (nextCount > MAX_INDIVIDUAL_POSITIONS) return { error: 'positionLimit' };
+      if (nextCount > individualPositionLimit(value.draft.count)) return { error: 'countExhausted' };
       return {
         draft: withStems(value.draft, [...kept, ...added]),
         selectedKey: added[added.length - 1]?.key ?? kept[0]?.key ?? null, error: null,

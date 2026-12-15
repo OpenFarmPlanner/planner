@@ -295,7 +295,9 @@
         "title_one": "{{count}} appezzamento selezionato",
         "title_many": "{{count}} appezzamenti selezionati",
         "title_other": "{{count}} appezzamenti selezionati"
-      }
+      },
+      "groupLimit": "Un'azione di gruppo nel grafico supporta al massimo {{max}} elementi alla volta. Riduci la selezione e applicala in gruppi più piccoli.",
+      "areaMoveLimit": "È possibile spostare al massimo {{max}} aree di coltivazione alla volta. Spostale in gruppi più piccoli."
     },
     "planCreated": "Serie per «{{bed}}» creata.",
     "openPlan": "Apri serie",
@@ -350,7 +352,7 @@
         "details": "Coltura, data di impianto e attività rimangono nello stesso piano. Puoi annullare la conversione.",
         "pattern": "La disposizione non definisce posizioni individuali univoche.",
         "precision": "Le posizioni sono troppo vicine per il salvataggio al centimetro.",
-        "limit": "Ci sono troppe piante per un piano di piante singole.",
+        "limit": "Un piano di piante singole supporta al massimo 1.000 posizioni di piante. Suddividi l'impianto in più piani o mantieni lo schema a file o area.",
         "protected": "Una quantità manuale o un lavoro registrato impedisce la conversione del piano.",
         "geometry": "La disposizione non rientra nelle dimensioni salvate dell’area di coltivazione."
       },
@@ -756,6 +758,7 @@
       "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} piante",
       "previewOutside": "Fuori dall’area di destinazione",
       "previewChildArea": "Sovrappone un’area interna"
-    }
+    },
+    "positionLimit": "Sono consentite al massimo 1.000 posizioni per piano di piante singole. Crea un piano di coltivazione aggiuntivo per altre piante."
   }
 }

@@ -111,6 +111,11 @@ def _snapshot_display_name(
                     area_label = str(area_row["name"])
                     break
         return " / ".join(part for part in (crop_label, area_label) if part)
+    if label in {
+        "location", "field", "bed", "bed_layout", "field_layout",
+        "growing_area_geometry_version", "parcel_rotation_group", "parcel_rotation_member",
+    }:
+        return str(snapshot.get("name") or "")
     instance = model(
         **{
             key: value

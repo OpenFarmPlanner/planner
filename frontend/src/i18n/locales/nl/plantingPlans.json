@@ -848,7 +848,7 @@
       "noProject": "Kies eerst een actief project.",
       "projectChanged": "Het actieve project is gewijzigd. Controleer het bestand opnieuw.",
       "seasonChanged": "Het actieve seizoen is gewijzigd. Controleer het bestand opnieuw.",
-      "tooLarge": "Het bestand overschrijdt het maximale aantal rijen voor één import.",
+      "tooLarge": "Er kunnen maximaal {{max}} teeltplannen tegelijk worden geïmporteerd. Splits het bestand per jaar.",
       "seasonsUnconfirmed": "Bevestig eerst het aanmaken van de ontbrekende seizoenen.",
       "previewFailed": "Kan geen voorbeeld maken.",
       "applyFailed": "Importeren mislukt. Er zijn geen wijzigingen opgeslagen.",

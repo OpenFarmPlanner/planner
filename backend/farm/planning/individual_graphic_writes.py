@@ -266,7 +266,7 @@ def _fill_plan(view, source, groups, data, scene, *, excluded_targets=frozenset(
     if exact_count is not None and exact_count < len(old_positions) + added:
         raise IndividualGraphicConflict('individual_count_exhausted')
     if len(old_positions) + len(within_parent) > MAX_INDIVIDUAL_POSITIONS:
-        raise IndividualGraphicConflict('individual_count_exhausted')
+        raise IndividualGraphicConflict('individual_position_limit')
     kept = [*old_positions, *_with_ids(within_parent)]
     if not groups:
         return MoveResult(plans=[_update_plan(

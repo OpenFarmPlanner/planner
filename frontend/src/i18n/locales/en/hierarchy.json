@@ -213,7 +213,7 @@
       "positiveNumber": "Must be greater than 0.",
       "nonNegativeNumber": "Must not be negative.",
       "wholeNumber": "Enter a whole number of at least {{min}}.",
-      "tooMany": "At most {{max}} beds at once.",
+      "tooMany": "At most {{max}} beds at once. Split larger series into multiple batches.",
       "saveError": "The app could not confirm that the beds were added.",
       "submit": "Add beds",
       "submitCount_one": "Add {{count}} bed",
@@ -516,7 +516,8 @@
     "earliestRemoval": "Earliest removal: season {{season}} ({{date}}).",
     "errors": {
       "checkFailed": "Could not check the removal.",
-      "commitFailed": "Could not confirm the removal. Check the current state."
+      "commitFailed": "Could not confirm the removal. Check the current state.",
+      "area_removal_limit": "At most {{max}} growing areas can be removed at once. Remove them in smaller groups."
     },
     "deleted": "is deleted",
     "deletedWithInside_one": "is deleted with {{formatted}} area inside it",
@@ -705,7 +706,7 @@
       "noProject": "No active project selected.",
       "projectChanged": "The active project changed. Please check the file again.",
       "seasonChanged": "The active season changed. Please check the file again.",
-      "tooLarge": "The file contains too many growing areas for a single import.",
+      "tooLarge": "At most {{max}} growing areas can be imported at once. Split the file by location.",
       "previewFailed": "Could not build the import preview.",
       "blocked": "Import was stopped because of conflicts or validation errors. Nothing was changed.",
       "applyFailed": "The import could not be completed. No areas were created."

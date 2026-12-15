@@ -158,6 +158,16 @@ def _serialize_instance(instance) -> dict[str, Any]:
     return json.loads(json.dumps(row, cls=DjangoJSONEncoder))
 
 
+def _serialize_instances_bulk(model, pks: list[int]) -> dict[int, dict[str, Any]]:
+    """Serialize a batch of model rows in one query to JSON-safe snapshot dicts."""
+    if not pks:
+        return {}
+    manager = getattr(model, 'all_objects', None) or model._base_manager
+    rows = list(manager.filter(pk__in=pks).values())
+    serialized = json.loads(json.dumps(rows, cls=DjangoJSONEncoder))
+    return {int(row['id']): row for row in serialized}
+
+
 def unchanged_batch_revision(instance, batch: BatchOperation) -> EntityRevision | None:
     """Return a receipt's latest revision only when the current record matches it."""
     revision = EntityRevision.objects.filter(
@@ -304,6 +314,58 @@ def record_entity_revision(
         )
     observe_entity_revision(revision, measure_usage=measure_usage)
     return revision
+
+
+def record_entity_revisions_bulk(
+    *,
+    project: Project,
+    entries: list[dict[str, Any]],
+    user_name: str = '',
+    batch_operation: BatchOperation | None = None,
+    measure_usage: bool = True,
+    attribute_actor: bool = True,
+) -> list[EntityRevision]:
+    """Insert a batch of EntityRevisions for one project with one bulk_create."""
+    if not entries:
+        return []
+    if batch_operation is None:
+        candidate = _active_batch.get()
+        if candidate is not None and candidate.project_id == project.pk:
+            batch_operation = candidate
+            user_name = user_name or candidate.user_name
+    internal = _internal_versions.get()
+    resolved_user_name = user_name or _revision_actor.get()
+    actor = verified_revision_account(project.pk, batch_operation)
+    with (actor if attribute_actor else nullcontext()) as actor_id:
+        revisions = []
+        for entry in entries:
+            action = entry['action']
+            snapshot = entry['snapshot']
+            if internal:
+                snapshot = {**snapshot, '_project_version_internal': True}
+            changed_fields = entry.get('changed_fields')
+            if changed_fields is None:
+                changed_fields = (
+                    [EntityRevision.ACTION_CREATED]
+                    if action == EntityRevision.ACTION_CREATED
+                    else []
+                )
+            revisions.append(EntityRevision(
+                project=project,
+                entity_type=entry['entity_type'],
+                object_id=entry['object_id'],
+                action=action,
+                display_name=entry.get('display_name') or '',
+                snapshot=snapshot,
+                changed_fields=changed_fields,
+                user_name=resolved_user_name,
+                actor_account_id=actor_id,
+                batch_operation=batch_operation,
+            ))
+        created = EntityRevision.objects.bulk_create(revisions, batch_size=500)
+    for revision in created:
+        observe_entity_revision(revision, measure_usage=measure_usage)
+    return created
 
 
 def record_completed_crop_revision(

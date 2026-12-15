@@ -5,6 +5,7 @@ import type { PublicCrop, PublicCropImportDecision, PublicCropSelectionImportRes
 import { dataCeilingMessage, extractApiErrorCode } from '../../api/errors';
 import { useTranslation } from '../../i18n';
 import { ExistingCropLinkDialog, type CropLinkCandidate } from '../../crops/ExistingCropLinkDialog';
+import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { getPublicCropTitle } from '../publicCropDisplay';
 import { loadVarietyImportPreviews } from '../importVarietyPreviews';
 
@@ -56,6 +57,9 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
   const parentLinked = Boolean(entries?.[0].project_import_status);
   const describeError = (failure: unknown) => {
     const code = extractApiErrorCode(failure);
+    if (code === 'public_crop_variety_import_limit') {
+      return t('library.varietyImport.selectionLimit', { limit: MAX_SELECTED_VARIETIES });
+    }
     return dataCeilingMessage(failure, t) ?? t(code === 'public_crop_import_project_changed' ? 'library.importProjectChanged'
       : code === 'crop_name_conflict' ? 'form.cropNameConflict'
         : 'library.varietyImport.failed');
@@ -141,10 +145,16 @@ export function PublicCropVarietyImportDialog({ parent, onClose, onComplete, onW
     </DialogContent>
     <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
       <Button disabled={busy} onClick={onClose}>{t('common:actions.cancel')}</Button>
-      <Button variant="contained" disabled={busy || !entries || selected.size > MAX_SELECTED_VARIETIES || (parentLinked && !selected.size)}
-        onClick={() => { if (entries) void run(entries.filter((entry, index) => index === 0 || selected.has(entry.id))); }}>
-        {t(parentLinked ? 'library.varietyImport.importVarieties' : selected.size ? 'library.varietyImport.importWithVarieties' : 'library.varietyImport.importParent', { count: selected.size })}
-      </Button>
+      <DisabledActionTooltip
+        title={selected.size > MAX_SELECTED_VARIETIES ? t('library.varietyImport.selectionLimit', { limit: MAX_SELECTED_VARIETIES }) : ''}
+        disableInteractive
+        placement="top"
+      >
+        <Button variant="contained" disabled={busy || !entries || selected.size > MAX_SELECTED_VARIETIES || (parentLinked && !selected.size)}
+          onClick={() => { if (entries) void run(entries.filter((entry, index) => index === 0 || selected.has(entry.id))); }}>
+          {t(parentLinked ? 'library.varietyImport.importVarieties' : selected.size ? 'library.varietyImport.importWithVarieties' : 'library.varietyImport.importParent', { count: selected.size })}
+        </Button>
+      </DisabledActionTooltip>
     </DialogActions>
   </Dialog>;
 }

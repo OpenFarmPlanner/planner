@@ -279,7 +279,9 @@
         "label": "Geselecteerde percelen",
         "title_one": "{{count}} perceel geselecteerd",
         "title_other": "{{count}} percelen geselecteerd"
-      }
+      },
+      "groupLimit": "Een groepsactie in de grafiek ondersteunt maximaal {{max}} onderdelen tegelijk. Verklein de selectie en voer de actie in kleinere groepen uit.",
+      "areaMoveLimit": "Er kunnen maximaal {{max}} teeltoppervlakken tegelijk worden verplaatst. Verplaats ze in kleinere groepen."
     },
     "planCreated": "Teelt voor ‘{{bed}}’ aangemaakt.",
     "openPlan": "Teelt openen",
@@ -334,7 +336,7 @@
         "details": "Gewas, plantdatum en taken blijven bij hetzelfde plan. Je kunt de omzetting ongedaan maken.",
         "pattern": "De indeling levert geen eenduidige afzonderlijke posities op.",
         "precision": "De posities liggen te dicht bij elkaar om ze op de centimeter nauwkeurig op te slaan.",
-        "limit": "Deze indeling bevat te veel planten voor een plan met losse planten.",
+        "limit": "Een enkelplantplan ondersteunt maximaal 1.000 plantposities. Splits de aanplant op in meerdere plannen of behoud het rijen- of vlakpatroon.",
         "protected": "Een handmatig aantal of geregistreerd werk verhindert de omzetting.",
         "geometry": "De indeling past niet binnen de opgeslagen afmetingen van het teeltgebied."
       },
@@ -730,6 +732,7 @@
       "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} planten",
       "previewOutside": "Buiten het doelgebied",
       "previewChildArea": "Overlapt onderliggend gebied"
-    }
+    },
+    "positionLimit": "Per enkelplantplan zijn maximaal 1.000 posities toegestaan. Maak een extra teeltplan aan voor meer planten."
   }
 }

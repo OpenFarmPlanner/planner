@@ -227,7 +227,7 @@
       "positiveNumber": "Debe ser mayor que 0.",
       "nonNegativeNumber": "No puede ser negativo.",
       "wholeNumber": "Introduce un número entero de al menos {{min}}.",
-      "tooMany": "Como máximo {{max}} bancales a la vez.",
+      "tooMany": "Como máximo {{max}} bancales a la vez. Divide las series más grandes en varios lotes.",
       "saveError": "La aplicación no ha podido confirmar la creación de los bancales.",
       "submit": "Añadir bancales",
       "submitCount_one": "Añadir {{count}} bancal",
@@ -543,7 +543,8 @@
     "earliestRemoval": "Primera retirada posible: temporada {{season}} ({{date}}).",
     "errors": {
       "checkFailed": "No se pudo comprobar la retirada.",
-      "commitFailed": "No se pudo confirmar la retirada. Comprueba el estado actual."
+      "commitFailed": "No se pudo confirmar la retirada. Comprueba el estado actual.",
+      "area_removal_limit": "Se pueden eliminar como máximo {{max}} zonas de cultivo a la vez. Elimínalas en grupos más pequeños."
     },
     "deleted": "se elimina",
     "deletedWithInside_one": "se elimina con {{formatted}} superficie que contiene",
@@ -745,7 +746,7 @@
       "noProject": "No hay ningún proyecto activo seleccionado.",
       "projectChanged": "El proyecto activo ha cambiado. Comprueba el archivo de nuevo.",
       "seasonChanged": "La temporada activa ha cambiado. Comprueba el archivo de nuevo.",
-      "tooLarge": "El archivo contiene demasiadas superficies para una sola importación.",
+      "tooLarge": "Se pueden importar como máximo {{max}} zonas de cultivo a la vez. Divide el archivo por ubicación.",
       "previewFailed": "No se pudo cargar la vista previa de importación.",
       "blocked": "Se detuvo la importación por conflictos o errores. No se realizó ningún cambio.",
       "applyFailed": "No se pudo completar la importación. No se creó ninguna superficie."

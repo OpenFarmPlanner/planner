@@ -102,10 +102,23 @@ class BulkCropDeletionViewBase(APIView):
             )
         return None
 
+    @staticmethod
+    def crop_limit_exceeded(request):
+        raw_ids = request.data.get("crop_ids") if isinstance(request.data, dict) else None
+        if isinstance(raw_ids, list) and len(raw_ids) > MAX_BULK_CROPS:
+            return api_error_response(
+                code="crop_bulk_delete_limit",
+                detail=f"Select at most {MAX_BULK_CROPS} crops at once.",
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+        return None
+
 
 class BulkCropDeletionPreviewView(BulkCropDeletionViewBase):
     def post(self, request):
         project = get_active_project_or_400(request)
+        if (limit_error := self.crop_limit_exceeded(request)) is not None:
+            return limit_error
         serializer = BulkCropDeletionSelectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         changed = self.project_changed(project, serializer.validated_data)
@@ -123,6 +136,8 @@ class BulkCropDeletionPreviewView(BulkCropDeletionViewBase):
 class BulkCropDeletionView(ProjectHistoryActorMixin, BulkCropDeletionViewBase):
     def post(self, request):
         project = get_active_project_or_400(request)
+        if (limit_error := self.crop_limit_exceeded(request)) is not None:
+            return limit_error
         serializer = BulkCropDeletionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
