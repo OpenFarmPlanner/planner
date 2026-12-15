@@ -498,6 +498,11 @@ MAINTENANCE_STATE_DIR = Path(
 )
 MAINTENANCE_DEFAULT_RETRY_AFTER = int(_env_str('MAINTENANCE_DEFAULT_RETRY_AFTER', '60') or '60')
 MAINTENANCE_MAX_RETRY_AFTER = 300
+# How long a deploy announcement stays visible after its announced time before
+# it expires on its own (docs/maintenance-mode.md#deploy-announcement).
+DEPLOY_ANNOUNCEMENT_GRACE_SECONDS = int(
+    _env_str('DEPLOY_ANNOUNCEMENT_GRACE_SECONDS', '600') or '600'
+)
 
 _frontend_url_from_env = _env_str('FRONTEND_URL', '')
 FRONTEND_URL = _frontend_url_from_env or 'http://localhost:5173'
