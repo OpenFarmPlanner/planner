@@ -21,6 +21,7 @@ import { displayedCropLayout, type CropLayoutDraft } from './graphicalCropLayout
 import { hasShift } from './graphicalAreaDrag';
 import { resizeCropRow, type CropLayoutSnapGesture } from './cropLayoutSnapping';
 import { GRAPHICAL_HANDLE_NAME } from './useGraphicalObjectInteraction';
+import { TASK_MARKER_FONT } from './graphicalLabelFonts';
 
 export interface CropLayoutEntry {
   plan: PlantingPlan & { id: number };
@@ -405,7 +406,7 @@ export function GraphicalCropLayouts({
           const detail = pattern && rowDetail(pattern, corners ? undefined : visible, projectPattern, scale, pointLimit);
           // Crop names share the collision-aware annotation layer, including while editing.
           const showTaskLabel = part === 0 && (mode === 'tasks' || taskOnly) && taskLabel
-            && region.width * scale >= 30 && region.height * scale >= 20;
+            && region.width * scale >= 34 && region.height * scale >= 22;
           const choosesPart = selectable && part !== activePart;
           const regionProps = {
             fill: taskColors?.fill ?? alpha(color, succession ? 0.08 : taskLayer ? 0.18 : 0.4),
@@ -433,9 +434,10 @@ export function GraphicalCropLayouts({
                 strokeWidth={2 / scale} lineCap="round" listening={false} data-testid={`crop-layout-row-${plan.id}`} />;
             })}
             {showTaskLabel && <Text x={region.x} y={region.y} width={region.width} height={region.height}
-              fontSize={12 / scale} padding={4 / scale} align="center" verticalAlign="middle" wrap="none" ellipsis
-              text={taskLabel} fill={taskColors?.glyph ?? theme.palette.text.primary} listening={false}
-              data-testid={`crop-layout-label-${plan.id}`} />}
+              fontSize={TASK_MARKER_FONT.fontSize / scale} fontFamily={TASK_MARKER_FONT.fontFamily}
+              fontStyle={TASK_MARKER_FONT.fontStyle} padding={4 / scale} align="center" verticalAlign="middle"
+              wrap="none" ellipsis text={taskLabel} fill={taskColors?.glyph ?? theme.palette.text.primary}
+              listening={false} data-testid={`crop-layout-label-${plan.id}`} />}
             {part === activePart && onDraft && !(moveWithRegion && (translating || !handlesFit(region, Boolean(corners))))
               && (corners && angle !== undefined
               ? <RowLayoutHandles key={multiPart ? `part-${part}` : undefined} rect={rect} angle={angle} scale={scale}

@@ -11,18 +11,21 @@ export function GraphicalAreaAnnotations({ labels, viewport }: { labels: readonl
     <Layer listening={false} data-testid="growing-area-annotations">
       <Group x={-viewport.x / viewport.scale} y={-viewport.y / viewport.scale}
         scaleX={1 / viewport.scale} scaleY={1 / viewport.scale}>
-        {labels.map(({ subject, text, rect, leader, placement }) => (
-          <Group key={subject.key}>
-            {leader && <Line points={leader.flatMap(point => [point.x, point.y])}
-              stroke={theme.palette.text.secondary} strokeWidth={1.5} lineCap="round"
-              data-testid={`${subject.testId}-leader`} />}
-            <Rect {...rect} cornerRadius={3} fill={alpha(theme.palette.background.paper, 0.92)} />
-            <Text x={rect.x + ANNOTATION_TEXT_INSET.x} y={rect.y + ANNOTATION_TEXT_INSET.y}
-              width={rect.width - 2 * ANNOTATION_TEXT_INSET.x} height={14}
-              text={text} {...AREA_ANNOTATION_FONTS[subject.kind]} wrap="none" fill={theme.palette.text.primary}
-              data-testid={subject.testId} data-area-annotation-placement={placement} />
-          </Group>
-        ))}
+        {labels.map(({ subject, text, rect, leader, placement }) => {
+          const font = subject.font ?? AREA_ANNOTATION_FONTS[subject.kind];
+          return (
+            <Group key={subject.key}>
+              {leader && <Line points={leader.flatMap(point => [point.x, point.y])}
+                stroke={theme.palette.text.secondary} strokeWidth={1.5} lineCap="round"
+                data-testid={`${subject.testId}-leader`} />}
+              <Rect {...rect} cornerRadius={3} fill={alpha(theme.palette.background.paper, 0.92)} />
+              <Text x={rect.x + ANNOTATION_TEXT_INSET.x} y={rect.y + ANNOTATION_TEXT_INSET.y}
+                width={rect.width - 2 * ANNOTATION_TEXT_INSET.x} height={font.fontSize + 2}
+                text={text} {...font} wrap="none" fill={theme.palette.text.primary}
+                data-testid={subject.testId} data-area-annotation-placement={placement} />
+            </Group>
+          );
+        })}
       </Group>
     </Layer>
   );

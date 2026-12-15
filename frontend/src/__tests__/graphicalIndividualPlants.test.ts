@@ -101,4 +101,48 @@ describe('individual plants in Graphic', () => {
     const nearby = { ...stem, stemId: 'nearby', rect: { ...stem.rect, x: 56 } };
     expect(getIndividualPlantLabels([stem, nearby], beds, viewport, size, measure).has(stem.stemId)).toBe(false);
   });
+
+  it('clears enlarged multi-digit task markers for both the stem itself and neighboring stems (#2562)', () => {
+    const [stem] = placeIndividualPlantObjects(growth(), dimensions, surface, 0, 'Paprika (Pusztagold)', null, 'Paprika');
+    stem.rect = { x: 120, y: 100, width: 0, height: 0 };
+    const neighbor = { ...stem, stemId: 'neighbor', key: 'plant:neighbor', rect: { x: 190, y: 100, width: 0, height: 0 } };
+    const viewport = { x: 0, y: 0, scale: 1 };
+    const size = { width: 500, height: 400 };
+    const measure = (value: string) => value.length * 6.5;
+    const markerBounds = new Map<string, { width: number; height: number }>([
+      [stem.stemId, { width: 48, height: 21 }],
+      [neighbor.stemId, { width: 48, height: 21 }],
+    ]);
+    const labels = getIndividualPlantLabels([stem, neighbor], [], viewport, size, measure, {
+      font: { fontSize: 13, fontFamily: 'Arial, sans-serif', fontStyle: 'normal' },
+      markerBounds,
+    });
+    const firstLabel = labels.get(stem.stemId);
+    expect(firstLabel).toBeDefined();
+    expect(firstLabel!.height).toBe(19);
+    // Label must sit completely outside its own 48px-wide task marker (half-width 24 + 6px gap = 30px).
+    const firstAbsLeft = 120 + firstLabel!.x;
+    const firstAbsRight = firstAbsLeft + firstLabel!.width;
+    expect(firstAbsLeft >= 120 + 24 || firstAbsRight <= 120 - 24).toBe(true);
+    // And must not overlap the neighboring stem's 48px-wide task marker [166..214].
+    expect(firstAbsRight <= 190 - 24 || firstAbsLeft >= 190 + 24).toBe(true);
+  });
+
+  it('prioritizes a selected stem label without allowing overlap (#2562)', () => {
+    const [first] = placeIndividualPlantObjects(growth(), dimensions, surface, 0, 'Paprika', null, 'Paprika');
+    first.rect = { x: 100, y: 100, width: 0, height: 0 };
+    const second = { ...first, stemId: 'selected-stem', key: 'plant:selected-stem', rect: { x: 100, y: 108, width: 0, height: 0 } };
+    // Block the left side so both stems compete for the single right-hand label slot.
+    const leftBed = [{ x: 10, y: 80, width: 75, height: 60 }];
+    const viewport = { x: 0, y: 0, scale: 1 };
+    const size = { width: 400, height: 240 };
+    const measure = (value: string) => value.length * 7;
+    const unselected = getIndividualPlantLabels([first, second], leftBed, viewport, size, measure);
+    expect(unselected.has(first.stemId)).toBe(true);
+    expect(unselected.has('selected-stem')).toBe(false);
+    const prioritized = getIndividualPlantLabels([first, second], leftBed, viewport, size, measure,
+      { selectedStemIds: new Set(['selected-stem']) });
+    expect(prioritized.has('selected-stem')).toBe(true);
+    expect(prioritized.has(first.stemId)).toBe(false);
+  });
 });
