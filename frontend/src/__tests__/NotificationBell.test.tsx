@@ -186,10 +186,14 @@ describe('NotificationBell', () => {
     renderBell();
 
     fireEvent.click(await screen.findByRole('button', { name: /1 ungelesen/i }));
-    fireEvent.click(await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.'));
+    const row = await screen.findByText('Dein Vorschlag für die Kulturart „Kürbis“ wurde angenommen.');
+    const loadsBeforeRefusal = notificationListMock.mock.calls.length;
+    fireEvent.click(row);
     await waitFor(() => expect(notificationMarkReadMock).toHaveBeenCalledTimes(1));
 
     await waitFor(() => expect(screen.getByRole('button', { name: /1 ungelesen/i, hidden: true })).toBeInTheDocument());
+    // The badge is reconciled with the server rather than trusting the local +1.
+    await waitFor(() => expect(notificationListMock.mock.calls.length).toBeGreaterThan(loadsBeforeRefusal));
   });
 
   it('always offers the link to the full history, also with nothing unread', async () => {

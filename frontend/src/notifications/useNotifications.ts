@@ -167,8 +167,11 @@ export function useNotifications(enabled: boolean): NotificationsController {
         (entry) => (entry.id === notification.id ? notification : entry),
       ));
       setUnreadCount((count) => count + 1);
+      // Reads still work under the write lock: reconcile the badge with the
+      // server, in case a reload already restored it meanwhile.
+      reload();
     });
-  }, []);
+  }, [reload]);
 
   // Not optimistic, unlike `markRead`: a failure has to leave every row and
   // the badge exactly as they were rather than roll back a partial guess.
