@@ -121,6 +121,7 @@ const renderKeyboardHook = (
     scrollToIndexes,
     setCellFocus: focusCell,
     setEditCellValue,
+    state: { editRows: {} as Record<string, Record<string, { isProcessingProps?: boolean }>> },
     stopRowEditMode,
   };
 
@@ -151,6 +152,7 @@ const renderKeyboardHook = (
 
   return {
     ...hook,
+    api,
     discardRowEdit,
     editInputFocus,
     focusCell,
@@ -495,6 +497,81 @@ describe('useHierarchyGridKeyboard', () => {
       });
 
       expect(stopEditingRow).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Ctrl+Enter in an open option list of a select editor (dropdown-cell entry)', () => {
+    const openListOption = (): HTMLElement => {
+      const listbox = document.createElement('ul');
+      listbox.setAttribute('role', 'listbox');
+      const option = document.createElement('li');
+      option.setAttribute('role', 'option');
+      listbox.append(option);
+      return option;
+    };
+
+    it('saves once the option the list just accepted has been processed, not before', async () => {
+      const { api, result, stopEditingRow } = renderKeyboardHook({ 101: { mode: GridRowModes.Edit } });
+      api.state.editRows['101'] = {
+        name: { isProcessingProps: true },
+        light_condition: { isProcessingProps: false },
+      };
+      const event = makeKeyboardEvent('Enter', { ctrlKey: true, target: openListOption() });
+
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams(101, 'light_condition'), event);
+      });
+
+      expect(event.defaultMuiPrevented).toBe(true);
+      expect(stopEditingRow).not.toHaveBeenCalled();
+
+      api.state.editRows['101'].name.isProcessingProps = false;
+      await waitFor(() => expect(stopEditingRow).toHaveBeenCalledTimes(1));
+      expect(stopEditingRow).toHaveBeenCalledWith(101);
+    });
+
+    it('saves only once when Ctrl+Enter is pressed again while the first save waits', async () => {
+      const { api, result, stopEditingRow } = renderKeyboardHook({ 101: { mode: GridRowModes.Edit } });
+      api.state.editRows['101'] = { name: { isProcessingProps: true } };
+
+      act(() => {
+        result.current.handleCellKeyDown(
+          makeCellParams(101, 'light_condition'),
+          makeKeyboardEvent('Enter', { ctrlKey: true, target: openListOption() }),
+        );
+        result.current.handleCellKeyDown(
+          makeCellParams(101, 'light_condition'),
+          makeKeyboardEvent('Enter', { ctrlKey: true, target: openListOption() }),
+        );
+      });
+      api.state.editRows['101'].name.isProcessingProps = false;
+
+      await waitFor(() => expect(stopEditingRow).toHaveBeenCalledTimes(1));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(stopEditingRow).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps MUI from moving the grid focus out of the list when Ctrl is pressed', () => {
+      const { focusCell, result } = renderKeyboardHook({ 101: { mode: GridRowModes.Edit } });
+      const event = makeKeyboardEvent('Control', { ctrlKey: true, target: openListOption() });
+
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams(101, 'light_condition'), event);
+      });
+
+      expect(event.defaultMuiPrevented).toBe(true);
+      expect(focusCell).not.toHaveBeenCalled();
+    });
+
+    it('leaves a Ctrl keydown outside an option list to MUI', () => {
+      const { result } = renderKeyboardHook({ 101: { mode: GridRowModes.Edit } });
+      const event = makeKeyboardEvent('Control', { ctrlKey: true, target: document.createElement('input') });
+
+      act(() => {
+        result.current.handleCellKeyDown(makeCellParams(101, 'length_m'), event);
+      });
+
+      expect(event.defaultMuiPrevented).toBe(false);
     });
   });
 

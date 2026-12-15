@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { GridRowModes } from "@mui/x-data-grid";
 import type {
   GridCellParams,
@@ -17,7 +17,13 @@ import {
   type SpreadsheetCellEditing,
 } from "../../data-grid/useSpreadsheetCellEditing";
 import { isComboboxInteractionTarget } from "../../data-grid/domEventTargets";
-import { isRowSaveEnterShortcut } from "../../data-grid/rowSaveShortcut";
+import { isSelectEditMenuInternalCloseTarget } from "../../data-grid/selectEditMenuClose";
+import {
+  isRowEditProcessing,
+  isRowSaveEnterShortcut,
+  runWhenRowEditSettled,
+  type EditRowsSnapshot,
+} from "../../data-grid/rowSaveShortcut";
 import { getTabbableBeyond, getTabbableNeighbour } from "../../../focus/focusableElements";
 import type { HierarchyRow } from "../utils/types";
 
@@ -35,6 +41,7 @@ interface HierarchyGridKeyboardApi {
   rootElementRef?: { current: HTMLElement | null };
   scrollToIndexes?: (indexes: { rowIndex?: number; colIndex?: number }) => void;
   setCellFocus?: (id: GridRowId, field: string) => void;
+  state?: { editRows?: EditRowsSnapshot };
   setEditCellValue?: (params: { id: GridRowId; field: string; value: unknown }) => Promise<boolean> | boolean | void;
   stopRowEditMode?: (params: { id: GridRowId }) => void;
 }
@@ -168,6 +175,22 @@ export function useHierarchyGridKeyboard({
     // Standort and Parzelle rows group the tree; the hint is for bed-level data entry.
     isHintEligible: (params) => params.row?.type === "bed",
   });
+
+  const rowShortcutSaveInFlightRef = useRef(new Set<string>());
+  const saveRowFromShortcut = useCallback((rowId: GridRowId, field: string): void => {
+    const rowKey = String(rowId);
+    if (rowShortcutSaveInFlightRef.current.has(rowKey)) {
+      return;
+    }
+    rowShortcutSaveInFlightRef.current.add(rowKey);
+    gridApiRef.current?.getCellElement?.(rowId, field)?.focus({ preventScroll: true });
+    void runWhenRowEditSettled(
+      () => isRowEditProcessing(gridApiRef.current?.state?.editRows, rowId),
+      () => stopEditingRow(rowId),
+    ).finally(() => {
+      rowShortcutSaveInFlightRef.current.delete(rowKey);
+    });
+  }, [gridApiRef, stopEditingRow]);
 
   const navigateCell = useCallback((
     params: GridCellParams<HierarchyRow>,
@@ -386,6 +409,18 @@ export function useHierarchyGridKeyboard({
       }
     }
 
+    // Pressing Ctrl/Cmd on its own is no focus change, but MUI would move the
+    // grid focus to this cell and with it the focus out of an open option list,
+    // dropping the highlighted option the shortcut is about to accept.
+    if (
+      (keyboardEvent.key === "Control" || keyboardEvent.key === "Meta")
+      && isRowEditing(rowModesModel, params.id)
+      && isSelectEditMenuInternalCloseTarget(keyboardEvent)
+    ) {
+      keyboardEvent.defaultMuiPrevented = true;
+      return;
+    }
+
     if (keyboardEvent.key === "Escape" && isRowEditing(rowModesModel, params.id)) {
       keyboardEvent.preventDefault();
       keyboardEvent.defaultMuiPrevented = true;
@@ -396,13 +431,14 @@ export function useHierarchyGridKeyboard({
     // Ctrl/Cmd+Enter saves the edited row from any editor, selects included,
     // through the same path as clicking outside (incomplete drafts keep their
     // dialog, a rejected save keeps the row in edit mode). MUI would treat it
-    // as a plain Enter and move on to the cell below.
+    // as a plain Enter and move on to the cell below. From an open option
+    // list the select has just accepted the highlighted option, so the save
+    // waits until MUI has processed that value (see runWhenRowEditSettled).
     if (isRowSaveEnterShortcut(keyboardEvent) && isRowEditing(rowModesModel, params.id)) {
       keyboardEvent.preventDefault();
       keyboardEvent.defaultMuiPrevented = true;
       if (!keyboardEvent.repeat) {
-        gridApiRef.current?.getCellElement?.(params.id, params.field)?.focus({ preventScroll: true });
-        stopEditingRow(params.id);
+        saveRowFromShortcut(params.id, params.field);
       }
       return;
     }
@@ -482,7 +518,6 @@ export function useHierarchyGridKeyboard({
   }, [
     cellEditing,
     discardRowEdit,
-    gridApiRef,
     navigateCell,
     navigateEdgeOrPage,
     notesEditor,
@@ -490,7 +525,7 @@ export function useHierarchyGridKeyboard({
     rememberFocusedField,
     rowModesModel,
     rows,
-    stopEditingRow,
+    saveRowFromShortcut,
     toggleExpand,
   ]);
 

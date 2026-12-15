@@ -1,0 +1,25 @@
+id = "2649-ctrl-enter-open-dropdown"
+category = "fixed"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Strg+Eingabe in einer geöffneten Auswahlliste der Anbauflächen übernimmt jetzt die markierte Option und speichert die Zeile."
+
+[text.en]
+summary = "Ctrl+Enter in an open dropdown list in Growing Areas now applies the highlighted option and saves the row."
+
+[text.fr]
+summary = "Ctrl+Entrée dans une liste déroulante ouverte du parcellaire applique désormais l’option en surbrillance et enregistre la ligne."
+
+[text.es]
+summary = "Ctrl+Intro en una lista desplegable abierta de las superficies ahora aplica la opción resaltada y guarda la fila."
+
+[text.it]
+summary = "Ctrl+Invio in un menu a tendina aperto delle superfici coltivate ora applica l’opzione evidenziata e salva la riga."
+
+[text.pt]
+summary = "Ctrl+Enter numa lista aberta das áreas de cultivo passa a aplicar a opção realçada e a guardar a linha."
+
+[text.nl]
+summary = "Ctrl+Enter in een geopende keuzelijst bij teeltoppervlakken past nu de gemarkeerde optie toe en slaat de rij op."
