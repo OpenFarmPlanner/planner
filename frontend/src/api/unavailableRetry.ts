@@ -1,24 +1,32 @@
 import axios, { type GenericAbortSignal } from 'axios';
+import { classifyUnavailableResponse } from './errors';
 
 /**
  * Bounded retries of safe reads while the backend answers "not serving right
  * now" (docs/maintenance-mode.md): a deploy in progress, or the proxy's
- * 502/503/504 while the backend restarts. Writes are never retried here: after
+ * 502/504 while the backend restarts. Writes are never retried here: after
  * a lost response a write may already be stored, and replaying it would
  * duplicate or overwrite it. The user saves again deliberately.
  */
 export const UNAVAILABLE_RETRY_LIMIT = 2;
 const SAFE_METHODS = new Set(['get', 'head']);
-const RETRYABLE_STATUSES = new Set([502, 503, 504]);
 const DEFAULT_DELAYS_MS = [1_000, 3_000];
 const MIN_DELAY_MS = 1_000;
 const MAX_DELAY_MS = 10_000;
 
+/**
+ * Retried: the deploy gate's 503 refusal (it carries a gate code) and the
+ * proxy's 502/504 while the backend restarts. A bare 503 is an ordinary
+ * failure of that endpoint and keeps its own error handling.
+ */
+function isRetryableUnavailable(error: unknown): boolean {
+  return classifyUnavailableResponse(error) !== null;
+}
+
 /** Delay before the next attempt, or null when the failure is not retried. */
 export function unavailableRetryDelay(error: unknown, attempt: number): number | null {
   if (!axios.isAxiosError(error) || attempt >= UNAVAILABLE_RETRY_LIMIT) return null;
-  const status = error.response?.status;
-  if (!status || !RETRYABLE_STATUSES.has(status)) return null;
+  if (!isRetryableUnavailable(error)) return null;
   if (!SAFE_METHODS.has((error.config?.method ?? 'get').toLowerCase())) return null;
   if (error.config?.signal?.aborted) return null;
   const retryAfter = Number(error.response?.headers?.['retry-after']);

@@ -41,17 +41,22 @@ while the flag is set, which today bypass Apache through
 rollback path; what the proxy does during the restart is not verifiable from
 this repository and is deliberately not asserted here. Until it exists:
 
-- **Client fallback** (shipped): a safe read (`GET`/`HEAD`) that gets 502, 503
-  or 504 is retried at most twice with a bounded delay (the `Retry-After`
-  header capped to 1-10 s, otherwise 1 s then 3 s). A write is **never
+- **Client fallback** (shipped): a safe read (`GET`/`HEAD`) that gets the
+  proxy's 502 or 504, or the gate's 503 with the `maintenance` code, is retried
+  at most twice with a bounded delay (the `Retry-After` header capped to
+  1-10 s, otherwise 1 s then 3 s). A bare 503 without that code is not retried:
+  it can be an ordinary failure of one endpoint, which keeps its own error
+  message (for example an unavailable restore preview). A write is **never
   replayed**: after a lost response it may already be stored. A failed write
   shows a localized message that the input is kept and the outcome is unknown
   (`common:errors.unavailableSave`), a failed read one that says to try again
   (`unavailableLoad`). Open WebSockets reconnect with their existing
   exponential backoff.
-- The 502/503/504 of the proxy are recognised by status alone (no body is
-  trusted), so a 503 that carries an application `code` other than the two
-  gate codes keeps its own handling (for example `email_send_failed`).
+- The proxy's 502/504 are recognised by status alone (no body is trusted).
+  A 503 counts as the gate's refusal only with one of the two gate codes; any
+  other 503 keeps its own handling (for example `email_send_failed`, or a bare
+  503 of one endpoint). A proxy 503 during the restart therefore shows the
+  caller's ordinary error message.
 
 ## The 503 contract
 

@@ -288,6 +288,32 @@ describe('httpClient', () => {
         expect((await result).response.status).toBe(500);
       });
 
+      it('does not retry a bare 503 of a read, which keeps its own error handling', async () => {
+        const { default: httpClient } = await import('../api/httpClient');
+        const adapter = vi.fn<AxiosAdapter>(async config => {
+          throw new AxiosError('Service Unavailable', '503', config, undefined, {
+            config, status: 503, statusText: 'Service Unavailable', headers: {}, data: { detail: 'Preview unavailable' },
+          });
+        });
+        const result = httpClient.get('/history/project/restore-preview/', { adapter }).catch(error => error);
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(adapter).toHaveBeenCalledTimes(1);
+        expect((await result).response.status).toBe(503);
+      });
+
+      it.each([502, 504])('retries a read the proxy answered with %i while the backend restarts', async (status) => {
+        const { default: httpClient } = await import('../api/httpClient');
+        const adapter = vi.fn<AxiosAdapter>(async config => {
+          throw new AxiosError('Gateway', String(status), config, undefined, {
+            config, status, statusText: 'Gateway', headers: {}, data: '',
+          });
+        });
+        const result = httpClient.get('/crops/', { adapter }).catch(error => error);
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(adapter).toHaveBeenCalledTimes(3);
+        expect((await result).response.status).toBe(status);
+      });
+
       it('stops waiting when the request is aborted', async () => {
         const { default: httpClient } = await import('../api/httpClient');
         const adapter = vi.fn<AxiosAdapter>(async config => { throw refusal(config); });

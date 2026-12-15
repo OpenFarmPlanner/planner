@@ -542,10 +542,10 @@ export type UnavailableKind = 'maintenance' | 'unavailable';
 /**
  * Sorts a response that says "the backend is not serving right now":
  * `maintenance` is a deliberate 503 from the deploy gate, `unavailable` is
- * what a proxy answers while the backend restarts (502/504, or a 503 without
- * an application code). `write` tells whether the failed request was a write,
- * whose outcome is certain only for `maintenance` (the gate refused it before
- * any work) and unknown for `unavailable`.
+ * what a proxy answers while the backend restarts (502/504). A bare 503 is not
+ * sorted here. `write` tells whether the failed request was a write, whose
+ * outcome is certain only for `maintenance` (the gate refused it before any
+ * work) and unknown for `unavailable`.
  */
 export function classifyUnavailableResponse(
   error: unknown,
@@ -558,7 +558,8 @@ export function classifyUnavailableResponse(
   if (status === 503 && typeof code === 'string' && MAINTENANCE_REFUSAL_CODES.has(code)) {
     return { kind: 'maintenance', write };
   }
-  return status === 503 && typeof code === 'string' ? null : { kind: 'unavailable', write };
+  // A bare 503 is an ordinary failure of that endpoint and keeps its own message.
+  return status === 503 ? null : { kind: 'unavailable', write };
 }
 
 /**
