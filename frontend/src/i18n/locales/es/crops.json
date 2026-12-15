@@ -2909,7 +2909,10 @@
     "noteLanguage": "Idioma de las notas de asociación",
     "languageHelp": {
       "edit": "Solo editas las notas en este idioma. Las demás versiones se conservan."
-    }
+    },
+    "noteShowMore": "Mostrar más",
+    "noteShowLess": "Mostrar menos",
+    "sourceLinkPage": "{{host}}, p. {{page}}"
   },
   "timingWindows": {
     "sectionTitle": "Periodos estacionales",

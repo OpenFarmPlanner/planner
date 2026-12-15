@@ -2817,7 +2817,10 @@
     "noteLanguage": "Sprache der Nachbarnotizen",
     "languageHelp": {
       "edit": "Du bearbeitest nur Notizen in dieser Sprache. Andere Sprachversionen bleiben erhalten."
-    }
+    },
+    "noteShowMore": "Mehr anzeigen",
+    "noteShowLess": "Weniger anzeigen",
+    "sourceLinkPage": "{{host}}, S. {{page}}"
   },
   "timingWindows": {
     "sectionTitle": "Saisonale Zeiträume",

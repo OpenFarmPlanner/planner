@@ -2817,7 +2817,10 @@
     "noteLanguage": "Taal van combinatieteeltnotities",
     "languageHelp": {
       "edit": "Je bewerkt alleen notities in deze taal. Andere taalversies blijven behouden."
-    }
+    },
+    "noteShowMore": "Meer tonen",
+    "noteShowLess": "Minder tonen",
+    "sourceLinkPage": "{{host}}, p. {{page}}"
   },
   "timingWindows": {
     "sectionTitle": "Seizoensperioden",

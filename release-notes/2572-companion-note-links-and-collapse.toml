@@ -1,0 +1,32 @@
+id = "2572-companion-note-links-and-collapse"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Nachbarschaftsnotizen: kurze Links und einklappbare Texte"
+summary = "Quellenlinks in Nachbarschaftsnotizen sind jetzt als kurze Links klickbar (inkl. PDF-Seitenzahl); lange Notizen werden auf zwei Zeilen gekürzt."
+
+[text.en]
+title = "Companion notes: short clickable links and collapsible text"
+summary = "Source URLs in companion planting notes now appear as short clickable links (including PDF page numbers), and long notes collapse to two lines."
+
+[text.fr]
+title = "Notes de compagnonnage : liens courts et textes repliables"
+summary = "Les liens sources des notes de compagnonnage sont désormais cliquables en format court (page PDF incluse) et les notes longues se replient sur deux lignes."
+
+[text.es]
+title = "Notas de asociación: enlaces cortos y texto plegable"
+summary = "Los enlaces en las notas de cultivos asociados ahora se muestran cortos y clicables (con página PDF), y las notas largas se pliegan en dos líneas."
+
+[text.it]
+title = "Note di consociazione: link brevi e testi comprimibili"
+summary = "Gli URL nelle note di consociazione sono ora link brevi cliccabili (con pagina PDF) e le note lunghe si comprimono su due righe."
+
+[text.pt]
+title = "Notas de consociação: ligações curtas e texto recolhível"
+summary = "Os URLs nas notas de consociação aparecem agora como ligações curtas clicáveis (com página PDF) e as notas longas recolhem-se em duas linhas."
+
+[text.nl]
+title = "Combinatienotities: korte links en inklapbare tekst"
+summary = "Bron-URL's in notities over goede en slechte buren zijn nu korte klikbare links (incl. PDF-paginanummer) en lange notities klappen in tot twee regels."

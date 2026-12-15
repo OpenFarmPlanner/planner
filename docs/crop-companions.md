@@ -159,7 +159,11 @@ fields (direct edit or change proposal).
 
 `CropCompanionsSection` presents good/bad neighbours using the shared
 `CompanionKindColumns`: linked names remain clickable, with reason and note
-on discreet secondary lines below the name. Public library display uses the
+on discreet secondary lines below the name via `ExpandableLinkifiedText`
+(`http`/`https` URLs render as shortened clickable links with full-URL
+tooltips and localized PDF `#page=N` suffixes, and notes overflowing two lines
+collapse with an inline Show more / Show less toggle that keeps hidden links
+out of keyboard tab order; #2572). Public library display uses the
 same presentation. An editing-capable project view has a green outlined
 pencil Edit action, or Add neighbours with a plus when empty, consistent with
 the existing secondary section buttons. An empty section stays hidden on
