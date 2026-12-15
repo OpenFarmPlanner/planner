@@ -312,16 +312,17 @@ function hierarchyFixture(issues, parents, env = {}) {
 const epic912 = { number: 912, title: 'Epic: Graphic' };
 const declared = (number, extra = {}) => ({ number, body: 'Parent epic: #912\n\nText', ...extra });
 
-test('reconciliation archives only children closed for 30+ days, after recording the declaration', async () => {
+test('reconciliation archives only children closed for 7+ days on a daily schedule, after recording the declaration', async () => {
+  assert.match(parent.yaml, /cron:\s*"17 3 \* \* \*"/);
   const f = hierarchyFixture([
     epic912,
-    declared(1, { state: 'closed', closed_at: ago(31) }),
-    declared(2, { state: 'closed', closed_at: ago(29) }),
+    declared(1, { state: 'closed', closed_at: ago(8) }),
+    declared(2, { state: 'closed', closed_at: ago(6.999) }),
     declared(3),
-    declared(4, { state: 'closed', closed_at: ago(30.001) }),
-    { number: 5, state: 'closed', closed_at: ago(90), body: 'Legacy text\n- [x] done' },
-    { number: 6, state: 'closed', closed_at: ago(90), author_association: 'NONE' },
-    { number: 7, state: 'closed', closed_at: ago(90), body: 'Parent epic: #1013' },
+    declared(4, { state: 'closed', closed_at: ago(7.001) }),
+    { number: 5, state: 'closed', closed_at: ago(30), body: 'Legacy text\n- [x] done' },
+    { number: 6, state: 'closed', closed_at: ago(30), author_association: 'NONE' },
+    { number: 7, state: 'closed', closed_at: ago(30), body: 'Parent epic: #1013' },
   ], { 1: 912, 2: 912, 3: 912, 4: 912, 5: 912, 6: 912, 7: 912 });
   await f.run();
   assert.deepEqual(f.writes, [['unlink', 1, 912], ['unlink', 4, 912], ['body', 5], ['unlink', 5, 912]]);
