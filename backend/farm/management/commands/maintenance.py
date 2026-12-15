@@ -99,7 +99,7 @@ class Command(BaseCommand):
         try:
             deploy_at = self._deploy_time(at, in_minutes)
             announcement = deploy_announcement.announce(deploy_at)
-        except (ValueError, deploy_announcement.InvalidAnnouncementTime) as error:
+        except (ValueError, OverflowError, deploy_announcement.InvalidAnnouncementTime) as error:
             raise CommandError(str(error)) from error
         self._notify_sockets()
         self.stdout.write(

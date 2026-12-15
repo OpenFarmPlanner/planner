@@ -140,7 +140,8 @@ class AnnouncementCommandTests(AnnouncementTestCase):
         self.assertIsNotNone(deploy_announcement.current_announcement())
 
     def test_bad_times_fail_loudly(self) -> None:
-        for args in (('--at', 'tomorrow-ish'), ('--in-minutes', '-1'), ('--in-minutes', '2000')):
+        for args in (('--at', 'tomorrow-ish'), ('--in-minutes', '-1'), ('--in-minutes', '2000'),
+                     ('--in-minutes', 'inf'), ('--in-minutes', 'nan')):
             with self.assertRaises(CommandError):
                 self.run_command('announce', *args)
         self.assertIsNone(deploy_announcement.current_announcement())
