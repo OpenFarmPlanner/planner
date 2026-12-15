@@ -279,7 +279,9 @@
         "label": "Selected plots",
         "title_one": "{{count}} plot selected",
         "title_other": "{{count}} plots selected"
-      }
+      },
+      "groupLimit": "A Graphic group action supports at most {{max}} items at once. Reduce the selection and apply it in smaller groups.",
+      "areaMoveLimit": "At most {{max}} growing areas can be moved at once. Move them in smaller groups."
     },
     "planCreated": "Planting plan for “{{bed}}” created.",
     "openPlan": "Open planting plan",
@@ -334,7 +336,7 @@
         "details": "The crop, planting date and tasks stay with the same plan. You can undo the conversion.",
         "pattern": "This layout does not define a clear set of individual positions.",
         "precision": "The positions are too close to store at centimetre precision.",
-        "limit": "This layout has too many plants for an individual planting plan.",
+        "limit": "An individual planting plan supports at most 1,000 plant positions. Split the planting into several plans or keep the row/area layout.",
         "protected": "A manual quantity or recorded work protects this plan from conversion.",
         "geometry": "The layout does not fit the stored dimensions of its growing area."
       },
@@ -730,6 +732,7 @@
       "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plants",
       "previewOutside": "Outside target area",
       "previewChildArea": "Overlaps nested area"
-    }
+    },
+    "positionLimit": "At most 1,000 positions are allowed per individual planting plan. Create an additional planting plan for more plants."
   }
 }

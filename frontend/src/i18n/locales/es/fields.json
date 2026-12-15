@@ -295,7 +295,9 @@
         "title_one": "{{count}} parcela seleccionada",
         "title_many": "{{count}} parcelas seleccionadas",
         "title_other": "{{count}} parcelas seleccionadas"
-      }
+      },
+      "groupLimit": "Una acción grupal en el gráfico admite como máximo {{max}} elementos a la vez. Reduce la selección y aplícala en grupos más pequeños.",
+      "areaMoveLimit": "Se pueden mover como máximo {{max}} zonas de cultivo a la vez. Muévelas en grupos más pequeños."
     },
     "planCreated": "Serie para «{{bed}}» creada.",
     "openPlan": "Abrir serie",
@@ -350,7 +352,7 @@
         "details": "El cultivo, la fecha de plantación y las tareas se mantienen en el mismo plan. Puedes deshacer la conversión.",
         "pattern": "Esta distribución no define posiciones individuales inequívocas.",
         "precision": "Las posiciones están demasiado juntas para guardarlas con precisión de un centímetro.",
-        "limit": "Hay demasiadas plantas para un plan de plantas individuales.",
+        "limit": "Un plan de plantas individuales admite como máximo 1.000 posiciones de plantas. Divide la plantación en varios planes o mantén el patrón de filas o superficie.",
         "protected": "Una cantidad manual o el trabajo registrado impiden convertir este plan.",
         "geometry": "La distribución no cabe en las dimensiones guardadas de su superficie."
       },
@@ -756,6 +758,7 @@
       "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantas",
       "previewOutside": "Fuera de la superficie de destino",
       "previewChildArea": "Solapa una superficie interior"
-    }
+    },
+    "positionLimit": "Se permiten como máximo 1.000 posiciones por plan de plantas individuales. Crea un plan de cultivo adicional para más plantas."
   }
 }

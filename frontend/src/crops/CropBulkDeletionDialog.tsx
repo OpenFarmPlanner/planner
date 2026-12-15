@@ -7,6 +7,8 @@ import { cropAPI } from '../api/api';
 import type { CropBulkDeletePreview, CropBulkDeleteRecord, CropBulkDeleteResult, CropBulkDeleteSample } from '../api/types';
 import { CropAffectedList } from './CropAffectedList';
 import { useTranslation } from '../i18n';
+import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
+import { MAX_BULK_DELETE_CROPS } from './CropBulkSelectionControls';
 import type { CropDeletionTarget } from './useProjectCropSelection';
 
 type BulkDeleteError = {
@@ -92,7 +94,7 @@ export function CropBulkDeletionDialog({ target, canRestoreFromHistory, onClose,
   onClose: () => void;
   onComplete: (result: CropBulkDeleteResult) => void;
 }) {
-  const { t } = useTranslation('crops');
+  const { t, i18n } = useTranslation('crops');
   const titleId = useId();
   const [requestId] = useState(() => crypto.randomUUID());
   const [request, setRequest] = useState<{ deleteVarieties: boolean; required: CropBulkDeleteRecord[] }>({
@@ -190,7 +192,13 @@ export function CropBulkDeletionDialog({ target, canRestoreFromHistory, onClose,
         <Stack spacing={1.25}>
           {error ? (
             <Box>
-              <Alert severity="warning">{t(`bulkDelete.errors.${error}`)}</Alert>
+              <Alert severity="warning">{t(`bulkDelete.errors.${error}`, error === 'limit' ? {
+                limit: formatLocalizedNumber(
+                  MAX_BULK_DELETE_CROPS,
+                  resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
+                  { maximumFractionDigits: 0 },
+                ),
+              } : undefined)}</Alert>
               {failureCounts ? (
                 <Box component="dl" sx={{ typography: 'body2', display: 'grid',
                   gridTemplateColumns: 'minmax(0, 1fr) auto', '& dd': { m: 0 } }}>

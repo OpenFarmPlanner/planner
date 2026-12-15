@@ -452,6 +452,11 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = os.getenv('MEDIA_URL', '/media/')
 MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT', PROJECT_ROOT / 'media'))
 
+# Default 2.5 MiB rejects valid 5,000-area growing-area and 5,000-plan JSON
+# import payloads (#2595). Align with the 10 MiB media upload cap; stays well
+# below the reverse-proxy body limit (Cloudflare 100 MiB / Uberspace).
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

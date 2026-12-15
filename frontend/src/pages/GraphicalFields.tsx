@@ -44,7 +44,8 @@ import { graphicConflictMessage, readGraphicConflict } from '../utils/graphicCon
 import type { AreaRemovalGraphicLayout, AreaRemovalReceipt, Bed, Field, PlantingPlan } from "../api/types";
 import { dismissActionSnackbar, removeGlobalSnackbarAction, showGlobalSnackbar, type GlobalSnackbarAction } from "../utils/globalSnackbar";
 import { DELETE_UNDO_DURATION_MS } from "../components/data-grid/DeleteUndoSnackbar";
-import { AreaRemovalDialog } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
+import { AreaRemovalDialog, MAX_AREA_REMOVAL_TARGETS } from "../components/hierarchy/geometryChange/AreaRemovalDialog";
+import { DisabledActionTooltip } from "../components/DisabledActionTooltip";
 import { areaRemovalMessage } from "../components/hierarchy/geometryChange/areaRemovalFeedback";
 import {
   GEOMETRY_CHANGE_COMMITTED_EVENT, isGeometryChangeOpen, subscribeGeometryChangeOpen, type AreaRemovalRequest, type GeometryChangeCommitted,
@@ -1692,6 +1693,13 @@ export default function GraphicalFields({
     if (!operations.length || activeLocationId === null || isLayoutMoveBlocked()) return null;
     const scope = cropLayoutMoveScope;
     const locationId = activeLocationId;
+    const groupLimitMessage = () => t('fields:graphical.moveSelection.groupLimit', {
+      max: formatLocalizedNumber(200, getActiveFormattingLocale(), { maximumFractionDigits: 0 }),
+    });
+    if (operations.length > 200) {
+      setMoveError({ locationId, message: groupLimitMessage() });
+      return null;
+    }
     movePending.current = true;
     setMoveSaving(true);
     setMoveError(null);
@@ -1711,6 +1719,10 @@ export default function GraphicalFields({
     } catch (failure) {
       if (cropLayoutMoveScopeRef.current !== scope) return null;
       const code = extractApiErrorCode(failure);
+      if (code === 'graphic_group_limit') {
+        setMoveError({ locationId, message: groupLimitMessage() });
+        return null;
+      }
       const conflict = readGraphicConflict(failure);
       const reason = code === 'crop_layout_move_outside' ? 'outside'
         : code === 'crop_layout_move_overlap' ? 'overlap' : code === 'crop_layout_move_changed' ? 'changed'
@@ -1976,6 +1988,13 @@ export default function GraphicalFields({
         ? 'fields:graphical.moveSelection.overlap' : 'fields:graphical.moveSelection.outside') });
       return false;
     }
+    const areaMoveLimitMessage = () => t('fields:graphical.moveSelection.areaMoveLimit', {
+      max: formatLocalizedNumber(1000, getActiveFormattingLocale(), { maximumFractionDigits: 0 }),
+    });
+    if (session.groups.length > 200 || session.groups.some(group => group.request.ids.length > 1000)) {
+      setMoveError({ locationId, message: areaMoveLimitMessage() });
+      return false;
+    }
     moveSelection.show({ ...selection, dx, dy });
     movePending.current = true;
     setMoveSaving(true);
@@ -1998,6 +2017,11 @@ export default function GraphicalFields({
     } catch (failure) {
       if (activeLocationRef.current === locationId) {
         const code = extractApiErrorCode(failure);
+        if (code === 'graphic_area_move_limit') {
+          setMoveError({ locationId, message: areaMoveLimitMessage() });
+          if (moveModeRef.current) moveSelection.show(session.previousSelection);
+          return false;
+        }
         const messages = {
           graphic_area_move_overlap: 'overlap',
           graphic_area_move_layout_overlap: 'layoutOverlap',
@@ -6384,6 +6408,30 @@ export default function GraphicalFields({
             : activeMoveSelection?.kind === 'field' ? 'fields:graphical.moveSelection.parcels.title'
               : 'fields:graphical.moveSelection.title', { count: [...selectionCounts.values()][0] ?? 0 });
 
+          const areaRemovalExceedsLimit = (keys: readonly string[]) => {
+            const selected = keys.flatMap(key => areaObjects.get(key) ?? []);
+            const fields = new Set(selected.filter(area => area.type === 'field').map(area => area.id));
+            const counts = new Map<AreaRemovalReceipt['kind'], number>();
+            for (const area of selected) {
+              if (area.type === 'bed' && fields.has(bedsById.get(area.id)?.field ?? -1)) continue;
+              counts.set(area.type, (counts.get(area.type) ?? 0) + 1);
+            }
+            return [...counts.values()].some(count => count > MAX_AREA_REMOVAL_TARGETS);
+          };
+          const areaRemovalLimitMessage = t('hierarchy:removal.errors.area_removal_limit', {
+            max: formatLocalizedNumber(MAX_AREA_REMOVAL_TARGETS, getActiveFormattingLocale(), { maximumFractionDigits: 0 }),
+          });
+          const moveAreaRemovalDisabledReason = physicalSelection && areaRemovalExceedsLimit(selectedPhysicalAreaKeys)
+            ? areaRemovalLimitMessage : '';
+          const barAreaRemovalDisabledReason = areaRemovalExceedsLimit([...selectedAreaKeys])
+            ? areaRemovalLimitMessage : '';
+          const layoutRemovalCount = (layoutMoveSelection
+            ? selectionGroups(layoutMoveSelection).reduce((sum, group) => sum + group.items.length, 0) : 0)
+            + (selectedPlants.length > 0 ? 1 : 0);
+          const planningRemovalDisabledReason = layoutRemovalCount > 200
+            ? t('fields:graphical.moveSelection.groupLimit', {
+              max: formatLocalizedNumber(200, getActiveFormattingLocale(), { maximumFractionDigits: 0 }),
+            }) : '';
           const moveToolbar = activeMoveSelection?.locationId === locationId && !dimensionEdit && !cropDraftActive
                     && groupSelected && (
                     <GraphicalContextToolbar ref={editorToolbarRef} testId="graphical-move-selection"
@@ -6392,16 +6440,26 @@ export default function GraphicalFields({
                           ? 'fields:graphical.moveSelection.parcels.label' : 'fields:graphical.moveSelection.label')}
                       title={selectionTitle}
                       actions={<>
-                        {physicalSelection && canStartPhysicalAreaAction && <IconButton color="error"
-                          aria-label={t('fields:graphical.areaSelection.remove')} aria-keyshortcuts="Delete"
-                          onClick={() => requestAreaRemoval(selectedPhysicalAreaKeys)} sx={{ width: 44, height: 44 }}>
-                          <DeleteOutlineIcon fontSize="small" />
-                        </IconButton>}
-                        {layoutMoveSelection && <IconButton color="error"
-                          aria-label={t('fields:graphical.selectionKinds.remove')} aria-keyshortcuts="Delete"
-                          disabled={moveSaving} onClick={() => requestPlanningRemoval()} sx={{ width: 44, height: 44 }}>
-                          <DeleteOutlineIcon fontSize="small" />
-                        </IconButton>}
+                        {physicalSelection && canStartPhysicalAreaAction && (
+                          <DisabledActionTooltip title={moveAreaRemovalDisabledReason} disableInteractive placement="top">
+                            <IconButton color="error"
+                              aria-label={t('fields:graphical.areaSelection.remove')} aria-keyshortcuts="Delete"
+                              disabled={Boolean(moveAreaRemovalDisabledReason)}
+                              onClick={() => requestAreaRemoval(selectedPhysicalAreaKeys)} sx={{ width: 44, height: 44 }}>
+                              <DeleteOutlineIcon fontSize="small" />
+                            </IconButton>
+                          </DisabledActionTooltip>
+                        )}
+                        {layoutMoveSelection && (
+                          <DisabledActionTooltip title={planningRemovalDisabledReason} disableInteractive placement="top">
+                            <IconButton color="error"
+                              aria-label={t('fields:graphical.selectionKinds.remove')} aria-keyshortcuts="Delete"
+                              disabled={moveSaving || Boolean(planningRemovalDisabledReason)}
+                              onClick={() => requestPlanningRemoval()} sx={{ width: 44, height: 44 }}>
+                              <DeleteOutlineIcon fontSize="small" />
+                            </IconButton>
+                          </DisabledActionTooltip>
+                        )}
                         <Button onClick={() => {
                           cancelLayoutMoveGesture(); selectionModel.clear(); clearPlantSelection(); setMoveError(null);
                         }}
@@ -6556,7 +6614,9 @@ export default function GraphicalFields({
                   )}
                   {showAreaSelectionBar && (
                     <GraphicalSelectionBar inline={wideSidebar} texts="graphical.areaSelection" testId="graphical-area-selection"
-                      count={selectedAreaKeys.size} onClear={clearAreaSelection} onRemove={canStartPhysicalAreaAction
+                      count={selectedAreaKeys.size} onClear={clearAreaSelection}
+                      removeDisabledReason={barAreaRemovalDisabledReason}
+                      onRemove={canStartPhysicalAreaAction
                         ? () => requestAreaRemoval([...selectedAreaKeys]) : undefined} />
                   )}
           </>;

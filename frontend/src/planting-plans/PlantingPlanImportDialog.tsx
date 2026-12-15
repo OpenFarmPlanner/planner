@@ -37,6 +37,7 @@ import type {
 import { Disclosure } from '../components/Disclosure';
 import { useTranslation } from '../i18n';
 import { showGlobalSnackbar } from '../utils/globalSnackbar';
+import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import {
   downloadPlantingPlanTemplate,
   getPlantingPlanColumnHeader,
@@ -47,6 +48,8 @@ import {
   type PlantingPlanClientParseError,
   type PlantingPlanExportFormat,
 } from './plantingPlanExchange';
+
+export const MAX_PLANTING_PLAN_IMPORT_COUNT = 5000;
 
 interface PlantingPlanImportDialogProps {
   open: boolean;
@@ -196,7 +199,12 @@ export function PlantingPlanImportDialog({
   onClose,
   onImported,
 }: PlantingPlanImportDialogProps) {
-  const { t } = useTranslation(['plantingPlans', 'crops', 'common']);
+  const { t, i18n } = useTranslation(['plantingPlans', 'crops', 'common']);
+  const maxPlansLabel = formatLocalizedNumber(
+    MAX_PLANTING_PLAN_IMPORT_COUNT,
+    resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
+    { maximumFractionDigits: 0 },
+  );
   const titleId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const requestIdRef = useRef<string>(generateRequestId());
@@ -270,15 +278,15 @@ export function PlantingPlanImportDialog({
       if (code === 'planting_plan_import_season_changed') {
         return t('plantingPlans:import.errors.seasonChanged');
       }
-      if (code === 'planting_plan_import_too_large') {
-        return t('plantingPlans:import.errors.tooLarge');
+      if (code === 'planting_plan_import_too_large' || error.response?.status === 413) {
+        return t('plantingPlans:import.errors.tooLarge', { max: maxPlansLabel });
       }
       if (code === 'planting_plan_import_seasons_unconfirmed') {
         return t('plantingPlans:import.errors.seasonsUnconfirmed');
       }
     }
     return t(fallbackKey);
-  }, [t]);
+  }, [maxPlansLabel, t]);
 
   const handleFileSelected = async (file: File) => {
     if (projectId == null) {
@@ -299,6 +307,12 @@ export function PlantingPlanImportDialog({
 
     if (parsedFile.parseErrors.length > 0) {
       setClientErrors(parsedFile.parseErrors.map(err => formatClientParseError(t, err, parsedFile.format)));
+      setStage('select');
+      return;
+    }
+
+    if (parsedFile.plans.length > MAX_PLANTING_PLAN_IMPORT_COUNT) {
+      setErrorMessage(t('plantingPlans:import.errors.tooLarge', { max: maxPlansLabel }));
       setStage('select');
       return;
     }

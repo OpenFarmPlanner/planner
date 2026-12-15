@@ -227,7 +227,7 @@
       "positiveNumber": "Doit être supérieur à 0.",
       "nonNegativeNumber": "Ne doit pas être négatif.",
       "wholeNumber": "Saisissez un nombre entier d'au moins {{min}}.",
-      "tooMany": "{{max}} planches au maximum à la fois.",
+      "tooMany": "{{max}} planches au maximum à la fois. Divisez les séries plus grandes en plusieurs lots.",
       "saveError": "L’application n’a pas pu confirmer la création des planches.",
       "submit": "Ajouter les planches",
       "submitCount_one": "Ajouter {{count}} planche",
@@ -543,7 +543,8 @@
     "earliestRemoval": "Premier retrait possible : saison {{season}} ({{date}}).",
     "errors": {
       "checkFailed": "Impossible de vérifier le retrait.",
-      "commitFailed": "Impossible de confirmer le retrait. Vérifiez la situation actuelle."
+      "commitFailed": "Impossible de confirmer le retrait. Vérifiez la situation actuelle.",
+      "area_removal_limit": "{{max}} surfaces de culture au maximum peuvent être supprimées à la fois. Supprimez-les par petits groupes."
     },
     "deleted": "sera supprimée",
     "deletedWithInside_one": "sera supprimée avec {{formatted}} surface qu’elle contient",
@@ -745,7 +746,7 @@
       "noProject": "Aucun projet actif sélectionné.",
       "projectChanged": "Le projet actif a changé. Veuillez relancer la vérification.",
       "seasonChanged": "La saison active a changé. Veuillez relancer la vérification.",
-      "tooLarge": "Le fichier contient trop de surfaces pour un seul import.",
+      "tooLarge": "Vous pouvez importer au maximum {{max}} surfaces de culture à la fois. Divisez le fichier par emplacement.",
       "previewFailed": "Impossible de générer l’aperçu d’importation.",
       "blocked": "L’importation a été arrêtée en raison de conflits ou d’erreurs. Aucune modification effectuée.",
       "applyFailed": "Impossible de terminer l’importation. Aucune surface n’a été créée."

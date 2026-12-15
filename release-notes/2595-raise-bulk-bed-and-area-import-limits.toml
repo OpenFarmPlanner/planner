@@ -1,0 +1,25 @@
+id = "2595-raise-bulk-bed-and-area-import-limits"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Bis zu 1.000 Beete auf einmal anlegen, bis zu 5.000 Anbauflächen pro Datei importieren und klare Hinweise mit dem jeweiligen Limit bei allen anderen Grenzen."
+
+[text.en]
+summary = "Bulk-create up to 1,000 beds at once, import up to 5,000 growing areas per file, and see clear messages naming the limit and next step for all other caps."
+
+[text.fr]
+summary = "Créez jusqu'à 1 000 planches à la fois, importez jusqu'à 5 000 surfaces par fichier et voyez des messages clairs précisant la limite pour les autres plafonds."
+
+[text.es]
+summary = "Crea hasta 1.000 bancales a la vez, importa hasta 5.000 zonas por archivo y recibe mensajes claros con el límite y siguiente paso en el resto de topes."
+
+[text.it]
+summary = "Crea fino a 1.000 aiuole alla volta, importa fino a 5.000 aree per file e ricevi messaggi chiari con il limite e il passo successivo per gli altri tetti."
+
+[text.pt]
+summary = "Crie até 1.000 canteiros de uma vez, importe até 5.000 áreas por ficheiro e veja mensagens claras com o limite e o próximo passo nos restantes limites."
+
+[text.nl]
+summary = "Maak tot 1.000 bedden tegelijk aan, importeer tot 5.000 teeltoppervlakken per bestand en krijg duidelijke meldingen met de limiet bij alle overige grenzen."

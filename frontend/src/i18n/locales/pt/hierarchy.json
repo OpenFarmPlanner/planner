@@ -221,7 +221,7 @@
       "positiveNumber": "Tem de ser superior a 0.",
       "nonNegativeNumber": "Não pode ser negativo.",
       "wholeNumber": "Introduza um número inteiro de pelo menos {{min}}.",
-      "tooMany": "No máximo, {{max}} canteiros de cada vez.",
+      "tooMany": "No máximo, {{max}} canteiros de cada vez. Divida séries maiores em vários lotes.",
       "saveError": "Não foi possível confirmar a criação dos canteiros.",
       "submit": "Adicionar canteiros",
       "submitCount_one": "Adicionar {{count}} canteiro",
@@ -543,7 +543,8 @@
     "earliestRemoval": "Primeira remoção possível: época {{season}} ({{date}}).",
     "errors": {
       "checkFailed": "Não foi possível verificar a remoção.",
-      "commitFailed": "Não foi possível confirmar a remoção. Verifique o estado atual."
+      "commitFailed": "Não foi possível confirmar a remoção. Verifique o estado atual.",
+      "area_removal_limit": "Podem ser removidas no máximo {{max}} áreas de cultivo de cada vez. Remova-as em grupos mais pequenos."
     },
     "deleted": "é eliminada",
     "deletedWithInside_one": "é eliminada com {{formatted}} área que contém",
@@ -745,7 +746,7 @@
       "noProject": "Nenhum projeto ativo selecionado.",
       "projectChanged": "O projeto ativo mudou. Verifique novamente o ficheiro.",
       "seasonChanged": "A época ativa mudou. Verifique novamente o ficheiro.",
-      "tooLarge": "O ficheiro contém demasiadas áreas para uma única importação.",
+      "tooLarge": "Podem ser importadas no máximo {{max}} áreas de cultivo de cada vez. Divida o ficheiro por localização.",
       "previewFailed": "Não foi possível gerar a pré-visualização da importação.",
       "blocked": "A importação foi interrompida devido a conflitos ou erros. Nada foi alterado.",
       "applyFailed": "Não foi possível concluir a importação. Nenhuma área foi criada."

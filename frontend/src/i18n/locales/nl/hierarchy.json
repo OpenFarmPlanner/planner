@@ -213,7 +213,7 @@
       "positiveNumber": "Moet groter zijn dan 0.",
       "nonNegativeNumber": "Mag niet negatief zijn.",
       "wholeNumber": "Voer een geheel getal van minimaal {{min}} in.",
-      "tooMany": "Maximaal {{max}} bedden tegelijk.",
+      "tooMany": "Maximaal {{max}} bedden tegelijk. Splits grotere reeksen op in meerdere rondes.",
       "saveError": "De app kon niet bevestigen dat de bedden zijn aangemaakt.",
       "submit": "Bedden toevoegen",
       "submitCount_one": "{{count}} bed toevoegen",
@@ -516,7 +516,8 @@
     "earliestRemoval": "Eerste mogelijke verwijdering: seizoen {{season}} ({{date}}).",
     "errors": {
       "checkFailed": "De verwijdering kon niet worden gecontroleerd.",
-      "commitFailed": "De verwijdering kon niet worden bevestigd. Controleer de huidige situatie."
+      "commitFailed": "De verwijdering kon niet worden bevestigd. Controleer de huidige situatie.",
+      "area_removal_limit": "Er kunnen maximaal {{max}} teeltoppervlakken tegelijk worden verwijderd. Verwijder ze in kleinere groepen."
     },
     "deleted": "wordt verwijderd",
     "deletedWithInside_one": "wordt verwijderd met {{formatted}} oppervlak erbinnen",
@@ -705,7 +706,7 @@
       "noProject": "Geen actief project geselecteerd.",
       "projectChanged": "Het actieve project is gewijzigd. Controleer het bestand opnieuw.",
       "seasonChanged": "Het actieve seizoen is gewijzigd. Controleer het bestand opnieuw.",
-      "tooLarge": "Het bestand bevat te veel teeltoppervlakken voor één import.",
+      "tooLarge": "Er kunnen maximaal {{max}} teeltoppervlakken tegelijk worden geïmporteerd. Splits het bestand per locatie.",
       "previewFailed": "Het importvoorbeeld kon niet worden geladen.",
       "blocked": "Import gestopt vanwege conflicten of fouten. Er is niets gewijzigd.",
       "applyFailed": "De import kon niet worden voltooid. Er zijn geen oppervlakken aangemaakt."

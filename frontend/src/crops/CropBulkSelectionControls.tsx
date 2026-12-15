@@ -4,8 +4,12 @@ import { Box, Button, Checkbox, Stack, Typography } from '@mui/material';
 import type { Crop } from '../api/types';
 import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
 import { useTranslation } from '../i18n';
+import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { formatCropDisplayName } from './cropDisplay';
 import type { ProjectCropSelection } from './useProjectCropSelection';
+
+export const MAX_BULK_LIBRARY_UPDATE_CROPS = 500;
+export const MAX_BULK_DELETE_CROPS = 5000;
 
 export function CropBulkSelectionActions({ selection, visibleIds, onOpenPreview, onResetColors }: {
   selection: ProjectCropSelection;
@@ -13,11 +17,26 @@ export function CropBulkSelectionActions({ selection, visibleIds, onOpenPreview,
   onOpenPreview?: () => void;
   onResetColors?: () => void;
 }) {
-  const { t } = useTranslation('crops');
+  const { t, i18n } = useTranslation('crops');
   if (!selection.selected) return null;
+  const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
   const selectableIds = selection.eligibleVisibleIds(visibleIds);
   const allVisible = selectableIds.length > 0 && selectableIds.every(id => selection.selected?.has(id));
   const eligibleCount = selection.eligibleLibraryUpdateCount;
+  const overUpdateLimit = eligibleCount > MAX_BULK_LIBRARY_UPDATE_CROPS;
+  const overDeleteLimit = selection.selected.size > MAX_BULK_DELETE_CROPS;
+  const updateTooltip = eligibleCount === 0
+    ? t('library.bulkUpdate.noEligibleTooltip')
+    : overUpdateLimit
+      ? t('library.bulkUpdate.errors.limit', {
+        limit: formatLocalizedNumber(MAX_BULK_LIBRARY_UPDATE_CROPS, locale, { maximumFractionDigits: 0 }),
+      })
+      : '';
+  const deleteTooltip = overDeleteLimit
+    ? t('bulkDelete.errors.limit', {
+      limit: formatLocalizedNumber(MAX_BULK_DELETE_CROPS, locale, { maximumFractionDigits: 0 }),
+    })
+    : '';
   return (
     <Stack id={selection.controlsId} direction="row" useFlexGap sx={{
       alignItems: 'center', flexWrap: 'wrap', columnGap: 0.5, rowGap: 0.5, px: 1, py: 0.5, flexShrink: 0,
@@ -31,7 +50,7 @@ export function CropBulkSelectionActions({ selection, visibleIds, onOpenPreview,
       </Button>
       <Button size="small" onClick={selection.cancel}>{t('library.batchImport.cancelSelection')}</Button>
       <DisabledActionTooltip
-        title={eligibleCount === 0 ? t('library.bulkUpdate.noEligibleTooltip') : ''}
+        title={updateTooltip}
         disableInteractive
         placement="top"
       >
@@ -40,7 +59,7 @@ export function CropBulkSelectionActions({ selection, visibleIds, onOpenPreview,
           color="info"
           variant="contained"
           startIcon={<ArrowDownwardIcon fontSize="small" />}
-          disabled={eligibleCount === 0}
+          disabled={eligibleCount === 0 || overUpdateLimit}
           data-testid="crop-bulk-library-update-action"
           onClick={() => {
             onOpenPreview?.();
@@ -56,13 +75,15 @@ export function CropBulkSelectionActions({ selection, visibleIds, onOpenPreview,
           onResetColors();
         }}>{t('colorReset.action')}</Button>
       ) : null}
-      <Button size="small" color="error" variant="contained" disabled={!selection.selected.size}
-        onClick={() => {
-          onOpenPreview?.();
-          selection.openSelected();
-        }}>
-        {t('common:actions.delete')}
-      </Button>
+      <DisabledActionTooltip title={deleteTooltip} disableInteractive placement="top">
+        <Button size="small" color="error" variant="contained" disabled={!selection.selected.size || overDeleteLimit}
+          onClick={() => {
+            onOpenPreview?.();
+            selection.openSelected();
+          }}>
+          {t('common:actions.delete')}
+        </Button>
+      </DisabledActionTooltip>
     </Stack>
   );
 }

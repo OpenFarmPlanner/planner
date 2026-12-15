@@ -880,7 +880,7 @@
       "noProject": "Sélectionnez d’abord un projet actif.",
       "projectChanged": "Le projet actif a changé. Veuillez vérifier à nouveau le fichier.",
       "seasonChanged": "La saison active a changé. Veuillez vérifier à nouveau le fichier.",
-      "tooLarge": "Le fichier dépasse le nombre maximal de lignes pour un import.",
+      "tooLarge": "Vous pouvez importer au maximum {{max}} plans de culture à la fois. Divisez le fichier par année.",
       "seasonsUnconfirmed": "Veuillez confirmer la création des saisons manquantes avant d’importer.",
       "previewFailed": "Impossible de générer l’aperçu.",
       "applyFailed": "Échec de l’importation. Aucune modification n’a été enregistrée.",

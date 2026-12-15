@@ -279,7 +279,9 @@
         "label": "Ausgewählte Parzellen",
         "title_one": "{{count}} Parzelle ausgewählt",
         "title_other": "{{count}} Parzellen ausgewählt"
-      }
+      },
+      "groupLimit": "Eine Gruppenaktion in der Grafik unterstützt höchstens {{max}} Einträge auf einmal. Verkleinere die Auswahl und führe die Aktion in kleineren Gruppen aus.",
+      "areaMoveLimit": "Höchstens {{max}} Anbauflächen können gleichzeitig verschoben werden. Verschiebe sie in kleineren Gruppen."
     },
     "planCreated": "Anbauplan für „{{bed}}“ angelegt.",
     "openPlan": "Anbauplan öffnen",
@@ -334,7 +336,7 @@
         "details": "Kultur, Pflanztermin und Aufgaben bleiben im selben Plan. Die Umwandlung lässt sich rückgängig machen.",
         "pattern": "Die Positionen lassen sich aus diesem Pflanzmuster nicht eindeutig erzeugen.",
         "precision": "Die Positionen liegen zu dicht beieinander, um sie zentimetergenau zu speichern.",
-        "limit": "Dieses Pflanzmuster hat zu viele Pflanzen für einen Einzelpflanzenplan.",
+        "limit": "Ein Einzelpflanzenplan unterstützt höchstens 1.000 Pflanzenpositionen. Teile den Anbau auf mehrere Pläne auf oder behalte das Reihen-/Flächenmuster bei.",
         "protected": "Manuelle Mengen oder erfasste Arbeiten schützen diesen Plan vor der Umwandlung.",
         "geometry": "Das Muster passt nicht in die gespeicherten Maße der Anbaufläche."
       },
@@ -730,6 +732,7 @@
       "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} Pflanzen",
       "previewOutside": "Außerhalb der Zielfläche",
       "previewChildArea": "Überlappt untergeordnete Fläche"
-    }
+    },
+    "positionLimit": "Pro Einzelpflanzenplan sind höchstens 1.000 Positionen möglich. Lege für weitere Pflanzen einen zusätzlichen Anbauplan an."
   }
 }

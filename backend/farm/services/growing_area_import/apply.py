@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from hashlib import sha256
 from typing import Any
 
@@ -10,7 +11,11 @@ from farm.history.import_operations import execute_import_request
 from farm.history.records import current_revision_batch
 from farm.models import Bed, BedLayout, Field, FieldLayout, Location, Project, Season
 from farm.services.bed_capacity import lock_crop_layout_project
-from farm.services.growing_area_geometry import batched_initial_versions, geometry_creation_season
+from farm.services.growing_area_geometry import (
+    batched_initial_versions,
+    geometry_creation_season,
+    sync_saved_area,
+)
 
 from .limits import GrowingAreaImportBlockedError, ParsedArea, ResolvedArea
 from .resolution import PreviewPlan, build_preview_plan
@@ -35,8 +40,8 @@ def _request_fingerprint(
     return sha256(canonical.encode('utf-8')).hexdigest()
 
 
-def _create_location(project: Project, parsed: ParsedArea) -> Location:
-    return Location.objects.create(
+def _build_location(project: Project, parsed: ParsedArea) -> Location:
+    return Location(
         project=project,
         name=parsed.name,
         length_m=parsed.length_m,
@@ -59,15 +64,20 @@ def _create_location(project: Project, parsed: ParsedArea) -> Location:
     )
 
 
-def _create_field(project: Project, parent_location: Location, parsed: ParsedArea) -> Field:
-    area_sqm = None if (parsed.length_m and parsed.width_m) else parsed.area_sqm
-    fld = Field.objects.create(
+def _computed_area(parsed: ParsedArea):
+    if parsed.length_m is not None and parsed.width_m is not None:
+        return Decimal(str(parsed.length_m * parsed.width_m)).quantize(Decimal('0.1'))
+    return parsed.area_sqm
+
+
+def _build_field(project: Project, parent_location: Location, parsed: ParsedArea) -> Field:
+    return Field(
         project=project,
         location=parent_location,
         name=parsed.name,
         length_m=parsed.length_m,
         width_m=parsed.width_m,
-        area_sqm=area_sqm,
+        area_sqm=_computed_area(parsed),
         light_condition=parsed.light_condition,
         soil_moisture=parsed.soil_moisture,
         irrigation=parsed.irrigation,
@@ -78,26 +88,16 @@ def _create_field(project: Project, parent_location: Location, parsed: ParsedAre
         water_supply=parsed.water_supply,
         notes=parsed.notes,
     )
-    if parsed.layout is not None:
-        FieldLayout.objects.create(
-            project=project,
-            location=parent_location,
-            field=fld,
-            x=parsed.layout.x,
-            y=parsed.layout.y,
-        )
-    return fld
 
 
-def _create_bed(project: Project, parent_field: Field, parsed: ParsedArea) -> Bed:
-    area_sqm = None if (parsed.length_m and parsed.width_m) else parsed.area_sqm
-    bed = Bed.objects.create(
+def _build_bed(project: Project, parent_field: Field, parsed: ParsedArea) -> Bed:
+    return Bed(
         project=project,
         field=parent_field,
         name=parsed.name,
         length_m=parsed.length_m,
         width_m=parsed.width_m,
-        area_sqm=area_sqm,
+        area_sqm=_computed_area(parsed),
         light_condition=parsed.light_condition,
         soil_moisture=parsed.soil_moisture,
         irrigation=parsed.irrigation,
@@ -107,16 +107,6 @@ def _create_bed(project: Project, parent_field: Field, parsed: ParsedArea) -> Be
         water_supply=parsed.water_supply,
         notes=parsed.notes,
     )
-    if parsed.layout is not None:
-        BedLayout.objects.create(
-            project=project,
-            location=parent_field.location,
-            bed=bed,
-            x=parsed.layout.x,
-            y=parsed.layout.y,
-            runs_across_parcel=parsed.layout.runs_across_parcel,
-        )
-    return bed
 
 
 def _resolve_created_parent_location(
@@ -135,22 +125,114 @@ def _resolve_created_parent_field(
     return plan.target.fields_by_id[item.parent_target_id]  # type: ignore[index]
 
 
+def _bulk_create_locations(
+    project: Project,
+    plan: PreviewPlan,
+) -> dict[int, Location]:
+    loc_items = [
+        item for item in plan.items
+        if item.status == 'create' and item.parsed.area_type == 'location'
+    ]
+    if not loc_items:
+        return {}
+    locs = Location.objects.bulk_create(
+        [_build_location(project, item.parsed) for item in loc_items],
+        batch_size=500,
+    )
+    created: dict[int, Location] = {}
+    for item, loc in zip(loc_items, locs, strict=True):
+        sync_saved_area(loc, created=True)
+        created[item.parsed.index] = loc
+    return created
+
+
+def _bulk_create_fields(
+    project: Project,
+    plan: PreviewPlan,
+    created_locations: dict[int, Location],
+) -> dict[int, Field]:
+    field_items = [
+        item for item in plan.items
+        if item.status == 'create' and item.parsed.area_type == 'field'
+    ]
+    if not field_items:
+        return {}
+    field_parents = [
+        _resolve_created_parent_location(item, plan, created_locations)
+        for item in field_items
+    ]
+    fields = Field.objects.bulk_create(
+        [
+            _build_field(project, parent_loc, item.parsed)
+            for item, parent_loc in zip(field_items, field_parents, strict=True)
+        ],
+        batch_size=500,
+    )
+    created: dict[int, Field] = {}
+    field_layouts: list[FieldLayout] = []
+    for item, parent_loc, fld in zip(field_items, field_parents, fields, strict=True):
+        sync_saved_area(fld, created=True)
+        created[item.parsed.index] = fld
+        if item.parsed.layout is not None:
+            field_layouts.append(FieldLayout(
+                project=project,
+                location=parent_loc,
+                field=fld,
+                x=item.parsed.layout.x,
+                y=item.parsed.layout.y,
+            ))
+    if field_layouts:
+        FieldLayout.objects.bulk_create(field_layouts, batch_size=500)
+    return created
+
+
+def _bulk_create_beds(
+    project: Project,
+    plan: PreviewPlan,
+    created_fields: dict[int, Field],
+) -> list[int]:
+    bed_items = [
+        item for item in plan.items
+        if item.status == 'create' and item.parsed.area_type == 'bed'
+    ]
+    if not bed_items:
+        return []
+    bed_parents = [
+        _resolve_created_parent_field(item, plan, created_fields)
+        for item in bed_items
+    ]
+    beds = Bed.objects.bulk_create(
+        [
+            _build_bed(project, parent_fld, item.parsed)
+            for item, parent_fld in zip(bed_items, bed_parents, strict=True)
+        ],
+        batch_size=500,
+    )
+    created_ids: list[int] = []
+    bed_layouts: list[BedLayout] = []
+    for item, parent_fld, bed in zip(bed_items, bed_parents, beds, strict=True):
+        sync_saved_area(bed, created=True)
+        created_ids.append(bed.pk)
+        if item.parsed.layout is not None:
+            bed_layouts.append(BedLayout(
+                project=project,
+                location_id=parent_fld.location_id,
+                bed=bed,
+                x=item.parsed.layout.x,
+                y=item.parsed.layout.y,
+                runs_across_parcel=item.parsed.layout.runs_across_parcel,
+            ))
+    if bed_layouts:
+        BedLayout.objects.bulk_create(bed_layouts, batch_size=500)
+    return created_ids
+
+
 def _write_plan(project: Project, season: Season | None, plan: PreviewPlan) -> dict[str, list[int]]:
-    created_locations: dict[int, Location] = {}
-    created_fields: dict[int, Field] = {}
-    created_bed_ids: list[int] = []
     with geometry_creation_season(season), batched_initial_versions():
-        for item in plan.items:
-            if item.status == 'create' and item.parsed.area_type == 'location':
-                created_locations[item.parsed.index] = _create_location(project, item.parsed)
-        for item in plan.items:
-            if item.status == 'create' and item.parsed.area_type == 'field':
-                parent_loc = _resolve_created_parent_location(item, plan, created_locations)
-                created_fields[item.parsed.index] = _create_field(project, parent_loc, item.parsed)
-        for item in plan.items:
-            if item.status == 'create' and item.parsed.area_type == 'bed':
-                parent_fld = _resolve_created_parent_field(item, plan, created_fields)
-                created_bed_ids.append(_create_bed(project, parent_fld, item.parsed).pk)
+        created_locations = _bulk_create_locations(project, plan)
+        created_fields = _bulk_create_fields(project, plan, created_locations)
+        created_bed_ids = _bulk_create_beds(project, plan, created_fields)
+
     return {
         'locations': [loc.pk for loc in created_locations.values()],
         'fields': [fld.pk for fld in created_fields.values()],

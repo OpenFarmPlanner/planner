@@ -353,7 +353,7 @@ class BedSerializer(
         return attrs
 
 
-MAX_BULK_BED_COUNT = 200
+MAX_BULK_BED_COUNT = 1000
 
 
 # Bulk creation places each bed like a single creation in Graphic.

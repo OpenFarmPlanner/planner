@@ -65,13 +65,19 @@ class GraphicInferredPositionSerializer(GraphicPointSerializer):
     id = serializers.IntegerField(min_value=1)
 
 
+MAX_AREA_MOVE_IDS = 1000
+MAX_AREA_MOVE_GROUPS = 200
+
+
 class GraphicAreaMoveGroupSerializer(serializers.Serializer):
     """Siblings of one parent translated by one stored delta."""
 
     kind = serializers.ChoiceField(choices=('field', 'bed'))
     parent = serializers.IntegerField(min_value=1)
     ids = serializers.ListField(
-        child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=1000,
+        child=serializers.IntegerField(min_value=1),
+        allow_empty=False,
+        max_length=MAX_AREA_MOVE_IDS,
     )
     inferred = GraphicInferredPositionSerializer(many=True, max_length=10000)
     dx = _Coordinate()
@@ -92,7 +98,7 @@ class GraphicAreaMoveSerializer(serializers.Serializer):
 
     revision = serializers.RegexField(r'^[0-9a-f]{64}$')
     groups = GraphicAreaMoveGroupSerializer(many=True, required=False, allow_empty=False,
-                                            max_length=200)
+                                            max_length=MAX_AREA_MOVE_GROUPS)
 
     def to_internal_value(self, data):
         attrs = super().to_internal_value(data)

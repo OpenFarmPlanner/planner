@@ -2366,7 +2366,7 @@
       "confirmTitle_many": "Importar {{count}} cultivos",
       "errors": {
         "preview": "No se han podido comprobar las entradas seleccionadas. Inténtalo de nuevo.",
-        "limit": "Selecciona menos cultivos o desactiva «Incluir variedades» en esta importación.",
+        "limit": "Se pueden importar como máximo {{max}} entradas a la vez (y como máximo {{maxVarieties}} variedades por cultivo). Selecciona menos cultivos o desactiva «Incluir variedades» para esta importación.",
         "request": "No se ha podido confirmar el resultado. Inténtalo de nuevo para comprobar la misma importación.",
         "receipt": "El resultado no está disponible. Revisa los cultivos del proyecto antes de iniciar otra importación."
       }
@@ -2499,7 +2499,7 @@
         "unavailable": "No se pudo cargar o aplicar la actualización. Inténtalo de nuevo.",
         "stale": "Los cultivos seleccionados o las fichas de la biblioteca han cambiado desde la vista previa. Revisa los cambios actualizados.",
         "projectChanged": "El proyecto activo ha cambiado. Vuelve al proyecto deseado.",
-        "limit": "Has seleccionado demasiados cultivos para una actualización en lote. Reduce la selección.",
+        "limit": "Se pueden actualizar como máximo {{limit}} cultivos a la vez. Reduce la selección y actualízalos en lotes más pequeños.",
         "throttled": "Demasiadas solicitudes en poco tiempo. Espera un momento e inténtalo de nuevo."
       },
       "groups": {
@@ -2787,7 +2787,7 @@
     "errors": {
       "unavailable": "La vista previa no está disponible. Inténtalo de nuevo.",
       "changed": "La selección o el proyecto ha cambiado. Consulta otra vista previa.",
-      "limit": "La selección es demasiado grande. Selecciona menos cultivos a la vez.",
+      "limit": "Se pueden eliminar como máximo {{limit}} cultivos a la vez. Reduce la selección y elimínalos en lotes más pequeños.",
       "throttled": "Hay demasiadas solicitudes. Espera un momento y vuelve a intentarlo.",
       "writeFailed": "No se pudieron eliminar las entradas. Siguen en el proyecto."
     }

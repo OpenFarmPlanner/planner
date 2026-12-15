@@ -49,7 +49,7 @@ export function BulkBedLayoutPreview({ preview, rotation, formatNumber }: {
           {beds.map((bed, index) => (
             <rect key={bed.id} {...project(bed.rect)} {...(index < insideCount ? styles.new : styles.outside)}
               vectorEffect="non-scaling-stroke">
-              <title>{bed.name}</title>
+              {beds.length <= 200 ? <title>{bed.name}</title> : null}
             </rect>
           ))}
         </Box>

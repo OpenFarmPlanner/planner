@@ -221,7 +221,7 @@
       "positiveNumber": "Deve essere maggiore di 0.",
       "nonNegativeNumber": "Non può essere negativo.",
       "wholeNumber": "Inserisci un numero intero di almeno {{min}}.",
-      "tooMany": "Al massimo {{max}} aiuole alla volta.",
+      "tooMany": "Al massimo {{max}} aiuole alla volta. Suddividi le serie più grandi in più passaggi.",
       "saveError": "Non è stato possibile confermare la creazione delle aiuole.",
       "submit": "Aggiungi aiuole",
       "submitCount_one": "Aggiungi {{count}} aiuola",
@@ -543,7 +543,8 @@
     "earliestRemoval": "Prima rimozione possibile: stagione {{season}} ({{date}}).",
     "errors": {
       "checkFailed": "Impossibile verificare la rimozione.",
-      "commitFailed": "Impossibile confermare la rimozione. Verifica lo stato attuale."
+      "commitFailed": "Impossibile confermare la rimozione. Verifica lo stato attuale.",
+      "area_removal_limit": "È possibile rimuovere al massimo {{max}} aree di coltivazione alla volta. Rimuovile in gruppi più piccoli."
     },
     "deleted": "viene eliminata",
     "deletedWithInside_one": "viene eliminata con {{formatted}} superficie contenuta",
@@ -745,7 +746,7 @@
       "noProject": "Nessun progetto attivo selezionato.",
       "projectChanged": "Il progetto attivo è cambiato. Verifica di nuovo il file.",
       "seasonChanged": "La stagione attiva è cambiata. Verifica di nuovo il file.",
-      "tooLarge": "Il file contiene troppe superfici per una sola importazione.",
+      "tooLarge": "È possibile importare al massimo {{max}} aree di coltivazione alla volta. Dividi il file per sede.",
       "previewFailed": "Impossibile creare l’anteprima di importazione.",
       "blocked": "Importazione interrotta a causa di conflitti o errori. Nessuna modifica effettuata.",
       "applyFailed": "Impossibile completare l’importazione. Nessuna superficie creata."

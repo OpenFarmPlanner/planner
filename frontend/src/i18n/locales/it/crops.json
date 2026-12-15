@@ -2366,7 +2366,7 @@
       "confirmTitle_many": "Importa {{count}} colture",
       "errors": {
         "preview": "Impossibile verificare le voci selezionate. Riprova.",
-        "limit": "Scegli meno colture o disattiva «Includi le varietà» per questa importazione.",
+        "limit": "È possibile importare al massimo {{max}} voci alla volta (e al massimo {{maxVarieties}} varietà per coltura). Seleziona meno colture o disattiva «Includi varietà» per questa importazione.",
         "request": "Impossibile confermare l’esito. Riprova per verificare la stessa importazione.",
         "receipt": "L’esito non è disponibile. Controlla le colture del progetto prima di avviare un’altra importazione."
       }
@@ -2499,7 +2499,7 @@
         "unavailable": "Impossibile caricare o applicare l'aggiornamento. Riprova.",
         "stale": "Alcune colture selezionate o voci della biblioteca sono cambiate dopo l'anteprima. Controlla le modifiche aggiornate.",
         "projectChanged": "Il progetto attivo è cambiato. Torna al progetto desiderato.",
-        "limit": "Sono state selezionate troppe colture per un aggiornamento multiplo. Riduci la selezione.",
+        "limit": "È possibile aggiornare al massimo {{limit}} colture alla volta. Riduci la selezione e aggiornale in lotti più piccoli.",
         "throttled": "Troppe richieste in breve tempo. Attendi un momento e riprova."
       },
       "groups": {
@@ -2787,7 +2787,7 @@
     "errors": {
       "unavailable": "L’anteprima non è disponibile. Riprova.",
       "changed": "La selezione o il progetto è cambiato. Controlla una nuova anteprima.",
-      "limit": "La selezione è troppo grande. Seleziona meno colture alla volta.",
+      "limit": "È possibile eliminare al massimo {{limit}} colture alla volta. Riduci la selezione ed eliminale in lotti più piccoli.",
       "throttled": "Troppe richieste. Aspetta un momento e riprova.",
       "writeFailed": "Non è stato possibile eliminare le voci. Sono ancora nel progetto."
     }

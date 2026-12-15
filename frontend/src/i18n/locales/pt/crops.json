@@ -2366,7 +2366,7 @@
       "confirmTitle_many": "Importar {{count}} culturas",
       "errors": {
         "preview": "Não foi possível verificar as entradas selecionadas. Tente novamente.",
-        "limit": "Escolha menos culturas ou desative «Incluir variedades» nesta importação.",
+        "limit": "Podem ser importadas no máximo {{max}} entradas de cada vez (e no máximo {{maxVarieties}} variedades por cultura). Selecione menos culturas ou desative «Incluir variedades» para esta importação.",
         "request": "Não foi possível confirmar o resultado. Tente novamente para verificar a mesma importação.",
         "receipt": "O resultado não está disponível. Verifique as culturas do projeto antes de iniciar outra importação."
       }
@@ -2499,7 +2499,7 @@
         "unavailable": "Não foi possível carregar ou aplicar a atualização. Tente novamente.",
         "stale": "Culturas selecionadas ou entradas da biblioteca foram alteradas entretanto. Reveja a pré-visualização atualizada.",
         "projectChanged": "O projeto ativo mudou. Regresse ao projeto pretendido.",
-        "limit": "Foram selecionadas demasiadas culturas para uma atualização em lote. Reduza a seleção.",
+        "limit": "Podem ser atualizadas no máximo {{limit}} culturas de cada vez. Reduza a seleção e atualize-as em lotes mais pequenos.",
         "throttled": "Demasiados pedidos num curto espaço de tempo. Aguarde um momento e tente novamente."
       },
       "groups": {
@@ -2787,7 +2787,7 @@
     "errors": {
       "unavailable": "A pré-visualização não está disponível. Tenta novamente.",
       "changed": "A seleção ou o projeto mudou. Consulta uma nova pré-visualização.",
-      "limit": "A seleção é demasiado grande. Seleciona menos culturas de cada vez.",
+      "limit": "Podem ser eliminadas no máximo {{limit}} culturas de cada vez. Reduza a seleção e elimine-as em lotes mais pequenos.",
       "throttled": "Demasiados pedidos. Aguarda um momento e tenta novamente.",
       "writeFailed": "Não foi possível eliminar as entradas. Continuam no projeto."
     }

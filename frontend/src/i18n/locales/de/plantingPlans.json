@@ -848,7 +848,7 @@
       "noProject": "Wähle zuerst ein aktives Projekt aus.",
       "projectChanged": "Das aktive Projekt wurde gewechselt. Bitte prüfe die Datei erneut.",
       "seasonChanged": "Die aktive Saison wurde gewechselt. Bitte prüfe die Datei erneut.",
-      "tooLarge": "Die Datei überschreitet die maximale Zeilenanzahl für einen Import.",
+      "tooLarge": "Pro Import sind höchstens {{max}} Anbaupläne möglich. Teile die Datei nach Jahr auf.",
       "seasonsUnconfirmed": "Bitte bestätige zuerst das Anlegen der fehlenden Saisons.",
       "previewFailed": "Vorschau konnte nicht erstellt werden.",
       "applyFailed": "Import fehlgeschlagen. Es wurden keine Änderungen gespeichert.",

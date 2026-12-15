@@ -880,7 +880,7 @@
       "noProject": "Selecionar primeiro um projeto ativo.",
       "projectChanged": "O projeto ativo foi alterado. Verificar novamente o ficheiro.",
       "seasonChanged": "A época ativa foi alterada. Verificar novamente o ficheiro.",
-      "tooLarge": "O ficheiro excede o limite máximo de linhas para uma importação.",
+      "tooLarge": "Podem ser importados no máximo {{max}} planos de cultivo de cada vez. Divida o ficheiro por ano.",
       "seasonsUnconfirmed": "Confirmar a criação das épocas em falta antes de importar.",
       "previewFailed": "Não foi possível gerar a pré-visualização.",
       "applyFailed": "Falha na importação. Nenhuma alteração foi guardada.",

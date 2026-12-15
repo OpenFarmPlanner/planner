@@ -295,7 +295,9 @@
         "title_one": "{{count}} parcela selecionada",
         "title_many": "{{count}} parcelas selecionadas",
         "title_other": "{{count}} parcelas selecionadas"
-      }
+      },
+      "groupLimit": "Uma ação de grupo no gráfico suporta no máximo {{max}} itens de cada vez. Reduza a seleção e aplique em grupos mais pequenos.",
+      "areaMoveLimit": "Podem ser movidas no máximo {{max}} áreas de cultivo de cada vez. Mova-as em grupos mais pequenos."
     },
     "planCreated": "Série para «{{bed}}» criada.",
     "openPlan": "Abrir série",
@@ -350,7 +352,7 @@
         "details": "A cultura, a data de plantação e as tarefas mantêm-se no mesmo plano. Podes desfazer a conversão.",
         "pattern": "Esta disposição não define posições individuais inequívocas.",
         "precision": "As posições estão demasiado próximas para serem guardadas ao centímetro.",
-        "limit": "Esta disposição tem demasiadas plantas para um plano de plantas individuais.",
+        "limit": "Um plano de plantas individuais suporta no máximo 1.000 posições de plantas. Divida a plantação em vários planos ou mantenha o padrão de linhas ou área.",
         "protected": "Uma quantidade manual ou trabalho registado impede a conversão deste plano.",
         "geometry": "A disposição não cabe nas dimensões guardadas da sua área de cultivo."
       },
@@ -756,6 +758,7 @@
       "areaLabel_other": "{{width}} × {{length}} m · {{formatted}} plantas",
       "previewOutside": "Fora da área de destino",
       "previewChildArea": "Sobrepõe uma área interna"
-    }
+    },
+    "positionLimit": "São permitidas no máximo 1.000 posições por plano de plantas individuais. Crie um plano de cultivo adicional para mais plantas."
   }
 }

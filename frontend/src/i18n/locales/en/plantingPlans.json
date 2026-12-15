@@ -848,7 +848,7 @@
       "noProject": "Select an active project first.",
       "projectChanged": "The active project changed. Please check the file again.",
       "seasonChanged": "The active season changed. Please check the file again.",
-      "tooLarge": "The file exceeds the maximum row limit for a single import.",
+      "tooLarge": "At most {{max}} planting plans can be imported at once. Split the file by year.",
       "seasonsUnconfirmed": "Confirm creating the missing seasons before importing.",
       "previewFailed": "Could not create the import preview.",
       "applyFailed": "Import failed. No changes were saved.",

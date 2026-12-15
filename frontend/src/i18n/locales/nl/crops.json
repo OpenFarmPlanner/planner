@@ -2308,7 +2308,7 @@
       "retryFailed": "Mislukte gewassen opnieuw proberen",
       "errors": {
         "preview": "De geselecteerde items konden niet worden gecontroleerd. Probeer opnieuw.",
-        "limit": "Kies minder gewassen of zet ‘Rassen meenemen’ uit voor deze import.",
+        "limit": "Er kunnen maximaal {{max}} vermeldingen tegelijk worden geïmporteerd (en maximaal {{maxVarieties}} rassen per gewas). Selecteer minder gewassen of schakel 'Rassen meenemen' uit voor deze import.",
         "request": "Het resultaat kon niet worden bevestigd. Probeer opnieuw om dezelfde import te controleren.",
         "receipt": "Het resultaat is niet beschikbaar. Controleer je projectgewassen voordat je opnieuw importeert."
       }
@@ -2427,7 +2427,7 @@
         "unavailable": "De update kon niet worden geladen of toegepast. Probeer het opnieuw.",
         "stale": "Geselecteerde gewassen of bibliotheekitems zijn tussentijds gewijzigd. Bekijk de bijgewerkte voorvertoning.",
         "projectChanged": "Het actieve project is gewijzigd. Keer terug naar het gewenste project.",
-        "limit": "Er zijn te veel gewassen geselecteerd voor één bulkupdate. Verklein de selectie.",
+        "limit": "Er kunnen maximaal {{limit}} gewassen tegelijk worden bijgewerkt. Verklein de selectie en werk ze in kleinere delen bij.",
         "throttled": "Te veel verzoeken in korte tijd. Wacht even en probeer het opnieuw."
       },
       "groups": {
@@ -2702,7 +2702,7 @@
     "errors": {
       "unavailable": "Het overzicht is niet beschikbaar. Probeer het opnieuw.",
       "changed": "De selectie of het project is gewijzigd. Controleer een nieuw overzicht.",
-      "limit": "De selectie is te groot. Selecteer minder gewassen tegelijk.",
+      "limit": "Er kunnen maximaal {{limit}} gewassen tegelijk worden verwijderd. Verklein de selectie en verwijder ze in kleinere groepen.",
       "throttled": "Te veel verzoeken. Wacht even en probeer het opnieuw.",
       "writeFailed": "De items konden niet worden verwijderd. Ze staan nog in het project."
     }

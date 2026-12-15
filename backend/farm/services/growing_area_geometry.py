@@ -733,7 +733,7 @@ def batched_initial_versions() -> Iterator[None]:
         yield
     finally:
         _deferred_initial.reset(token)
-    Version.objects.bulk_create(pending)
+    Version.objects.bulk_create(pending, batch_size=500)
 
 
 def mirror_version(

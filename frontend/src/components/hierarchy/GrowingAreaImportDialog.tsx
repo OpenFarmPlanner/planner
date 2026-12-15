@@ -30,6 +30,7 @@ import type {
 import { Disclosure } from '../Disclosure';
 import { useTranslation } from '../../i18n';
 import { showGlobalSnackbar } from '../../utils/globalSnackbar';
+import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
 import {
   downloadGrowingAreaTemplate,
   getGrowingAreaColumnHeader,
@@ -40,6 +41,8 @@ import {
   type GrowingAreaExportFormat,
   type ParsedGrowingAreaFileResult,
 } from './growingAreaExchange';
+
+export const MAX_GROWING_AREA_IMPORT_COUNT = 5000;
 
 interface GrowingAreaImportDialogProps {
   open: boolean;
@@ -131,7 +134,12 @@ export function GrowingAreaImportDialog({
   onClose,
   onImported,
 }: GrowingAreaImportDialogProps) {
-  const { t } = useTranslation(['hierarchy', 'locations', 'plantingPlans', 'crops', 'common']);
+  const { t, i18n } = useTranslation(['hierarchy', 'locations', 'plantingPlans', 'crops', 'common']);
+  const maxAreasLabel = formatLocalizedNumber(
+    MAX_GROWING_AREA_IMPORT_COUNT,
+    resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language),
+    { maximumFractionDigits: 0 },
+  );
   const titleId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const requestIdRef = useRef<string>(generateRequestId());
@@ -193,6 +201,12 @@ export function GrowingAreaImportDialog({
       return;
     }
 
+    if (parsedFile.areas.length > MAX_GROWING_AREA_IMPORT_COUNT) {
+      setErrorMessage(t('hierarchy:import.errors.tooLarge', { max: maxAreasLabel }));
+      setStage('select');
+      return;
+    }
+
     try {
       const response = await growingAreaImportAPI.preview(
         {
@@ -212,8 +226,8 @@ export function GrowingAreaImportDialog({
           setErrorMessage(t('hierarchy:import.errors.projectChanged'));
         } else if (code === 'growing_area_import_season_changed') {
           setErrorMessage(t('hierarchy:import.errors.seasonChanged'));
-        } else if (code === 'growing_area_import_too_large') {
-          setErrorMessage(t('hierarchy:import.errors.tooLarge'));
+        } else if (code === 'growing_area_import_too_large' || error.response?.status === 413) {
+          setErrorMessage(t('hierarchy:import.errors.tooLarge', { max: maxAreasLabel }));
         } else {
           setErrorMessage(t('hierarchy:import.errors.previewFailed'));
         }
@@ -267,6 +281,11 @@ export function GrowingAreaImportDialog({
         }
         if (data?.code === 'growing_area_import_season_changed') {
           setErrorMessage(t('hierarchy:import.errors.seasonChanged'));
+          setStage('preview');
+          return;
+        }
+        if (data?.code === 'growing_area_import_too_large' || error.response?.status === 413) {
+          setErrorMessage(t('hierarchy:import.errors.tooLarge', { max: maxAreasLabel }));
           setStage('preview');
           return;
         }

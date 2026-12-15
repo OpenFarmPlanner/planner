@@ -2308,7 +2308,7 @@
       "retryFailed": "Retry failed cultures",
       "errors": {
         "preview": "The selected entries could not be checked. Try again.",
-        "limit": "Choose fewer crops or turn off Include varieties for this import.",
+        "limit": "At most {{max}} entries (and at most {{maxVarieties}} varieties per crop) can be imported at once. Select fewer crops or turn off \"Include varieties\" for this import.",
         "request": "The result could not be confirmed. Try again to check the same import.",
         "receipt": "The result is unavailable. Check your project crops before starting another import."
       }
@@ -2427,7 +2427,7 @@
         "unavailable": "The update could not be loaded or applied. Please try again.",
         "stale": "Selected crops or library entries changed since the preview. Review the refreshed changes.",
         "projectChanged": "The active project changed. Return to the intended project.",
-        "limit": "Too many crops are selected for one bulk update. Reduce the selection.",
+        "limit": "At most {{limit}} crops can be updated at once. Reduce the selection and update them in smaller batches.",
         "throttled": "Too many requests in a short time. Please wait a moment and try again."
       },
       "groups": {
@@ -2702,7 +2702,7 @@
     "errors": {
       "unavailable": "The preview is unavailable. Try again.",
       "changed": "The selection or project changed. Check a fresh preview.",
-      "limit": "This selection is too large. Select fewer crops at a time.",
+      "limit": "At most {{limit}} crops can be deleted at once. Reduce the selection and delete them in smaller batches.",
       "throttled": "Too many requests. Wait a moment and try again.",
       "writeFailed": "The entries could not be deleted. They are still in the project."
     }

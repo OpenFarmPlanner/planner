@@ -213,7 +213,7 @@
       "positiveNumber": "Muss größer als 0 sein.",
       "nonNegativeNumber": "Darf nicht negativ sein.",
       "wholeNumber": "Ganze Zahl ab {{min}} eingeben.",
-      "tooMany": "Höchstens {{max}} Beete auf einmal.",
+      "tooMany": "Höchstens {{max}} Beete auf einmal. Teile größere Serien auf mehrere Durchgänge auf.",
       "saveError": "Die Anlage der Beete konnte nicht bestätigt werden.",
       "submit": "Beete anlegen",
       "submitCount_one": "{{count}} Beet anlegen",
@@ -516,7 +516,8 @@
     "earliestRemoval": "Frühestmögliche Entfernung: Saison {{season}} ({{date}}).",
     "errors": {
       "checkFailed": "Die Entfernung konnte nicht geprüft werden.",
-      "commitFailed": "Die Entfernung konnte nicht bestätigt werden. Prüfe den aktuellen Stand."
+      "commitFailed": "Die Entfernung konnte nicht bestätigt werden. Prüfe den aktuellen Stand.",
+      "area_removal_limit": "Höchstens {{max}} Anbauflächen können auf einmal entfernt werden. Entferne sie in kleineren Gruppen."
     },
     "deleted": "wird gelöscht",
     "deletedWithInside_one": "wird mit {{formatted}} enthaltenen Fläche gelöscht",
@@ -705,7 +706,7 @@
       "noProject": "Kein aktives Projekt ausgewählt.",
       "projectChanged": "Das aktive Projekt hat sich geändert. Bitte starte die Prüfung erneut.",
       "seasonChanged": "Die aktive Saison hat sich geändert. Bitte starte die Prüfung erneut.",
-      "tooLarge": "Die Datei enthält zu viele Anbauflächen für einen einzelnen Import.",
+      "tooLarge": "Pro Import sind höchstens {{max}} Anbauflächen möglich. Teile die Datei nach Standort auf.",
       "previewFailed": "Die Importvorschau konnte nicht geladen werden.",
       "blocked": "Der Import wurde abgebrochen, weil Konflikte oder Fehler vorliegen. Es wurde nichts geändert.",
       "applyFailed": "Der Import konnte nicht abgeschlossen werden. Es wurden keine Flächen angelegt."

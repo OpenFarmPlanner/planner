@@ -118,9 +118,18 @@ describe('evaluateBulkBedForm', () => {
     expect(evaluateBulkBedForm({ ...baseValues, pathM: -0.1 }, []).errors.pathM).toEqual({ key: 'nonNegativeNumber' });
   });
 
-  it('caps the series at 200 beds', () => {
-    const plan = evaluateBulkBedForm({ ...baseValues, count: '201' }, []);
-    expect(plan.errors.count).toEqual({ key: 'tooMany', max: 200 });
+  it('caps the series at 1,000 beds and accepts 900 and 1,000 beds', () => {
+    const nineHundred = evaluateBulkBedForm({ ...baseValues, count: '900' }, []);
+    expect(nineHundred.errors).toEqual({});
+    expect(nineHundred.names).toHaveLength(900);
+    expect(nineHundred.isComplete).toBe(true);
+
+    const thousand = evaluateBulkBedForm({ ...baseValues, count: '1000' }, []);
+    expect(thousand.errors).toEqual({});
+    expect(thousand.names).toHaveLength(1000);
+
+    const plan = evaluateBulkBedForm({ ...baseValues, count: '1001' }, []);
+    expect(plan.errors.count).toEqual({ key: 'tooMany', max: 1000 });
     expect(plan.names).toEqual([]);
   });
 
