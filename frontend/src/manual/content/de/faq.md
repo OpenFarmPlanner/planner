@@ -24,6 +24,10 @@ Läuft ein mehrjähriger Anbauplan aus einer früheren Saison weiter, ist er in 
 
 Nein. Ohne Internetverbindung werden Änderungen nicht gespeichert. Die Kopfzeile zeigt an, wenn die Verbindung fehlt.
 
+## Warum sagt OpenFarmPlanner, dass es gerade aktualisiert wird?
+
+Bei einer Aktualisierung kann OpenFarmPlanner für kurze Zeit nichts speichern. Deine Eingaben bleiben stehen und gelten als nicht gespeichert. Sobald die Aktualisierung abgeschlossen ist, speicherst du erneut. OpenFarmPlanner wiederholt Änderungen nicht von selbst.
+
 ## Wie ändere ich die Sprache?
 
 In den **Kontoeinstellungen** wählst du die Sprache der App. Ohne Auswahl folgt sie deinem Browser. Das Handbuch wählst du über die Sprachauswahl oben auf der Seite.

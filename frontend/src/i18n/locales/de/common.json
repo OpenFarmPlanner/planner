@@ -155,6 +155,10 @@
   "errors": {
     "generic": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
     "sessionExpired": "Deine Sitzung ist abgelaufen. Melde dich bitte erneut an.",
+    "maintenanceSave": "OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.",
+    "maintenanceLoad": "OpenFarmPlanner wird gerade aktualisiert. Versuche es gleich noch einmal.",
+    "unavailableSave": "OpenFarmPlanner ist gerade nicht erreichbar. Deine Eingaben bleiben erhalten. Prüfe gleich, ob die Änderung gespeichert wurde.",
+    "unavailableLoad": "OpenFarmPlanner ist gerade nicht erreichbar. Versuche es gleich noch einmal.",
     "noPublicCrops": "Es wurden keine öffentlichen Kulturen gefunden.",
     "bedNotFound": "Das Beet wurde nicht gefunden.",
     "fileTooLarge": "Die Datei ist zu groß (maximal 10 MB).",

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { act, useState, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AxiosError } from "axios";
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { GraphicalCanvasTools } from '../pages/GraphicalCanvasTools';
 import GraphicalFields from "../pages/GraphicalFields";
@@ -731,6 +732,32 @@ describe("GraphicalFields", async () => {
       expect(mockKonvaNodes["field-group-10"].getPosition()).toEqual(from);
       expect(mockKonvaNodes["bed-group-100"].getPosition()).toEqual(bedOffset);
       expect(screen.getByText("Die Positionen konnten nicht gespeichert werden.")).toBeInTheDocument();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("restores a drop refused by the deploy write lock and says the app is being updated (#584)", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    moveByLocationMock.mockRejectedValueOnce((new AxiosError(
+      "Service Unavailable", "ERR_BAD_RESPONSE", { method: "post" } as never, undefined, {
+        status: 503, statusText: "Service Unavailable", headers: {}, config: {} as never,
+        data: { code: "write_locked", detail: "OpenFarmPlanner is being updated.", retry_after: 60 },
+      })));
+    try {
+      await renderGraphic(<GraphicalFields canEditAreas />);
+      await screen.findByTestId("bed-rect-100");
+      fireEvent.click(screen.getByRole("button", { name: "Flächen bearbeiten" }));
+      const node = mockKonvaNodes["field-group-10"];
+      const from = node.getPosition();
+      dragMockNode(node, { x: from.x + 40, y: from.y + 25 });
+
+      expect(await screen.findByText(
+        "OpenFarmPlanner wird gerade aktualisiert. Du kannst gleich wieder speichern.",
+      )).toBeInTheDocument();
+      expect(mockKonvaNodes["field-group-10"].getPosition()).toEqual(from);
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+      expect(moveByLocationMock).toHaveBeenCalledTimes(1);
     } finally {
       log.mockRestore();
     }

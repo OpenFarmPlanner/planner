@@ -24,6 +24,10 @@ Une série pluriannuelle qui se poursuit depuis une saison antérieure est en le
 
 Non. Sans connexion Internet, les modifications ne sont pas enregistrées. La barre supérieure indique quand la connexion manque.
 
+## Pourquoi OpenFarmPlanner indique-t-il qu'il est en cours de mise à jour ?
+
+Pendant une mise à jour, OpenFarmPlanner ne peut pas enregistrer pendant un court moment. Vos saisies restent affichées et ne sont pas enregistrées. Une fois la mise à jour terminée, enregistrez à nouveau. OpenFarmPlanner ne répète jamais une modification de lui-même.
+
 ## Comment changer la langue ?
 
 Choisissez la langue de l’application dans les **Paramètres du compte**. Sans choix, elle suit votre navigateur. La langue du manuel se choisit avec le sélecteur de langue en haut de la page.

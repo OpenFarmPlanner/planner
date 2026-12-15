@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { notificationAPI } from '../api/api';
+import { isMaintenanceRefusalError } from '../api/errors';
 import type { AppNotification } from '../api/types';
 import { useTranslation } from '../i18n';
 import { useWebSocket, type WebSocketEvent } from '../realtime/useWebSocket';
@@ -156,8 +157,16 @@ export function useNotifications(enabled: boolean): NotificationsController {
       (entry) => (entry.id === notification.id ? asRead(entry) : entry),
     ));
     setUnreadCount((count) => Math.max(0, count - 1));
-    void notificationAPI.markRead(notification.id).catch(() => {
+    void notificationAPI.markRead(notification.id).catch((failure: unknown) => {
       markedReadIdsRef.current.delete(notification.id);
+      // The deploy write lock refused the request before it changed anything,
+      // so the row and badge must not keep claiming it was read (#584). Other
+      // failures keep the existing behavior described above.
+      if (!isMaintenanceRefusalError(failure)) return;
+      setNotifications((previous) => previous.map(
+        (entry) => (entry.id === notification.id ? notification : entry),
+      ));
+      setUnreadCount((count) => count + 1);
     });
   }, []);
 

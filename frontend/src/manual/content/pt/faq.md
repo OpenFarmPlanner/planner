@@ -24,6 +24,10 @@ Uma série perene que continua de uma época anterior é só de leitura nas épo
 
 Não. Sem ligação à internet, as alterações não são guardadas. A barra superior indica quando falta a ligação.
 
+## Porque é que o OpenFarmPlanner diz que está a ser atualizado?
+
+Durante uma atualização, o OpenFarmPlanner não consegue guardar durante pouco tempo. Os dados introduzidos mantêm-se no ecrã e contam como não guardados. Quando a atualização terminar, guarde novamente. O OpenFarmPlanner nunca repete uma alteração por si próprio.
+
 ## Como mudo o idioma?
 
 Escolha o idioma da aplicação nas **Definições da conta**. Sem escolha, segue o navegador. O idioma do manual escolhe-se com o seletor de idioma no topo da página.

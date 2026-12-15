@@ -156,6 +156,10 @@
   "errors": {
     "generic": "Ocorreu um erro inesperado. Tente novamente.",
     "sessionExpired": "A sessão expirou. Inicie sessão novamente.",
+    "maintenanceSave": "OpenFarmPlanner está a ser atualizado. Poderá voltar a guardar dentro de momentos.",
+    "maintenanceLoad": "OpenFarmPlanner está a ser atualizado. Tente novamente dentro de momentos.",
+    "unavailableSave": "OpenFarmPlanner não está acessível neste momento. Os dados introduzidos mantêm-se. Verifique daqui a pouco se a alteração foi guardada.",
+    "unavailableLoad": "OpenFarmPlanner não está acessível neste momento. Tente novamente dentro de momentos.",
     "noPublicCrops": "Não foram encontradas culturas públicas.",
     "bedNotFound": "O canteiro não foi encontrado.",
     "fileTooLarge": "O ficheiro é demasiado grande (máximo de 10 MB).",

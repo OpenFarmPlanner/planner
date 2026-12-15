@@ -229,6 +229,78 @@ describe('httpClient', () => {
       }
     });
 
+    describe('while the backend is not serving', () => {
+      const refusal = (config: Parameters<AxiosAdapter>[0], code = 'maintenance') => new AxiosError(
+        'Service Unavailable', '503', config, undefined, {
+          config, status: 503, statusText: 'Service Unavailable', headers: { 'retry-after': '60' },
+          data: { code, detail: 'OpenFarmPlanner is being updated.', retry_after: 60 },
+        },
+      );
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      it('retries a safe read a bounded number of times with the capped Retry-After', async () => {
+        const { default: httpClient } = await import('../api/httpClient');
+        const adapter = vi.fn<AxiosAdapter>(async config => { throw refusal(config); });
+        const result = httpClient.get('/crops/', { adapter }).catch(error => error);
+        await vi.advanceTimersByTimeAsync(9_999);
+        expect(adapter).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(adapter).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(adapter).toHaveBeenCalledTimes(3);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(adapter).toHaveBeenCalledTimes(3);
+        expect((await result).response.status).toBe(503);
+      });
+
+      it('recovers when the backend answers again', async () => {
+        const { default: httpClient } = await import('../api/httpClient');
+        const adapter = vi.fn<AxiosAdapter>()
+          .mockImplementationOnce(async config => { throw refusal(config); })
+          .mockImplementationOnce(async config => ({
+            config, status: 200, statusText: 'OK', headers: {}, data: { ok: true },
+          }));
+        const result = httpClient.get('/crops/', { adapter });
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect((await result).data).toEqual({ ok: true });
+      });
+
+      it.each(['post', 'put', 'patch', 'delete'] as const)('never replays a %s', async (method) => {
+        const { default: httpClient } = await import('../api/httpClient');
+        const adapter = vi.fn<AxiosAdapter>(async config => { throw refusal(config, 'write_locked'); });
+        const result = httpClient.request({ method, url: '/crops/3/', data: {}, adapter }).catch(error => error);
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(adapter).toHaveBeenCalledTimes(1);
+        expect((await result).response.status).toBe(503);
+      });
+
+      it('does not retry other failures of a read', async () => {
+        const { default: httpClient } = await import('../api/httpClient');
+        const adapter = vi.fn<AxiosAdapter>(async config => {
+          throw new AxiosError('Server Error', '500', config, undefined, {
+            config, status: 500, statusText: 'Server Error', headers: {}, data: {},
+          });
+        });
+        const result = httpClient.get('/crops/', { adapter }).catch(error => error);
+        await vi.advanceTimersByTimeAsync(120_000);
+        expect(adapter).toHaveBeenCalledTimes(1);
+        expect((await result).response.status).toBe(500);
+      });
+
+      it('stops waiting when the request is aborted', async () => {
+        const { default: httpClient } = await import('../api/httpClient');
+        const adapter = vi.fn<AxiosAdapter>(async config => { throw refusal(config); });
+        const controller = new AbortController();
+        const result = httpClient.get('/crops/', { adapter, signal: controller.signal }).catch(error => error);
+        await vi.advanceTimersByTimeAsync(100);
+        controller.abort();
+        await vi.advanceTimersByTimeAsync(0);
+        expect((await result).code).toBe('ERR_CANCELED');
+        expect(adapter).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('should have interceptors object', async () => {
       const httpClientModule = await import('../api/httpClient');
       const httpClient = httpClientModule.default;

@@ -1,0 +1,93 @@
+"""Switch the deploy maintenance state shared by all backend processes."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError, CommandParser
+
+from config import maintenance
+from config.maintenance import Mode
+
+EXIT_DRAIN_TIMEOUT = 2
+
+
+class Command(BaseCommand):
+    help = (
+        'Control the deploy write lock and maintenance mode (docs/maintenance-mode.md). '
+        'Actions: status, lock-writes, unlock-writes, start, stop, clear.'
+    )
+
+    def add_arguments(self, parser: CommandParser) -> None:
+        sub = parser.add_subparsers(dest='action', required=True)
+        status = sub.add_parser('status', help='Print the current state.')
+        status.add_argument('--json', action='store_true', help='Machine-readable output.')
+        for name, help_text in (
+            ('lock-writes', 'Refuse all writes, then wait for running writes to finish.'),
+            ('start', 'Refuse every request except the health probe (implies the write lock).'),
+        ):
+            action = sub.add_parser(name, help=help_text)
+            action.add_argument('--retry-after', type=int, default=None, metavar='SECONDS')
+            action.add_argument(
+                '--wait-timeout', type=float, default=120.0, metavar='SECONDS',
+                help='How long to wait for running writes (default 120).',
+            )
+        sub.add_parser('unlock-writes', help='Remove the write lock.')
+        sub.add_parser('stop', help='Leave maintenance mode; a write lock stays on.')
+        sub.add_parser('clear', help='Remove both, e.g. after an aborted deploy.')
+
+    def handle(self, *args: Any, **options: Any) -> None:
+        action = options['action']
+        try:
+            if action == 'status':
+                self._status(as_json=options['json'])
+            elif action in ('lock-writes', 'start'):
+                self._enable(action, options['retry_after'], options['wait_timeout'])
+            else:
+                self._disable(action)
+        except OSError as error:
+            raise CommandError(
+                f'Cannot update the maintenance state directory: {error.strerror or error}'
+            ) from error
+
+    def _enable(self, action: str, retry_after: int | None, wait_timeout: float) -> None:
+        seconds = maintenance.bounded_retry_after(
+            retry_after if retry_after is not None else settings.MAINTENANCE_DEFAULT_RETRY_AFTER
+        )
+        locking_writes = action == 'lock-writes'
+        enable = maintenance.enable_write_lock if locking_writes else maintenance.enable_maintenance
+        drained = enable(seconds, wait_timeout)
+        mode = 'write lock' if locking_writes else 'maintenance mode'
+        if not drained:
+            raise CommandError(
+                f'The {mode} is on, but writes started earlier are still running after '
+                f'{wait_timeout:g}s. Do not take the backup yet; run this action again '
+                'to keep waiting.',
+                returncode=EXIT_DRAIN_TIMEOUT,
+            )
+        self.stdout.write(f'The {mode} is on; no write is running.')
+
+    def _disable(self, action: str) -> None:
+        if action in ('unlock-writes', 'clear'):
+            maintenance.disable_write_lock()
+        if action in ('stop', 'clear'):
+            maintenance.disable_maintenance()
+        state = maintenance.current_state()
+        self.stdout.write(f'Mode is now: {state.mode.value}.')
+
+    def _status(self, *, as_json: bool) -> None:
+        state = maintenance.current_state()
+        if as_json:
+            self.stdout.write(json.dumps({
+                'mode': state.mode.value,
+                'write_lock': state.mode is not Mode.NONE,
+                'maintenance': state.mode is Mode.MAINTENANCE,
+                'since': state.since,
+                'retry_after': state.retry_after,
+            }))
+            return
+        self.stdout.write(
+            f'mode={state.mode.value} since={state.since or "-"} retry_after={state.retry_after}'
+        )

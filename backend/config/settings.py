@@ -262,6 +262,10 @@ MIDDLEWARE = [
     # (rotated by a concurrent login) does not delete the browser's cookie.
     'config.session_middleware.ConcurrentLoginSafeSessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
+    # Deploy maintenance / write lock (503 contract). Behind CORS so the
+    # refusal stays readable cross-origin, ahead of CSRF and authentication so
+    # every caller gets the same answer — see docs/maintenance-mode.md.
+    'config.maintenance_middleware.MaintenanceMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -484,6 +488,16 @@ def _validate_external_base_url(name: str, value: str) -> ParseResult:
 
 
 URL_PREFIX = _normalize_url_prefix(_env_str('URL_PREFIX', ''))
+
+# Deploy maintenance switch (docs/maintenance-mode.md). The state lives in
+# sentinel files so every Gunicorn/Daphne process shares it and it survives a
+# restart; point it at a directory outside the checkout that all backend
+# processes can write.
+MAINTENANCE_STATE_DIR = Path(
+    _env_str('MAINTENANCE_STATE_DIR') or BASE_DIR / 'var' / 'maintenance'
+)
+MAINTENANCE_DEFAULT_RETRY_AFTER = int(_env_str('MAINTENANCE_DEFAULT_RETRY_AFTER', '60'))
+MAINTENANCE_MAX_RETRY_AFTER = 300
 
 _frontend_url_from_env = _env_str('FRONTEND_URL', '')
 FRONTEND_URL = _frontend_url_from_env or 'http://localhost:5173'
