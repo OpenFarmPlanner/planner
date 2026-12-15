@@ -60,7 +60,17 @@ through the cell: MUI's `MenuItem` first picks the focused option (Enter on a
 non-native button), then the cell handler saves, so the latest choice is in the
 draft before `prepareRowForSave` / MUI's `stopRowEditMode` read it. Plain Enter
 in the open list is unchanged (`useSelectMenuEnterCommit.ts` ignores modified
-Enter).
+Enter). Two details keep the open-list case reliable in the hierarchy (#2649):
+MUI's `stopRowEditMode` ignores a row while a changed cell is still
+pre-processed (`isProcessingProps`), and the option has just been committed in
+the same keystroke, so `saveRowFromShortcut` in `useHierarchyGridKeyboard.ts`
+runs the save through `runWhenRowEditSettled` (`rowSaveShortcut.ts`), at once
+when nothing is pending, otherwise as soon as the pending cell has settled
+(`EditableDataGrid` gets the same from `waitForPendingEditCellUpdates`). And a
+bare Ctrl/Cmd keydown inside the open list is marked `defaultMuiPrevented`:
+MUI would otherwise move the grid focus to that cell, which pulls the focus out
+of the list and drops the highlighted option when edit mode was entered from
+another cell.
 
 ## File map
 
