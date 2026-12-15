@@ -67,6 +67,28 @@ class GenerateRowsFixtureTests(SimpleTestCase):
                         min(capacity, case.get('plant_limit', capacity)), case['plants'],
                     )
 
+    def test_holds_the_rows_spread_by_the_frontend(self) -> None:
+        """The rows a frontend spreads for a fixed row count (#2662) are those the backend fits."""
+        for case in FIXTURE['spreadRowSpacing']:
+            if case['spacing_m'] is None:
+                continue
+            with self.subTest(case=case):
+                spacing = Decimal(case['spacing_m'])
+                row_count = case['row_count']
+
+                def fitted_rows(row_spacing: Decimal, case: dict = case) -> int:
+                    return generate_rows(
+                        width_m=Decimal(case['width_m']), length_m=Decimal(case['length_m']),
+                        direction=case['direction'],
+                        in_row_spacing_m=Decimal(case['in_row_spacing_m']),
+                        row_spacing_m=row_spacing, margin_m=_decimal(case['margin_m']),
+                        plant_diameter_m=_decimal(case.get('plant_diameter_m')),
+                    ).row_count
+
+                self.assertGreaterEqual(fitted_rows(spacing), row_count)
+                if row_count > 1:
+                    self.assertLess(fitted_rows(spacing + Decimal('0.001')), row_count)
+
 
 class MultiPartLayoutTests(SimpleTestCase):
     """A layout drawn in several pieces claims its parts, not the space between them (#2299)."""

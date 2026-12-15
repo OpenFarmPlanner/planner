@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Stack, TextField } from '@mui/material';
 import { useTranslation } from '../i18n';
+import { useCalculatedMarker } from './useCalculatedMarker';
 import { formatLocalizedNumberForInput, getActiveFormattingLocale, parseLocalizedNumber } from '../utils/numberLocalization';
 
 export interface RowSpacingDraft {
@@ -8,11 +9,13 @@ export interface RowSpacingDraft {
   rowSpacingM: number | null;
 }
 
-function SpacingField({ label, value, disabled, automatic = false, minimumFractionDigits, requiredHint, fullRow = false, onChange }: {
+function SpacingField({ label, value, disabled, automatic = false, calculated = false, minimumFractionDigits, requiredHint, fullRow = false, onChange }: {
   label: string;
   value: number | null | undefined;
   disabled?: boolean;
   automatic?: boolean;
+  /** The value follows from the other one (#2662) and carries the auto marker. */
+  calculated?: boolean;
   requiredHint?: string;
   minimumFractionDigits?: number;
   fullRow?: boolean;
@@ -27,6 +30,7 @@ function SpacingField({ label, value, disabled, automatic = false, minimumFracti
     return number !== null && number >= (automatic ? 0 : 0.001) && number <= 999.999
       && Math.abs(number * 1000 - Math.round(number * 1000)) < 1e-8 ? number : null;
   };
+  const marker = useCalculatedMarker(calculated);
   const [text, setText] = useState(() => format(value));
   const [shown, setShown] = useState(value);
   if (shown !== value) {
@@ -36,7 +40,8 @@ function SpacingField({ label, value, disabled, automatic = false, minimumFracti
   return <TextField size="small" fullWidth label={label} disabled={disabled} required={!automatic}
     helperText={value == null ? requiredHint : undefined}
     error={value == null && (Boolean(requiredHint) || text !== '')} value={text}
-    slotProps={{ htmlInput: { inputMode: 'decimal' }, inputLabel: { title: label } }}
+    slotProps={{ htmlInput: { inputMode: 'decimal', ...(marker.describedBy && { 'aria-describedby': marker.describedBy }) },
+      input: { endAdornment: marker.endAdornment }, inputLabel: { title: label } }}
     sx={{ minWidth: 0, ...(fullRow && { gridColumn: '1 / -1' }) }}
     onChange={event => {
       setText(event.target.value);
@@ -44,7 +49,7 @@ function SpacingField({ label, value, disabled, automatic = false, minimumFracti
     }} />;
 }
 
-export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, margin, plantSpacingLabel, compact, singleRow, requiredHint }: {
+export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, margin, plantSpacingLabel, compact, singleRow, requiredHint, rowSpacingCalculated }: {
   values: RowSpacingDraft;
   disabled?: boolean;
   onChange: (field: keyof RowSpacingDraft, value: number | null) => void;
@@ -53,6 +58,8 @@ export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, 
   compact?: boolean;
   singleRow?: boolean;
   requiredHint?: string;
+  /** The row spacing is spread from a fixed row count (#2662). */
+  rowSpacingCalculated?: boolean;
   margin?: { value: number | null | undefined; onChange: (value: number | null | undefined) => void };
 }) {
   const { t } = useTranslation(['plantingPlans', 'fields']);
@@ -75,7 +82,7 @@ export function GraphicalRowSpacingFields({ values, disabled, onChange, onBlur, 
     <SpacingField label={inRowLabel} value={values.inRowSpacingM} disabled={disabled}
       minimumFractionDigits={minimumFractionDigits} requiredHint={requiredHint}
       onChange={value => onChange('inRowSpacingM', value ?? null)} />
-    {!singleRow && <SpacingField label={rowLabel} value={values.rowSpacingM} disabled={disabled}
+    {!singleRow && <SpacingField label={rowLabel} value={values.rowSpacingM} disabled={disabled} calculated={rowSpacingCalculated}
       minimumFractionDigits={minimumFractionDigits} requiredHint={requiredHint}
       onChange={value => onChange('rowSpacingM', value ?? null)} />}
     {margin && <SpacingField label={t('fields:graphical.cropLayout.margin')} value={margin.value} disabled={disabled}

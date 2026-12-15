@@ -675,6 +675,8 @@
     "centimetres": "{{value}} cm",
     "inRowSpacing": "Plantafstand in de rij",
     "rowSpacing": "Rijafstand",
+    "autoMarker": "auto",
+    "autoDescription": "Wordt automatisch berekend",
     "suggestionsArea": "Suggesties gebruiken de bedmaten en toegewezen oppervlakte.",
     "suggestionsBed": "De rijlengte volgt de gemeten zijde van het bed.",
     "inheritedSpacing": "Overgenomen afstanden volgen die van het gewas.",

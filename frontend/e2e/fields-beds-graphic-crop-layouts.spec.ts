@@ -2179,6 +2179,186 @@ test('resizes a selected saved layout at its handles, saves on release and edits
   await page.screenshot({ path: info.outputPath('direct-inspector.png'), animations: 'disabled' });
 });
 
+// The value entered last stays fixed and the other one adapts (#2662): a 1.93 m × 3.41 m carrot layout at
+// 0.25 m and 0.1 m spacing holds seven rows (238 plants).
+async function openRowSpreadLayout(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], scenario: string) {
+  await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true });
+  const year = new Date().getFullYear();
+  const season = await apiRequest<{ id: number }>(page, 'POST', '/seasons/', {
+    start_date: `${year}-01-01`, end_date: `${year}-12-31`,
+  });
+  const location = await apiRequest<{ id: number }>(page, 'POST', '/locations/', { name: 'Spreizhof' });
+  const field = await apiRequest<{ id: number }>(page, 'POST', '/fields/', {
+    name: 'Spreizparzelle', location: location.id, length_m: 8, width_m: 4,
+  });
+  const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
+    name: 'Spreizbeet', field: field.id, length_m: 5, width_m: 2.4,
+  });
+  const crop = await apiRequest<{ id: number }>(page, 'POST', '/crops/', {
+    name: 'Spreizmöhre', cultivation_type: 'direct_sowing', growth_duration_days: 100,
+    row_spacing_m: 0.25, distance_within_row_m: 0.1,
+  });
+  const plan = await apiRequest<{ id: number; plants_count: number; row_count: number }>(page, 'POST', '/planting-plans/', {
+    season: season.id, bed: bed.id, crop: crop.id, planting_date: `${year}-04-01`, cultivation_type: 'direct_sowing',
+    layout: { kind: 'rows', x_m: 0.2, y_m: 0.5, width_m: 1.93, length_m: 3.41 },
+  });
+  expect([plan.row_count, plan.plants_count]).toEqual([7, 238]);
+  const readPlan = () => apiRequest<{
+    plants_count: number; row_count: number; row_spacing_m: string | null;
+    layout: { width_m: string; plant_limit?: number };
+  }>(page, 'GET', `/planting-plans/${plan.id}/`);
+  await page.clock.setFixedTime(new Date(year, 3, 1, 12));
+  await page.goto(`/app/fields-beds?cropLayoutPlan=${plan.id}&locationId=${location.id}`);
+  const inspector = page.getByTestId('graphical-object-preview');
+  const editor = inspector.getByTestId('graphical-crop-layout-inspector');
+  const values = editor.getByTestId('crop-layout-values');
+  const field_ = (name: string) => editor.getByRole('textbox', { name });
+  return {
+    plan, readPlan, inspector, editor, values,
+    valueCell: (key: string) => values.locator(`[data-value-key="${key}"] dd`),
+    count: field_('Reihenanzahl'), spacing: field_('Reihenabstand (m)'), width: field_('Breite (m)'),
+    marker: (input: Locator) => input.locator('xpath=ancestor::div[contains(@class, "MuiInputBase-root")]').getByText('auto', { exact: true }),
+  };
+}
+
+test('spreads an entered row count over the pattern and keeps the entered value fixed on resizing (#2662)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { readPlan, editor, valueCell, count, spacing, width, marker } = await openRowSpreadLayout(page, request, 'graphic-row-count-spread');
+  await editor.getByRole('button', { name: 'Position und Maße' }).click();
+  await expect(count).toHaveValue('7');
+  await expect(spacing).toHaveValue('0,25');
+  await expect(marker(count)).toBeVisible();
+  await expect(marker(spacing)).toHaveCount(0);
+  await expect(count).toHaveAccessibleDescription('Wird automatisch berechnet');
+
+  // The count is fixed: the rectangle stays and the rows spread evenly (1.93 m / 3 rows, rounded down).
+  await count.fill('3');
+  await expect(spacing).toHaveValue('0,643');
+  await expect(valueCell('plants')).toHaveText(/→ 102$/);
+  await expect(marker(spacing)).toBeVisible();
+  await expect(marker(count)).toHaveCount(0);
+  await expect(spacing).toHaveAccessibleDescription('Wird automatisch berechnet');
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await count.press('Enter');
+  await expect.poll(async () => (await readPlan()).plants_count).toBe(102);
+  expect(await readPlan()).toMatchObject({ row_count: 3, row_spacing_m: '0.643', layout: { width_m: '1.93', plant_limit: 102 } });
+  await page.screenshot({ path: info.outputPath('row-count-fixed.png'), animations: 'disabled' });
+
+  // Count, spacing and size are one checked step for Undo and Redo.
+  const history = page.getByTestId('graphical-history-tools');
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect.poll(async () => (await readPlan()).plants_count).toBe(238);
+  expect(await readPlan()).toMatchObject({ row_count: 7, row_spacing_m: null });
+  await expect(count).toHaveValue('7');
+  await history.getByRole('button', { name: 'Wiederholen' }).click();
+  await expect.poll(async () => (await readPlan()).plants_count).toBe(102);
+  await expect(count).toHaveValue('3');
+  await expect(spacing).toHaveValue('0,643');
+
+  // The direction follows the fixed count: the same three rows spread over the 3.41 m side.
+  const direction = editor.getByRole('combobox', { name: 'Reihenrichtung' });
+  await direction.selectOption('across_width');
+  await expect(spacing).toHaveValue('1,136');
+  await expect(count).toHaveValue('3');
+  await expect.poll(async () => Number((await readPlan()).row_spacing_m)).toBe(1.136);
+  await direction.selectOption('along_length');
+  await expect(spacing).toHaveValue('0,643');
+  await expect.poll(async () => Number((await readPlan()).row_spacing_m)).toBe(0.643);
+
+  // An entered edge margin stays at the outer rows; a single row is centred at the unchanged spacing.
+  const margin = editor.getByRole('textbox', { name: 'Randabstand (m, optional)' });
+  await margin.fill('0,1');
+  await expect(spacing).toHaveValue('0,865');
+  await margin.fill('');
+  await expect(spacing).toHaveValue('0,643');
+  await count.fill('1');
+  await expect(spacing).toHaveValue('0,643');
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await count.fill('3');
+  await expect(spacing).toHaveValue('0,643');
+
+  // Resizing keeps the three rows and spreads them over the new width.
+  await width.fill('1.9');
+  await expect(spacing).toHaveValue('0,633');
+  await width.press('Enter');
+  await expect.poll(async () => Number((await readPlan()).row_spacing_m)).toBe(0.633);
+  expect(await readPlan()).toMatchObject({ row_count: 3, plants_count: 102 });
+
+  // A row count that cannot be placed names the problem, never "no row fits".
+  await count.fill('5000');
+  await expect(editor.getByRole('alert')).toContainText('Diese Reihenanzahl passt nicht in die Größe des Pflanzmusters.');
+  await expect(editor.getByRole('alert')).not.toContainText('keine Reihe');
+  await count.fill('8');
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await expect(spacing).toHaveValue('0,237');
+  await expect(editor.getByTestId('planting-spacing-notice')).toBeVisible();
+  await count.press('Enter');
+  await expect.poll(async () => (await readPlan()).plants_count).toBe(272);
+
+  // An entered row spacing is kept exactly and the count is automatic again.
+  await spacing.fill('0,25');
+  await expect(count).toHaveValue('7');
+  await expect(marker(count)).toBeVisible();
+  await expect(marker(spacing)).toHaveCount(0);
+  await spacing.press('Enter');
+  await expect.poll(async () => (await readPlan()).plants_count).toBe(238);
+  expect((await readPlan()).layout.plant_limit).toBeUndefined();
+  await width.fill('2.2');
+  await expect(count).toHaveValue('8');
+  await expect(spacing).toHaveValue('0,25');
+  await width.press('Enter');
+  await expect.poll(async () => (await readPlan()).plants_count).toBe(272);
+
+  // An emptied count is not an error: it returns to the automatic count at the current spacing.
+  await count.fill('3');
+  await expect(spacing).toHaveValue('0,733');
+  await count.press('Enter');
+  await expect.poll(async () => Number((await readPlan()).row_spacing_m)).toBe(0.733);
+  await count.fill('');
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await count.press('Enter');
+  await expect(marker(count)).toBeVisible();
+  await count.blur();
+  await expect(count).toHaveValue('3');
+  await width.fill('1.9');
+  await width.press('Enter');
+  await expect(count).toHaveValue('2');
+  await expect(spacing).toHaveValue('0,733');
+  await expect.poll(async () => (await readPlan()).row_count).toBe(2);
+
+  // Reload: the saved plan keeps the same field fixed and the other one automatic.
+  await count.fill('4');
+  await count.press('Enter');
+  await expect.poll(async () => (await readPlan()).row_count).toBe(4);
+  await page.reload();
+  const reloaded = page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
+  await expect(reloaded.getByRole('textbox', { name: 'Reihenanzahl' })).toHaveValue('4');
+  await expect(marker(reloaded.getByRole('textbox', { name: 'Reihenabstand (m)' }))).toBeVisible();
+  await expect(marker(reloaded.getByRole('textbox', { name: 'Reihenanzahl' }))).toHaveCount(0);
+});
+
+test('shows the auto marker without layout shift in the phone inspector (#2662)', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const { editor, count, spacing, marker } = await openRowSpreadLayout(page, request, 'graphic-row-count-spread-phone');
+  await expect(count).toBeVisible();
+  await expect(marker(count)).toBeVisible();
+  // The sheet settles before its fields are measured.
+  await page.waitForTimeout(600);
+  const fieldBox = async (input: Locator) => (await input.locator('xpath=ancestor::div[contains(@class, "MuiInputBase-root")]').boundingBox())!;
+  const countBox = await fieldBox(count);
+  const spacingBox = await fieldBox(spacing);
+  await page.screenshot({ path: info.outputPath('row-count-auto-375.png'), animations: 'disabled' });
+  await count.fill('3');
+  await expect(spacing).toHaveValue('0,643');
+  await expect(marker(spacing)).toBeVisible();
+  // Width and height stay: the marker sits inside the input and moves nothing.
+  const size = ({ width, height }: { width: number; height: number }) => ({ width, height });
+  expect(size(await fieldBox(count))).toEqual(size(countBox));
+  expect(size(await fieldBox(spacing))).toEqual(size(spacingBox));
+  expect(await editor.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  await page.screenshot({ path: info.outputPath('row-spacing-auto-375.png'), animations: 'disabled' });
+});
+
 test('edits a layout opened from the bed menu by keyboard and recovers from a failed save (#2349)', async ({ page, request }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-crop-layout-keyboard', { loginAsAdmin: true });

@@ -93,6 +93,48 @@ export function rowLayoutMargins(size: { width: number; height: number } | null,
   };
 }
 
+const MAX_SPREAD_STEPS = 12;
+
+const floorMillimetres = (metres: number) => Math.floor(metres * 1000 + 1e-6);
+
+/**
+ * The row spacing that spreads `rowCount` rows evenly across a rectangle (#2662), rounded down to
+ * whole millimetres so the rows always fit. Outer rows keep the edge margin: an explicit one exactly,
+ * otherwise the automatic one (half a spacing, or the plant radius if larger). One row is centred and
+ * keeps `rowSpacingM`. Null when the rows cannot be placed, or when a single row has no spacing.
+ */
+export function spreadRowSpacing({ widthM, lengthM, direction, rowCount, inRowSpacingM, rowSpacingM, marginM,
+  marginWidthM, marginLengthM, plantDiameterM }: {
+  widthM: number;
+  lengthM: number;
+  direction: RowDirection;
+  rowCount: number;
+  inRowSpacingM?: number | null;
+  rowSpacingM?: number | null;
+  marginM?: number | null;
+  marginWidthM?: number | null;
+  marginLengthM?: number | null;
+  plantDiameterM?: number;
+}): number | null {
+  if (!Number.isInteger(rowCount) || rowCount < 1) return null;
+  if (rowCount === 1) return rowSpacingM && rowSpacingM > 0 ? rowSpacingM : null;
+  const alongLength = direction === 'along_length';
+  const across = alongLength ? widthM : lengthM;
+  const acrossMargin = (spacing: number) => {
+    const margins = rowLayoutMargins({ width: widthM, height: lengthM }, direction,
+      { in_row_m: inRowSpacingM || spacing, row_m: spacing },
+      { marginM, marginWidthM, marginLengthM, plantDiameterM });
+    return alongLength ? margins.marginWidth : margins.marginLength;
+  };
+  const evenly = (margin: number) => floorMillimetres((across - 2 * margin) / (rowCount - 1));
+  let millimetres = evenly(acrossMargin(floorMillimetres(across / rowCount) / 1000));
+  for (let step = 0; step < MAX_SPREAD_STEPS && millimetres >= 1; step += 1, millimetres -= 1) {
+    const spacing = millimetres / 1000;
+    if (fitRowCount(across, spacing, acrossMargin(spacing)) >= rowCount) return spacing;
+  }
+  return null;
+}
+
 export interface PlantingClearance { axis: 'width' | 'length'; extent: number; required: number }
 
 export function limitingRowClearance(size: { width: number; height: number },

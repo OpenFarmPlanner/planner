@@ -16,7 +16,9 @@ import { CropLayoutCorrectionContent } from '../planting-plans/CropLayoutCorrect
 import { preferredRowDirection, rowLayoutMargins, type RowDirection } from '../planting-plans/plantLayouts';
 import { GraphicalPlacementSpacing, GraphicalPlacementOptions } from './GraphicalPlacementOptions';
 import { GraphicalRowDirectionField } from './GraphicalRowDirectionField';
+import { GraphicalRowCountField } from './GraphicalRowCountField';
 import { GraphicalRowSpacingFields } from './GraphicalRowSpacingFields';
+import { withEnteredRowCount, withEnteredRowSpacing } from './cropLayoutRowCount';
 import { positiveMetres, rowSpacingDiagnostics } from './plantingSpacingDiagnostics';
 import { useFocusAfterMenu } from './useFocusAfterMenu';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
@@ -86,7 +88,8 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
   error: string | null;
   recovery?: { draft: boolean; onReload: () => void };
   problem: string | null;
-  onChange: (values: CropLayoutValues) => void;
+  /** `asEntered`: the values are applied as they are, without spreading a fixed row count again (#2662). */
+  onChange: (values: CropLayoutValues, options?: { asEntered?: boolean }) => void;
   onChangeDirection: (direction: RowDirection) => void;
   onSave: () => void;
   onCancel: () => void;
@@ -296,17 +299,17 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
                 onChangeDirection(direction);
                 commit();
               }} />
-            {optionalRows && <LocalizedDecimalField size="small" fullWidth inputMode="numeric" sx={{ minWidth: 0 }}
-              label={t('plantingPlans:rows.fields.rowCount')} disabled={inputsDisabled}
+            {optionalRows && <GraphicalRowCountField disabled={inputsDisabled}
               value={values.requestedRows === undefined ? rows?.rowCount : values.requestedRows}
+              calculated={values.requestedRows === undefined}
               error={values.requestedRows === null || Boolean(values.requestedRows && rows && values.requestedRows > rows.rowCount)}
-              onValueChange={count => onChange({ ...values, plantLimit: undefined,
-                requestedRows: count && Number.isInteger(count) && count > 0 && count <= 32767 ? count : null })}
-              onInvalidValue={() => onChange({ ...values, requestedRows: null })} />}
+              onChange={count => onChange(withEnteredRowCount(values, count))} />}
           </Box>
           {optionalRows && <GraphicalRowSpacingFields compact
             values={{ inRowSpacingM: values.inRowSpacingM ?? null, rowSpacingM: values.rowSpacingM ?? null }}
-            disabled={inputsDisabled} onChange={(field, value) => onChange({ ...values, [field]: value })}
+            disabled={inputsDisabled} rowSpacingCalculated={Boolean(values.requestedRows)}
+            onChange={(field, value) => onChange(field === 'rowSpacingM'
+              ? withEnteredRowSpacing(values, value) : { ...values, [field]: value })}
             margin={{ value: values.marginM, onChange: marginM => onChange({ ...values, marginM }) }} />}
           {optionalRows && projectId && offersReuse && <ReuseRowSettings
             projectId={projectId} plan={edit.plan} disabled={inputsDisabled}
@@ -316,7 +319,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
               onInputsBlur?.();
               onChange({ ...values, direction: source.direction, suggestDirection: undefined, marginM: undefined,
                 rowSpacingM: source.pitch, inRowSpacingM: source.spacing,
-                plantLimit: undefined, requestedRows: source.count });
+                plantLimit: undefined, requestedRows: source.count }, { asEntered: true });
               onInputsBlur?.();
               commit();
             }} />}

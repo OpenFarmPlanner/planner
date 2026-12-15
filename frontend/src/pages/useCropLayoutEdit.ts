@@ -16,6 +16,7 @@ import {
   preferredRowDirection, rowFootprint, rowLayoutMargins,
   type GeneratedRows, type LayoutRect, type RowDirection,
 } from '../planting-plans/plantLayouts';
+import { withSpreadRows } from './cropLayoutRowCount';
 import { schematicDirectionOfAngle, schematicRowAngle, turnSchematicRow } from './schematicRowDirection';
 import type { PlantingPeriod } from './individualPlantGeneration';
 import {
@@ -35,7 +36,10 @@ interface CropLayoutDimensions {
 export interface CropLayoutValues extends CropLayoutDimensions {
   direction?: RowDirection;
   rowsDisabled?: true;
-  /** A manually chosen number of complete rows, resolved at the current spacing. */
+  /**
+   * A fixed number of rows (#2662): they are spread across the rectangle and the row spacing follows.
+   * Undefined keeps the row spacing fixed with an automatic count; null is an invalid entry.
+   */
   requestedRows?: number | null;
   angleDeg?: number;
   /** Until explicitly chosen, the direction of new rows follows the longer side of the draft. */
@@ -118,6 +122,10 @@ export function cropLayoutParts(edit: Pick<CropLayoutEdit, 'values' | 'siblings'
   const index = edit.activePart ?? 0;
   return [...siblings.slice(0, index), edit.values, ...siblings.slice(index)];
 }
+
+/** A fixed row count follows the edit (#2662); the layouts of a multi-part plan share one row spacing and keep it. */
+const withSettledRows = (edit: CropLayoutEdit, before: CropLayoutValues, values: CropLayoutValues) => (
+  isMultiPartCropLayout(edit) ? values : withSpreadRows(before, values));
 
 const draftState = (edit: CropLayoutEdit): CropLayoutDraftState => (
   { values: edit.values, siblings: edit.siblings, activePart: edit.activePart });
@@ -474,11 +482,15 @@ export function useCropLayoutEdit() {
     });
   };
   /** A value typed in the toolbar. */
-  const change = (values: CropLayoutValues) => {
+  const change = (values: CropLayoutValues, { asEntered = false } = {}) => {
     const startsStep = !typing.current;
     typing.current = true;
     const suggested = withSuggestedDirection(values);
-    setEdit(current => current && (startsStep ? withStep(current, current.values, suggested) : { ...current, values: suggested }));
+    setEdit(current => {
+      if (!current) return current;
+      const settled = asEntered ? suggested : withSettledRows(current, current.values, suggested);
+      return startsStep ? withStep(current, current.values, settled) : { ...current, values: settled };
+    });
   };
   const changeDirection = (direction: RowDirection | ((previous: RowDirection) => RowDirection)) => {
     typing.current = false;
@@ -489,7 +501,7 @@ export function useCropLayoutEdit() {
       const chosen = typeof direction === 'function'
         ? direction(previous ?? preferredRowDirection(bed.lengthM, bed.widthM)) : direction;
       if (values.angleDeg === undefined) {
-        return withStep(current, values, { ...values, suggestDirection: undefined, direction: chosen });
+        return withStep(current, values, withSettledRows(current, values, { ...values, suggestDirection: undefined, direction: chosen }));
       }
       const rect = cropLayoutRect(values);
       if (previous === chosen || !rect) return current;
@@ -511,7 +523,8 @@ export function useCropLayoutEdit() {
     const active = gesture.current;
     if (!active) return;
     const change = active.kind === 'move' ? { xM: dimensions.xM, yM: dimensions.yM } : dimensions;
-    active.values = withSuggestedDirection({ ...active.values, ...change });
+    const resized = withSuggestedDirection({ ...active.values, ...change });
+    active.values = edit ? withSettledRows(edit, active.values, resized) : resized;
     setEdit(current => current?.plan.id === active.planId ? { ...current, values: active.values } : current);
   };
   const cancelGesture = () => {
@@ -589,7 +602,9 @@ export function useCropLayoutEdit() {
         : t('plantingPlans:placement.needsSpacing');
     }
     const rows = partRows(current, values);
-    if (values.requestedRows && rows && values.requestedRows > rows.rowCount) return t('plantingPlans:placement.noFit');
+    if (rows?.rowCount && values.requestedRows && values.requestedRows > rows.rowCount) {
+      return t('fields:graphical.cropLayout.rowCountDoesNotFit');
+    }
     if (!rows || rows.rowCount) return null;
     const layout = partLayout(current, values);
     const clearance = layout && spacing && limitingRowClearance(rect, rowLayoutMargins(
