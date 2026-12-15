@@ -7,6 +7,12 @@ export interface AnnotationText {
   width: number;
 }
 
+export interface AreaAnnotationBadge {
+  text: string;
+  width: number;
+  testId?: string;
+}
+
 export interface AreaAnnotationSubject {
   key: string;
   testId: string;
@@ -16,6 +22,8 @@ export interface AreaAnnotationSubject {
    * the first one with room is shown, otherwise none (#2347). Names are never cut.
    */
   texts: readonly AnnotationText[];
+  /** Optional inline chip shown right beside the label text (e.g. unmeasured parcel placeholder, #2631). */
+  badge?: AreaAnnotationBadge;
   footprint: Rect;
   gaps: readonly Rect[];
   parentKeys?: readonly string[];
@@ -42,6 +50,8 @@ export interface AreaAnnotation {
 const CELL_SIZE = 64;
 /** Text inset within a label box; the box adds one pixel so a measured text never touches its edge. */
 export const ANNOTATION_TEXT_INSET = { x: 6, y: 4 } as const;
+export const ANNOTATION_BADGE_GAP = 6;
+export const ANNOTATION_BADGE_PADDING_X = 6;
 const LABEL_INSET = 6;
 const LEADER_LENGTH = 9;
 /** Site and parcel names claim their space before crop labels. */
@@ -175,9 +185,15 @@ export function layoutAreaAnnotations(
     const shown = clipRect(subject.footprint, view);
     if (!shown || shown.width < 4 || shown.height < 4) continue;
     const labelHeight = annotationLabelHeight(subject.font ?? AREA_ANNOTATION_FONTS[subject.kind], ANNOTATION_TEXT_INSET.y);
+    const badgeExtraWidth = subject.badge
+      ? ANNOTATION_BADGE_GAP + Math.ceil(subject.badge.width) + 2 * ANNOTATION_BADGE_PADDING_X
+      : 0;
     for (const { text, width } of subject.texts) {
       if (!text.trim()) continue;
-      const size = { width: Math.ceil(width) + 2 * ANNOTATION_TEXT_INSET.x + 1, height: labelHeight };
+      const size = {
+        width: Math.ceil(width) + badgeExtraWidth + 2 * ANNOTATION_TEXT_INSET.x + 1,
+        height: labelHeight,
+      };
       // A crop label is shown only while its layout's visible footprint is at least as large as the
       // label, so a zoomed-out or tiny layout keeps its colored geometry free (#2347).
       if (subject.kind === 'layout' && size.width * size.height > shown.width * shown.height) continue;

@@ -92,7 +92,8 @@
       "cancelledTasks_many": "{{count}} tâches annulées",
       "completedTasks_one": "{{count}} tâche terminée",
       "completedTasks_other": "{{count}} tâches terminées",
-      "completedTasks_many": "{{count}} tâches terminées"
+      "completedTasks_many": "{{count}} tâches terminées",
+      "legendPlaceholderParcel": "Parcelle sans dimensions : espace réservé, pas à l'échelle"
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
@@ -488,6 +489,25 @@
     "capacity": {
       "overAllocated": "Planche surréservée ({{dates}}) : {{required}} m² prévus, {{available}} m² disponibles, {{excess}} m² en trop.",
       "succession": "Chevauchement de récolte autorisé ({{dates}}) : nominalement {{required}} sur {{available}} m²."
+    },
+    "placeholder": {
+      "chip": {
+        "noDimensions": "sans dimensions",
+        "missingWidth": "largeur manquante",
+        "missingLength": "longueur manquante",
+        "areaOnly": "≈ {{area}} m²"
+      },
+      "notice": {
+        "title": {
+          "noDimensions": "Aucune dimension saisie",
+          "missingWidth": "Largeur manquante",
+          "missingLength": "Longueur manquante",
+          "areaOnly": "Seule la surface est saisie"
+        },
+        "editableBody": "Cette forme est un espace réservé qui n'est pas à l'échelle. Avec la longueur et la largeur, nous dessinons la parcelle à l'échelle.",
+        "readOnlyBody": "Cette forme est un espace réservé qui n'est pas à l'échelle. Une personne autorisée à modifier les surfaces de culture peut saisir la longueur et la largeur.",
+        "enterDimensions": "Saisir les dimensions"
+      }
     }
   },
   "commands": {

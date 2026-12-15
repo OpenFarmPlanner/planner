@@ -8,7 +8,7 @@ import { useTranslation } from '../i18n';
 import type { OutlineKind } from './graphicalAreaGeometry';
 import { bedTaskColors, BED_TASK_SYMBOLS } from './graphicalBedTaskStyle';
 import { includesCrops, includesTasks, type GraphicalRenderMode } from './graphicalCultivation';
-import { GRAPHICAL_GEOMETRY_OUTLINES, graphicalBedCropFill, graphicalGeometryOutline, graphicalPlantColors } from './graphicalDisplayStyle';
+import { GRAPHICAL_GEOMETRY_OUTLINES, graphicalBedCropFill, graphicalGeometryOutline, graphicalPlaceholderParcelStyle, graphicalPlantColors } from './graphicalDisplayStyle';
 import { getGraphicalPortalContainer } from './useGraphicalStageSize';
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
   compact: boolean;
   hasBoundary: boolean;
   hasBeds: boolean;
+  hasPlaceholderParcels?: boolean;
   freeSite: boolean;
   freeParcel: boolean;
   geometryOutlines: ReadonlySet<OutlineKind>;
@@ -46,7 +47,7 @@ function FillSwatch({ color }: { color: string }) {
 const legendList = { p: 0, m: 0, listStyle: 'none' };
 
 export function GraphicalDisplayLegend({
-  mode, compact, hasBoundary, hasBeds, freeSite, freeParcel, geometryOutlines, hasStems, hasCanopies, canvasHint, boundaryWarning, scaleIndicator,
+  mode, compact, hasBoundary, hasBeds, hasPlaceholderParcels = false, freeSite, freeParcel, geometryOutlines, hasStems, hasCanopies, canvasHint, boundaryWarning, scaleIndicator,
   geometryOnly = false, hasProposals = false, hasCropLayouts = false, hasStemGroups = false, timeRange = false,
 }: Props) {
   const { t } = useTranslation(['fields', 'dashboard', 'hierarchy', 'help']);
@@ -59,6 +60,7 @@ export function GraphicalDisplayLegend({
   const showTasks = includesTasks(mode);
   const title = t('graphical.display.legend');
   const plantColors = graphicalPlantColors(theme);
+  const placeholderStyle = graphicalPlaceholderParcelStyle(theme);
 
   const close = () => {
     if (!open) return;
@@ -157,6 +159,16 @@ export function GraphicalDisplayLegend({
                   {t('hierarchy:details.entityType.bed')}
                 </LegendItem>}
               </>}
+              {hasPlaceholderParcels && <LegendItem marker={
+                <Box sx={{
+                  width: 20, height: 14, borderRadius: 0.5,
+                  border: `1.5px dashed ${placeholderStyle.outlineStroke}`,
+                  backgroundColor: placeholderStyle.baseFill,
+                  backgroundImage: `repeating-linear-gradient(-45deg, ${placeholderStyle.hatchStroke} 0 1.5px, transparent 1.5px 5.5px)`,
+                }} />
+              }>
+                {t('graphical.display.legendPlaceholderParcel')}
+              </LegendItem>}
               {freeSite && <LegendItem marker={<FillSwatch color={freeAreaColor(theme, 'site')} />}>
                 {t('hierarchy:details.coverage.outsideParcels')}
               </LegendItem>}

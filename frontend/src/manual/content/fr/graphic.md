@@ -46,6 +46,7 @@ En mode **Modifier les surfaces**, vous ajoutez des parcelles et des planches, l
 - Lors de la création d’une parcelle ou d’une planche, saisissez la longueur et la largeur ou tracez directement un rectangle dans l’espace libre de la surface parente (sur écran tactile, touchez deux coins). Le brouillon reste dans l’espace libre, met à jour les dimensions en direct dans le même formulaire, peut être déplacé ou redimensionné par ses poignées et n’est créé qu’avec **Enregistrer** ; `Échap` annule.
 - Si un site n’a pas encore de parcelles, la carte au-dessus du graphique propose **Ajouter une parcelle** et **Aller aux surfaces de culture**. Vous pouvez aussi planifier directement sur le site sans parcelles.
 - Le bleu clair montre l’espace libre hors des parcelles, le vert clair l’espace libre dans les parcelles hors des planches.
+- Les parcelles sans dimensions complètes apparaissent comme un espace réservé hachuré au bord pointillé avec une étiquette à côté du nom (sans erreur dans les avertissements de disposition). Une fois sélectionnées, **Saisir les dimensions** dans le panneau latéral ouvre directement l’éditeur de dimensions.
 - Un avertissement de disposition signale des passages trop étroits, un problème de disposition des chevauchements ou des surfaces hors limites.
 
 ## Enregistrer une perte dans le graphique

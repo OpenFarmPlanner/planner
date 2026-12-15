@@ -2,7 +2,11 @@ import type { Bed, BedLayoutEntry, Field, Location, LocationLayoutsResponse } fr
 import { alpha, createTheme } from '@mui/material/styles';
 import { freeAreaColor } from '../components/hierarchy/utils/freeAreaColors';
 import { defaultLocationPathSpacing } from '../components/hierarchy/utils/locationPathSpacing';
-import { analyzeGraphicalGeometry, getGraphicalBedLayout, getSavedLocationCoverage, getSavedParcelCoverage, getSchematicFieldSize, getSchematicLocationLayout } from '../pages/graphicalAreaGeometry';
+import {
+  analyzeGraphicalGeometry, getGraphicalBedLayout, getParcelPlaceholderState, getSavedLocationCoverage,
+  getSavedParcelCoverage, getSchematicFieldSize, getSchematicLocationLayout,
+  PLACEHOLDER_BED_MARGIN_M, PLACEHOLDER_PARCEL_ASPECT_RATIO,
+} from '../pages/graphicalAreaGeometry';
 import { rotateRect, rotateRectBetweenSizes, type GraphicalRotation } from '../pages/graphicalLayoutUtils';
 import { canvasToStem, stemToCanvas } from '../pages/individualPlantGeometry';
 import {
@@ -67,7 +71,10 @@ describe('graphical layout analysis', () => {
     const broad = { ...field, id: 3, width_m: 18, length_m: 7 };
     const approximate = { ...field, id: 4, length_m: null };
     const stored = { bed: 2, location: 1, x: 13, y: 63, version: 1 };
-    const scene = getSchematicLocationLayout(location, [narrow, broad, approximate], {}, { x: 0, y: 0 }, rotation, 1440, 900);
+    const approxBed = { ...beds[0], field: 4 };
+    const scene = getSchematicLocationLayout(
+      location, [narrow, broad, approximate], {}, { x: 0, y: 0 }, rotation, 1440, 900, [approxBed], { 2: stored },
+    );
     const quarterTurn = rotation % 180 !== 0;
     expect(scene.boundary).toMatchObject({ width: 540, height: 540 });
     expect(scene.fieldViewModels[0]).toMatchObject({
@@ -452,5 +459,98 @@ describe('in-bounds automatic placement and direct drawing (#2486)', () => {
       spacing: { centimeters: 50, pixelsPerMeter: { x: 18, y: 18 } },
     });
     expect(free!.guides).toEqual([]);
+  });
+});
+
+describe('unmeasured parcel placeholders (#2631)', () => {
+  it('classifies all four placeholder states and returns null for measured parcels', () => {
+    expect(getParcelPlaceholderState({ width_m: 10, length_m: 20, area_sqm: 200 })).toBeNull();
+    expect(getParcelPlaceholderState({ width_m: null, length_m: null, area_sqm: null })).toEqual({
+      kind: 'noDimensions', knownLengthM: null, knownWidthM: null, declaredAreaSqm: null,
+    });
+    expect(getParcelPlaceholderState({ width_m: null, length_m: 20, area_sqm: null })).toEqual({
+      kind: 'missingWidth', knownLengthM: 20, knownWidthM: null, declaredAreaSqm: null,
+    });
+    expect(getParcelPlaceholderState({ width_m: 12, length_m: null, area_sqm: null })).toEqual({
+      kind: 'missingLength', knownLengthM: null, knownWidthM: 12, declaredAreaSqm: null,
+    });
+    expect(getParcelPlaceholderState({ width_m: null, length_m: null, area_sqm: 450 })).toEqual({
+      kind: 'areaOnly', knownLengthM: null, knownWidthM: null, declaredAreaSqm: 450,
+    });
+  });
+
+  it('derives placeholder size across all five priority steps per axis', () => {
+    const px = 18;
+    // Step 1: both sides recorded -> exact metric
+    expect(getSchematicFieldSize({ id: 1, name: 'M', location: 1, width_m: 10, length_m: 20 }))
+      .toEqual({ width: 10 * px, height: 20 * px });
+
+    // Step 2: one recorded side used on its axis; missing axis falls back to legacy when no area/beds
+    const onlyLength = getSchematicFieldSize({ id: 2, name: 'L', location: 1, width_m: null, length_m: 20 });
+    expect(onlyLength.height).toBeCloseTo(20 * px);
+    expect(onlyLength.width).toBe(545);
+    const onlyWidth = getSchematicFieldSize({ id: 3, name: 'W', location: 1, width_m: 12, length_m: null });
+    expect(onlyWidth.width).toBeCloseTo(12 * px);
+    expect(onlyWidth.height).toBe(176);
+
+    // Step 3: declared area -> sqrt(area * r) and sqrt(area / r)
+    const areaOnly = getSchematicFieldSize({ id: 4, name: 'A', location: 1, width_m: null, length_m: null, area_sqm: 450 });
+    expect(areaOnly.height).toBeCloseTo(Math.sqrt(450 * PLACEHOLDER_PARCEL_ASPECT_RATIO) * px);
+    expect(areaOnly.width).toBeCloseTo(Math.sqrt(450 / PLACEHOLDER_PARCEL_ASPECT_RATIO) * px);
+    expect((areaOnly.width / px) * (areaOnly.height / px)).toBeCloseTo(450);
+
+    // Step 4: bounding box of measured beds plus 2 m margin (including a 30 m² bed larger than the 176 px legacy frame)
+    const bigBed: Bed = { id: 10, field: 5, name: '30m2', width_m: 3, length_m: 10 };
+    const noDims: Field = { id: 5, name: 'Empty', location: 1, width_m: null, length_m: null };
+    const sizedFromBed = getSchematicFieldSize(noDims, [bigBed]);
+    expect(sizedFromBed.width).toBeCloseTo((3 + PLACEHOLDER_BED_MARGIN_M) * px);
+    expect(sizedFromBed.height).toBeCloseTo((10 + PLACEHOLDER_BED_MARGIN_M) * px);
+    expect(sizedFromBed.height).toBeGreaterThan(176);
+
+    // Step 5: no dimensions, no area, no measured beds -> existing fixed legacy size
+    expect(getSchematicFieldSize(noDims, [])).toEqual({ width: 545, height: 176 });
+  });
+
+  it('keeps a measured bed larger than the legacy frame fully inside the placeholder at all rotations', () => {
+    const noDims: Field = { id: 5, name: 'Unmeasured', location: 1, width_m: null, length_m: null };
+    const bigBed: Bed = { id: 10, field: 5, name: '30m2', width_m: 2, length_m: 15 };
+    for (const rotation of [0, 90, 180, 270] as GraphicalRotation[]) {
+      const layout = getGraphicalBedLayout(noDims, [bigBed], {}, rotation);
+      const [bed] = layout.bedRects;
+      expect(bed.x).toBeGreaterThanOrEqual(0);
+      expect(bed.y).toBeGreaterThanOrEqual(0);
+      expect(bed.x + bed.width).toBeLessThanOrEqual(layout.usableArea.width + 1e-6);
+      expect(bed.y + bed.height).toBeLessThanOrEqual(layout.usableArea.height + 1e-6);
+    }
+  });
+
+  it('expands an area-only placeholder when a measured bed is longer than the derived side and preserves saved bed coordinates', () => {
+    const smallArea: Field = { id: 6, name: 'SmallArea', location: 1, width_m: null, length_m: null, area_sqm: 25 };
+    const longBed: Bed = { id: 11, field: 6, name: 'Long', width_m: 1.5, length_m: 12 };
+    const saved = { 11: { bed: 11, location: 1, x: 40, y: 30, version: 1 } };
+    const layout = getGraphicalBedLayout(smallArea, [longBed], saved, 90);
+    const [bed] = layout.bedRects;
+    expect(bed.x).toBeGreaterThanOrEqual(0);
+    expect(bed.y).toBeGreaterThanOrEqual(0);
+    expect(bed.x + bed.width).toBeLessThanOrEqual(layout.usableArea.width + 1e-6);
+    expect(bed.y + bed.height).toBeLessThanOrEqual(layout.usableArea.height + 1e-6);
+    // Saved bed position is never mutated and round-trips cleanly back to legacy coordinates.
+    expect(saved[11]).toEqual({ bed: 11, location: 1, x: 40, y: 30, version: 1 });
+    const roundTrip = rotateRectBetweenSizes(bed, layout.usableArea, layout.storedUsableArea, 270);
+    expect(roundTrip.x).toBeCloseTo(40);
+    expect(roundTrip.y).toBeCloseTo(30);
+  });
+
+  it('produces no geometry warning for unmeasured placeholder parcels', () => {
+    const unmeasured: Field = { id: 7, name: 'Placeholder', location: 1, width_m: null, length_m: null };
+    const scene = getSchematicLocationLayout(location, [unmeasured], {}, { x: 0, y: 0 }, 90, 1440, 900);
+    const parcelEntry = {
+      field: unmeasured,
+      rect: scene.fieldViewModels[0],
+      layout: getGraphicalBedLayout(unmeasured, [], {}, 90),
+    };
+    const analysis = analyzeGraphicalGeometry(location, scene.boundary, [parcelEntry], defaultLocationPathSpacing, 90, null);
+    expect(analysis.locationReport.issues).toEqual([]);
+    expect(analysis.parcelReports.get(7)?.issues).toEqual([]);
   });
 });

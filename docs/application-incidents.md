@@ -20,7 +20,7 @@ Session expiry, permission failures, transport cancellation, offline and mainten
 responses, and HTTP 5xx are excluded. Django continues to handle server errors and
 the existing registration/activation alerts retain their own filtering.
 
-The route boundary covers a render/loader failure even when a window event is absent.
+The route error boundaries (a nested content-area boundary inside `RootLayout` so the app navigation stays usable, plus the outer root boundary for layout, auth, public and demo errors) cover a render/loader failure even when a window event is absent.
 Global listeners only attribute errors to the first application-owned source location.
 Third-party scripts, browser extensions, HTTP rejections and deliberate navigation
 are excluded. Error objects are deduplicated across handlers in the current document.
@@ -121,8 +121,9 @@ occurrence count can include other areas, releases and clients.
 - **Sampled route area** comes from the matched leaf route's static
   [registration](../frontend/src/App.tsx). A wildcard, missing registration or
   old client gives `unknown`. Use the area to choose a synthetic recovery test.
-  It identifies where the failure surfaced. Shared layouts and loaders can also
-  fail there. There is no stable application-owned error-site ID in the current
+  It identifies where the failure surfaced in either the nested app-content
+  boundary or the outer root boundary. Shared layouts and loaders can also
+  fail there. There is no stable application-owned error-site ID in either
   boundary, so it sends no script or stack location.
 - **Sampled frontend release vs API** compares the version embedded by
   [Vite](../frontend/vite.config.ts) from `backend/config/version.py` at build

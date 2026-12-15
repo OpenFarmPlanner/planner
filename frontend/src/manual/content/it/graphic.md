@@ -46,6 +46,7 @@ In modalità **Modifica superfici** aggiungi appezzamenti e aiuole, li sposti o 
 - Quando crei un appezzamento o un’aiuola, inserisci lunghezza e larghezza oppure traccia un rettangolo direttamente nello spazio libero della superficie superiore (sul touchscreen tocca due angoli). La bozza resta nello spazio libero, aggiorna le misure in tempo reale nello stesso modulo, può essere spostata o ridimensionata con le maniglie e viene creata solo con **Salva**; `Esc` annulla.
 - Se un sito non ha ancora appezzamenti, la scheda sopra il grafico offre **Aggiungi appezzamento** e **Vai alle superfici coltivate**. Puoi anche pianificare direttamente nel sito senza appezzamenti.
 - L’azzurro mostra lo spazio libero fuori dagli appezzamenti, il verde chiaro lo spazio libero negli appezzamenti fuori dalle aiuole.
+- Gli appezzamenti senza dimensioni complete appaiono come segnaposto tratteggiati con bordo discontinuo e un’etichetta accanto al nome (non vengono segnalati come errori negli avvisi di disposizione). Una volta selezionati, **Inserisci dimensioni** nel pannello laterale apre direttamente l’editor delle dimensioni.
 - Un avviso di disposizione segnala passaggi troppo stretti, un problema di disposizione sovrapposizioni o superfici fuori dal confine.
 
 ## Registrare una perdita nella vista grafica

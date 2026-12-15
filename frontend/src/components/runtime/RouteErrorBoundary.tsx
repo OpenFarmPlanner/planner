@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useMatches, useRouteError } from 'react-router';
+import { useHref, useLocation, useMatches, useRouteError } from 'react-router';
+import { useTranslation } from '../../i18n';
+import RouteLanguageSync from '../../i18n/RouteLanguageSync';
+import { usePublicPagePath } from '../../seo/usePublicPagePath';
 import { reportRuntimeIncident } from '../../runtime/runtimeIncidents';
-import RuntimeErrorState from './RuntimeErrorState';
+import RuntimeErrorState, {
+  type RuntimeErrorSecondaryAction,
+  type RuntimeErrorSurface,
+} from './RuntimeErrorState';
 import {
   isDynamicImportLoadError,
   recoverUnlessPageIsUnloading,
@@ -10,9 +16,23 @@ import {
   shouldAutomaticallyReloadForRouteLoadError,
 } from '../../runtime/chunkLoadErrors';
 
-export default function RouteErrorBoundary() {
+export interface RouteErrorBoundaryProps {
+  surface?: RuntimeErrorSurface;
+}
+
+const APP_DASHBOARD_PATH = '/app/dashboard';
+
+function normalizePathname(pathname: string): string {
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
+export default function RouteErrorBoundary({ surface = 'page' }: RouteErrorBoundaryProps) {
   const error = useRouteError();
   const location = useLocation();
+  const { t } = useTranslation('common');
+  const publicHomePath = usePublicPagePath('home');
+  const dashboardHref = useHref(APP_DASHBOARD_PATH);
+  const publicHomeHref = useHref(publicHomePath);
   const handle = useMatches().at(-1)?.handle;
   const area = handle && typeof handle === 'object' && 'incidentArea' in handle
     ? handle.incidentArea : undefined;
@@ -22,37 +42,66 @@ export default function RouteErrorBoundary() {
   // (retry budget already spent on the previous load) paints the fallback on
   // the first render instead of flashing a blank screen for one frame. The
   // budget itself is still claimed exactly once, in the effect below.
-  const [isReloading, setIsReloading] = useState(
-    () => isApplicationUpdateError && routeLoadRetryIsAvailable(routeKey),
-  );
-  // StrictMode invokes effects twice in development; the ref plus the
-  // session-storage guard keep the reload to a single attempt.
-  const hasClaimedRetryRef = useRef(false);
+  const [reloadState, setReloadState] = useState(() => ({
+    routeKey,
+    isReloading: isApplicationUpdateError && routeLoadRetryIsAvailable(routeKey),
+  }));
+  const isReloading =
+    reloadState.routeKey === routeKey
+      ? reloadState.isReloading
+      : isApplicationUpdateError && routeLoadRetryIsAvailable(routeKey);
+  // StrictMode invokes effects twice in development; tracking the claimed
+  // (error, routeKey) pair plus the session-storage guard keep the reload to a
+  // single attempt while still handling navigation to another failing route.
+  const claimedErrorRef = useRef<{ error: unknown; routeKey: string } | null>(null);
 
   useEffect(() => {
-    if (hasClaimedRetryRef.current) {
+    const claimed = claimedErrorRef.current;
+    if (claimed && claimed.error === error && claimed.routeKey === routeKey) {
       return;
     }
 
-    hasClaimedRetryRef.current = true;
+    claimedErrorRef.current = { error, routeKey };
     recoverUnlessPageIsUnloading(() => {
       if (!isApplicationUpdateError) {
         reportRuntimeIncident(error, 'route_render', undefined, area);
+        setReloadState({ routeKey, isReloading: false });
         return;
       }
       if (shouldAutomaticallyReloadForRouteLoadError(routeKey)) {
+        setReloadState({ routeKey, isReloading: true });
         reloadPage();
         return;
       }
 
       reportRuntimeIncident(error, 'chunk_recovery');
-      setIsReloading(false);
+      setReloadState({ routeKey, isReloading: false });
     });
   }, [area, error, isApplicationUpdateError, routeKey]);
 
-  if (isReloading) {
-    return null;
-  }
+  const normalizedPath = normalizePathname(location.pathname);
+  const isAppRoute = normalizedPath === '/app' || normalizedPath.startsWith('/app/');
+  const isDashboardRoute = normalizedPath === '/app' || normalizedPath === APP_DASHBOARD_PATH;
 
-  return <RuntimeErrorState variant={isApplicationUpdateError ? 'applicationUpdated' : 'routeError'} />;
+  const secondaryAction: RuntimeErrorSecondaryAction | undefined =
+    surface === 'page' && !isApplicationUpdateError
+      ? isAppRoute
+        ? isDashboardRoute
+          ? undefined
+          : { label: t('runtime.goToDashboardAction'), href: dashboardHref }
+        : { label: t('runtime.goToHomeAction'), href: publicHomeHref }
+      : undefined;
+
+  return (
+    <>
+      {surface === 'page' && <RouteLanguageSync />}
+      {!isReloading && (
+        <RuntimeErrorState
+          variant={isApplicationUpdateError ? 'applicationUpdated' : 'routeError'}
+          surface={surface}
+          secondaryAction={secondaryAction}
+        />
+      )}
+    </>
+  );
 }

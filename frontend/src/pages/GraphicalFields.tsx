@@ -137,7 +137,11 @@ import {
   bedCropDisplayName, bedCropPhaseLabel, cropReferenceDate, includesCrops, includesTasks,
   cultivationPlan, indexBedCultivations, indexCultivations, plantingLabels, projectBedCultivation, usesCropTime, type BedCultivationEntry,
 } from "./graphicalCultivation";
-import { graphicalBedCropFill, graphicalCropPhaseColor, graphicalGeometryOutline } from './graphicalDisplayStyle';
+import {
+  getPlaceholderHatchTile, graphicalBedCropFill, graphicalCropPhaseColor, graphicalGeometryOutline,
+  graphicalPlaceholderParcelStyle,
+} from './graphicalDisplayStyle';
+import { GraphicalParcelPlaceholderNotice } from './GraphicalParcelPlaceholderNotice';
 import { GraphicalCanvasTools } from "./GraphicalCanvasTools";
 import { GraphicalLayersControl } from './GraphicalDisplayControls';
 import { BED_TASK_SYMBOLS, bedTaskColors } from "./graphicalBedTaskStyle";
@@ -174,7 +178,7 @@ import { createGraphicPlacementContext, createParentLocalPlacement, parcelLayout
 import { GraphicalGeometryWarnings } from "./GraphicalGeometryWarnings";
 import { GraphicalScaleIndicator, QUALIFIED_SCALE_INDICATOR_CLEARANCE, SCALE_INDICATOR_CLEARANCE } from './GraphicalScaleIndicator';
 import { GraphicalPlantDistanceGuide, GraphicalSnapGuides } from "./GraphicalSnapGuides";
-import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getGraphicalBedLayout, getGraphicalFreeRects, getSchematicLocationLayout, previewPosition, readParcelPackingSize, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
+import { analyzeGraphicalGeometry, getBedWorldRect, getGeometryOutlines, getGraphicalBedLayout, getGraphicalFreeRects, getParcelPlaceholderState, getSchematicLocationLayout, previewPosition, readParcelPackingSize, type GeometryPreview, type GraphicalParcel, type OutlineKind } from "./graphicalAreaGeometry";
 import ModeToggle from "../components/ModeToggle";
 import {
   clampInsideBoundary,
@@ -412,7 +416,15 @@ export default function GraphicalFields({
     location: createCanvasTextMeasurer(AREA_ANNOTATION_FONTS.location),
     parcel: createCanvasTextMeasurer(AREA_ANNOTATION_FONTS.field),
     task: createCanvasTextMeasurer(TASK_MARKER_FONT),
+    placeholderChip: createCanvasTextMeasurer({
+      fontSize: 11, fontStyle: 'bold', fontFamily: AREA_ANNOTATION_FONTS.field.fontFamily,
+    }),
   }), []);
+  const placeholderStyle = useMemo(() => graphicalPlaceholderParcelStyle(theme), [theme]);
+  const placeholderHatchTile = useMemo(
+    () => getPlaceholderHatchTile(placeholderStyle.baseFill, placeholderStyle.hatchStroke),
+    [placeholderStyle.baseFill, placeholderStyle.hatchStroke],
+  );
   const [layoutsByBed, setLayoutsByBed] = useState<
     Record<number, BedLayoutEntry>
   >({});
@@ -1108,8 +1120,9 @@ export default function GraphicalFields({
     pinFieldLocation, fields.filter(field => field.location === pinFieldLocation.id && field.id !== undefined),
     layoutsByField, boundaryOriginByLocation[pinFieldLocation.id!] ?? null,
     rotationByLocation[pinFieldLocation.id!] ?? DEFAULT_GRAPHICAL_ROTATION, parcelPackingWidth, parcelPackingHeight,
+    beds, layoutsByBed,
   ) : null), [
-    pinFieldLocation, fields, layoutsByField, boundaryOriginByLocation, rotationByLocation, parcelPackingWidth, parcelPackingHeight,
+    pinFieldLocation, fields, layoutsByField, boundaryOriginByLocation, rotationByLocation, parcelPackingWidth, parcelPackingHeight, beds, layoutsByBed,
   ]);
   const pinnedFieldPositions = useMemo(
     () => (preDraftLocationLayout ? unsavedFieldPositions(preDraftLocationLayout, layoutsByField) : {}),
@@ -1271,8 +1284,10 @@ export default function GraphicalFields({
       rotationByLocation[location.id] ?? DEFAULT_GRAPHICAL_ROTATION,
       parcelPackingWidth,
       parcelPackingHeight,
+      layoutBeds,
+      layoutBedPositions,
     )];
-  }), [layoutLocations, layoutFields, layoutFieldPositions, layoutBoundaryOrigins, rotationByLocation, parcelPackingWidth, parcelPackingHeight]);
+  }), [layoutLocations, layoutFields, layoutFieldPositions, layoutBoundaryOrigins, rotationByLocation, parcelPackingWidth, parcelPackingHeight, layoutBeds, layoutBedPositions]);
 
   const bedsById = useMemo(() => new Map(beds.map(bed => [bed.id, bed])), [beds]);
   const activeLayout = locationLayouts.find(layout => layout.location.id === activeLocationId);
@@ -2741,8 +2756,14 @@ export default function GraphicalFields({
     ? locations.find(item => item.id === id)
     : kind === 'field' ? fields.find(item => item.id === id) : beds.find(item => item.id === id);
   /** Selecting an area shows its toolbar. A deliberate command also focuses the inputs. */
-  const startDimensionEdit = (kind: DimensionEdit['kind'], id: number, focusInputs = false, correction = false) => {
-    if (activeLocationId === null || !canEditPhysicalAreas) return;
+  const startDimensionEdit = (
+    kind: DimensionEdit['kind'],
+    id: number,
+    focusInputs = false,
+    correction = false,
+    allowModeSwitch = false,
+  ) => {
+    if (activeLocationId === null || !(allowModeSwitch ? canEditAreas : canEditPhysicalAreas)) return;
     const area = dimensionArea(kind, id);
     if (!area || (correction && !area.geometry?.version_id)) return;
     dismissedHeldArea.current = null;
@@ -2765,6 +2786,15 @@ export default function GraphicalFields({
       sceneRevision: layoutMoveRevisions.current.get(activeLocationId),
       ...(kind === 'bed' ? { runsAcross: Boolean(layoutsByBed[id]?.runs_across_parcel) } : {}),
     });
+  };
+  const enterParcelDimensions = (fieldId: number) => {
+    if (activeLocationId === null || !canEditAreas) return;
+    if (showModeToggle || controlledInteractionMode !== undefined) {
+      setInteractionMode('edit');
+    } else {
+      setEditableLocationId(activeLocationId);
+    }
+    startDimensionEdit('field', fieldId, true, false, true);
   };
   const cancelDimensionEdit = () => {
     if (dimensionWrite.current) return;
@@ -5903,9 +5933,26 @@ export default function GraphicalFields({
               const { usableArea, pixelsPerMeter } = layout;
               for (const bed of layout.bedRects) bedRotations.set(bed.id, bed.placementRotation);
               obstacles.push({ rect: footprint, owner: key });
+              const placeholder = rect.id !== DRAFT_AREA_ID ? getParcelPlaceholderState(field) : null;
+              const chipText = placeholder
+                ? placeholder.kind === 'areaOnly' && placeholder.declaredAreaSqm !== null
+                  ? t('fields:graphical.placeholder.chip.areaOnly', {
+                      area: formatLocalizedNumber(placeholder.declaredAreaSqm, getActiveFormattingLocale(), {
+                        maximumFractionDigits: 2,
+                      }),
+                    })
+                  : t(`fields:graphical.placeholder.chip.${placeholder.kind}`)
+                : null;
               subjects.push({
                 key, testId: `field-label-${rect.id}`, kind: 'field',
                 texts: [{ text: field.name, width: measureText.parcel(field.name) }], footprint,
+                ...(chipText ? {
+                  badge: {
+                    text: chipText,
+                    width: measureText.placeholderChip(chipText),
+                    testId: `field-placeholder-chip-${rect.id}`,
+                  },
+                } : {}),
                 gaps: pixelsPerMeter ? getGraphicalFreeRects(area.coverage,
                   { x: area.rect.x + usableArea.x, y: area.rect.y + usableArea.y }, pixelsPerMeter).map(project) : [],
               });
@@ -6427,12 +6474,25 @@ export default function GraphicalFields({
                   sx={{ width: 44, height: 44 }}><OpenWithIcon fontSize="small" /></IconButton>
               </AppTooltip>}
             </> : undefined;
+          const editedParcelPlaceholder = dimensionEdit?.kind === 'field'
+            ? (() => {
+                const editedField = fields.find(item => item.id === dimensionEdit.id);
+                return editedField ? getParcelPlaceholderState(editedField) : null;
+              })()
+            : null;
           const dimensionEditor = canEditPhysicalAreas && dimensionEdit?.locationId === locationId && (
                     <GraphicalDimensionToolbar ref={editorToolbarRef}
                       key={`dimensions-${dimensionEdit.kind}-${dimensionEdit.id}-${dimensionEdit.correction ? 'correction' : 'regular'}`}
                       name={dimensionEdit.name} correction={dimensionEdit.correction} automatic={dimensionEdit.automatic}
                       values={dimensionEdit}
-                      allowPartial={allowsPartialCorrection(dimensionEdit)} notice={reviewedMeasurements ?? dimensionNotice}
+                      allowPartial={allowsPartialCorrection(dimensionEdit)}
+                      notice={editedParcelPlaceholder ? reviewedMeasurements : (reviewedMeasurements ?? dimensionNotice)}
+                      banner={editedParcelPlaceholder ? (
+                        <GraphicalParcelPlaceholderNotice
+                          kind={editedParcelPlaceholder.kind}
+                          canEditAreas={canEditPhysicalAreas}
+                        />
+                      ) : undefined}
                       saving={dimensionSaving} blocked={moveSaving} error={dimensionError} unchanged={!dimensionEditChanged(dimensionEdit)}
                       reviewCurrent={dimensionStale ? () => { void loadCurrentDimensions(); } : undefined}
                       focusInputs={Boolean(dimensionEdit.focusInputs)}
@@ -6750,6 +6810,7 @@ export default function GraphicalFields({
                             pixelsPerMeter: { x: FIELD_WORLD_PX_PER_METER, y: FIELD_WORLD_PX_PER_METER },
                           } },
                         );
+                        const parcelPlaceholder = fieldId !== DRAFT_AREA_ID ? getParcelPlaceholderState(field) : null;
                         return (
                           <Group
                             key={fieldId}
@@ -6766,9 +6827,14 @@ export default function GraphicalFields({
                               y={fieldUsableArea.y}
                               width={fieldUsableArea.width}
                               height={fieldUsableArea.height}
-                              fill={theme.palette.background.paper}
+                              fill={parcelPlaceholder ? (placeholderHatchTile ? undefined : placeholderStyle.baseFill) : theme.palette.background.paper}
+                              fillPatternImage={parcelPlaceholder ? (placeholderHatchTile as unknown as HTMLImageElement | undefined) : undefined}
+                              fillPatternRepeat={parcelPlaceholder && placeholderHatchTile ? 'repeat' : undefined}
+                              fillPatternScale={parcelPlaceholder && placeholderHatchTile ? { x: 1 / viewport.scale, y: 1 / viewport.scale } : undefined}
                               listening={objectInteractionEnabled || locationIsEditable}
                               data-graphical-object-key={graphicalObjectKey('field', fieldId)}
+                              data-placeholder={parcelPlaceholder ? 'true' : undefined}
+                              data-placeholder-kind={parcelPlaceholder?.kind}
                               data-testid={`field-usable-area-${fieldId}`}
                             />
                             {pixelsPerMeter ? <GraphicalFreeRectangles coverage={parcelReport?.coverage}
@@ -6776,9 +6842,18 @@ export default function GraphicalFields({
                             <Rect
                               width={currentFieldRect.width}
                               height={currentFieldRect.height}
-                              {...getOutlineProps(fieldWarning, theme.palette.primary.main, 2, viewport.scale, !pixelsPerMeter)}
+                              {...(parcelPlaceholder && !fieldWarning
+                                ? {
+                                    stroke: placeholderStyle.outlineStroke,
+                                    strokeWidth: 2,
+                                    dash: placeholderStyle.outlineDash.map(length => length / viewport.scale),
+                                    strokeScaleEnabled: false,
+                                  }
+                                : getOutlineProps(fieldWarning, theme.palette.primary.main, 2, viewport.scale, !pixelsPerMeter))}
                               {...(fieldId === DRAFT_AREA_ID ? { dash: [8 / viewport.scale, 4 / viewport.scale] } : {})}
                               data-geometry-issue={fieldWarning}
+                              data-placeholder={parcelPlaceholder ? 'true' : undefined}
+                              data-placeholder-kind={parcelPlaceholder?.kind}
                               data-testid={`field-rect-${fieldId}`}
                               data-outside-location={fieldsOutsideBoundary.has(fieldId) || undefined}
                               data-graphical-object-key={graphicalObjectKey('field', fieldId)}
@@ -6942,6 +7017,7 @@ export default function GraphicalFields({
                     compact={stageWidth < theme.breakpoints.values.md}
                     hasBoundary={Boolean(boundary)}
                     hasBeds={parcels.some(({ layout }) => layout.bedRects.length > 0)}
+                    hasPlaceholderParcels={parcels.some(({ field, rect }) => rect.id !== DRAFT_AREA_ID && getParcelPlaceholderState(field) !== null)}
                     freeSite={Boolean(boundary && locationCoverage.freeRects?.length)}
                     freeParcel={parcels.some(({ rect, layout }) => layout.pixelsPerMeter
                       && geometry.parcelReports.get(rect.id)?.coverage.freeRects?.length)}
@@ -6971,6 +7047,8 @@ export default function GraphicalFields({
                     viewport={viewport} stageWidth={stageWidth} stageHeight={drawingHeight}
                     openDetails={details} onOpenCrop={onOpenIndividualCrop} onFocusObject={focusArea} onZoomObject={zoomToArea}
                     editingAreas={editingAreas} hidePreview={Boolean(explicitCropEdit)} selectedEditPlant={graphicEditPlantKey}
+                    canEditAreas={canEditAreas}
+                    onEnterParcelDimensions={canEditAreas ? enterParcelDimensions : undefined}
                     canEditPlant={canEditPlant} onEditPlant={editPlant}
                     onRecordPlantLoss={canRecordLoss && !cropDraftActive
                       ? (plant, trigger) => openPlanLossDialog(plant.plan, { suggestedAffectedPlants: 1, trigger })
