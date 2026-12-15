@@ -21,6 +21,8 @@ import { growingAreaActions, type GrowingAreaActionHandlers, type HierarchyRowAc
 import { useContextMenuOpenRegistration } from '../components/contextMenu/contextMenuOpenState';
 import { useCloseCustomContextMenuOnNativeContextMenu } from '../utils/contextMenu';
 import { GraphicalCropPreview, type CropPreviewData } from './GraphicalCropPreview';
+import { getParcelPlaceholderState } from './graphicalAreaGeometry';
+import { GraphicalParcelPlaceholderNotice } from './GraphicalParcelPlaceholderNotice';
 import { SiteSuitabilityHints } from '../components/planting-plans/rotation/SiteSuitabilityHints';
 import { BedTaskList } from '../components/tasks/BedTaskList';
 import { bedTaskUrgencyLabel, type BedTaskSummary } from '../components/tasks/bedTaskUrgency';
@@ -223,6 +225,10 @@ interface OverlayProps {
   inspectorTarget: HTMLElement | null;
   /** Closes the inspector and the whole selection it shows (#2336); defaults to closing the clicked object. */
   onDismiss?: () => void;
+  /** Whether the user may edit physical growing areas (#2631). */
+  canEditAreas?: boolean;
+  /** Switches to Edit areas, selects the parcel and focuses the first missing dimension input (#2631). */
+  onEnterParcelDimensions?: (fieldId: number) => void;
 }
 
 const isGraphicalMenu = (target: EventTarget | null) => target instanceof Element
@@ -257,6 +263,7 @@ export function GraphicalObjectOverlays({
   canComplete, showLocationLabel, cropLayout, cropLayoutMenu, cropLayoutEditor, stickyCropLayoutInspector = false,
   onEditCropLayout, onOpenCropLayoutPlan, onRecordCropLayoutLoss, plantingLabels,
   selectedEditPlant, inspectorTarget, bedCapacityWarnings, onDismiss,
+  canEditAreas = false, onEnterParcelDimensions,
 }: OverlayProps) {
   const { t, i18n } = useTranslation(['fields', 'hierarchy', 'common', 'dashboard', 'plantingPlans']);
   const titleId = useId();
@@ -564,6 +571,16 @@ export function GraphicalObjectOverlays({
       sx={{ p: 1.5, outline: 'none' }}>
       <Stack spacing={1}>
         {inspectorHeader}
+        {!cropLayout && selection.type === 'field' && (() => {
+          const placeholder = getParcelPlaceholderState(selection.metrics);
+          return placeholder ? (
+            <GraphicalParcelPlaceholderNotice
+              kind={placeholder.kind}
+              canEditAreas={canEditAreas}
+              onEnterDimensions={canEditAreas && onEnterParcelDimensions ? () => onEnterParcelDimensions(selection.id) : undefined}
+            />
+          ) : null;
+        })()}
         {/* One action per purpose (#2124): the edit command, then the specific detail navigation. */}
         {cropLayout ? cropLayoutActions : (
           <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>

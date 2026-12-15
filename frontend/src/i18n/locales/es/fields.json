@@ -92,7 +92,8 @@
       "cancelledTasks_many": "{{count}} tareas canceladas",
       "completedTasks_one": "{{count}} tarea completada",
       "completedTasks_other": "{{count}} tareas completadas",
-      "completedTasks_many": "{{count}} tareas completadas"
+      "completedTasks_many": "{{count}} tareas completadas",
+      "legendPlaceholderParcel": "Parcela sin dimensiones: marcador de posición, sin escala"
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
@@ -488,6 +489,25 @@
     "capacity": {
       "overAllocated": "Bancal sobreasignado ({{dates}}): {{required}} m² planificados, {{available}} m² disponibles, {{excess}} m² de más.",
       "succession": "Solapamiento de cosecha permitido ({{dates}}): nominalmente {{required}} de {{available}} m²."
+    },
+    "placeholder": {
+      "chip": {
+        "noDimensions": "sin dimensiones",
+        "missingWidth": "falta la anchura",
+        "missingLength": "falta la longitud",
+        "areaOnly": "≈ {{area}} m²"
+      },
+      "notice": {
+        "title": {
+          "noDimensions": "Sin dimensiones registradas",
+          "missingWidth": "Falta la anchura",
+          "missingLength": "Falta la longitud",
+          "areaOnly": "Solo se ha registrado la superficie"
+        },
+        "editableBody": "Esta forma es un marcador de posición y no está a escala. Con la longitud y la anchura dibujamos la parcela a escala.",
+        "readOnlyBody": "Esta forma es un marcador de posición y no está a escala. Alguien con permiso para editar superficies de cultivo puede introducir la longitud y la anchura.",
+        "enterDimensions": "Introducir dimensiones"
+      }
     }
   },
   "commands": {

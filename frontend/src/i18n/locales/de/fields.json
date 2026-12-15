@@ -90,7 +90,8 @@
       "cancelledTasks_one": "{{count}} abgebrochene Aufgabe",
       "cancelledTasks_other": "{{count}} abgebrochene Aufgaben",
       "completedTasks_one": "{{count}} erledigte Aufgabe",
-      "completedTasks_other": "{{count}} erledigte Aufgaben"
+      "completedTasks_other": "{{count}} erledigte Aufgaben",
+      "legendPlaceholderParcel": "Parzelle ohne Maße: Platzhalter, nicht maßstabsgetreu"
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
@@ -469,6 +470,25 @@
     "capacity": {
       "overAllocated": "Beet überbelegt ({{dates}}): {{required}} m² geplant, {{available}} m² verfügbar, {{excess}} m² zu viel.",
       "succession": "Erlaubte Ernteüberlappung ({{dates}}): nominell {{required}} von {{available}} m²."
+    },
+    "placeholder": {
+      "chip": {
+        "noDimensions": "ohne Maße",
+        "missingWidth": "Breite fehlt",
+        "missingLength": "Länge fehlt",
+        "areaOnly": "≈ {{area}} m²"
+      },
+      "notice": {
+        "title": {
+          "noDimensions": "Keine Maße erfasst",
+          "missingWidth": "Breite fehlt",
+          "missingLength": "Länge fehlt",
+          "areaOnly": "Nur die Fläche ist erfasst"
+        },
+        "editableBody": "Die Form ist ein Platzhalter und nicht maßstabsgetreu. Mit Länge und Breite zeichnen wir die Parzelle im richtigen Maßstab.",
+        "readOnlyBody": "Die Form ist ein Platzhalter und nicht maßstabsgetreu. Länge und Breite kann jemand mit Bearbeitungsrecht für Anbauflächen eintragen.",
+        "enterDimensions": "Maße eintragen"
+      }
     }
   },
   "commands": {

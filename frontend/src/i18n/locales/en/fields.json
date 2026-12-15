@@ -90,7 +90,8 @@
       "cancelledTasks_one": "{{count}} cancelled task",
       "cancelledTasks_other": "{{count}} cancelled tasks",
       "completedTasks_one": "{{count}} completed task",
-      "completedTasks_other": "{{count}} completed tasks"
+      "completedTasks_other": "{{count}} completed tasks",
+      "legendPlaceholderParcel": "Parcel without dimensions: placeholder, not to scale"
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
@@ -469,6 +470,25 @@
     "capacity": {
       "overAllocated": "Bed overbooked ({{dates}}): {{required}} m² planned, {{available}} m² available, {{excess}} m² too much.",
       "succession": "Permitted harvest overlap ({{dates}}): nominally {{required}} of {{available}} m²."
+    },
+    "placeholder": {
+      "chip": {
+        "noDimensions": "no dimensions",
+        "missingWidth": "width missing",
+        "missingLength": "length missing",
+        "areaOnly": "≈ {{area}} m²"
+      },
+      "notice": {
+        "title": {
+          "noDimensions": "No dimensions recorded",
+          "missingWidth": "Width missing",
+          "missingLength": "Length missing",
+          "areaOnly": "Only area is recorded"
+        },
+        "editableBody": "This shape is a placeholder and not to scale. With length and width we draw the parcel to scale.",
+        "readOnlyBody": "This shape is a placeholder and not to scale. Someone with permission to edit growing areas can enter length and width.",
+        "enterDimensions": "Enter dimensions"
+      }
     }
   },
   "commands": {

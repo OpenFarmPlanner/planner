@@ -1,0 +1,32 @@
+id = "2631-graphic-unmeasured-parcel-placeholders"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+title = "Parzellen ohne Maße als Platzhalter in der Grafik"
+summary = "Unvermessene Parzellen erscheinen schraffiert und gestrichelt mit Hinweis-Chip, passen gemessene Beete ein und verlinken direkt zu „Maße eintragen“."
+
+[text.en]
+title = "Unmeasured parcels marked as placeholders in Graphic"
+summary = "Parcels without length or width now render hatched with a status chip, size to contain measured beds, and offer a direct shortcut to enter dimensions."
+
+[text.fr]
+title = "Parcelles sans dimensions affichées en espaces réservés"
+summary = "Les parcelles incomplètes apparaissent hachurées avec une étiquette, s’adaptent aux planches mesurées et donnent un accès direct à la saisie des dimensions."
+
+[text.es]
+title = "Parcelas sin dimensiones marcadas como marcadores en Gráfico"
+summary = "Las parcelas sin medidas completas se muestran rayadas con etiqueta, envuelven los bancales medidos y ofrecen acceso directo para introducir dimensiones."
+
+[text.it]
+title = "Appezzamenti senza dimensioni come segnaposto nella Grafica"
+summary = "Gli appezzamenti senza misure complete appaiono tratteggiati con etichetta, racchiudono le aiuole misurate e portano subito a inserire le dimensioni."
+
+[text.pt]
+title = "Parcelas sem dimensões marcadas como marcadores no Gráfico"
+summary = "As parcelas sem medidas completas surgem tracejadas com etiqueta, ajustam-se aos canteiros medidos e oferecem um atalho direto para introduzir dimensões."
+
+[text.nl]
+title = "Percelen zonder afmetingen als tijdelijke vorm in Grafisch"
+summary = "Percelen zonder volledige maten worden gearceerd getoond met label, omvatten opgemeten bedden en bieden een directe knop om afmetingen in te vullen."

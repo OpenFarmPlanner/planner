@@ -189,4 +189,19 @@ describe('growing-area annotations', () => {
     });
     expect(layoutAreaAnnotations([tinySelected], [], viewport)).toEqual([]);
   });
+
+  it('accounts for an inline placeholder chip width in parcel annotation layout (#2631)', () => {
+    const footprint = { x: 100, y: 120, width: 220, height: 100 };
+    const plain = subject(footprint, { key: 'field:1', kind: 'field', texts: [{ text: 'Nord', width: 32 }] });
+    const withChip = subject(footprint, {
+      key: 'field:1',
+      kind: 'field',
+      texts: [{ text: 'Nord', width: 32 }],
+      badge: { text: 'ohne Maße', width: 64, testId: 'field-placeholder-chip-1' },
+    });
+    const [plainLabel] = layoutAreaAnnotations([plain], [], viewport);
+    const [chipLabel] = layoutAreaAnnotations([withChip], [], viewport);
+    expect(chipLabel.rect.width).toBeGreaterThan(plainLabel.rect.width + 60);
+    expect(chipLabel.subject.badge?.text).toBe('ohne Maße');
+  });
 });

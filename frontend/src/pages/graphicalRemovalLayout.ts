@@ -70,7 +70,7 @@ export async function loadListRemovalGraphicLayout(
   };
   const packing = readParcelPackingSize();
   const scene = getSchematicLocationLayout(location, localFields, saved.fields, current.location_boundary ?? null,
-    0, packing.width, packing.height);
+    0, packing.width, packing.height, siblings, saved.beds);
   const parcels = kind === 'bed' ? localFields.filter(area => area.id === fieldId)
     .map(area => ({ layout: getGraphicalBedLayout(area, siblings, saved.beds, scene.rotation) })) : [];
   const shown = removalShownPositions(kind, [targetId], scene, parcels, saved);

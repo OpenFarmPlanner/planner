@@ -31,10 +31,53 @@ export function getGraphicalFreeRects(coverage: MetricCoverage | undefined, orig
   }));
 }
 
+export type ParcelPlaceholderKind = 'noDimensions' | 'missingWidth' | 'missingLength' | 'areaOnly';
+
+export interface ParcelPlaceholderState {
+  kind: ParcelPlaceholderKind;
+  knownLengthM: number | null;
+  knownWidthM: number | null;
+  declaredAreaSqm: number | null;
+}
+
+/** Approximate aspect ratio `r` for area-only placeholders: length = sqrt(area * r), width = sqrt(area / r). */
+export const PLACEHOLDER_PARCEL_ASPECT_RATIO = 1.5;
+/** Margin added around the bounding box of measured beds on a placeholder parcel (metres per axis). */
+export const PLACEHOLDER_BED_MARGIN_M = 2;
+
+function positiveFinite(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const num = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+export function getParcelPlaceholderState(
+  field: {
+    width_m?: number | string | null;
+    length_m?: number | string | null;
+    area_sqm?: number | string | null;
+  },
+): ParcelPlaceholderState | null {
+  const knownWidthM = positiveFinite(field.width_m);
+  const knownLengthM = positiveFinite(field.length_m);
+  if (knownWidthM !== null && knownLengthM !== null) return null;
+  const declaredAreaSqm = positiveFinite(field.area_sqm);
+  if (knownLengthM !== null) {
+    return { kind: 'missingWidth', knownLengthM, knownWidthM: null, declaredAreaSqm };
+  }
+  if (knownWidthM !== null) {
+    return { kind: 'missingLength', knownLengthM: null, knownWidthM, declaredAreaSqm };
+  }
+  if (declaredAreaSqm !== null) {
+    return { kind: 'areaOnly', knownLengthM: null, knownWidthM: null, declaredAreaSqm };
+  }
+  return { kind: 'noDimensions', knownLengthM: null, knownWidthM: null, declaredAreaSqm: null };
+}
+
 function measuredSize(area: Pick<Field, 'width_m' | 'length_m'>, rotation: GraphicalRotation): RectSize | null {
-  const { width_m: width, length_m: height } = area;
-  if (typeof width !== 'number' || !Number.isFinite(width) || width <= 0
-      || typeof height !== 'number' || !Number.isFinite(height) || height <= 0) return null;
+  const width = positiveFinite(area.width_m);
+  const height = positiveFinite(area.length_m);
+  if (width === null || height === null) return null;
   return isGraphicalLengthHorizontal(rotation) ? { width: height, height: width } : { width, height };
 }
 
@@ -58,10 +101,92 @@ function sizeInWorld(meters: RectSize): RectSize {
   return { width: meters.width * FIELD_WORLD_PX_PER_METER, height: meters.height * FIELD_WORLD_PX_PER_METER };
 }
 
-export function getSchematicFieldSize(field: Field): RectSize {
+function measuredBedPlaceholderBounds(
+  beds: readonly Bed[],
+  savedLayouts: Readonly<Record<number, BedLayoutEntry>>,
+  storedUsableArea: Rect,
+): { width: number; height: number; minContainWidth: number; minContainHeight: number } | null {
+  const entries: Array<{ width: number; height: number; saved?: BedLayoutEntry }> = [];
+  for (const bed of beds) {
+    const saved = bed.id !== undefined ? savedLayouts[bed.id] : undefined;
+    const dimensions = saved?.runs_across_parcel
+      ? { ...bed, length_m: bed.width_m, width_m: bed.length_m } : bed;
+    const bedMeters = measuredSize(dimensions, 0);
+    if (!bedMeters) continue;
+    entries.push({ ...sizeInWorld(bedMeters), saved });
+  }
+  if (!entries.length) return null;
+
+  const marginPx = PLACEHOLDER_BED_MARGIN_M * FIELD_WORLD_PX_PER_METER;
+  const targetAspect = storedUsableArea.height / Math.max(1, storedUsableArea.width);
+  const arranged = arrangeFieldRects(entries, targetAspect, DEFAULT_PLACEMENT_SPACING);
+  const boxedWidth = arranged.width + marginPx;
+  const boxedHeight = arranged.height + marginPx;
+  let minContainWidth = boxedWidth;
+  let minContainHeight = boxedHeight;
+
+  for (const entry of entries) {
+    if (!entry.saved) continue;
+    if (entry.saved.x >= 0 && entry.saved.x < storedUsableArea.width && storedUsableArea.width > 0) {
+      const remainingFraction = Math.max(0.1, 1 - entry.saved.x / storedUsableArea.width);
+      minContainWidth = Math.max(minContainWidth, Math.ceil(entry.width / remainingFraction));
+    }
+    if (entry.saved.y >= 0 && entry.saved.y < storedUsableArea.height && storedUsableArea.height > 0) {
+      const remainingFraction = Math.max(0.1, 1 - entry.saved.y / storedUsableArea.height);
+      minContainHeight = Math.max(minContainHeight, Math.ceil(entry.height / remainingFraction));
+    }
+  }
+
+  return { width: boxedWidth, height: boxedHeight, minContainWidth, minContainHeight };
+}
+
+export function getSchematicFieldSize(
+  field: Field,
+  beds: readonly Bed[] = [],
+  savedBedLayouts: Readonly<Record<number, BedLayoutEntry>> = {},
+): RectSize {
   const meters = measuredSize(field, 0);
   if (meters) return sizeInWorld(meters);
-  const { width, height } = legacyUsableArea(field);
+
+  const legacy = legacyUsableArea(field);
+  const knownWidthM = positiveFinite(field.width_m);
+  const knownLengthM = positiveFinite(field.length_m);
+  const declaredAreaSqm = positiveFinite(field.area_sqm);
+  const bedBounds = measuredBedPlaceholderBounds(beds, savedBedLayouts, legacy);
+
+  let width: number;
+  if (knownWidthM !== null) {
+    width = knownWidthM * FIELD_WORLD_PX_PER_METER;
+  } else if (declaredAreaSqm !== null) {
+    const derivedWidthM = knownLengthM !== null
+      ? declaredAreaSqm / knownLengthM
+      : Math.sqrt(declaredAreaSqm / PLACEHOLDER_PARCEL_ASPECT_RATIO);
+    width = derivedWidthM * FIELD_WORLD_PX_PER_METER;
+  } else if (bedBounds !== null) {
+    width = bedBounds.width;
+  } else {
+    width = legacy.width;
+  }
+
+  let height: number;
+  if (knownLengthM !== null) {
+    height = knownLengthM * FIELD_WORLD_PX_PER_METER;
+  } else if (declaredAreaSqm !== null) {
+    const derivedLengthM = knownWidthM !== null
+      ? declaredAreaSqm / knownWidthM
+      : Math.sqrt(declaredAreaSqm * PLACEHOLDER_PARCEL_ASPECT_RATIO);
+    height = derivedLengthM * FIELD_WORLD_PX_PER_METER;
+  } else if (bedBounds !== null) {
+    height = bedBounds.height;
+  } else {
+    height = legacy.height;
+  }
+
+  if (bedBounds !== null) {
+    width = Math.max(width, bedBounds.minContainWidth);
+    height = Math.max(height, bedBounds.minContainHeight);
+  }
+
   return { width, height };
 }
 
@@ -72,7 +197,7 @@ export function getGraphicalBedLayout(
   rotation: GraphicalRotation,
 ) {
   const storedUsableArea = legacyUsableArea(field);
-  const unrotated = getSchematicFieldSize(field);
+  const unrotated = getSchematicFieldSize(field, beds, savedLayouts);
   const usableArea = rotateRect({ ...unrotated, x: 0, y: 0 }, unrotated, rotation);
   const scaleX = unrotated.width / storedUsableArea.width;
   const scaleY = unrotated.height / storedUsableArea.height;
@@ -194,8 +319,20 @@ export function getSchematicLocationLayout(
   rotation: GraphicalRotation,
   stageWidth: number,
   stageHeight: number,
+  beds: readonly Bed[] = [],
+  savedBedLayouts: Readonly<Record<number, BedLayoutEntry>> = {},
 ) {
-  const sizedFields = fields.map(field => ({ field, ...getSchematicFieldSize(field) }));
+  const bedsByField = new Map<number, Bed[]>();
+  for (const bed of beds) {
+    if (bed.field === undefined || bed.field === null) continue;
+    const list = bedsByField.get(bed.field);
+    if (list) list.push(bed);
+    else bedsByField.set(bed.field, [bed]);
+  }
+  const sizedFields = fields.map(field => ({
+    field,
+    ...getSchematicFieldSize(field, field.id !== undefined ? bedsByField.get(field.id) : undefined, savedBedLayouts),
+  }));
   const fitPadding = getFitViewportPadding(stageWidth, stageHeight);
   const arrangement = arrangeFieldRects(
     sizedFields,

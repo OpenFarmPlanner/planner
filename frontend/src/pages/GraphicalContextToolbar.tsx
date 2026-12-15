@@ -19,6 +19,8 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
   title: string;
   /** A short secondary text below the title; hidden on phones and in short landscape. */
   hint?: string | null;
+  /** Full-width neutral notice rendered above the inputs (always visible across breakpoints, #2631). */
+  banner?: ReactNode;
   testId?: string;
   children?: ReactNode;
   /** The actions, aligned to the end. */
@@ -26,7 +28,7 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
   /** A full-width row below, such as an error. */
   footer?: ReactNode;
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
-}>(function GraphicalContextToolbar({ label, title, hint, testId, children, actions, footer, onKeyDown }, ref) {
+}>(function GraphicalContextToolbar({ label, title, hint, banner, testId, children, actions, footer, onKeyDown }, ref) {
   return (
     <Box ref={ref} component="section" aria-label={label} data-testid={testId} onKeyDown={onKeyDown}
       sx={{
@@ -48,7 +50,8 @@ export const GraphicalContextToolbar = forwardRef<HTMLElement, {
         sx={{ order: { xs: 2, sm: 3 }, ml: 'auto', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         {actions}
       </Stack>
-      {footer && <Box sx={{ order: 4, flex: '1 1 100%' }}>{footer}</Box>}
+      {banner && <Box sx={{ order: 4, flex: '1 1 100%', minWidth: 0 }}>{banner}</Box>}
+      {footer && <Box sx={{ order: 5, flex: '1 1 100%' }}>{footer}</Box>}
     </Box>
   );
 });

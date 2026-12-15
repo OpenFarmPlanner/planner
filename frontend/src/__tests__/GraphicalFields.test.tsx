@@ -1557,4 +1557,42 @@ describe("GraphicalFields", async () => {
     expect(screen.queryByTestId('field-rect--1')).not.toBeInTheDocument();
   });
 
+  it('shows placeholder parcel notice in Planning mode and jumps into Edit areas focusing the first missing input (#2631)', async () => {
+    const data = mockUseHierarchyData();
+    mockUseHierarchyData.mockReturnValue({
+      ...data,
+      locations: [{ id: 1, name: 'Hof Nord', length_m: 60, width_m: 40 }],
+      fields: [
+        { id: 10, name: 'Weststreifen', location: 1, length_m: 20, width_m: null, area_sqm: null },
+      ],
+      beds: [],
+    });
+    listByLocationMock.mockResolvedValue({ data: { field_layouts: [], bed_layouts: [] } });
+
+    const { unmount } = await renderGraphic(<GraphicalFields canEditAreas showModeToggle />);
+    expect(await screen.findByTestId('field-rect-10')).toHaveAttribute('data-placeholder', 'true');
+    expect(screen.getByTestId('field-rect-10')).toHaveAttribute('data-placeholder-kind', 'missingWidth');
+    expect(screen.queryByTestId('graphical-geometry-warnings')).not.toBeInTheDocument();
+
+    fireEvent.click(document.querySelector('[data-graphical-object-target="field:10"]') as HTMLElement);
+    const notice = await screen.findByTestId('parcel-placeholder-notice');
+    expect(notice).toHaveTextContent('Breite fehlt');
+    const enterButton = within(notice).getByRole('button', { name: 'Maße eintragen' });
+
+    fireEvent.click(enterButton);
+    const editor = await screen.findByTestId('graphical-area-dimensions');
+    expect(within(editor).getByTestId('parcel-placeholder-notice')).toBeInTheDocument();
+    const widthInput = within(editor).getByRole('textbox', { name: 'Breite (m)' });
+    await waitFor(() => expect(widthInput).toHaveFocus());
+    unmount();
+
+    // Without area-edit permission: read-only wording and no action button.
+    await renderGraphic(<GraphicalFields canEditAreas={false} showModeToggle />);
+    await screen.findByTestId('field-rect-10');
+    fireEvent.click(document.querySelector('[data-graphical-object-target="field:10"]') as HTMLElement);
+    const readOnlyNotice = await screen.findByTestId('parcel-placeholder-notice');
+    expect(readOnlyNotice).toHaveTextContent('Länge und Breite kann jemand mit Bearbeitungsrecht für Anbauflächen eintragen.');
+    expect(within(readOnlyNotice).queryByRole('button', { name: 'Maße eintragen' })).not.toBeInTheDocument();
+  });
+
 });
