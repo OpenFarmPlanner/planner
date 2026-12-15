@@ -1,0 +1,32 @@
+id = "2650-name-hint-intro"
+category = "fixed"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+title = "Genauerer Hinweis beim Teilen von Sorten"
+summary = "Der Hinweis auf ähnliche Sortennamen erscheint nur noch, wenn tatsächlich ähnliche Sorten gefunden wurden."
+
+[text.en]
+title = "More accurate hint when sharing varieties"
+summary = "The hint about similar variety names now appears only when similar varieties were actually found."
+
+[text.fr]
+title = "Indication plus précise lors du partage de variétés"
+summary = "L'indication sur des noms de variétés similaires n'apparaît plus que si des variétés similaires ont réellement été trouvées."
+
+[text.es]
+title = "Aviso más preciso al compartir variedades"
+summary = "El aviso sobre nombres de variedades similares solo aparece cuando realmente se han encontrado variedades similares."
+
+[text.it]
+title = "Avviso più preciso nella condivisione delle varietà"
+summary = "L'avviso su nomi di varietà simili compare solo quando sono state effettivamente trovate varietà simili."
+
+[text.pt]
+title = "Aviso mais preciso ao partilhar variedades"
+summary = "O aviso sobre nomes de variedades semelhantes só aparece quando foram realmente encontradas variedades semelhantes."
+
+[text.nl]
+title = "Nauwkeuriger hint bij het delen van rassen"
+summary = "De hint over vergelijkbare rasnamen verschijnt nu alleen wanneer er daadwerkelijk vergelijkbare rassen zijn gevonden."
