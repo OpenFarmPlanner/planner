@@ -455,12 +455,6 @@
           "title": "Sprachfassungen",
           "content": "Dieses Dokument wird in deutscher, englischer, französischer, spanischer, italienischer, portugiesischer und niederländischer Sprache bereitgestellt. Bei Widersprüchen oder Unklarheiten zwischen den Sprachfassungen ist die englische Fassung maßgeblich."
         }
-      },
-      "notice": {
-        "title": "Datenschutzhinweise zur Kulturbibliothek",
-        "body": "Wir haben die Datenschutzerklärung zur Kulturbibliothek ergänzt. Sie beschreibt die Prüfung von Beiträgen sowie die Speicherung interner Vertrauensstufen, Moderationsbegründungen und Änderungsverläufe. Die beschriebenen Änderungen gelten ab {{effectiveDate}}. Du musst nicht erneut zustimmen. Informationen zu deinen Datenschutzrechten und zur Aufbewahrung findest du in der Datenschutzerklärung.",
-        "link": "Datenschutzerklärung lesen",
-        "dismiss": "Schließen"
       }
     },
     "terms": {

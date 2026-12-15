@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
 
@@ -20,14 +20,12 @@ from rest_framework.test import APITestCase
 from rest_framework.throttling import ScopedRateThrottle
 
 from accounts.consent import CURRENT_VERSIONS, REQUIRED_DOCUMENTS
-from accounts.guest_demo import create_guest_demo_session
 from accounts.models import (
     AccountDeletionRequest,
     AccountEmailChangeRequest,
     DocumentConsent,
     PendingActivation,
     PublicProfile,
-    UserProjectSettings,
 )
 from accounts.throttling import EmailDomainRateThrottle
 from accounts.views import AccountRestoreView, LoginView, RegisterView
@@ -1275,73 +1273,16 @@ class ConsentApiTest(APITestCase):
         self.assertEqual(login_response.data['pending_consents'], [])
 
 
-@override_settings(PRIVACY_TRUST_NOTICE_EFFECTIVE_DATE='2027-01-15')
-class PolicyNoticeApiTest(APITestCase):
-    """The privacy information notice informs only: no consent, no access limit (#2528)."""
+class PrivacyPolicyConsentTest(APITestCase):
+    """The privacy policy changes its stamp only; it is never a required consent (#2528)."""
 
-    ME_URL = '/openfarmplanner/api/auth/me/'
-    DISMISS_URL = '/openfarmplanner/api/auth/policy-notice/dismiss/'
-    NOTICE_ID = 'trust-moderation-2026-12'
-
-    def setUp(self) -> None:
-        self.user = User.objects.create_user(
+    def test_me_payload_carries_no_privacy_notice(self) -> None:
+        user = User.objects.create_user(
             username='existing', email='existing@example.com', password='safe-password-123',
         )
-        User.objects.filter(pk=self.user.pk).update(date_joined=timezone.now() - timedelta(days=30))
-        self.user.refresh_from_db()
-        self.client.force_authenticate(self.user)
-
-    def test_existing_account_gets_the_notice_with_the_configured_date(self) -> None:
-        response = self.client.get(self.ME_URL)
-        self.assertEqual(
-            response.data['privacy_notice'],
-            {'id': self.NOTICE_ID, 'effective_date': '2027-01-15'},
-        )
-
-    @override_settings(PRIVACY_TRUST_NOTICE_EFFECTIVE_DATE='')
-    def test_no_notice_while_no_effective_date_is_configured(self) -> None:
-        self.assertIsNone(self.client.get(self.ME_URL).data['privacy_notice'])
-
-    @override_settings(PRIVACY_TRUST_NOTICE_EFFECTIVE_DATE='not-a-date')
-    def test_no_notice_for_an_invalid_effective_date(self) -> None:
-        self.assertIsNone(self.client.get(self.ME_URL).data['privacy_notice'])
-
-    def test_account_created_on_or_after_the_effective_date_is_not_shown_the_notice(self) -> None:
-        User.objects.filter(pk=self.user.pk).update(date_joined=datetime(2027, 1, 15, tzinfo=UTC))
-        self.client.force_authenticate(User.objects.get(pk=self.user.pk))
-        self.assertIsNone(self.client.get(self.ME_URL).data['privacy_notice'])
-
-    def test_dismissal_persists_and_creates_no_consent(self) -> None:
-        response = self.client.post(self.DISMISS_URL, {'notice': self.NOTICE_ID}, format='json')
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIsNone(response.data['privacy_notice'])
-        self.assertIsNone(self.client.get(self.ME_URL).data['privacy_notice'])
-        self.assertFalse(DocumentConsent.objects.filter(user=self.user).exists())
-
-    def test_dismissal_response_ignores_a_settings_row_cached_on_the_user(self) -> None:
-        UserProjectSettings.objects.create(user=self.user)
-        self.assertEqual(self.user.project_settings.dismissed_policy_notice, '')
-        response = self.client.post(self.DISMISS_URL, {'notice': self.NOTICE_ID}, format='json')
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIsNone(response.data['privacy_notice'])
-        self.assertEqual(response.data['pending_consents'], ['terms'])
-
-    def test_dismissal_is_idempotent(self) -> None:
-        for _ in range(2):
-            response = self.client.post(self.DISMISS_URL, {'notice': self.NOTICE_ID}, format='json')
-            self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(UserProjectSettings.objects.filter(user=self.user).count(), 1)
-
-    def test_unknown_notice_is_rejected(self) -> None:
-        response = self.client.post(self.DISMISS_URL, {'notice': 'other'}, format='json')
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-
-    def test_dismissal_requires_a_signed_in_account(self) -> None:
-        self.client.force_authenticate(None)
-        response = self.client.post(self.DISMISS_URL, {'notice': self.NOTICE_ID}, format='json')
-        self.assertIn(
-            response.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
-        )
+        self.client.force_authenticate(user)
+        response = self.client.get('/openfarmplanner/api/auth/me/')
+        self.assertNotIn('privacy_notice', response.data)
 
     def test_privacy_stays_out_of_the_required_consent_documents(self) -> None:
         self.assertNotIn(DocumentConsent.DOCUMENT_PRIVACY, REQUIRED_DOCUMENTS)
@@ -1357,14 +1298,6 @@ class PolicyNoticeApiTest(APITestCase):
         day, month, year = match.group(1), match.group(2), match.group(3)
         published = f'{year}-{months.index(month) + 1:02d}-{int(day):02d}'
         self.assertEqual(published, CURRENT_VERSIONS[DocumentConsent.DOCUMENT_PRIVACY])
-
-    def test_guest_demo_account_is_not_shown_the_notice(self) -> None:
-        demo = create_guest_demo_session()
-        User.objects.filter(pk=demo.user_id).update(date_joined=timezone.now() - timedelta(days=30))
-        self.client.force_authenticate(User.objects.get(pk=demo.user_id))
-        self.assertIsNone(self.client.get(self.ME_URL).data['privacy_notice'])
-        response = self.client.post(self.DISMISS_URL, {'notice': self.NOTICE_ID}, format='json')
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
 @override_settings(
