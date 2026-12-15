@@ -72,23 +72,40 @@ export async function canvasInteractionPoint(page: Page, testId: string) {
   return point;
 }
 
-/** A point of the drawing where nothing is drawn. */
+/**
+ * A point of the drawing where nothing is drawn. Right after a zoom or pan the
+ * camera and Konva's hit graph can still be settling, so this waits, like
+ * `canvasInteractionPoint`, until the same empty point is found on two frames.
+ */
 export async function emptyCanvasPoint(page: Page) {
-  const point = await page.evaluate(() => {
-    const stage = (window as unknown as { Konva: { stages: Konva.Stage[] } }).Konva.stages
-      .find(item => item.container().isConnected)!;
-    const box = stage.container().getBoundingClientRect();
-    for (let y = 0.2; y < 0.85; y += 0.05) {
-      for (let x = 0.1; x < 0.9; x += 0.05) {
-        const local = { x: box.width * x, y: box.height * y };
-        const element = document.elementFromPoint(box.x + local.x, box.y + local.y);
-        if (!stage.getIntersection(local) && element?.tagName === 'CANVAS') return { x: box.x + local.x, y: box.y + local.y };
-      }
-    }
-    return null;
-  });
-  expect(point, 'an empty spot of the drawing').not.toBeNull();
-  return point!;
+  let point = { x: 0, y: 0 };
+  await expect.poll(async () => {
+    const found = await page.evaluate(async () => {
+      const find = () => {
+        const stage = (window as unknown as { Konva?: { stages: Konva.Stage[] } }).Konva?.stages
+          .find(item => item.container()?.isConnected);
+        if (!stage) return null;
+        const box = stage.container().getBoundingClientRect();
+        for (let y = 0.2; y < 0.85; y += 0.05) {
+          for (let x = 0.1; x < 0.9; x += 0.05) {
+            const local = { x: box.width * x, y: box.height * y };
+            const element = document.elementFromPoint(box.x + local.x, box.y + local.y);
+            if (!stage.getIntersection(local) && element?.tagName === 'CANVAS') {
+              return { x: box.x + local.x, y: box.y + local.y };
+            }
+          }
+        }
+        return null;
+      };
+      const first = find();
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const next = find();
+      return first && next && first.x === next.x && first.y === next.y ? next : null;
+    });
+    if (found) point = found;
+    return found !== null;
+  }, { message: 'an empty spot of the drawing' }).toBe(true);
+  return point;
 }
 
 // Must default to the same BACKEND_PORT used to configure the backend webServer in
