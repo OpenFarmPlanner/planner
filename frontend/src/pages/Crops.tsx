@@ -1223,13 +1223,10 @@ function Crops() {
       ) : null}
       <ConfirmationDialog
         open={colorResetTarget != null && colorResetTarget.projectId === activeProjectId}
-        title={t('colorReset.action')}
-        message={t('colorReset.confirm', {
-          count: colorResetTarget?.varieties.length ?? 0,
-          project: activeProjectMembership?.project_name ?? '',
-        })}
+        title={t('colorReset.confirmTitle')}
+        message={t('colorReset.confirm', { count: colorResetTarget?.varieties.length ?? 0 })}
         cancelLabel={t('common:actions.cancel')}
-        confirmLabel={t('colorReset.action')}
+        confirmLabel={t('form.colorReset')}
         onCancel={() => { if (!savingColorReset) setColorResetTarget(null); }}
         onConfirm={() => void resetSelectedColors()}
         confirmButtonProps={{ disabled: savingColorReset }}

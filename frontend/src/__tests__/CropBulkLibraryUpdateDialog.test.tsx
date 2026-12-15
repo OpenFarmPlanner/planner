@@ -298,11 +298,11 @@ describe('CropBulkSelectionActions bulk library update trigger', () => {
 
     const actionBtn = screen.getByTestId('crop-bulk-library-update-action');
     expect(actionBtn).toBeDisabled();
-    expect(actionBtn).toHaveTextContent('Aus Kulturbibliothek aktualisieren (0)');
+    expect(actionBtn).toHaveTextContent('Aus Bibliothek übernehmen (0)');
 
     fireEvent.click(screen.getByText('pick'));
     expect(actionBtn).not.toBeDisabled();
-    expect(actionBtn).toHaveTextContent('Aus Kulturbibliothek aktualisieren (1)');
+    expect(actionBtn).toHaveTextContent('Aus Bibliothek übernehmen (1)');
 
     fireEvent.click(actionBtn);
     expect(screen.getByTestId('opened-target')).toHaveTextContent('1,2,3');

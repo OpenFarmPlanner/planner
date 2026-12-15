@@ -181,8 +181,6 @@ const THIRD_PERSON_PHRASES: Readonly<Record<string, string>> = {
   'crops:library.translation.sectionGeneralHint': 'Sie gelten für alle Sprachen und werden nicht übersetzt.',
   'crops:library.publishWizard.recommendedFieldsInfo': 'Sie helfen anderen bei der Planung, du kannst aber auch ohne sie veröffentlichen.',
   'crops:library.sync.localInfo': 'Sie werden nicht geteilt und bei Updates der Kulturbibliothek nicht überschrieben.',
-  'crops:colorReset.confirm_one': 'Sie übernimmt die Farbe ihrer Kultur.',
-  'crops:colorReset.confirm_other': 'Sie übernehmen die Farben ihrer Kulturen.',
   'crops:bulkDelete.errors.writeFailed': 'Sie sind weiterhin im Projekt.',
   'crops:companions.form.varietyReadOnlyEmpty': 'Sie gelten für alle Sorten und werden im Formular von {{name}} bearbeitet.',
   'crops:companions.publishSkipped_other': 'Sie sind freier Text oder Kulturen ohne Kulturart.',

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { Box, Button, Checkbox, Stack, Typography } from '@mui/material';
+import { Box, Button, Checkbox } from '@mui/material';
 import type { PublicCrop } from '../../api/types';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
+import { CropSelectionActionBar } from '../../crops/CropSelectionActionBar';
+import { selectionBarPrimaryButtonSx } from '../../crops/cropSelectionActionBarStyles';
 import { CropSelectionButton } from '../../crops/CropSelectionButton';
 import { useTranslation } from '../../i18n';
 import { formatLocalizedNumber, resolveLocaleFromLanguage } from '../../utils/numberLocalization';
@@ -31,7 +33,6 @@ export function PublicCropBatchActions({ batch, loading }: { batch: PublicCropBa
   const { t, i18n } = useTranslation('crops');
   if (!batch.selection) return null;
   const locale = resolveLocaleFromLanguage(i18n.resolvedLanguage ?? i18n.language);
-  const allVisible = batch.visibleParents.length > 0 && batch.selectedVisible === batch.visibleParents.length;
   const overLimit = batch.selection.selected.size > MAX_BATCH_ENTRIES;
   const limitTooltip = overLimit
     ? t('library.batchImport.errors.limit', {
@@ -39,20 +40,23 @@ export function PublicCropBatchActions({ batch, loading }: { batch: PublicCropBa
       maxVarieties: formatLocalizedNumber(MAX_GROUP_VARIETIES, locale, { maximumFractionDigits: 0 }),
     })
     : '';
-  return <Stack id={batch.controlsId} direction="row" useFlexGap sx={{
-    alignItems: 'center', flexWrap: 'wrap', columnGap: 0.5, px: 1, py: 0.5, flexShrink: 0,
-  }}>
-    <Typography variant="body2" role="status">{t('library.batchImport.selected', { count: batch.selection.selected.size })}</Typography>
-    <Button size="small" disabled={loading || !batch.visibleParents.length} onClick={batch.toggleVisible}>
-      {t(allVisible ? 'library.batchImport.clearVisible' : 'library.batchImport.selectVisible', { count: batch.visibleParents.length })}
-    </Button>
-    <Button size="small" onClick={batch.cancel}>{t('library.batchImport.cancelSelection')}</Button>
-    <DisabledActionTooltip title={limitTooltip} disableInteractive placement="top">
-      <Button size="small" variant="contained" disabled={loading || !batch.selection.selected.size || overLimit} onClick={batch.openPreview}>
-        {t('library.batchImport.import')}
-      </Button>
-    </DisabledActionTooltip>
-  </Stack>;
+  return <CropSelectionActionBar
+    id={batch.controlsId}
+    selectedCount={batch.selection.selected.size}
+    visibleCount={batch.visibleParents.length}
+    selectedVisibleCount={batch.selectedVisible}
+    toggleDisabled={loading}
+    onToggleVisible={() => batch.toggleVisible()}
+    onCancel={batch.cancel}
+    primaryAction={(
+      <DisabledActionTooltip title={limitTooltip} disableInteractive placement="top">
+        <Button size="small" variant="contained" disabled={loading || !batch.selection.selected.size || overLimit}
+          onClick={batch.openPreview} sx={selectionBarPrimaryButtonSx}>
+          {t('library.batchImport.import')}
+        </Button>
+      </DisabledActionTooltip>
+    )}
+  />;
 }
 
 export function PublicCropBatchRow({ selection, crop, children }: {

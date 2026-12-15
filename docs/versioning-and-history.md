@@ -129,11 +129,16 @@ Existing history responses continue to return recorded labels and timestamps.
 In Cultures selection mode, a parent checkbox selects or clears the culture and
 all its varieties, including collapsed rows. Selecting varieties individually
 leaves the parent checkbox mixed, even when every variety is selected. Clearing
-a variety from a fully selected group clears the parent selection as well.
-**Select visible** follows the current search and filters, including matching
-varieties in collapsed groups. **Select visible** and **Clear visible** include
-a parent when every variety matches the filters. Changing filters preserves the
-selection.
+a variety from a fully selected group clears the parent selection as well. A
+culture row without its own general crop shows a checkbox for its varieties:
+checked when all are selected, mixed when some are, and it selects or clears
+them all.
+The tri-state checkbox at the start of the selection bar (**Select visible** /
+**Clear visible**) follows the current search and filters, including matching
+varieties in collapsed groups, and includes a parent when every variety matches
+the filters. Changing filters preserves the selection. The bar keeps two fixed
+rows (#2604): selection status with Delete, **More actions** and the close
+button, then the main action.
 
 **Delete** opens the impact preview with separate culture and variety counts
 and any dependencies. The preview starts with the exact selected IDs. Where

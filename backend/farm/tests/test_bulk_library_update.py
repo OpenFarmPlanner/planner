@@ -677,3 +677,144 @@ class BulkLibraryUpdateTests(APITestCase):
         groups = [group['group'] for group in preview['items'][0]['groups']]
         self.assertEqual(groups, ['growth_duration_days'])
 
+
+    def _make_inheriting_variety(
+        self, *, name: str, general_yield: Decimal, baseline_yield: Decimal | None,
+    ) -> tuple[PublicCrop, Crop]:
+        """A linked Sorte without an own expected yield below a Kultur that has one."""
+        species = self._make_species(name)
+        Crop.objects.create(
+            project=self.project,
+            crop_species=species,
+            name=species.name,
+            growth_duration_days=60,
+            harvest_duration_days=30,
+            expected_yield=general_yield,
+        )
+        pub, variety = self._make_linked_pair(
+            species=species,
+            name=name,
+            variety='Gold',
+            public_fields={'expected_yield': baseline_yield},
+        )
+        Crop.objects.filter(pk=variety.pk).update(
+            expected_yield=None, is_modified_from_source=True,
+        )
+        variety.refresh_from_db()
+        return pub, variety
+
+    def test_inherited_value_with_empty_baseline_is_a_safe_fill(self) -> None:
+        # #2604 (2a): the Sorte stores no own yield and shows 4.5 from its Kultur.
+        pub, variety = self._make_inheriting_variety(
+            name='Sammel Gold', general_yield=Decimal('4.5'), baseline_yield=None,
+        )
+        self._bump_public_crop(pub, expected_yield=3.5)
+
+        preview = self._preview([variety.pk]).json()
+        item = preview['items'][0]
+        self.assertEqual(item['status'], 'eligible')
+        groups = {group['group']: group for group in item['groups']}
+        self.assertEqual(groups['expected_yield']['classification'], 'safe_fill')
+        self.assertIsNone(groups['expected_yield']['conflict_reason'])
+        self.assertTrue(groups['expected_yield']['local_inherited'])
+        change = groups['expected_yield']['changes'][0]
+        self.assertEqual(Decimal(str(change['local_value'])), Decimal('4.5'))
+        self.assertEqual(Decimal(str(change['public_value'])), Decimal('3.5'))
+        self.assertEqual(preview['summary']['conflict_count'], 0)
+
+        # The single-crop dialog does not flag it as a local change either.
+        single = self.client.get(
+            f'{API}/crops/{variety.pk}/public-update/', **self.headers,
+        ).json()
+        changes = {change['field']: change for change in single['changes']}
+        self.assertFalse(changes['expected_yield']['locally_changed'])
+        self.assertFalse(changes['expected_yield']['can_keep_local'])
+
+        apply_res = self._apply([variety.pk], preview['preview_token'])
+        self.assertEqual(apply_res.status_code, 200, apply_res.json())
+        self.assertEqual(apply_res.json()['applied_safe_fills'], 1)
+        variety.refresh_from_db()
+        self.assertEqual(variety.expected_yield, Decimal('3.5'))
+        self.assertEqual(variety.source_public_version, pub.version)
+
+    def test_inherited_value_after_clearing_a_baseline_value_stays_a_conflict(self) -> None:
+        # The baseline had an own value the Sorte cleared, so it changed locally.
+        pub, variety = self._make_inheriting_variety(
+            name='Sammel Klar', general_yield=Decimal('4.5'), baseline_yield=Decimal('3.0'),
+        )
+        self._bump_public_crop(pub, expected_yield=3.5)
+
+        item = self._preview([variety.pk]).json()['items'][0]
+        groups = {group['group']: group for group in item['groups']}
+        self.assertEqual(groups['expected_yield']['classification'], 'conflict')
+
+    def test_value_the_library_never_had_is_local_only(self) -> None:
+        # #2604 (2b): a local cultivation type the entry never carried.
+        empty_cultivation = {'cultivation_types': [], 'cultivation_type': ''}
+        pub, crop = self._make_linked_pair(name='Sammel Konflikt', public_fields=empty_cultivation)
+        Crop.objects.filter(pk=crop.pk).update(
+            cultivation_types=['pre_cultivation'],
+            cultivation_type='pre_cultivation',
+            is_modified_from_source=True,
+        )
+        self._bump_public_crop(pub, growth_duration_days=75)
+        pub.refresh_from_db()
+        self.assertEqual(pub.cultivation_type or '', '')
+
+        preview = self._preview([crop.pk]).json()
+        item = preview['items'][0]
+        self.assertEqual(item['status'], 'eligible')
+        self.assertEqual([group['group'] for group in item['groups']], ['growth_duration_days'])
+        self.assertEqual(preview['summary']['conflict_count'], 0)
+
+        apply_res = self._apply(
+            [crop.pk], preview['preview_token'], conflict_strategy='take_library',
+        )
+        self.assertEqual(apply_res.status_code, 200, apply_res.json())
+        crop.refresh_from_db()
+        self.assertEqual(crop.growth_duration_days, 75)
+        self.assertEqual(crop.cultivation_types, ['pre_cultivation'])
+        self.assertEqual(crop.cultivation_type, 'pre_cultivation')
+        self.assertEqual(crop.source_public_version, pub.version)
+
+    def test_local_only_difference_alone_leaves_the_crop_up_to_date(self) -> None:
+        empty_cultivation = {'cultivation_types': [], 'cultivation_type': ''}
+        pub, crop = self._make_linked_pair(name='Sammel Lokal', public_fields=empty_cultivation)
+        Crop.objects.filter(pk=crop.pk).update(
+            cultivation_types=['pre_cultivation'], cultivation_type='pre_cultivation',
+        )
+        self._bump_public_crop(pub, notes='Only a note changed in the library.')
+
+        item = self._preview([crop.pk]).json()['items'][0]
+
+        self.assertNotIn('cultivation', [group['group'] for group in item['groups']])
+
+    def test_library_removal_without_baseline_keeps_the_local_value(self) -> None:
+        pub, crop = self._make_linked_pair(
+            name='Sammel Ohne Basis', public_fields={'expected_yield': 4.0}, create_baseline=False,
+        )
+        PublicCropRevision.objects.filter(public_crop=pub).delete()
+        PublicCrop.objects.filter(pk=pub.pk).update(version=2, expected_yield=None)
+
+        preview = self._preview([crop.pk]).json()
+        groups = {group['group']: group for group in preview['items'][0]['groups']}
+        self.assertEqual(groups['expected_yield']['classification'], 'conflict')
+        self.assertEqual(groups['expected_yield']['conflict_reason'], 'missing_baseline')
+
+        apply_res = self._apply([crop.pk], preview['preview_token'])
+        self.assertEqual(apply_res.status_code, 200, apply_res.json())
+        crop.refresh_from_db()
+        self.assertEqual(crop.expected_yield, Decimal('4.0'))
+
+    def test_change_only_on_a_pinned_field_is_already_up_to_date(self) -> None:
+        # "QA Sammel Fest": a library change to a pinned field triggers no notice.
+        pub, crop = self._make_linked_pair(
+            name='Sammel Fest', pinned_fields=['growth_duration_days'],
+        )
+        self._bump_public_crop(pub, growth_duration_days=75)
+
+        preview = self._preview([crop.pk]).json()
+
+        self.assertEqual(preview['items'][0]['status'], 'up_to_date')
+        self.assertEqual(preview['summary']['up_to_date_count'], 1)
+        self.assertEqual(preview['summary']['protected_pin_count'], 0)

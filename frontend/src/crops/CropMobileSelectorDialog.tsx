@@ -15,7 +15,12 @@ import type { TFunction } from 'i18next';
 import type { Crop } from '../api/api';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { getCropDisplayName } from './cropDisplay';
-import { buildCropHierarchy, getFirstVarietyItem, type CropHierarchyItemKind } from './cropHierarchy';
+import {
+  buildCropHierarchy,
+  getFirstVarietyItem,
+  getVarietyCropIdsByParent,
+  type CropHierarchyItemKind,
+} from './cropHierarchy';
 import { flattenTreeRows } from '../components/hierarchy/utils/treeRows';
 import { useExpandedState } from '../components/hierarchy/hooks/useExpandedState';
 import { CropHierarchyExpandToggle } from './CropHierarchyExpandToggle';
@@ -103,6 +108,7 @@ export function CropMobileSelectorDialog({
     collapse,
     keepExpandedRowIds: selectedVarietyGroupRowIds,
   });
+  const varietyCropIdsByRow = useMemo(() => getVarietyCropIdsByParent(hierarchyItems), [hierarchyItems]);
   const visibleRows = useMemo(
     () => flattenTreeRows(hierarchyItems, { expandedIds: expandedRows }),
     [expandedRows, hierarchyItems],
@@ -163,7 +169,8 @@ export function CropMobileSelectorDialog({
             const toggleRow = () => toggleExpand(node.id);
             const itemProps = listNavigation.getItemProps(node);
             return (
-              <CropBulkSelectionRow key={`mobile-${node.id}`} selection={bulkSelection} crop={crop}>
+              <CropBulkSelectionRow key={`mobile-${node.id}`} selection={bulkSelection} crop={crop}
+                groupCropIds={varietyCropIdsByRow.get(node.id)} groupLabel={rowLabel}>
                 <Box component={bulkSelecting ? 'div' : 'li'} role={bulkSelecting ? undefined : 'presentation'}
                   sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
                   <ListItemButton
