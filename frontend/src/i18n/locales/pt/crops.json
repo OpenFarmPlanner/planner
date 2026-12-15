@@ -2909,7 +2909,10 @@
     "languageHelp": {
       "edit": "Apenas são editadas as notas neste idioma. As outras versões linguísticas são mantidas."
     },
-    "publishSkipped_many": "{{count}} vizinhos permanecem no projeto: são texto livre ou culturas sem espécie cultivada."
+    "publishSkipped_many": "{{count}} vizinhos permanecem no projeto: são texto livre ou culturas sem espécie cultivada.",
+    "noteShowMore": "Mostrar mais",
+    "noteShowLess": "Mostrar menos",
+    "sourceLinkPage": "{{host}}, p. {{page}}"
   },
   "timingWindows": {
     "sectionTitle": "Períodos sazonais",

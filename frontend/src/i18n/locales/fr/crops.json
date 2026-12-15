@@ -2909,7 +2909,10 @@
     "noteLanguage": "Langue des notes de voisinage",
     "languageHelp": {
       "edit": "Vous modifiez uniquement les notes dans cette langue. Les autres versions sont conservées."
-    }
+    },
+    "noteShowMore": "Afficher plus",
+    "noteShowLess": "Afficher moins",
+    "sourceLinkPage": "{{host}}, p. {{page}}"
   },
   "timingWindows": {
     "sectionTitle": "Périodes saisonnières",

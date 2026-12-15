@@ -2909,7 +2909,10 @@
     "languageHelp": {
       "edit": "Stai modificando solo le note in questa lingua. Le altre versioni linguistiche vengono conservate."
     },
-    "publishSkipped_many": "{{count}} vicini restano nel progetto: sono testo libero o colture senza specie coltivata."
+    "publishSkipped_many": "{{count}} vicini restano nel progetto: sono testo libero o colture senza specie coltivata.",
+    "noteShowMore": "Mostra di più",
+    "noteShowLess": "Mostra meno",
+    "sourceLinkPage": "{{host}}, p. {{page}}"
   },
   "timingWindows": {
     "sectionTitle": "Periodi stagionali",

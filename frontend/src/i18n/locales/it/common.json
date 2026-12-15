@@ -224,10 +224,13 @@
   },
   "runtime": {
     "applicationUpdatedFallback": "Impossibile aggiornare automaticamente l'applicazione. Ricarica la pagina.",
-    "routeErrorFallback": "Impossibile ripristinare automaticamente la pagina. Ricarica la pagina.",
+    "routeErrorFallback": "Impossibile visualizzare la pagina.",
+    "sectionErrorFallback": "Impossibile visualizzare questa sezione. Ricarica la pagina o scegli un'altra sezione dal menu.",
     "serverUnavailable": "Il server non è raggiungibile al momento. Riprova tra poco.",
     "reloadAction": "Ricarica pagina",
-    "retryAction": "Riprova"
+    "retryAction": "Riprova",
+    "goToDashboardAction": "Vai alla panoramica",
+    "goToHomeAction": "Pagina iniziale"
   },
   "language": {
     "label": "Lingua",

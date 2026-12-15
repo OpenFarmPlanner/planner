@@ -224,10 +224,13 @@
   },
   "runtime": {
     "applicationUpdatedFallback": "L'application n'a pas pu être mise à jour automatiquement. Veuillez recharger la page.",
-    "routeErrorFallback": "La page n'a pas pu être restaurée automatiquement. Veuillez recharger la page.",
+    "routeErrorFallback": "La page n'a pas pu être affichée.",
+    "sectionErrorFallback": "Cette section n'a pas pu être affichée. Veuillez recharger la page ou choisir une autre section dans le menu.",
     "serverUnavailable": "Le serveur est actuellement injoignable. Veuillez réessayer dans un instant.",
     "reloadAction": "Recharger la page",
-    "retryAction": "Réessayer"
+    "retryAction": "Réessayer",
+    "goToDashboardAction": "Aller au tableau de bord",
+    "goToHomeAction": "Accueil"
   },
   "language": {
     "label": "Langue",
