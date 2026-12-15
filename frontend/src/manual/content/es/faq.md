@@ -24,6 +24,10 @@ Una serie plurianual que continúa desde una temporada anterior es de solo lectu
 
 No. Sin conexión a Internet, los cambios no se guardan. La barra superior indica cuándo falta la conexión.
 
+## ¿Por qué OpenFarmPlanner dice que se está actualizando?
+
+Durante una actualización, OpenFarmPlanner no puede guardar durante un breve tiempo. Tus datos siguen en pantalla y cuentan como no guardados. Cuando termine la actualización, vuelve a guardar. OpenFarmPlanner nunca repite un cambio por su cuenta.
+
 ## ¿Cómo cambio el idioma?
 
 Elige el idioma de la aplicación en los **Ajustes de la cuenta**. Si no eliges ninguno, sigue a tu navegador. El idioma del manual se elige con el selector de idioma de la parte superior de la página.

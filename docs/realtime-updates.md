@@ -84,6 +84,14 @@ polls the owner-provided REST fallback every 60 seconds; healthy sockets
 disable that poll. Consequently a missing WebSocket service never blocks
 normal REST use.
 
+## During a deploy
+
+While deploy maintenance mode is on, Daphne's `MaintenanceWebsocketGate`
+accepts a handshake and closes it at once with application code 4503;
+the reconnect backoff above does the retrying. The write lock leaves sockets
+alone because they carry read-only invalidations. Details:
+[maintenance-mode.md](./maintenance-mode.md).
+
 ## Local development
 
 No Redis installation is needed. With `CHANNEL_REDIS_URL` unset, Channels uses

@@ -156,6 +156,10 @@
   "errors": {
     "generic": "Une erreur inattendue s'est produite. Veuillez réessayer.",
     "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+    "maintenanceSave": "OpenFarmPlanner est en cours de mise à jour. Vous pourrez bientôt enregistrer à nouveau.",
+    "maintenanceLoad": "OpenFarmPlanner est en cours de mise à jour. Veuillez réessayer dans un instant.",
+    "unavailableSave": "OpenFarmPlanner est momentanément inaccessible. Vos saisies sont conservées. Vérifiez dans un instant si la modification a été enregistrée.",
+    "unavailableLoad": "OpenFarmPlanner est momentanément inaccessible. Veuillez réessayer dans un instant.",
     "noPublicCrops": "Aucune culture publique n'a été trouvée.",
     "bedNotFound": "La planche est introuvable.",
     "fileTooLarge": "Le fichier est trop volumineux (10 Mo maximum).",

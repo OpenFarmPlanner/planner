@@ -11,6 +11,7 @@ import { normalizeBasePath } from '../utils/basePath';
 import { readCookie } from '../utils/cookies';
 import { API_REQUEST_TIMEOUT_MS } from './requestTimeout';
 import { createCachingAdapter } from './responseCache';
+import { unavailableRetryDelay, waitForRetry } from './unavailableRetry';
 import {
   geometryPreviewRequest,
   requestGeometryChange,
@@ -161,6 +162,7 @@ httpClient.interceptors.request.use((config) => {
 interface RetriableRequestConfig extends InternalAxiosRequestConfig {
   _retriedMissingProjectHeader?: boolean;
   _geometryChangeConfirmed?: boolean;
+  _unavailableRetries?: number;
 }
 
 function retryMetadataAfterGeometryChange(config: RetriableRequestConfig) {
@@ -214,6 +216,15 @@ httpClient.interceptors.response.use(
     ) {
       config._retriedMissingProjectHeader = true;
       await new Promise((resolve) => window.setTimeout(resolve, 150));
+      return httpClient(config);
+    }
+
+    // Safe reads wait out a deploy or backend restart a bounded number of
+    // times (`unavailableRetry.ts`); writes are never replayed.
+    const retryDelay = config ? unavailableRetryDelay(error, config._unavailableRetries ?? 0) : null;
+    if (config && retryDelay !== null) {
+      config._unavailableRetries = (config._unavailableRetries ?? 0) + 1;
+      await waitForRetry(retryDelay, config.signal);
       return httpClient(config);
     }
 

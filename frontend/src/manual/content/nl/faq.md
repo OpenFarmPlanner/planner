@@ -24,6 +24,10 @@ Een meerjarige teelt die uit een eerder seizoen doorloopt, is in latere seizoene
 
 Nee. Zonder internetverbinding worden wijzigingen niet opgeslagen. De bovenbalk laat zien wanneer de verbinding ontbreekt.
 
+## Waarom meldt OpenFarmPlanner dat het wordt bijgewerkt?
+
+Tijdens een update kan OpenFarmPlanner korte tijd niets opslaan. Je invoer blijft op het scherm staan en geldt als niet opgeslagen. Sla opnieuw op zodra de update klaar is. OpenFarmPlanner herhaalt een wijziging nooit zelf.
+
 ## Hoe wijzig ik de taal?
 
 Kies de taal van de app in de **Accountinstellingen**. Zonder keuze volgt de app je browser. De taal van de handleiding kies je met de taalkiezer bovenaan de pagina.

@@ -398,6 +398,7 @@ export function extractApiErrorMessage(
   if (isAuthenticationExpiredError(error)) return translatedOrFallback(t, 'errors.sessionExpired', fallbackMessage);
   if (isGuestDemoRestrictedError(error)) return translatedOrFallback(t, 'common:guestDemo.restricted', fallbackMessage);
   if (isMissingProjectHeaderError(error)) return fallbackMessage;
+  if (classifyUnavailableResponse(error)) return unavailableMessage(error, t) ?? fallbackMessage;
   if (status === 503 && extractApiErrorCode(error) === 'email_send_failed') {
     return translatedOrFallback(t, 'projectInvitations:error.email_send_failed', fallbackMessage);
   }
@@ -527,6 +528,55 @@ export function extractApiErrorCode(error: unknown): string | undefined {
  */
 export function isGuestDemoRestrictedError(error: unknown): boolean {
   return extractApiErrorCode(error) === GUEST_DEMO_RESTRICTED_CODE;
+}
+
+/**
+ * Codes of the backend's maintenance gate (`config/maintenance_middleware.py`):
+ * `write_locked` refuses writes only, `maintenance` refuses every request.
+ */
+export const MAINTENANCE_REFUSAL_CODES: ReadonlySet<string> = new Set(['maintenance', 'write_locked']);
+const WRITE_METHODS: ReadonlySet<string> = new Set(['post', 'put', 'patch', 'delete']);
+
+export type UnavailableKind = 'maintenance' | 'unavailable';
+
+/**
+ * Sorts a response that says "the backend is not serving right now":
+ * `maintenance` is a deliberate 503 from the deploy gate, `unavailable` is
+ * what a proxy answers while the backend restarts (502/504). A bare 503 is not
+ * sorted here. `write` tells whether the failed request was a write, whose
+ * outcome is certain only for `maintenance` (the gate refused it before any
+ * work) and unknown for `unavailable`.
+ */
+export function classifyUnavailableResponse(
+  error: unknown,
+): { kind: UnavailableKind; write: boolean } | null {
+  if (!axios.isAxiosError(error)) return null;
+  const status = error.response?.status;
+  if (status !== 502 && status !== 503 && status !== 504) return null;
+  const code = extractApiErrorCode(error);
+  const write = WRITE_METHODS.has((error.config?.method ?? 'get').toLowerCase());
+  if (status === 503 && typeof code === 'string' && MAINTENANCE_REFUSAL_CODES.has(code)) {
+    return { kind: 'maintenance', write };
+  }
+  // A bare 503 is an ordinary failure of that endpoint and keeps its own message.
+  return status === 503 ? null : { kind: 'unavailable', write };
+}
+
+/**
+ * The localized "being updated" / "unreachable" text for a response of the
+ * kind `classifyUnavailableResponse` recognises, or undefined for any other
+ * error. For callers that show their own message for most failures.
+ */
+export function unavailableMessage(error: unknown, t: TFunction): string | undefined {
+  const unavailable = classifyUnavailableResponse(error);
+  return unavailable
+    ? translateLabel(t, `common:errors.${unavailable.kind}${unavailable.write ? 'Save' : 'Load'}`)
+    : undefined;
+}
+
+/** Whether the deploy gate refused the request, so nothing was changed on the server. */
+export function isMaintenanceRefusalError(error: unknown): boolean {
+  return classifyUnavailableResponse(error)?.kind === 'maintenance';
 }
 
 /**

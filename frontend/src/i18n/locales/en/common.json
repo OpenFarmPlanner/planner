@@ -155,6 +155,10 @@
   "errors": {
     "generic": "An unexpected error occurred. Please try again.",
     "sessionExpired": "Your session has expired. Please sign in again.",
+    "maintenanceSave": "OpenFarmPlanner is being updated. You will be able to save again shortly.",
+    "maintenanceLoad": "OpenFarmPlanner is being updated. Please try again in a moment.",
+    "unavailableSave": "OpenFarmPlanner is currently unreachable. Your input is kept. Check in a moment whether the change was saved.",
+    "unavailableLoad": "OpenFarmPlanner is currently unreachable. Please try again in a moment.",
     "noPublicCrops": "No public crops were found.",
     "bedNotFound": "The bed was not found.",
     "fileTooLarge": "The file is too large (maximum 10 MB).",

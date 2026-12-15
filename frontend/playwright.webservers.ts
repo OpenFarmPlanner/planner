@@ -1,8 +1,15 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { PlaywrightTestConfig } from '@playwright/test';
 
 export const frontendPort = process.env.FRONTEND_PORT ? parseInt(process.env.FRONTEND_PORT) : 4173;
 export const backendPort = process.env.BACKEND_PORT ? parseInt(process.env.BACKEND_PORT) : 8000;
 export const e2eToken = process.env.E2E_TEST_TOKEN || 'openfarmplanner-e2e-token';
+
+// Where the backend looks for the deploy write lock / maintenance sentinels
+// (docs/maintenance-mode.md); maintenance-write-lock.spec.ts writes them.
+export const maintenanceStateDir = process.env.E2E_MAINTENANCE_STATE_DIR
+  || join(tmpdir(), `ofp-e2e-maintenance-${backendPort}`);
 
 // Must match the 127.0.0.1 host used for FRONTEND_URL/CORS_ALLOWED_ORIGINS/
 // CSRF_TRUSTED_ORIGINS below. Browsers treat "localhost" and "127.0.0.1" as
@@ -30,6 +37,7 @@ export const e2eWebServers: NonNullable<PlaywrightTestConfig['webServer']> = [
       CORS_ALLOWED_ORIGINS: e2eBaseURL,
       CSRF_TRUSTED_ORIGINS: e2eBaseURL,
       E2E_TEST_TOKEN: e2eToken,
+      MAINTENANCE_STATE_DIR: maintenanceStateDir,
       // The whole suite logs in from one IP (127.0.0.1) at roughly one login
       // per test, which sits right at the production default of 10/minute -
       // whenever tests run fast enough, the shared per-IP bucket overflows and

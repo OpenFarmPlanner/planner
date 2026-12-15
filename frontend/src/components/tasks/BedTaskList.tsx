@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { Alert, Box, Button, CircularProgress, List, ListItem, Stack, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import { taskAPI } from '../../api/api';
+import { unavailableMessage } from '../../api/errors';
 import type { Task } from '../../api/types';
 import { useTranslation } from '../../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../../seasons/formatSeasonDate';
@@ -33,6 +34,7 @@ export function BedTaskList({
   const { t, i18n } = useTranslation(['fields', 'dashboard', 'common']);
   const locale = resolveSeasonDateLocale(i18n);
   const [failedTask, setFailedTask] = useState<number | null>(null);
+  const [failureMessage, setFailureMessage] = useState<string | null>(null);
   const [savingTask, setSavingTask] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const saveLock = useRef(false);
@@ -56,14 +58,16 @@ export function BedTaskList({
     saveLock.current = true;
     setSavingTask(id);
     setFailedTask(null);
+    setFailureMessage(null);
     try {
       await taskAPI.updateStatus(id, 'completed');
       if (restoreFocus && (document.activeElement === button || document.activeElement === document.body)) {
         taskList.current?.focus({ preventScroll: true });
       }
       refresh();
-    } catch {
+    } catch (failure) {
       setFailedTask(id);
+      setFailureMessage(unavailableMessage(failure, t) ?? null);
     } finally {
       saveLock.current = false;
       setSavingTask(null);
@@ -103,7 +107,7 @@ export function BedTaskList({
       </Alert> : null}
       {failedTask !== null && !loading && tasks.some(task => task.id === failedTask && isOpenTask(task)) ? (
         <Alert severity="error" action={<LoadRetryButton onClick={() => void complete(failedTask)} />}>
-          {t('fields:graphical.taskLayer.saveError')}
+          {failureMessage ?? t('fields:graphical.taskLayer.saveError')}
         </Alert>
       ) : null}
       {!loading && !failed && (

@@ -247,6 +247,11 @@ application settings for each deployment.
   `pdm run python manage.py send_test_registration_alert` and confirm that the
   test message arrives. [Registration failure alerts](../docs/account-trust-levels.md#registration-failure-alerts)
 
+- **Deploy maintenance switch.** Set `MAINTENANCE_STATE_DIR` to a directory
+  outside the checkout that Gunicorn, Daphne and the deploy user can write, and
+  use `pdm run python manage.py maintenance ...` to lock writes or enter
+  maintenance around a deploy. [Deploy maintenance mode and write lock](../docs/maintenance-mode.md)
+
 ### Database readiness
 
 An external checker can send an anonymous `GET /api/health/` under the configured
@@ -258,6 +263,9 @@ returns `Cache-Control` with `no-store` and `no-cache`.
 | --- | --- | --- |
 | 200 | `{"status":"ready"}` | The configured database answered the probe. |
 | 503 | `{"status":"unavailable"}` | Opening, reading or waiting for the database failed. |
+
+The probe stays reachable while deploy maintenance mode is on, so a deploy can
+wait for it before releasing the lock.
 
 PostgreSQL runs `SELECT 1` on a dedicated read-only connection. The request
 waits up to three seconds total for a slot, DNS, authentication and execution.
