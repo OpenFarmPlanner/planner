@@ -44,7 +44,7 @@ export function IndividualPlanGenerationRequest({ input, onComplete }: { input: 
       const layouts = Object.fromEntries(data.bed_layouts.map(bed => [bed.bed, bed]));
       const fieldLayouts = Object.fromEntries(data.field_layouts.map(field => [field.field, field]));
       const layout = getSchematicLocationLayout(location, fields, fieldLayouts, data.location_boundary ?? null,
-        0, WORKSPACE_MIN_WIDTH, WORKSPACE_MIN_HEIGHT);
+        0, WORKSPACE_MIN_WIDTH, WORKSPACE_MIN_HEIGHT, beds, layouts);
       const fieldsById = new Map(fields.map(field => [field.id, field]));
       const parcels = layout.fieldViewModels.flatMap(rect => {
         const field = fieldsById.get(rect.id);

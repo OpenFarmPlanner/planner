@@ -46,6 +46,7 @@ Im Modus **Flächen bearbeiten** fügst du Parzellen und Beete hinzu, verschiebs
 - Beim Anlegen einer Parzelle oder eines Beets gibst du Länge und Breite ein oder ziehst das Rechteck direkt im freien Bereich der übergeordneten Fläche auf (auf Touchscreens mit zwei Ecken). Der Entwurf bleibt innerhalb des freien Bereichs, zeigt Live-Maße im selben Formular, lässt sich verschieben oder an seinen Griffpunkten anpassen und wird erst mit **Speichern** angelegt; `Esc` bricht ab.
 - Hat ein Standort noch keine Parzellen, bietet die Karte über der Grafik **Parzelle hinzufügen** und **Zu den Anbauflächen** an. Du kannst auch ohne Parzellen direkt am Standort planen.
 - Hellblau zeigt freie Fläche außerhalb von Parzellen, Hellgrün freie Fläche innerhalb von Parzellen außerhalb der Beete.
+- Parzellen ohne vollständige Maße erscheinen als schraffierter Platzhalter mit gestricheltem Rand und einem Hinweis neben dem Namen (kein Fehler in den Layoutwarnungen). Nach Auswahl führt **Maße eintragen** in der Seitenleiste direkt in den Maß-Editor.
 - Eine Layoutwarnung weist auf zu geringe Wegabstände hin, ein Layoutproblem auf Überlappungen oder Flächen außerhalb der Grenze.
 
 ## Ausfall in der Grafik erfassen

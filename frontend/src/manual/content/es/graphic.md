@@ -46,6 +46,7 @@ En el modo **Editar superficies** añades parcelas y bancales, los mueves o camb
 - Al crear una parcela o un bancal, introduce el largo y el ancho o dibuja un rectángulo directamente en el espacio libre de la superficie superior (en pantallas táctiles, toca dos esquinas). El borrador permanece en el espacio libre, actualiza las medidas en directo en el mismo formulario, se puede mover o redimensionar con sus tiradores y solo se crea al pulsar **Guardar**; `Esc` cancela.
 - Si una ubicación aún no tiene parcelas, la tarjeta sobre el gráfico ofrece **Añadir parcela** e **Ir a las superficies de cultivo**. También puedes planificar directamente en la ubicación sin parcelas.
 - El azul claro muestra el espacio libre fuera de las parcelas; el verde claro, el espacio libre dentro de las parcelas fuera de los bancales.
+- Las parcelas sin medidas completas se muestran como un marcador provisional rayado con borde discontinuo y una etiqueta junto al nombre (no cuentan como error en los avisos de distribución). Al seleccionarlas, **Introducir dimensiones** en el panel lateral abre directamente el editor de medidas.
 - Un aviso de distribución señala pasillos demasiado estrechos; un problema de distribución, solapamientos o superficies fuera del límite.
 
 ## Registrar una pérdida en el gráfico

@@ -92,7 +92,8 @@
       "cancelledTasks_many": "{{count}} attività annullate",
       "completedTasks_one": "{{count}} attività completata",
       "completedTasks_other": "{{count}} attività completate",
-      "completedTasks_many": "{{count}} attività completate"
+      "completedTasks_many": "{{count}} attività completate",
+      "legendPlaceholderParcel": "Appezzamento senza dimensioni: segnaposto, non in scala"
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
@@ -488,6 +489,25 @@
     "capacity": {
       "overAllocated": "Aiuola sovraoccupata ({{dates}}): {{required}} m² pianificati, {{available}} m² disponibili, {{excess}} m² in eccesso.",
       "succession": "Sovrapposizione delle raccolte consentita ({{dates}}): nominalmente {{required}} su {{available}} m²."
+    },
+    "placeholder": {
+      "chip": {
+        "noDimensions": "senza dimensioni",
+        "missingWidth": "larghezza mancante",
+        "missingLength": "lunghezza mancante",
+        "areaOnly": "≈ {{area}} m²"
+      },
+      "notice": {
+        "title": {
+          "noDimensions": "Nessuna dimensione inserita",
+          "missingWidth": "Larghezza mancante",
+          "missingLength": "Lunghezza mancante",
+          "areaOnly": "È registrata solo la superficie"
+        },
+        "editableBody": "Questa forma è un segnaposto e non è in scala. Con lunghezza e larghezza disegniamo l'appezzamento nella scala corretta.",
+        "readOnlyBody": "Questa forma è un segnaposto e non è in scala. Chi ha i permessi di modifica per le superfici coltivate può inserire lunghezza e larghezza.",
+        "enterDimensions": "Inserisci dimensioni"
+      }
     }
   },
   "commands": {

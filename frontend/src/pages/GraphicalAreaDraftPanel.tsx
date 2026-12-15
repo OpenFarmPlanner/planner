@@ -33,13 +33,14 @@ export interface AreaMeasurements {
  * stays visible and reports null.
  */
 export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact = false, disabled = false,
-  readOnly = false, allowPartial = false, requireComplete = false, emptyHint, lengthInputRef, onChange }: {
+  readOnly = false, allowPartial = false, requireComplete = false, emptyHint, lengthInputRef, widthInputRef, onChange }: {
   lengthM: number | null;
   widthM: number | null;
   autoFocus?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
   lengthInputRef?: Ref<HTMLInputElement>;
+  widthInputRef?: Ref<HTMLInputElement>;
   allowPartial?: boolean;
   requireComplete?: boolean;
   emptyHint?: string;
@@ -77,7 +78,7 @@ export function MeasurementFields({ lengthM, widthM, autoFocus = false, compact 
           label={t('hierarchy:columns.length')} value={length}
           slotProps={{ htmlInput: { inputMode: 'decimal', readOnly } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
           onChange={event => updateMeasurements(event.target.value, width)} />
-        <TextField size="small" required={!allowPartial} disabled={disabled} label={t('hierarchy:columns.width')} value={width}
+        <TextField size="small" required={!allowPartial} disabled={disabled} inputRef={widthInputRef} label={t('hierarchy:columns.width')} value={width}
           slotProps={{ htmlInput: { inputMode: 'decimal', readOnly } }} sx={{ minWidth: 0, width: compact ? 112 : undefined }}
           onChange={event => updateMeasurements(length, event.target.value)} />
       </Stack>
@@ -198,6 +199,8 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   values: { lengthM: number | null; widthM: number | null; declaredArea?: string };
   /** How a resize is anchored, or that the area has no measurements yet. */
   notice: string | null;
+  /** Optional full-width neutral notice (e.g. unmeasured parcel placeholder, #2631). */
+  banner?: ReactNode;
   saving: boolean;
   blocked?: boolean;
   error: string | null;
@@ -219,17 +222,19 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   /** The measurement group lost focus. */
   onInputsBlur?: () => void;
 }>(function GraphicalDimensionToolbar({
-  name, correction, automatic, allowPartial, values, notice, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
+  name, correction, automatic, allowPartial, values, notice, banner, saving, blocked, error, unchanged, focusInputs, onChange, onSave, onCancel, onEscape,
   history, onInputsBlur, reviewCurrent, onDeclaredAreaChange, onRemove, extraActions,
 }, ref) {
   const { t } = useTranslation(['fields', 'common', 'hierarchy']);
   const lengthInput = useRef<HTMLInputElement>(null);
+  const widthInput = useRef<HTMLInputElement>(null);
   const [invalidPair, setInvalidPair] = useState<{ length: number | null; width: number | null } | null>(null);
   const controlledMeasurementsChanged = invalidPair
     && (values.lengthM !== invalidPair.length || values.widthM !== invalidPair.width);
   if (controlledMeasurementsChanged) setInvalidPair(null);
   const measurementsValid = !invalidPair || controlledMeasurementsChanged;
-  useFocusAfterMenu(lengthInput, focusInputs);
+  const focusMissingWidth = values.declaredArea === undefined && values.lengthM !== null && values.widthM === null;
+  useFocusAfterMenu(focusMissingWidth ? widthInput : lengthInput, focusInputs);
   const measured = values.declaredArea === undefined
     ? (allowPartial ? values.lengthM !== null || values.widthM !== null
       : values.lengthM !== null && values.widthM !== null) && measurementsValid
@@ -238,7 +243,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
   const toolbarTitle = correction ? t('hierarchy:geometryChange.correction') : name;
   return (
     <GraphicalContextToolbar ref={ref} label={correction ? toolbarTitle : t('graphical.dimensions.title', { name })} title={toolbarTitle}
-      hint={notice} testId="graphical-area-dimensions"
+      hint={notice} banner={banner} testId="graphical-area-dimensions"
       footer={error && <Alert severity="error" sx={{ py: 0 }}>
         {error}
         {reviewCurrent && <Box>
@@ -296,7 +301,7 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
           label={t('hierarchy:columns.area')} value={values.declaredArea}
           slotProps={{ htmlInput: { inputMode: 'decimal' } }} sx={{ width: 112 }}
           onChange={event => onDeclaredAreaChange(event.target.value)} />
-          : <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput}
+          : <MeasurementFields lengthM={values.lengthM} widthM={values.widthM} lengthInputRef={lengthInput} widthInputRef={widthInput}
             compact allowPartial={allowPartial} requireComplete={automatic}
             disabled={blocked || Boolean(!automatic && saving)} readOnly={saving}
             onChange={(length, width, valid) => {

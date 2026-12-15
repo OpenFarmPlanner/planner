@@ -90,7 +90,8 @@
       "cancelledTasks_one": "{{count}} geannuleerde taak",
       "cancelledTasks_other": "{{count}} geannuleerde taken",
       "completedTasks_one": "{{count}} voltooide taak",
-      "completedTasks_other": "{{count}} voltooide taken"
+      "completedTasks_other": "{{count}} voltooide taken",
+      "legendPlaceholderParcel": "Perceel zonder afmetingen: tijdelijke vorm, niet op schaal"
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
@@ -469,6 +470,25 @@
     "capacity": {
       "overAllocated": "Bed overbezet ({{dates}}): {{required}} m² gepland, {{available}} m² beschikbaar, {{excess}} m² te veel.",
       "succession": "Toegestane oogstoverlap ({{dates}}): nominaal {{required}} van {{available}} m²."
+    },
+    "placeholder": {
+      "chip": {
+        "noDimensions": "geen maten",
+        "missingWidth": "breedte ontbreekt",
+        "missingLength": "lengte ontbreekt",
+        "areaOnly": "≈ {{area}} m²"
+      },
+      "notice": {
+        "title": {
+          "noDimensions": "Geen afmetingen ingevuld",
+          "missingWidth": "Breedte ontbreekt",
+          "missingLength": "Lengte ontbreekt",
+          "areaOnly": "Alleen de oppervlakte is ingevuld"
+        },
+        "editableBody": "Deze vorm is een tijdelijke weergave en niet op schaal. Met lengte en breedte tekenen we het perceel op de juiste schaal.",
+        "readOnlyBody": "Deze vorm is een tijdelijke weergave en niet op schaal. Iemand met bewerkingsrechten voor teeltoppervlakken kan lengte en breedte invullen.",
+        "enterDimensions": "Afmetingen invullen"
+      }
     }
   },
   "commands": {

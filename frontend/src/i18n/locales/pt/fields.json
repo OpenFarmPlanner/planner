@@ -92,7 +92,8 @@
       "cancelledTasks_many": "{{count}} tarefas canceladas",
       "completedTasks_one": "{{count}} tarefa concluída",
       "completedTasks_other": "{{count}} tarefas concluídas",
-      "completedTasks_many": "{{count}} tarefas concluídas"
+      "completedTasks_many": "{{count}} tarefas concluídas",
+      "legendPlaceholderParcel": "Parcela sem dimensões: marcador provisório, fora de escala"
     },
     "objects": {
       "dimensions": "{{width}} × {{length}} m",
@@ -488,6 +489,25 @@
     "capacity": {
       "overAllocated": "Canteiro sobreocupado ({{dates}}): {{required}} m² planeados, {{available}} m² disponíveis, {{excess}} m² em excesso.",
       "succession": "Sobreposição de colheitas permitida ({{dates}}): nominalmente {{required}} de {{available}} m²."
+    },
+    "placeholder": {
+      "chip": {
+        "noDimensions": "sem dimensões",
+        "missingWidth": "falta a largura",
+        "missingLength": "falta o comprimento",
+        "areaOnly": "≈ {{area}} m²"
+      },
+      "notice": {
+        "title": {
+          "noDimensions": "Sem dimensões registadas",
+          "missingWidth": "Falta a largura",
+          "missingLength": "Falta o comprimento",
+          "areaOnly": "Apenas a área está registada"
+        },
+        "editableBody": "Esta forma é um marcador provisório e não está à escala. Com o comprimento e a largura desenhamos a parcela à escala.",
+        "readOnlyBody": "Esta forma é um marcador provisório e não está à escala. Alguém com permissão para editar áreas de cultivo pode introduzir o comprimento e a largura.",
+        "enterDimensions": "Introduzir dimensões"
+      }
     }
   },
   "commands": {

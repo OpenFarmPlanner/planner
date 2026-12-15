@@ -46,6 +46,7 @@ In **Edit areas** mode you add fields and beds, move them or change their dimens
 - While creating a field or bed, enter length and width or drag a rectangle directly on free space inside its parent (on touchscreens, tap two corners). The draft stays within free space, updates live dimensions in the same form, can be moved or resized with its handles and is only created when you click **Save**; `Esc` cancels.
 - If a location has no fields yet, the card above the graphic offers **Add field** and **Go to growing areas**. You can also plan directly at the location without fields.
 - Light blue shows free space outside fields, light green free space inside fields outside the beds.
+- Fields without full dimensions appear as hatched placeholders with a dashed border and a chip next to their name (not listed as a layout warning). When selected, **Enter dimensions** in the sidebar jumps straight to the dimension editor.
 - A layout warning points to paths that are too narrow, a layout problem to overlaps or areas outside the boundary.
 
 ## Record a crop loss in the Graphic
