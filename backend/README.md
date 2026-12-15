@@ -250,7 +250,8 @@ application settings for each deployment.
 - **Deploy maintenance switch.** Set `MAINTENANCE_STATE_DIR` to a directory
   outside the checkout that Gunicorn, Daphne and the deploy user can write, and
   use `pdm run python manage.py maintenance ...` to lock writes or enter
-  maintenance around a deploy. [Deploy maintenance mode and write lock](../docs/maintenance-mode.md)
+  maintenance around a deploy, and `maintenance announce` / `withdraw` to warn
+  open tabs five minutes ahead. [Deploy maintenance mode and write lock](../docs/maintenance-mode.md)
 
 ### Database readiness
 

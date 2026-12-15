@@ -144,7 +144,8 @@ for step-by-step procedures of recurring tasks, see the skills in
   are load-bearing.
 - **[Real-time Updates](./realtime-updates.md)** — Channels/WebSocket
   invalidations, discussion authorization, resilient frontend connections,
-  local configuration, and the infrastructure work deferred to Part B.
+  local configuration, the deploy announcement event, and the infrastructure
+  work deferred to Part B.
 - **[Internationalization (i18n)](./i18n.md)** — supported languages (de, en,
   fr, es), how the UI language is resolved and stored, plural forms and
   formatting, the crop-library translation model and its fallback rules,
@@ -202,15 +203,16 @@ for step-by-step procedures of recurring tasks, see the skills in
 - **[Progressive Web App](./pwa.md)** — the build tooling (Vite, npm, Node
   22), what the service worker caches (build assets only) and what it must
   never cache (API responses, because of the `X-Project-Id`/`X-Season-Id`
-  multi-tenancy headers), the manifest and icons, and the topbar connection
-  indicator.
+  multi-tenancy headers), the manifest and icons, how open tabs move to a new
+  version after a deploy, and the topbar connection indicator.
 - **[Deploy maintenance mode and write lock](./maintenance-mode.md)** — the
   503 contract during a deploy (Retry-After, no-store, stable codes, admin
   HTML, WebSocket close 4503, exempt health probe), which ingress answers in
   Django maintenance and which does not during a backend restart, the shared
   sentinel-file state, how running writes are drained before the backup, the
-  `manage.py maintenance` switch ops calls, and how the app keeps a refused
-  save from looking saved.
+  `manage.py maintenance` switch ops calls, the deploy announcement (countdown
+  banner before the lock) and how the app keeps a refused save from looking
+  saved.
 - **[Seasons](./seasons-architecture.md)** — the project-scoped `Season` and
   `SeasonPattern` models, the season switcher and its "copy data" action, the
   first-run setup that migrates a project's pre-existing planting plans, and

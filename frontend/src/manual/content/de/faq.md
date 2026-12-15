@@ -26,7 +26,7 @@ Nein. Ohne Internetverbindung werden Änderungen nicht gespeichert. Die Kopfzeil
 
 ## Warum sagt OpenFarmPlanner, dass es gerade aktualisiert wird?
 
-Bei einer Aktualisierung kann OpenFarmPlanner für kurze Zeit nichts speichern. Deine Eingaben bleiben stehen und gelten als nicht gespeichert. Sobald die Aktualisierung abgeschlossen ist, speicherst du erneut. OpenFarmPlanner wiederholt Änderungen nicht von selbst.
+Bei einer Aktualisierung kann OpenFarmPlanner für kurze Zeit nichts speichern. Deine Eingaben bleiben stehen und gelten als nicht gespeichert. Sobald die Aktualisierung abgeschlossen ist, speicherst du erneut. OpenFarmPlanner wiederholt Änderungen nicht von selbst. Fünf Minuten vor einer Aktualisierung erscheint oben auf der Seite ein Hinweis mit der Restzeit; bis dahin speicherst du wie gewohnt. Danach öffnet sich die neue Version beim nächsten Seitenwechsel, oder du lädst sie jederzeit mit **Neu laden**. Mit ungespeicherten Eingaben lädt die Seite nie von selbst neu.
 
 ## Wie ändere ich die Sprache?
 

@@ -26,7 +26,7 @@ No. Senza connessione a Internet le modifiche non vengono salvate. La barra supe
 
 ## Perché OpenFarmPlanner dice che è in aggiornamento?
 
-Durante un aggiornamento OpenFarmPlanner non può salvare per un breve periodo. I dati inseriti restano sullo schermo e non risultano salvati. Quando l'aggiornamento è terminato, salva di nuovo. OpenFarmPlanner non ripete mai una modifica da solo.
+Durante un aggiornamento OpenFarmPlanner non può salvare per un breve periodo. I dati inseriti restano sullo schermo e non risultano salvati. Quando l'aggiornamento è terminato, salva di nuovo. OpenFarmPlanner non ripete mai una modifica da solo. Cinque minuti prima di un aggiornamento compare in cima alla pagina un avviso con il tempo rimanente; fino ad allora salvi come al solito. Poi la nuova versione si apre al prossimo cambio di pagina, oppure la carichi in qualsiasi momento con **Ricarica**. Una pagina con dati non salvati non si ricarica mai da sola.
 
 ## Come cambio la lingua?
 

@@ -173,6 +173,14 @@
     "cropLimitReached": "Ce projet a atteint le nombre maximal de cultures. Supprimez les cultures dont vous n'avez plus besoin ou créez un nouveau projet.",
     "projectLimitReached": "Vous avez atteint le nombre maximal de projets. Supprimez un projet dont vous n'avez plus besoin pour en créer un nouveau."
   },
+  "deployAnnouncement": {
+    "countdown_one": "OpenFarmPlanner sera mis à jour dans {{minutes}} minute. Veuillez enregistrer vos saisies.",
+    "countdown_other": "OpenFarmPlanner sera mis à jour dans {{minutes}} minutes. Veuillez enregistrer vos saisies.",
+    "countdown_many": "OpenFarmPlanner sera mis à jour dans {{minutes}} minutes. Veuillez enregistrer vos saisies.",
+    "updating": "OpenFarmPlanner est en cours de mise à jour. Vous pourrez bientôt enregistrer à nouveau.",
+    "updated": "Une nouvelle version d’OpenFarmPlanner est disponible.",
+    "reload": "Recharger"
+  },
   "validation": {
     "integer": "Saisissez un nombre entier.",
     "required": "Ce champ est obligatoire.",

@@ -26,7 +26,7 @@ Non. Sans connexion Internet, les modifications ne sont pas enregistrées. La ba
 
 ## Pourquoi OpenFarmPlanner indique-t-il qu'il est en cours de mise à jour ?
 
-Pendant une mise à jour, OpenFarmPlanner ne peut pas enregistrer pendant un court moment. Vos saisies restent affichées et ne sont pas enregistrées. Une fois la mise à jour terminée, enregistrez à nouveau. OpenFarmPlanner ne répète jamais une modification de lui-même.
+Pendant une mise à jour, OpenFarmPlanner ne peut pas enregistrer pendant un court moment. Vos saisies restent affichées et ne sont pas enregistrées. Une fois la mise à jour terminée, enregistrez à nouveau. OpenFarmPlanner ne répète jamais une modification de lui-même. Cinq minutes avant une mise à jour, un message avec le temps restant apparaît en haut de la page ; jusque-là, vous enregistrez comme d'habitude. Ensuite, la nouvelle version s'ouvre au prochain changement de page, ou vous la chargez à tout moment avec **Recharger**. Une page contenant des saisies non enregistrées ne se recharge jamais d'elle-même.
 
 ## Comment changer la langue ?
 

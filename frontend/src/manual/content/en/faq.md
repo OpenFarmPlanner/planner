@@ -26,7 +26,7 @@ No. Without an internet connection, changes are not saved. The top bar shows whe
 
 ## Why does OpenFarmPlanner say it is being updated?
 
-During an update, OpenFarmPlanner cannot save for a short time. Your input stays on the screen and counts as not saved. Once the update is finished, save again. OpenFarmPlanner never repeats a change on its own.
+During an update, OpenFarmPlanner cannot save for a short time. Your input stays on the screen and counts as not saved. Once the update is finished, save again. OpenFarmPlanner never repeats a change on its own. Five minutes before an update, a notice with the time left appears at the top of the page; until then you save as usual. Afterwards the new version opens at your next page change, or you load it at any time with **Reload**. A page with unsaved input never reloads by itself.
 
 ## How do I change the language?
 

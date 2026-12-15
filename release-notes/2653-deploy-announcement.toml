@@ -1,0 +1,38 @@
+id = "2653-deploy-announcement"
+category = "new"
+highlight = false
+
+[text.de]
+summary = "OpenFarmPlanner kündigt Updates fünf Minuten vorher an, damit du in Ruhe speichern kannst."
+details = """
+Vor einem Update zeigt ein Hinweis oben auf der Seite, wie lange du noch speichern kannst. Während des kurzen Updates bleiben deine Eingaben erhalten. Danach öffnet sich die neue Version beim nächsten Seitenwechsel, oder du lädst sie mit „Neu laden“."""
+
+[text.en]
+summary = "OpenFarmPlanner announces updates five minutes ahead so you have time to save."
+details = """
+Before an update, a notice at the top of the page shows how long you can still save. During the short update your input is kept. Afterwards the new version opens at your next page change, or you load it with “Reload”."""
+
+[text.fr]
+summary = "OpenFarmPlanner annonce les mises à jour cinq minutes à l’avance pour que vous ayez le temps d’enregistrer."
+details = """
+Avant une mise à jour, un message en haut de la page indique combien de temps vous pouvez encore enregistrer. Pendant la courte mise à jour, vos saisies sont conservées. Ensuite, la nouvelle version s’ouvre au prochain changement de page, ou vous la chargez avec « Recharger »."""
+
+[text.es]
+summary = "OpenFarmPlanner avisa de las actualizaciones cinco minutos antes para que tengas tiempo de guardar."
+details = """
+Antes de una actualización, un aviso en la parte superior de la página muestra cuánto tiempo te queda para guardar. Durante la breve actualización se conservan tus datos. Después, la nueva versión se abre en tu próximo cambio de página, o la cargas con «Recargar»."""
+
+[text.it]
+summary = "OpenFarmPlanner annuncia gli aggiornamenti cinque minuti prima, così hai il tempo di salvare."
+details = """
+Prima di un aggiornamento, un avviso in cima alla pagina mostra quanto tempo hai ancora per salvare. Durante il breve aggiornamento i dati inseriti restano. Poi la nuova versione si apre al prossimo cambio di pagina, oppure la carichi con «Ricarica»."""
+
+[text.pt]
+summary = "O OpenFarmPlanner anuncia as atualizações cinco minutos antes, para haver tempo de guardar."
+details = """
+Antes de uma atualização, um aviso no topo da página mostra quanto tempo ainda há para guardar. Durante a breve atualização, os dados introduzidos mantêm-se. Depois, a nova versão abre na próxima mudança de página, ou é carregada com «Recarregar»."""
+
+[text.nl]
+summary = "OpenFarmPlanner kondigt updates vijf minuten van tevoren aan, zodat je tijd hebt om op te slaan."
+details = """
+Vóór een update laat een melding bovenaan de pagina zien hoe lang je nog kunt opslaan. Tijdens de korte update blijft je invoer behouden. Daarna opent de nieuwe versie bij je volgende paginawissel, of je laadt haar met “Opnieuw laden”."""
