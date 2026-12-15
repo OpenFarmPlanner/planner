@@ -2265,7 +2265,8 @@
     "batchImport": {
       "selectCultures": "Select crops",
       "selectNamed": "Select {{name}}",
-      "selected": "Selected ({{count}})",
+      "selectedCount_one": "{{count}} selected",
+      "selectedCount_other": "{{count}} selected",
       "selectVisible": "Select visible crops ({{count}})",
       "clearVisible": "Deselect visible crops ({{count}})",
       "cancelSelection": "Cancel selection",
@@ -2338,9 +2339,9 @@
       "selectionLimit": "Select up to {{limit}} varieties per import. You can add the remaining varieties later with “Import varieties”."
     },
     "bulkUpdate": {
-      "action": "Update from crop library ({{count}})",
+      "action": "Take from library ({{count}})",
       "noEligibleTooltip": "None of the selected crops has a pending update from the crop library.",
-      "dialogTitle": "Update from crop library",
+      "dialogTitle": "Take from library",
       "loadingPreview": "Checking changes from the crop library…",
       "noneEligible": "None of the selected crops has an applicable library update.",
       "confirm": "Update",
@@ -2359,6 +2360,7 @@
       "showDetails": "Show proposed changes",
       "hideDetails": "Hide proposed changes",
       "inheritsFromParentNote": "Receives updated values through inheritance from the general crop.",
+      "inheritedValue": "{{value}} (inherited)",
       "skippedPrefix": "Skipped: {{items}}",
       "skippedDetailsTitle": "Skipped entries",
       "skippedUpToDate_one": "{{count}} up to date",
@@ -2634,11 +2636,13 @@
     }
   },
   "colorReset": {
-    "action": "Reset variety colors",
-    "confirm_one": "Reset the color of {{count}} selected variety in “{{project}}”? It will use its general crop color.",
-    "confirm_other": "Reset the colors of {{count}} selected varieties in “{{project}}”? They will use their general crop colors.",
-    "done_one": "Reset {{count}} variety color.",
-    "done_other": "Reset {{count}} variety colors.",
+    "action": "Use general crop color ({{count}})",
+    "noneTooltip": "None of the selected varieties has its own color.",
+    "confirmTitle": "Use general crop color?",
+    "confirm_one": "{{count}} selected variety loses its own color and uses its crop’s color again.",
+    "confirm_other": "{{count}} selected varieties lose their own color and use their crop’s color again.",
+    "done_one": "{{count}} variety now uses its crop’s color.",
+    "done_other": "{{count}} varieties now use their crop’s color.",
     "restored_one": "Restored {{count}} variety color.",
     "restored_other": "Restored {{count}} variety colors.",
     "failed": "Could not reset the selected colors. Reload the crops and try again.",

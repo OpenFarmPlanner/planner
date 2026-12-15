@@ -6313,6 +6313,8 @@ def public_update_local_changes(crop: Crop, public_crop: PublicCrop) -> set[str]
     the same field too. A field only the library changed is a plain update.
     Without a known baseline every differing field of a locally modified copy
     counts, so a local edit is never silently treated as a library change.
+    A Sorte value that is only inherited from its Kultur, where the baseline
+    was empty too, is no local edit: the Sorte still stores nothing of its own.
     """
     if not crop.is_modified_from_source:
         return set()
@@ -6323,16 +6325,20 @@ def public_update_local_changes(crop: Crop, public_crop: PublicCrop) -> set[str]
     local = _resolved_comparison_fields(crop)
     if COMPANIONS_FIELD in differing:
         _add_companion_values(local, {}, crop, public_crop)
-    return {
-        field for field in differing
-        if field not in baseline
-        or (
-            _companion_key(local[field])
-            != _companion_key(entry_companions_for(crop, baseline[field]))
-            if field == COMPANIONS_FIELD
-            else not _same_snapshot_value(_json_safe(local[field]), baseline[field], field=field)
-        )
-    }
+    inherited = set(build_inherited_crop_values(crop))
+
+    def changed_since_baseline(field: str) -> bool:
+        if field not in baseline:
+            return True
+        if field in inherited and is_unset_crop_value(baseline[field]):
+            return False
+        if field == COMPANIONS_FIELD:
+            return _companion_key(local[field]) != _companion_key(
+                entry_companions_for(crop, baseline[field]),
+            )
+        return not _same_snapshot_value(_json_safe(local[field]), baseline[field], field=field)
+
+    return {field for field in differing if changed_since_baseline(field)}
 
 
 def public_update_keepable_fields(

@@ -845,7 +845,11 @@ export function CropBulkLibraryUpdateDialog({
                                       <Box component="li" key={group.group} sx={{ mb: 0.5, overflowWrap: 'anywhere' }}>
                                         <strong>{getBulkLibraryGroupLabel(group, t)}</strong>
                                         {': '}
-                                        {formatBulkLibraryGroupValue(group, 'local', t, locale)}
+                                        {group.local_inherited
+                                          ? t('library.bulkUpdate.inheritedValue', {
+                                            value: formatBulkLibraryGroupValue(group, 'local', t, locale),
+                                          })
+                                          : formatBulkLibraryGroupValue(group, 'local', t, locale)}
                                         {' → '}
                                         {formatBulkLibraryGroupValue(group, 'public', t, locale)}
                                         {' · '}

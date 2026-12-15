@@ -169,9 +169,9 @@ The public Crop Library follows an open-data model:
   confirming in the dialog calls `public-crops/<id>/import/` with
   `mode=update`, so the private crop page and the library page share one
   import/update path.
-- **Bulk-updating selected project crops from the library (#2466).** In
-  multi-selection mode on My crops, "Aus Kulturbibliothek aktualisieren (N)" /
-  "Update from crop library (N)" counts unique selected linked crops/varieties
+- **Bulk-updating selected project crops from the library (#2466, #2604).** In
+  multi-selection mode on My crops, "Aus Bibliothek übernehmen (N)" /
+  "Take from library (N)" (the single-crop pull label) counts unique selected linked crops/varieties
   with actionable incoming updates (`resolveCropLibraryAction` → `pullUpdate`,
   not disabled) and opens one compact batch confirmation dialog backed by the
   session-only endpoints `POST /api/crops/bulk-library-update/preview/`
@@ -185,7 +185,18 @@ The public Crop Library follows an open-data model:
   effective value, never silently restoring intentionally cleared fields, and
   never silently deleting values removed in the library), protected local pins
   (always preserved and never unpinned by bulk apply), and unpinned conflicts
-  (including any differing values lacking a trusted baseline). General crops
+  (including any differing values lacking a trusted baseline). A Sorte value
+  that is only inherited from its Kultur, with an empty trusted baseline, counts
+  as locally unchanged, so an incoming library value is a safe fill (the
+  details mark the old value as inherited). `library_removed` requires a
+  trusted baseline that had a value: a local value the library never had (empty
+  baseline and entry) is a local-only difference that is neither listed nor
+  pulled, so taking library values can never clear it; without a baseline it
+  stays a `missing_baseline` conflict that keeps the local value. The
+  single-crop pull dialog applies the inherited-value rule to its
+  `locally_changed` flags (`public_update_local_changes`); it has no
+  library-removed classification and lists other differing values explicitly
+  with both values. General crops
   update before varieties so live inheritance picks up parent changes without
   double-applying or freezing variety overrides. When conflicts exist, the user
   chooses **Keep local values** (default, without auto-pinning, publishing, or

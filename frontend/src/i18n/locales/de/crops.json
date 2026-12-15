@@ -2265,7 +2265,8 @@
     "batchImport": {
       "selectCultures": "Kulturen auswählen",
       "selectNamed": "{{name}} auswählen",
-      "selected": "Ausgewählt ({{count}})",
+      "selectedCount_one": "{{count}} ausgewählt",
+      "selectedCount_other": "{{count}} ausgewählt",
       "selectVisible": "Sichtbare Kulturen auswählen ({{count}})",
       "clearVisible": "Sichtbare Kulturen abwählen ({{count}})",
       "cancelSelection": "Auswahl abbrechen",
@@ -2338,9 +2339,9 @@
       "selectionLimit": "Wähle höchstens {{limit}} Sorten pro Import aus. Weitere Sorten kannst du später über „Sorten importieren“ ergänzen."
     },
     "bulkUpdate": {
-      "action": "Aus Kulturbibliothek aktualisieren ({{count}})",
+      "action": "Aus Bibliothek übernehmen ({{count}})",
       "noEligibleTooltip": "Keine der ausgewählten Kulturen hat eine ausstehende Aktualisierung aus der Kulturbibliothek.",
-      "dialogTitle": "Aus Kulturbibliothek aktualisieren",
+      "dialogTitle": "Aus Bibliothek übernehmen",
       "loadingPreview": "Änderungen aus der Kulturbibliothek werden geprüft…",
       "noneEligible": "Für keine der ausgewählten Kulturen liegt eine anwendbare Aktualisierung vor.",
       "confirm": "Aktualisieren",
@@ -2359,6 +2360,7 @@
       "showDetails": "Geplante Änderungen anzeigen",
       "hideDetails": "Geplante Änderungen ausblenden",
       "inheritsFromParentNote": "Übernimmt die aktualisierten Werte über die Vererbung der allgemeinen Kultur.",
+      "inheritedValue": "{{value}} (geerbt)",
       "skippedPrefix": "Übersprungen: {{items}}",
       "skippedDetailsTitle": "Übersprungene Einträge",
       "skippedUpToDate_one": "{{count}} aktuell",
@@ -2634,11 +2636,13 @@
     }
   },
   "colorReset": {
-    "action": "Sortenfarben zurücksetzen",
-    "confirm_one": "Farbe von {{count}} ausgewählten Sorte in „{{project}}“ zurücksetzen? Sie übernimmt die Farbe ihrer Kultur.",
-    "confirm_other": "Farben von {{count}} ausgewählten Sorten in „{{project}}“ zurücksetzen? Sie übernehmen die Farben ihrer Kulturen.",
-    "done_one": "Farbe von {{count}} Sorte zurückgesetzt.",
-    "done_other": "Farben von {{count}} Sorten zurückgesetzt.",
+    "action": "Farbe der Kultur verwenden ({{count}})",
+    "noneTooltip": "Keine der ausgewählten Sorten hat eine eigene Farbe.",
+    "confirmTitle": "Farbe der Kultur verwenden?",
+    "confirm_one": "{{count}} ausgewählte Sorte verliert ihre eigene Farbe und übernimmt wieder die Farbe ihrer Kultur.",
+    "confirm_other": "{{count}} ausgewählte Sorten verlieren ihre eigene Farbe und übernehmen wieder die Farbe ihrer Kultur.",
+    "done_one": "{{count}} Sorte verwendet jetzt die Farbe ihrer Kultur.",
+    "done_other": "{{count}} Sorten verwenden jetzt die Farbe ihrer Kultur.",
     "restored_one": "Farbe von {{count}} Sorte wiederhergestellt.",
     "restored_other": "Farben von {{count}} Sorten wiederhergestellt.",
     "failed": "Die ausgewählten Farben konnten nicht zurückgesetzt werden. Lade die Kulturen neu und versuche es erneut.",
