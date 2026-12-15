@@ -332,6 +332,41 @@ test.describe('planting plans tab navigation with hidden columns', () => {
     await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
   });
 
+  test('Ctrl+Enter from the open cultivation type list saves the highlighted option once', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    const { planId } = await createCultivationTypeFixture(page);
+
+    await page.goto('/app/planting-plans');
+    await expect(page.getByRole('heading', { name: 'Anbaupläne' })).toBeVisible();
+    const row = page.locator(`[role="row"][data-id="${planId}"]`);
+    const cultivationTypeCell = row.locator('[data-field="cultivation_type"]');
+    await expect(cultivationTypeCell).toBeVisible();
+
+    const writes: Array<Record<string, unknown>> = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && new URL(request.url()).pathname === `/api/planting-plans/${planId}/`) {
+        writes.push(request.postDataJSON() as Record<string, unknown>);
+      }
+    });
+    await cultivationTypeCell.dblclick();
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1);
+    await expect(page.getByRole('listbox')).toBeVisible();
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.down('Control');
+    await page.keyboard.press('Enter');
+    // Ctrl stays held, as when the shortcut is pressed twice in a row.
+    await page.keyboard.press('Enter');
+    await page.keyboard.up('Control');
+
+    await expect(page.getByRole('listbox')).toBeHidden();
+    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toMatchObject({ cultivation_type: 'pre_cultivation' });
+    await page.waitForTimeout(500);
+    expect(writes).toHaveLength(1);
+  });
+
   test('Tab keeps plants and growing-area cells in the row edit flow', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     const { planId } = await createMissingSpacingFixture(page);

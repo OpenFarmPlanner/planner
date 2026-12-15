@@ -149,23 +149,62 @@ test.describe('fields-beds Enter key behavior', () => {
     await expect(page.getByText('FeldStrgEnterNeu')).toBeVisible({ timeout: 5000 });
   });
 
-  test('Ctrl+Enter saves the edited row while a dropdown option list is open', async ({ page }) => {
-    await createFieldWithoutDimensions(page, 'FeldStrgEnterSelect');
-    // Show the Light column, an inline dropdown.
+  const showLightColumn = async (page: Page): Promise<void> => {
     await page.evaluate(() => window.localStorage.setItem('tableColumns.fieldsBedsHierarchy', '{"light_condition":true}'));
     await page.reload();
-    const fieldRow = page.locator('[role="row"][data-id]').filter({ hasText: 'FeldStrgEnterSelect' }).first();
-    await fieldRow.locator('[data-field="name"]').dblclick();
-    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1, { timeout: 3000 });
+  };
 
+  const collectGrowingAreaWrites = (page: Page): { bodies: Record<string, unknown>[] } => {
+    const writes: { bodies: Record<string, unknown>[] } = { bodies: [] };
+    page.on('request', (request) => {
+      if (['PUT', 'PATCH'].includes(request.method()) && /\/api\/(fields|beds|locations)\//.test(request.url())) {
+        writes.bodies.push(request.postDataJSON() as Record<string, unknown>);
+      }
+    });
+    return writes;
+  };
+
+  // Enter opens the list, ArrowDown highlights an option, Ctrl+Enter accepts it and saves the row.
+  const ctrlEnterFromOpenList = async (page: Page): Promise<void> => {
     const select = page.locator('.MuiDataGrid-row--editing [role="combobox"]').first();
     await select.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('listbox')).toBeVisible();
     await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Control+Enter');
+    await page.keyboard.down('Control');
+    // Ctrl stays held, as when the shortcut is pressed twice in a row.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.keyboard.up('Control');
+  };
 
-    await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
-    await expect(page.getByRole('listbox')).toHaveCount(0);
-  });
+  for (const [entryPath, entryField] of [['the dropdown cell', 'light_condition'], ['the name cell', 'name']] as const) {
+    test(`Ctrl+Enter from an open option list saves the highlighted value once (edit entered from ${entryPath})`, async ({ page }) => {
+      const name = `FeldStrgEnterSelect${entryField === 'name' ? 'N' : 'D'}`;
+      await createFieldWithoutDimensions(page, name);
+      await showLightColumn(page);
+      const writes = collectGrowingAreaWrites(page);
+      const fieldRow = page.locator('[role="row"][data-id]').filter({ hasText: name }).first();
+      await fieldRow.locator(`[data-field="${entryField}"]`).dblclick();
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(1, { timeout: 3000 });
+
+      await ctrlEnterFromOpenList(page);
+
+      await expect(page.locator('.MuiDataGrid-row--editing')).toHaveCount(0, { timeout: 5000 });
+      await expect(page.getByRole('listbox')).toHaveCount(0);
+      await expect.poll(() => writes.bodies.length).toBe(1);
+      const savedLight = writes.bodies[0].light_condition;
+      expect(typeof savedLight).toBe('string');
+      expect(savedLight).not.toBe('');
+
+      // Holding Ctrl keeps producing Enter events; the row stays saved exactly once.
+      await page.waitForTimeout(500);
+      expect(writes.bodies).toHaveLength(1);
+
+      await page.reload();
+      const reloadedRow = page.locator('[role="row"][data-id]').filter({ hasText: name }).first();
+      await expect(reloadedRow.locator('[data-field="light_condition"]')).not.toHaveText('', { timeout: 5000 });
+      await expect(reloadedRow.locator('[data-field="light_condition"]')).toContainText(/\S/);
+    });
+  }
 });
