@@ -692,6 +692,8 @@
     "centimetres": "{{value}} cm",
     "inRowSpacing": "Distancia entre plantas",
     "rowSpacing": "Distancia entre filas",
+    "autoMarker": "auto",
+    "autoDescription": "Calculado automáticamente",
     "suggestionsArea": "Las sugerencias usan las medidas del bancal y la superficie asignada.",
     "suggestionsBed": "La longitud de la fila usa el lado medido del bancal.",
     "inheritedSpacing": "Las distancias heredadas siguen las del cultivo.",

@@ -357,6 +357,7 @@
         "geometry": "A disposição não cabe nas dimensões guardadas da sua área de cultivo."
       },
       "spacingInMetres": "{{name}} (m)",
+      "rowCountDoesNotFit": "Este número de linhas não cabe no tamanho do padrão de plantação.",
       "margin": "Margem da borda (m, opcional)",
       "spacing": "Espaçamentos de plantação",
       "editAction": "Editar a disposição da plantação",

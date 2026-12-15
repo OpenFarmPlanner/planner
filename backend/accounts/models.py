@@ -97,16 +97,6 @@ class UserProjectSettings(models.Model):
         blank=True,
         help_text='Last automatic What\'s New overview (seven-day cooldown).',
     )
-    dismissed_policy_notice = models.CharField(
-        max_length=64,
-        blank=True,
-        default='',
-        help_text=(
-            'ID of the newest privacy information notice the user closed '
-            '(accounts/policy_notices.py). Closing a notice is not consent and creates '
-            'no DocumentConsent.'
-        ),
-    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

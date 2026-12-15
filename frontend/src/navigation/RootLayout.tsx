@@ -51,8 +51,6 @@ import { ProjectMenu } from './ProjectMenu';
 import { GlobalMenu } from './GlobalMenu';
 import { GlobalSearchButton } from './GlobalSearchButton';
 import { FeedbackDialog } from '../components/feedback/FeedbackDialog';
-import { PrivacyNoticeDialog } from '../components/legal/PrivacyNoticeDialog';
-import { usePrivacyNotice } from '../components/legal/usePrivacyNotice';
 import { WhatsNewHost } from '../whatsNew/WhatsNewHost';
 import { useWhatsNew } from '../whatsNew/whatsNewContext';
 import { NotificationBell } from '../notifications/NotificationBell';
@@ -207,7 +205,6 @@ function RootLayout() {
   const isVeryNarrowMobile = useMediaQuery('(max-width:360px)');
   const isPhonePortrait = useMediaQuery(`${theme.breakpoints.down('sm')} and (orientation: portrait)`);
   const { user, endGuestDemo, logout, activeProjectId, switchActiveProject } = useAuth();
-  const privacyNotice = usePrivacyNotice();
   const { blockInGuestDemo } = useGuestDemoGuard();
   const { activeCreateActions, openPalette, runPrimaryCreateAction, openShortcutsHelp } = useCommandContext();
   const deployAnnouncement = useDeployAnnouncement(true);
@@ -2271,13 +2268,9 @@ function RootLayout() {
       ) : null}
 
       <HelpDialog open={globalHelpOpen} onClose={closeGlobalHelp} />
-      <PrivacyNoticeDialog
-        notice={isGuestDemoSession || seasonSetupPrompt.status ? null : privacyNotice.notice}
-        onClose={privacyNotice.dismiss}
-      />
       <WhatsNewHost
         autoOpenAllowed={hasActiveProject && !isGuestDemoSession && !seasonSetupPrompt.status
-          && !privacyNotice.notice && !isProjectIndependentRoute(location.pathname)}
+          && !isProjectIndependentRoute(location.pathname)}
         fallbackFocusRef={globalMenuButtonRef}
       />
       <FeedbackDialog

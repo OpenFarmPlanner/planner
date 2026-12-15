@@ -578,12 +578,6 @@ DEPLOYMENT_ENVIRONMENT = _env_str('DEPLOYMENT_ENVIRONMENT') or (
     else DJANGO_ENV
 )
 
-# Effective date (ISO, YYYY-MM-DD) named in the in-app privacy information
-# notice about trust and moderation data (accounts/policy_notices.py, #2528).
-# Empty (the default) switches the notice off: no date is ever invented. Set it
-# to the coordinated date before the expanded processing is activated.
-PRIVACY_TRUST_NOTICE_EFFECTIVE_DATE = _env_str('PRIVACY_TRUST_NOTICE_EFFECTIVE_DATE')
-
 # Registration failure alerts (accounts/registration_alerts.py). Comma-separated
 # addresses; empty (the default) only logs the failures and sends no email.
 REGISTRATION_ALERT_EMAILS = _env_list('REGISTRATION_ALERT_EMAILS')

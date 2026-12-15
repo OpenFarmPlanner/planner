@@ -357,6 +357,7 @@
         "geometry": "La distribución no cabe en las dimensiones guardadas de su superficie."
       },
       "spacingInMetres": "{{name}} (m)",
+      "rowCountDoesNotFit": "Este número de filas no cabe en el tamaño del patrón de plantación.",
       "margin": "Margen del borde (m, opcional)",
       "spacing": "Distancias de plantación",
       "editAction": "Editar la disposición de la plantación",

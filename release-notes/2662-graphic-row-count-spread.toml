@@ -1,0 +1,39 @@
+id = "2662-graphic-row-count-spread"
+category = "improved"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+summary = "In der Grafik verteilen sich Reihen bei einer eingegebenen Reihenanzahl gleichmäßig über das Pflanzmuster."
+details = """
+Der zuletzt eingegebene Wert bleibt fest, der andere passt sich an. Gibst du die Reihenanzahl ein, wird der Reihenabstand berechnet; gibst du den Reihenabstand ein, ergibt sich die Reihenanzahl. Das berechnete Feld trägt die Markierung „auto“, und beim Ändern der Größe bleibt der feste Wert erhalten."""
+
+[text.en]
+summary = "In the Graphic, an entered number of rows is now spread evenly across the planting layout."
+details = """
+The value you entered last stays fixed and the other one adapts. Enter the number of rows and the row spacing is calculated; enter the row spacing and the number of rows follows. The calculated field carries the marker “auto”, and the fixed value is kept when you resize."""
+
+[text.fr]
+summary = "Dans le graphique, un nombre de rangs saisi est désormais réparti régulièrement sur la disposition de plantation."
+details = """
+La dernière valeur saisie reste fixe et l’autre s’adapte. Saisissez le nombre de rangs et l’espacement est calculé ; saisissez l’espacement et le nombre de rangs en découle. Le champ calculé porte le repère « auto », et la valeur fixe est conservée lors d’un redimensionnement."""
+
+[text.es]
+summary = "En el gráfico, un número de filas introducido se reparte ahora de forma uniforme por la disposición de la plantación."
+details = """
+El último valor introducido queda fijo y el otro se adapta. Introduce el número de filas y se calcula la distancia entre filas; introduce la distancia y el número de filas resulta de ella. El campo calculado lleva la marca «auto», y el valor fijo se conserva al cambiar el tamaño."""
+
+[text.it]
+summary = "Nel grafico, un numero di file inserito viene ora distribuito in modo uniforme sulla disposizione della coltura."
+details = """
+L’ultimo valore inserito resta fisso e l’altro si adatta. Inserisci il numero di file e la distanza tra le file viene calcolata; inserisci la distanza e il numero di file ne deriva. Il campo calcolato riporta l’indicazione «auto», e il valore fisso viene mantenuto quando ridimensioni."""
+
+[text.pt]
+summary = "No gráfico, um número de linhas introduzido é agora distribuído uniformemente pela disposição da plantação."
+details = """
+O último valor introduzido fica fixo e o outro adapta-se. Introduza o número de linhas e a distância entre linhas é calculada; introduza a distância e o número de linhas resulta dela. O campo calculado leva a marca «auto», e o valor fixo é mantido ao redimensionar."""
+
+[text.nl]
+summary = "In de grafiek wordt een ingevoerd aantal rijen nu gelijkmatig over het plantpatroon verdeeld."
+details = """
+De laatst ingevoerde waarde blijft vast en de andere past zich aan. Voer het aantal rijen in en de rijafstand wordt berekend; voer de rijafstand in en het aantal rijen volgt daaruit. Het berekende veld draagt de aanduiding ‘auto’ en de vaste waarde blijft behouden bij het aanpassen van de afmeting."""

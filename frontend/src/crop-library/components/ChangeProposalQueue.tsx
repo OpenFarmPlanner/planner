@@ -629,9 +629,11 @@ export default function ChangeProposalQueue({
                   <Stack spacing={1}>
                     {(groupReview.name_suggestions?.length ?? 0) > 0 || groupReview.type_name_match ? (
                       <>
-                        <Typography variant="subtitle2">
-                          {t('library.nameHints.moderation.title')}
-                        </Typography>
+                        {(groupReview.name_suggestions?.length ?? 0) > 0 ? (
+                          <Typography variant="subtitle2">
+                            {t('library.nameHints.moderation.title')}
+                          </Typography>
+                        ) : null}
                         <PublicCropNameHintList
                           suggestions={groupReview.name_suggestions ?? []}
                           typeNameMatch={groupReview.type_name_match}

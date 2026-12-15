@@ -459,12 +459,6 @@
           "title": "Versioni linguistiche",
           "content": "Il presente documento è fornito in tedesco, inglese, francese, spagnolo, italiano, portoghese e olandese. In caso di discrepanze o ambiguità tra le versioni linguistiche, prevale la versione inglese."
         }
-      },
-      "notice": {
-        "title": "Informazioni sulla privacy della biblioteca delle colture",
-        "body": "Abbiamo integrato l’informativa sulla privacy relativa alla biblioteca delle colture. Descrive l’esame dei contributi e la memorizzazione dei livelli di fiducia interni, delle motivazioni di moderazione e delle cronologie delle modifiche. Le modifiche descritte si applicano dal {{effectiveDate}}. Non devi prestare nuovamente il consenso. Trovi le informazioni sui tuoi diritti in materia di protezione dei dati e sulla conservazione dei dati nell’informativa sulla privacy.",
-        "link": "Leggi l’informativa sulla privacy",
-        "dismiss": "Chiudi"
       }
     },
     "terms": {

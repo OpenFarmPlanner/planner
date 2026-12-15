@@ -81,6 +81,7 @@ import { GraphicalCropLayouts, type CropLayoutEntry } from "./GraphicalCropLayou
 import { displayedCropLayout, markedCropLayout } from './graphicalCropLayoutGeometry';
 import { GraphicalSelectionLayer, type GraphicalSelectionTarget } from './GraphicalSelectionLayer';
 import { GraphicalCropLayoutToolbar } from "./GraphicalCropLayoutToolbar";
+import { withSpreadRows } from "./cropLayoutRowCount";
 import OpenWithIcon from "@mui/icons-material/OpenWith";
 import ZoomInMapIcon from '@mui/icons-material/ZoomInMapOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -6282,9 +6283,11 @@ export default function GraphicalFields({
               const direction = suggested ? preferredRowDirection(raw.height, raw.width) : layout.direction;
               const accepts = (rect: LayoutRect) => {
                 if (suggested && preferredRowDirection(rect.height, rect.width) !== direction) return false;
+                // A fixed row count spreads its rows across the candidate rectangle (#2662).
+                const spacingAt = withSpreadRows(edit.values, { ...edit.values, widthM: rect.width, lengthM: rect.height, direction });
                 return layout.kind !== 'rows' || !spacing || layoutRowPattern({
                   ...layout, direction, x_m: rect.x, y_m: rect.y, width_m: rect.width, length_m: rect.height,
-                }, spacing) !== null;
+                }, cropLayoutSpacing(spacingAt) ?? spacing) !== null;
               };
               return setCropSnapPreview(raw, bypass, frame,
                 held => snapCropLayout(raw, subject, motion, scene, held, accepts), apply);

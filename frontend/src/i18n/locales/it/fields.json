@@ -357,6 +357,7 @@
         "geometry": "La disposizione non rientra nelle dimensioni salvate dell’area di coltivazione."
       },
       "spacingInMetres": "{{name}} (m)",
+      "rowCountDoesNotFit": "Questo numero di file non entra nelle dimensioni dello schema di impianto.",
       "margin": "Margine dal bordo (m, facoltativo)",
       "spacing": "Distanze di impianto",
       "editAction": "Modifica la disposizione della coltura",
