@@ -6,6 +6,12 @@ import { splitAnnualHarvestWindow } from './annualHarvestWindow';
 export type PublishInlineFieldKey = keyof PublishInlineFieldUpdates;
 export type PublishInlineFieldDrafts = Partial<Record<PublishInlineFieldKey, string>>;
 
+/** Required fields the publish dialog can fill in place; each has its own disabled-action tooltip. */
+export const INLINE_REQUIRED_FIELD_KEYS: ReadonlySet<string> = new Set<PublishInlineFieldKey>([
+  'growth_duration_days',
+  'annual_harvest_window',
+]);
+
 const NON_NEGATIVE_INT_PATTERN = /^\d+$/;
 
 const parseWholeNumber = (raw: string | undefined): number | null => {

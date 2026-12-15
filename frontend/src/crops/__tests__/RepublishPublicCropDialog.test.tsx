@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import type { Crop } from '../../api/types';
 import { mockPopupLayout } from '../../test-utils/mockPopupLayout';
@@ -80,6 +81,27 @@ describe('RepublishPublicCropDialog', () => {
 
     fireEvent.click(confirmButton());
     expect(onConfirm).toHaveBeenCalledWith({});
+  });
+
+  it('submits a chosen source kind and blocks an additional source without a field group', async () => {
+    publishPreviewMock.mockResolvedValue(previewWith([]));
+    const onConfirm = renderDialog();
+    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('contributor-source-toggle'));
+    await user.click(screen.getByRole('button', { name: 'Literatur / Merkblatt' }));
+    await user.click(screen.getByRole('button', { name: 'Quelle für bestimmte Werte hinzufügen' }));
+    await user.click(within(screen.getByTestId('contributor-source-specific')).getByRole('button', { name: 'Andere' }));
+    expect(confirmButton()).toBeDisabled();
+
+    await user.click(within(screen.getByRole('group', { name: 'Gilt für' })).getAllByRole('button')[0]);
+    expect(confirmButton()).toBeEnabled();
+    await user.click(confirmButton());
+
+    const { proposedProvenance } = onConfirm.mock.calls[0][0];
+    expect(Object.values(proposedProvenance).map((entry) => (entry as { sources: Array<{ kind: string }> }).sources[0].kind).sort())
+      .toEqual(['other', 'reference']);
   });
 
   it('requires an official crop species when the linked one is no longer available', async () => {

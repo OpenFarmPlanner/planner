@@ -1781,6 +1781,63 @@ class ContributorSourcesTests(LiveContributionTestBase):
         self.assertAlmostEqual(float(self.general.thousand_kernel_weight_g), 12.1)
         self.assertNotIn('thousand_kernel_weight_g', self.general.field_provenance)
 
+    def test_sync_push_kind_only_source_reaches_the_live_feed(self) -> None:
+        local = self._local_spinach(linked=True, thousand_kernel_weight_g=10.9)
+        kind_only = {'sources': [{'kind': 'community'}], 'scope': ''}
+
+        pushed = self._push(
+            self._client(self.ordinary), local, ['thousand_kernel_weight_g'],
+            proposed_provenance={'thousand_kernel_weight_g': kind_only},
+        )
+
+        self.assertEqual(pushed.status_code, status.HTTP_200_OK, pushed.data)
+        self.general.refresh_from_db()
+        stored = self.general.field_provenance['thousand_kernel_weight_g']
+        self.assertEqual(stored['status'], 'community')
+        source = stored['sources'][0]
+        self.assertEqual((source['kind'], source['title'], source['url']), ('community', '', ''))
+        feed = self._client(self.moderator).get(f'{API}/public-crops/live-contributions/')
+        self.assertEqual(feed.status_code, status.HTTP_200_OK, feed.data)
+        row = next(
+            item for item in feed.data['results']
+            if item['public_crop']['id'] == self.general.pk
+            and 'thousand_kernel_weight_g' in item['proposed_provenance']
+        )
+        self.assertEqual(
+            row['proposed_provenance']['thousand_kernel_weight_g']['sources'][0]['kind'],
+            'community',
+        )
+
+    def test_link_push_link_only_source_reaches_the_live_feed(self) -> None:
+        local = self._local_spinach(linked=False, thousand_kernel_weight_g=11.8)
+        local.refresh_from_db()
+        link_only = {'sources': [{'url': 'https://example.org/weights'}], 'scope': ''}
+
+        response = self._client(self.ordinary).post(
+            f'{API}/crops/{local.pk}/link-public-crop/',
+            {
+                'public_crop_id': self.general.pk,
+                'base_version': self.general.version,
+                'expected_updated_at': local.updated_at.isoformat(),
+                'pull_fields': [],
+                'push_fields': ['thousand_kernel_weight_g'],
+                'pin_fields': [],
+                'proposed_provenance': {'thousand_kernel_weight_g': link_only},
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        feed = self._client(self.moderator).get(f'{API}/public-crops/live-contributions/')
+        self.assertEqual(feed.status_code, status.HTTP_200_OK, feed.data)
+        row = next(
+            item for item in feed.data['results']
+            if item['public_crop']['id'] == self.general.pk
+            and 'thousand_kernel_weight_g' in item['proposed_provenance']
+        )
+        source = row['proposed_provenance']['thousand_kernel_weight_g']['sources'][0]
+        self.assertEqual((source['url'], source['title']), ('https://example.org/weights', ''))
+
     def test_contributor_source_rejects_status_and_protected_flags_and_allows_anonymous(
         self,
     ) -> None:

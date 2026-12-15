@@ -1967,9 +1967,7 @@
       "translationsOptional": "Fehlende Übersetzungen können später ergänzt werden.",
       "translationAvailable": "Vorhanden",
       "translationMissingOptional": "Fehlt, optional",
-      "requiredComplete": "Alle Pflichtfelder sind ausgefüllt.",
       "requiredFieldsBlocking": "Vor der Veröffentlichung fehlen noch Pflichtfelder: {{fields}}.",
-      "recommendedFieldsInfo": "Diese Angaben fehlen noch. Sie helfen anderen bei der Planung, du kannst aber auch ohne sie veröffentlichen.",
       "noDuplicates": "Keine mögliche Dublette gefunden.",
       "duplicateBlockingIntro": "Diese Kultur scheint bereits öffentlich vorhanden zu sein. Bitte prüfe zuerst den bestehenden Eintrag:",
       "duplicateBlockingLinkHint": "Du kannst deine Kultur mit dem bestehenden Eintrag verknüpfen, statt einen neuen anzulegen.",
@@ -2003,9 +2001,7 @@
       },
       "fields": {
         "variety": "Sorte",
-        "growth_duration_days": "Wachstumsdauer",
-        "harvest_duration_days": "Erntedauer",
-        "standing_time_years": "Standzeit (Jahre)"
+        "growth_duration_days": "Wachstumsdauer"
       },
       "blockingReasons": {
         "missingCropSpecies": "Bitte wähle eine offizielle Kulturart aus.",
@@ -2016,7 +2012,12 @@
       "pendingDuplicatesNotice_one": "Es liegt bereits 1 offener Vorschlag für denselben Eintrag vor. Die Moderation prüft mögliche Überschneidungen.",
       "pendingDuplicatesNotice_other": "Es liegen bereits {{count}} offene Vorschläge für denselben Eintrag vor. Die Moderation prüft mögliche Überschneidungen.",
       "reviewNoticeMixed": "Neue Einträge und fehlende Werte werden direkt veröffentlicht. Änderungen an bestehenden oder geschützten Werten prüft zuerst die Moderation.",
-      "contribute": "Beitragen"
+      "contribute": "Beitragen",
+      "requiredFieldHelper": "Pflichtangabe für die Kulturbibliothek",
+      "requiredFieldTooltip": {
+        "growth_duration_days": "Trag zuerst die Wachstumsdauer ein.",
+        "annual_harvest_window": "Trag zuerst das Erntefenster ein."
+      }
     },
     "nameHints": {
       "intro": "Für diese Kulturart gibt es bereits ähnliche Sortennamen. Prüfe, ob es dieselbe Sorte ist. Das ist nur ein Hinweis; die Moderation prüft den Eintrag.",
@@ -2592,16 +2593,35 @@
         "toggleTitle": "Quelle angeben (optional)",
         "activeCount_one": "{{count}} Quelle",
         "activeCount_other": "{{count}} Quellen",
-        "intro": "Optional: Gib an, woher deine Werte stammen – auch eigene Praxiserfahrung ist willkommen. Die Angabe ist freiwillig und ändert nicht, ob Werte direkt veröffentlicht oder geprüft werden.",
-        "anonymousNotice": "Du hast noch keinen öffentlichen Namen festgelegt. Deine Quellenangabe wird ohne Namen veröffentlicht – oder du legst hier einen öffentlichen Namen fest.",
-        "titlePlaceholder": "z. B. Eigene Anbauerfahrung 2026 oder Saatgutkatalog",
-        "notePlaceholder": "z. B. gemessen 2026, drei Sätze, Direktsaat",
-        "overrideIntro": "Die Quelle gilt für alle geteilten Feldgruppen. Bei Bedarf kannst du einzelne Feldgruppen separat belegen.",
-        "overrideSelectLabel": "Quelle für Feldgruppe",
-        "removeOverride": "Abweichende Quelle für {{group}} entfernen",
         "queueBadge_one": "{{count}} Quelle",
         "queueBadge_other": "{{count}} Quellen",
-        "liveSourcesLabel": "Quelle"
+        "liveSourcesLabel": "Quelle",
+        "kinds": {
+          "community": "Eigene Erfahrung",
+          "reference": "Literatur / Merkblatt",
+          "seed_supplier": "Saatgutanbieter",
+          "other": "Andere"
+        },
+        "titlePlaceholders": {
+          "community": "z. B. 3 Sätze 2025, Freiland",
+          "reference": "z. B. Titel des Buchs oder Merkblatts",
+          "seed_supplier": "z. B. Saatgutkatalog 2026",
+          "other": "Kurz beschreiben, woher die Werte stammen"
+        },
+        "sourceQuestion": "Woher stammen die Werte?",
+        "sourceQuestionRest": "Woher stammen die übrigen Werte?",
+        "titleLabel": "Angabe (optional)",
+        "urlLabel": "Link (optional)",
+        "urlPlaceholder": "https://…",
+        "anonymousLine": "Deine Quelle erscheint ohne Namen.",
+        "publicNamePlaceholder": "z. B. Vorname oder Hofname",
+        "publicNameRequired": "Gib zuerst einen Namen ein.",
+        "addSpecific": "Quelle für bestimmte Werte hinzufügen",
+        "specificTitle": "Quelle für bestimmte Werte",
+        "removeSpecific": "Quelle für bestimmte Werte entfernen",
+        "appliesTo": "Gilt für",
+        "appliesToHint": "Wähle aus, für welche Werte diese Quelle gilt.",
+        "specificNeedsGroups": "Wähle aus, für welche Werte die zusätzliche Quelle gilt."
       }
     },
     "contributionOutcome": {

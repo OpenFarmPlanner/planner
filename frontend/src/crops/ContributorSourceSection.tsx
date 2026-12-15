@@ -1,37 +1,34 @@
 import { useContext, useId, useState } from 'react';
 import {
-  Alert,
   Box,
+  Button,
   ButtonBase,
   Chip,
   Collapse,
-  Divider,
-  FormControl,
   IconButton,
-  InputLabel,
-  MenuItem,
-  Select,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineOutlinedIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import ExpandMoreOutlinedIcon from '@mui/icons-material/ExpandMoreOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
-import type { PublicCropProvenanceSourceKind } from '../api/types';
 import { AuthContext } from '../auth/authContextShared';
 import { groupLabel } from '../crop-library/changeProposalReview';
-import { AnonymousPostingNotice } from '../crop-library/components/publicCropLibrary/AnonymousPostingNotice';
+import { PublicNameForm } from '../crop-library/components/publicCropLibrary/PublicNameForm';
 import {
   CONTRIBUTOR_SOURCE_KINDS,
   EMPTY_CONTRIBUTOR_SOURCE,
-  SOURCE_NOTE_MAX_LENGTH,
-  SOURCE_SCOPE_MAX_LENGTH,
   SOURCE_TITLE_MAX_LENGTH,
   SOURCE_URL_MAX_LENGTH,
+  contributorSourceKindAllowsLink,
   countActiveContributorSources,
+  hasSelectedContributorSourceKind,
+  isContributorSourceEmpty,
   type ContributedProvenanceGroup,
   type ContributorSourceDraft,
+  type ContributorSourceKind,
   type ContributorSourcesState,
   type ContributorSourcesValidation,
 } from '../crop-library/contributorSources';
@@ -46,95 +43,239 @@ export interface ContributorSourceSectionProps {
   disabled?: boolean;
 }
 
-interface SourceFieldsProps {
-  idPrefix: string;
-  draft: ContributorSourceDraft;
-  onChange: (patch: Partial<ContributorSourceDraft>) => void;
-  error?: string | null;
-  disabled?: boolean;
+/** Chips grow with their label so long translations and group names wrap instead of clipping. */
+const WRAPPING_CHIP_SX = {
+  height: 'auto',
+  maxWidth: '100%',
+  '& .MuiChip-label': { whiteSpace: 'normal', py: 0.5 },
+} as const;
+
+interface ChoiceChipProps {
+  label: string;
+  selected: boolean;
+  disabled: boolean;
+  onClick: () => void;
 }
 
+function ChoiceChip({ label, selected, disabled, onClick }: ChoiceChipProps) {
+  return (
+    <Chip
+      label={label}
+      clickable
+      color={selected ? 'primary' : 'default'}
+      variant={selected ? 'filled' : 'outlined'}
+      aria-pressed={selected}
+      disabled={disabled}
+      onClick={onClick}
+      sx={WRAPPING_CHIP_SX}
+    />
+  );
+}
+
+interface SourceFieldsProps {
+  idPrefix: string;
+  question: string;
+  /** Names the chip group for assistive technology only; the block's own heading already frames it. */
+  hideQuestion?: boolean;
+  draft: ContributorSourceDraft;
+  onChange: (next: ContributorSourceDraft) => void;
+  error?: string | null;
+  disabled: boolean;
+}
+
+/** The question, the four kind chips and, once a kind is chosen, its description and link. */
 function ContributorSourceFields({
-  idPrefix,
-  draft,
-  onChange,
-  error,
-  disabled = false,
+  idPrefix, question, hideQuestion = false, draft, onChange, error, disabled,
 }: SourceFieldsProps) {
   const { t } = useTranslation('crops');
-  const kindLabelId = `${idPrefix}-kind`;
+  const questionId = `${idPrefix}-question`;
+  const { kind } = draft;
+
+  const selectKind = (next: ContributorSourceKind): void => {
+    if (next === kind) {
+      onChange({ ...EMPTY_CONTRIBUTOR_SOURCE });
+      return;
+    }
+    onChange({ ...draft, kind: next, url: contributorSourceKindAllowsLink(next) ? draft.url : '' });
+  };
+
   return (
     <Stack spacing={1.25}>
-      {error ? <Alert severity="error">{error}</Alert> : null}
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-        <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 185 } }}>
-          <InputLabel id={kindLabelId}>{t('library.provenance.dialog.sourceKind')}</InputLabel>
-          <Select
-            labelId={kindLabelId}
-            value={draft.kind}
-            label={t('library.provenance.dialog.sourceKind')}
+      {hideQuestion ? null : (
+        <Typography id={questionId} variant="body2" sx={{ fontWeight: 500 }}>
+          {question}
+        </Typography>
+      )}
+      <Stack
+        role="group"
+        aria-labelledby={hideQuestion ? undefined : questionId}
+        aria-label={hideQuestion ? question : undefined}
+        direction="row"
+        useFlexGap
+        spacing={1}
+        sx={{ flexWrap: 'wrap' }}
+      >
+        {CONTRIBUTOR_SOURCE_KINDS.map((option) => (
+          <ChoiceChip
+            key={option}
+            label={t(`library.provenance.contributor.kinds.${option}`)}
+            selected={kind === option}
             disabled={disabled}
-            onChange={(event) => onChange({
-              kind: event.target.value as PublicCropProvenanceSourceKind,
-            })}
-          >
-            {CONTRIBUTOR_SOURCE_KINDS.map((kind) => (
-              <MenuItem key={kind} value={kind}>
-                {t(`library.provenance.sourceKinds.${kind}`)}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-        <TextField
-          label={t('library.provenance.dialog.sourceTitle')}
-          placeholder={t('library.provenance.contributor.titlePlaceholder')}
-          value={draft.title}
-          onChange={(event) => onChange({ title: event.target.value })}
-          size="small"
-          fullWidth
-          disabled={disabled}
-          slotProps={{ htmlInput: { maxLength: SOURCE_TITLE_MAX_LENGTH } }}
-        />
+            onClick={() => selectKind(option)}
+          />
+        ))}
       </Stack>
-      <TextField
-        label={t('library.provenance.dialog.sourceUrl')}
-        value={draft.url}
-        onChange={(event) => onChange({ url: event.target.value })}
-        size="small"
-        fullWidth
-        disabled={disabled}
-        slotProps={{ htmlInput: { maxLength: SOURCE_URL_MAX_LENGTH } }}
-      />
-      <TextField
-        label={t('library.provenance.dialog.sourceNote')}
-        placeholder={t('library.provenance.contributor.notePlaceholder')}
-        value={draft.note}
-        onChange={(event) => onChange({ note: event.target.value })}
-        size="small"
-        fullWidth
-        disabled={disabled}
-        slotProps={{ htmlInput: { maxLength: SOURCE_NOTE_MAX_LENGTH } }}
-      />
-      <TextField
-        label={t('library.provenance.dialog.scopeLabel')}
-        placeholder={t('library.provenance.dialog.scopePlaceholder')}
-        value={draft.scope}
-        onChange={(event) => onChange({ scope: event.target.value })}
-        size="small"
-        fullWidth
-        disabled={disabled}
-        slotProps={{ htmlInput: { maxLength: SOURCE_SCOPE_MAX_LENGTH } }}
-      />
+      {kind ? (
+        <Stack spacing={1.25}>
+          <TextField
+            label={t('library.provenance.contributor.titleLabel')}
+            placeholder={t(`library.provenance.contributor.titlePlaceholders.${kind}`)}
+            value={draft.title}
+            onChange={(event) => onChange({ ...draft, title: event.target.value })}
+            size="small"
+            fullWidth
+            disabled={disabled}
+            slotProps={{ htmlInput: { maxLength: SOURCE_TITLE_MAX_LENGTH } }}
+          />
+          {contributorSourceKindAllowsLink(kind) ? (
+            <TextField
+              label={t('library.provenance.contributor.urlLabel')}
+              placeholder={t('library.provenance.contributor.urlPlaceholder')}
+              value={draft.url}
+              onChange={(event) => onChange({ ...draft, url: event.target.value })}
+              size="small"
+              fullWidth
+              disabled={disabled}
+              error={Boolean(error)}
+              helperText={error ?? undefined}
+              slotProps={{ htmlInput: { maxLength: SOURCE_URL_MAX_LENGTH } }}
+            />
+          ) : null}
+        </Stack>
+      ) : null}
     </Stack>
   );
 }
 
+interface PublicNamePromptProps {
+  disabled: boolean;
+}
+
+/** One quiet line while sources would appear without a name; the editor opens inline. */
+function PublicNamePrompt({ disabled }: PublicNamePromptProps) {
+  const { t } = useTranslation('crops');
+  const [editing, setEditing] = useState(false);
+  return (
+    <Box>
+      <Stack direction="row" useFlexGap spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <Typography variant="body2" color="text.secondary">
+          {t('library.provenance.contributor.anonymousLine')}
+        </Typography>
+        {editing ? null : (
+          <Button size="small" disabled={disabled} onClick={() => setEditing(true)}>
+            {t('library.page.discussion.anonymousNotice.setPublicName')}
+          </Button>
+        )}
+      </Stack>
+      {editing ? (
+        <PublicNameForm
+          t={t}
+          onClose={() => setEditing(false)}
+          placeholder={t('library.provenance.contributor.publicNamePlaceholder')}
+          emptyNameHint={t('library.provenance.contributor.publicNameRequired')}
+        />
+      ) : null}
+    </Box>
+  );
+}
+
+interface SpecificSourceBlockProps {
+  idPrefix: string;
+  draft: ContributorSourceDraft;
+  groupKeys: readonly string[];
+  groups: readonly ContributedProvenanceGroup[];
+  error?: string | null;
+  disabled: boolean;
+  onDraftChange: (next: ContributorSourceDraft) => void;
+  onGroupKeysChange: (next: string[]) => void;
+  onRemove: () => void;
+}
+
+function SpecificSourceBlock({
+  idPrefix,
+  draft,
+  groupKeys,
+  groups,
+  error,
+  disabled,
+  onDraftChange,
+  onGroupKeysChange,
+  onRemove,
+}: SpecificSourceBlockProps) {
+  const { t } = useTranslation('crops');
+  const appliesToId = `${idPrefix}-applies-to`;
+  const selected = new Set(groupKeys);
+  const toggleGroup = (key: string): void => {
+    onGroupKeysChange(selected.has(key) ? groupKeys.filter((item) => item !== key) : [...groupKeys, key]);
+  };
+  return (
+    <Box
+      data-testid="contributor-source-specific"
+      sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
+    >
+      <Stack spacing={1.5}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+          <Typography variant="subtitle2">{t('library.provenance.contributor.specificTitle')}</Typography>
+          <IconButton
+            size="small"
+            aria-label={t('library.provenance.contributor.removeSpecific')}
+            onClick={onRemove}
+            disabled={disabled}
+          >
+            <DeleteOutlineOutlinedIcon fontSize="small" />
+          </IconButton>
+        </Stack>
+        <ContributorSourceFields
+          idPrefix={`${idPrefix}-specific`}
+          question={t('library.provenance.contributor.sourceQuestion')}
+          hideQuestion
+          draft={draft}
+          onChange={onDraftChange}
+          error={error}
+          disabled={disabled}
+        />
+        <Stack spacing={1}>
+          <Typography id={appliesToId} variant="body2" sx={{ fontWeight: 500 }}>
+            {t('library.provenance.contributor.appliesTo')}
+          </Typography>
+          <Stack role="group" aria-labelledby={appliesToId} direction="row" useFlexGap spacing={1} sx={{ flexWrap: 'wrap' }}>
+            {groups.map((group) => (
+              <ChoiceChip
+                key={group.key}
+                label={groupLabel(group.fields, t)}
+                selected={selected.has(group.key)}
+                disabled={disabled}
+                onClick={() => toggleGroup(group.key)}
+              />
+            ))}
+          </Stack>
+          {groupKeys.length === 0 ? (
+            <Typography variant="caption" color="text.secondary">
+              {t('library.provenance.contributor.appliesToHint')}
+            </Typography>
+          ) : null}
+        </Stack>
+      </Stack>
+    </Box>
+  );
+}
+
 /**
- * Collapsible optional source block for crop-library contributions (#2579).
+ * Collapsible optional source for crop-library contributions (#2579, #2629).
  *
- * Collapsed by default so contributions never gain an extra step or dialog.
- * One optional source applies to every contributed field group, with optional
- * per-group overrides when more than one group is being shared.
+ * Collapsed by default so contributions never gain an extra step. One kind
+ * chip (optionally with a description and link) is the source of every
+ * contributed field group; one extra block can give selected groups their own.
  */
 export function ContributorSourceSection({
   value,
@@ -147,58 +288,20 @@ export function ContributorSourceSection({
   const { t } = useTranslation('crops');
   const auth = useContext(AuthContext);
   const contentId = useId();
-  const overrideSelectId = useId();
   const [expanded, setExpanded] = useState(false);
 
   const hasValidationError = Boolean(showErrors && validation && !validation.valid);
   const isOpen = expanded || hasValidationError;
   const activeCount = countActiveContributorSources(value);
-  const showAnonymousNotice = Boolean(auth?.user && !auth.user.public_display_name?.trim());
-
-  const groupByKey = new Map(groups.map((group) => [group.key, group]));
-  const activeOverrideEntries = Object.entries(value.groupOverrides)
-    .filter(([key]) => groupByKey.has(key));
-  const availableOverrideGroups = groups.filter(
-    (group) => !Object.prototype.hasOwnProperty.call(value.groupOverrides, group.key),
-  );
-
-  const updateDefault = (patch: Partial<ContributorSourceDraft>): void => {
-    onChange({
-      ...value,
-      defaultSource: { ...value.defaultSource, ...patch },
-    });
-  };
-
-  const addOverride = (groupKey: string): void => {
-    if (!groupKey || !groupByKey.has(groupKey)) return;
-    onChange({
-      ...value,
-      groupOverrides: {
-        ...value.groupOverrides,
-        [groupKey]: { ...EMPTY_CONTRIBUTOR_SOURCE },
-      },
-    });
-  };
-
-  const updateOverride = (groupKey: string, patch: Partial<ContributorSourceDraft>): void => {
-    const existing = value.groupOverrides[groupKey] ?? EMPTY_CONTRIBUTOR_SOURCE;
-    onChange({
-      ...value,
-      groupOverrides: {
-        ...value.groupOverrides,
-        [groupKey]: { ...existing, ...patch },
-      },
-    });
-  };
-
-  const removeOverride = (groupKey: string): void => {
-    const nextOverrides = { ...value.groupOverrides };
-    delete nextOverrides[groupKey];
-    onChange({
-      ...value,
-      groupOverrides: nextOverrides,
-    });
-  };
+  const singleKind = activeCount === 1
+    ? (isContributorSourceEmpty(value.defaultSource) ? value.specificSource?.kind : value.defaultSource.kind)
+    : null;
+  const summary = singleKind
+    ? t(`library.provenance.contributor.kinds.${singleKind}`)
+    : t('library.provenance.contributor.activeCount', { count: activeCount });
+  const showPublicNamePrompt = Boolean(auth?.user && !auth.user.public_display_name?.trim())
+    && hasSelectedContributorSourceKind(value);
+  const { specificSource } = value;
 
   return (
     <Box
@@ -235,12 +338,7 @@ export function ContributorSourceSection({
             {t('library.provenance.contributor.toggleTitle')}
           </Typography>
           {activeCount > 0 ? (
-            <Chip
-              size="small"
-              color="primary"
-              variant="outlined"
-              label={t('library.provenance.contributor.activeCount', { count: activeCount })}
-            />
+            <Chip size="small" color="primary" variant="outlined" label={summary} sx={{ maxWidth: '100%' }} />
           ) : null}
         </Stack>
         <ExpandMoreOutlinedIcon
@@ -258,98 +356,43 @@ export function ContributorSourceSection({
       <Collapse in={isOpen} unmountOnExit>
         <Box id={contentId} sx={{ px: 1.75, pb: 1.75, pt: 0.5 }}>
           <Stack spacing={1.5}>
-            <Typography variant="caption" color="text.secondary">
-              {t('library.provenance.contributor.intro')}
-            </Typography>
-
-            {showAnonymousNotice ? (
-              <AnonymousPostingNotice
-                t={t}
-                messageKey="library.provenance.contributor.anonymousNotice"
-              />
-            ) : null}
-
             <ContributorSourceFields
               idPrefix={`${contentId}-default`}
+              question={t(specificSource
+                ? 'library.provenance.contributor.sourceQuestionRest'
+                : 'library.provenance.contributor.sourceQuestion')}
               draft={value.defaultSource}
-              onChange={updateDefault}
+              onChange={(next) => onChange({ ...value, defaultSource: next })}
               error={showErrors ? validation?.defaultError : null}
               disabled={disabled}
             />
 
-            {groups.length > 1 ? (
-              <>
-                <Divider />
-                <Stack spacing={1.25}>
-                  <Typography variant="caption" color="text.secondary">
-                    {t('library.provenance.contributor.overrideIntro')}
-                  </Typography>
-
-                  {activeOverrideEntries.map(([groupKey, draft]) => {
-                    const group = groupByKey.get(groupKey);
-                    if (!group) return null;
-                    const label = groupLabel(group.fields, t);
-                    return (
-                      <Box
-                        key={groupKey}
-                        data-testid={`contributor-source-override-${groupKey}`}
-                        sx={{
-                          p: 1.25,
-                          border: '1px solid',
-                          borderColor: 'divider',
-                          borderRadius: 1,
-                          bgcolor: 'action.hover',
-                        }}
-                      >
-                        <Stack spacing={1}>
-                          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
-                            <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                              {label}
-                            </Typography>
-                            <IconButton
-                              size="small"
-                              aria-label={t('library.provenance.contributor.removeOverride', { group: label })}
-                              onClick={() => removeOverride(groupKey)}
-                              disabled={disabled}
-                            >
-                              <DeleteOutlineOutlinedIcon fontSize="small" />
-                            </IconButton>
-                          </Stack>
-                          <ContributorSourceFields
-                            idPrefix={`${contentId}-override-${groupKey}`}
-                            draft={draft}
-                            onChange={(patch) => updateOverride(groupKey, patch)}
-                            error={showErrors ? validation?.groupErrors[groupKey] : null}
-                            disabled={disabled}
-                          />
-                        </Stack>
-                      </Box>
-                    );
-                  })}
-
-                  {availableOverrideGroups.length > 0 ? (
-                    <FormControl size="small" fullWidth>
-                      <InputLabel id={overrideSelectId}>
-                        {t('library.provenance.contributor.overrideSelectLabel')}
-                      </InputLabel>
-                      <Select
-                        labelId={overrideSelectId}
-                        value=""
-                        label={t('library.provenance.contributor.overrideSelectLabel')}
-                        disabled={disabled}
-                        onChange={(event) => addOverride(String(event.target.value))}
-                      >
-                        {availableOverrideGroups.map((group) => (
-                          <MenuItem key={group.key} value={group.key}>
-                            {groupLabel(group.fields, t)}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                    </FormControl>
-                  ) : null}
-                </Stack>
-              </>
+            {specificSource ? (
+              <SpecificSourceBlock
+                idPrefix={contentId}
+                draft={specificSource}
+                groupKeys={value.specificGroupKeys}
+                groups={groups}
+                error={showErrors ? validation?.specificError : null}
+                disabled={disabled}
+                onDraftChange={(next) => onChange({ ...value, specificSource: next })}
+                onGroupKeysChange={(next) => onChange({ ...value, specificGroupKeys: next })}
+                onRemove={() => onChange({ ...value, specificSource: null, specificGroupKeys: [] })}
+              />
+            ) : groups.length > 1 ? (
+              <Box>
+                <Button
+                  size="small"
+                  startIcon={<AddIcon fontSize="small" />}
+                  disabled={disabled}
+                  onClick={() => onChange({ ...value, specificSource: { ...EMPTY_CONTRIBUTOR_SOURCE } })}
+                >
+                  {t('library.provenance.contributor.addSpecific')}
+                </Button>
+              </Box>
             ) : null}
+
+            {showPublicNamePrompt ? <PublicNamePrompt disabled={disabled} /> : null}
           </Stack>
         </Box>
       </Collapse>

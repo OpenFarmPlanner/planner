@@ -16,6 +16,7 @@ import {
   buildContributorProposedProvenance,
   contributedGroupsForFields,
   createEmptyContributorSourcesState,
+  contributorSourcesBlockedReason,
   validateContributorSourcesState,
   type ContributorSourcesState,
 } from '../crop-library/contributorSources';
@@ -120,6 +121,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
     () => validateContributorSourcesState(sourceState, pushGroups, t),
     [pushGroups, sourceState, t],
   );
+  const sourcesBlockedReason = showSourceSection ? contributorSourcesBlockedReason(sourceValidation, t) : '';
   const needsConsent = mode === 'link' && selection.pushFields.length > 0 && !termsAlreadyAccepted;
   const hasSelectable = candidates.some(candidate => !candidate.source_public_crop);
   // The intro names the open decision; it follows the opening state, so choosing a target does not reflow it.
@@ -236,8 +238,9 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
         <DisabledActionTooltip title={submitting ? t('common:disabledReasons.busy')
           : needsConsent && !acceptedLicense ? t('library.sync.acceptLicenseFirst')
             : unresolvedFields?.size ? t('library.batchImport.chooseConflicts')
-              : !ready ? t('library.importDecision.selectTarget') : ''}>
-        <Button variant="contained" disabled={submitting || !ready || (needsConsent && !acceptedLicense)} onClick={() => void confirm()}>
+              : sourcesBlockedReason ? sourcesBlockedReason
+                : !ready ? t('library.importDecision.selectTarget') : ''}>
+        <Button variant="contained" disabled={submitting || !ready || Boolean(sourcesBlockedReason) || (needsConsent && !acceptedLicense)} onClick={() => void confirm()}>
           {t(onDecision ? 'library.varietyImport.continue' : mode === 'copy' ? 'library.importDecision.copy' : 'library.importDecision.link')}
         </Button>
         </DisabledActionTooltip>

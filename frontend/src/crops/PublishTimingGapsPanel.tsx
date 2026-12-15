@@ -4,21 +4,17 @@ import type { PublishPublicCropPreview } from '../api/types';
 import { YearlessDateField } from '../components/inputs/YearlessDateField';
 import { resolveLocaleFromLanguage } from '../utils/numberLocalization';
 import { INVALID_HARVEST_DATE_DRAFT, splitAnnualHarvestWindow } from './annualHarvestWindow';
-import type { PublishInlineFieldDrafts, PublishInlineFieldKey } from './publishInlineFields';
+import {
+  INLINE_REQUIRED_FIELD_KEYS,
+  type PublishInlineFieldDrafts,
+  type PublishInlineFieldKey,
+} from './publishInlineFields';
 
 type MissingFieldItem = PublishPublicCropPreview['missing_required_fields'][number];
-
-const EDITABLE_FIELD_KEYS: ReadonlySet<string> = new Set<PublishInlineFieldKey>([
-  'growth_duration_days',
-  'harvest_duration_days',
-  'standing_time_years',
-  'annual_harvest_window',
-]);
 
 interface PublishTimingGapsPanelProps {
   requiredFields: readonly MissingFieldItem[];
   stillMissingRequiredFields: readonly MissingFieldItem[];
-  recommendedFields: readonly MissingFieldItem[];
   drafts: PublishInlineFieldDrafts;
   errors: Readonly<Record<string, string>>;
   disabled?: boolean;
@@ -27,14 +23,9 @@ interface PublishTimingGapsPanelProps {
   onChange: (field: PublishInlineFieldKey, value: string) => void;
 }
 
-const inputSurfaceSx = {
-  '& .MuiInputBase-root': { bgcolor: 'background.paper' },
-};
-
 export function PublishTimingGapsPanel({
   requiredFields,
   stillMissingRequiredFields,
-  recommendedFields,
   drafts,
   errors,
   disabled = false,
@@ -47,6 +38,8 @@ export function PublishTimingGapsPanel({
     onChange('annual_harvest_window', nextStart || nextEnd ? `${nextStart}/${nextEnd}` : '');
   };
 
+  const requiredHelper = t('library.publishWizard.requiredFieldHelper');
+
   const renderFieldInput = (item: MissingFieldItem) => {
     switch (item.field) {
       case 'growth_duration_days':
@@ -56,54 +49,13 @@ export function PublishTimingGapsPanel({
             size="small"
             fullWidth
             type="number"
-            sx={inputSurfaceSx}
+            required
             label={t('form.growthDurationDays')}
             placeholder={t('form.growthDurationDaysPlaceholder')}
             value={drafts.growth_duration_days ?? ''}
             onChange={(event) => onChange('growth_duration_days', event.target.value)}
             error={Boolean(errors.growth_duration_days)}
-            helperText={errors.growth_duration_days}
-            disabled={disabled}
-            slotProps={{
-              inputLabel: { shrink: true },
-              htmlInput: { min: 1, step: 1, inputMode: 'numeric' },
-            }}
-          />
-        );
-      case 'harvest_duration_days':
-        return (
-          <TextField
-            key={item.field}
-            size="small"
-            fullWidth
-            type="number"
-            sx={inputSurfaceSx}
-            label={t('form.harvestDurationDays')}
-            placeholder={t('form.harvestDurationDaysPlaceholder')}
-            value={drafts.harvest_duration_days ?? ''}
-            onChange={(event) => onChange('harvest_duration_days', event.target.value)}
-            error={Boolean(errors.harvest_duration_days)}
-            helperText={errors.harvest_duration_days}
-            disabled={disabled}
-            slotProps={{
-              inputLabel: { shrink: true },
-              htmlInput: { min: 0, step: 1, inputMode: 'numeric' },
-            }}
-          />
-        );
-      case 'standing_time_years':
-        return (
-          <TextField
-            key={item.field}
-            size="small"
-            fullWidth
-            type="number"
-            sx={inputSurfaceSx}
-            label={t('siteHealth.fields.standing_time_years')}
-            value={drafts.standing_time_years ?? ''}
-            onChange={(event) => onChange('standing_time_years', event.target.value)}
-            error={Boolean(errors.standing_time_years)}
-            helperText={errors.standing_time_years}
+            helperText={errors.growth_duration_days ?? requiredHelper}
             disabled={disabled}
             slotProps={{
               inputLabel: { shrink: true },
@@ -113,36 +65,38 @@ export function PublishTimingGapsPanel({
         );
       case 'annual_harvest_window': {
         const yearlessProps = {
-          sx: { flex: 1, ...inputSurfaceSx },
+          sx: { flex: 1 },
+          required: true,
           size: 'small' as const,
           locale: resolveLocaleFromLanguage(language),
           monthLabel: t('annualHarvest.pickerMonth'),
           daysLabel: t('annualHarvest.pickerDays'),
         };
         return (
-          <Stack
-            key={item.field}
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1.5}
-          >
-            <YearlessDateField
-              {...yearlessProps}
-              label={t('annualHarvest.start')}
-              pickerLabel={t('annualHarvest.openStartPicker')}
-              value={windowStart === INVALID_HARVEST_DATE_DRAFT ? null : windowStart}
-              onChange={(value) => updateAnnualWindow(value ?? INVALID_HARVEST_DATE_DRAFT, windowEnd)}
-              error={errors['annual_harvest_window.start']}
-              disabled={disabled}
-            />
-            <YearlessDateField
-              {...yearlessProps}
-              label={t('annualHarvest.end')}
-              pickerLabel={t('annualHarvest.openEndPicker')}
-              value={windowEnd === INVALID_HARVEST_DATE_DRAFT ? null : windowEnd}
-              onChange={(value) => updateAnnualWindow(windowStart, value ?? INVALID_HARVEST_DATE_DRAFT)}
-              error={errors['annual_harvest_window.end']}
-              disabled={disabled}
-            />
+          <Stack key={item.field} spacing={0.5}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <YearlessDateField
+                {...yearlessProps}
+                label={t('annualHarvest.start')}
+                pickerLabel={t('annualHarvest.openStartPicker')}
+                value={windowStart === INVALID_HARVEST_DATE_DRAFT ? null : windowStart}
+                onChange={(value) => updateAnnualWindow(value ?? INVALID_HARVEST_DATE_DRAFT, windowEnd)}
+                error={errors['annual_harvest_window.start']}
+                disabled={disabled}
+              />
+              <YearlessDateField
+                {...yearlessProps}
+                label={t('annualHarvest.end')}
+                pickerLabel={t('annualHarvest.openEndPicker')}
+                value={windowEnd === INVALID_HARVEST_DATE_DRAFT ? null : windowEnd}
+                onChange={(value) => updateAnnualWindow(windowStart, value ?? INVALID_HARVEST_DATE_DRAFT)}
+                error={errors['annual_harvest_window.end']}
+                disabled={disabled}
+              />
+            </Stack>
+            <Typography variant="caption" color="text.secondary" sx={{ mx: 1.75 }}>
+              {requiredHelper}
+            </Typography>
           </Stack>
         );
       }
@@ -151,50 +105,23 @@ export function PublishTimingGapsPanel({
     }
   };
 
-  const editableRequired = requiredFields.filter((item) => EDITABLE_FIELD_KEYS.has(item.field));
-  const editableRecommended = recommendedFields.filter((item) => EDITABLE_FIELD_KEYS.has(item.field));
+  const editableRequired = requiredFields.filter((item) => INLINE_REQUIRED_FIELD_KEYS.has(item.field));
+  const otherMissing = stillMissingRequiredFields.filter((item) => !INLINE_REQUIRED_FIELD_KEYS.has(item.field));
 
-  if (!requiredFields.length && !editableRecommended.length) {
+  if (!editableRequired.length && !otherMissing.length) {
     return null;
   }
 
   return (
     <Stack spacing={1.5}>
-      {requiredFields.length > 0 ? (
-        <Alert
-          severity={stillMissingRequiredFields.length > 0 ? 'warning' : 'success'}
-          data-testid="publish-required-gaps-alert"
-          sx={{ '& .MuiAlert-message': { width: '100%' } }}
-        >
-          <Typography variant="body2">
-            {stillMissingRequiredFields.length > 0
-              ? t('library.publishWizard.requiredFieldsBlocking', {
-                fields: stillMissingRequiredFields.map((item) => t(item.label_key)).join(', '),
-              })
-              : t('library.publishWizard.requiredComplete')}
-          </Typography>
-          {editableRequired.length > 0 ? (
-            <Stack spacing={1.5} sx={{ mt: 1.5 }}>
-              {editableRequired.map(renderFieldInput)}
-            </Stack>
-          ) : null}
+      {otherMissing.length > 0 ? (
+        <Alert severity="warning" data-testid="publish-required-gaps-alert">
+          {t('library.publishWizard.requiredFieldsBlocking', {
+            fields: otherMissing.map((item) => t(item.label_key)).join(', '),
+          })}
         </Alert>
       ) : null}
-
-      {editableRecommended.length > 0 ? (
-        <Alert
-          severity="info"
-          data-testid="publish-recommended-gaps-alert"
-          sx={{ '& .MuiAlert-message': { width: '100%' } }}
-        >
-          <Typography variant="body2">
-            {t('library.publishWizard.recommendedFieldsInfo')}
-          </Typography>
-          <Stack spacing={1.5} sx={{ mt: 1.5 }}>
-            {editableRecommended.map(renderFieldInput)}
-          </Stack>
-        </Alert>
-      ) : null}
+      {editableRequired.map(renderFieldInput)}
     </Stack>
   );
 }
