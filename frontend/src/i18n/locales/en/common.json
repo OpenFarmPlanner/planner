@@ -223,10 +223,13 @@
   },
   "runtime": {
     "applicationUpdatedFallback": "The application could not be updated automatically. Please reload the page.",
-    "routeErrorFallback": "The page could not be restored automatically. Please reload the page.",
+    "routeErrorFallback": "The page could not be displayed.",
+    "sectionErrorFallback": "This section could not be displayed. Please reload the page or choose another section from the menu.",
     "serverUnavailable": "The server can't be reached right now. Please try again in a moment.",
     "reloadAction": "Reload page",
-    "retryAction": "Try again"
+    "retryAction": "Try again",
+    "goToDashboardAction": "Go to dashboard",
+    "goToHomeAction": "Home"
   },
   "language": {
     "label": "Language",

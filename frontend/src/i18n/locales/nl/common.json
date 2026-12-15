@@ -223,10 +223,13 @@
   },
   "runtime": {
     "applicationUpdatedFallback": "De toepassing kon niet automatisch worden bijgewerkt. Laad de pagina opnieuw.",
-    "routeErrorFallback": "De pagina kon niet automatisch worden hersteld. Laad de pagina opnieuw.",
+    "routeErrorFallback": "De pagina kon niet worden weergegeven.",
+    "sectionErrorFallback": "Dit onderdeel kon niet worden weergegeven. Laad de pagina opnieuw of kies een ander onderdeel in het menu.",
     "serverUnavailable": "De server is momenteel niet bereikbaar. Probeer het over een ogenblik opnieuw.",
     "reloadAction": "Pagina opnieuw laden",
-    "retryAction": "Opnieuw proberen"
+    "retryAction": "Opnieuw proberen",
+    "goToDashboardAction": "Naar overzicht",
+    "goToHomeAction": "Naar startpagina"
   },
   "language": {
     "label": "Taal",
