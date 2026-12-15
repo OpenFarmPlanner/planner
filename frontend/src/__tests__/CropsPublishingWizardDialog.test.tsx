@@ -990,6 +990,7 @@ describe('CropsPublishingWizardDialog', () => {
       await selectSpeciesOption('Tomate');
 
       const hints = await screen.findByTestId('publish-name-hints');
+      expect(within(hints).getByText(/Für diese Kulturart gibt es bereits ähnliche Sortennamen/)).toBeInTheDocument();
       expect(within(hints).getByText('Möhre (Nantaise 2/Milan)')).toBeInTheDocument();
       expect(within(hints).getByText(/Zusammengesetzter Name: „Nantaise 2\/Milan“/)).toBeInTheDocument();
       expect(within(hints).getByRole('link', { name: 'Eintrag ansehen' }))
@@ -1099,6 +1100,8 @@ describe('CropsPublishingWizardDialog', () => {
 
       const hints = await screen.findByTestId('publish-name-hints');
       expect(within(hints).getByText(/Der Sortenname entspricht dem Namen der Kulturart/)).toBeInTheDocument();
+      expect(within(hints).queryByText(/Für diese Kulturart gibt es bereits ähnliche Sortennamen/)).toBeNull();
+      expect(within(hints).getByRole('textbox', { name: /Warum ist es eine eigene Sorte/ })).toBeInTheDocument();
       expect(within(hints).queryByRole('button', { name: 'Mit diesem Eintrag verknüpfen' })).toBeNull();
       expect(await findEnabledPublishButton()).toBeEnabled();
     });
