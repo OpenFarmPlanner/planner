@@ -426,6 +426,18 @@ def _eligible_compared_fields(
     return fields
 
 
+def _classify_library_empty(
+    *, field: str, has_baseline: bool, baseline_value: Any
+) -> tuple[str, str | None, bool]:
+    """Classify a local value whose library counterpart is empty."""
+    if not has_baseline:
+        return CLASSIFICATION_CONFLICT, CONFLICT_REASON_MISSING_BASELINE, True
+    if _is_empty_effective_value(field, baseline_value):
+        # The library never had a value here: nothing was removed.
+        return _CLASSIFICATION_LOCAL_ONLY, None, False
+    return CLASSIFICATION_CONFLICT, CONFLICT_REASON_LIBRARY_REMOVED, True
+
+
 def _classify_field_difference(
     *,
     field: str,
@@ -440,12 +452,9 @@ def _classify_field_difference(
     remote_empty = _is_empty_effective_value(field, public_value)
 
     if remote_empty and not local_empty:
-        if not has_baseline:
-            return CLASSIFICATION_CONFLICT, CONFLICT_REASON_MISSING_BASELINE, True
-        if _is_empty_effective_value(field, baseline_value):
-            # The library never had a value here: nothing was removed.
-            return _CLASSIFICATION_LOCAL_ONLY, None, False
-        return CLASSIFICATION_CONFLICT, CONFLICT_REASON_LIBRARY_REMOVED, True
+        return _classify_library_empty(
+            field=field, has_baseline=has_baseline, baseline_value=baseline_value
+        )
 
     if local_empty and not remote_empty:
         if has_baseline:
