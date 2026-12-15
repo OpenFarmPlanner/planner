@@ -1389,7 +1389,9 @@ export function CropsPublishingWizardDialog({
           {showNameHints ? (
             <Alert severity="info" data-testid="publish-name-hints">
               <Stack spacing={1}>
-                <Typography variant="body2">{t('library.nameHints.intro')}</Typography>
+                {nameSuggestions.length > 0 ? (
+                  <Typography variant="body2">{t('library.nameHints.intro')}</Typography>
+                ) : null}
                 <PublicCropNameHintList
                   suggestions={nameSuggestions}
                   typeNameMatch={typeNameMatch}

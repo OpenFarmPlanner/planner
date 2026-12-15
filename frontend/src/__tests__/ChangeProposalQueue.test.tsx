@@ -827,6 +827,25 @@ describe('ChangeProposalQueue field-group review', () => {
       .toHaveAttribute('href', '/app/crop-library?cropId=91');
   });
 
+  it('omits the similarity heading for a type-name-only match (#2650)', async () => {
+    const user = userEvent.setup();
+    const item = proposal({ id: 22 });
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(groupReview(item, {
+        name_suggestions: [],
+        type_name_match: { name: 'Möhre', source: 'name', language_code: '' },
+        contributor_note: 'Andere Züchtung',
+      })),
+    });
+    await openReview(user);
+
+    const hints = await within(dialog()).findByTestId('proposal-name-hints');
+    expect(within(hints).queryByText('Mögliche Dubletten nach Namensähnlichkeit')).toBeNull();
+    expect(within(hints).getByText(/Der Sortenname entspricht dem Namen der Kulturart/)).toBeVisible();
+    expect(within(hints).getByText('Anmerkung der einreichenden Person: Andere Züchtung')).toBeVisible();
+  });
+
   it('shows no name hint box for an ordinary review', async () => {
     const user = userEvent.setup();
     const item = proposal({ id: 21 });
