@@ -26,6 +26,7 @@ def _request_fingerprint(
     season_id: int | None,
     source_project_id: int | None,
     raw_areas: list[Any],
+    replace_default_location_id: int | None,
 ) -> str:
     canonical = json.dumps(
         {
@@ -33,6 +34,7 @@ def _request_fingerprint(
             'season_id': season_id,
             'source_project_id': source_project_id,
             'areas': raw_areas,
+            'replace_default_location_id': replace_default_location_id,
         },
         sort_keys=True,
         separators=(',', ':'),
@@ -240,6 +242,16 @@ def _write_plan(project: Project, season: Season | None, plan: PreviewPlan) -> d
     }
 
 
+def _agreed_default_location(
+    plan: PreviewPlan, replace_default_location_id: int | None,
+) -> Location | None:
+    """The untouched default location the grower agreed to replace, if it still qualifies."""
+    location = plan.replaceable_default_location
+    if location is None or location.pk != replace_default_location_id:
+        return None
+    return location
+
+
 def apply_growing_area_import(
     project: Project,
     season: Season | None,
@@ -249,25 +261,42 @@ def apply_growing_area_import(
     actor_id: int,
     actor_label: str,
     source_project_id: int | None = None,
+    replace_default_location_id: int | None = None,
 ) -> dict[str, Any]:
-    """Revalidate under lock and atomically commit new growing areas in one batch."""
+    """Revalidate under lock and atomically commit new growing areas in one batch.
+
+    ``replace_default_location_id`` names the untouched default location the grower agreed
+    to replace; it is removed in the same transaction and history batch only when the
+    revalidated plan still finds it replaceable (#2639).
+    """
     fingerprint = _request_fingerprint(
         project.pk, season.pk if season else None, source_project_id, raw_areas,
+        replace_default_location_id,
     )
 
     def _run() -> dict[str, Any]:
         lock_crop_layout_project(project.pk)
+        if replace_default_location_id is not None:
+            # Hold the row so no edit slips in between the untouched check and the removal.
+            list(Location.objects.select_for_update().filter(
+                project=project, pk=replace_default_location_id,
+            ))
         plan = build_preview_plan(
             project, season, raw_areas, source_project_id=source_project_id,
         )
         summary = plan.summary()
         if summary['error'] > 0 or summary['conflict'] > 0:
             raise GrowingAreaImportBlockedError(plan.as_dict())
+        agreed_location = _agreed_default_location(plan, replace_default_location_id)
         created_ids = (
             _write_plan(project, season, plan)
             if summary['create'] > 0
             else {'locations': [], 'fields': [], 'beds': []}
         )
+        replaced = None
+        if agreed_location is not None:
+            replaced = {'id': agreed_location.pk, 'name': agreed_location.name}
+            agreed_location.delete()
         batch = current_revision_batch()
         return {
             'source': 'growing_area_import',
@@ -279,6 +308,7 @@ def apply_growing_area_import(
             'bed_count': len(created_ids['beds']),
             'season_label': season.label if season is not None else None,
             'created_ids': created_ids,
+            'replaced_default_location': replaced,
             'project': {'id': project.pk, 'name': project.name},
             'season': plan.as_dict()['season'],
         }

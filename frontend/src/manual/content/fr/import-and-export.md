@@ -21,6 +21,8 @@ Sur la page **Surfaces de culture**, vous pouvez exporter les sites, parcelles e
 
 Les surfaces existantes identiques sont ignorées ; les écarts sont signalés comme conflits sans écraser vos données. Un import terminé peut être annulé en une seule étape depuis l’**Historique du projet**.
 
+Un nouveau projet contient un site vide portant le nom du projet. Si votre fichier apporte ses propres sites et que vous n’avez jamais utilisé ce site, l’aperçu affiche une case à cocher (cochée par défaut) : « Le site vide « … » sera remplacé par les sites du fichier. » Décochez-la pour conserver le site. Le remplacement fait partie de l’import et est annulé avec lui.
+
 ## Exporter et importer des plans de culture
 
 Sur la page **Plans de culture**, vous pouvez exporter la vue actuelle, la saison active ou toutes les saisons au format **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, puis les réimporter :

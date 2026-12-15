@@ -21,6 +21,8 @@ Op de pagina **Teeltoppervlakken** kun je locaties, percelen en bedden exportere
 
 Ongewijzigde bestaande oppervlakken worden overgeslagen; afwijkingen worden als conflict gemeld en niet overschreven. Een voltooide import kan als één stap ongedaan worden gemaakt via de **Projectgeschiedenis**.
 
+Een nieuw project bevat een lege locatie met de naam van het project. Brengt je bestand eigen locaties mee en heb je die locatie nog nooit gebruikt, dan toont het voorbeeld een selectievakje (standaard aangevinkt): ‘De lege locatie ‘…’ wordt vervangen door de locaties uit het bestand.’ Vink het uit om de locatie te behouden. Het vervangen hoort bij de import en wordt samen met de import ongedaan gemaakt.
+
 ## Teeltplannen exporteren en importeren
 
 Op de pagina **Teeltplannen** kun je de huidige weergave, het actieve seizoen of alle seizoenen exporteren als **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** of **JSON**, en weer importeren:

@@ -189,4 +189,89 @@ describe('GrowingAreaImportDialog', () => {
     expect(importButton).toBeDisabled();
     expect(screen.getByText(/Konflikte mit bestehenden Flächen/)).toBeInTheDocument();
   });
+
+  describe('replacing the untouched default location', () => {
+    const previewWith = (replaceable: { id: number; name: string } | null, canApply = true) => ({
+      data: {
+        project: { id: 5, name: 'Hof Sonnenacker' },
+        season: null,
+        view_date: '2026-01-01',
+        summary: {
+          total: 1, create: 1, skip: 0, conflict: 0, error: 0,
+          locations_to_create: 1, fields_to_create: 0, beds_to_create: 0,
+        },
+        can_apply: canApply,
+        replaceable_default_location: replaceable,
+        items: [
+          {
+            index: 0, type: 'location', name: 'Nordhof', location: 'Nordhof', field: null, bed: null,
+            status: 'create', matched_id: null, source_sheet: null, source_row: 1,
+            conflicts: [], errors: [],
+          },
+        ],
+      },
+    });
+
+    const openPreview = async (replaceable: { id: number; name: string } | null, canApply = true) => {
+      const user = userEvent.setup();
+      vi.mocked(growingAreaImportAPI.preview).mockResolvedValue(previewWith(replaceable, canApply) as never);
+      vi.mocked(growingAreaImportAPI.apply).mockResolvedValue({
+        data: { created_count: 1, skipped_count: 0, replaced_default_location: replaceable },
+      } as never);
+      const onImported = vi.fn().mockResolvedValue(undefined);
+      const { container } = render(
+        <GrowingAreaImportDialog
+          open
+          projectId={5}
+          projectName="Hof Sonnenacker"
+          season={null}
+          onClose={vi.fn()}
+          onImported={onImported}
+        />,
+      );
+      const content = JSON.stringify({
+        format: 'openfarmplanner.growing_areas',
+        schema_version: 1,
+        areas: [{ type: 'location', name: 'Nordhof' }],
+      });
+      const file = new File([content], 'areas.json', { type: 'application/json' });
+      Object.defineProperty(file, 'arrayBuffer', {
+        value: async () => new TextEncoder().encode(content).buffer,
+      });
+      const input = container.ownerDocument.querySelector('input[type="file"]') as HTMLInputElement;
+      await user.upload(input, file);
+      await waitFor(() => expect(growingAreaImportAPI.preview).toHaveBeenCalledTimes(1));
+      return { user, onImported };
+    };
+
+    it('shows the line with a checked, labelled checkbox and sends the location id on apply', async () => {
+      const { user, onImported } = await openPreview({ id: 11, name: 'Hof Sonnenacker' });
+      const checkbox = await screen.findByRole('checkbox', {
+        name: 'Der leere Standort ‚Hof Sonnenacker‘ wird durch die Standorte aus der Datei ersetzt.',
+      });
+      expect(checkbox).toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Importieren' }));
+      await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(growingAreaImportAPI.apply).mock.calls[0][0]).toMatchObject({
+        replace_default_location_id: 11,
+      });
+    });
+
+    it('toggles with the keyboard and keeps the location when unchecked', async () => {
+      const { user, onImported } = await openPreview({ id: 11, name: 'Hof Sonnenacker' });
+      const checkbox = await screen.findByRole('checkbox');
+      checkbox.focus();
+      await user.keyboard(' ');
+      expect(checkbox).not.toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Importieren' }));
+      await waitFor(() => expect(onImported).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(growingAreaImportAPI.apply).mock.calls[0][0].replace_default_location_id).toBeNull();
+    });
+
+    it('shows no line when the preview offers no replacement', async () => {
+      await openPreview(null);
+      await screen.findByRole('button', { name: 'Importieren' });
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    });
+  });
 });

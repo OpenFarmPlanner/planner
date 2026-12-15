@@ -201,3 +201,41 @@ imported or mutated by this workflow:
 - **Session-only API:** the preview and apply endpoints are session-authenticated
   and require active project membership (`X-Project-Id`); they are not exposed
   on project API tokens or MCP.
+
+## Replacing the untouched default location (#2639)
+
+Every new project gets one location named after it (`perform_create` in
+`farm/projects/views.py`, the list fallback `ensure_active_project_location`). A file
+that brings its own locations would leave that location behind, empty. The preview
+therefore offers to replace it:
+
+- **Offer:** `replaceable_default_location` (`{id, name}` or `null`) in the preview
+  response, decided by `find_replaceable_default_location`
+  (`farm/services/growing_area_import/default_location.py`) on the same plan that apply
+  revalidates. The line appears only when the import can be applied, creates at least
+  one location, and still leaves the default location empty.
+- **"Untouched" is decided conservatively; any doubt means no offer.** All of these must
+  hold: it is the project's only location and the project has no parcels, beds or
+  layouts; no stored value differs from what a new location starts with (measurements,
+  boundary, coordinates, texts, site conditions, path spacing and snapping; only the
+  name is free); `updated_at` is within seconds of `created_at`; its revision history
+  holds nothing but `created` entries (a rename or any other edit leaves an `updated`
+  one); the manual-deletion guard (`area_removal_preserves_records`: planting plans,
+  tasks, dated geometry changes) finds nothing to keep; and a deletion cascades to
+  nothing but its own setup geometry version. No file entry may match, fill or name it
+  (same location name, parcels or beds placed in it), so a file that reuses the default
+  location's name keeps today's matching behavior.
+- **Apply:** `POST /api/growing-area-imports/apply/` takes the optional
+  `replace_default_location_id` (the id shown in the preview; part of the request
+  fingerprint). The row is locked, the plan is revalidated and the location is deleted
+  after the new areas are created, inside the same transaction and import batch. The
+  deletion is recorded like any other change of the batch (a `deleted` revision), so
+  Project History shows it and undoing the import restores the location. A stale or
+  different id is ignored; the response reports `replaced_default_location`.
+- **Frontend:** the dialog shows the checkbox (checked by default) and sends the id
+  only while it is checked. After a replacement, `forgetRemovedLocation`
+  (`components/hierarchy/removedLocationState.ts`) removes the session-persisted
+  references to the removed location (Graphic selection and camera, expanded rows,
+  list filters, workspace origins). The location-list fallback never recreates the
+  location because the project has locations after the import.
+
