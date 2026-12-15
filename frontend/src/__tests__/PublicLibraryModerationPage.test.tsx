@@ -28,6 +28,7 @@ const apiMocks = vi.hoisted(() => ({
   approveChangeProposal: vi.fn(),
   rejectChangeProposal: vi.fn(),
   undoRejectChangeProposal: vi.fn(),
+  reopenChangeProposal: vi.fn(),
   liveContributions: vi.fn(),
   markLiveContributionsSeen: vi.fn(),
   liveContributionRevertPreview: vi.fn(),
@@ -139,6 +140,7 @@ vi.mock('../api/api', () => ({
     approveChangeProposal: apiMocks.approveChangeProposal,
     rejectChangeProposal: apiMocks.rejectChangeProposal,
     undoRejectChangeProposal: apiMocks.undoRejectChangeProposal,
+    reopenChangeProposal: apiMocks.reopenChangeProposal,
     liveContributions: apiMocks.liveContributions,
     markLiveContributionsSeen: apiMocks.markLiveContributionsSeen,
     liveContributionRevertPreview: apiMocks.liveContributionRevertPreview,
@@ -1387,5 +1389,104 @@ describe('PublicLibraryModerationPage', () => {
       direct_publication_enabled: false, reason: 'Spamwelle', expected_enabled: true,
     }));
     expect(await within(panel).findByTestId('direct-publication-paused')).toBeInTheDocument();
+  });
+
+  it('switches the contributions queue to Rejected and reopens a rejected proposal (#2603)', async () => {
+    const user = userEvent.setup();
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const onSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+
+    const rejectedItem = {
+      id: 91,
+      public_crop: 42,
+      public_crop_label: 'Spinat (Matador)',
+      public_crop_name: 'Spinat',
+      kind: 'edit',
+      status: 'rejected',
+      proposed_by_label: 'Mara',
+      reviewed_by_label: 'Mod',
+      reviewed_at: '2026-12-14T11:00:00Z',
+      review_note: 'Versehentlich abgelehnt',
+      created_at: '2026-12-14T09:00:00Z',
+      updated_at: '2026-12-14T11:00:00.123456Z',
+      revision: 2,
+      proposed_data: { notes: 'Gute Sorte' },
+    };
+    apiMocks.pendingChangeProposals.mockImplementation((params?: { status?: string }) => (
+      params?.status === 'rejected'
+        ? Promise.resolve({ data: { results: [rejectedItem] } })
+        : Promise.resolve({ data: { results: [] } })
+    ));
+    apiMocks.reopenChangeProposal.mockResolvedValueOnce({ data: { ...rejectedItem, status: 'pending' } });
+
+    try {
+      render(<PublicLibraryModerationPage />);
+      const rejectedTab = await screen.findByRole('button', { name: 'Abgelehnt' });
+      await user.click(rejectedTab);
+
+      await waitFor(() => expect(apiMocks.pendingChangeProposals).toHaveBeenCalledWith({ status: 'rejected' }));
+      expect(await screen.findByText('Spinat (Matador)')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Wieder öffnen' }));
+      await waitFor(() => expect(apiMocks.reopenChangeProposal).toHaveBeenCalledWith(42, 91, {
+        expected_proposal_updated_at: '2026-12-14T11:00:00.123456Z',
+        expected_proposal_revision: 2,
+      }));
+      expect(snackbars).toContainEqual(expect.objectContaining({
+        message: 'Der Beitrag wurde wieder als offen in die Warteschlange verschoben.',
+        severity: 'success',
+      }));
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+    }
+  });
+
+  it('shows a localized conflict error and reloads when reopening fails with a state conflict (#2603)', async () => {
+    const user = userEvent.setup();
+    const snackbars: GlobalSnackbarDetail[] = [];
+    const onSnackbar = (event: Event) => snackbars.push((event as CustomEvent<GlobalSnackbarDetail>).detail);
+    window.addEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+
+    const rejectedItem = {
+      id: 92,
+      public_crop: 42,
+      public_crop_label: 'Spinat (Conflict)',
+      public_crop_name: 'Spinat',
+      kind: 'edit',
+      status: 'rejected',
+      proposed_by_label: 'Mara',
+      reviewed_by_label: 'Mod',
+      reviewed_at: '2026-12-14T11:00:00Z',
+      created_at: '2026-12-14T09:00:00Z',
+      updated_at: '2026-12-14T11:00:00.123456Z',
+      revision: 1,
+      proposed_data: { notes: 'Konflikt' },
+    };
+    apiMocks.pendingChangeProposals.mockImplementation((params?: { status?: string }) => (
+      params?.status === 'rejected'
+        ? Promise.resolve({ data: { results: [rejectedItem] } })
+        : Promise.resolve({ data: { results: [] } })
+    ));
+    apiMocks.reopenChangeProposal.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: 'proposal_reopen_conflict' } },
+    });
+
+    try {
+      render(<PublicLibraryModerationPage />);
+      await user.click(await screen.findByRole('button', { name: 'Abgelehnt' }));
+      expect(await screen.findByText('Spinat (Conflict)')).toBeInTheDocument();
+      const callsBefore = apiMocks.pendingChangeProposals.mock.calls.length;
+
+      await user.click(screen.getByRole('button', { name: 'Wieder öffnen' }));
+      await waitFor(() => expect(snackbars).toContainEqual(expect.objectContaining({
+        message: 'Dieser Beitrag kann nicht wieder geöffnet werden, weil sich sein Status oder der zugehörige Eintrag inzwischen geändert hat.',
+        severity: 'error',
+      })));
+      await waitFor(() => expect(apiMocks.pendingChangeProposals.mock.calls.length).toBeGreaterThan(callsBefore));
+    } finally {
+      window.removeEventListener(GLOBAL_SNACKBAR_EVENT, onSnackbar);
+    }
   });
 });

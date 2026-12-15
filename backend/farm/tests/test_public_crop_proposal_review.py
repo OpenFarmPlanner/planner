@@ -1514,3 +1514,310 @@ class PublicCropProposalRejectionUndoTest(ProposalReviewCase):
         self.assertEqual(
             second_proposal.active_dedupe_key, edit_dedupe_key(self.contributor.pk, entry.pk),
         )
+
+
+class PublicCropProposalReopenTest(ProposalReviewCase):
+    """List rejected proposals and reopen them back to pending (#2603)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.contributor_client = APIClient()
+        self.contributor_client.force_authenticate(user=self.contributor)
+        self.other_moderator = User.objects.create_user(
+            username='other-reopen-mod', email='other-reopen-mod@example.com',
+            password='pw', is_active=True,
+        )
+        grant_public_library_moderator_access(self.other_moderator)
+        self.other_moderator_client = APIClient()
+        self.other_moderator_client.force_authenticate(user=self.other_moderator)
+
+    def _reject(self, proposal: PublicCropChangeProposal, review_note: str = 'Accidental reject.'):
+        return self.client.post(
+            f'{API}{proposal.public_crop_id}/change-proposals/{proposal.pk}/reject/',
+            {'review_note': review_note},
+            format='json',
+        )
+
+    def _reopen(
+        self,
+        proposal: PublicCropChangeProposal,
+        body: dict[str, Any] | None = None,
+        *,
+        client: APIClient | None = None,
+    ):
+        return (client or self.client).post(
+            f'{API}{proposal.public_crop_id}/change-proposals/{proposal.pk}/reopen/',
+            body or {},
+            format='json',
+        )
+
+    def test_list_rejected_proposals_permissions_ordering_and_validation(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        entry_a = self._entry('A')
+        entry_b = self._entry('B')
+        older = self._submit(entry_a, {'notes': 'Older rejected'})
+        newer = self._submit(entry_b, {'notes': 'Newer rejected'})
+        still_pending = self._submit(entry_a, {'notes': 'Pending'})
+
+        self.assertEqual(self._reject(older, 'First').status_code, status.HTTP_200_OK)
+        self.assertEqual(self._reject(newer, 'Second').status_code, status.HTTP_200_OK)
+
+        now = timezone.now()
+        PublicCropChangeProposal.objects.filter(pk=older.pk).update(
+            reviewed_at=now - timedelta(hours=2),
+        )
+        PublicCropChangeProposal.objects.filter(pk=newer.pk).update(
+            reviewed_at=now - timedelta(minutes=5),
+        )
+
+        # Non-moderator is forbidden.
+        forbidden = self.contributor_client.get(f'{API}pending-change-proposals/?status=rejected')
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Invalid status is rejected with 400.
+        invalid = self.client.get(f'{API}pending-change-proposals/?status=approved')
+        self.assertEqual(invalid.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(invalid.data['code'], 'invalid_status')
+
+        # Default (pending) lists only pending proposals.
+        pending_resp = self.client.get(f'{API}pending-change-proposals/')
+        self.assertEqual(pending_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual([item['id'] for item in pending_resp.data['results']], [still_pending.pk])
+
+        # Rejected view lists most-recently-rejected first.
+        rejected_resp = self.client.get(f'{API}pending-change-proposals/?status=rejected')
+        self.assertEqual(rejected_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [item['id'] for item in rejected_resp.data['results']],
+            [newer.pk, older.pk],
+        )
+
+    def test_reopen_edit_proposal_deletes_unread_notification_and_sends_no_new_notification(self):
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+        from notifications.models import Notification
+
+        entry = self._entry(notes='Original live notes')
+        proposal = self._submit(entry, {'notes': 'Proposed improvement'})
+        reject_resp = self._reject(proposal, review_note='Mistake')
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK, reject_resp.data)
+
+        proposal.refresh_from_db()
+        notif_id = proposal.rejection_notification_id
+        self.assertIsNotNone(notif_id)
+
+        # Reopen after the 12-second undo window expires, even by another moderator.
+        later = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 60)
+        with mock.patch('django.utils.timezone.now', return_value=later):
+            reopen_resp = self._reopen(
+                proposal,
+                {
+                    'expected_proposal_updated_at': reject_resp.data['updated_at'],
+                    'expected_proposal_revision': reject_resp.data['revision'],
+                },
+                client=self.other_moderator_client,
+            )
+
+        self.assertEqual(reopen_resp.status_code, status.HTTP_200_OK, reopen_resp.data)
+        self.assertEqual(reopen_resp.data['status'], PublicCropChangeProposal.STATUS_PENDING)
+        proposal.refresh_from_db()
+        entry.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+        self.assertEqual(proposal.proposed_data, {'notes': 'Proposed improvement'})
+        self.assertIsNone(proposal.reviewed_by)
+        self.assertIsNone(proposal.reviewed_at)
+        self.assertEqual(proposal.review_note, '')
+        self.assertIsNone(proposal.rejection_notification_id)
+        self.assertIsNone(proposal.rejection_undo_token)
+        # Live entry stays untouched until approved.
+        self.assertEqual(entry.notes, 'Original live notes')
+        # Unread rejection notification was deleted silently and no new notification was sent.
+        self.assertFalse(Notification.objects.filter(pk=notif_id).exists())
+        self.assertEqual(
+            Notification.objects.filter(
+                recipient=self.contributor,
+                notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+            ).count(),
+            0,
+        )
+
+    def test_reopen_preserves_read_rejection_notification_and_later_approval_notifies(self):
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+        from notifications.models import Notification
+
+        entry = self._entry(notes='Original')
+        proposal = self._submit(entry, {'notes': 'Better notes'})
+        reject_resp = self._reject(proposal, review_note='Rejected initially')
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK)
+
+        proposal.refresh_from_db()
+        notif_id = proposal.rejection_notification_id
+        self.assertIsNotNone(notif_id)
+        Notification.objects.filter(pk=notif_id).update(is_read=True)
+
+        later = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 120)
+        with mock.patch('django.utils.timezone.now', return_value=later):
+            reopen_resp = self._reopen(
+                proposal,
+                {
+                    'expected_proposal_updated_at': reject_resp.data['updated_at'],
+                    'expected_proposal_revision': reject_resp.data['revision'],
+                },
+            )
+
+        self.assertEqual(reopen_resp.status_code, status.HTTP_200_OK, reopen_resp.data)
+        # Already-read rejection notification stays intact, and no new notification is created.
+        self.assertTrue(Notification.objects.filter(pk=notif_id, is_read=True).exists())
+        self.assertEqual(
+            Notification.objects.filter(
+                recipient=self.contributor,
+                notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+            ).count(),
+            1,
+        )
+
+        # Approving afterward sends the normal approval notification.
+        approve_resp = self._approve(proposal)
+        self.assertEqual(approve_resp.status_code, status.HTTP_200_OK, approve_resp.data)
+        self.assertEqual(
+            Notification.objects.filter(
+                recipient=self.contributor,
+                notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+            ).count(),
+            2,
+        )
+        latest = (
+            Notification.objects.filter(
+                recipient=self.contributor,
+                notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
+            )
+            .order_by('-id')
+            .first()
+        )
+        self.assertIsNotNone(latest)
+        self.assertEqual(latest.context['status'], PublicCropChangeProposal.STATUS_APPROVED)
+
+    def test_reopen_new_publish_restores_draft_and_subsequent_approval_publishes(self):
+        from datetime import timedelta
+        from unittest import mock
+
+        from django.utils import timezone
+
+        from farm.services.public_crop_proposals import REJECTION_UNDO_WINDOW_SECONDS
+
+        draft = PublicCrop.objects.create(
+            name='Spinat',
+            variety='Matador Reopen',
+            status=PublicCrop.STATUS_DRAFT,
+            crop_species=self.species,
+            created_by=self.contributor,
+        )
+        proposal = PublicCropChangeProposal.objects.create(
+            public_crop=draft,
+            proposed_by=self.contributor,
+            summary='New variety',
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            proposed_data={'_source_crop_id': None, '_publish_as_general': False},
+        )
+
+        reject_resp = self._reject(proposal, review_note='Accidental reject of draft')
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK)
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, PublicCrop.STATUS_REMOVED)
+
+        # Rejected new_publish proposal is visible in the rejected queue listing.
+        rejected_list = self.client.get(f'{API}pending-change-proposals/?status=rejected')
+        self.assertEqual(rejected_list.status_code, status.HTTP_200_OK)
+        self.assertIn(proposal.pk, [item['id'] for item in rejected_list.data['results']])
+
+        later = timezone.now() + timedelta(seconds=REJECTION_UNDO_WINDOW_SECONDS + 30)
+        with mock.patch('django.utils.timezone.now', return_value=later):
+            reopen_resp = self._reopen(
+                proposal,
+                {
+                    'expected_proposal_updated_at': reject_resp.data['updated_at'],
+                    'expected_proposal_revision': reject_resp.data['revision'],
+                },
+            )
+        self.assertEqual(reopen_resp.status_code, status.HTTP_200_OK, reopen_resp.data)
+        draft.refresh_from_db()
+        proposal.refresh_from_db()
+        self.assertEqual(draft.status, PublicCrop.STATUS_DRAFT)
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_PENDING)
+
+        # Subsequent approval publishes the entry normally.
+        approve_resp = self._approve(proposal)
+        self.assertEqual(approve_resp.status_code, status.HTTP_200_OK, approve_resp.data)
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, PublicCrop.STATUS_PUBLISHED)
+
+    def test_reopen_permissions_and_conflict_guards(self):
+        entry = self._entry(notes='Base')
+        proposal = self._submit(entry, {'notes': 'Proposed'})
+        reject_resp = self._reject(proposal)
+        self.assertEqual(reject_resp.status_code, status.HTTP_200_OK)
+
+        # Non-moderator is forbidden.
+        forbidden = self._reopen(proposal, client=self.contributor_client)
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Optimistic concurrency mismatch refuses without mutating.
+        stale = self._reopen(proposal, {'expected_proposal_revision': 999})
+        self.assertEqual(stale.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(stale.data['code'], 'proposal_reopen_conflict')
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_REJECTED)
+
+        # Reopening an edit proposal whose target entry was removed is refused.
+        entry.status = PublicCrop.STATUS_REMOVED
+        entry.save(update_fields=['status'])
+        removed_target = self._reopen(proposal)
+        self.assertEqual(removed_target.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(removed_target.data['code'], 'proposal_reopen_conflict')
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, PublicCropChangeProposal.STATUS_REJECTED)
+        entry.status = PublicCrop.STATUS_PUBLISHED
+        entry.save(update_fields=['status'])
+
+        # Pending, approved, partially approved, and withdrawn proposals cannot be reopened.
+        pending_proposal = self._submit(entry, {'notes': 'Still pending'})
+        pending_reopen = self._reopen(pending_proposal)
+        self.assertEqual(pending_reopen.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(pending_reopen.data['code'], 'reopen_not_rejected')
+
+        approved_proposal = self._submit(entry, {'notes': 'Approved'})
+        self.assertEqual(self._approve(approved_proposal).status_code, status.HTTP_200_OK)
+        approved_reopen = self._reopen(approved_proposal)
+        self.assertEqual(approved_reopen.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(approved_reopen.data['code'], 'reopen_not_rejected')
+
+        # Restored new_publish draft cannot be reopened.
+        draft = PublicCrop.objects.create(
+            name='Spinat', variety='Restored Draft', status=PublicCrop.STATUS_DRAFT,
+            crop_species=self.species, created_by=self.contributor,
+        )
+        draft_proposal = PublicCropChangeProposal.objects.create(
+            public_crop=draft, proposed_by=self.contributor, summary='New draft',
+            kind=PublicCropChangeProposal.KIND_NEW_PUBLISH,
+            proposed_data={'_source_crop_id': None, '_publish_as_general': False},
+        )
+        self.assertEqual(self._reject(draft_proposal).status_code, status.HTTP_200_OK)
+        restore_resp = self.other_moderator_client.post(f'{API}{draft.pk}/restore/')
+        self.assertEqual(restore_resp.status_code, status.HTTP_200_OK)
+        draft_conflict = self._reopen(draft_proposal)
+        self.assertEqual(draft_conflict.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(draft_conflict.data['code'], 'proposal_reopen_conflict')
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, PublicCrop.STATUS_PUBLISHED)

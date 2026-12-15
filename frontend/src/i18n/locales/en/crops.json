@@ -1486,7 +1486,8 @@
           "entry": "Entry",
           "kind": "Type",
           "field": "Field",
-          "value": "Proposed value"
+          "value": "Proposed value",
+          "rejectedAt": "Rejected"
         },
         "noFieldChanges": "No field changes included.",
         "reviewNote": "Feedback for the contributor (optional)",
@@ -1632,7 +1633,21 @@
           "possible_duplicate": "possible duplicate",
           "identity_ambiguous": "assignment not unique",
           "entry_not_published": "entry not published"
-        }
+        },
+        "statusFilter": {
+          "label": "Contribution status",
+          "pending": "Pending",
+          "rejected": "Rejected"
+        },
+        "rejectedIntro": "Rejected contributions, most recently rejected first. Accidentally rejected contributions can be returned to the pending queue here.",
+        "rejectedEmpty": "No rejected contributions.",
+        "viewDetails": "Details",
+        "reopen": "Reopen",
+        "rejectedBy": "Rejected by {{name}} on {{date}}",
+        "rejectedNote": "Note: {{note}}",
+        "reopenSuccess": "The contribution was returned to the pending queue.",
+        "reopenConflict": "This contribution cannot be reopened because its status or target entry has changed.",
+        "reopenError": "The contribution could not be reopened."
       },
       "speciesAliases": {
         "title": "Crop species aliases",

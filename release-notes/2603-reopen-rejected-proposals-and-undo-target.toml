@@ -1,0 +1,31 @@
+id = "reopen-rejected-proposals-and-undo-target"
+category = "improved"
+highlight = false
+
+[text.de]
+title = "Abgelehnte Bibliotheksbeiträge wieder öffnen und größeres Rückgängig-Ziel"
+summary = "Moderatoren können abgelehnte Kulturbibliotheks-Beiträge filtern und still wieder öffnen; der Rückgängig-Button ist nun mind. 44 × 44 px groß."
+
+[text.en]
+title = "Reopen rejected library contributions and larger Undo tap target"
+summary = "Moderators can filter rejected crop-library contributions and silently reopen them to pending; the Undo snackbar button now meets the 44 × 44 px target."
+
+[text.fr]
+title = "Rouvrir des contributions refusées et bouton Annuler plus grand"
+summary = "Les modérateurs peuvent afficher les contributions refusées et les rouvrir sans nouvelle notification ; le bouton Annuler atteint désormais 44 × 44 px."
+
+[text.es]
+title = "Reabrir contribuciones rechazadas y botón Deshacer más grande"
+summary = "Los moderadores pueden ver contribuciones rechazadas y reabrirlas sin nueva notificación; el botón Deshacer alcanza ahora al menos 44 × 44 px."
+
+[text.it]
+title = "Riapertura contributi rifiutati e pulsante Annulla più grande"
+summary = "I moderatori possono filtrare i contributi rifiutati e riaprirli senza nuova notifica; il pulsante Annulla ora raggiunge almeno 44 × 44 px."
+
+[text.pt]
+title = "Reabrir contribuições rejeitadas e botão Anular maior"
+summary = "Os moderadores podem filtrar contribuições rejeitadas e reabri-las sem nova notificação; o botão Anular mede agora pelo menos 44 × 44 px."
+
+[text.nl]
+title = "Afgewezen bijdragen heropenen en grotere knop Ongedaan maken"
+summary = "Moderators kunnen afgewezen bibliotheekbijdragen filteren en stil heropenen; de knop Ongedaan maken heeft nu een tikgebied van minstens 44 × 44 px."

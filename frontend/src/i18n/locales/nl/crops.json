@@ -1486,7 +1486,8 @@
           "entry": "Item",
           "kind": "Type",
           "field": "Perceel",
-          "value": "Voorgestelde waarde"
+          "value": "Voorgestelde waarde",
+          "rejectedAt": "Afgewezen op"
         },
         "noFieldChanges": "Geen veldwijzigingen opgenomen.",
         "reviewNote": "Feedback voor de indiener (optioneel)",
@@ -1632,7 +1633,21 @@
           "possible_duplicate": "mogelijk duplicaat",
           "identity_ambiguous": "toewijzing niet eenduidig",
           "entry_not_published": "vermelding niet gepubliceerd"
-        }
+        },
+        "statusFilter": {
+          "label": "Status van bijdragen",
+          "pending": "Openstaand",
+          "rejected": "Afgewezen"
+        },
+        "rejectedIntro": "Afgewezen bijdragen, meest recent afgewezen eerst. Per ongeluk afgewezen bijdragen kunnen hier weer als openstaand worden teruggezet.",
+        "rejectedEmpty": "Geen afgewezen bijdragen.",
+        "viewDetails": "Details",
+        "reopen": "Heropenen",
+        "rejectedBy": "Afgewezen door {{name}} op {{date}}",
+        "rejectedNote": "Opmerking: {{note}}",
+        "reopenSuccess": "De bijdrage is weer als openstaand teruggezet in de wachtrij.",
+        "reopenConflict": "Deze bijdrage kan niet worden heropend omdat de status of de bijbehorende invoer intussen is gewijzigd.",
+        "reopenError": "De bijdrage kon niet worden heropend."
       },
       "speciesAliases": {
         "title": "Aliassen van gewassoorten",

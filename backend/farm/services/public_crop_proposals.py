@@ -1626,6 +1626,39 @@ def _rejection_undo_conflict() -> ChangeProposalReviewError:
     )
 
 
+def _proposal_reopen_conflict(
+    code: str = 'proposal_reopen_conflict',
+    detail: str = 'This proposal cannot be reopened because its state or target entry has changed.',
+) -> ChangeProposalReviewError:
+    return ChangeProposalReviewError(
+        code,
+        detail,
+        status_code=409,
+    )
+
+
+def _check_expected_proposal_state(
+    proposal: PublicCropChangeProposal,
+    *,
+    expected_proposal_updated_at: str | None,
+    expected_proposal_revision: int | None,
+    conflict_factory: Any,
+) -> None:
+    if (
+        expected_proposal_revision is not None
+        and expected_proposal_revision != (proposal.revision or 1)
+    ):
+        raise conflict_factory()
+
+    if expected_proposal_updated_at is not None:
+        try:
+            expected_ts = parse_datetime(str(expected_proposal_updated_at))
+        except ValueError:
+            expected_ts = None
+        if expected_ts is None or expected_ts != proposal.updated_at:
+            raise conflict_factory()
+
+
 def _validate_rejection_undo_target(
     proposal: PublicCropChangeProposal,
     locked: PublicCrop,
@@ -1645,19 +1678,12 @@ def _validate_rejection_undo_target(
     ):
         raise _rejection_undo_conflict()
 
-    if (
-        expected_proposal_revision is not None
-        and expected_proposal_revision != (proposal.revision or 1)
-    ):
-        raise _rejection_undo_conflict()
-
-    if expected_proposal_updated_at is not None:
-        try:
-            expected_ts = parse_datetime(str(expected_proposal_updated_at))
-        except ValueError:
-            expected_ts = None
-        if expected_ts is None or expected_ts != proposal.updated_at:
-            raise _rejection_undo_conflict()
+    _check_expected_proposal_state(
+        proposal,
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+        conflict_factory=_rejection_undo_conflict,
+    )
 
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         draft_changed_after_rejection = (
@@ -1682,6 +1708,57 @@ def _validate_rejection_undo_target(
         )
 
 
+def _validate_reopen_rejected_target(
+    proposal: PublicCropChangeProposal,
+    locked: PublicCrop,
+    *,
+    expected_proposal_updated_at: str | None,
+    expected_proposal_revision: int | None,
+) -> None:
+    """Verify a rejected proposal and its target entry can safely return to pending (#2603)."""
+    if (
+        proposal.status != PublicCropChangeProposal.STATUS_REJECTED
+        or bool(proposal.group_decisions)
+        or proposal.merged_into_id is not None
+    ):
+        raise _proposal_reopen_conflict(
+            'reopen_not_rejected',
+            'Only rejected proposals can be reopened.',
+        )
+
+    _check_expected_proposal_state(
+        proposal,
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+        conflict_factory=_proposal_reopen_conflict,
+    )
+
+    if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
+        draft_changed_after_rejection = (
+            proposal.reviewed_at is not None
+            and locked.status_changed_at is not None
+            and locked.status_changed_at > proposal.reviewed_at
+        )
+        other_pending_on_draft = (
+            PublicCropChangeProposal.objects
+            .filter(
+                public_crop=locked,
+                status=PublicCropChangeProposal.STATUS_PENDING,
+            )
+            .exclude(pk=proposal.pk)
+            .exists()
+        )
+        if (
+            locked.status != PublicCrop.STATUS_REMOVED
+            or locked.removal_reason != PublicCrop.REMOVAL_REASON_PROPOSAL_REJECTED
+            or draft_changed_after_rejection
+            or other_pending_on_draft
+        ):
+            raise _proposal_reopen_conflict()
+    elif locked.status != PublicCrop.STATUS_PUBLISHED:
+        raise _proposal_reopen_conflict()
+
+
 def _available_active_dedupe_key(
     proposal: PublicCropChangeProposal,
     locked: PublicCrop,
@@ -1699,52 +1776,28 @@ def _available_active_dedupe_key(
     return None if taken else candidate
 
 
-@transaction.atomic
-def _undo_reject_locked(
+def _restore_rejected_proposal_to_pending(
+    proposal: PublicCropChangeProposal,
+    locked: PublicCrop,
     *,
-    public_crop: PublicCrop,
-    proposal_id: int | str,
     user: Any,
-    undo_token: Any,
-    expected_proposal_updated_at: str | None = None,
-    expected_proposal_revision: int | None = None,
+    unread_notification_only: bool,
 ) -> PublicCropChangeProposal:
     from farm.services.public_crop_proposal_dedupe import _advance_updated_at
     from notifications.models import Notification
-
-    if not isinstance(undo_token, str) or not undo_token.strip():
-        raise ChangeProposalReviewError(
-            'undo_token_required',
-            'Send the rejection undo token.',
-            status_code=400,
-        )
-
-    proposal = (
-        PublicCropChangeProposal.objects
-        .select_for_update(of=('self',))
-        .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
-        .filter(public_crop=public_crop, pk=proposal_id)
-        .first()
-    )
-    if proposal is None:
-        raise PublicCropChangeProposal.DoesNotExist()
-    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
-
-    _validate_rejection_undo_target(
-        proposal,
-        locked,
-        user=user,
-        undo_token=undo_token.strip(),
-        expected_proposal_updated_at=expected_proposal_updated_at,
-        expected_proposal_revision=expected_proposal_revision,
-    )
+    from notifications.realtime import schedule_notification_update
 
     if proposal.rejection_notification_id is not None:
-        Notification.objects.filter(
+        notification_qs = Notification.objects.filter(
             pk=proposal.rejection_notification_id,
             recipient_id=proposal.proposed_by_id,
             notification_type=Notification.TYPE_PUBLIC_CROP_CHANGE_PROPOSAL_REVIEWED,
-        ).delete()
+        )
+        if unread_notification_only:
+            notification_qs = notification_qs.filter(is_read=False)
+        deleted_count, _ = notification_qs.delete()
+        if deleted_count and unread_notification_only and proposal.proposed_by_id is not None:
+            schedule_notification_update(proposal.proposed_by_id, None)
 
     if proposal.kind == PublicCropChangeProposal.KIND_NEW_PUBLISH:
         restore_rejected_new_publish_draft(public_crop=locked, user=user)
@@ -1782,6 +1835,51 @@ def _undo_reject_locked(
     return proposal
 
 
+@transaction.atomic
+def _undo_reject_locked(
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    undo_token: Any,
+    expected_proposal_updated_at: str | None = None,
+    expected_proposal_revision: int | None = None,
+) -> PublicCropChangeProposal:
+    if not isinstance(undo_token, str) or not undo_token.strip():
+        raise ChangeProposalReviewError(
+            'undo_token_required',
+            'Send the rejection undo token.',
+            status_code=400,
+        )
+
+    proposal = (
+        PublicCropChangeProposal.objects
+        .select_for_update(of=('self',))
+        .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
+        .filter(public_crop=public_crop, pk=proposal_id)
+        .first()
+    )
+    if proposal is None:
+        raise PublicCropChangeProposal.DoesNotExist()
+    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+
+    _validate_rejection_undo_target(
+        proposal,
+        locked,
+        user=user,
+        undo_token=undo_token.strip(),
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+    )
+
+    return _restore_rejected_proposal_to_pending(
+        proposal,
+        locked,
+        user=user,
+        unread_notification_only=False,
+    )
+
+
 def undo_reject_change_proposal(
     *,
     public_crop: PublicCrop,
@@ -1799,6 +1897,63 @@ def undo_reject_change_proposal(
         proposal_id=proposal_id,
         user=user,
         undo_token=undo_token,
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+    )
+    refresh_moderation_summary(bump=False)
+    return proposal
+
+
+@transaction.atomic
+def _reopen_rejected_locked(
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    expected_proposal_updated_at: str | None = None,
+    expected_proposal_revision: int | None = None,
+) -> PublicCropChangeProposal:
+    proposal = (
+        PublicCropChangeProposal.objects
+        .select_for_update(of=('self',))
+        .select_related('proposed_by__public_profile', 'reviewed_by__public_profile')
+        .filter(public_crop=public_crop, pk=proposal_id)
+        .first()
+    )
+    if proposal is None:
+        raise PublicCropChangeProposal.DoesNotExist()
+    locked = PublicCrop.objects.select_for_update().get(pk=public_crop.pk)
+
+    _validate_reopen_rejected_target(
+        proposal,
+        locked,
+        expected_proposal_updated_at=expected_proposal_updated_at,
+        expected_proposal_revision=expected_proposal_revision,
+    )
+
+    return _restore_rejected_proposal_to_pending(
+        proposal,
+        locked,
+        user=user,
+        unread_notification_only=True,
+    )
+
+
+def reopen_rejected_change_proposal(
+    *,
+    public_crop: PublicCrop,
+    proposal_id: int | str,
+    user: Any,
+    expected_proposal_updated_at: str | None = None,
+    expected_proposal_revision: int | None = None,
+) -> PublicCropChangeProposal:
+    """Reopen a rejected proposal back to pending without sending a new notification (#2603)."""
+    from farm.services.live_contributions import refresh_moderation_summary
+
+    proposal = _reopen_rejected_locked(
+        public_crop=public_crop,
+        proposal_id=proposal_id,
+        user=user,
         expected_proposal_updated_at=expected_proposal_updated_at,
         expected_proposal_revision=expected_proposal_revision,
     )

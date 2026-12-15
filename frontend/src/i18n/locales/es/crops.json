@@ -1528,7 +1528,8 @@
           "entry": "Ficha",
           "kind": "Tipo",
           "field": "Campo",
-          "value": "Valor propuesto"
+          "value": "Valor propuesto",
+          "rejectedAt": "Rechazada el"
         },
         "noFieldChanges": "No incluye cambios de campos.",
         "reviewNote": "Comentarios para quien la envió (opcional)",
@@ -1676,7 +1677,21 @@
           "possible_duplicate": "posible duplicado",
           "identity_ambiguous": "asignación ambigua",
           "entry_not_published": "entrada no publicada"
-        }
+        },
+        "statusFilter": {
+          "label": "Estado de las contribuciones",
+          "pending": "Pendientes",
+          "rejected": "Rechazadas"
+        },
+        "rejectedIntro": "Contribuciones rechazadas, empezando por las más recientes. Aquí puedes devolver a pendientes las contribuciones rechazadas por error.",
+        "rejectedEmpty": "No hay contribuciones rechazadas.",
+        "viewDetails": "Detalles",
+        "reopen": "Reabrir",
+        "rejectedBy": "Rechazada por {{name}} el {{date}}",
+        "rejectedNote": "Nota: {{note}}",
+        "reopenSuccess": "La contribución volvió a la cola de pendientes.",
+        "reopenConflict": "No se puede reabrir esta contribución porque su estado o la ficha asociada ha cambiado.",
+        "reopenError": "No se pudo reabrir la contribución."
       },
       "speciesAliases": {
         "title": "Alias de especies de cultivo",

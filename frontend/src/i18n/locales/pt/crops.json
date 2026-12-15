@@ -1526,7 +1526,8 @@
           "entry": "Registo",
           "kind": "Tipo",
           "field": "Parcela",
-          "value": "Valor proposto"
+          "value": "Valor proposto",
+          "rejectedAt": "Rejeitada em"
         },
         "noFieldChanges": "Sem alterações de campos incluídas.",
         "reviewNote": "Comentários para quem enviou a contribuição (opcional)",
@@ -1674,7 +1675,21 @@
           "possible_duplicate": "possível duplicado",
           "identity_ambiguous": "atribuição ambígua",
           "entry_not_published": "entrada não publicada"
-        }
+        },
+        "statusFilter": {
+          "label": "Estado das contribuições",
+          "pending": "Pendentes",
+          "rejected": "Rejeitadas"
+        },
+        "rejectedIntro": "Contribuições rejeitadas, começando pelas mais recentes. Aqui pode devolver à fila de pendentes as contribuições rejeitadas por engano.",
+        "rejectedEmpty": "Sem contribuições rejeitadas.",
+        "viewDetails": "Detalhes",
+        "reopen": "Reabrir",
+        "rejectedBy": "Rejeitada por {{name}} em {{date}}",
+        "rejectedNote": "Nota: {{note}}",
+        "reopenSuccess": "A contribuição voltou à fila de pendentes.",
+        "reopenConflict": "Esta contribuição não pode ser reaberta porque o seu estado ou a entrada associada mudou entretanto.",
+        "reopenError": "Não foi possível reabrir a contribuição."
       },
       "speciesAliases": {
         "title": "Nomes alternativos de espécies cultivadas",

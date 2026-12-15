@@ -53,7 +53,7 @@ export function DeleteUndoSnackbar({
             gap: 1.5,
             width: 'min(520px, calc(100vw - 32px))',
             px: { xs: 1.5, sm: 2 },
-            py: 1.25,
+            py: 0.75,
             borderRadius: 2,
             border: '1px solid',
             borderColor: 'surface.surfaceSoftBorder',
@@ -94,13 +94,15 @@ export function DeleteUndoSnackbar({
           <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             <Button
               aria-label={`${undoLabel}: ${message}`}
-              size="small"
+              size="medium"
               variant="text"
               disabled={disabled}
               onClick={onUndo}
               sx={{
-                minHeight: 36,
-                px: 1.25,
+                minHeight: 44,
+                minWidth: 44,
+                py: 1,
+                px: 1.5,
                 fontWeight: 700,
                 color: 'primary.main',
                 textTransform: 'none',
