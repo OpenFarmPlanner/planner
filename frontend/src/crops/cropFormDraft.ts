@@ -71,7 +71,15 @@ const EMPTY_CROP: Partial<Crop> = {
 
 // List fields without an EMPTY_CROP entry (e.g. tags) must stay lists:
 // the API rejects an empty string when the user restores inheritance.
+// Fields whose new-crop default in EMPTY_CROP is not the API's "inherit" value.
+const INHERIT_RESET_OVERRIDES: Partial<Record<keyof Crop, unknown>> = {
+  cultivation_type: '',
+  cultivation_types: [],
+  sowing_calculation_safety_percent: null,
+};
+
 export function emptyInheritableValue(field: keyof Crop, inheritedValue: unknown): unknown {
+  if (field in INHERIT_RESET_OVERRIDES) return INHERIT_RESET_OVERRIDES[field];
   if (field in EMPTY_CROP) return EMPTY_CROP[field];
   return Array.isArray(inheritedValue) ? [] : '';
 }
