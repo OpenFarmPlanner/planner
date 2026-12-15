@@ -2,9 +2,11 @@
 
 A deploy changes the database schema and restarts the backend, sometimes while
 people are signed in. This document is the contract between the planner and the
-deploy tooling in the separate `ops` repository (OpenFarmPlanner/ops#68, and
-the countdown/banner in #2653): which layer answers when, the exact switch
-`ops` has to call, and what the app guarantees to the user. Issue #584.
+deploy tooling in the separate `ops` repository (OpenFarmPlanner/ops#68): which
+layer answers when, the exact switch `ops` has to call, and what the app
+guarantees to the user. Issue #584. The warning that precedes the lock (the
+[deploy announcement](#deploy-announcement), issue #2653) uses the same state
+directory and command.
 
 The planner part is complete and tested. **The switch only exists once this
 release is running**: the deploy that first ships it cannot be protected by it.
@@ -168,6 +170,8 @@ python manage.py maintenance unlock-writes
 python manage.py maintenance start        [--retry-after S] [--wait-timeout S]
 python manage.py maintenance stop
 python manage.py maintenance clear
+python manage.py maintenance announce (--at ISO8601 | --in-minutes N)
+python manage.py maintenance withdraw
 ```
 
 Run it from `backend/` with the same environment (`.env`) as the web
@@ -186,6 +190,8 @@ idempotent.
 
 Intended deploy sequence (the ops side, not implemented here):
 
+0. Five minutes ahead: `maintenance announce --in-minutes 5` (see
+   [Deploy announcement](#deploy-announcement)). Open tabs show the countdown.
 1. Countdown ends: `maintenance lock-writes` (users have saved normally until
    now). Continue only on exit 0.
 2. Take the database backup.
@@ -197,15 +203,58 @@ Intended deploy sequence (the ops side, not implemented here):
    probe only proves that the database answers, not that the schema matches
    the code; the migration check is what validates that.
 6. `maintenance stop`, then `maintenance unlock-writes` (or just
-   `maintenance clear`).
+   `maintenance clear`, which also withdraws the announcement). Withdrawing
+   the announcement after the update is how it ends; it also expires on its own.
 7. **Aborted or failed deploy**: `maintenance clear` (or remove
-   `write-lock` and `maintenance` in the state directory) releases everything;
-   it works with Django down. Rolling back the code does not remove the files,
+   `write-lock`, `maintenance` and `deploy-announcement` in the state
+   directory) releases everything and removes the banner; it works with
+   Django down. Rolling back the code does not remove the files,
    so release is always explicit.
 
 Whether to keep the lock on after a failed readiness check, and the Apache
 `.maintenance` flag coordination, are ops decisions; the planner offers only
 the primitives above.
+
+## Deploy announcement
+
+An announcement warns every open app tab that a deploy is coming, so people
+save before the write lock starts. It changes nothing about the lock: `ops`
+still calls `lock-writes` when the countdown ends. Issue #2653.
+
+```text
+python manage.py maintenance announce --in-minutes 5
+python manage.py maintenance announce --at 2026-12-15T10:00:00Z
+python manage.py maintenance withdraw
+```
+
+- **State**: a third sentinel in `MAINTENANCE_STATE_DIR`, `deploy-announcement`
+  (`deploy_at`, `announced_at`, `expires_at`, UTC). It has the same properties
+  as the lock files: shared by Gunicorn and Daphne, survives their restart,
+  needs no database, and `rm` removes it by hand. A second `announce` replaces
+  the first. The time must lie in the future and within 24 hours.
+- **Self-expiring**: it expires `DEPLOY_ANNOUNCEMENT_GRACE_SECONDS` (default
+  600, i.e. 10 minutes) after `deploy_at`, so a deploy runner that vanished
+  cannot leave a banner behind. The web processes only read; an expired file
+  is ignored, never rewritten.
+- **Only operators set it.** The command is the only writer. The REST read
+  (`GET /api/deploy-announcement/`) and the WebSocket event are read-only and
+  carry only the seconds left and the running version.
+- `status` shows `announced_deploy_at` and `announced_remaining_seconds`;
+  `clear` withdraws it too; `unlock-writes` and `stop` leave it alone so the
+  banner can still announce the finished update.
+- **Delivery**: [realtime-updates.md](./realtime-updates.md#deploy-announcement).
+  `announce` and `withdraw` also notify the open sockets through the channel
+  layer, best effort: without `CHANNEL_REDIS_URL` in the command's environment
+  the sockets pick the change up on their own within seconds, and the command
+  still succeeds.
+
+How the tab behaves, including how it notices that the update is finished and
+brings itself to the new version: [pwa.md](./pwa.md#new-version-after-a-deploy).
+
+**Rollout.** Tabs that stay open through the deploy that first ships the banner
+run the old frontend and cannot show a later announcement, so that one release
+is still deployed after waiting for zero open tabs. Rehearse on staging: the
+first deploy brings the banner, the second one uses it with an open tab.
 
 ## What the app shows
 
@@ -245,8 +294,9 @@ Rules every writing screen must keep:
 
 - Interval (b) above: no contract while the backend process is down, until an
   ops-side gate exists.
-- The ops deploy scripts (OpenFarmPlanner/ops#68) and the countdown/banner
-  (#2653) are not part of this repository's change.
+- The ops deploy scripts (OpenFarmPlanner/ops#68), which call `announce`,
+  `lock-writes` and `withdraw` at the right moments, are not part of this
+  repository.
 - Non-HTTP writers are not drained (see Limits).
 - Optimistic UI was audited by search for the patterns above; any new
   optimistic update must revert on a refusal as described.

@@ -84,12 +84,56 @@ polls the owner-provided REST fallback every 60 seconds; healthy sockets
 disable that poll. Consequently a missing WebSocket service never blocks
 normal REST use.
 
+## Deploy announcement
+
+An operator announces a deploy with `manage.py maintenance announce`; the state
+is a sentinel file shared by Gunicorn and Daphne
+([maintenance-mode.md](./maintenance-mode.md#deploy-announcement)). It reaches
+every signed-in tab, guest demo sessions included, over the notification
+socket the app shell already keeps open:
+
+```json
+{
+  "type": "deploy.announcement",
+  "announcement": { "remaining_seconds": 300 },
+  "version": "1.360.1"
+}
+```
+
+`announcement` is `null` once it is withdrawn or has expired. `remaining_seconds`
+is computed by the server, so the browser never trusts its own clock; the
+client turns it into a deadline on the monotonic `performance.now()` clock.
+`version` is the version of the running backend.
+
+- **Own group.** The notification groups are per user, so `NotificationConsumer`
+  additionally joins the global group `deploy.announcement`. The command
+  publishes a state-less `deploy.announcement.changed` to it; each consumer
+  re-reads the sentinel and sends the event only when what it last sent differs
+  (`None` counts as sent at connect, so a quiet socket hears nothing).
+- **Watcher.** Each consumer also re-reads the sentinel every 5 seconds
+  (`DEPLOY_ANNOUNCEMENT_WATCH_SECONDS`). The group message is the fast path; the
+  watcher bounds the delay when it cannot reach the web process (a command run
+  without `CHANNEL_REDIS_URL`, a Redis outage) and makes an expired
+  announcement disappear without any event.
+- **A tab opened or reloaded during the countdown** reads
+  `GET /api/deploy-announcement/` once on mount and shows the remaining time. The
+  socket sends the current announcement right after connecting as well.
+- **REST fallback.** The shell registers the endpoint as the notification
+  stream's fallback poll (every 60 seconds while the socket is down) and
+  reconnect handler. It is also read when a tab becomes visible again (at most
+  every 10 seconds) and every 10 seconds while the update is running, because
+  maintenance mode closes the socket meanwhile. The endpoint is read-only and
+  public like `/api/version/`; it touches no database and answers
+  `Cache-Control: no-store`.
+- **No state is derived from the event alone.** A missed event is repaired by
+  the next REST read; nothing is replayed.
+
 ## During a deploy
 
 While deploy maintenance mode is on, Daphne's `MaintenanceWebsocketGate`
 accepts a handshake and closes it at once with application code 4503;
 the reconnect backoff above does the retrying. The write lock leaves sockets
-alone because they carry read-only invalidations. Details:
+alone because they carry read-only invalidations (and the announcement). Details:
 [maintenance-mode.md](./maintenance-mode.md).
 
 ## Local development

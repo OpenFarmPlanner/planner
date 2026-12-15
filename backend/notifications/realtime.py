@@ -15,6 +15,26 @@ def user_notifications_group(user_id: int) -> str:
     return f'user.{user_id}.notifications'
 
 
+DEPLOY_ANNOUNCEMENT_GROUP = 'deploy.announcement'
+
+
+def broadcast_deploy_announcement_changed() -> None:
+    """Tell every connected notification socket to re-read the deploy announcement.
+
+    Best effort: the event carries no state, each consumer re-reads the shared
+    sentinel itself, and a consumer also polls it, so a layer that does not
+    reach the web processes (a command run without ``CHANNEL_REDIS_URL``) only
+    delays the banner.
+    """
+    channel_layer = get_channel_layer()
+    if channel_layer is None:
+        return
+    async_to_sync(channel_layer.group_send)(
+        DEPLOY_ANNOUNCEMENT_GROUP,
+        {'type': 'deploy.announcement.changed'},
+    )
+
+
 def broadcast_notification_update(recipient_id: int, notification_id: int | None) -> None:
     """Publish a lightweight notification invalidation for one signed-in user.
 

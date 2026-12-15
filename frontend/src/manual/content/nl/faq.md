@@ -26,7 +26,7 @@ Nee. Zonder internetverbinding worden wijzigingen niet opgeslagen. De bovenbalk 
 
 ## Waarom meldt OpenFarmPlanner dat het wordt bijgewerkt?
 
-Tijdens een update kan OpenFarmPlanner korte tijd niets opslaan. Je invoer blijft op het scherm staan en geldt als niet opgeslagen. Sla opnieuw op zodra de update klaar is. OpenFarmPlanner herhaalt een wijziging nooit zelf.
+Tijdens een update kan OpenFarmPlanner korte tijd niets opslaan. Je invoer blijft op het scherm staan en geldt als niet opgeslagen. Sla opnieuw op zodra de update klaar is. OpenFarmPlanner herhaalt een wijziging nooit zelf. Vijf minuten vóór een update verschijnt bovenaan de pagina een melding met de resterende tijd; tot dan sla je op zoals gewoonlijk. Daarna opent de nieuwe versie bij je volgende paginawissel, of je laadt haar op elk moment met **Opnieuw laden**. Een pagina met niet-opgeslagen invoer laadt nooit vanzelf opnieuw.
 
 ## Hoe wijzig ik de taal?
 

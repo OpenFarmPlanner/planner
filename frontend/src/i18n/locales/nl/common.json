@@ -172,6 +172,13 @@
     "cropLimitReached": "Dit project heeft het maximale aantal gewassen bereikt. Verwijder gewassen die je niet meer nodig hebt of maak een nieuw project aan.",
     "projectLimitReached": "Je hebt het maximale aantal projecten bereikt. Verwijder een project dat je niet meer nodig hebt om een nieuw project aan te maken."
   },
+  "deployAnnouncement": {
+    "countdown_one": "OpenFarmPlanner wordt over {{minutes}} minuut bijgewerkt. Sla je invoer op.",
+    "countdown_other": "OpenFarmPlanner wordt over {{minutes}} minuten bijgewerkt. Sla je invoer op.",
+    "updating": "OpenFarmPlanner wordt op dit moment bijgewerkt. Je kunt zo meteen weer opslaan.",
+    "updated": "Er is een nieuwe versie van OpenFarmPlanner beschikbaar.",
+    "reload": "Opnieuw laden"
+  },
   "validation": {
     "integer": "Voer een geheel getal in.",
     "required": "Dit veld is verplicht.",

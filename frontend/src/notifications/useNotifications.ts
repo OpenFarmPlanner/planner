@@ -77,7 +77,20 @@ function mergeKeepingLocallyRead(
   ));
 }
 
-export function useNotifications(enabled: boolean): NotificationsController {
+/**
+ * Other consumers of the same socket (the deploy announcement): the user's
+ * notification stream is the one WebSocket every signed-in tab keeps open.
+ */
+export interface SharedSocketHandlers {
+  onEvent: (event: WebSocketEvent) => void;
+  onFallbackPoll: () => void;
+  onReconnect: () => void;
+}
+
+export function useNotifications(
+  enabled: boolean,
+  shared?: SharedSocketHandlers,
+): NotificationsController {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
@@ -102,13 +115,22 @@ export function useNotifications(enabled: boolean): NotificationsController {
     if (event.type === 'notifications.updated') {
       reload();
     }
-  }, [reload]);
+    shared?.onEvent(event);
+  }, [reload, shared]);
+  const handleFallbackPoll = useCallback((): void => {
+    reload();
+    shared?.onFallbackPoll();
+  }, [reload, shared]);
+  const handleReconnect = useCallback((): void => {
+    reload();
+    shared?.onReconnect();
+  }, [reload, shared]);
 
   useWebSocket({
     path: enabled ? 'ws/notifications/' : null,
     onEvent: handleNotificationEvent,
-    onFallbackPoll: reload,
-    onReconnect: reload,
+    onFallbackPoll: handleFallbackPoll,
+    onReconnect: handleReconnect,
   });
 
   useEffect(() => {
