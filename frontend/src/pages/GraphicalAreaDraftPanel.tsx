@@ -233,7 +233,8 @@ export const GraphicalDimensionToolbar = forwardRef<HTMLElement, {
     && (values.lengthM !== invalidPair.length || values.widthM !== invalidPair.width);
   if (controlledMeasurementsChanged) setInvalidPair(null);
   const measurementsValid = !invalidPair || controlledMeasurementsChanged;
-  const focusMissingWidth = values.declaredArea === undefined && values.lengthM !== null && values.widthM === null;
+  const focusMissingWidth = !correction && values.declaredArea === undefined
+    && values.lengthM !== null && values.widthM === null;
   useFocusAfterMenu(focusMissingWidth ? widthInput : lengthInput, focusInputs);
   const measured = values.declaredArea === undefined
     ? (allowPartial ? values.lengthM !== null || values.widthM !== null
