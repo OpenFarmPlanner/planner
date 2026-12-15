@@ -357,6 +357,7 @@
         "geometry": "La disposition ne tient pas dans les dimensions enregistrées de sa zone de culture."
       },
       "spacingInMetres": "{{name}} (m)",
+      "rowCountDoesNotFit": "Ce nombre de rangs ne tient pas dans la taille du motif de plantation.",
       "margin": "Marge au bord (m, facultative)",
       "spacing": "Espacement de plantation",
       "editAction": "Modifier la disposition de plantation",

@@ -675,6 +675,8 @@
     "centimetres": "{{value}} cm",
     "inRowSpacing": "Abstand in der Reihe",
     "rowSpacing": "Reihenabstand",
+    "autoMarker": "auto",
+    "autoDescription": "Wird automatisch berechnet",
     "suggestionsArea": "Vorschläge berücksichtigen Beetmaße und zugeteilte Fläche.",
     "suggestionsBed": "Die Reihenlänge folgt dem gemessenen Beetmaß.",
     "inheritedSpacing": "Übernommene Abstände folgen der Kultur.",

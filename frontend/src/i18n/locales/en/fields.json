@@ -341,6 +341,7 @@
         "geometry": "The layout does not fit the stored dimensions of its growing area."
       },
       "spacingInMetres": "{{name}} (m)",
+      "rowCountDoesNotFit": "This number of rows does not fit the size of the planting pattern.",
       "margin": "Edge margin (m, optional)",
       "spacing": "Plant spacing",
       "editAction": "Edit planting layout",

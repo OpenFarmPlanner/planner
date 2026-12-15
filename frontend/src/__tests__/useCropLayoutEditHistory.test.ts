@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { AxiosError, AxiosHeaders } from 'axios';
 import type { PlantingPlan } from '../api/types';
+import { withEnteredRowCount, withEnteredRowSpacing } from '../pages/cropLayoutRowCount';
 import {
-  cropLayoutFromEdit, cropLayoutPartSummaries, cropLayoutRows, useCropLayoutEdit, type CropLayoutCreation,
+  cropLayoutFromEdit, cropLayoutPartSummaries, cropLayoutRows, useCropLayoutEdit, type CropLayoutCreation, type CropLayoutValues,
 } from '../pages/useCropLayoutEdit';
 
 const { previewMock, saveMock, getMock } = vi.hoisted(() => ({ previewMock: vi.fn(), saveMock: vi.fn(), getMock: vi.fn() }));
@@ -29,7 +30,7 @@ describe('crop-layout draft history', () => {
     expect(cropLayoutRows(result.current.edit!)).toMatchObject({ rowCount: 1, plantCount: 6 });
   });
 
-  it('keeps a chosen number of complete rows while spacing changes and rejects incompatible counts', () => {
+  it('rejects an invalid row count and leaves rows switched off as an area (#2662)', () => {
     const { result } = renderHook(() => useCropLayoutEdit());
     const area = { ...plan, bed: 2, layout: { kind: 'area' as const, x_m: 0, y_m: 0, width_m: 0.75, length_m: 25 } };
     act(() => result.current.start(area, { widthM: 0.75, lengthM: 25 }, 1));
@@ -40,15 +41,214 @@ describe('crop-layout draft history', () => {
     expect(cropLayoutRows(result.current.edit!)).toMatchObject({ rowCount: 2, plantCount: 624 });
     change({ requestedRows: 1, inRowSpacingM: 0.1 });
     expect(cropLayoutRows(result.current.edit!)).toMatchObject({ rowCount: 1, plantCount: 250 });
-    change({ inRowSpacingM: 0.05 });
-    expect(cropLayoutFromEdit(result.current.edit!)?.plant_limit).toBe(500);
-    change({ requestedRows: 3 });
-    expect(result.current.problem).toBe('plantingPlans:placement.noFit');
     change({ requestedRows: null });
-    expect(result.current.problem).toBeTruthy();
+    expect(result.current.problem).toBe('fields:individualPlants.tools.invalidOptions');
     change({ rowsDisabled: true });
     expect(result.current.problem).toBeNull();
     expect(cropLayoutFromEdit(result.current.edit!)).toEqual(area.layout);
+  });
+
+  describe('row spacing and row count, the value entered last stays fixed (#2662)', () => {
+    const carrots = { ...plan, bed: 2, row_count: 7,
+      layout: { kind: 'rows' as const, direction: 'along_length' as const, x_m: 0, y_m: 0, width_m: 1.93, length_m: 3.41 },
+      layout_spacing: { in_row_m: 0.1, row_m: 0.25 } } as unknown as PlantingPlan & { id: number };
+    const bed = { widthM: 4, lengthM: 4 };
+    const open = (saved = carrots) => {
+      const hook = renderHook(() => useCropLayoutEdit());
+      act(() => hook.result.current.start(saved, bed, 1));
+      const edit = () => hook.result.current.edit!;
+      const change = (values: Partial<CropLayoutValues>, options?: { asEntered?: boolean }) => {
+        act(() => hook.result.current.change({ ...edit().values, ...values }, options));
+        act(() => hook.result.current.endTyping());
+      };
+      const enterCount = (count: number | null | 'invalid') => {
+        act(() => hook.result.current.change(withEnteredRowCount(edit().values, count)));
+        act(() => hook.result.current.endTyping());
+      };
+      const enterSpacing = (value: number | null) => {
+        act(() => hook.result.current.change(withEnteredRowSpacing(edit().values, value)));
+        act(() => hook.result.current.endTyping());
+      };
+      const resize = (widthM: number, lengthM = 3.41) => {
+        act(() => { hook.result.current.beginGesture(); });
+        act(() => hook.result.current.changeByGesture({ xM: 0, yM: 0, widthM, lengthM }));
+        act(() => hook.result.current.endGesture());
+      };
+      const rows = () => cropLayoutRows(edit());
+      return { hook, edit, change, enterCount, enterSpacing, resize, rows };
+    };
+
+    it('starts with the row spacing fixed and the count automatic', () => {
+      const { edit, rows, resize } = open();
+      expect(edit().values.requestedRows).toBeUndefined();
+      expect(rows()).toMatchObject({ rowCount: 7, plantCount: 238 });
+      resize(2.3);
+      expect(edit().values.rowSpacingM).toBe(0.25);
+      expect(rows()).toMatchObject({ rowCount: 9, plantCount: 306 });
+    });
+
+    it.each([
+      [1.93, 3, 0.643, 102], [1.9, 3, 0.633, 102], [2.3, 3, 0.766, 102], [1.93, 8, 0.241, 272],
+    ])('spreads the rows of a %s m wide pattern over its width: %s rows at %s m, %s plants', (width, count, spacing, plants) => {
+      const { edit, rows, resize, enterCount, hook } = open();
+      if (width !== 1.93) resize(width);
+      enterCount(count);
+      expect(edit().values.rowSpacingM).toBe(spacing);
+      expect(edit().values).toMatchObject({ widthM: width, lengthM: 3.41 });
+      expect(rows()).toMatchObject({ rowCount: count, plantCount: plants });
+      expect(hook.result.current.problem).toBeNull();
+      expect(cropLayoutFromEdit(edit())).toMatchObject({ plant_limit: plants, width_m: width });
+    });
+
+    it('computes the same spacing for every input of the count', () => {
+      const typed = open();
+      typed.enterCount(1);
+      typed.enterCount(12);
+      const pasted = open();
+      pasted.enterCount(12);
+      expect(typed.edit().values.rowSpacingM).toBe(pasted.edit().values.rowSpacingM);
+      expect(typed.edit().values.rowSpacingM).toBe(0.16);
+    });
+
+    it('keeps the count while the pattern is resized, live during the gesture and by typing', () => {
+      const { hook, edit, rows, enterCount, change } = open();
+      enterCount(3);
+      act(() => { hook.result.current.beginGesture(); });
+      act(() => hook.result.current.changeByGesture({ xM: 0, yM: 0, widthM: 1.5, lengthM: 3.41 }));
+      expect(edit().values.rowSpacingM).toBe(0.5);
+      act(() => hook.result.current.changeByGesture({ xM: 0, yM: 0, widthM: 0.3, lengthM: 3.41 }));
+      expect(edit().values.rowSpacingM).toBe(0.1);
+      expect(rows()).toMatchObject({ rowCount: 3, plantCount: 102 });
+      expect(hook.result.current.problem).toBeNull();
+      act(() => hook.result.current.endGesture());
+      change({ widthM: 1.2 });
+      expect(edit().values.rowSpacingM).toBe(0.4);
+      expect(rows()).toMatchObject({ rowCount: 3 });
+    });
+
+    it('turns the count automatic again when a row spacing is entered', () => {
+      const { edit, rows, enterCount, enterSpacing, resize } = open();
+      enterCount(3);
+      enterSpacing(0.25);
+      expect(edit().values).toMatchObject({ rowSpacingM: 0.25, requestedRows: undefined, plantLimit: undefined });
+      expect(rows()).toMatchObject({ rowCount: 7, plantCount: 238 });
+      resize(2.3);
+      expect(rows()).toMatchObject({ rowCount: 9 });
+    });
+
+    it('keeps the in-row spacing change from changing the mode', () => {
+      const { edit, rows, enterCount, change } = open();
+      enterCount(3);
+      change({ inRowSpacingM: 0.2 });
+      expect(edit().values).toMatchObject({ requestedRows: 3, rowSpacingM: 0.643 });
+      expect(rows()).toMatchObject({ rowCount: 3, plantCount: 51 });
+    });
+
+    it('treats an emptied count as automatic, not as an error', () => {
+      const { hook, edit, rows, enterCount, resize } = open();
+      enterCount(3);
+      enterCount(null);
+      expect(edit().values.requestedRows).toBeUndefined();
+      expect(edit().values.plantLimit).toBeUndefined();
+      expect(hook.result.current.problem).toBeNull();
+      expect(rows()).toMatchObject({ rowCount: 3 });
+      resize(2.3);
+      expect(rows()).toMatchObject({ rowCount: 3 });
+      expect(edit().values.rowSpacingM).toBe(0.643);
+    });
+
+    it('marks an entry that is not a whole row count as invalid', () => {
+      const { hook, enterCount } = open();
+      enterCount('invalid');
+      expect(hook.result.current.problem).toBe('fields:individualPlants.tools.invalidOptions');
+      enterCount(0);
+      expect(hook.result.current.problem).toBe('fields:individualPlants.tools.invalidOptions');
+    });
+
+    it('names an unplaceable count instead of claiming that no row fits', () => {
+      const { hook, edit, enterCount } = open();
+      enterCount(3000);
+      expect(hook.result.current.problem).toBe('fields:graphical.cropLayout.rowCountDoesNotFit');
+      expect(edit().values.rowSpacingM).toBe(0.25);
+    });
+
+    it('keeps the outer rows at an entered edge margin', () => {
+      const { edit, rows, enterCount, change } = open();
+      change({ marginM: 0.1 });
+      enterCount(3);
+      expect(edit().values.rowSpacingM).toBe(0.865);
+      expect(rows()).toMatchObject({ rowCount: 3 });
+      change({ marginM: 0 });
+      expect(edit().values.rowSpacingM).toBe(0.965);
+    });
+
+    it('centres a single row and leaves its spacing unchanged', () => {
+      const { hook, edit, rows, enterCount, resize } = open();
+      enterCount(1);
+      expect(edit().values.rowSpacingM).toBe(0.25);
+      expect(rows()).toMatchObject({ rowCount: 1, plantCount: 34 });
+      resize(1);
+      expect(edit().values.rowSpacingM).toBe(0.25);
+      expect(rows()).toMatchObject({ rowCount: 1 });
+      expect(hook.result.current.problem).toBeNull();
+    });
+
+    it('spreads the rows across the other side when the direction changes', () => {
+      const { hook, edit, rows, enterCount } = open();
+      enterCount(3);
+      act(() => hook.result.current.changeDirection('across_width'));
+      expect(edit().values).toMatchObject({ direction: 'across_width', rowSpacingM: 1.136 });
+      expect(rows()).toMatchObject({ rowCount: 3, plantsPerRow: 19 });
+      act(() => hook.result.current.changeDirection('along_length'));
+      expect(edit().values.rowSpacingM).toBe(0.643);
+    });
+
+    it('undoes and redoes count, spacing and size as one step', () => {
+      const { hook, edit, enterCount, resize } = open();
+      enterCount(3);
+      resize(1.9);
+      expect(edit().history?.past).toHaveLength(2);
+      act(() => hook.result.current.undo());
+      expect(edit().values).toMatchObject({ widthM: 1.93, requestedRows: 3, rowSpacingM: 0.643 });
+      act(() => hook.result.current.undo());
+      expect(edit().values).toMatchObject({ rowSpacingM: 0.25 });
+      expect(edit().values.requestedRows).toBeUndefined();
+      act(() => hook.result.current.redo());
+      act(() => hook.result.current.redo());
+      expect(edit().values).toMatchObject({ widthM: 1.9, requestedRows: 3, rowSpacingM: 0.633 });
+    });
+
+    it('applies reused row settings unchanged and keeps their count fixed afterwards', () => {
+      const { edit, rows, change, resize } = open();
+      change({ rowSpacingM: 0.25, requestedRows: 3, plantLimit: undefined }, { asEntered: true });
+      expect(edit().values).toMatchObject({ rowSpacingM: 0.25, requestedRows: 3 });
+      expect(rows()).toMatchObject({ rowCount: 3, plantCount: 102 });
+      resize(1.9);
+      expect(edit().values.rowSpacingM).toBe(0.633);
+    });
+
+    describe('a saved pattern with a fixed count', () => {
+      const saved = { ...carrots, row_count: 3,
+        layout: { ...carrots.layout!, plant_limit: 102 } } as unknown as PlantingPlan & { id: number };
+
+      it('keeps its centred rows when opened or moved and spreads them once its size is edited', () => {
+        const { hook, edit, rows, resize } = open(saved);
+        expect(edit().values).toMatchObject({ requestedRows: 3, rowSpacingM: 0.25 });
+        expect(rows()).toMatchObject({ rowCount: 3, plantCount: 102 });
+        act(() => { hook.result.current.beginGesture('move'); });
+        act(() => hook.result.current.changeByGesture({ xM: 0.4, yM: 0.2, widthM: 1.93, lengthM: 3.41 }));
+        act(() => hook.result.current.endGesture());
+        expect(edit().values).toMatchObject({ xM: 0.4, requestedRows: 3, rowSpacingM: 0.25 });
+        resize(1.9);
+        expect(edit().values).toMatchObject({ requestedRows: 3, rowSpacingM: 0.633 });
+      });
+
+      it('does not spread an unchanged value again', () => {
+        const { edit, change } = open(saved);
+        change({ inRowSpacingM: 0.2 });
+        expect(edit().values.rowSpacingM).toBe(0.25);
+      });
+    });
   });
 
   it('keeps a procedural area as saved until the grower edits its spacing', () => {

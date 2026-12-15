@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/fixtures/plant_layouts.json';
 import { plantsInRows } from '../planting-plans/explicitRows';
-import { generateRows, layoutIntersectsRect, layoutPartsOverlap, layoutRowPattern, layoutRowSegments, partsBoundingBox,
+import { generateRows, layoutIntersectsRect, spreadRowSpacing, layoutPartsOverlap, layoutRowPattern, layoutRowSegments, partsBoundingBox,
   plantLayoutPieces, rowFootprint, translatePlantLayout, visibleLayoutPlantGrid, type RowDirection } from '../planting-plans/plantLayouts';
 
 describe('generated crop rows (shared fixture)', () => {
@@ -21,6 +21,55 @@ describe('generated crop rows (shared fixture)', () => {
       const capacity = plantsInRows(rows.rowCount, rows.rowLengthM, Number(item.in_row_spacing_m))!;
       expect(Math.min(capacity, item.plant_limit ?? capacity)).toBe(item.plants);
     }
+  });
+});
+
+describe('spreading a fixed row count across the rectangle (#2662)', () => {
+  const metres = (value: string | null | undefined) => (value == null ? undefined : Number(value));
+
+  it.each(cases.spreadRowSpacing)('spreads $row_count rows over $width_m × $length_m m $direction (margin $margin_m)', item => {
+    const rowCount = item.row_count;
+    const spacing = spreadRowSpacing({
+      widthM: Number(item.width_m), lengthM: Number(item.length_m), direction: item.direction as RowDirection, rowCount,
+      inRowSpacingM: Number(item.in_row_spacing_m), rowSpacingM: Number(item.row_spacing_m),
+      marginM: metres(item.margin_m), plantDiameterM: metres(item.plant_diameter_m),
+    });
+    expect(spacing).toBe(item.spacing_m === null ? null : Number(item.spacing_m));
+    if (spacing === null) return;
+    const rowsAt = (rowSpacingM: number) => generateRows({
+      widthM: Number(item.width_m), lengthM: Number(item.length_m), direction: item.direction as RowDirection,
+      inRowSpacingM: Number(item.in_row_spacing_m), rowSpacingM, marginM: item.margin_m === null ? null : Number(item.margin_m),
+      plantDiameterM: metres(item.plant_diameter_m),
+    }).rowCount;
+    expect(rowsAt(spacing)).toBeGreaterThanOrEqual(rowCount);
+    if (rowCount > 1) expect(rowsAt(spacing + 0.001)).toBeLessThan(rowCount);
+  });
+
+  it('reproduces the owner examples with the planned plants', () => {
+    const plants = (widthM: number, rowCount: number) => {
+      const rowSpacingM = spreadRowSpacing({ widthM, lengthM: 3.41, direction: 'along_length', rowCount, inRowSpacingM: 0.1 })!;
+      const rows = generateRows({ widthM, lengthM: 3.41, direction: 'along_length', inRowSpacingM: 0.1, rowSpacingM,
+        plantLimit: rowCount * 34 });
+      return [rowSpacingM, rows.rowCount, rows.plantCount];
+    };
+    expect(plants(1.93, 3)).toEqual([0.643, 3, 102]);
+    expect(plants(1.9, 3)).toEqual([0.633, 3, 102]);
+    expect(plants(2.3, 3)).toEqual([0.766, 3, 102]);
+    expect(plants(1.93, 8)).toEqual([0.241, 8, 272]);
+  });
+
+  it('centres the spread rows evenly between the edges', () => {
+    const layout = { x_m: 0, y_m: 0, width_m: 1.93, length_m: 3.41, plant_limit: 102 };
+    const pattern = layoutRowPattern(layout, { in_row_m: 0.1, row_m: 0.643 })!;
+    expect(pattern.rows).toMatchObject({ count: 3, spacing: 0.643 });
+    expect(pattern.rows.first).toBeCloseTo(0.322, 3);
+    expect(1.93 - (pattern.rows.first + 2 * 0.643)).toBeCloseTo(0.322, 3);
+  });
+
+  it('rejects counts that are not whole numbers from one', () => {
+    const input = { widthM: 2, lengthM: 3, direction: 'along_length' as const };
+    expect([0, -1, 2.5].map(rowCount => spreadRowSpacing({ ...input, rowCount }))).toEqual([null, null, null]);
+    expect(spreadRowSpacing({ ...input, rowCount: 1 })).toBeNull();
   });
 });
 

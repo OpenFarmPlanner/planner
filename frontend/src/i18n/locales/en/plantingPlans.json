@@ -675,6 +675,8 @@
     "centimetres": "{{value}} cm",
     "inRowSpacing": "In-row spacing",
     "rowSpacing": "Row spacing",
+    "autoMarker": "auto",
+    "autoDescription": "Calculated automatically",
     "suggestionsArea": "Suggestions use the measured bed and allocated area.",
     "suggestionsBed": "Row length uses the measured bed side.",
     "inheritedSpacing": "Inherited spacing follows the crop.",

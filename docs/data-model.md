@@ -521,6 +521,19 @@ erDiagram
   `angle_deg` gives one row with a fixed-width strip. The angle runs from the
   parent's length axis toward its width axis, and `x_m` and `y_m` are the
   top-left coordinates of the strip's bounding box.
+  Row spacing and row count of a rows layout follow "the value entered last
+  stays fixed" (#2662). An entered row spacing is kept exactly and the count
+  is whatever fits. An entered row count is stored as the layout's
+  `plant_limit` (count × plants per row), so it identifies a fixed count
+  without a model field: the Graphic draft then spreads that many rows evenly
+  across the unchanged rectangle (`spreadRowSpacing` in `plantLayouts.ts`, the
+  largest whole-millimetre spacing at which the rows fit, the outer rows at the
+  entered margin or the automatic one) and stores the result as the plan's own
+  `row_spacing_m`; a single row is centred at the unchanged spacing. The
+  spread runs in the frontend only; the backend fits the stored count and
+  spacing like any other, and `tests/fixtures/plant_layouts.json`
+  (`spreadRowSpacing`) pins both. A saved plan is never respread by opening or
+  moving it, only when its count, spacing, direction, margin or size is edited.
   Rows or areas drawn one after another in the same Graphic session (#2299)
   form one plan whose procedural `rows` layout carries 2–50 `parts`. Each part
   is an ordinary rows layout with its own rectangle, `direction`, `angle_deg`
