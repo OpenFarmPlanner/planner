@@ -1103,3 +1103,80 @@ describe('ChangeProposalQueue risk-based routing (#2419)', () => {
     expect(within(panel).queryByTestId('proposal-review-reasons')).not.toBeInTheDocument();
   });
 });
+
+describe('ChangeProposalQueue rejected view and reopen (#2603)', () => {
+  it('switches between Pending and Rejected, hides bulk selection in Rejected, and reopens from row or dialog', async () => {
+    const user = userEvent.setup();
+    const onStatusViewChange = vi.fn();
+    const onReopen = vi.fn().mockResolvedValue(true);
+    const loadReview = vi.fn();
+    const rejectedProposal = proposal({
+      id: 44,
+      status: 'rejected',
+      reviewed_by_label: 'Alex',
+      reviewed_at: '2026-12-14T10:00:00Z',
+      review_note: 'Versehentlich abgelehnt',
+      proposed_data: { growth_duration_days: 55 },
+    });
+
+    const { rerender } = render(
+      <ChangeProposalQueue
+        proposals={[proposal()]}
+        loading={false}
+        busyAction={null}
+        formatDate={(value) => value ?? '-'}
+        loadReview={loadReview}
+        onReview={vi.fn().mockResolvedValue(undefined)}
+        statusView="pending"
+        onStatusViewChange={onStatusViewChange}
+        onReopen={onReopen}
+        loadBulkPreview={vi.fn()}
+        onBulkApprove={vi.fn()}
+      />,
+    );
+
+    // Pending view shows bulk checkboxes and bulk approval button.
+    expect(screen.getByRole('button', { name: '0 ausgewählte Beiträge annehmen' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Abgelehnt' }));
+    expect(onStatusViewChange).toHaveBeenCalledWith('rejected');
+
+    // Rejected view hides bulk selection/approval, keeps filters, and offers Details + Reopen.
+    rerender(
+      <ChangeProposalQueue
+        proposals={[rejectedProposal]}
+        loading={false}
+        busyAction={null}
+        formatDate={(value) => value ?? '-'}
+        loadReview={loadReview}
+        onReview={vi.fn().mockResolvedValue(undefined)}
+        statusView="rejected"
+        onStatusViewChange={onStatusViewChange}
+        onReopen={onReopen}
+        loadBulkPreview={vi.fn()}
+        onBulkApprove={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /ausgewählte Beiträge annehmen/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Eingereicht von')).toBeInTheDocument();
+
+    // Direct row Reopen calls onReopen.
+    await user.click(screen.getByRole('button', { name: 'Wieder öffnen' }));
+    expect(onReopen).toHaveBeenCalledWith(rejectedProposal);
+
+    // Opening Details shows rejection info without calling pending-only loadReview, and reopens from dialog.
+    onReopen.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(loadReview).not.toHaveBeenCalled();
+    expect(within(dialog).getByText(/Abgelehnt von Alex/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Versehentlich abgelehnt/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Annehmen' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Ablehnen' })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Wieder öffnen' }));
+    expect(onReopen).toHaveBeenCalledWith(rejectedProposal);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});

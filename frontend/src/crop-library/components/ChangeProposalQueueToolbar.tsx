@@ -20,6 +20,7 @@ export interface ChangeProposalQueueToolbarProps {
   crops: string[];
   selectedCount: number;
   busy: boolean;
+  showBulkActions?: boolean;
   onFiltersChange: (filters: QueueFilters) => void;
   onBulkApprove: () => void;
 }
@@ -31,6 +32,7 @@ export default function ChangeProposalQueueToolbar({
   crops,
   selectedCount,
   busy,
+  showBulkActions = true,
   onFiltersChange,
   onBulkApprove,
 }: ChangeProposalQueueToolbarProps) {
@@ -115,28 +117,30 @@ export default function ChangeProposalQueueToolbar({
           ))}
         </TextField>
       </Box>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1}
-        useFlexGap
-        sx={{ alignItems: { xs: 'stretch', sm: 'center' }, flexWrap: 'wrap' }}
-      >
-        <DisabledActionTooltip title={bulkDisabledReason}>
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={<CheckOutlinedIcon />}
-            disabled={bulkDisabledReason !== ''}
-            onClick={onBulkApprove}
-            sx={{ width: { xs: '100%', sm: 'auto' } }}
-          >
-            {t(`${prefix}.bulk.approve`, { count: selectedCount })}
-          </Button>
-        </DisabledActionTooltip>
-        <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
-          {t(`${prefix}.bulk.hint`)}
-        </Typography>
-      </Stack>
+      {showBulkActions ? (
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1}
+          useFlexGap
+          sx={{ alignItems: { xs: 'stretch', sm: 'center' }, flexWrap: 'wrap' }}
+        >
+          <DisabledActionTooltip title={bulkDisabledReason}>
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<CheckOutlinedIcon />}
+              disabled={bulkDisabledReason !== ''}
+              onClick={onBulkApprove}
+              sx={{ width: { xs: '100%', sm: 'auto' } }}
+            >
+              {t(`${prefix}.bulk.approve`, { count: selectedCount })}
+            </Button>
+          </DisabledActionTooltip>
+          <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+            {t(`${prefix}.bulk.hint`)}
+          </Typography>
+        </Stack>
+      ) : null}
     </Stack>
   );
 }

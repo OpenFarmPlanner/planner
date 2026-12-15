@@ -1486,7 +1486,8 @@
           "entry": "Eintrag",
           "kind": "Art",
           "field": "Feld",
-          "value": "Vorgeschlagener Wert"
+          "value": "Vorgeschlagener Wert",
+          "rejectedAt": "Abgelehnt am"
         },
         "noFieldChanges": "Keine Feldänderungen enthalten.",
         "reviewNote": "Rückmeldung an die einreichende Person (optional)",
@@ -1632,7 +1633,21 @@
           "possible_duplicate": "mögliches Duplikat",
           "identity_ambiguous": "Zuordnung nicht eindeutig",
           "entry_not_published": "Eintrag nicht veröffentlicht"
-        }
+        },
+        "statusFilter": {
+          "label": "Beitragsstatus",
+          "pending": "Offen",
+          "rejected": "Abgelehnt"
+        },
+        "rejectedIntro": "Abgelehnte Beiträge, zuletzt abgelehnte zuerst. Versehentlich abgelehnte Beiträge lassen sich hier wieder als offen einreihen.",
+        "rejectedEmpty": "Keine abgelehnten Beiträge.",
+        "viewDetails": "Details",
+        "reopen": "Wieder öffnen",
+        "rejectedBy": "Abgelehnt von {{name}} am {{date}}",
+        "rejectedNote": "Hinweis: {{note}}",
+        "reopenSuccess": "Der Beitrag wurde wieder als offen in die Warteschlange verschoben.",
+        "reopenConflict": "Dieser Beitrag kann nicht wieder geöffnet werden, weil sich sein Status oder der zugehörige Eintrag inzwischen geändert hat.",
+        "reopenError": "Der Beitrag konnte nicht wieder geöffnet werden."
       },
       "speciesAliases": {
         "title": "Kulturart-Synonyme",

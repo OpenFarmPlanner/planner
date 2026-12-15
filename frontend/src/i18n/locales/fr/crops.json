@@ -1528,7 +1528,8 @@
           "entry": "Fiche",
           "kind": "Type",
           "field": "Champ",
-          "value": "Valeur proposée"
+          "value": "Valeur proposée",
+          "rejectedAt": "Refusée le"
         },
         "noFieldChanges": "Aucune modification de champ incluse.",
         "reviewNote": "Retour pour la personne qui l'a soumise (facultatif)",
@@ -1676,7 +1677,21 @@
           "possible_duplicate": "doublon possible",
           "identity_ambiguous": "affectation ambiguë",
           "entry_not_published": "entrée non publiée"
-        }
+        },
+        "statusFilter": {
+          "label": "Statut des contributions",
+          "pending": "En attente",
+          "rejected": "Refusées"
+        },
+        "rejectedIntro": "Contributions refusées, les plus récentes en premier. Les contributions refusées par erreur peuvent être remises en attente ici.",
+        "rejectedEmpty": "Aucune contribution refusée.",
+        "viewDetails": "Détails",
+        "reopen": "Rouvrir",
+        "rejectedBy": "Refusée par {{name}} le {{date}}",
+        "rejectedNote": "Note : {{note}}",
+        "reopenSuccess": "La contribution a été remise en attente dans la file.",
+        "reopenConflict": "Cette contribution ne peut pas être rouverte, car son statut ou la fiche associée a changé entre-temps.",
+        "reopenError": "La contribution n’a pas pu être rouverte."
       },
       "speciesAliases": {
         "title": "Alias des espèces cultivées",

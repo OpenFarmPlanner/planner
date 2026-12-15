@@ -518,9 +518,9 @@ export const publicCropAPI = {
   updateTranslations: (id: number, translations: Record<string, string>) =>
     http.put<PublicCropTranslations>(`/public-crops/${id}/translations/`, { translations }),
   changeProposals: (id: number) => http.get<PublicCropChangeProposal[]>(`/public-crops/${id}/change-proposals/`),
-  // The moderation queue's cross-entry view: everything still waiting, which
-  // the per-entry endpoint above cannot answer without an entry id.
-  pendingChangeProposals: (params?: { page?: number; page_size?: number }) =>
+  // The moderation queue's cross-entry view: pending proposals (default) or
+  // rejected proposals (#2603), which the per-entry endpoint above cannot list.
+  pendingChangeProposals: (params?: { page?: number; page_size?: number; status?: 'pending' | 'rejected' }) =>
     http.get<PaginatedResponse<PublicCropChangeProposal>>('/public-crops/pending-change-proposals/', { params }),
   createChangeProposal: (id: number, data: { summary: string; proposed_data: Partial<PublicCrop> }) =>
     http.post<PublicCropChangeProposal>(`/public-crops/${id}/change-proposals/`, data),
@@ -570,6 +570,18 @@ export const publicCropAPI = {
     http.post<PublicCropChangeProposal>(
       `/public-crops/${id}/change-proposals/${proposalId}/undo-reject/`,
       payload,
+    ),
+  reopenChangeProposal: (
+    id: number,
+    proposalId: number,
+    payload?: Partial<Pick<
+      PublicCropChangeProposalReviewedState,
+      'expected_proposal_updated_at' | 'expected_proposal_revision'
+    >>,
+  ) =>
+    http.post<PublicCropChangeProposal>(
+      `/public-crops/${id}/change-proposals/${proposalId}/reopen/`,
+      payload ?? {},
     ),
   mergeChangeProposal: (
     id: number,

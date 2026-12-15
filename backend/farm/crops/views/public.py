@@ -7,7 +7,7 @@ from json import dumps
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Count, Max, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, F, Max, OuterRef, Prefetch, Q, Subquery
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -142,6 +142,7 @@ _PROPOSAL_REVIEW_ACTIONS = frozenset({
     'approve_change_proposal',
     'reject_change_proposal',
     'undo_reject_change_proposal',
+    'reopen_change_proposal',
     'merge_change_proposal',
 })
 
@@ -1286,14 +1287,14 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
 
     @action(detail=False, methods=['get'], url_path='pending-change-proposals')
     def pending_change_proposals(self, request: Request) -> Response:
-        """List every pending change proposal, across all library entries.
+        """List pending (default) or rejected change proposals across all library entries.
 
         The per-entry `change-proposals` action above needs an entry id, which
         the moderation queue does not have — it is asking the opposite
         question ("what is waiting for me?"). Queried off the model rather
         than through `get_queryset()` on purpose: a pending `new_publish`
-        proposal points at a still-`draft` entry that the class-level
-        published-only queryset hides.
+        proposal points at a still-`draft` entry (and a rejected one at a
+        `removed` draft) that the class-level published-only queryset hides.
         """
         if not self._is_moderator(request.user):
             return api_error_response(
@@ -1302,12 +1303,29 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 status_code=status.HTTP_403_FORBIDDEN,
             )
 
-        proposals = (
-            PublicCropChangeProposal.objects
-            .filter(status=PublicCropChangeProposal.STATUS_PENDING)
-            .select_related('public_crop', 'proposed_by__public_profile', 'reviewed_by__public_profile')
-            .order_by('created_at', 'id')
+        requested_status = (
+            request.query_params.get('status') or PublicCropChangeProposal.STATUS_PENDING
+        ).strip().lower()
+        base_qs = PublicCropChangeProposal.objects.select_related(
+            'public_crop',
+            'proposed_by__public_profile',
+            'reviewed_by__public_profile',
         )
+        if requested_status == PublicCropChangeProposal.STATUS_PENDING:
+            proposals = base_qs.filter(
+                status=PublicCropChangeProposal.STATUS_PENDING,
+            ).order_by('created_at', 'id')
+        elif requested_status == PublicCropChangeProposal.STATUS_REJECTED:
+            proposals = base_qs.filter(
+                status=PublicCropChangeProposal.STATUS_REJECTED,
+            ).order_by(F('reviewed_at').desc(nulls_last=True), '-updated_at', '-id')
+        else:
+            return api_error_response(
+                code='invalid_status',
+                detail='Status must be "pending" or "rejected".',
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
         context = {'request': request}
         page = self.paginate_queryset(proposals)
         if page is not None:
@@ -1592,6 +1610,37 @@ class PublicCropViewSet(ContributionOriginMixin, ProjectHistoryActorMixin, views
                 proposal_id=proposal_id,
                 user=request.user,
                 undo_token=request.data.get('undo_token'),
+                expected_proposal_updated_at=request.data.get('expected_proposal_updated_at'),
+                expected_proposal_revision=_optional_int(
+                    request.data.get('expected_proposal_revision'),
+                ),
+            )
+        except PublicCropChangeProposal.DoesNotExist:
+            raise Http404('No PublicCropChangeProposal matches the given query.') from None
+        except public_crop_proposals.ChangeProposalReviewError as error:
+            return self._proposal_review_error_response(error)
+        return Response(PublicCropChangeProposalSerializer(proposal).data)
+
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path=r'change-proposals/(?P<proposal_id>[^/.]+)/reopen',
+    )
+    def reopen_change_proposal(
+        self, request: Request, pk: int | None = None, proposal_id: str | None = None,
+    ) -> Response:
+        """Moderator-only: reopen a rejected proposal back to pending (#2603)."""
+        if (forbidden := self._guest_demo_write_forbidden(request)) is not None:
+            return forbidden
+        if (forbidden := self._moderator_required_response(request)) is not None:
+            return forbidden
+
+        public_crop = self.get_object()
+        try:
+            proposal = public_crop_proposals.reopen_rejected_change_proposal(
+                public_crop=public_crop,
+                proposal_id=proposal_id,
+                user=request.user,
                 expected_proposal_updated_at=request.data.get('expected_proposal_updated_at'),
                 expected_proposal_revision=_optional_int(
                     request.data.get('expected_proposal_revision'),

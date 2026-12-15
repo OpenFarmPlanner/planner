@@ -20,6 +20,8 @@ import {
   TableHead,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
   useMediaQuery,
   useTheme,
@@ -30,6 +32,7 @@ import MergeTypeOutlinedIcon from '@mui/icons-material/MergeTypeOutlined';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
+import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined';
 import type {
   CropLibraryContributionRouteReason,
   PublicCropBulkApprovalItem,
@@ -88,6 +91,8 @@ export interface ChangeProposalReviewDetails {
   groupProvenance?: Record<string, PublicCropFieldProvenanceUpdate>;
 }
 
+export type ChangeProposalQueueStatusView = 'pending' | 'rejected';
+
 export interface ChangeProposalQueueProps {
   proposals: PublicCropChangeProposal[];
   loading: boolean;
@@ -100,6 +105,11 @@ export interface ChangeProposalQueueProps {
     reviewNote: string,
     details: ChangeProposalReviewDetails,
   ) => Promise<void>;
+  /** Active queue status tab; defaults to `pending` (#2603). */
+  statusView?: ChangeProposalQueueStatusView;
+  onStatusViewChange?: (status: ChangeProposalQueueStatusView) => void;
+  /** Reopens a rejected proposal back to pending (#2603). */
+  onReopen?: (proposal: PublicCropChangeProposal) => Promise<boolean | void>;
   onMerge?: (
     proposal: PublicCropChangeProposal,
     sourceProposalId: number,
@@ -170,6 +180,9 @@ export default function ChangeProposalQueue({
   formatDate,
   loadReview,
   onReview,
+  statusView = 'pending',
+  onStatusViewChange,
+  onReopen,
   onMerge,
   loadBulkPreview,
   onBulkApprove,
@@ -191,7 +204,9 @@ export default function ChangeProposalQueue({
   const [filters, setFilters] = useState<QueueFilters>(EMPTY_QUEUE_FILTERS);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
   const [bulkProposals, setBulkProposals] = useState<PublicCropChangeProposal[] | null>(null);
-  const bulkEnabled = Boolean(loadBulkPreview && onBulkApprove);
+  const isRejectedView = statusView === 'rejected';
+  const bulkEnabled = Boolean(loadBulkPreview && onBulkApprove) && !isRejectedView;
+  const showFilterToolbar = Boolean(loadBulkPreview && onBulkApprove) || (isRejectedView && Boolean(onReopen));
   const shown = useMemo(() => filterQueue(proposals, filters), [proposals, filters]);
   const filterOptions = useMemo(
     () => queueFilterOptions(proposals, i18n.resolvedLanguage),
@@ -200,9 +215,21 @@ export default function ChangeProposalQueue({
   // Only shown rows count as selected, so nothing hidden by a filter is approved.
   const selectedShown = shown.filter((proposal) => selectedIds.has(proposal.id));
   const allShownSelected = shown.length > 0 && selectedShown.length === shown.length;
-  // On a phone the selection column takes the kind column's place; the kind
-  // moves under the entry name so the review action stays on-screen.
-  const kindCellSx = bulkEnabled ? { display: { xs: 'none', sm: 'table-cell' } } : undefined;
+  // On a phone the selection column (or rejected actions) takes the kind column's
+  // place; the kind moves under the entry name so actions stay on-screen.
+  const kindCellSx = (bulkEnabled || isRejectedView) ? { display: { xs: 'none', sm: 'table-cell' } } : undefined;
+  const isReviewingRejected = reviewing !== null && (isRejectedView || reviewing.status === 'rejected');
+
+  const handleStatusChange = (
+    _event: React.MouseEvent<HTMLElement>,
+    nextStatus: ChangeProposalQueueStatusView | null,
+  ): void => {
+    if (!nextStatus || nextStatus === statusView || busyAction !== null) return;
+    setSelectedIds(new Set());
+    setFilters(EMPTY_QUEUE_FILTERS);
+    setReviewing(null);
+    onStatusViewChange?.(nextStatus);
+  };
 
   const toggleSelected = (proposalId: number): void => {
     setSelectedIds((previous) => {
@@ -225,7 +252,7 @@ export default function ChangeProposalQueue({
   }, [reviewing, onReviewDialogOpenChange]);
 
   useEffect(() => {
-    if (!reviewing) return undefined;
+    if (!reviewing || isReviewingRejected) return undefined;
     let cancelled = false;
     loadReview(reviewing)
       .then((review) => {
@@ -238,7 +265,7 @@ export default function ChangeProposalQueue({
         if (!cancelled) setGroupReviewError(true);
       });
     return () => { cancelled = true; };
-  }, [reviewing, loadReview, reviewReloadToken]);
+  }, [reviewing, isReviewingRejected, loadReview, reviewReloadToken]);
 
   const proposedFields = useMemo(() => {
     if (!reviewing) return [];
@@ -291,7 +318,7 @@ export default function ChangeProposalQueue({
 
   const isNewPublish = reviewing?.kind === 'new_publish';
   const restoreVersion = reviewing?.restore_version;
-  const reviewLoading = reviewing !== null && groupReview === null && !groupReviewError;
+  const reviewLoading = reviewing !== null && !isReviewingRejected && groupReview === null && !groupReviewError;
   const blocker = groupReview ? approvalBlocker(groupReview, decisions) : 'notApprovable';
   const partial = groupReview ? groupDecisionsPayload(groupReview, decisions) !== undefined : false;
   const approveDisabledReason = busyAction !== null
@@ -303,16 +330,50 @@ export default function ChangeProposalQueue({
         : blocker === 'notApprovable'
           ? t('library.moderation.contributions.groups.rejectOnly')
           : '';
-  const reviewStatusMessage = groupReview ? REVIEW_STATUS_MESSAGES[groupReview.status] : undefined;
+  const reviewStatusMessage = !isReviewingRejected && groupReview ? REVIEW_STATUS_MESSAGES[groupReview.status] : undefined;
   const reviewReasons = reviewing && showRoutingDetails ? proposalReviewReasons(reviewing) : [];
+
+  const handleReopenFromDialog = async (): Promise<void> => {
+    if (!reviewing || !onReopen) return;
+    const reopened = await onReopen(reviewing);
+    if (reopened !== false) {
+      setReviewing(null);
+    }
+  };
 
   return (
     <Paper component="section" aria-labelledby={titleId} variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-      <Typography component="h2" id={titleId} variant="h6" sx={{ mb: 0.5 }}>
-        {t('library.moderation.contributions.title')}
-      </Typography>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        useFlexGap
+        sx={{ mb: 0.5, alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between' }}
+      >
+        <Typography component="h2" id={titleId} variant="h6">
+          {t('library.moderation.contributions.title')}
+        </Typography>
+        {onStatusViewChange ? (
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={statusView}
+            onChange={handleStatusChange}
+            aria-label={t('library.moderation.contributions.statusFilter.label')}
+            sx={{ '& .MuiToggleButton-root': { minHeight: 36, px: 1.5, textTransform: 'none', fontWeight: 600 } }}
+          >
+            <ToggleButton value="pending" disabled={busyAction !== null}>
+              {t('library.moderation.contributions.statusFilter.pending')}
+            </ToggleButton>
+            <ToggleButton value="rejected" disabled={busyAction !== null}>
+              {t('library.moderation.contributions.statusFilter.rejected')}
+            </ToggleButton>
+          </ToggleButtonGroup>
+        ) : null}
+      </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-        {t('library.moderation.contributions.intro')}
+        {isRejectedView
+          ? t('library.moderation.contributions.rejectedIntro')
+          : t('library.moderation.contributions.intro')}
       </Typography>
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
@@ -320,17 +381,20 @@ export default function ChangeProposalQueue({
         </Box>
       ) : proposals.length === 0 ? (
         <Typography color="text.secondary">
-          {t('library.moderation.contributions.empty')}
+          {isRejectedView
+            ? t('library.moderation.contributions.rejectedEmpty')
+            : t('library.moderation.contributions.empty')}
         </Typography>
       ) : (
         <>
-        {bulkEnabled ? (
+        {showFilterToolbar ? (
           <ChangeProposalQueueToolbar
             filters={filters}
             contributors={filterOptions.contributors}
             crops={filterOptions.crops}
             selectedCount={selectedShown.length}
             busy={busyAction !== null}
+            showBulkActions={bulkEnabled}
             onFiltersChange={setFilters}
             onBulkApprove={() => setBulkProposals(selectedShown)}
           />
@@ -366,14 +430,16 @@ export default function ChangeProposalQueue({
                   {t('library.moderation.columns.proposer')}
                 </TableCell>
                 <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                  {t('library.moderation.columns.date')}
+                  {isRejectedView
+                    ? t('library.moderation.contributions.columns.rejectedAt')
+                    : t('library.moderation.columns.date')}
                 </TableCell>
                 <TableCell align="right">{t('library.moderation.columns.actions')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {shown.map((proposal) => (
-                <TableRow key={proposal.id} selected={selectedIds.has(proposal.id)}>
+                <TableRow key={proposal.id} selected={bulkEnabled && selectedIds.has(proposal.id)}>
                   {bulkEnabled ? (
                     <TableCell padding="checkbox">
                       <Checkbox
@@ -388,7 +454,7 @@ export default function ChangeProposalQueue({
                   ) : null}
                   <TableCell>
                     {entryLabel(proposal)}
-                    {bulkEnabled && isPhone ? (
+                    {(bulkEnabled || isRejectedView) && isPhone ? (
                       <Box sx={{ mt: 0.5 }}>
                         <Chip
                           size="small"
@@ -418,20 +484,53 @@ export default function ChangeProposalQueue({
                     {proposal.proposed_by_label || t('library.anonymousAuthor')}
                   </TableCell>
                   <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                    {formatDate(proposal.created_at)}
+                    {formatDate(isRejectedView ? (proposal.reviewed_at ?? proposal.updated_at) : proposal.created_at)}
                   </TableCell>
                   <TableCell align="right">
-                    <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        startIcon={<RateReviewOutlinedIcon />}
-                        disabled={busyAction !== null}
-                        onClick={() => openReview(proposal)}
+                    {isRejectedView ? (
+                      <Stack
+                        direction="row"
+                        spacing={0.75}
+                        useFlexGap
+                        sx={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}
                       >
-                        {t('library.moderation.contributions.review')}
-                      </Button>
-                    </DisabledActionTooltip>
+                        <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
+                          <Button
+                            size="small"
+                            variant="text"
+                            disabled={busyAction !== null}
+                            onClick={() => openReview(proposal)}
+                          >
+                            {t('library.moderation.contributions.viewDetails')}
+                          </Button>
+                        </DisabledActionTooltip>
+                        {onReopen ? (
+                          <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              startIcon={<ReplayOutlinedIcon />}
+                              disabled={busyAction !== null}
+                              onClick={() => { void onReopen(proposal); }}
+                            >
+                              {t('library.moderation.contributions.reopen')}
+                            </Button>
+                          </DisabledActionTooltip>
+                        ) : null}
+                      </Stack>
+                    ) : (
+                      <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={<RateReviewOutlinedIcon />}
+                          disabled={busyAction !== null}
+                          onClick={() => openReview(proposal)}
+                        >
+                          {t('library.moderation.contributions.review')}
+                        </Button>
+                      </DisabledActionTooltip>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -655,47 +754,82 @@ export default function ChangeProposalQueue({
                   </Table>
                 </TableContainer>
               )}
-              <TextField
-                label={t('library.moderation.contributions.reviewNote')}
-                helperText={t('library.moderation.contributions.reviewNoteHint')}
-                value={reviewNote}
-                onChange={(event) => setReviewNote(event.target.value)}
-                size="small"
-                multiline
-                minRows={2}
-                fullWidth
-                slotProps={{ htmlInput: { maxLength: REVIEW_NOTE_MAX_LENGTH } }}
-              />
+              {isReviewingRejected ? (
+                <Alert severity="info">
+                  <Stack spacing={0.5}>
+                    <Typography variant="body2">
+                      {t('library.moderation.contributions.rejectedBy', {
+                        name: reviewing.reviewed_by_label || t('library.anonymousAuthor'),
+                        date: formatDate(reviewing.reviewed_at ?? reviewing.updated_at),
+                      })}
+                    </Typography>
+                    {reviewing.review_note ? (
+                      <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+                        {t('library.moderation.contributions.rejectedNote', { note: reviewing.review_note })}
+                      </Typography>
+                    ) : null}
+                  </Stack>
+                </Alert>
+              ) : (
+                <TextField
+                  label={t('library.moderation.contributions.reviewNote')}
+                  helperText={t('library.moderation.contributions.reviewNoteHint')}
+                  value={reviewNote}
+                  onChange={(event) => setReviewNote(event.target.value)}
+                  size="small"
+                  multiline
+                  minRows={2}
+                  fullWidth
+                  slotProps={{ htmlInput: { maxLength: REVIEW_NOTE_MAX_LENGTH } }}
+                />
+              )}
             </Stack>
           ) : null}
         </DialogContent>
         <DialogActions sx={{ flexWrap: 'wrap', gap: 1, '& > :not(style) ~ :not(style)': { ml: 0 } }}>
           <Button onClick={closeReview} disabled={busyAction !== null}>
-            {t('library.moderation.cancel')}
+            {isReviewingRejected ? t('common:actions.close') : t('library.moderation.cancel')}
           </Button>
-          <Button
-            variant="outlined"
-            color="error"
-            startIcon={<CloseOutlinedIcon />}
-            disabled={busyAction !== null}
-            onClick={() => void review('reject')}
-          >
-            {t('library.moderation.reject')}
-          </Button>
-          <DisabledActionTooltip title={approveDisabledReason}>
-            <Button
-              variant="contained"
-              startIcon={<CheckOutlinedIcon />}
-              disabled={approveDisabledReason !== ''}
-              onClick={() => void review('approve')}
-            >
-              {busyAction !== null
-                ? t('library.moderation.saving')
-                : partial
-                  ? t('library.moderation.contributions.groups.approvePartial')
-                  : t('library.moderation.approve')}
-            </Button>
-          </DisabledActionTooltip>
+          {isReviewingRejected ? (
+            onReopen ? (
+              <Button
+                variant="contained"
+                startIcon={<ReplayOutlinedIcon />}
+                disabled={busyAction !== null}
+                onClick={() => { void handleReopenFromDialog(); }}
+              >
+                {busyAction !== null
+                  ? t('library.moderation.saving')
+                  : t('library.moderation.contributions.reopen')}
+              </Button>
+            ) : null
+          ) : (
+            <>
+              <Button
+                variant="outlined"
+                color="error"
+                startIcon={<CloseOutlinedIcon />}
+                disabled={busyAction !== null}
+                onClick={() => void review('reject')}
+              >
+                {t('library.moderation.reject')}
+              </Button>
+              <DisabledActionTooltip title={approveDisabledReason}>
+                <Button
+                  variant="contained"
+                  startIcon={<CheckOutlinedIcon />}
+                  disabled={approveDisabledReason !== ''}
+                  onClick={() => void review('approve')}
+                >
+                  {busyAction !== null
+                    ? t('library.moderation.saving')
+                    : partial
+                      ? t('library.moderation.contributions.groups.approvePartial')
+                      : t('library.moderation.approve')}
+                </Button>
+              </DisabledActionTooltip>
+            </>
+          )}
         </DialogActions>
       </Dialog>
     </Paper>

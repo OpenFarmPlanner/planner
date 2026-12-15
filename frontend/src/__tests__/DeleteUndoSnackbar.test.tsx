@@ -211,4 +211,12 @@ describe('DeleteUndoSnackbar', () => {
     const host = screen.getByTestId('cramped-host');
     expect(host).not.toContainElement(screen.getByRole('status'));
   });
+
+  it('gives the undo button at least a 44 x 44 px touch target (#2603)', () => {
+    renderSnackbar();
+
+    const styles = window.getComputedStyle(undoButton());
+    expect(Number.parseFloat(styles.minHeight)).toBeGreaterThanOrEqual(44);
+    expect(Number.parseFloat(styles.minWidth)).toBeGreaterThanOrEqual(44);
+  });
 });

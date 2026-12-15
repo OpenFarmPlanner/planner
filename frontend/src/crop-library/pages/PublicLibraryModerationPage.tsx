@@ -54,7 +54,10 @@ import { AppTooltip } from '../../components/AppTooltip';
 import { DELETE_UNDO_DURATION_MS, DeleteUndoSnackbar } from '../../components/data-grid/DeleteUndoSnackbar';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { ConfirmationDialog } from '../../components/feedback/ConfirmationDialog';
-import ChangeProposalQueue, { type ChangeProposalReviewDetails } from '../components/ChangeProposalQueue';
+import ChangeProposalQueue, {
+  type ChangeProposalQueueStatusView,
+  type ChangeProposalReviewDetails,
+} from '../components/ChangeProposalQueue';
 import ContributionPolicyPanel from '../components/ContributionPolicyPanel';
 import ContributorTrustDialog from '../components/ContributorTrustDialog';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
@@ -187,6 +190,10 @@ export default function PublicLibraryModerationPage() {
   const [moderatorRequests, setModeratorRequests] = useState<PublicLibraryModeratorRequest[]>([]);
   const [removedCrops, setRemovedCrops] = useState<PublicCrop[]>([]);
   const [changeProposals, setChangeProposals] = useState<PublicCropChangeProposal[]>([]);
+  const [proposalStatusView, setProposalStatusView] = useState<ChangeProposalQueueStatusView>('pending');
+  const [proposalsLoading, setProposalsLoading] = useState(false);
+  const proposalStatusRef = useRef<ChangeProposalQueueStatusView>('pending');
+  const proposalRequestSeqRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -246,6 +253,13 @@ export default function PublicLibraryModerationPage() {
     return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
   };
 
+  const fetchProposalsForStatus = useCallback(async (statusView: ChangeProposalQueueStatusView): Promise<PublicCropChangeProposal[]> => {
+    const response = statusView === 'rejected'
+      ? await publicCropAPI.pendingChangeProposals({ status: 'rejected' })
+      : await publicCropAPI.pendingChangeProposals();
+    return response.data.results;
+  }, []);
+
   const loadQueues = useCallback(async (): Promise<void> => {
     if (!canModerate) {
       setLoading(false);
@@ -271,14 +285,38 @@ export default function PublicLibraryModerationPage() {
       }
       const { results: removed } = await publicCropAPI.listAll({ status: 'removed' });
       setRemovedCrops(removed);
-      const proposalsResponse = await publicCropAPI.pendingChangeProposals();
-      setChangeProposals(proposalsResponse.data.results);
+      const seq = ++proposalRequestSeqRef.current;
+      const results = await fetchProposalsForStatus(proposalStatusRef.current);
+      if (seq === proposalRequestSeqRef.current) {
+        setChangeProposals(results);
+      }
     } catch {
       setError(t('library.moderation.loadError'));
     } finally {
       setLoading(false);
     }
-  }, [canManageRequests, canModerate, t]);
+  }, [canManageRequests, canModerate, fetchProposalsForStatus, t]);
+
+  const handleProposalStatusChange = useCallback(async (nextStatus: ChangeProposalQueueStatusView): Promise<void> => {
+    proposalStatusRef.current = nextStatus;
+    setProposalStatusView(nextStatus);
+    setProposalsLoading(true);
+    const seq = ++proposalRequestSeqRef.current;
+    try {
+      const results = await fetchProposalsForStatus(nextStatus);
+      if (seq === proposalRequestSeqRef.current) {
+        setChangeProposals(results);
+      }
+    } catch {
+      if (seq === proposalRequestSeqRef.current) {
+        showGlobalSnackbar({ message: t('library.moderation.loadError'), severity: 'error' });
+      }
+    } finally {
+      if (seq === proposalRequestSeqRef.current) {
+        setProposalsLoading(false);
+      }
+    }
+  }, [fetchProposalsForStatus, t]);
 
   useEffect(() => {
     void loadQueues();
@@ -597,6 +635,45 @@ export default function PublicLibraryModerationPage() {
     }
   };
 
+  const reopenRejectedProposal = async (proposal: PublicCropChangeProposal): Promise<boolean> => {
+    if (busyAction !== null) return false;
+    setBusyAction(`proposal-${proposal.id}-reopen`);
+    try {
+      await publicCropAPI.reopenChangeProposal(
+        proposal.public_crop,
+        proposal.id,
+        {
+          ...(proposal.updated_at ? { expected_proposal_updated_at: proposal.updated_at } : {}),
+          ...(proposal.revision !== undefined ? { expected_proposal_revision: proposal.revision } : {}),
+        },
+      );
+      setPendingRejectionUndos((previous) => previous.filter((item) => item.proposalId !== proposal.id));
+      showGlobalSnackbar({
+        message: t('library.moderation.contributions.reopenSuccess'),
+        severity: 'success',
+      });
+      setContributionRefreshToken((value) => value + 1);
+      await loadQueues();
+      return true;
+    } catch (reopenError) {
+      const code = extractApiErrorCode(reopenError)
+        ?? (reopenError as { response?: { data?: { code?: string } } }).response?.data?.code;
+      const isConflict = code === 'reopen_not_rejected' || code === 'proposal_reopen_conflict';
+      showGlobalSnackbar({
+        message: t(isConflict
+          ? 'library.moderation.contributions.reopenConflict'
+          : 'library.moderation.contributions.reopenError'),
+        severity: 'error',
+      });
+      if (isConflict) {
+        await loadQueues();
+      }
+      return false;
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const loadBulkPreview = useCallback(
     async (proposalIds: number[]): Promise<PublicCropBulkApprovalPreview> => (
       (await publicCropAPI.bulkChangeProposalReview(proposalIds)).data
@@ -782,11 +859,14 @@ export default function PublicLibraryModerationPage() {
                 for, so it must be what a moderator lands on. */}
             <ChangeProposalQueue
               proposals={changeProposals}
-              loading={false}
+              loading={proposalsLoading}
               busyAction={busyAction}
               formatDate={formatDate}
               loadReview={loadProposalReview}
               onReview={reviewChangeProposal}
+              statusView={proposalStatusView}
+              onStatusViewChange={(nextStatus) => { void handleProposalStatusChange(nextStatus); }}
+              onReopen={reopenRejectedProposal}
               onMerge={mergeChangeProposal}
               loadBulkPreview={loadBulkPreview}
               onBulkApprove={bulkApproveChangeProposals}

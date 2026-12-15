@@ -1526,7 +1526,8 @@
           "entry": "Voce",
           "kind": "Tipo",
           "field": "Appezzamento",
-          "value": "Valore proposto"
+          "value": "Valore proposto",
+          "rejectedAt": "Rifiutato il"
         },
         "noFieldChanges": "Nessuna modifica ai campi inclusa.",
         "reviewNote": "Feedback per chi ha inviato il contributo (facoltativo)",
@@ -1674,7 +1675,21 @@
           "possible_duplicate": "possibile duplicato",
           "identity_ambiguous": "assegnazione ambigua",
           "entry_not_published": "voce non pubblicata"
-        }
+        },
+        "statusFilter": {
+          "label": "Stato dei contributi",
+          "pending": "In attesa",
+          "rejected": "Rifiutati"
+        },
+        "rejectedIntro": "Contributi rifiutati, dai più recenti. Qui puoi riportare in attesa i contributi rifiutati per errore.",
+        "rejectedEmpty": "Nessun contributo rifiutato.",
+        "viewDetails": "Dettagli",
+        "reopen": "Riapri",
+        "rejectedBy": "Rifiutato da {{name}} il {{date}}",
+        "rejectedNote": "Nota: {{note}}",
+        "reopenSuccess": "Il contributo è stato riportato in attesa nella coda.",
+        "reopenConflict": "Questo contributo non può essere riaperto perché il suo stato o la scheda collegata è cambiata nel frattempo.",
+        "reopenError": "Impossibile riaprire il contributo."
       },
       "speciesAliases": {
         "title": "Nomi alternativi delle specie coltivate",
