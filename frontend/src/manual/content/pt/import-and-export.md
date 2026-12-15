@@ -21,6 +21,8 @@ Na página **Áreas de cultivo**, pode exportar explorações, parcelas e cantei
 
 As áreas existentes inalteradas são ignoradas; diferenças são apresentadas como conflitos e nunca substituídas. Uma importação concluída pode ser anulada num único passo através do **Histórico do projeto**.
 
+Um novo projeto traz uma exploração vazia com o nome do projeto. Se o ficheiro trouxer as suas próprias explorações e essa exploração nunca tiver sido utilizada, a pré-visualização mostra uma caixa de seleção (assinalada por predefinição): «A exploração vazia «…» será substituída pelas explorações do ficheiro.» Desassinale-a para manter a exploração. A substituição faz parte da importação e é anulada em conjunto com ela.
+
 ## Exportar e importar planos de cultivo
 
 Na página **Planos de cultivo** pode exportar a vista atual, a época ativa ou todas as épocas em **OpenDocument (.ods)**, **Excel (.xlsx)**, **CSV** ou **JSON**, e voltar a importá-las:

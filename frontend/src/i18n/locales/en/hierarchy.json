@@ -596,6 +596,7 @@
     "skippedReadOnlyRows_other": "{{count}} read-only planting-plan rows will be ignored.",
     "nothingToCreate": "All entries already exist unchanged. There is nothing new to import.",
     "conflictsHint": "Existing areas are never overwritten, moved or deleted by this import.",
+    "replaceDefaultLocation": "The empty location “{{name}}” will be replaced by the locations from the file.",
     "parseErrorHeading": "Could not fully read “{{file}}”:",
     "sheetRowPosition": "Sheet “{{sheet}}”, row {{row}}",
     "rowPosition": "Row {{row}}",

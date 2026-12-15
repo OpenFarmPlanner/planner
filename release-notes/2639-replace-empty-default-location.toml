@@ -1,0 +1,25 @@
+id = "2639-replace-empty-default-location"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "Beim Import von Anbauflächen in ein neues Projekt ersetzt die Datei jetzt den leeren Start-Standort, wenn du das möchtest."
+
+[text.en]
+summary = "Importing growing areas into a new project can now replace the empty starter location with the locations from your file."
+
+[text.fr]
+summary = "L’import de surfaces de culture dans un nouveau projet peut désormais remplacer le site vide de départ par les sites de votre fichier."
+
+[text.es]
+summary = "Al importar superficies de cultivo en un proyecto nuevo, ahora puedes sustituir la ubicación vacía inicial por las ubicaciones de tu archivo."
+
+[text.it]
+summary = "Importando le superfici coltivate in un nuovo progetto, puoi ora sostituire il sito iniziale vuoto con i siti del tuo file."
+
+[text.pt]
+summary = "Ao importar áreas de cultivo para um novo projeto, a exploração inicial vazia pode agora ser substituída pelas explorações do ficheiro."
+
+[text.nl]
+summary = "Bij het importeren van teeltoppervlakken in een nieuw project kan de lege startlocatie nu worden vervangen door de locaties uit je bestand."

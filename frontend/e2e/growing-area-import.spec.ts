@@ -15,6 +15,8 @@ const FORMAT_RADIO_LABELS = {
 
 type FormatKey = keyof typeof FORMAT_RADIO_LABELS;
 
+const defaultLocationLine = (name: string) => hierarchy.import.replaceDefaultLocation.replace('{{name}}', name);
+
 interface ExportedAreaSnapshot {
   type: 'location' | 'field' | 'bed';
   location: string;
@@ -297,6 +299,7 @@ test('visible ODS export -> upload -> preview -> import -> reload -> re-export r
     // Upload the real exported ODS file.
     await importDialog.locator('input[type="file"]').setInputFiles(firstOdsPath);
     await expect(importDialog.getByRole('button', { name: hierarchy.import.submit, exact: true })).toBeEnabled();
+    await expect(importDialog.getByRole('checkbox', { name: defaultLocationLine(target.name) })).toBeChecked();
     await page.screenshot({ path: info.outputPath('desktop-1440-import-preview.png') });
 
     // Apply atomically.
@@ -308,9 +311,9 @@ test('visible ODS export -> upload -> preview -> import -> reload -> re-export r
     await expect(page.getByText('Nordhof · Süd')).toBeVisible();
     await expect(page.getByText('Außenfläche Ost')).toBeVisible();
 
-    // Verify target snapshot matches source semantically (excluding the target project's auto-created default location).
+    // The target project's untouched, auto-created location was replaced, so the complete snapshot matches (#2639).
     const targetSnapshot = await fetchSemanticSnapshot(page);
-    expect(targetSnapshot.filter(row => row.location !== target.name)).toEqual(sourceSnapshot);
+    expect(targetSnapshot).toEqual(sourceSnapshot);
 
     // Export again from target as ODS and reimport unchanged -> 0 new, all skipped!
     const secondOds = await exportGrowingAreas(page, 'ods');
@@ -383,7 +386,7 @@ for (const format of ['xlsx', 'csv', 'json'] as const) {
       await expect(page.getByText('Nordhof · Süd')).toBeVisible();
 
       const targetSnapshot = await fetchSemanticSnapshot(page);
-      expect(targetSnapshot.filter(row => row.location !== target.name)).toEqual(sourceSnapshot);
+      expect(targetSnapshot).toEqual(sourceSnapshot);
 
       // Re-export from target and verify JSON / tabular reimport is an exact no-op.
       const reexported = await exportGrowingAreas(page, format);
@@ -441,5 +444,115 @@ test('all four downloadable templates (ODS, XLSX, CSV, JSON) import cleanly into
     } finally {
       await resetE2EScenario(request, target.slug);
     }
+  }
+});
+
+const SMALL_IMPORT_FILE = {
+  name: 'standorte.json',
+  mimeType: 'application/json',
+  buffer: Buffer.from(JSON.stringify({
+    format: 'openfarmplanner.growing_areas',
+    schema_version: 1,
+    areas: [
+      { type: 'location', name: 'Nordhof' },
+      { type: 'location', name: 'Südhof' },
+      { type: 'field', location: 'Nordhof', name: 'Schlag A' },
+    ],
+  })),
+};
+
+async function locationNames(page: Page): Promise<string[]> {
+  const locations = await apiRequest<{ results: Array<{ name: string }> }>(page, 'GET', '/locations/?page_size=1000');
+  return locations.results.map(location => location.name).sort();
+}
+
+test('the untouched default location is replaced by default, kept when the box is unchecked, and leaves no stale state', async ({
+  page,
+  request,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginWithDeterministicProject(page, request, 'area-import-replace-default', { loginAsAdmin: true });
+  await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+
+  const kept = await createEmptyTargetProject(page, 'Hof Behalten');
+  const replaced = await createEmptyTargetProject(page, 'Hof Ersetzen');
+  try {
+    // Unchecking the box keeps the automatically created location next to the imported ones.
+    await apiRequest(page, 'POST', '/projects-switch/', { project_id: kept.id });
+    await page.evaluate((id) => localStorage.setItem('activeProjectId', String(id)), kept.id);
+    await page.goto('/app/fields-beds');
+    await page.getByRole('button', { name: hierarchy.import.action, exact: true }).click();
+    let importDialog = page.getByRole('dialog', { name: hierarchy.import.title });
+    await importDialog.locator('input[type="file"]').setInputFiles(SMALL_IMPORT_FILE);
+    let checkbox = importDialog.getByRole('checkbox', { name: defaultLocationLine(kept.name) });
+    await expect(checkbox).toBeChecked();
+    await checkbox.focus();
+    await page.keyboard.press('Space');
+    await expect(checkbox).not.toBeChecked();
+    await importDialog.getByRole('button', { name: hierarchy.import.submit, exact: true }).click();
+    await expect(importDialog).toBeHidden();
+    await page.reload();
+    expect(await locationNames(page)).toEqual(['Hof Behalten', 'Nordhof', 'Südhof']);
+
+    // With the box checked the location is replaced and nothing persisted still points to it.
+    await apiRequest(page, 'POST', '/projects-switch/', { project_id: replaced.id });
+    await page.evaluate((id) => localStorage.setItem('activeProjectId', String(id)), replaced.id);
+    await page.goto('/app/fields-beds');
+    const [defaultLocation] = (await apiRequest<{ results: Array<{ id: number }> }>(
+      page, 'GET', '/locations/?page_size=1000',
+    )).results;
+    await page.evaluate(([projectId, locationId]) => {
+      sessionStorage.setItem(`graphicalLocation.${projectId}`, String(locationId));
+      sessionStorage.setItem('hierarchyExpanded.fieldsBedsHierarchy', JSON.stringify([`location-${locationId}`]));
+    }, [replaced.id, defaultLocation.id] as const);
+    await page.getByRole('button', { name: hierarchy.import.action, exact: true }).click();
+    importDialog = page.getByRole('dialog', { name: hierarchy.import.title });
+    await importDialog.locator('input[type="file"]').setInputFiles(SMALL_IMPORT_FILE);
+    checkbox = importDialog.getByRole('checkbox', { name: defaultLocationLine(replaced.name) });
+    await expect(checkbox).toBeChecked();
+    await page.screenshot({ path: info.outputPath('desktop-1440-replace-default-preview.png') });
+    await importDialog.getByRole('button', { name: hierarchy.import.submit, exact: true }).click();
+    await expect(importDialog).toBeHidden();
+
+    expect(await page.evaluate((projectId) => sessionStorage.getItem(`graphicalLocation.${projectId}`), replaced.id))
+      .toBeNull();
+    expect(await page.evaluate(() => sessionStorage.getItem('hierarchyExpanded.fieldsBedsHierarchy') ?? '[]'))
+      .not.toContain(`location-${defaultLocation.id}"`);
+    await page.reload();
+    await expect(page.getByText('Nordhof')).toBeVisible();
+    expect(await locationNames(page)).toEqual(['Nordhof', 'Südhof']);
+
+    // The same file again creates no duplicates and does not show the line again.
+    await page.getByRole('button', { name: hierarchy.import.action, exact: true }).click();
+    await importDialog.locator('input[type="file"]').setInputFiles(SMALL_IMPORT_FILE);
+    await expect(importDialog).toContainText(hierarchy.import.nothingToCreate);
+    await expect(importDialog.getByRole('checkbox')).toHaveCount(0);
+    await importDialog.getByRole('button', { name: 'Abbrechen' }).click();
+    expect(await locationNames(page)).toEqual(['Nordhof', 'Südhof']);
+  } finally {
+    await resetE2EScenario(request, kept.slug);
+    await resetE2EScenario(request, replaced.slug);
+  }
+});
+
+test('the replace line stays usable at 375 px', async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await loginWithDeterministicProject(page, request, 'area-import-replace-mobile', { loginAsAdmin: true });
+  await apiRequest(page, 'POST', '/seasons/', { start_date: '2026-01-01', end_date: '2026-12-31' });
+  const target = await createEmptyTargetProject(page, 'Hof Sonnenacker mit einem langen Namen');
+  try {
+    await page.getByRole('button', { name: 'Arbeitsbereichsmenü' }).click();
+    await page.getByRole('menuitem', { name: hierarchy.import.action }).click();
+    const importDialog = page.getByRole('dialog', { name: hierarchy.import.title });
+    await importDialog.locator('input[type="file"]').setInputFiles(SMALL_IMPORT_FILE);
+    const checkbox = importDialog.getByRole('checkbox', { name: defaultLocationLine(target.name) });
+    await expect(checkbox).toBeChecked();
+    await expect(checkbox).toBeInViewport();
+    const box = await importDialog.boundingBox();
+    const line = await checkbox.boundingBox();
+    expect(box && line && line.x >= box.x && line.x + line.width <= box.x + box.width).toBe(true);
+    await page.screenshot({ path: info.outputPath('mobile-375-replace-default-preview.png') });
+  } finally {
+    await resetE2EScenario(request, target.slug);
   }
 });

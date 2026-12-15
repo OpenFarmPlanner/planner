@@ -631,6 +631,7 @@
     "skippedReadOnlyRows_other": "{{count}} linhas só de leitura do plano de cultivo serão ignoradas.",
     "nothingToCreate": "Todos os registos já existem sem alterações. Não há nada novo para importar.",
     "conflictsHint": "As áreas existentes nunca são substituídas, movidas nem eliminadas por esta importação.",
+    "replaceDefaultLocation": "A exploração vazia «{{name}}» será substituída pelas explorações do ficheiro.",
     "parseErrorHeading": "Não foi possível ler totalmente «{{file}}»:",
     "sheetRowPosition": "Folha «{{sheet}}», linha {{row}}",
     "rowPosition": "Linha {{row}}",

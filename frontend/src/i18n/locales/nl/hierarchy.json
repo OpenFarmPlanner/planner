@@ -596,6 +596,7 @@
     "skippedReadOnlyRows_other": "{{count}} alleen-lezen teeltplanrijen worden genegeerd.",
     "nothingToCreate": "Alle gegevens bestaan al ongewijzigd. Er is niets nieuws om te importeren.",
     "conflictsHint": "Bestaande oppervlakken worden bij deze import niet overschreven, verplaatst of verwijderd.",
+    "replaceDefaultLocation": "De lege locatie ‘{{name}}’ wordt vervangen door de locaties uit het bestand.",
     "parseErrorHeading": "Bestand ‘{{file}}’ kon niet volledig worden gelezen:",
     "sheetRowPosition": "Blad ‘{{sheet}}’, rij {{row}}",
     "rowPosition": "Rij {{row}}",

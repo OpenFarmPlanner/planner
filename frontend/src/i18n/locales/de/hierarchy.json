@@ -596,6 +596,7 @@
     "skippedReadOnlyRows_other": "{{count}} schreibgeschützte Anbauplan-Zeilen werden ignoriert.",
     "nothingToCreate": "Alle Einträge sind bereits unverändert vorhanden. Es gibt nichts Neues zu importieren.",
     "conflictsHint": "Bestehende Flächen werden beim Import nicht überschrieben, verschoben oder gelöscht.",
+    "replaceDefaultLocation": "Der leere Standort ‚{{name}}‘ wird durch die Standorte aus der Datei ersetzt.",
     "parseErrorHeading": "Datei „{{file}}“ konnte nicht vollständig gelesen werden:",
     "sheetRowPosition": "Blatt „{{sheet}}“, Zeile {{row}}",
     "rowPosition": "Zeile {{row}}",
