@@ -455,12 +455,6 @@
           "title": "Language versions",
           "content": "This document is provided in German, English, French, Spanish, Italian, Portuguese and Dutch. In the event of any discrepancy or ambiguity between the language versions, the English version shall prevail."
         }
-      },
-      "notice": {
-        "title": "Privacy information for the crop library",
-        "body": "We have updated the crop-library section of our privacy policy. It explains how contributions are reviewed and how internal trust levels, moderation reasons and change histories are stored. The changes described apply from {{effectiveDate}}. You do not need to give consent again. You can find information about your data protection rights and data retention in the privacy policy.",
-        "link": "Read privacy policy",
-        "dismiss": "Close"
       }
     },
     "terms": {

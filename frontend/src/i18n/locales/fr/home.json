@@ -459,12 +459,6 @@
           "title": "Versions linguistiques",
           "content": "Ce document est fourni en allemand, anglais, français, espagnol, italien, portugais et néerlandais. En cas de divergence ou d’ambiguïté entre les versions linguistiques, la version anglaise fait foi."
         }
-      },
-      "notice": {
-        "title": "Informations sur la protection des données de la bibliothèque de cultures",
-        "body": "Nous avons complété la politique de confidentialité relative à la bibliothèque de cultures. Elle décrit l’examen des contributions ainsi que l’enregistrement des niveaux de confiance internes, des motifs de modération et des historiques de modification. Les modifications décrites s’appliquent à compter du {{effectiveDate}}. Vous n’avez pas à donner de nouveau votre consentement. Vous trouverez des informations sur vos droits en matière de protection des données et sur la conservation des données dans la politique de confidentialité.",
-        "link": "Lire la politique de confidentialité",
-        "dismiss": "Fermer"
       }
     },
     "terms": {

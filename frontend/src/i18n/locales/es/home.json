@@ -459,12 +459,6 @@
           "title": "Versiones lingüísticas",
           "content": "Este documento se ofrece en alemán, inglés, francés, español, italiano, portugués y neerlandés. En caso de discrepancia o ambigüedad entre las versiones lingüísticas, prevalecerá la versión inglesa."
         }
-      },
-      "notice": {
-        "title": "Información sobre protección de datos de la biblioteca de cultivos",
-        "body": "Hemos añadido información sobre la biblioteca de cultivos a la política de privacidad. Esta describe la revisión de las contribuciones y el almacenamiento de los niveles de confianza internos, los motivos de moderación y los historiales de cambios. Las modificaciones descritas se aplican a partir del {{effectiveDate}}. No tienes que volver a dar tu consentimiento. Encontrarás información sobre tus derechos en materia de protección de datos y sobre la conservación de los datos en la política de privacidad.",
-        "link": "Leer la política de privacidad",
-        "dismiss": "Cerrar"
       }
     },
     "terms": {

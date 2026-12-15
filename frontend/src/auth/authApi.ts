@@ -327,16 +327,6 @@ export async function acceptConsent(document: string): Promise<AuthUser> {
   });
 }
 
-/** Close a privacy information notice. Not a consent: the server records only that it was closed. */
-export async function dismissPrivacyNotice(notice: string): Promise<AuthUser> {
-  await ensureCsrfCookie();
-  return request<AuthUser>('/auth/policy-notice/dismiss/', {
-    method: 'POST',
-    headers: csrfHeader(),
-    body: JSON.stringify({ notice }),
-  });
-}
-
 export async function activate(uid: string, token: string): Promise<AuthUser> {
   await ensureCsrfCookie();
   return request<AuthUser>('/auth/activate/', {
