@@ -14,37 +14,47 @@ import {
   provenanceGroupKeyForField,
 } from './provenanceGroups';
 
-/** Contributor-selectable source kinds, ordered to match the crop-library taxonomy (#2579). */
-export const CONTRIBUTOR_SOURCE_KINDS: readonly PublicCropProvenanceSourceKind[] = [
-  'reference',
-  'extension',
-  'seed_supplier',
+/**
+ * Source kinds a contributor can pick (#2629). `extension` and `trial` stay
+ * valid stored kinds and moderator choices, but are no longer offered here.
+ */
+export type ContributorSourceKind = Extract<
+  PublicCropProvenanceSourceKind,
+  'community' | 'reference' | 'seed_supplier' | 'other'
+>;
+
+export const CONTRIBUTOR_SOURCE_KINDS: readonly ContributorSourceKind[] = [
   'community',
-  'trial',
+  'reference',
+  'seed_supplier',
   'other',
 ];
 
+/** Kinds that cite something outside the contributor's own work and so may carry a link. */
+export function contributorSourceKindAllowsLink(kind: ContributorSourceKind | null): boolean {
+  return kind !== null && kind !== 'community';
+}
+
 export const SOURCE_TITLE_MAX_LENGTH = 200;
 export const SOURCE_URL_MAX_LENGTH = 500;
-export const SOURCE_NOTE_MAX_LENGTH = 300;
-export const SOURCE_SCOPE_MAX_LENGTH = 300;
 
-/** One optional source + context draft entered by a contributor. */
+/** One optional source entered by a contributor: a kind, optionally with a description and a link. */
 export interface ContributorSourceDraft {
-  kind: PublicCropProvenanceSourceKind;
+  kind: ContributorSourceKind | null;
   title: string;
   url: string;
-  note: string;
-  scope: string;
 }
 
 /**
- * Contribution-level optional source plus optional per-field-group overrides
- * (#2579). Stored on the backend per field group in `proposed_provenance`.
+ * The contributor's optional source (#2629): one source for every contributed
+ * field group and, optionally, one more block that replaces it for the
+ * selected groups. Stored per field group in `proposed_provenance` (#2418).
  */
 export interface ContributorSourcesState {
   defaultSource: ContributorSourceDraft;
-  groupOverrides: Record<string, ContributorSourceDraft>;
+  /** The "source for specific values" block; `null` while it has not been added. */
+  specificSource: ContributorSourceDraft | null;
+  specificGroupKeys: string[];
 }
 
 /** One contributed field group eligible to carry contributor provenance. */
@@ -54,108 +64,107 @@ export interface ContributedProvenanceGroup {
 }
 
 export const EMPTY_CONTRIBUTOR_SOURCE: ContributorSourceDraft = {
-  kind: 'community',
+  kind: null,
   title: '',
   url: '',
-  note: '',
-  scope: '',
 };
 
 export function createEmptyContributorSourcesState(): ContributorSourcesState {
   return {
     defaultSource: { ...EMPTY_CONTRIBUTOR_SOURCE },
-    groupOverrides: {},
+    specificSource: null,
+    specificGroupKeys: [],
   };
 }
 
-export function isContributorSourceEmpty(draft: ContributorSourceDraft | undefined): boolean {
+/** A kind alone is a source; so is a link or a description alone. */
+export function isContributorSourceEmpty(draft: ContributorSourceDraft | null | undefined): boolean {
   if (!draft) return true;
-  return (
-    draft.title.trim() === ''
-    && draft.url.trim() === ''
-    && draft.note.trim() === ''
-    && draft.scope.trim() === ''
-  );
+  return draft.kind === null && draft.title.trim() === '' && draft.url.trim() === '';
 }
 
 export function hasAnyContributorSource(state: ContributorSourcesState): boolean {
-  if (!isContributorSourceEmpty(state.defaultSource)) return true;
-  return Object.values(state.groupOverrides).some((draft) => !isContributorSourceEmpty(draft));
+  return !isContributorSourceEmpty(state.defaultSource) || !isContributorSourceEmpty(state.specificSource);
 }
 
 export function countActiveContributorSources(state: ContributorSourcesState): number {
-  let count = isContributorSourceEmpty(state.defaultSource) ? 0 : 1;
-  for (const draft of Object.values(state.groupOverrides)) {
-    if (!isContributorSourceEmpty(draft)) count += 1;
-  }
-  return count;
+  return (isContributorSourceEmpty(state.defaultSource) ? 0 : 1)
+    + (isContributorSourceEmpty(state.specificSource) ? 0 : 1);
 }
 
+/** Whether a source kind is selected anywhere, which is what makes a missing public name matter. */
+export function hasSelectedContributorSourceKind(state: ContributorSourcesState): boolean {
+  return state.defaultSource.kind !== null || Boolean(state.specificSource?.kind);
+}
+
+type Translate = TFunction<['crops', 'common']> | TFunction<'crops'>;
+
 export function validateContributorSource(
-  draft: ContributorSourceDraft | undefined,
-  t: TFunction<['crops', 'common']> | TFunction<'crops'>,
+  draft: ContributorSourceDraft | null | undefined,
+  t: Translate,
 ): string | null {
-  if (!draft || isContributorSourceEmpty(draft)) return null;
-  const title = draft.title.trim();
-  const url = draft.url.trim();
-  const note = draft.note.trim();
-  if (!title && (url || note)) {
-    return t('library.provenance.dialog.sourceTitleRequired');
-  }
-  if (url && !isSafeHttpUrl(url)) {
-    return t('library.provenance.dialog.sourceUrlInvalid');
-  }
-  return null;
+  const url = draft?.url.trim() ?? '';
+  return url && !isSafeHttpUrl(url) ? t('library.provenance.dialog.sourceUrlInvalid') : null;
 }
 
 export interface ContributorSourcesValidation {
   valid: boolean;
   defaultError: string | null;
-  groupErrors: Record<string, string>;
+  specificError: string | null;
+  /** The extra block has content but no field group to apply it to. */
+  specificNeedsGroups: boolean;
+}
+
+function selectedSpecificGroupKeys(
+  state: ContributorSourcesState,
+  groups: readonly ContributedProvenanceGroup[],
+): string[] {
+  const validKeys = new Set(groups.map((group) => group.key));
+  return state.specificGroupKeys.filter((key) => validKeys.has(key));
 }
 
 export function validateContributorSourcesState(
   state: ContributorSourcesState,
   groups: readonly ContributedProvenanceGroup[],
-  t: TFunction<['crops', 'common']> | TFunction<'crops'>,
+  t: Translate,
 ): ContributorSourcesValidation {
   const defaultError = validateContributorSource(state.defaultSource, t);
-  const groupErrors: Record<string, string> = {};
-  const validKeys = new Set(groups.map((group) => group.key));
-  for (const [groupKey, draft] of Object.entries(state.groupOverrides)) {
-    if (!validKeys.has(groupKey)) continue;
-    const error = validateContributorSource(draft, t);
-    if (error) groupErrors[groupKey] = error;
-  }
+  const specificError = validateContributorSource(state.specificSource, t);
+  const specificNeedsGroups = !isContributorSourceEmpty(state.specificSource)
+    && selectedSpecificGroupKeys(state, groups).length === 0;
   return {
-    valid: defaultError === null && Object.keys(groupErrors).length === 0,
+    valid: defaultError === null && specificError === null && !specificNeedsGroups,
     defaultError,
-    groupErrors,
+    specificError,
+    specificNeedsGroups,
   };
 }
 
-function draftToProposedProvenance(draft: ContributorSourceDraft | undefined): PublicCropProposedProvenance | null {
+/** Why the contribution cannot be submitted yet because of its sources, or an empty string. */
+export function contributorSourcesBlockedReason(
+  validation: ContributorSourcesValidation,
+  t: Translate,
+): string {
+  return validation.specificNeedsGroups ? t('library.provenance.contributor.specificNeedsGroups') : '';
+}
+
+function draftToProposedProvenance(draft: ContributorSourceDraft | null | undefined): PublicCropProposedProvenance | null {
   if (!draft || isContributorSourceEmpty(draft)) return null;
-  const title = draft.title.trim();
-  const url = draft.url.trim();
-  const note = draft.note.trim();
-  const scope = draft.scope.trim();
-  const sources = title
-    ? [{
-      title,
-      url,
-      kind: draft.kind,
-      note,
-    }]
-    : [];
-  if (sources.length === 0 && !scope) return null;
-  return { sources, scope };
+  return {
+    sources: [{
+      title: draft.title.trim(),
+      url: draft.url.trim(),
+      ...(draft.kind ? { kind: draft.kind } : {}),
+    }],
+    scope: '',
+  };
 }
 
 /**
- * Expands the contributor's default source and per-group overrides into the
- * per-field-group `proposed_provenance` map expected by the backend. Returns
- * `undefined` when no source or scope was entered so unsourced contributions
+ * Expands the contributor's sources into the per-field-group
+ * `proposed_provenance` map expected by the backend: the specific block's
+ * source for its selected groups, the first source for every other group.
+ * Returns `undefined` when no source was entered so unsourced contributions
  * send no extra payload.
  */
 export function buildContributorProposedProvenance(
@@ -163,17 +172,13 @@ export function buildContributorProposedProvenance(
   groups: readonly ContributedProvenanceGroup[],
 ): Record<string, PublicCropProposedProvenance> | undefined {
   const defaultEntry = draftToProposedProvenance(state.defaultSource);
+  const specificEntry = draftToProposedProvenance(state.specificSource);
+  const specificKeys = new Set(specificEntry ? selectedSpecificGroupKeys(state, groups) : []);
   const result: Record<string, PublicCropProposedProvenance> = {};
   for (const group of groups) {
-    const hasOverride = Object.prototype.hasOwnProperty.call(state.groupOverrides, group.key);
-    const entry = hasOverride
-      ? draftToProposedProvenance(state.groupOverrides[group.key])
-      : defaultEntry;
+    const entry = specificKeys.has(group.key) ? specificEntry : defaultEntry;
     if (entry) {
-      result[group.key] = {
-        sources: entry.sources.map((src) => ({ ...src })),
-        scope: entry.scope,
-      };
+      result[group.key] = { sources: entry.sources.map((src) => ({ ...src })), scope: entry.scope };
     }
   }
   return Object.keys(result).length > 0 ? result : undefined;
@@ -269,7 +274,7 @@ export function summarizeProposedProvenance(
       const title = (source.title ?? '').trim();
       const url = (source.url ?? '').trim();
       const note = (source.note ?? '').trim();
-      if (!title && !url) continue;
+      if (!title && !url && !source.kind) continue;
       const signature = `${title}\u0000${url}\u0000${source.kind ?? ''}\u0000${note}\u0000${scope}`;
       const existing = bySignature.get(signature);
       if (existing) {

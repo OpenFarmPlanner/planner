@@ -1,0 +1,25 @@
+id = "2629-simplified-library-source"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Beim Beitragen zur Kulturbibliothek gibst du die Quelle jetzt mit einem Fingertipp an; verlangt wird nur noch die Wachstumsdauer."
+
+[text.en]
+summary = "When contributing to the crop library you can now cite a source with one tap; only the growth duration is still required."
+
+[text.fr]
+summary = "Pour contribuer à la bibliothèque de cultures, vous indiquez désormais la source d’un geste ; seule la durée de croissance reste obligatoire."
+
+[text.es]
+summary = "Al contribuir a la biblioteca de cultivos ahora indicas la fuente con un toque; solo sigue siendo obligatoria la duración de crecimiento."
+
+[text.it]
+summary = "Contribuendo alla biblioteca delle colture ora indichi la fonte con un tocco; resta obbligatoria solo la durata di crescita."
+
+[text.pt]
+summary = "Ao contribuir para a biblioteca de culturas, passa a indicar a fonte com um toque; só a duração de crescimento continua obrigatória."
+
+[text.nl]
+summary = "Bij een bijdrage aan de gewasbibliotheek vermeld je de bron nu met één tik; alleen de groeitijd is nog verplicht."

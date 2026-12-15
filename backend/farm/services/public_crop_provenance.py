@@ -198,16 +198,23 @@ def validate_source_reference(raw: Any) -> dict[str, str]:
             raise ApiValidationError({'sources': 'Only valid http and https URLs are allowed.'})
     title = _clean_text(raw.get('title'), field_name='title', max_length=MAX_SOURCE_TITLE_LENGTH)
     note = _clean_text(raw.get('note'), field_name='note', max_length=MAX_SOURCE_NOTE_LENGTH)
-    kind = _clean_text(raw.get('kind'), field_name='kind', max_length=40) or SOURCE_KIND_OTHER
+    explicit_kind = _clean_text(raw.get('kind'), field_name='kind', max_length=40)
+    kind = explicit_kind or SOURCE_KIND_OTHER
     if kind not in SOURCE_KIND_CHOICES:
         raise ApiValidationError({
             'sources': f"Invalid source kind '{kind}'.",
         })
-    if not url and not title:
+    if not url and not title and not explicit_kind:
         raise ApiValidationError({
-            'sources': 'Each source requires a URL or a title.',
+            'sources': 'Each source requires a source kind, a URL or a title.',
         })
     return {'url': url, 'title': title, 'kind': kind, 'note': note}
+
+
+def _source_dedupe_key(source: Mapping[str, str]) -> tuple[str, str, str]:
+    """Identity of a source; a kind-only source is distinguished by its kind."""
+    url, title = source['url'], source['title']
+    return (url, title, '' if url or title else source['kind'])
 
 
 def validate_sources(raw: Any) -> list[dict[str, str]]:
@@ -221,10 +228,10 @@ def validate_sources(raw: Any) -> list[dict[str, str]]:
             'sources': f'At most {MAX_SOURCES_PER_GROUP} sources are allowed per field group.',
         })
     deduped: list[dict[str, str]] = []
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str]] = set()
     for item in raw:
         cleaned = validate_source_reference(item)
-        key = (cleaned['url'], cleaned['title'])
+        key = _source_dedupe_key(cleaned)
         if key not in seen:
             seen.add(key)
             deduped.append(cleaned)

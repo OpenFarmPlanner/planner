@@ -1854,10 +1854,6 @@ class CropViewSet(
                 {'field': item.field, 'label_key': item.label_key}
                 for item in result.missing_required_fields
             ],
-            'missing_recommended_fields': [
-                {'field': item.field, 'label_key': item.label_key}
-                for item in result.missing_recommended_fields
-            ],
             'duplicates': self._serialize_duplicates(result.duplicates),
             'name_suggestions': [
                 serialize_name_suggestion(item) for item in result.name_suggestions

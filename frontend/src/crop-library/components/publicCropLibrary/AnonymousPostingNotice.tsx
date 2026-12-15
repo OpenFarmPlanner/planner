@@ -1,7 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { Alert, Box, Button, Stack, TextField } from '@mui/material';
-import { getLocalizedFieldError, updatePublicDisplayName } from '../../../auth/authApi';
-import { useAuth } from '../../../auth/useAuth';
+import { useState } from 'react';
+import { Alert, Button } from '@mui/material';
+import { PublicNameForm } from './PublicNameForm';
 
 export interface AnonymousPostingNoticeProps {
   t: (key: string, options?: Record<string, unknown>) => string;
@@ -20,34 +19,7 @@ export function AnonymousPostingNotice({
   onSaved,
   messageKey = 'library.page.discussion.anonymousNotice.message',
 }: AnonymousPostingNoticeProps) {
-  const { refreshUser } = useAuth();
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const closeEditor = (): void => {
-    setEditing(false);
-    setName('');
-    setError(null);
-  };
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
-    event.stopPropagation();
-    setSaving(true);
-    setError(null);
-    try {
-      await updatePublicDisplayName(name.trim());
-      await refreshUser();
-      await onSaved?.();
-      closeEditor();
-    } catch (saveError) {
-      setError(getLocalizedFieldError(saveError, 'public_display_name') ?? t('library.page.discussion.anonymousNotice.saveError'));
-    } finally {
-      setSaving(false);
-    }
-  };
 
   return (
     <Alert
@@ -76,29 +48,7 @@ export function AnonymousPostingNotice({
       )}
     >
       {t(messageKey)}
-      {editing ? (
-        <Box component="form" onSubmit={(event) => void handleSubmit(event)} sx={{ display: 'grid', gap: 1, mt: 1.5 }}>
-          <TextField
-            autoFocus
-            size="small"
-            label={t('library.page.discussion.anonymousNotice.publicNameLabel')}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            error={Boolean(error)}
-            helperText={error ?? t('library.page.discussion.anonymousNotice.publicNameHelper')}
-            disabled={saving}
-            slotProps={{ htmlInput: { maxLength: 255 } }}
-          />
-          <Stack direction="row" spacing={1}>
-            <Button type="submit" variant="contained" size="small" disabled={saving || !name.trim()}>
-              {t('library.page.discussion.anonymousNotice.save')}
-            </Button>
-            <Button size="small" onClick={closeEditor} disabled={saving}>
-              {t('library.page.discussion.anonymousNotice.cancel')}
-            </Button>
-          </Stack>
-        </Box>
-      ) : null}
+      {editing ? <PublicNameForm t={t} onSaved={onSaved} onClose={() => setEditing(false)} /> : null}
     </Alert>
   );
 }

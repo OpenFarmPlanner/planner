@@ -404,9 +404,10 @@ function LiveContributionRow({
                 {t('library.provenance.contributor.liveSourcesLabel')}
                 {': '}
                 {sources.map((src, index) => {
-                  const label = src.title || src.url || src.scope;
+                  const kindLabel = src.kind ? t(`library.provenance.sourceKinds.${src.kind}`) : '';
+                  const label = src.title || src.url || kindLabel || src.scope;
                   const hasUrl = isSafeHttpUrl(src.url);
-                  const details = [src.note, src.title || src.url ? src.scope : '']
+                  const details = [src.note, src.title || src.url || kindLabel ? src.scope : '']
                     .filter(Boolean)
                     .join(' · ');
                   return (

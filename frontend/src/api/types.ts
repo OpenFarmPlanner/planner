@@ -1792,7 +1792,6 @@ export interface PublishPublicCropPreview {
   original_language_code: string;
   available_language_codes: string[];
   missing_required_fields: Array<{ field: string; label_key: string }>;
-  missing_recommended_fields?: Array<{ field: string; label_key: string }>;
   duplicates: PublicCropDuplicateCandidate[];
   can_publish: boolean;
   /** Empty exactly when `can_publish` is true. */

@@ -2014,9 +2014,7 @@
       "translationsOptional": "Puoi aggiungere in seguito le traduzioni mancanti.",
       "translationAvailable": "Disponibile",
       "translationMissingOptional": "Mancante, facoltativa",
-      "requiredComplete": "Tutti i campi obbligatori sono completi.",
       "requiredFieldsBlocking": "Prima della pubblicazione mancano ancora campi obbligatori: {{fields}}.",
-      "recommendedFieldsInfo": "Queste informazioni mancano ancora. Aiutano altre persone nella pianificazione, ma puoi pubblicare anche senza.",
       "noDuplicates": "Nessun possibile duplicato trovato.",
       "duplicateBlockingIntro": "Questa coltura sembra esistere già pubblicamente. Esamina prima la voce esistente:",
       "duplicateBlockingLinkHint": "Puoi collegare la tua coltura alla voce esistente invece di crearne una nuova.",
@@ -2050,9 +2048,7 @@
       },
       "fields": {
         "variety": "Varietà",
-        "growth_duration_days": "Durata della coltura",
-        "harvest_duration_days": "Durata della raccolta",
-        "standing_time_years": "Durata produttiva (anni)"
+        "growth_duration_days": "Durata della coltura"
       },
       "blockingReasons": {
         "missingCropSpecies": "Seleziona una specie coltivata ufficiale.",
@@ -2064,7 +2060,12 @@
       "pendingDuplicatesNotice_many": "Ci sono già {{count}} proposte in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni.",
       "pendingDuplicatesNotice_other": "Ci sono già {{count}} proposte in attesa per la stessa voce. La moderazione verificherà eventuali sovrapposizioni.",
       "reviewNoticeMixed": "Le nuove voci e i valori mancanti vengono pubblicati direttamente. Le modifiche a valori esistenti o protetti vengono prima esaminate dalla moderazione.",
-      "contribute": "Contribuisci"
+      "contribute": "Contribuisci",
+      "requiredFieldHelper": "Obbligatorio per la biblioteca delle colture",
+      "requiredFieldTooltip": {
+        "growth_duration_days": "Inserisci prima la durata della coltura.",
+        "annual_harvest_window": "Inserisci prima il periodo di raccolta."
+      }
     },
     "nameHints": {
       "intro": "Per questa specie coltivata esistono già nomi di varietà simili. Verifica se si tratta della stessa varietà. È solo un suggerimento; la moderazione verificherà la voce.",
@@ -2666,17 +2667,36 @@
         "activeCount_one": "{{count}} fonte",
         "activeCount_many": "{{count}} fonti",
         "activeCount_other": "{{count}} fonti",
-        "intro": "Facoltativo: indica da dove provengono i tuoi valori — anche la tua esperienza pratica è benvenuta. Indicare una fonte è facoltativo e non cambia se i valori vengono pubblicati direttamente o sottoposti a revisione.",
-        "anonymousNotice": "Non hai ancora impostato un nome pubblico. La fonte verrà pubblicata in forma anonima, oppure puoi impostare un nome pubblico qui sotto.",
-        "titlePlaceholder": "es. Esperienza pratica 2026 o catalogo sementi",
-        "notePlaceholder": "es. misurato nel 2026, tre cicli, semina diretta",
-        "overrideIntro": "Questa fonte si applica a tutti i gruppi di campi condivisi. Se serve, puoi indicare una fonte diversa per un singolo gruppo.",
-        "overrideSelectLabel": "Fonte per gruppo",
-        "removeOverride": "Rimuovi la fonte separata per {{group}}",
         "queueBadge_one": "{{count}} fonte",
         "queueBadge_many": "{{count}} fonti",
         "queueBadge_other": "{{count}} fonti",
-        "liveSourcesLabel": "Fonte"
+        "liveSourcesLabel": "Fonte",
+        "kinds": {
+          "community": "Esperienza personale",
+          "reference": "Letteratura / scheda tecnica",
+          "seed_supplier": "Fornitore di sementi",
+          "other": "Altra"
+        },
+        "titlePlaceholders": {
+          "community": "es. 3 cicli nel 2025, pieno campo",
+          "reference": "es. Titolo del libro o della scheda tecnica",
+          "seed_supplier": "es. Catalogo sementi 2026",
+          "other": "Descrivi brevemente da dove provengono i valori"
+        },
+        "sourceQuestion": "Da dove provengono i valori?",
+        "sourceQuestionRest": "Da dove provengono gli altri valori?",
+        "titleLabel": "Dettaglio (facoltativo)",
+        "urlLabel": "Link (facoltativo)",
+        "urlPlaceholder": "https://…",
+        "anonymousLine": "La tua fonte compare senza nome.",
+        "publicNamePlaceholder": "es. nome proprio o nome dell’azienda",
+        "publicNameRequired": "Inserisci prima un nome.",
+        "addSpecific": "Aggiungi una fonte per valori specifici",
+        "specificTitle": "Fonte per valori specifici",
+        "removeSpecific": "Rimuovi la fonte per valori specifici",
+        "appliesTo": "Vale per",
+        "appliesToHint": "Scegli a quali valori si applica questa fonte.",
+        "specificNeedsGroups": "Scegli a quali valori si applica la fonte aggiuntiva."
       }
     },
     "contributionOutcome": {
