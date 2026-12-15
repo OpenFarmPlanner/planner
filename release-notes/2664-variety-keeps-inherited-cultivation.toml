@@ -4,13 +4,13 @@ highlight = false
 link = "/app/crops"
 
 [text.de]
-summary = "Eine Sorte, die Anbauart und Sicherheitszuschlag von der Kultur übernimmt, behält sie jetzt auch nach dem Bearbeiten im Formular, statt auf Voranzucht zurückzuspringen."
+summary = "Eine Sorte, die Anbauart und Sicherheitszuschlag übernimmt, behält sie jetzt nach dem Bearbeiten im Formular, statt auf Voranzucht zu springen."
 
 [text.en]
-summary = "A variety that inherits its cultivation type and safety margin from the crop now keeps them after you edit it in the form, instead of switching to pre-cultivation."
+summary = "A variety that inherits its cultivation type and safety margin now keeps them after you edit it in the form, instead of switching to pre-cultivation."
 
 [text.fr]
-summary = "Une variété qui hérite du type de culture et de la marge de sécurité de la culture les conserve désormais après modification dans le formulaire, au lieu de passer à la pré-culture."
+summary = "Une variété qui hérite du type de culture et de la marge de sécurité les conserve désormais après modification dans le formulaire, au lieu de passer en pré-culture."
 
 [text.es]
 summary = "Una variedad que hereda el tipo de cultivo y el margen de seguridad ahora los conserva tras editarla en el formulario, en lugar de pasar a precultivo."
