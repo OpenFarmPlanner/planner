@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { validateCrop } from '../crops/validation';
+import { validateCrop, NON_NEGATIVE_FIELD_ERROR_KEYS } from '../crops/validation';
+import deCrops from '../i18n/locales/de/crops.json';
+import enCrops from '../i18n/locales/en/crops.json';
+import frCrops from '../i18n/locales/fr/crops.json';
+import esCrops from '../i18n/locales/es/crops.json';
+import itCrops from '../i18n/locales/it/crops.json';
+import ptCrops from '../i18n/locales/pt/crops.json';
+import nlCrops from '../i18n/locales/nl/crops.json';
 
 const t = (key: string) => key;
 const seedRateUnitConstraints = {
@@ -221,11 +228,11 @@ describe('validateCrop', () => {
     expect(result.errors.growth_duration_days).toBe('form.growthDurationDaysError');
     expect(result.errors.harvest_duration_days).toBe('form.harvestDurationDaysError');
     expect(result.errors.propagation_duration_days).toBe('form.propagationDurationDaysError');
-    expect(result.errors.expected_yield).toBe('form.expected_yieldError');
-    expect(result.errors.distance_within_row_cm).toBe('form.distance_within_row_cmError');
-    expect(result.errors.row_spacing_cm).toBe('form.row_spacing_cmError');
-    expect(result.errors.sowing_depth_cm).toBe('form.sowing_depth_cmError');
-    expect(result.errors.sowing_calculation_safety_percent).toBe('form.sowing_calculation_safety_percentError');
+    expect(result.errors.expected_yield).toBe('form.expectedYieldError');
+    expect(result.errors.distance_within_row_cm).toBe('form.distanceWithinRowCmError');
+    expect(result.errors.row_spacing_cm).toBe('form.rowSpacingCmError');
+    expect(result.errors.sowing_depth_cm).toBe('form.sowingDepthCmError');
+    expect(result.errors.sowing_calculation_safety_percent).toBe('form.sowingCalculationSafetyPercentError');
   });
 
   it('accepts a safety margin above 100 percent and only rejects negative ones', () => {
@@ -346,5 +353,45 @@ describe('sowing depth range', () => {
       .toBeUndefined();
     expect(validateCrop({ ...base, sowing_depth_cm: 2, sowing_depth_max_cm: null }, t).errors.sowing_depth_max_cm)
       .toBeUndefined();
+  });
+});
+
+describe('negative value messages against the real locale files', () => {
+  const bundles: Record<string, { form: Record<string, string> }> = {
+    de: deCrops, en: enCrops, fr: frCrops, es: esCrops, it: itCrops, pt: ptCrops, nl: nlCrops,
+  };
+  const realT = (lang: string) => ((key: string) => bundles[lang].form[key.replace(/^form\./, '')] ?? `MISSING:${key}`) as never;
+
+  it('resolves every field to its own existing message in all languages', () => {
+    const draft: Record<string, number> = {};
+    for (const field of Object.keys(NON_NEGATIVE_FIELD_ERROR_KEYS)) draft[field] = -1;
+    for (const lang of Object.keys(bundles)) {
+      const { errors } = validateCrop({ name: 'X', ...draft } as never, realT(lang), 'submit', false);
+      for (const [field, key] of Object.entries(NON_NEGATIVE_FIELD_ERROR_KEYS)) {
+        expect(errors[field], `${lang} ${field}`).toBe(bundles[lang].form[key.replace('form.', '')]);
+        expect(errors[field]).toBeTruthy();
+        expect(errors[field]).not.toBe(bundles[lang].form.growthDurationDaysError);
+      }
+    }
+  });
+
+  it('shows the German safety margin message for direct sowing and transplanting', () => {
+    const { errors } = validateCrop({
+      name: 'X',
+      sowing_calculation_safety_percent_direct: -1,
+      sowing_calculation_safety_percent_pre_cultivation: -1,
+    } as never, realT('de'), 'submit', false);
+    expect(errors.sowing_calculation_safety_percent_direct).toBe('Sicherheitszuschlag darf nicht negativ sein');
+    expect(errors.sowing_calculation_safety_percent_pre_cultivation).toBe('Sicherheitszuschlag darf nicht negativ sein');
+  });
+
+  it('keeps 0 and 150 percent valid and the thousand-kernel weight message', () => {
+    const ok = validateCrop({
+      name: 'X', sowing_calculation_safety_percent_direct: 0,
+      sowing_calculation_safety_percent_pre_cultivation: 150,
+    } as never, realT('de'), 'submit', false);
+    expect(ok.isValid).toBe(true);
+    expect(validateCrop({ name: 'X', thousand_kernel_weight_g: -1 } as never, realT('de'), 'submit', false)
+      .errors.thousand_kernel_weight_g).toBe(deCrops.form.thousandKernelWeightError);
   });
 });

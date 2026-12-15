@@ -41,6 +41,18 @@ const toNumber = (value: unknown): number | null => {
   return null;
 };
 
+export const NON_NEGATIVE_FIELD_ERROR_KEYS = {
+  expected_yield: 'form.expectedYieldError',
+  distance_within_row_cm: 'form.distanceWithinRowCmError',
+  row_spacing_cm: 'form.rowSpacingCmError',
+  sowing_depth_cm: 'form.sowingDepthCmError',
+  sowing_depth_max_cm: 'form.sowingDepthCmError',
+  sowing_calculation_safety_percent: 'form.sowingCalculationSafetyPercentError',
+  sowing_calculation_safety_percent_direct: 'form.sowingCalculationSafetyPercentError',
+  sowing_calculation_safety_percent_pre_cultivation: 'form.sowingCalculationSafetyPercentError',
+  package_size_g: 'form.packageSizeError',
+} as const;
+
 const hasValue = (value: unknown): boolean => (
   value !== null && value !== undefined && value !== ''
 );
@@ -201,27 +213,12 @@ export function validateCrop(
   }
 
   // Optional numeric fields validation
-  const numericFields = [
-    'expected_yield',
-    'distance_within_row_cm',
-    'row_spacing_cm',
-    'sowing_depth_cm',
-    'sowing_depth_max_cm',
-    'sowing_calculation_safety_percent',
-    'sowing_calculation_safety_percent_direct',
-    'sowing_calculation_safety_percent_pre_cultivation',
-    'thousand_kernel_weight_g',
-    'package_size_g',
-  ];
-  numericFields.forEach(field => {
-    const value = draft[field as keyof Crop];
-    if (value !== undefined && value !== null && value !== '') {
-      const numValue = toNumber(value);
-      if (numValue !== null && numValue < 0) {
-        errors[field] = t(`form.${field}Error`, { defaultValue: t('form.growthDurationDaysError') });
-      }
+  for (const [field, messageKey] of Object.entries(NON_NEGATIVE_FIELD_ERROR_KEYS)) {
+    const numValue = toNumber(draft[field as keyof Crop]);
+    if (numValue !== null && numValue < 0) {
+      errors[field] = t(messageKey);
     }
-  });
+  }
   for (const field of ['average_harvest_piece_weight_g', 'average_harvest_bunch_weight_g'] as const) {
     const value = toNumber(draft[field]);
     if (value !== null && (value < 0.001 || value > 9999999.999 || Math.round(value * 1000) / 1000 !== value)) {
