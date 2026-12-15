@@ -26,7 +26,7 @@ No. Sin conexión a Internet, los cambios no se guardan. La barra superior indic
 
 ## ¿Por qué OpenFarmPlanner dice que se está actualizando?
 
-Durante una actualización, OpenFarmPlanner no puede guardar durante un breve tiempo. Tus datos siguen en pantalla y cuentan como no guardados. Cuando termine la actualización, vuelve a guardar. OpenFarmPlanner nunca repite un cambio por su cuenta.
+Durante una actualización, OpenFarmPlanner no puede guardar durante un breve tiempo. Tus datos siguen en pantalla y cuentan como no guardados. Cuando termine la actualización, vuelve a guardar. OpenFarmPlanner nunca repite un cambio por su cuenta. Cinco minutos antes de una actualización aparece en la parte superior de la página un aviso con el tiempo restante; hasta entonces guardas como de costumbre. Después, la nueva versión se abre en tu próximo cambio de página, o la cargas en cualquier momento con **Recargar**. Una página con datos sin guardar nunca se recarga por sí sola.
 
 ## ¿Cómo cambio el idioma?
 

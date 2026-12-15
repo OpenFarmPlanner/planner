@@ -58,6 +58,8 @@ import { useWhatsNew } from '../whatsNew/whatsNewContext';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { ConnectionStatusIndicator } from '../pwa/ConnectionStatusIndicator';
 import { useNotifications } from '../notifications/useNotifications';
+import { DeployAnnouncementBanner } from '../deployAnnouncement/DeployAnnouncementBanner';
+import { useDeployAnnouncement } from '../deployAnnouncement/useDeployAnnouncement';
 import { NOTIFICATION_HISTORY_ROUTE } from '../notifications/notificationDisplay';
 import { useNotificationMenuItems } from '../notifications/useNotificationMenuItems';
 import { projectAPI } from '../api/api';
@@ -208,9 +210,10 @@ function RootLayout() {
   const privacyNotice = usePrivacyNotice();
   const { blockInGuestDemo } = useGuestDemoGuard();
   const { activeCreateActions, openPalette, runPrimaryCreateAction, openShortcutsHelp } = useCommandContext();
+  const deployAnnouncement = useDeployAnnouncement(true);
   // One controller for both entry points — the full topbar's bell and, on
   // compact widths, the "Mehr" menu — so the list is fetched once.
-  const notifications = useNotifications(true);
+  const notifications = useNotifications(true, deployAnnouncement.realtime);
   const activeSeason = useActiveSeason();
   const seasonSwitcherButtonRef = React.useRef<HTMLButtonElement>(null);
   const requestSeasonSelection = useCallback(() => {
@@ -2140,6 +2143,7 @@ function RootLayout() {
           </Box>
         ) : null}
       </AppBar>
+      <DeployAnnouncementBanner controller={deployAnnouncement} />
 
       <Drawer anchor="left" open={mobileNavOpen} onClose={closeMobileNav} slotProps={{
         paper: { sx: mobileNavigationDrawerPaperSx }

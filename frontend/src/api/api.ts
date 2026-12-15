@@ -28,6 +28,7 @@ import type {
   FieldDuplicatePayload,
   FieldDuplicateResponse,
   AppNotification,
+  DeployAnnouncementPayload,
   NotificationListResponse,
   Crop,
   CropColorResetEntry,
@@ -360,6 +361,11 @@ export const notificationAPI = {
   markRead: (id: number) => http.post<AppNotification>(`/notifications/${id}/read/`),
   /** One request for every unread row of the account — exactly what the badge counts. */
   markAllRead: () => http.post<{ marked_read: number }>('/notifications/read-all/'),
+};
+
+export const deployAnnouncementAPI = {
+  /** Read-only; only operators can announce a deploy (`manage.py maintenance announce`). */
+  get: () => http.get<DeployAnnouncementPayload>('/deploy-announcement/'),
 };
 
 export const cropSpeciesAPI = {
