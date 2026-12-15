@@ -89,7 +89,7 @@ export interface CropSpeciesPickerProps {
 
 /**
  * The official crop species picker, shared by the publishing wizard and the
- * moderators' "Kulturart korrigieren" dialog — including its inline
+ * moderators' "Andere Kulturart zuordnen" dialog — including its inline
  * "propose a new species" affordance, so both places search, match and propose
  * species in exactly the same way.
  */

@@ -1391,6 +1391,18 @@
     "anonymousAuthor": "Anonym",
     "eppoCode": "EPPO-Code",
     "eppoLinkAriaLabel": "EPPO-Code {{code}} in der EPPO Global Database öffnen",
+    "speciesEditor": {
+      "title": "Kulturart bearbeiten",
+      "notice": "Änderungen gelten für alle Einträge und Sorten dieser Kulturart.",
+      "scientificNameLabel": "Lateinischer Name der Kulturart",
+      "synonymsLabel": "Synonyme ({{language}})",
+      "synonymsHelper": "Mehrere Synonyme mit Komma trennen. Nur Bezeichnungen für dieselbe Kulturart. Eine abweichende Anbau- oder Erntecharakteristik gehört als eigene Kulturart angelegt.",
+      "eppoNone": "Kein EPPO-Code hinterlegt",
+      "save": "Speichern",
+      "saveSuccess": "Die Kulturart wurde gespeichert.",
+      "saveError": "Die Kulturart konnte nicht gespeichert werden.",
+      "loadError": "Die Kulturart konnte nicht geladen werden."
+    },
     "moderation": {
       "title": "Kulturbibliothek moderieren",
       "forbidden": "Du hast keine Berechtigung für die Moderation der Kulturbibliothek.",
@@ -1422,14 +1434,9 @@
         "sharedScientificName": "Diesen lateinischen Namen tragen bereits: {{names}}. Mehrere Kulturarten können zur selben Art gehören (etwa Kohlrabi und Grünkohl). Prüfe die Angabe und nimm die Kulturart dann an.",
         "approveAnyway": "Trotzdem annehmen",
         "eppoCodeLabel": "EPPO-Code (optional)",
-        "eppoCodeHint": "5–6 Zeichen (Großbuchstaben oder Ziffern).",
-        "eppoSourceUrlLabel": "EPPO-Quellen-URL",
-        "eppoSourceUrlHint": "Passende EPPO-Taxonseite, z. B. {{exampleUrl}}",
+        "eppoCodeHint": "5–6 Zeichen (Großbuchstaben oder Ziffern). Das System prüft nur das Format.",
         "eppoErrors": {
-          "invalidCode": "Ein EPPO-Code besteht aus 5 oder 6 Buchstaben oder Ziffern.",
-          "sourceUrlRequired": "Gib die passende EPPO-Taxonseite an ({{exampleUrl}}).",
-          "sourceUrlMismatch": "Die Quellen-URL muss zu {{exampleUrl}} passen.",
-          "codeRequiredForSourceUrl": "Eine EPPO-Quellen-URL setzt einen EPPO-Code voraus."
+          "invalidCode": "Ein EPPO-Code besteht aus 5 oder 6 Buchstaben oder Ziffern."
         },
         "commonNameLabel": "Name ({{language}})",
         "regionalName": {
@@ -1457,7 +1464,8 @@
         "translationCompleteness": "Übersetzungen: {{available}}/{{total}}",
         "showAllLanguages": "Alle Sprachen anzeigen",
         "previewSynonyms": "Synonyme: {{synonyms}}",
-        "previewMissing": "fehlt"
+        "previewMissing": "fehlt",
+        "eppoCheckLink": "In der EPPO-Datenbank prüfen"
       },
       "contributions": {
         "title": "Beiträge zur Kulturbibliothek",
@@ -1649,23 +1657,16 @@
         "reopenConflict": "Dieser Beitrag kann nicht wieder geöffnet werden, weil sich sein Status oder der zugehörige Eintrag inzwischen geändert hat.",
         "reopenError": "Der Beitrag konnte nicht wieder geöffnet werden."
       },
-      "speciesAliases": {
-        "title": "Kulturart-Synonyme",
-        "intro": "Regionale und umgangssprachliche Bezeichnungen führen zur offiziellen Kulturart, statt eine zweite anzulegen.",
+      "speciesList": {
+        "title": "Kulturarten",
+        "intro": "Pflege Synonyme, EPPO-Code und lateinischen Namen einer Kulturart. Regionale und umgangssprachliche Bezeichnungen führen zur offiziellen Kulturart, statt eine zweite anzulegen.",
         "searchLabel": "Kulturart suchen",
-        "searchHint": "Suche nach einer Kulturart, um ihre Synonyme zu pflegen.",
+        "searchHint": "Suche nach einer Kulturart, um sie zu bearbeiten.",
         "empty": "Keine Kulturart gefunden. Passe den Suchbegriff an.",
         "loadError": "Die Kulturarten konnten nicht geladen werden.",
         "column": "Synonyme",
         "none": "Keine Synonyme",
-        "edit": "Synonyme bearbeiten",
-        "dialogTitle": "Synonyme bearbeiten",
-        "dialogIntro": "Lege fest, unter welchen weiteren Bezeichnungen „{{name}}“ gefunden wird. Mehrere Synonyme mit Komma trennen.",
-        "fieldLabel": "Synonyme ({{language}})",
-        "helperText": "Nur Bezeichnungen für dieselbe Kulturart. Eine abweichende Anbau- oder Erntecharakteristik gehört als eigene Kulturart angelegt.",
-        "save": "Speichern",
-        "saveSuccess": "Die Synonyme wurden gespeichert.",
-        "saveError": "Die Synonyme konnten nicht gespeichert werden."
+        "edit": "Kulturart bearbeiten"
       },
       "requests": {
         "title": "Moderator-Anfragen",
@@ -2098,8 +2099,8 @@
       "publishAsHelp": "Deine Kultur „{{localName}}“ wird als „{{officialName}}“ veröffentlicht."
     },
     "relinkSpecies": {
-      "action": "Kulturart korrigieren",
-      "title": "Kulturart korrigieren",
+      "action": "Andere Kulturart zuordnen",
+      "title": "Andere Kulturart zuordnen",
       "description": "Ordne „{{name}}“ der richtigen Kulturart zu und passe bei Bedarf die Sorte an. Der Name des Eintrags bleibt unverändert.",
       "currentSpeciesLabel": "Bisherige Kulturart",
       "noCurrentSpecies": "Keine Kulturart hinterlegt",

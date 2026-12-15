@@ -362,6 +362,14 @@ export const notificationAPI = {
   markAllRead: () => http.post<{ marked_read: number }>('/notifications/read-all/'),
 };
 
+/** Moderator-editable species fields; every key is optional so a PATCH carries only what changed. */
+export interface CropSpeciesPatch {
+  translations?: CropSpeciesTranslation[];
+  scientific_name?: string;
+  eppo_code?: string;
+  eppo_source_url?: string;
+}
+
 export const cropSpeciesAPI = {
   list: (
     params?: { q?: string; include_proposed?: boolean; status?: CropSpecies['status']; page_size?: number },
@@ -399,17 +407,11 @@ export const cropSpeciesAPI = {
     },
   ),
   reject: (id: number, reviewNote = '') => http.post<CropSpecies>(`/crop-species/${id}/reject/`, { review_note: reviewNote }),
-  // Moderator-only: search aliases and species metadata are curated here, so a
-  // regional name never has to become a second crop species.
-  updateTranslations: (
-    id: number,
-    translations: CropSpeciesTranslation[],
-    options?: { eppoCode?: string; eppoSourceUrl?: string },
-  ) => http.patch<CropSpecies>(`/crop-species/${id}/`, {
-    translations,
-    ...(options?.eppoCode !== undefined ? { eppo_code: options.eppoCode } : {}),
-    ...(options?.eppoSourceUrl !== undefined ? { eppo_source_url: options.eppoSourceUrl } : {}),
-  }),
+  get: (id: number) => http.get<CropSpecies>(`/crop-species/${id}/`),
+  // Moderator-only: synonyms and shared species metadata are curated here, so a
+  // regional name never has to become a second crop species. Send only the
+  // fields that changed; an omitted field stays as stored.
+  update: (id: number, patch: CropSpeciesPatch) => http.patch<CropSpecies>(`/crop-species/${id}/`, patch),
 };
 
 export const plantFamilyAPI = {

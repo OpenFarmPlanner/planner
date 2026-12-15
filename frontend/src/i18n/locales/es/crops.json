@@ -1429,6 +1429,18 @@
     "anonymousAuthor": "Anónimo",
     "eppoCode": "Código EPPO",
     "eppoLinkAriaLabel": "Abrir el código EPPO {{code}} en la base de datos global de la EPPO",
+    "speciesEditor": {
+      "title": "Editar especie de cultivo",
+      "notice": "Los cambios se aplican a todas las fichas y variedades de esta especie de cultivo.",
+      "scientificNameLabel": "Nombre latino de la especie de cultivo",
+      "synonymsLabel": "Alias ({{language}})",
+      "synonymsHelper": "Separa varios alias con comas. Solo nombres de exactamente el mismo cultivo. Una característica de cultivo o de cosecha distinta corresponde a una especie de cultivo propia.",
+      "eppoNone": "Sin código EPPO registrado",
+      "save": "Guardar",
+      "saveSuccess": "La especie de cultivo se ha guardado.",
+      "saveError": "No se pudo guardar la especie de cultivo.",
+      "loadError": "No se pudo cargar la especie de cultivo."
+    },
     "moderation": {
       "title": "Moderar la biblioteca de cultivos",
       "forbidden": "No tienes permiso para moderar la biblioteca de cultivos.",
@@ -1460,14 +1472,9 @@
         "sharedScientificName": "Este nombre latino ya lo usan: {{names}}. Varias especies de cultivo pueden pertenecer a la misma especie botánica (por ejemplo, el colinabo y la col rizada). Revisa el nombre y después aprueba la especie de cultivo.",
         "approveAnyway": "Aprobar de todos modos",
         "eppoCodeLabel": "Código EPPO (opcional)",
-        "eppoCodeHint": "5 o 6 caracteres (letras mayúsculas o dígitos).",
-        "eppoSourceUrlLabel": "URL fuente EPPO",
-        "eppoSourceUrlHint": "Página de taxón EPPO correspondiente, p. ej. {{exampleUrl}}",
+        "eppoCodeHint": "5 o 6 caracteres (letras mayúsculas o dígitos). Solo se comprueba el formato.",
         "eppoErrors": {
-          "invalidCode": "Un código EPPO debe tener 5 o 6 letras o dígitos.",
-          "sourceUrlRequired": "Incluye la página de taxón EPPO correspondiente ({{exampleUrl}}).",
-          "sourceUrlMismatch": "La URL fuente debe coincidir con {{exampleUrl}}.",
-          "codeRequiredForSourceUrl": "Una URL fuente EPPO requiere un código EPPO."
+          "invalidCode": "Un código EPPO debe tener 5 o 6 letras o dígitos."
         },
         "commonNameLabel": "Nombre ({{language}})",
         "regionalName": {
@@ -1499,7 +1506,8 @@
         "translationCompleteness": "Traducciones: {{available}}/{{total}}",
         "showAllLanguages": "Mostrar todos los idiomas",
         "previewSynonyms": "Sinónimos: {{synonyms}}",
-        "previewMissing": "falta"
+        "previewMissing": "falta",
+        "eppoCheckLink": "Comprobar en la base de datos de la EPPO"
       },
       "contributions": {
         "title": "Contribuciones a la biblioteca de cultivos",
@@ -1693,23 +1701,16 @@
         "reopenConflict": "No se puede reabrir esta contribución porque su estado o la ficha asociada ha cambiado.",
         "reopenError": "No se pudo reabrir la contribución."
       },
-      "speciesAliases": {
-        "title": "Alias de especies de cultivo",
-        "intro": "Los nombres regionales y coloquiales llevan a la especie de cultivo oficial en lugar de crear una segunda.",
+      "speciesList": {
+        "title": "Especies de cultivo",
+        "intro": "Gestiona los alias, el código EPPO y el nombre latino de una especie de cultivo. Los nombres regionales y coloquiales llevan a la especie de cultivo oficial en lugar de crear una segunda.",
         "searchLabel": "Buscar especie de cultivo",
-        "searchHint": "Busca una especie de cultivo para gestionar sus alias.",
+        "searchHint": "Busca una especie de cultivo para editarla.",
         "empty": "No se han encontrado especies de cultivo. Ajusta el término de búsqueda.",
         "loadError": "No se han podido cargar las especies de cultivo.",
         "column": "Alias",
         "none": "Sin alias",
-        "edit": "Editar alias",
-        "dialogTitle": "Editar alias",
-        "dialogIntro": "Decide qué otros nombres llevan a «{{name}}». Separa varios alias con comas.",
-        "fieldLabel": "Alias ({{language}})",
-        "helperText": "Solo nombres de exactamente el mismo cultivo. Una característica de cultivo o de cosecha distinta corresponde a una especie de cultivo propia.",
-        "save": "Guardar",
-        "saveSuccess": "Se han guardado los alias.",
-        "saveError": "No se han podido guardar los alias."
+        "edit": "Editar especie de cultivo"
       },
       "requests": {
         "title": "Solicitudes de moderador",
@@ -2148,8 +2149,8 @@
       "publishAsHelp": "Tu cultivo «{{localName}}» se publicará como «{{officialName}}»."
     },
     "relinkSpecies": {
-      "action": "Corregir especie de cultivo",
-      "title": "Corregir especie de cultivo",
+      "action": "Asignar otra especie de cultivo",
+      "title": "Asignar otra especie de cultivo",
       "description": "Asigna «{{name}}» a la especie de cultivo correcta y ajusta la variedad si es necesario. El nombre de la ficha no cambia.",
       "currentSpeciesLabel": "Especie de cultivo actual",
       "noCurrentSpecies": "No hay especie de cultivo definida",

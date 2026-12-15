@@ -1391,6 +1391,18 @@
     "anonymousAuthor": "Anoniem",
     "eppoCode": "EPPO-code",
     "eppoLinkAriaLabel": "EPPO-code {{code}} openen in de EPPO Global Database",
+    "speciesEditor": {
+      "title": "Gewassoort bewerken",
+      "notice": "Wijzigingen gelden voor alle bibliotheekitems en rassen van deze gewassoort.",
+      "scientificNameLabel": "Latijnse naam van de gewassoort",
+      "synonymsLabel": "Aliassen ({{language}})",
+      "synonymsHelper": "Scheid meerdere aliassen met komma's. Alleen namen voor precies hetzelfde gewas. Een ander teelt- of oogstkenmerk hoort bij een eigen gewassoort.",
+      "eppoNone": "Geen EPPO-code vastgelegd",
+      "save": "Opslaan",
+      "saveSuccess": "De gewassoort is opgeslagen.",
+      "saveError": "De gewassoort kon niet worden opgeslagen.",
+      "loadError": "De gewassoort kon niet worden geladen."
+    },
     "moderation": {
       "title": "Gewassenbibliotheek modereren",
       "forbidden": "Je hebt geen toestemming om de gewassenbibliotheek te modereren.",
@@ -1422,14 +1434,9 @@
         "sharedScientificName": "Deze Latijnse naam wordt al gebruikt door: {{names}}. Meerdere gewassoorten kunnen tot dezelfde botanische soort behoren, zoals koolrabi en boerenkool. Controleer de naam en keur daarna de gewassoort goed.",
         "approveAnyway": "Toch goedkeuren",
         "eppoCodeLabel": "EPPO-code (optioneel)",
-        "eppoCodeHint": "5 of 6 tekens (hoofdletters of cijfers).",
-        "eppoSourceUrlLabel": "EPPO-bron-URL",
-        "eppoSourceUrlHint": "Bijbehorende EPPO-taxonpagina, bijv. {{exampleUrl}}",
+        "eppoCodeHint": "5 of 6 tekens (hoofdletters of cijfers). Alleen het formaat wordt gecontroleerd.",
         "eppoErrors": {
-          "invalidCode": "Een EPPO-code bestaat uit 5 of 6 letters of cijfers.",
-          "sourceUrlRequired": "Vul de bijbehorende EPPO-taxonpagina in ({{exampleUrl}}).",
-          "sourceUrlMismatch": "De bron-URL moet overeenkomen met {{exampleUrl}}.",
-          "codeRequiredForSourceUrl": "Voor een EPPO-bron-URL is een EPPO-code vereist."
+          "invalidCode": "Een EPPO-code bestaat uit 5 of 6 letters of cijfers."
         },
         "commonNameLabel": "Naam ({{language}})",
         "regionalName": {
@@ -1457,7 +1464,8 @@
         "translationCompleteness": "Vertalingen: {{available}}/{{total}}",
         "showAllLanguages": "Alle talen tonen",
         "previewSynonyms": "Synoniemen: {{synonyms}}",
-        "previewMissing": "ontbreekt"
+        "previewMissing": "ontbreekt",
+        "eppoCheckLink": "Controleren in de EPPO-database"
       },
       "contributions": {
         "title": "Bijdragen aan de gewassenbibliotheek",
@@ -1649,23 +1657,16 @@
         "reopenConflict": "Deze bijdrage kan niet worden heropend omdat de status of de bijbehorende invoer intussen is gewijzigd.",
         "reopenError": "De bijdrage kon niet worden heropend."
       },
-      "speciesAliases": {
-        "title": "Aliassen van gewassoorten",
-        "intro": "Regionale en informele namen verwijzen naar de officiële gewassoort in plaats van een tweede soort te maken.",
+      "speciesList": {
+        "title": "Gewassoorten",
+        "intro": "Beheer de aliassen, EPPO-code en Latijnse naam van een gewassoort. Regionale en informele namen verwijzen naar de officiële gewassoort in plaats van een tweede soort te maken.",
         "searchLabel": "Gewassoorten zoeken",
-        "searchHint": "Zoek een gewassoort om de aliassen te beheren.",
+        "searchHint": "Zoek een gewassoort om die te bewerken.",
         "empty": "Geen gewassoort gevonden. Pas de zoekterm aan.",
         "loadError": "De gewassoorten konden niet worden geladen.",
         "column": "Aliassen",
         "none": "Geen aliassen",
-        "edit": "Aliassen bewerken",
-        "dialogTitle": "Aliassen bewerken",
-        "dialogIntro": "Bepaal met welke andere namen ‘{{name}}’ gevonden wordt. Scheid meerdere aliassen met komma's.",
-        "fieldLabel": "Aliassen ({{language}})",
-        "helperText": "Alleen namen voor precies hetzelfde gewas. Een ander teelt- of oogstkenmerk hoort bij een eigen gewassoort.",
-        "save": "Opslaan",
-        "saveSuccess": "De aliassen zijn opgeslagen.",
-        "saveError": "De aliassen konden niet worden opgeslagen."
+        "edit": "Gewassoort bewerken"
       },
       "requests": {
         "title": "Moderatoraanvragen",
@@ -2098,8 +2099,8 @@
       "publishAsHelp": "Je gewas ‘{{localName}}’ wordt gepubliceerd als ‘{{officialName}}’."
     },
     "relinkSpecies": {
-      "action": "Gewassoort corrigeren",
-      "title": "Gewassoort corrigeren",
+      "action": "Een andere gewassoort toewijzen",
+      "title": "Een andere gewassoort toewijzen",
       "description": "Wijs ‘{{name}}’ aan de juiste gewassoort toe en pas indien nodig het ras aan. De naam van het item blijft ongewijzigd.",
       "currentSpeciesLabel": "Huidige gewassoort",
       "noCurrentSpecies": "Geen gewassoort ingesteld",

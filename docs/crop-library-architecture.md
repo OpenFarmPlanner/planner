@@ -23,7 +23,7 @@ two disagree about what exists, this file wins.
 | Threaded discussions (`PublicCropDiscussionTopic` → `…Comment`, soft delete) | **implemented** |
 | Non-destructive lifecycle (`draft`/`published`/`withdrawn`/`removed`) + status events + staff hard delete | **implemented** |
 | Moderation surfaces: species proposals, moderator-access requests, restoring removed entries (`/app/public-library-moderation`) | **implemented** |
-| Moderator crop-species correction of a published entry ("Kulturart korrigieren", §9) | **implemented** |
+| Moderator crop-species correction of a published entry ("Andere Kulturart zuordnen", §9) | **implemented** |
 | Locally pinned fields of a linked crop ("Nur lokal", `Crop.library_pinned_fields`) | **implemented** — see "Locally pinned fields" in §0 |
 | Full library workspace at `/app/crop-library` (browse, import, discuss, edit, versions) | **implemented** |
 | Curated global plant-family list (`PlantFamily`) referenced by `crop_family` on project and public crops | **implemented** — see "Plant families" below |
@@ -857,9 +857,23 @@ the code is never used as an identity or merge key). Setting an `eppo_code`
 requires a structurally valid matching `https://gd.eppo.int/taxon/<CODE>`
 `eppo_source_url`; the server validates structure only and never fetches
 external URLs. Clearing `eppo_code` clears or allows a blank `eppo_source_url`.
-EPPO fields are editable only through public-library moderation
-(`/app/public-library-moderation`) and the `CropSpecies` API (including
-`CropLibraryApiToken` bound to a moderator/admin), never by ordinary users.
+EPPO fields are editable only by moderators through the `CropSpecies` API
+(including `CropLibraryApiToken` bound to a moderator/admin), never by ordinary
+users. The UI has one editor for shared species data, `CropSpeciesEditDialog`
+("Kulturart bearbeiten", #2660): EPPO code, the species' Latin name
+(`scientific_name`, labelled "Lateinischer Name der Kulturart" so it is not
+confused with the entry's own Latin name) and the synonyms per language. It is
+opened from the identity box of "Öffentliche Kultur bearbeiten" (only when the
+entry has a linked species; the box shows the code read-only, or "Kein
+EPPO-Code hinterlegt") and from the "Kulturarten" section of the moderation
+page. It loads the species with `GET /api/crop-species/<id>/` when it opens,
+saves separately from the entry with a `PATCH` that carries only the changed
+fields, and warns that a change applies to all entries and varieties of the
+species. Moderators never type the source URL: the client derives
+`eppo_source_url` as `https://gd.eppo.int/taxon/<CODE>` (cleared with the code),
+the species approval dialog works the same way, and a "In der EPPO-Datenbank
+prüfen" link lets the moderator check the code, because the server validates
+the format only.
 The code is exposed read-only on `PublicCropSerializer`,
 `crops.serializers.CropSerializer`, and project `CropSerializer` (for exports),
 rendered read-only in public crop library details next to the scientific name
@@ -888,7 +902,8 @@ second one. The database is the only source of these names. A fresh database
 receives the initial German (AT/DE/CH) list from the frozen bootstrap snapshot
 (`crops/migrations/data/species_bootstrap_v1.json`) via migration
 `0014_crop_species_search_aliases`; from then on moderators curate it in the
-"Kulturart-Synonyme" section of `/app/public-library-moderation`, which PATCHes
+"Kulturarten" section of `/app/public-library-moderation` (button "Kulturart
+bearbeiten", the shared species dialog below), which PATCHes
 `translations[].synonyms` through the existing species endpoint, or through a
 crop-library API token. The snapshot itself is never edited.
 
@@ -965,7 +980,7 @@ starts with the exact names and synonyms, in that order. Each match still shows
 its official name in the requested language. The literal query precedes its alias,
 plural and token variants (`build_crop_search_terms`). Typing `Paradeiser` shows
 the matching synonym `Paradeiser`. The moderators'
-"Kulturart korrigieren" dialog filters the full catalogue client-side instead;
+"Andere Kulturart zuordnen" dialog filters the full catalogue client-side instead;
 `getCropSpeciesSearchMatch` applies the same rules there, and also covers a
 species the wizard prepends outside the search (the user's own fresh proposal).
 
@@ -2584,7 +2599,7 @@ imports remain protected because importing creates a private `Crop` copy
 with its own fields; status changes on `PublicCrop` never mutate already
 imported project data.
 
-## 9. Correcting a wrong crop species mapping ("Kulturart korrigieren")
+## 9. Correcting a wrong crop species mapping ("Andere Kulturart zuordnen")
 
 An entry can be published under a species that is plainly wrong or simply too
 broad ("Bohne" where "Feuerbohne" was meant), or an older entry can carry a
@@ -2596,7 +2611,9 @@ and stale-name reconciliation use one dedicated action:
 - **Where.** `POST /api/public-crops/<id>/relink-species/`, behind
   `PublicCropViewSet.relink_species`, with
   `farm.services.public_crops.relink_public_crop_species()` doing the work.
-  In the UI it is "Kulturart korrigieren" in the moderator context menu of the
+  In the UI it is "Andere Kulturart zuordnen" (formerly "Kulturart korrigieren"; renamed in
+  #2660 so it is not confused with "Kulturart bearbeiten", which edits the species
+  itself) in the moderator context menu of the
   public library page, next to "Aus Bibliothek entfernen". It is also opted
   into `api_token_library_admin_actions` so a superuser's `library_direct_edit`
   project API token (#1650) can relink entries or repair stale names without

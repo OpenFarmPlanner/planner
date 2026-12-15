@@ -34,7 +34,6 @@ import { cropSpeciesAPI, publicCropAPI, publicLibraryModeratorRequestAPI } from 
 import { extractApiErrorCode } from '../../api/errors';
 import type {
   CropSpecies,
-  CropSpeciesTranslation,
   PublicCrop,
   PublicCropBulkApprovalItem,
   PublicCropBulkApprovalPreview,
@@ -65,16 +64,16 @@ import { isContributorTrustEnabled } from '../contributorTrust';
 import { PlantHealthCataloguePanel } from '../plant-health/PlantHealthCataloguePanel';
 import { EppoCodeLink } from '../components/EppoCodeLink';
 import { SpeciesApprovalFields } from '../components/SpeciesApprovalFields';
+import { CropSpeciesEditDialog } from '../components/CropSpeciesEditDialog';
 import { SpeciesEppoFields } from '../components/SpeciesEppoFields';
 import { SpeciesTranslationCell } from '../components/SpeciesTranslationPreview';
-import { normalizeEppoCode, validateEppoInputs, type EppoValidationErrorKey } from '../../crops/eppoCode';
+import { deriveEppoSourceUrl, isInvalidEppoCodeInput, normalizeEppoCode } from '../../crops/eppoCode';
 import {
   buildSpeciesApprovalPayload,
   createEmptySpeciesApprovalTranslations,
   getInitialSpeciesApprovalTranslations,
   getSpeciesTranslation,
   isSpeciesApprovalComplete,
-  parseSpeciesAliasInput,
   REQUIRED_SPECIES_LANGUAGES,
   type RequiredSpeciesLanguage,
   type SpeciesApprovalTranslation,
@@ -203,11 +202,7 @@ export default function PublicLibraryModerationPage() {
   );
   const [approvalScientificName, setApprovalScientificName] = useState('');
   const [approvalEppoCode, setApprovalEppoCode] = useState('');
-  const [approvalEppoSourceUrl, setApprovalEppoSourceUrl] = useState('');
-  const [approvalEppoError, setApprovalEppoError] = useState<{
-    field: 'eppo_code' | 'eppo_source_url';
-    errorKey: EppoValidationErrorKey;
-  } | null>(null);
+  const [approvalEppoInvalid, setApprovalEppoInvalid] = useState(false);
   // Published species sharing the entered Latin name; set, the next approval confirms it.
   const [sharedScientificNameSpecies, setSharedScientificNameSpecies] = useState<{ id: number; name: string }[] | null>(null);
   const sharedScientificNameAlertRef = useRef<HTMLDivElement | null>(null);
@@ -215,14 +210,7 @@ export default function PublicLibraryModerationPage() {
   const [aliasSpecies, setAliasSpecies] = useState<CropSpecies[]>([]);
   const [aliasLoading, setAliasLoading] = useState(false);
   const [aliasError, setAliasError] = useState('');
-  const [aliasSpeciesEdit, setAliasSpeciesEdit] = useState<CropSpecies | null>(null);
-  const [aliasDraft, setAliasDraft] = useState<Record<string, string>>({});
-  const [aliasEppoCode, setAliasEppoCode] = useState('');
-  const [aliasEppoSourceUrl, setAliasEppoSourceUrl] = useState('');
-  const [aliasEppoError, setAliasEppoError] = useState<{
-    field: 'eppo_code' | 'eppo_source_url';
-    errorKey: EppoValidationErrorKey;
-  } | null>(null);
+  const [editedSpeciesId, setEditedSpeciesId] = useState<number | null>(null);
 
   const [trustUserId, setTrustUserId] = useState<number | null>(null);
   const [contributionRefreshToken, setContributionRefreshToken] = useState(0);
@@ -331,8 +319,7 @@ export default function PublicLibraryModerationPage() {
     setApprovalProposal(proposal);
     setApprovalScientificName(proposal.scientific_name ?? '');
     setApprovalEppoCode(proposal.eppo_code ?? '');
-    setApprovalEppoSourceUrl(proposal.eppo_source_url ?? '');
-    setApprovalEppoError(null);
+    setApprovalEppoInvalid(false);
     setSharedScientificNameSpecies(null);
     setApprovalTranslations(getInitialSpeciesApprovalTranslations(
       proposal, proposal.name, i18n.resolvedLanguage ?? i18n.language,
@@ -346,16 +333,13 @@ export default function PublicLibraryModerationPage() {
 
   const approveSpecies = async (): Promise<void> => {
     if (!approvalProposal) return;
-    const eppoValidationError = validateEppoInputs(approvalEppoCode, approvalEppoSourceUrl);
-    if (eppoValidationError) {
-      setApprovalEppoError(eppoValidationError);
+    if (isInvalidEppoCodeInput(approvalEppoCode)) {
+      setApprovalEppoInvalid(true);
       return;
     }
-    setApprovalEppoError(null);
+    setApprovalEppoInvalid(false);
     const normalizedEppoCode = normalizeEppoCode(approvalEppoCode);
-    const trimmedEppoSourceUrl = approvalEppoSourceUrl.trim();
-    const eppoChanged = normalizedEppoCode !== normalizeEppoCode(approvalProposal.eppo_code)
-      || trimmedEppoSourceUrl !== (approvalProposal.eppo_source_url ?? '').trim();
+    const eppoChanged = normalizedEppoCode !== normalizeEppoCode(approvalProposal.eppo_code);
     setBusyAction(`species-${approvalProposal.id}-approve`);
     try {
       await cropSpeciesAPI.approve(
@@ -365,7 +349,7 @@ export default function PublicLibraryModerationPage() {
         {
           scientificName: approvalScientificName.trim(),
           confirmSharedScientificName: sharedScientificNameSpecies !== null,
-          ...(eppoChanged ? { eppoCode: normalizedEppoCode, eppoSourceUrl: trimmedEppoSourceUrl } : {}),
+          ...(eppoChanged ? { eppoCode: normalizedEppoCode, eppoSourceUrl: deriveEppoSourceUrl(normalizedEppoCode) } : {}),
         },
       );
       showGlobalSnackbar({ message: t('library.moderation.species.approveSuccess'), severity: 'success' });
@@ -759,7 +743,7 @@ export default function PublicLibraryModerationPage() {
         .catch(() => {
           if (cancelled) return;
           setAliasSpecies([]);
-          setAliasError(t('library.moderation.speciesAliases.loadError'));
+          setAliasError(t('library.moderation.speciesList.loadError'));
         })
         .finally(() => {
           if (!cancelled) setAliasLoading(false);
@@ -771,70 +755,10 @@ export default function PublicLibraryModerationPage() {
     };
   }, [aliasSearch, canModerate, t]);
 
-  const openAliasEditor = (species: CropSpecies): void => {
-    setAliasSpeciesEdit(species);
-    setAliasDraft(Object.fromEntries(
-      (species.translations ?? []).map((translation) => [
-        translation.language_code,
-        (translation.synonyms ?? []).join(', '),
-      ]),
-    ));
-    setAliasEppoCode(species.eppo_code ?? '');
-    setAliasEppoSourceUrl(species.eppo_source_url ?? '');
-    setAliasEppoError(null);
-  };
+  const closeSpeciesEditor = (): void => setEditedSpeciesId(null);
 
-  const closeAliasEditor = (): void => {
-    if (busyAction !== null) return;
-    setAliasSpeciesEdit(null);
-  };
-
-  const saveAliases = async (): Promise<void> => {
-    if (!aliasSpeciesEdit) return;
-    const eppoValidationError = validateEppoInputs(aliasEppoCode, aliasEppoSourceUrl);
-    if (eppoValidationError) {
-      setAliasEppoError(eppoValidationError);
-      return;
-    }
-    setAliasEppoError(null);
-    // Every stored language is sent back: the API upserts translations, so a
-    // language left out would keep its old aliases rather than be cleared.
-    const translations: CropSpeciesTranslation[] = (aliasSpeciesEdit.translations ?? []).map(
-      (translation) => ({
-        language_code: translation.language_code,
-        common_name: translation.common_name,
-        synonyms: parseSpeciesAliasInput(aliasDraft[translation.language_code] ?? ''),
-        regional_names: translation.regional_names ?? {},
-      }),
-    );
-    const normalizedEppoCode = normalizeEppoCode(aliasEppoCode);
-    const trimmedEppoSourceUrl = aliasEppoSourceUrl.trim();
-    const eppoChanged = normalizedEppoCode !== normalizeEppoCode(aliasSpeciesEdit.eppo_code)
-      || trimmedEppoSourceUrl !== (aliasSpeciesEdit.eppo_source_url ?? '').trim();
-    setBusyAction(`alias-${aliasSpeciesEdit.id}-save`);
-    try {
-      const response = eppoChanged
-        ? await cropSpeciesAPI.updateTranslations(aliasSpeciesEdit.id, translations, {
-          eppoCode: normalizedEppoCode,
-          eppoSourceUrl: trimmedEppoSourceUrl,
-        })
-        : await cropSpeciesAPI.updateTranslations(aliasSpeciesEdit.id, translations);
-      setAliasSpecies((previous) => previous.map(
-        (item) => (item.id === response.data.id ? response.data : item),
-      ));
-      showGlobalSnackbar({
-        message: t('library.moderation.speciesAliases.saveSuccess'),
-        severity: 'success',
-      });
-      setAliasSpeciesEdit(null);
-    } catch {
-      showGlobalSnackbar({
-        message: t('library.moderation.speciesAliases.saveError'),
-        severity: 'error',
-      });
-    } finally {
-      setBusyAction(null);
-    }
+  const handleSpeciesSaved = (species: CropSpecies): void => {
+    setAliasSpecies((previous) => previous.map((item) => (item.id === species.id ? species : item)));
   };
 
   if (!canModerate) {
@@ -1065,13 +989,13 @@ export default function PublicLibraryModerationPage() {
             </Paper>
 
             <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
-              <Typography component="h2" variant="h6" sx={{ mb: 0.5 }}>{t('library.moderation.speciesAliases.title')}</Typography>
+              <Typography component="h2" variant="h6" sx={{ mb: 0.5 }}>{t('library.moderation.speciesList.title')}</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                {t('library.moderation.speciesAliases.intro')}
+                {t('library.moderation.speciesList.intro')}
               </Typography>
               <TextField
-                label={t('library.moderation.speciesAliases.searchLabel')}
-                helperText={t('library.moderation.speciesAliases.searchHint')}
+                label={t('library.moderation.speciesList.searchLabel')}
+                helperText={t('library.moderation.speciesList.searchHint')}
                 value={aliasSearch}
                 size="small"
                 fullWidth
@@ -1084,14 +1008,14 @@ export default function PublicLibraryModerationPage() {
                   <CircularProgress size={24} />
                 </Box>
               ) : aliasSpecies.length === 0 ? (
-                <Typography color="text.secondary">{t('library.moderation.speciesAliases.empty')}</Typography>
+                <Typography color="text.secondary">{t('library.moderation.speciesList.empty')}</Typography>
               ) : (
                 <TableContainer>
-                  <Table size="small" aria-label={t('library.moderation.speciesAliases.title')}>
+                  <Table size="small" aria-label={t('library.moderation.speciesList.title')}>
                     <TableHead>
                       <TableRow>
                         <TableCell>{t('library.moderation.columns.name')}</TableCell>
-                        <TableCell>{t('library.moderation.speciesAliases.column')}</TableCell>
+                        <TableCell>{t('library.moderation.speciesList.column')}</TableCell>
                         <TableCell align="right" sx={aliasActionsCellSx} aria-label={t('library.moderation.columns.actions')}>
                           <Box component="span" sx={aliasActionLabelSx}>{t('library.moderation.columns.actions')}</Box>
                         </TableCell>
@@ -1120,7 +1044,7 @@ export default function PublicLibraryModerationPage() {
                                 ? aliases.map((alias) => (
                                   <Chip key={alias} size="small" label={alias} sx={{ mr: 0.5, mb: 0.5 }} />
                                 ))
-                                : t('library.moderation.speciesAliases.none')}
+                                : t('library.moderation.speciesList.none')}
                             </TableCell>
                             <TableCell align="right" sx={aliasActionsCellSx}>
                               <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
@@ -1129,12 +1053,12 @@ export default function PublicLibraryModerationPage() {
                                   variant="outlined"
                                   startIcon={<EditOutlinedIcon />}
                                   disabled={busyAction !== null}
-                                  aria-label={t('library.moderation.speciesAliases.edit')}
+                                  aria-label={t('library.moderation.speciesList.edit')}
                                   sx={aliasEditButtonSx}
-                                  onClick={() => openAliasEditor(species)}
+                                  onClick={() => setEditedSpeciesId(species.id)}
                                 >
                                   <Box component="span" sx={aliasActionLabelSx}>
-                                    {t('library.moderation.speciesAliases.edit')}
+                                    {t('library.moderation.speciesList.edit')}
                                   </Box>
                                 </Button>
                               </DisabledActionTooltip>
@@ -1308,16 +1232,11 @@ export default function PublicLibraryModerationPage() {
             ) : null}
             <SpeciesEppoFields
               eppoCode={approvalEppoCode}
-              eppoSourceUrl={approvalEppoSourceUrl}
               onEppoCodeChange={(value) => {
                 setApprovalEppoCode(value);
-                setApprovalEppoError(null);
+                setApprovalEppoInvalid(false);
               }}
-              onEppoSourceUrlChange={(value) => {
-                setApprovalEppoSourceUrl(value);
-                setApprovalEppoError(null);
-              }}
-              error={approvalEppoError}
+              invalid={approvalEppoInvalid}
               disabled={busyAction !== null}
             />
             <SpeciesApprovalFields
@@ -1350,63 +1269,11 @@ export default function PublicLibraryModerationPage() {
           </DisabledActionTooltip>
         </DialogActions>
       </Dialog>
-      <Dialog open={Boolean(aliasSpeciesEdit)} onClose={closeAliasEditor} maxWidth="sm" fullWidth>
-        <DialogTitle>{t('library.moderation.speciesAliases.dialogTitle')}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2} sx={{ pt: 0.5 }}>
-            <Typography variant="body2" color="text.secondary">
-              {t('library.moderation.speciesAliases.dialogIntro', {
-                name: aliasSpeciesEdit?.display_name || aliasSpeciesEdit?.name || '',
-              })}
-            </Typography>
-            <SpeciesEppoFields
-              eppoCode={aliasEppoCode}
-              eppoSourceUrl={aliasEppoSourceUrl}
-              onEppoCodeChange={(value) => {
-                setAliasEppoCode(value);
-                setAliasEppoError(null);
-              }}
-              onEppoSourceUrlChange={(value) => {
-                setAliasEppoSourceUrl(value);
-                setAliasEppoError(null);
-              }}
-              error={aliasEppoError}
-              disabled={busyAction !== null}
-            />
-            {(aliasSpeciesEdit?.translations ?? []).map((translation) => (
-              <TextField
-                key={translation.language_code}
-                label={t('library.moderation.speciesAliases.fieldLabel', {
-                  language: getLanguageDisplayName(translation.language_code, i18n.resolvedLanguage ?? i18n.language),
-                })}
-                value={aliasDraft[translation.language_code] ?? ''}
-                fullWidth
-                onChange={(event) => setAliasDraft((previous) => ({
-                  ...previous,
-                  [translation.language_code]: event.target.value,
-                }))}
-              />
-            ))}
-            <Typography variant="body2" color="text.secondary">
-              {t('library.moderation.speciesAliases.helperText')}
-            </Typography>
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={closeAliasEditor} variant="outlined">{t('library.moderation.cancel')}</Button>
-          <DisabledActionTooltip title={busyAction !== null ? t('common:disabledReasons.busy') : ''}>
-            <Button
-              onClick={() => void saveAliases()}
-              variant="contained"
-              disabled={busyAction !== null}
-            >
-              {busyAction === `alias-${aliasSpeciesEdit?.id}-save`
-                ? t('library.moderation.saving')
-                : t('library.moderation.speciesAliases.save')}
-            </Button>
-          </DisabledActionTooltip>
-        </DialogActions>
-      </Dialog>
+      <CropSpeciesEditDialog
+        speciesId={editedSpeciesId}
+        onClose={closeSpeciesEditor}
+        onSaved={handleSpeciesSaved}
+      />
       {contributorTrustEnabled && trustUserId !== null ? (
         <ContributorTrustDialog
           userId={trustUserId}

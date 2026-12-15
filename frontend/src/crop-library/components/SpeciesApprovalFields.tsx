@@ -46,7 +46,7 @@ export function SpeciesApprovalFields({ translations, onChange, disabled = false
                 slotProps={{ htmlInput: { lang: languageCode } }}
               />
               <TextField
-                label={t('library.moderation.speciesAliases.fieldLabel', { language })}
+                label={t('library.speciesEditor.synonymsLabel', { language })}
                 value={translation.synonyms}
                 fullWidth
                 disabled={disabled}

@@ -108,15 +108,15 @@ test.describe('mobile page inset', () => {
           await expectNoHorizontalPageOverflow(page);
         });
       }
-      // The synonym table scrolls sideways on phones; its edit action stays in view.
-      const edit = page.getByRole('table', { name: 'Kulturart-Synonyme' })
-        .getByRole('button', { name: 'Synonyme bearbeiten' }).first();
+      // The crop species table scrolls sideways on phones; its edit action stays in view.
+      const edit = page.getByRole('table', { name: 'Kulturarten' })
+        .getByRole('button', { name: 'Kulturart bearbeiten' }).first();
       expect(await edit.evaluate((button) => {
         const visible = button.closest('.MuiTableContainer-root')!.getBoundingClientRect();
         const rect = button.getBoundingClientRect();
         return rect.left >= visible.left && rect.right <= visible.right;
       })).toBe(true);
-      await expect(edit.getByText('Synonyme bearbeiten')).toBeVisible({ visible: !phone });
+      await expect(edit.getByText('Kulturart bearbeiten')).toBeVisible({ visible: !phone });
     });
   }
 });

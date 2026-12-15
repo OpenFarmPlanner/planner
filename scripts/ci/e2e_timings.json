@@ -324,8 +324,8 @@
       "duration_ms": 8498
     },
     "e2e/library-link-lifecycle.spec.ts": {
-      "tests": 27,
-      "duration_ms": 265213
+      "tests": 28,
+      "duration_ms": 290213
     },
     "e2e/life-cycle-selection.spec.ts": {
       "tests": 8,
