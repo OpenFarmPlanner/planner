@@ -1,6 +1,7 @@
 id = "2394-bulk-approve-library-contributions"
 category = "new"
 highlight = false
+audience = "moderators"
 link = "/app/public-library-moderation"
 
 [text.de]

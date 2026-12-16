@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n/config';
 import { WhatsNewContext, type WhatsNewContextValue } from '../whatsNewContext';
 import { OPENING_SETTLE_MS, WhatsNewHost } from '../WhatsNewHost';
-import type { WhatsNewEntry, WhatsNewPublication, WhatsNewRelease, WhatsNewStatus } from '../types';
+import type {
+  WhatsNewArea, WhatsNewEntry, WhatsNewOverviewSummary, WhatsNewPublication, WhatsNewRelease, WhatsNewStatus,
+} from '../types';
 
 const { readFeedMock } = vi.hoisted(() => ({ readFeedMock: vi.fn() }));
 vi.mock('../whatsNewApi', () => ({ readWhatsNewFeed: readFeedMock }));
@@ -18,6 +20,17 @@ const entry = (id: string, overrides: Partial<WhatsNewEntry> = {}): WhatsNewEntr
   text: { de: { summary: `Neu: ${id} <b>bleibt Text</b>`, details: 'Erster Absatz\n\nZweiter Absatz' },
     en: { summary: `New: ${id}`, details: null } },
   ...overrides,
+});
+
+const area = (de: string, en: string): WhatsNewArea => ({
+  de: { label: de, text: `${de}: neuer Satz <i>als Text</i>.` },
+  en: { label: en, text: `${en}: new sentence.` },
+});
+const releaseSummary = (more: boolean): WhatsNewOverviewSummary => ({
+  id: 'release-1-8-0',
+  release: release180.id,
+  more,
+  areas: [area('Import und Export', 'Import and export'), area('Grafik', 'Graphics'), area('Hilfe', 'Help')],
 });
 
 function context(overrides: Partial<WhatsNewContextValue> = {}): WhatsNewContextValue {
@@ -145,6 +158,46 @@ describe('WhatsNewHost', () => {
     expect(within(dialog).getByRole('button', { name: 'See 3 more updates' })).toBeInTheDocument();
     await act(async () => { vi.advanceTimersByTime(OPENING_SETTLE_MS * 2); });
     expect(value.claimSummary).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the release summary as a list of areas in stored order instead of single highlights', async () => {
+    const value = context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, entries: [], summary: releaseSummary(true), releases: [release180], status: { ...status, unread: 40 },
+      }),
+    });
+    const dialog = await openOverview(value);
+    expect(dialog).toHaveAccessibleDescription('Version 1.8.0 · 1. Dezember 2026');
+    const items = within(dialog).getAllByRole('listitem');
+    expect(items.map(item => item.textContent)).toEqual([
+      'Import und Export: Import und Export: neuer Satz <i>als Text</i>.',
+      'Grafik: Grafik: neuer Satz <i>als Text</i>.',
+      'Hilfe: Hilfe: neuer Satz <i>als Text</i>.',
+    ]);
+    expect(within(items[0]).getByText('Import und Export:').tagName).toBe('STRONG');
+    expect(within(dialog).queryByText('Neu')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Dazu kommen viele kleinere Verbesserungen und Korrekturen.')).toBeInTheDocument();
+    // No count in the button, and it keeps the initial focus.
+    const seeAll = within(dialog).getByRole('button', { name: 'Alle Änderungen ansehen' });
+    expect(seeAll).toHaveFocus();
+    await act(async () => { await i18n.changeLanguage('en'); });
+    expect(within(dialog).getAllByRole('listitem')[0]).toHaveTextContent('Import and export: Import and export: new sentence.');
+    expect(within(dialog).getByText('Plus many smaller improvements and fixes.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'See all changes' }));
+    expect(value.openHistory).toHaveBeenCalledTimes(1);
+    expect(value.markSeen).not.toHaveBeenCalled();
+  });
+
+  it('omits the closing sentence when the summary covers every unread entry', async () => {
+    const dialog = await openOverview(context({
+      claimSummary: vi.fn().mockResolvedValue({
+        shown: true, entries: [], summary: releaseSummary(false), releases: [release180], status: { ...status, unread: 3 },
+      }),
+    }));
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(dialog).queryByText('Dazu kommen viele kleinere Verbesserungen und Korrekturen.')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Alle Änderungen ansehen' })).toBeInTheDocument();
   });
 
   it('closes with Escape', async () => {
@@ -278,6 +331,24 @@ describe('WhatsNewHost', () => {
 
     await waitFor(() => expect(value.markSeen).toHaveBeenCalledWith(['graphic', 'routine-with-details']));
     expect(readFeedMock).toHaveBeenCalledWith(3, 'de');
+  });
+
+  it('shows the release summary at the top of its release section in the history', async () => {
+    vi.useRealTimers();
+    renderHistory([{
+      ...release180,
+      summaries: [{ id: 'release-1-8-0', release: release180.id, areas: [area('Grafik', 'Graphics'), area('Hilfe', 'Help')] }],
+      entries: [entry('a'), entry('fix', { category: 'fixed', highlight: false })],
+    }]);
+    const dialog = await screen.findByRole('dialog', { name: 'Was ist neu?' });
+    const section = await within(dialog).findByRole('region', { name: '1. Dezember 2026 v1.8.0' });
+    expect(within(section).getAllByRole('heading', { level: 4 }).map(heading => heading.textContent))
+      .toEqual(['Auf einen Blick', 'Neu', 'Behoben']);
+    const [summaryList] = within(section).getAllByRole('list');
+    expect(within(summaryList).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+      'Grafik: Grafik: neuer Satz <i>als Text</i>.',
+      'Hilfe: Hilfe: neuer Satz <i>als Text</i>.',
+    ]);
   });
 
   it('keeps same-version publications of one day apart and follows the language', async () => {

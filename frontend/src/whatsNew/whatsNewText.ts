@@ -1,5 +1,5 @@
 import { isSupportedLanguage, type SupportedLanguage } from '../i18n/languages';
-import type { WhatsNewCategory, WhatsNewEntry, WhatsNewText } from './types';
+import type { WhatsNewArea, WhatsNewAreaText, WhatsNewCategory, WhatsNewEntry, WhatsNewText } from './types';
 
 export const WHATS_NEW_CATEGORIES: readonly WhatsNewCategory[] = ['new', 'improved', 'fixed'];
 
@@ -15,4 +15,8 @@ export function entryText(entry: WhatsNewEntry, language: SupportedLanguage): Wh
 
 export function detailParagraphs(details: string | null): string[] {
   return details ? details.split('\n\n') : [];
+}
+
+export function areaText(area: WhatsNewArea, language: SupportedLanguage): WhatsNewAreaText {
+  return area[language] ?? area.de ?? Object.values(area)[0] ?? { label: '', text: '' };
 }

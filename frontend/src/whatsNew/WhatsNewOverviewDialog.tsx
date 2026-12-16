@@ -4,8 +4,9 @@ import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, List, ListItem, Stack, Typography,
 } from '@mui/material';
 import { useTranslation } from '../i18n';
-import type { WhatsNewEntry, WhatsNewPublication } from './types';
+import type { WhatsNewEntry, WhatsNewOverviewSummary, WhatsNewPublication } from './types';
 import { WhatsNewEntryContent } from './WhatsNewEntryContent';
+import { WhatsNewSummaryAreas } from './WhatsNewSummaryAreas';
 import { useWhatsNewReleaseText } from './whatsNewReleaseText';
 import { whatsNewStyles } from './whatsNewStyles';
 import { whatsNewLanguage } from './whatsNewText';
@@ -16,7 +17,9 @@ const METADATA_ID = 'whats-new-overview-metadata';
 interface WhatsNewOverviewDialogProps {
   open: boolean;
   entries: WhatsNewEntry[];
-  /** The publications the entries come from, newest first. */
+  /** The release summary shown instead of single highlights, when the newest update has one. */
+  summary?: WhatsNewOverviewSummary | null;
+  /** The publications the entries (or the summary) come from, newest first. */
   releases: WhatsNewPublication[];
   /** Post-claim count of still-unread entries outside the presented highlights. */
   additionalUnread?: number;
@@ -32,14 +35,51 @@ function groupByRelease(entries: WhatsNewEntry[]): [number, WhatsNewEntry[]][] {
   return [...groups];
 }
 
+function HighlightGroups({ entries, labels }: { entries: WhatsNewEntry[]; labels: Map<number, string> }) {
+  const { t, i18n } = useTranslation('navigation');
+  const language = whatsNewLanguage(i18n.language);
+  const groups = groupByRelease(entries);
+  const attributed = groups.length > 1;
+  return (
+    <Stack spacing={1.5}>
+      {groups.map(([release, items]) => {
+        const headingId = `whats-new-overview-release-${release}`;
+        return (
+          <Box key={release} component="section" aria-labelledby={attributed ? headingId : undefined}>
+            {attributed ? (
+              <Typography id={headingId} variant="subtitle2" component="h3">{labels.get(release)}</Typography>
+            ) : null}
+            <List disablePadding>
+              {items.map((entry, index) => (
+                <Fragment key={entry.id}>
+                  {index > 0 ? <Divider component="li" /> : null}
+                  <ListItem disableGutters sx={{ display: 'block', ...whatsNewStyles.overviewRow }}>
+                    <Typography variant="overline" color="text.secondary" component="p" sx={whatsNewStyles.categoryHeading}>
+                      {t(`whatsNew.categories.${entry.category}`)}
+                    </Typography>
+                    <WhatsNewEntryContent entry={{ ...entry, unread: false }} language={language} showBeta />
+                  </ListItem>
+                </Fragment>
+              ))}
+            </List>
+          </Box>
+        );
+      })}
+    </Stack>
+  );
+}
+
 /**
- * The compact, dismissible overview of at most three highlights. When they
- * come from several publications, each group names its own version and date,
- * so earlier highlights are never attributed to the latest update.
+ * The compact, dismissible overview: the newest update's release summary
+ * (areas in their stored order), or else at most three highlights. When
+ * highlights come from several publications, each group names its own
+ * version and date, so earlier highlights are never attributed to the latest
+ * update.
  */
 export function WhatsNewOverviewDialog({
   open,
   entries,
+  summary = null,
   releases,
   additionalUnread = 0,
   onClose,
@@ -51,11 +91,11 @@ export function WhatsNewOverviewDialog({
   const releaseText = useWhatsNewReleaseText();
   const metadata = releaseText.metadata(releases);
   const labels = releaseText.labels(releases);
-  const groups = groupByRelease(entries);
-  const attributed = groups.length > 1;
-  const historyActionLabel = additionalUnread > 0
-    ? t('navigation:whatsNew.readMoreCount', { count: additionalUnread })
-    : t('navigation:whatsNew.readMore');
+  const historyActionLabel = summary
+    ? t('navigation:whatsNew.seeAllChanges')
+    : additionalUnread > 0
+      ? t('navigation:whatsNew.readMoreCount', { count: additionalUnread })
+      : t('navigation:whatsNew.readMore');
 
   return (
     <Dialog open={open} onClose={onClose} disableRestoreFocus slotProps={{ transition: { onExited } }}
@@ -72,31 +112,14 @@ export function WhatsNewOverviewDialog({
         </IconButton>
       </DialogTitle>
       <DialogContent>
-        <Stack spacing={1.5}>
-          {groups.map(([release, items]) => {
-            const headingId = `whats-new-overview-release-${release}`;
-            return (
-              <Box key={release} component="section" aria-labelledby={attributed ? headingId : undefined}>
-                {attributed ? (
-                  <Typography id={headingId} variant="subtitle2" component="h3">{labels.get(release)}</Typography>
-                ) : null}
-                <List disablePadding>
-                  {items.map((entry, index) => (
-                    <Fragment key={entry.id}>
-                      {index > 0 ? <Divider component="li" /> : null}
-                      <ListItem disableGutters sx={{ display: 'block', ...whatsNewStyles.overviewRow }}>
-                        <Typography variant="overline" color="text.secondary" component="p" sx={whatsNewStyles.categoryHeading}>
-                          {t(`navigation:whatsNew.categories.${entry.category}`)}
-                        </Typography>
-                        <WhatsNewEntryContent entry={{ ...entry, unread: false }} language={language} showBeta />
-                      </ListItem>
-                    </Fragment>
-                  ))}
-                </List>
-              </Box>
-            );
-          })}
-        </Stack>
+        {summary ? (
+          <Stack spacing={1.5}>
+            <WhatsNewSummaryAreas areas={summary.areas} language={language} />
+            {summary.more ? (
+              <Typography variant="body2">{t('navigation:whatsNew.summaryMore')}</Typography>
+            ) : null}
+          </Stack>
+        ) : <HighlightGroups entries={entries} labels={labels} />}
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', gap: 1, px: { xs: 2, sm: 3 }, pb: 2 }}>
         <Button onClick={onClose}>{t('common:actions.close')}</Button>
