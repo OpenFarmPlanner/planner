@@ -28,7 +28,8 @@ La vista gráfica muestra tus superficies de cultivo como plano a escala, tal co
 **Añadir plantas** trabaja en la superficie seleccionada:
 
 - **Una a una** coloca una planta por clic, por ejemplo un frutal.
-- **Fila** y **Zona** necesitan dos puntos: arrastra, o haz clic o toca dos veces. Sin selección, dibujan en la superficie de cultivo donde empiezas, que la vista gráfica resalta y muestra como destino. Tras la primera distribución, el borrador permanece vinculado a esa superficie hasta que guardes o canceles.
+- **Fila** y **Zona** necesitan dos puntos: arrastra, o haz clic o toca dos veces. Sin selección, dibujan en la superficie de cultivo donde empiezas, que la vista gráfica resalta y muestra como destino. Cada fila o zona se guarda al soltar: la primera crea el plan de cultivo y cada una de las siguientes en la misma superficie de cultivo se une a él. Empezar en otra superficie de cultivo crea un plan aparte con el mismo cultivo, la misma fecha y los mismos ajustes; al volver a una superficie continúa su plan. **Listo** termina el dibujo, igual que pulsar `Esc` dos veces (la primera descarta una fila o zona empezada); las disposiciones guardadas se conservan. Si falla el guardado, la disposición sigue visible como no guardada con **Reintentar** y **Descartar**. **Deshacer** quita exactamente la última fila o zona dibujada y, en la primera, también el plan creado; **Rehacer** la restaura.
+- Para seguir dibujando más tarde en un plan guardado, selecciona su disposición y elige **Dibujar otra fila** o **Dibujar otra zona**. Si el plan no se puede cambiar (acceso de solo lectura, trabajos registrados, número máximo de disposiciones), la acción indica el motivo.
 - **Llenar toda la superficie** planta toda la superficie.
 
 Las hortalizas dibujadas como zona en un bancal se convierten en una disposición de la plantación. En las plantas individuales, el punto marca la posición del tronco y el círculo translúcido el diámetro de la planta.

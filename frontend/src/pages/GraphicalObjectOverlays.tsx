@@ -1,6 +1,8 @@
 import { forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
+import { DisabledActionTooltip } from '../components/DisabledActionTooltip';
+import type { DrawMore } from './cropLayoutDrawMore';
 import useEventCallback from '@mui/utils/useEventCallback';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
@@ -208,6 +210,9 @@ interface OverlayProps {
   /** Pin the selected layout's heading and live planting values above scrolling controls on desktop (#2485). */
   stickyCropLayoutInspector?: boolean;
   onEditCropLayout?: () => void;
+  /** "Draw another row/area" for the selected saved layout's plan (#2670), with why it is unavailable. */
+  cropLayoutDrawMore?: DrawMore;
+  onDrawMoreCropLayout?: () => void;
   onOpenCropLayoutPlan?: (id: number) => void;
   /** Opens shared CropLossDialog for the selected crop layout's persisted plan. */
   onRecordCropLayoutLoss?: (trigger?: HTMLElement | null) => void;
@@ -261,7 +266,7 @@ export function GraphicalObjectOverlays({
   areaActionHandlers, editPositionAction, onRemoveArea, onSelectEditArea, selectedEditAreas, areaMultiSelect,
   canEditPlant, onEditPlant, onRecordPlantLoss, onRemovePlant, plantMultiSelect, onFocusObject, onZoomObject, editingAreas, hidePreview = false, bedTasks, plantTasks, cropPreview, cropReference, taskLayer, seasonId,
   canComplete, showLocationLabel, cropLayout, cropLayoutMenu, cropLayoutEditor, stickyCropLayoutInspector = false,
-  onEditCropLayout, onOpenCropLayoutPlan, onRecordCropLayoutLoss, plantingLabels,
+  onEditCropLayout, onOpenCropLayoutPlan, onRecordCropLayoutLoss, plantingLabels, cropLayoutDrawMore, onDrawMoreCropLayout,
   selectedEditPlant, inspectorTarget, bedCapacityWarnings, onDismiss,
   canEditAreas = false, onEnterParcelDimensions,
 }: OverlayProps) {
@@ -534,8 +539,17 @@ export function GraphicalObjectOverlays({
       failed={plantTasks.planTasksFailed} refresh={plantTasks.refresh} canComplete={canComplete}
       noOpenTasksLabel={noPlantTasks} compact />
   ) : null;
-  const cropLayoutActions = cropLayout && (onEditCropLayout || onOpenCropLayoutPlan || onRecordCropLayoutLoss) ? (
+  const drawMoreAction = cropLayoutDrawMore && onDrawMoreCropLayout ? (
+    <DisabledActionTooltip title={cropLayoutDrawMore.reason ? t(`graphical.cropLayout.drawMore.${cropLayoutDrawMore.reason}`) : ''} focusable>
+      <Button size="small" variant="outlined" disabled={Boolean(cropLayoutDrawMore.reason)} onClick={onDrawMoreCropLayout}
+        sx={{ minHeight: 44 }}>
+        {t(cropLayoutDrawMore.tool === 'row' ? 'graphical.cropLayout.parts.drawRow' : 'graphical.cropLayout.parts.drawArea')}
+      </Button>
+    </DisabledActionTooltip>
+  ) : null;
+  const cropLayoutActions = cropLayout && (onEditCropLayout || onOpenCropLayoutPlan || onRecordCropLayoutLoss || drawMoreAction) ? (
     <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
+      {drawMoreAction}
       {onEditCropLayout && <Button onClick={onEditCropLayout} size="small" variant="outlined"
         sx={{ minHeight: 44 }}>{t('graphical.cropLayout.editAction')}</Button>}
       {onRecordCropLayoutLoss && <Button size="small" startIcon={<ReportProblemOutlinedIcon fontSize="small" />}

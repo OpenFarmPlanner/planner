@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Alert, Box, Button, Checkbox, Divider, FormControlLabel, IconButton, InputAdornment, MenuItem, Stack, TextField,
   ToggleButton, ToggleButtonGroup, Typography,
@@ -121,7 +121,7 @@ const CENTIMETRE_PRECISION = { minimumFractionDigits: 2, maximumFractionDigits: 
 
 export function GraphicalIndividualPlantsPanel({
   sheetRef, lesson, location, fields, beds, season, controller, cropOptions, placementContext, preview, committedHistory, historyPending,
-  onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose, tools,
+  onKeyboardPlacement, onRefreshGeometry, onFocusParent, onPlacementSaved, onClose, tools, drawingStatus,
 }: {
   /** The direct planting tools of a new placement (#2117). */
   tools?: {
@@ -155,6 +155,8 @@ export function GraphicalIndividualPlantsPanel({
   onFocusParent: (parent: PlacementParent) => void;
   onPlacementSaved: (batchId: number) => void;
   onClose: () => void;
+  /** The save status shown beside Done while rows or areas are drawn (#2670). */
+  drawingStatus?: ReactNode;
 }) {
   const { t, i18n } = useTranslation(['fields', 'plantingPlans', 'common']);
   const tr = (key: string) => t(`fields:individualPlants.${key}`);
@@ -364,8 +366,13 @@ export function GraphicalIndividualPlantsPanel({
         </AppTooltip>
       </InputAdornment>
     ) } } : undefined} />;
+  // Rows and areas are saved on release (#2670): the drawing is ended with Done, not saved.
+  const drawsOnRelease = creating && regularTool && !stems.length;
   const finalization = draft && !editor.positionSave && (!controller.purePositionEdit || !validCanopy) && (
-    <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+    drawsOnRelease ? <>
+      {drawingStatus}
+      <Button variant="contained" onClick={closeEditor}>{t('fields:graphical.drawing.done')}</Button>
+    </> : <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
       <Button disabled={saving} onClick={closeEditor}>{t('common:actions.cancel')}</Button>
       <Button variant="contained" disabled={!canSave || !!conflict || editor.error === 'appendChanged'}
         onClick={() => {

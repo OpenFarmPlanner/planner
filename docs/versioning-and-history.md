@@ -245,7 +245,11 @@ loss records depend on the layout. It restores only those layout and allocation
 fields. For layouts drawn in Graphic, each checked inverse returns a receipt for
 redo. A new layout's receipt checks the plan and generated tasks before undoing
 creation. Redo restores the plan ID and regenerates its tasks after checking
-geometry and capacity. A conversion receipt restores the previous representation
+geometry and capacity. Rows and areas drawn one after another into a plan
+(#2670) are one batch each, so Undo removes exactly the last one and undoing
+the first removes the created plan; the creation receipt also accepts its undo
+after the later rows were undone, and a restored plan keeps its original
+creation time so those rows can be redone in order. A conversion receipt restores the previous representation
 of the same plan and reuses the converted stem IDs on redo. Unplacing a layout,
 alone or as part of a Graphic selection, also returns a receipt, so Redo removes
 the same placement again (#2303). Members can reverse their own committed

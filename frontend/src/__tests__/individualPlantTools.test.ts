@@ -227,12 +227,11 @@ describe('live placement validation and excluded child areas (#2500)', () => {
     expect(goodRow?.count).toBeGreaterThan(0);
   });
 
-  it('formats actionable bound-draft tool notices naming bound and target areas', () => {
-    expect(toolNoticeMessage(i18n.t.bind(i18n), {
-      problem: 'draftBoundOtherArea', bound: 'Versuchsgarten', other: 'Salatbeet', max: 0, free: 0, cap: 0,
-    })).toBe('Der Entwurf gehört zu Versuchsgarten. Speichere oder brich zuerst ab, um auf Salatbeet zu zeichnen.');
-    expect(toolNoticeMessage(i18n.t.bind(i18n), {
-      problem: 'draftBoundArea', bound: 'Versuchsgarten', max: 0, free: 0, cap: 0,
-    })).toBe('Der Entwurf gehört zu Versuchsgarten. Speichere oder brich zuerst ab, um auf einer anderen Fläche zu zeichnen.');
+  it('formats the notices of a released row or area that was not taken over (#2670)', () => {
+    const notice = (problem: string) => toolNoticeMessage(i18n.t.bind(i18n), { problem, max: 50, free: 0, cap: 0 });
+    expect(notice('drawOverlap')).toBe('Das Pflanzmuster überschneidet ein anderes Pflanzmuster dieses Plans und wurde nicht übernommen.');
+    expect(notice('drawPartLimit')).toBe('Ein Plan kann höchstens 50 Pflanzmuster haben.');
+    expect(notice('drawUnsaved')).toContain('noch nicht gespeichert');
+    expect(notice('drawLoadFailed')).toContain('konnte nicht geladen werden');
   });
 });
