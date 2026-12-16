@@ -1,15 +1,12 @@
 ## Experimentar a demonstração sem registo
 
-1. Abra a página inicial e escolha **Demonstração** ou, mais abaixo na página, **Iniciar demonstração**. A demonstração começa logo.
-2. Trabalha num projeto de exemplo com áreas de cultivo, culturas, séries e fornecedores ao longo de várias épocas.
-
-A demonstração não precisa de registo. As alterações são eliminadas automaticamente; não introduza ali dados reais da exploração.
+Na página inicial pode iniciar a **Demonstração** sem registo. Trabalha num projeto de exemplo com áreas de cultivo, culturas, séries e fornecedores ao longo de várias épocas. As alterações são eliminadas automaticamente; não introduza ali dados reais da exploração.
 
 ## Criar uma conta e o primeiro projeto
 
 1. Escolha **Registar** na página inicial e confirme o endereço de e-mail.
 2. Depois de iniciar sessão, crie um projeto, por exemplo com o nome da exploração.
-3. Para praticar primeiro, escolha **Carregar projeto de demonstração** no seletor de projetos da barra superior. Recebe um projeto de exemplo próprio, que pode editar livremente.
+3. Para praticar primeiro, escolha **Carregar projeto de demonstração** no seletor de projetos da barra superior. Recebe um projeto de exemplo próprio, que pode editar livremente. Permanece na sua conta até o eliminar.
 
 ## A lista «Início do projeto»
 

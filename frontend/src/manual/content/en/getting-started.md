@@ -1,15 +1,12 @@
 ## Try the demo without registering
 
-1. Open the home page and choose **Demo** or, further down the page, **Start demo**. The demo starts right away.
-2. You work in a sample project with growing areas, crops, planting plans and suppliers across several seasons.
-
-The demo needs no registration. Changes are deleted again automatically; do not enter real farm data there.
+On the home page you can start the **Demo** without registering. You work in a sample project with growing areas, crops, planting plans and suppliers across several seasons. Changes are deleted again automatically; do not enter real farm data there.
 
 ## Create an account and your first project
 
 1. Choose **Register** on the home page and confirm your email address.
 2. After signing in, create a project, for example named after your farm.
-3. To practise first, choose **Load demo project** in the project switcher in the top bar. You get your own sample project that you can edit freely.
+3. To practise first, choose **Load demo project** in the project switcher in the top bar. You get your own sample project that you can edit freely. It stays in your account until you delete it.
 
 ## The "Project start" checklist
 

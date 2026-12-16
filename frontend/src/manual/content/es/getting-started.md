@@ -1,15 +1,12 @@
 ## Probar la demo sin registrarte
 
-1. Abre la página de inicio y elige **Demo** o, más abajo en la página, **Iniciar la demo**. La demo se inicia de inmediato.
-2. Trabajas en un proyecto de ejemplo con superficies, cultivos, series y proveedores de varias temporadas.
-
-La demo no requiere registro. Los cambios se eliminan automáticamente; no introduzcas datos reales de tu finca.
+En la página de inicio puedes iniciar la **Demo** sin registrarte. Trabajas en un proyecto de ejemplo con superficies, cultivos, series y proveedores de varias temporadas. Los cambios se eliminan automáticamente; no introduzcas datos reales de tu finca.
 
 ## Crear una cuenta y tu primer proyecto
 
 1. Elige **Registrarse** en la página de inicio y confirma tu dirección de correo electrónico.
 2. Tras iniciar sesión, crea un proyecto, por ejemplo con el nombre de tu finca.
-3. Si prefieres practicar primero, elige **Cargar proyecto de demostración** en el selector de proyectos de la barra superior. Obtienes tu propio proyecto de ejemplo, que puedes editar libremente.
+3. Si prefieres practicar primero, elige **Cargar proyecto de demostración** en el selector de proyectos de la barra superior. Obtienes tu propio proyecto de ejemplo, que puedes editar libremente. Permanece en tu cuenta hasta que lo elimines.
 
 ## La lista «Inicio del proyecto»
 
