@@ -28,7 +28,8 @@ The Graphic shows your growing areas as a plan to scale, the way they lie on the
 **Add plants** works in the selected area:
 
 - **Single** places one plant per click, for example a fruit tree.
-- **Row** and **Area** take two points: drag, or click or tap twice. Without a selection, they draw into the growing area where you start, which the Graphic highlights and names as the target. After the first layout, the draft stays bound to that area until you save or cancel.
+- **Row** and **Area** take two points: drag, or click or tap twice. Without a selection, they draw into the growing area where you start, which the Graphic highlights and names as the target. Every row or area is saved when you release it: the first creates the planting plan, and each further one in the same growing area joins it. Starting in another growing area creates a separate plan with the same crop, date and settings; returning to an area continues its plan. **Done** ends drawing, as does pressing `Esc` twice (the first press drops a row or area you have started); saved layouts stay. If saving fails, the layout stays visible as unsaved with **Try again** and **Discard**. **Undo** removes exactly the last drawn row or area, and for the first one also the plan it created; **Redo** restores it.
+- To keep drawing into a saved plan later, select its layout and choose **Draw another row** or **Draw another area**. If the plan cannot be changed (read-only access, recorded work, maximum number of layouts), the action names the reason.
 - **Fill the whole area** plants the whole area.
 
 Vegetables drawn as an area in a bed become a planting layout. For individual plants, the dot shows the stem position and the translucent circle the plant diameter.

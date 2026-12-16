@@ -436,6 +436,12 @@
         "overlap": "As disposições de um mesmo plano não se podem sobrepor.",
         "resized": "Redimensione cada disposição separadamente.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Acesso só de leitura: este plano não pode ser alterado.",
+        "protected": "Este plano não pode ser alterado nesta temporada.",
+        "recordedWork": "Já existem trabalhos registados para este plano.",
+        "partLimit": "Este plano já tem o número máximo de disposições ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -511,6 +517,10 @@
         "readOnlyBody": "Esta forma é um marcador provisório e não está à escala. Alguém com permissão para editar áreas de cultivo pode introduzir o comprimento e a largura.",
         "enterDimensions": "Introduzir dimensões"
       }
+    },
+    "drawing": {
+      "done": "Concluído",
+      "discard": "Descartar"
     }
   },
   "commands": {
@@ -607,12 +617,14 @@
       "saveSingles": "Guarda ou retira primeiro as plantas individuais do rascunho.",
       "layoutOutside": "A disposição tem de ficar dentro da sua área de cultivo.",
       "layoutChildArea": "Desenha a disposição fora das áreas de cultivo que esta contém.",
-      "draftBoundOtherArea": "Este rascunho pertence a {{bound}}. Guarde ou cancele primeiro para desenhar em {{other}}.",
-      "draftBoundArea": "Este rascunho pertence a {{bound}}. Guarde ou cancele primeiro para desenhar noutra área.",
       "noFit": "Estes espaçamentos não deixam espaço para mais plantas.",
       "cap": "A grelha tem {{free}} posições livres. Cada plano admite até {{cap}} caules. Escolha até {{max}} plantas adicionais.",
       "notEnough": "Com estes espaçamentos cabem até {{max}} plantas adicionais.",
-      "apply": "Aplicar posições"
+      "apply": "Aplicar posições",
+      "drawOverlap": "A disposição sobrepõe-se a outra disposição deste plano e não foi adicionada.",
+      "drawPartLimit": "Um plano pode ter no máximo {{max}} disposições.",
+      "drawUnsaved": "A última disposição ainda não foi guardada. Tente novamente ou descarte-a antes de continuar a desenhar.",
+      "drawLoadFailed": "Não foi possível carregar o plano desta área. Desenhe novamente."
     },
     "coordinateRanges": "A partir do canto superior esquerdo da área antes da rotação. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Ajuda com as coordenadas",

@@ -451,14 +451,33 @@ parcel before location, as Single does per plant (#2351,
 and while drawing, the editor names it, and the tools work in its frame,
 bounds and exclusions. An unmeasured or overlapping start is named instead of
 falling back to a larger parent. A start outside a chosen area (a selected
-parcel or bed, or the area of a plan whose further rows are being drawn,
-#2299) is refused with the layout-outside message rather than clamped into
-it; a start outside the location is still clamped, as before. A selected
+parcel or bed) is refused with the layout-outside message rather than clamped
+into it; a start outside the location is still clamped, as before. A selected
 parcel or bed stays the target over its children, which keep their
 exclusion. Before #2351 the tools always drew into the editor's target, so a
 row on a parcel or bed drawn after Add plants on the location ran into the
 location's child exclusion; the browser tests had always selected the target
-first or drawn in free location space, which hid this. In an existing individual draft, a row places stems from start to
+first or drawn in free location space, which hid this. 
+
+Row and Area drawing saves on release (#2670). `useCropLayoutEdit` owns the
+session: `draw()` queues the released layout, a serialized queue creates the
+plan of the layout's growing area with one checked `POST /planting-plans/`,
+and every further layout of that area joins the plan through the edit's
+existing direct-commit path (#2349: `addPart` + `commit`, one
+`layout-placement` write each, recorded in the workspace Undo/Redo like any
+saved edit). A layout released while the plan is still created is added to the
+open edit and saved right after, so a quick second row never creates a second
+plan. Starting in another eligible area opens that area's plan (created, or
+loaded fresh when the session already drew in it, at most one plan per area per
+session) with the same crop, date and settings; no Save or Cancel exists.
+A failed write keeps the layout visible as unsaved with Retry and Discard
+and keeps leave-page protection. Done, or Escape after a started row or area was
+dropped, ends the session; saved layouts stay. "Draw another row/area" on a
+saved plan (`drawMoreFor`) resumes the same session on that plan. The Single
+tool, placing an existing unplaced plan and parcel or bed creation keep
+Save and Cancel.
+
+In an existing individual draft, a row places stems from start to
 end and an area fills the available part of the rectangle at the effective
 spacing (`areaPlants`). These tools skip excluded child areas (#1669) and
 occupied positions. New layout drawings must fit clear of excluded growing

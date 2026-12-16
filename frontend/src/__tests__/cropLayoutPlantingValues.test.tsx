@@ -192,7 +192,7 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
     expect(screen.getByTestId('graphic-planting-properties').contains(screen.getByTestId('graphic-planting-summary'))).toBe(true);
   });
 
-  it('shows drawing rejection notices as a prominent warning in graphic-planting-status without displacing actions or live values (#2500)', () => {
+  it('shows drawing rejection notices as a prominent warning in graphic-planting-status without displacing Done or live values (#2500, #2670)', () => {
     const notice = 'Der Entwurf gehört zu Versuchsgarten. Speichere oder brich zuerst ab, um auf Salatbeet zu zeichnen.';
     function CreationEditor({ sticky }: { sticky: boolean }) {
       const hook = useCropLayoutEdit();
@@ -224,7 +224,7 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
             onDismissConfirmation={vi.fn()}
             stickySummary={sticky}
             parts={{ onSelect: hook.selectPart, onRemove: hook.removePart }}
-            drawing={{ tool: 'row', active: true, onToggle: vi.fn(), notice }}
+            drawing={{ notice, status: null, unsaved: false, onDone: vi.fn(), onRetry: vi.fn(), onDiscard: vi.fn() }}
           />
         </ThemeProvider>
       );
@@ -239,8 +239,8 @@ describe('planting values of a crop layout draft (#2348, #2485)', () => {
     expect(alert.className).toMatch(/MuiAlert-.*Warning/i);
     expect(within(properties).queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('planting-target')).toHaveTextContent('Ziel: Versuchsgarten');
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fertig' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument();
     expect(summary.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(status.compareDocumentPosition(properties) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
