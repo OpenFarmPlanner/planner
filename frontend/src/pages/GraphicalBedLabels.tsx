@@ -7,6 +7,7 @@ import { taskDisplayTitle } from '../components/tasks/taskTitles';
 import { useTranslation } from '../i18n';
 import { formatSeasonDate, resolveSeasonDateLocale } from '../seasons/formatSeasonDate';
 import type { BedViewModel } from './graphicalFieldsGeometry';
+import type { Rect } from './graphicalLayoutUtils';
 import {
   BED_DETAIL_ROW_HEIGHT, BED_DETAIL_ROW_TOP, BED_TASK_BADGE_HEIGHT, BED_TASK_BADGE_TOP,
   bedCropRowEntries, getBedLabelGeometry,
@@ -23,18 +24,20 @@ interface Props {
   crops: readonly BedCultivationEntry[];
   tasks: readonly Task[];
   urgency?: BedTaskUrgency | null;
+  /** Task-count markers of individual plantings in screen pixels from the bed's top left corner (#2665). */
+  obstacles?: readonly Rect[];
 }
 
-export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, tasks, urgency }: Props) {
+export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, tasks, urgency, obstacles }: Props) {
   const { t, i18n } = useTranslation(['fields', 'dashboard', 'common', 'ganttChart']);
   const theme = useTheme();
   const measureTaskBadge = useMemo(() => createCanvasTextMeasurer(TASK_MARKER_FONT), []);
   const width = bed.width * scale;
   const origin = { x: 0, y: 0 };
   const cropList = bedCropRowEntries(crops, mode);
-  const { badgeText, badgeWidth, name: label, cropRow, taskRows, moreTasksRow } = getBedLabelGeometry(bed, scale, {
+  const { badgeText, badgeWidth, badgeDot, name: label, cropRow, taskRows, moreTasksRow } = getBedLabelGeometry(bed, scale, {
     cropCount: cropList.length, taskCount: tasks.length, urgency, tasksShown: includesTasks(mode),
-  }, measureTaskBadge);
+  }, measureTaskBadge, obstacles);
   const showTasks = includesTasks(mode) && tasks.length > 0 && urgency && urgency !== 'completed';
   const colors = showTasks ? bedTaskColors(theme, urgency) : null;
   const names = cropList.slice(0, 2).map(({ plan }) => bedCropDisplayName(plan, t, width >= 160));
@@ -64,7 +67,7 @@ export function GraphicalBedLabels({ bed, scale, mode, detailedArea, crops, task
           aria-label={urgency ? `${bedTaskUrgencyLabel(urgency, t)} · ${t('graphical.taskLayer.outstanding', { count: tasks.length })}` : undefined}
           data-testid={`bed-task-icon-${bed.id}`} />
       )}
-      {showTasks && badgeWidth === 0 && (
+      {showTasks && badgeDot && (
         <Circle x={origin.x + bed.width - radius * 1.4} y={origin.y + radius * 1.4}
           radius={radius} fill={colors?.glyph} listening={false} data-testid={`bed-task-dot-${bed.id}`} />
       )}

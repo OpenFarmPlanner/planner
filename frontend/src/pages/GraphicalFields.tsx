@@ -115,7 +115,8 @@ import {
   activeCropLayout, cropLayoutChanged, cropLayoutFromEdit, cropLayoutRect, cropLayoutSiblings, cropLayoutSpacing, invalidCropLayoutOptions,
   isMultiPartCropLayout, useCropLayoutEdit, type CropLayoutEdit,
 } from "./useCropLayoutEdit";
-import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS, isInViewport } from "./individualPlantAggregation";
+import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
+import { planTaskMarkers, taskMarkerBounds } from "./graphicalTaskMarkers";
 import { automaticBedLayouts } from '../planting-plans/automaticBedLayouts';
 import { canModifyCropLayout, canPlaceCropLayout, cropLayoutParent, type EditableCropLayoutPlan } from '../planting-plans/cropLayoutPlacement';
 import { CropLayoutRemovalDialog } from '../planting-plans/CropLayoutRemovalDialog';
@@ -146,7 +147,7 @@ import {
 import { GraphicalParcelPlaceholderNotice } from './GraphicalParcelPlaceholderNotice';
 import { GraphicalCanvasTools } from "./GraphicalCanvasTools";
 import { GraphicalLayersControl } from './GraphicalDisplayControls';
-import { BED_TASK_SYMBOLS, bedTaskColors } from "./graphicalBedTaskStyle";
+import { bedTaskColors } from "./graphicalBedTaskStyle";
 import { useBedTaskDateBounds } from "../components/tasks/useBedTaskDateBounds";
 import { orderBedTasks, summarizeBedTasks } from "../components/tasks/bedTaskUrgency";
 import { useAreaPlantingPlans, useBedTasks } from "../components/tasks/useBedTasks";
@@ -173,7 +174,7 @@ import {
 } from './graphicalAnnotationLayout';
 import {
   AREA_ANNOTATION_FONTS, createCachedCanvasTextMeasurer, createCanvasTextMeasurer,
-  layoutLabelFont, measureTaskMarker, plantLabelFont, TASK_MARKER_FONT,
+  layoutLabelFont, plantLabelFont, TASK_MARKER_FONT,
 } from './graphicalLabelFonts';
 import { bedCropRowEntries, getBedLabelGeometry } from './graphicalBedLabelLayout';
 import { createGraphicPlacementContext, createParentLocalPlacement, parcelLayoutScene, type GraphicPlacementContext, type GraphicPlacementResolution } from "./graphicalPlantPlacement";
@@ -5864,21 +5865,6 @@ export default function GraphicalFields({
           const activeLayoutLabelFont = layoutLabelFont(viewport.scale);
           const measurePlantLabel = measureText.forFont(activePlantLabelFont);
           const measureLayoutLabel = measureText.forFont(activeLayoutLabelFont);
-          const stemTaskMarkers = new Map<string, { width: number; height: number }>();
-          if (showTasks && !locationIsEditable && plantObjects.size) {
-            const claimedTaskPlans = new Set<number>();
-            for (const plant of plantObjects.values()) {
-              if (plant.plan.id === stemDraft?.planId || claimedTaskPlans.has(plant.plan.id)) continue;
-              const summary = plantTaskSummaries.get(plant.plan.id);
-              if (!summary?.outstanding || !summary.urgency) continue;
-              if (!isInViewport(plant.rect, plantViewport)) continue;
-              claimedTaskPlans.add(plant.plan.id);
-              stemTaskMarkers.set(
-                plant.stemId,
-                measureTaskMarker(`${BED_TASK_SYMBOLS[summary.urgency]} ${summary.outstanding}`, measureText.task),
-              );
-            }
-          }
           const selectedPlantStemIds = new Set<string>();
           for (const plant of plantObjects.values()) {
             if (plant.key === overlayKey || selectedPlantKeys.has(plant.key) || plant.key === graphicEditPlantKey
@@ -5886,6 +5872,14 @@ export default function GraphicalFields({
               selectedPlantStemIds.add(plant.stemId);
             }
           }
+          const taskMarkers = showTasks && !locationIsEditable && plantObjects.size
+            ? planTaskMarkers([...plantObjects.values()], {
+              tasksOnly: displayMode === 'tasks', zoom: viewport.scale, viewport: plantViewport,
+              draftPlanId: stemDraft?.planId, selectedStemIds: selectedPlantStemIds,
+              summaries: plantTaskSummaries, measureText: measureText.task,
+            }) : [];
+          const stemTaskMarkers = new Map(taskMarkers.filter(marker => !marker.aggregate)
+            .map(marker => [marker.stemId, marker.size]));
           const plantLabels = browseIndividualPlants && showCrops && plantObjects.size
             ? getIndividualPlantLabels([...plantObjects.values()], [...areaObjects.values()].flatMap(object =>
               object.type === 'bed' && object.rect ? [object.rect] : []), viewport,
@@ -5904,6 +5898,16 @@ export default function GraphicalFields({
             length: formatLocalizedNumber(location.length_m ?? 0, getActiveFormattingLocale(), { maximumFractionDigits: 2 }),
           }) : '';
           const movingStem = draggedStem?.location === locationId ? draggedStem : null;
+          const taskMarkerRects = taskMarkers.map(marker => taskMarkerBounds(marker, projectViewportRect({
+            ...(!marker.aggregate && movingStem?.key === marker.stemId ? movingStem.point : marker.point), width: 0, height: 0,
+          }, viewport)));
+          /** The task-count markers a bed label leaves free, in screen pixels from the bed's top left corner (#2665). */
+          const bedLabelObstacles = (bedId: number): PlacementRect[] => {
+            const bedRect = areaObjects.get(graphicalObjectKey('bed', bedId))?.rect;
+            const origin = bedRect && projectViewportRect(bedRect, viewport);
+            return origin ? taskMarkerRects.filter(marker => rectsOverlap(marker, origin))
+              .map(marker => ({ ...marker, x: marker.x - origin.x, y: marker.y - origin.y })) : [];
+          };
           const activePlantGuide = plantDistanceGuide?.location === locationId && (placingStems || movingStem)
             ? plantDistanceGuide.guide : null;
           const parcelPlantingSurfaces = new Map(parcels.map(({ rect, layout: { usableArea } }) => [
@@ -5995,7 +5999,7 @@ export default function GraphicalFields({
                   const { reserved } = getBedLabelGeometry(rect, viewport.scale, {
                     cropCount: bedCropRowEntries(entries, shownMode).length, taskCount: tasks.length, urgency,
                     tasksShown: includesTasks(shownMode),
-                  }, measureText.task);
+                  }, measureText.task, bedLabelObstacles(id));
                   obstacles.push(...reserved.map(area => ({ rect: { ...area, x: footprint.x + area.x, y: footprint.y + area.y } })));
                 }
               }
@@ -6038,6 +6042,9 @@ export default function GraphicalFields({
                 });
               }
             }
+            taskMarkers.forEach((marker, index) => {
+              if (marker.aggregate) obstacles.push({ rect: taskMarkerRects[index] });
+            });
             const reserveStem = (world: Point, stemId?: string) => {
               const point = project({ ...world, width: 0, height: 0 });
               const taskMarker = stemId ? stemTaskMarkers.get(stemId) : undefined;
@@ -6966,7 +6973,7 @@ export default function GraphicalFields({
                                       { x: 0, y: 0, width: bedVm.width, height: bedVm.height }, bedVm.placementRotation, worldRect)}
                                     {visibility.showBedLabels && <GraphicalBedLabels bed={bedVm} scale={viewport.scale}
                                       mode={shownMode} detailedArea={visibility.showDetailedBedLabels}
-                                      crops={entries} tasks={tasks} urgency={urgency} />}
+                                      crops={entries} tasks={tasks} urgency={urgency} obstacles={bedLabelObstacles(bedVm.id)} />}
                                     {!locationIsEditable && bedCapacityWarnings.has(bedVm.id) && <GraphicalBedCapacityMarker
                                       bedId={bedVm.id} width={bedVm.width} height={bedVm.height} scale={viewport.scale} />}
                                     {bed && renderPlacement({ kind: 'bed', id: bedVm.id }, bed,

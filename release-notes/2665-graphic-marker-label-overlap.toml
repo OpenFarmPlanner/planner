@@ -1,0 +1,32 @@
+id = "2665-graphic-marker-label-overlap"
+category = "fixed"
+highlight = false
+link = "/app/graphic-planning"
+
+[text.de]
+title = "Grafik: Aufgabenzahl verdeckt keine Beetbeschriftung mehr"
+summary = "Die Aufgabenzahl einer Einzelpflanzung verdeckt in der Grafik nicht mehr den Beetnamen; die Beschriftung zeigt weniger Text oder weicht aus."
+
+[text.en]
+title = "Graphic: task count no longer covers a bed label"
+summary = "In Graphic, the task count of an individually placed planting no longer covers the bed name; the label shows less text or moves aside."
+
+[text.fr]
+title = "Graphique : le nombre de tâches ne masque plus l'étiquette d'une planche"
+summary = "Dans le graphique, le nombre de tâches d'une plantation individuelle ne masque plus le nom de la planche ; l'étiquette affiche moins de texte ou se déplace."
+
+[text.es]
+title = "Gráfico: el número de tareas ya no tapa la etiqueta de un bancal"
+summary = "En el gráfico, el número de tareas de una plantación individual ya no tapa el nombre del bancal; la etiqueta muestra menos texto o se desplaza."
+
+[text.it]
+title = "Grafica: il numero di attività non copre più l'etichetta di un'aiuola"
+summary = "Nella grafica, il numero di attività di una coltivazione singola non copre più il nome dell'aiuola; l'etichetta mostra meno testo o si sposta."
+
+[text.pt]
+title = "Gráfico: o número de tarefas já não tapa a etiqueta de um canteiro"
+summary = "No gráfico, o número de tarefas de uma plantação individual já não tapa o nome do canteiro; a etiqueta mostra menos texto ou desloca-se."
+
+[text.nl]
+title = "Grafiek: het aantal taken bedekt geen bedlabel meer"
+summary = "In de grafiek bedekt het aantal taken van een afzonderlijke beplanting de bednaam niet meer; het label toont minder tekst of schuift opzij."

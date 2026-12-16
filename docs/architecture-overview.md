@@ -775,7 +775,13 @@ measured width for multi-digit counts) whose bounds are reserved against crop
 and area labels, while crop-layout and individual-plant labels scale gently
 with zoom from compact overview sizes (11–12 px) to a firm 14 px detail cap
 (#2562). Selected labels receive placement priority within their kind without
-forcing overlap or clipping.
+forcing overlap or clipping. The markers the individual-plants layer draws are
+computed once in `graphicalTaskMarkers.ts` (one per plan: at the first visible
+plant, or at the group centre in the Tasks view) so every label reserves exactly
+what is drawn. A bed's own label (name, task badge, crop and task rows) keeps
+clear of them in `getBedLabelGeometry` by showing less (fewer rows, the badge
+symbol alone, a dot), moving the name to the top or bottom, and finally hiding
+a part, never by moving the marker (#2665).
 The location also keeps a fixed preview button when its boundary is unmeasured
 or outside the viewport. The canvas has no numeric zoom readout; the metric
 scale is the size reference (#1993).
