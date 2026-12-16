@@ -31,7 +31,9 @@ import {
   getHistoryActorLabel,
   getHistoryEntryTarget,
   getHistoryEntryTitle,
+  getImportUndoTextKeys,
   isBatchGroupEntry,
+  isPlantingPlanUpdateEntry,
 } from '../pages/cropsHistoryUtils';
 
 interface ProjectHistoryDialogProps {
@@ -125,7 +127,7 @@ export function ProjectHistoryDialog({
           || (entry.batch_context?.reverted_operation_type === 'individual_placement'
             && Boolean(entry.batch_context?.reverted_batch_id))));
     const menuButton = hideRevert ? null : (
-        <IconButton aria-label={isImport ? tCrops('history.import.actions') : t('globalMenu.moreActions')}
+        <IconButton aria-label={isImport && !isPlantingPlanUpdateEntry(entry) ? tCrops('history.import.actions') : t('globalMenu.moreActions')}
           sx={{ minWidth: { xs: 48, sm: 40 }, minHeight: { xs: 48, sm: 40 } }}
           onClick={event => setMenu({ element: event.currentTarget, entry })}>
           <MoreVertIcon />
@@ -298,7 +300,7 @@ export function ProjectHistoryDialog({
         <MenuItem sx={{ whiteSpace: 'normal', maxWidth: 'calc(100vw - 32px)' }} onClick={() => {
           if (menu) onRevertBatch(menu.entry);
           setMenu(null);
-        }}>{tCrops(menu?.entry.batch_operation_type === 'crop_import' ? 'history.import.undo' : 'history.batch.undo')}</MenuItem>
+        }}>{tCrops(menu?.entry.batch_operation_type === 'crop_import' ? getImportUndoTextKeys(menu.entry).action : 'history.batch.undo')}</MenuItem>
       </Menu>
     </Dialog>
   );

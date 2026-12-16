@@ -20,7 +20,7 @@ from drf_spectacular.generators import SchemaGenerator
 from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import ProjectApiToken
 
-MCP_INVENTORY_VERSION = '2026-12-16.2'
+MCP_INVENTORY_VERSION = '2026-12-16.3'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -726,6 +726,31 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         read_only=False,
         destructive=False,
         idempotent=True,
+        supports_season_header=True,
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='update_planting_plan',
+        title='Update Planting Plan',
+        description=(
+            'Change a planned planting plan: bed, planting_date, planned harvest dates, '
+            'cultivation_type, area_usage_sqm and notes. Read the plan first (get_planting_plan) '
+            'and send its updated_at as expected_updated_at; if the plan changed since, nothing '
+            'is saved and the error carries the current state to retry from. Any other field '
+            'is refused, not ignored. The bed\'s free area is always checked (suggest_beds with '
+            'exclude_plan_id shows it); crop rotation and timing-window findings come back '
+            'with the plan and never block, so report them to the user. Plans with recorded '
+            'work, individual plants or a drawn layout, crops, seasons, actual dates and '
+            'accepting a rotation conflict are left to the app. The change appears in the '
+            'project history named after this connection, and the user can undo it there.'
+        ),
+        path='/api/planting-plans/{id}/',
+        method='patch',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        path_params=('id',),
         supports_season_header=True,
         supports_language_param=False,
     ),

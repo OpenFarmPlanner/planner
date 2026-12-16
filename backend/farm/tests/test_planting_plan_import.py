@@ -636,8 +636,11 @@ class PlantingPlanImportTests(APITestCase):
         self.assertEqual(Season.objects.filter(project=self.project).count(), 4)
 
 
-class PlantingPlanImportTokenTests(APITestCase):
-    """The import endpoints under the API-token and MCP contract (#2695)."""
+class PlantingPlanTokenTestBase(APITestCase):
+    """A project with seasons, beds and crops, and a write token named after a script (#2695).
+
+    Shared with the token update tests in ``test_planting_plan_token_updates.py``.
+    """
 
     def setUp(self) -> None:
         cache.clear()
@@ -701,6 +704,10 @@ class PlantingPlanImportTokenTests(APITestCase):
         self.headers = {
             'HTTP_AUTHORIZATION': f'Bearer {raw}', 'HTTP_X_SEASON_ID': str(self.season.pk),
         }
+
+
+class PlantingPlanImportTokenTests(PlantingPlanTokenTestBase):
+    """The import endpoints under the API-token and MCP contract (#2695)."""
 
     def _row(self, **overrides: object) -> dict[str, object]:
         return {
