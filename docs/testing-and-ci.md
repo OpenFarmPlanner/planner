@@ -15,7 +15,7 @@ gates to run locally, see the "Testing Rules" section of
 | `frontend-tests (1-3)` | `vitest run --shard=N/3` | 1m43s-2m36s | 1m58s-2m47s |
 | `backend-tests` | `pytest` on production Python 3.13.18 (xdist, with coverage) | 3m14s | 3m58s |
 | `backend-compatibility-tests` | Same suite on the supported floor (3.12) and upgrade candidate (3.14) | — | — |
-| `backend-postgres-tests` | `pytest -m postgres` on production Python against PostgreSQL 15 and 16 | — | — |
+| `backend-postgres-tests` | `pytest -m postgres` (PostgreSQL-only regressions and all `test_migrations_*.py`) on production Python against PostgreSQL 15 and 16 | — | — |
 | `quality` | ruff, radon, ESLint, madge | 38s | 1m18s |
 
 Frontend and `quality` from run 36112871261 (25 Sep 2026). `backend-tests`
@@ -403,12 +403,23 @@ functional result. `settings_test` switches to PostgreSQL when
 
 ```bash
 cd backend
-TEST_DB_ENGINE=postgres pdm run test -m postgres -n0 --no-cov --create-db
+TEST_DB_ENGINE=postgres pdm run test -m postgres -n auto --no-cov --create-db
 ```
 
-The job runs only the marked tests, not the whole suite on PostgreSQL:
-that is a separate decision (it would double the backend CI time and
-surface unrelated backend differences).
+The job runs them with xdist (`-n auto`, one test database per worker); the
+migration tests take about 2.5 minutes on four cores (about 6.5 serial).
+
+Every data-migration test also runs on PostgreSQL: `backend/conftest.py`
+adds the `postgres` marker to each test in a `test_migrations_*.py` file, in
+any app, so a new migration test is covered without a per-file marker and a
+migration that fails only on PostgreSQL fails `backend-postgres-tests` before
+merge (`farm.0201`, "pending trigger events", #2726, passed SQLite and broke
+the production deploy). The job log lists them. Locally, run only the
+migration tests with `-k test_migrations` instead of `-m postgres`.
+
+The job runs only the marked tests (the lock regressions and the migration
+tests), not the whole suite on PostgreSQL: that is a separate decision (it
+would double the backend CI time and surface unrelated backend differences).
 
 ### History-completeness guard
 
