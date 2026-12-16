@@ -19,7 +19,7 @@ Sur la page **Surfaces de culture**, vous pouvez exporter les sites, parcelles e
 3. Choisissez le fichier. Sites, parcelles et planches peuvent apparaître dans n’importe quel ordre ; les conditions de site vides restent héritées.
 4. L’aperçu indique le projet cible, la saison active, les nouvelles surfaces, les entrées inchangées ignorées ainsi que les conflits ou erreurs éventuels. Confirmez avec **Importer**.
 
-Les surfaces existantes identiques sont ignorées ; les écarts sont signalés comme conflits sans écraser vos données. Un import terminé peut être annulé en une seule étape depuis l’**Historique du projet**.
+Les surfaces existantes identiques sont ignorées ; les écarts sont signalés comme conflits sans écraser vos données. Un import terminé peut être annulé en une seule étape depuis l’**Historique des versions**.
 
 Un nouveau projet contient un site vide portant le nom du projet. Si votre fichier apporte ses propres sites et que vous n’avez jamais utilisé ce site, l’aperçu affiche une case à cocher (cochée par défaut) : « Le site vide « … » sera remplacé par les sites du fichier. » Décochez-la pour conserver le site. Le remplacement fait partie de l’import et est annulé avec lui.
 
@@ -50,7 +50,7 @@ OpenFarmPlanner le décide automatiquement, ligne par ligne ; il n’existe pas 
 
 Les lignes d’historique ne génèrent **aucune tâche ouverte** et **aucun besoin en semences ou plants**, et les remarques de rotation ou de capacité restent purement informatives. Leurs dates prévues sont enregistrées comme **dates réelles** (semis, plantation et récolte) et ne sont plus des dates prévues. Dans le tableau des plans de culture, vous les voyez donc dans les affichages **Réelles** et **Réelles ou prévues**. Dans **Prévues**, les cellules de date de ces lignes restent vides mais marquées ; survolez-les, placez-y le focus ou appuyez longuement pour voir la date réelle enregistrée. Sur un téléphone, la carte affiche directement la date réelle. L’aperçu de l’import cite ces affichages dans son message.
 
-Les doublons (même saison, culture, planche et date de plantation) sont ignorés. Un import confirmé peut être annulé en une seule étape depuis l’**Historique du projet**, y compris les saisons créées.
+Les doublons (même saison, culture, planche et date de plantation) sont ignorés. Un import confirmé peut être annulé en une seule étape depuis l’**Historique des versions**, y compris les saisons créées.
 
 ## Exporter des cultures
 

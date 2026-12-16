@@ -19,7 +19,7 @@ Na página **Áreas de cultivo**, pode exportar explorações, parcelas e cantei
 3. Escolha o ficheiro. Explorações, parcelas e canteiros podem surgir em qualquer ordem; condições de local vazias mantêm-se herdadas.
 4. A pré-visualização apresenta o projeto de destino, a época efetiva, as novas áreas, os registos inalterados ignorados e eventuais conflitos ou erros. Confirme com **Importar**.
 
-As áreas existentes inalteradas são ignoradas; diferenças são apresentadas como conflitos e nunca substituídas. Uma importação concluída pode ser anulada num único passo através do **Histórico do projeto**.
+As áreas existentes inalteradas são ignoradas; diferenças são apresentadas como conflitos e nunca substituídas. Uma importação concluída pode ser anulada num único passo através do **Histórico de versões**.
 
 Um novo projeto traz uma exploração vazia com o nome do projeto. Se o ficheiro trouxer as suas próprias explorações e essa exploração nunca tiver sido utilizada, a pré-visualização mostra uma caixa de seleção (assinalada por predefinição): «A exploração vazia «…» será substituída pelas explorações do ficheiro.» Desassinale-a para manter a exploração. A substituição faz parte da importação e é anulada em conjunto com ela.
 
@@ -50,7 +50,7 @@ O OpenFarmPlanner decide isto automaticamente, linha a linha; não há definiç�
 
 As linhas de histórico não geram **tarefas em aberto** nem **necessidades de sementes ou plantas jovens**, e os avisos de rotação ou capacidade ficam apenas como informação. As suas datas planeadas são guardadas como **datas reais** (sementeira, transplantação e colheita) e deixam de ser datas planeadas. Na tabela de planos de cultivo encontra-as, por isso, nas vistas **Reais** e **Reais ou planeadas**. Em **Planeadas**, as células de data dessas linhas ficam vazias mas assinaladas; passe o rato por cima, coloque o foco ou prima longamente para ver a data real registada. No telemóvel, o cartão mostra diretamente a data real. A pré-visualização da importação indica estas vistas no seu aviso.
 
-Os duplicados (mesma época, cultura, canteiro e data de plantação) são ignorados. Uma importação confirmada pode ser anulada num único passo no **Histórico do projeto**, incluindo as épocas criadas.
+Os duplicados (mesma época, cultura, canteiro e data de plantação) são ignorados. Uma importação confirmada pode ser anulada num único passo no **Histórico de versões**, incluindo as épocas criadas.
 
 ## Exportar culturas
 

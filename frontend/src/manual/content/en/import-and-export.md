@@ -19,7 +19,7 @@ On the **Fields & Beds** page you can export locations, fields and beds as **Ope
 3. Choose the file. Locations, fields and beds may appear in any row order; empty site conditions stay inherited instead of becoming overrides.
 4. The preview shows the target project, effective season, new areas, unchanged skipped entries and any conflicts or errors. Confirm with **Import**.
 
-Unchanged existing areas are skipped; differing existing areas are reported as conflicts and never overwritten. A completed import can be undone as a single entry from **Project history**.
+Unchanged existing areas are skipped; differing existing areas are reported as conflicts and never overwritten. A completed import can be undone as a single entry from **Version history**.
 
 A new project comes with one empty location named after the project. If your file brings its own locations and you have never used that location, the preview shows a checkbox (checked by default): “The empty location “…” will be replaced by the locations from the file.” Uncheck it to keep the location. The replacement is part of the import and is undone together with it.
 
@@ -50,7 +50,7 @@ OpenFarmPlanner decides this automatically for each row; there is no setting per
 
 History rows generate **no open tasks** and **no seed or young plant demand**, and crop rotation or capacity notices stay informational only. Their planned dates are stored as **actual dates** (sowing, transplanting and harvest) and are no longer planned dates. In the Planting Plans table you therefore see them in the date views **Actual** and **Actual or planned**. In **Planned**, the date cells of such rows stay empty but marked; hover over a cell, focus it or press and hold to see the recorded actual date. On a phone, the plan card shows the actual date directly. The import preview names these views in its notice.
 
-Duplicate rows (same season, crop, bed and planting date) are skipped. A confirmed import can be undone as a single entry from **Project history**, including any seasons it created.
+Duplicate rows (same season, crop, bed and planting date) are skipped. A confirmed import can be undone as a single entry from **Version history**, including any seasons it created.
 
 ## Export crops
 

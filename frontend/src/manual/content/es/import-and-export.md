@@ -19,7 +19,7 @@ En la página **Superficies de cultivo** puedes exportar ubicaciones, parcelas y
 3. Elige el archivo. Ubicaciones, parcelas y bancales pueden aparecer en cualquier orden; las condiciones de sitio vacías siguen heredándose.
 4. La vista previa muestra el proyecto de destino, la temporada efectiva, las nuevas superficies, los registros sin cambios omitidos y cualquier conflicto o error. Confirma con **Importar**.
 
-Las superficies existentes sin cambios se omiten; las diferencias se muestran como conflictos y nunca se sobrescriben. Una importación completada puede deshacerse en un solo paso desde el **Historial del proyecto**.
+Las superficies existentes sin cambios se omiten; las diferencias se muestran como conflictos y nunca se sobrescriben. Una importación completada puede deshacerse en un solo paso desde el **Historial de versiones**.
 
 Un proyecto nuevo trae una ubicación vacía con el nombre del proyecto. Si tu archivo trae sus propias ubicaciones y nunca has usado esa ubicación, la vista previa muestra una casilla (marcada por defecto): «La ubicación vacía «…» se sustituirá por las ubicaciones del archivo.» Desmárcala para conservar la ubicación. La sustitución forma parte de la importación y se deshace junto con ella.
 
@@ -50,7 +50,7 @@ OpenFarmPlanner lo decide automáticamente fila por fila; no hay ningún ajuste 
 
 Las filas de historial no generan **tareas abiertas** ni **demanda de semillas o plantones**, y los avisos de rotación o capacidad son solo informativos. Sus fechas previstas se guardan como **fechas reales** (siembra, trasplante y cosecha) y dejan de ser fechas previstas. En la tabla de planes de cultivo las ves por eso en las vistas **Reales** y **Reales o previstas**. En **Previstas**, las celdas de fecha de esas filas quedan vacías pero marcadas; pasa el cursor por encima, enfócalas o mantén pulsado para ver la fecha real registrada. En el móvil, la tarjeta muestra la fecha real directamente. La vista previa de la importación nombra estas vistas en su aviso.
 
-Los duplicados (misma temporada, cultivo, bancal y fecha de plantación) se omiten. Una importación confirmada se puede deshacer en un solo paso desde el **Historial del proyecto**, incluidas las temporadas creadas.
+Los duplicados (misma temporada, cultivo, bancal y fecha de plantación) se omiten. Una importación confirmada se puede deshacer en un solo paso desde el **Historial de versiones**, incluidas las temporadas creadas.
 
 ## Exportar cultivos
 
