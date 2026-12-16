@@ -31,6 +31,14 @@ def fragment_files(*names: str) -> dict[str, bytes]:
     return {f'release-notes/{name}.toml': fixture(name).encode() for name in names}
 
 
+SUMMARY = 'summary-release-1-2-0'
+SUMMARY_PATH = 'release-summaries/release-1-2-0.toml'
+
+
+def summary_files(content: str | None = None, path: str = SUMMARY_PATH) -> dict[str, bytes]:
+    return {path: (fixture(SUMMARY) if content is None else content).encode()}
+
+
 class SyntheticRepo:
     """A throwaway repository with fixed identities and dates, so commit SHAs are reproducible."""
 
@@ -52,6 +60,9 @@ class SyntheticRepo:
 
     def add_fragment(self, name: str, content: str | None = None) -> None:
         self.write(f'release-notes/{name}.toml', fixture(name) if content is None else content)
+
+    def add_summary(self, content: str | None = None, path: str = SUMMARY_PATH) -> None:
+        self.write(path, fixture(SUMMARY) if content is None else content)
 
     def commit(self, message: str) -> str:
         self.git('add', '-A')
@@ -193,6 +204,109 @@ class FragmentValidationTests(unittest.TestCase):
             notes.collect_entries(files)
 
 
+    def test_audience_is_optional_and_limited_to_moderators(self) -> None:
+        base = fixture('seed-export-date-fix')
+        moderators = base.replace('highlight = false', 'highlight = false\naudience = "moderators"')
+        entries, _ = notes.collect_entries({'release-notes/moderators.toml': moderators.encode()})
+        self.assertEqual(entries[0].as_manifest()['audience'], 'moderators')
+        untargeted, _ = notes.collect_entries({'release-notes/everyone.toml': base.encode()})
+        self.assertNotIn('audience', untargeted[0].as_manifest())
+        for audience in ('"admins"', '"Moderators"', '""', 'true'):
+            with self.subTest(audience=audience):
+                self.assert_problem(base.replace('highlight = false', f'highlight = false\naudience = {audience}'),
+                                    'broken.toml: audience must be moderators')
+
+
+class SummaryValidationTests(unittest.TestCase):
+    ENTRIES = fragment_files('bed-rotation-hint', 'seed-export-columns', 'seed-export-date-fix')
+
+    def collect(self, content: str | None = None, files: dict[str, bytes] | None = None) -> notes.ReleaseNotes:
+        return notes.collect_release_notes(self.ENTRIES if files is None else files, summary_files(content))
+
+    def assert_problem(self, content: str | None, expected: str, files: dict[str, bytes] | None = None) -> None:
+        with self.assertRaises(notes.ReleaseNotesError) as raised:
+            self.collect(content, files)
+        self.assertTrue(any(expected in problem for problem in raised.exception.problems),
+                        raised.exception.problems)
+        self.assertTrue(all(SUMMARY_PATH in problem or 'summary ID' in problem
+                            for problem in raised.exception.problems), raised.exception.problems)
+
+    def test_fixture_summary_is_valid_and_keeps_the_area_order(self) -> None:
+        summary = self.collect().summaries[0].as_manifest()
+        self.assertEqual(summary['id'], 'release-1-2-0')
+        self.assertEqual(summary['covers'], ['bed-rotation-hint', 'seed-export-date-fix'])
+        self.assertEqual(summary['replaces'], [])
+        self.assertEqual([area['de']['label'] for area in summary['areas']], ['Beetplanung', 'Export'])
+        self.assertEqual(set(summary['areas'][0]), set(notes.LANGUAGES))
+
+    def test_every_language_and_field_is_required(self) -> None:
+        base = fixture(SUMMARY)
+        self.assert_problem(base.replace('nl = { label = "Export"', 'xx = { label = "Export"'),
+                            'areas[2].nl is missing')
+        self.assert_problem(base.replace('nl = { label = "Export"', 'xx = { label = "Export"'),
+                            'areas[2].xx is not a supported language')
+        self.assert_problem(base.replace('{ label = "Bed planning", ', '{ '), 'areas[1].en.label is required')
+        self.assert_problem(base.replace('label = "Bedplanning", ', 'label = "Bedplanning", note = "x", '),
+                            'areas[1].nl.note is not a known field')
+        self.assert_problem(base.replace('covers = [', 'published = true\ncovers = ['), '"published" is not a known field')
+        self.assert_problem(base.replace('id = "release-1-2-0"\n', ''), '"id" is required')
+        self.assert_problem(base.replace('covers = ["bed-rotation-hint", "seed-export-date-fix"]', 'covers = []'),
+                            'covers must name at least one ID')
+
+    def test_one_to_five_areas(self) -> None:
+        base = fixture(SUMMARY)
+        area = '\n[[areas]]' + base.split('[[areas]]')[1]
+        self.collect(base + area * 3)
+        self.assert_problem(base + area * 4, 'areas must list between 1 and 5 areas')
+        self.assert_problem(base.split('[[areas]]')[0], 'areas must list between 1 and 5 areas')
+
+    def test_unsafe_or_overlong_text_is_rejected(self) -> None:
+        base = fixture(SUMMARY)
+        for old, new, expected in [
+            ('"Bed planning warns you', '"<b>Bed</b> planning warns you', 'areas[1].en.text contains HTML markup'),
+            ('"Bed planning"', '"[Bed](https://example.org)"', 'areas[1].en.label contains Markdown link markup'),
+            ('"Export", text = "The', '"Ex\u202eport", text = "The', 'areas[2].en.label contains the control'),
+            ('"Bed planning"', '"' + 'x' * 41 + '"', 'areas[1].en.label is 41 characters; the limit is 40'),
+            ('"Bed planning warns you when a plant family returns too early."', '"' + 'x' * 161 + '"',
+             'the limit is 160'),
+            ('"Bed planning"', '"Bed\\nplanning"', 'must be a single line'),
+        ]:
+            with self.subTest(expected=expected):
+                self.assertIn(old, base)
+                self.assert_problem(base.replace(old, new), expected)
+
+    def test_covered_ids_must_be_shipped_entries(self) -> None:
+        base = fixture(SUMMARY)
+        self.assert_problem(base.replace('"seed-export-date-fix"]', '"no-such-entry"]'),
+                            'covers unknown entry ID "no-such-entry"')
+        replacing = dict(self.ENTRIES)
+        replacing['release-notes/seed-export-columns.toml'] = fixture('seed-export-columns').replace(
+            'highlight = ', REPLACES_DATE_FIX).encode()
+        self.assert_problem(base, 'covers "seed-export-date-fix", which "seed-export-columns" replaces', replacing)
+
+    def test_reused_or_duplicate_ids_are_rejected(self) -> None:
+        base = fixture(SUMMARY)
+        self.assert_problem(base.replace('"release-1-2-0"', '"bed-rotation-hint"'),
+                            'id "bed-rotation-hint" is already used by a release-note entry')
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'duplicate summary ID "release-1-2-0"'):
+            notes.collect_release_notes(self.ENTRIES, {**summary_files(),
+                                                       'release-summaries/copy.toml': base.encode()})
+        self.assert_problem(base.replace('covers = [', 'replaces = ["release-1-2-0"]\ncovers = ['),
+                            'replaces must list distinct IDs other than the summary itself')
+        chain = {
+            'release-summaries/a.toml': base.replace('"release-1-2-0"', '"summary-a"').replace(
+                'covers = [', 'replaces = ["summary-b"]\ncovers = [').encode(),
+            'release-summaries/b.toml': base.replace('"release-1-2-0"', '"summary-b"').replace(
+                'covers = [', 'replaces = ["summary-c"]\ncovers = [').encode(),
+        }
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'which itself replaces other summaries'):
+            notes.collect_release_notes(self.ENTRIES, chain)
+
+    def test_only_lowercase_toml_files_belong_in_the_summary_directory(self) -> None:
+        with self.assertRaisesRegex(notes.ReleaseNotesError, 'Notes.md: only lowercase "<summary-id>.toml" files'):
+            notes.collect_release_notes(self.ENTRIES, summary_files(path='release-summaries/Notes.md'))
+
+
 class AssemblyTests(unittest.TestCase):
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
@@ -208,6 +322,38 @@ class AssemblyTests(unittest.TestCase):
         (self.repo.path / 'release-notes/bed-rotation-hint.toml').write_text('broken', encoding='utf-8')
         self.assertEqual(notes.build(self.repo.path, 'HEAD'), first)
         self.assertEqual(first, (FIXTURES / 'expected-manifest.json').read_bytes())
+
+    def test_summaries_are_optional_ordered_and_covered_by_the_content_hash(self) -> None:
+        self.repo.add_fragment('bed-rotation-hint')
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.commit('feat: warn about early crop rotation')
+        without = self.repo.manifest()
+        self.assertNotIn('summaries', without)
+        self.repo.add_summary()
+        self.repo.commit('docs: summarize release 1.2.0')
+        first = notes.build(self.repo.path, 'HEAD')
+        self.assertEqual(first, (FIXTURES / 'expected-manifest-with-summary.json').read_bytes())
+        manifest = json.loads(first)
+        self.assertEqual(without['entries'], manifest['entries'])
+        self.assertNotEqual(without['content_sha256'], manifest['content_sha256'])
+        self.assertEqual([summary['id'] for summary in manifest['summaries']], ['release-1-2-0'])
+        corrected = fixture(SUMMARY).replace('"Export", text = "The', '"Exports", text = "The')
+        self.repo.add_summary(corrected)
+        self.repo.commit('docs: correct the summary label')
+        self.assertNotEqual(self.repo.manifest()['content_sha256'], manifest['content_sha256'])
+
+    def test_a_replacing_summary_supersedes_the_unpublished_one(self) -> None:
+        self.repo.add_fragment('bed-rotation-hint')
+        self.repo.add_fragment('seed-export-date-fix')
+        self.repo.add_summary()
+        self.repo.commit('feat: release 1.2.0 with its summary')
+        replacement = fixture(SUMMARY).replace('"release-1-2-0"', '"release-1-2-0-corrected"').replace(
+            'covers = [', 'replaces = ["release-1-2-0"]\ncovers = [')
+        self.repo.add_summary(replacement, 'release-summaries/release-1-2-0-corrected.toml')
+        self.repo.commit('docs: correct the release summary')
+        manifest = self.repo.manifest()
+        self.assertEqual([summary['id'] for summary in manifest['summaries']], ['release-1-2-0-corrected'])
+        self.assertEqual(manifest['summaries'][0]['replaces'], ['release-1-2-0'])
 
     def test_manifest_identifies_the_exact_commit_without_publication_state(self) -> None:
         self.repo.add_fragment('seed-export-date-fix')
@@ -384,6 +530,23 @@ class PullRequestPolicyTests(unittest.TestCase):
                                              added=('release-notes/a.toml',))[0])
         self.assertIn('never reused', self.check('feat: x', added=('release-notes/a.toml',),
                                                  replaced=('old-id',), added_ids=('old-id',))[0])
+
+    def test_pr_check_rejects_a_summary_that_reuses_a_replaced_summary_id(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = SyntheticRepo(directory)
+            repo.add_fragment('bed-rotation-hint')
+            repo.add_fragment('seed-export-date-fix')
+            repo.add_summary(fixture(SUMMARY).replace('"release-1-2-0"', '"release-1-2-0-corrected"').replace(
+                'covers = [', 'replaces = ["release-1-2-0"]\ncovers = ['), 'release-summaries/corrected.toml')
+            base = repo.commit('feat: rotation hint')
+            repo.add_summary()
+            repo.commit('docs: add a summary under the replaced ID')
+            args = ['--repo', directory, 'pr-check', '--base', base, '--head', 'HEAD', '--title', 'docs: x',
+                    '--body', '']
+            with patch('sys.stdout'), patch('sys.stderr') as stderr:
+                self.assertEqual(notes.main(args), 1)
+            self.assertIn('release-1-2-0 was already replaced',
+                          ''.join(call.args[0] for call in stderr.write.call_args_list))
 
     def test_pr_check_reads_the_git_diff_and_the_environment(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

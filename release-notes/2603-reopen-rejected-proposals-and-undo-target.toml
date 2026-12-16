@@ -1,6 +1,7 @@
 id = "reopen-rejected-proposals-and-undo-target"
 category = "improved"
 highlight = false
+audience = "moderators"
 
 [text.de]
 title = "Abgelehnte Bibliotheksbeiträge wieder öffnen und größeres Rückgängig-Ziel"

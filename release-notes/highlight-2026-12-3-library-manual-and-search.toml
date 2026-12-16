@@ -1,0 +1,40 @@
+id = "highlight-2026-12-3-library-manual-and-search"
+category = "new"
+highlight = true
+link = "/app/crop-library"
+replaces = ["2346-user-manual", "2369-global-search", "2466-bulk-library-update", "2502-my-contributions-view", "2571-my-contributions-topbar", "2604-compact-crop-selection-bar"]
+
+[text.de]
+title = "Kulturbibliothek, Handbuch und Suche"
+summary = "Aktualisiere mehrere Kulturen auf einmal und verfolge deine Beiträge. Neu sind auch ein Handbuch und eine globale Suche."
+details = "Unter Meine Kulturen wählst du Kulturen aus und aktualisierst sie in einem Schritt aus der Kulturbibliothek; ein Kästchen in der kompakteren Auswahlleiste wählt alle sichtbaren. Sichere Änderungen und fehlende Werte werden übernommen, lokal fixierte Werte bleiben geschützt, und bei Konflikten entscheidest du gesammelt oder einzeln.\n\nÜber „Meine Beiträge“ oben in der Kulturbibliothek siehst du alle eigenen Beiträge mit Status, Änderungen und Rückmeldung der Moderation. Offene Beiträge kannst du zurückziehen.\n\nDas Handbuch öffnest du über „Handbuch“ im Menü oben rechts oder am Ende jeder Seitenhilfe; lesen kannst du es auch ohne Anmeldung. Die globale Suche über die Lupe oben rechts findet Aktionen, Seiten, Einstellungen und Abschnitte im Handbuch."
+
+[text.en]
+title = "Crop library, manual and search"
+summary = "Update several crops at once and keep track of your contributions. There is also a new manual and a global search."
+details = "Under My crops, select crops and update them from the crop library in one step; one checkbox in the more compact selection bar selects all visible crops. Safe changes and missing values are applied, locally pinned values stay protected, and for conflicts you decide in one go or one by one.\n\nMy contributions at the top of the crop library lists all your contributions with status, changes and moderator feedback. You can withdraw pending ones.\n\nOpen the manual from Manual in the menu at the top right or at the end of any page help; it can be read without signing in. The global search behind the magnifier at the top right finds actions, pages, settings and manual sections."
+
+[text.fr]
+title = "Bibliothèque de cultures, manuel et recherche"
+summary = "Mettez à jour plusieurs cultures à la fois et suivez vos contributions. Nouveaux aussi : un manuel et une recherche globale."
+details = "Dans Mes cultures, sélectionnez des cultures et mettez-les à jour depuis la bibliothèque de cultures en une seule étape ; une case de la barre de sélection, plus compacte, sélectionne toutes les cultures visibles. Les modifications sûres et les valeurs manquantes sont reprises, les valeurs épinglées restent protégées et, en cas de conflit, vous décidez en bloc ou une par une.\n\n« Mes contributions », en haut de la bibliothèque de cultures, liste toutes vos contributions avec statut, modifications et retours de modération. Vous pouvez retirer celles en attente.\n\nOuvrez le manuel depuis « Manuel » dans le menu en haut à droite ou à la fin de chaque aide de page ; il se lit sans connexion. La recherche globale, via la loupe en haut à droite, trouve actions, pages, paramètres et sections du manuel."
+
+[text.es]
+title = "Biblioteca de cultivos, manual y búsqueda"
+summary = "Actualiza varios cultivos a la vez y sigue tus contribuciones. Además hay un manual nuevo y una búsqueda global."
+details = "En Mis cultivos seleccionas cultivos y los actualizas desde la biblioteca de cultivos en un solo paso; una casilla de la barra de selección, ahora más compacta, selecciona todos los cultivos visibles. Los cambios seguros y los valores faltantes se aplican, los valores fijados localmente siguen protegidos y ante conflictos decides en bloque o uno a uno.\n\n«Mis contribuciones», arriba en la biblioteca de cultivos, muestra todas tus contribuciones con estado, cambios y comentarios de moderación. Puedes retirar las pendientes.\n\nAbre el manual desde «Manual» en el menú de arriba a la derecha o al final de cada ayuda de página; se puede leer sin iniciar sesión. La búsqueda global de la lupa arriba a la derecha encuentra acciones, páginas, ajustes y secciones del manual."
+
+[text.it]
+title = "Biblioteca delle colture, manuale e ricerca"
+summary = "Aggiorna più colture in una volta e segui i tuoi contributi. Novità anche un manuale e una ricerca globale."
+details = "In Le mie colture selezioni le colture e le aggiorni dalla biblioteca delle colture in un solo passaggio; una casella nella barra di selezione, ora più compatta, seleziona tutte le colture visibili. Le modifiche sicure e i valori mancanti vengono applicati, i valori fissati localmente restano protetti e in caso di conflitto decidi in blocco o uno alla volta.\n\n«I miei contributi», in alto nella biblioteca delle colture, elenca tutti i tuoi contributi con stato, modifiche e feedback della moderazione. Puoi ritirare quelli in attesa.\n\nApri il manuale da «Manuale» nel menu in alto a destra o alla fine di ogni guida della pagina; si legge anche senza accedere. La ricerca globale dalla lente in alto a destra trova azioni, pagine, impostazioni e sezioni del manuale."
+
+[text.pt]
+title = "Biblioteca de culturas, manual e pesquisa"
+summary = "Atualize várias culturas de uma vez e acompanhe as contribuições. Novidades também: um manual e uma pesquisa global."
+details = "Em As minhas culturas, as culturas selecionadas atualizam-se a partir da biblioteca de culturas num único passo; uma caixa na barra de seleção, agora mais compacta, seleciona todas as culturas visíveis. As alterações seguras e os valores em falta aplicam-se, os valores fixados localmente mantêm-se protegidos e, em caso de conflito, decide-se em bloco ou um a um.\n\n«As minhas contribuições», no topo da biblioteca de culturas, mostra todas as contribuições com estado, alterações e comentários da moderação. As pendentes podem ser retiradas.\n\nO manual abre-se em «Manual» no menu do canto superior direito ou no fim de cada ajuda de página e pode ser lido sem iniciar sessão. A pesquisa global na lupa no canto superior direito encontra ações, páginas, definições e secções do manual."
+
+[text.nl]
+title = "Gewassenbibliotheek, handleiding en zoeken"
+summary = "Werk meerdere gewassen tegelijk bij en volg je bijdragen. Nieuw zijn ook een handleiding en globaal zoeken."
+details = "Onder Mijn gewassen selecteer je gewassen en werk je ze in één stap bij vanuit de gewassenbibliotheek; één vakje in de compactere selectiebalk selecteert alle zichtbare gewassen. Veilige wijzigingen en ontbrekende waarden worden overgenomen, lokaal vastgezette waarden blijven beschermd en bij conflicten beslis je samen of afzonderlijk.\n\n‘Mijn bijdragen’ bovenaan de gewassenbibliotheek toont al je bijdragen met status, wijzigingen en moderatiefeedback. Openstaande bijdragen kun je intrekken.\n\nOpen de handleiding via ‘Handleiding’ in het menu rechtsboven of onderaan elke paginahulp; je kunt hem ook zonder aanmelden lezen. Globaal zoeken via het vergrootglas rechtsboven vindt acties, pagina's, instellingen en delen van de handleiding."

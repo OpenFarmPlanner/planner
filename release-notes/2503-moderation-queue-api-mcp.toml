@@ -1,6 +1,7 @@
 id = "2503-moderation-queue-api-mcp"
 category = "new"
 highlight = false
+audience = "moderators"
 link = "/app/account-settings"
 
 [text.de]

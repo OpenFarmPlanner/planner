@@ -1,6 +1,7 @@
 id = "2660-edit-crop-species-from-library"
 category = "improved"
 highlight = false
+audience = "moderators"
 link = "/app/crop-library"
 
 [text.de]

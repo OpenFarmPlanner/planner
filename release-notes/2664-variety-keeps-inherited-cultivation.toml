@@ -2,24 +2,32 @@ id = "2664-variety-keeps-inherited-cultivation"
 category = "fixed"
 highlight = false
 link = "/app/crops"
+replaces = ["2569-variety-inherit-cultivation-types", "2663-crop-form-negative-errors"]
 
 [text.de]
 summary = "Eine Sorte, die Anbauart und Sicherheitszuschlag übernimmt, behält sie jetzt nach dem Bearbeiten im Formular, statt auf Voranzucht zu springen."
+details = "Negative Werte im Kulturformular zeigen jetzt die Fehlermeldung des jeweiligen Feldes statt der Meldung zur Wachstumsdauer."
 
 [text.en]
 summary = "A variety that inherits its cultivation type and safety margin now keeps them after you edit it in the form, instead of switching to pre-cultivation."
+details = "Negative values in the crop form now show the error message of the field itself instead of the growth duration message."
 
 [text.fr]
 summary = "Une variété qui hérite du type de culture et de la marge de sécurité les conserve désormais après modification dans le formulaire, sans passer en pré-culture."
+details = "Les valeurs négatives dans le formulaire de culture affichent désormais le message d’erreur du champ concerné au lieu de celui de la durée de croissance."
 
 [text.es]
 summary = "Una variedad que hereda el tipo de cultivo y el margen de seguridad ahora los conserva tras editarla en el formulario, en lugar de pasar a precultivo."
+details = "Los valores negativos en el formulario de cultivo muestran ahora el mensaje de error del propio campo en lugar del de la duración del crecimiento."
 
 [text.it]
 summary = "Una varietà che eredita tipo di coltivazione e margine di sicurezza li mantiene ora dopo la modifica nel modulo, invece di passare a pre-coltivazione."
+details = "I valori negativi nel modulo della coltura mostrano ora il messaggio di errore del campo stesso invece di quello della durata di crescita."
 
 [text.pt]
 summary = "Uma variedade que herda o tipo de cultivo e a margem de segurança da cultura mantém-nos agora depois de a editar no formulário, em vez de passar a pré-cultivo."
+details = "Os valores negativos no formulário da cultura mostram agora a mensagem de erro do próprio campo em vez da da duração de crescimento."
 
 [text.nl]
 summary = "Een variëteit die teeltwijze en veiligheidsmarge overneemt, behoudt die nu na bewerken in het formulier, in plaats van naar voorteelt te springen."
+details = "Negatieve waarden in het teeltformulier tonen nu de foutmelding van het veld zelf in plaats van die van de groeiduur."

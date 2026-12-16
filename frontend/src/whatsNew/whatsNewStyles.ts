@@ -48,6 +48,17 @@ export const whatsNewStyles = {
     py: 0.75,
   } satisfies SxProps<Theme>,
 
+  summaryAreas: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 1,
+  } satisfies SxProps<Theme>,
+
+  summaryArea: {
+    display: 'block',
+    py: 0,
+  } satisfies SxProps<Theme>,
+
   rowHeader: {
     display: 'flex',
     alignItems: 'flex-start',

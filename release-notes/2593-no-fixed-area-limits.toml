@@ -2,38 +2,32 @@ id = "2593-no-fixed-area-limits"
 category = "fixed"
 highlight = false
 link = "/app/fields-beds"
+replaces = ["2595-raise-bulk-bed-and-area-import-limits"]
 
 [text.de]
 summary = "Standorte, Parzellen und Beete haben keine feste Höchstgröße mehr, und Reserve sowie Sicherheitszuschlag dürfen über 100 % liegen."
-details = """
-Ein Beet darf nur nicht größer sein als seine Parzelle und eine Parzelle nicht größer als ihr Standort. Wenn eine Größe nicht passt, nennt die Meldung die Fläche des übergeordneten Bereichs. Das gilt auch für Import, Grafik und Anbauplan-Import."""
+details = "Ein Beet darf nur nicht größer sein als seine Parzelle und eine Parzelle nicht größer als ihr Standort. Wenn eine Größe nicht passt, nennt die Meldung die Fläche des übergeordneten Bereichs. Das gilt auch für Import, Grafik und Anbauplan-Import.\n\nBis zu 1.000 Beete auf einmal anlegen, bis zu 5.000 Anbauflächen pro Datei importieren und klare Hinweise mit dem jeweiligen Limit bei allen anderen Grenzen."
 
 [text.en]
 summary = "Locations, fields and beds no longer have a fixed maximum size, and the reserve and safety surcharge may be above 100 %."
-details = """
-A bed only has to fit within its field and a field within its location. If a size does not fit, the message names the area of the parent. This also applies to imports, the Graphic and the planting plan import."""
+details = "A bed only has to fit within its field and a field within its location. If a size does not fit, the message names the area of the parent. This also applies to imports, the Graphic and the planting plan import.\n\nBulk-create up to 1,000 beds at once, import up to 5,000 growing areas per file, and see clear messages naming the limit and next step for all other caps."
 
 [text.fr]
 summary = "Les sites, parcelles et planches n'ont plus de taille maximale fixe, et la réserve comme le supplément de sécurité peuvent dépasser 100 %."
-details = """
-Une planche doit seulement tenir dans sa parcelle et une parcelle dans son site. Si une taille ne convient pas, le message indique la surface de l'élément parent. Cela vaut aussi pour les imports, le plan graphique et l'import de plans de culture."""
+details = "Une planche doit seulement tenir dans sa parcelle et une parcelle dans son site. Si une taille ne convient pas, le message indique la surface de l'élément parent. Cela vaut aussi pour les imports, le plan graphique et l'import de plans de culture.\n\nCréez jusqu'à 1 000 planches à la fois, importez jusqu'à 5 000 surfaces par fichier et voyez des messages clairs précisant la limite pour les autres plafonds."
 
 [text.es]
 summary = "Las ubicaciones, parcelas y bancales ya no tienen un tamaño máximo fijo, y la reserva y el recargo de seguridad pueden superar el 100 %."
-details = """
-Un bancal solo debe caber en su parcela y una parcela en su ubicación. Si un tamaño no cabe, el mensaje indica la superficie del elemento superior. Esto también vale para las importaciones, el gráfico y la importación de planes de cultivo."""
+details = "Un bancal solo debe caber en su parcela y una parcela en su ubicación. Si un tamaño no cabe, el mensaje indica la superficie del elemento superior. Esto también vale para las importaciones, el gráfico y la importación de planes de cultivo.\n\nCrea hasta 1.000 bancales a la vez, importa hasta 5.000 zonas por archivo y recibe mensajes claros con el límite y siguiente paso en el resto de topes."
 
 [text.it]
 summary = "Siti, appezzamenti e aiuole non hanno più una dimensione massima fissa, e la riserva e la maggiorazione di sicurezza possono superare il 100 %."
-details = """
-Un'aiuola deve solo rientrare nel suo appezzamento e un appezzamento nel suo sito. Se una dimensione non è adatta, il messaggio indica la superficie dell'elemento superiore. Vale anche per le importazioni, la grafica e l'importazione dei piani di coltivazione."""
+details = "Un'aiuola deve solo rientrare nel suo appezzamento e un appezzamento nel suo sito. Se una dimensione non è adatta, il messaggio indica la superficie dell'elemento superiore. Vale anche per le importazioni, la grafica e l'importazione dei piani di coltivazione.\n\nCrea fino a 1.000 aiuole alla volta, importa fino a 5.000 aree per file e ricevi messaggi chiari con il limite e il passo successivo per gli altri tetti."
 
 [text.pt]
 summary = "As explorações, parcelas e canteiros deixam de ter um tamanho máximo fixo, e a reserva e a margem de segurança podem ultrapassar 100 %."
-details = """
-Um canteiro só tem de caber na sua parcela e uma parcela na sua exploração. Se um tamanho não couber, a mensagem indica a área do elemento superior. Isto vale também para as importações, o gráfico e a importação de planos de cultivo."""
+details = "Um canteiro só tem de caber na sua parcela e uma parcela na sua exploração. Se um tamanho não couber, a mensagem indica a área do elemento superior. Isto vale também para as importações, o gráfico e a importação de planos de cultivo.\n\nCrie até 1.000 canteiros de uma vez, importe até 5.000 áreas por ficheiro e veja mensagens claras com o limite e o próximo passo nos restantes limites."
 
 [text.nl]
 summary = "Locaties, percelen en bedden hebben geen vaste maximale grootte meer, en de reserve en de veiligheidstoeslag mogen boven 100 % liggen."
-details = """
-Een bed moet alleen in zijn perceel passen en een perceel in zijn locatie. Past een grootte niet, dan noemt de melding de oppervlakte van het bovenliggende onderdeel. Dat geldt ook voor imports, de grafiek en de import van teeltplannen."""
+details = "Een bed moet alleen in zijn perceel passen en een perceel in zijn locatie. Past een grootte niet, dan noemt de melding de oppervlakte van het bovenliggende onderdeel. Dat geldt ook voor imports, de grafiek en de import van teeltplannen.\n\nMaak tot 1.000 bedden tegelijk aan, importeer tot 5.000 teeltoppervlakken per bestand en krijg duidelijke meldingen met de limiet bij alle overige grenzen."
