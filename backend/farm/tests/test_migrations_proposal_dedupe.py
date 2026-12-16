@@ -164,3 +164,58 @@ class TestPublicCropProposalDedupeMigration(MigrationTestBase):
         assert a2.status == 'pending'
         assert a1.active_dedupe_key is None
         assert a2.active_dedupe_key == f'edit:{self.author.pk}:{self.ambiguous_entry.pk}'
+
+
+@pytest.mark.django_db
+@pytest.mark.postgres
+class TestProposalDedupeMigrationWithSourceCropBackfill(MigrationTestBase):
+    """Backfilling ``source_crop`` must not block the unique constraint on PostgreSQL.
+
+    The backfill leaves deferred foreign-key checks pending in the migration's
+    transaction, and PostgreSQL refuses CREATE INDEX while checks are pending.
+    Production hit this on 2026-12-16 with legacy proposals that carried
+    ``_source_crop_id``; the earlier fixture had none.
+    """
+
+    migrate_from: ClassVar = [('farm', '0200_public_crop_change_proposal_contributions')]
+    migrate_to: ClassVar = [('farm', '0201_public_crop_change_proposal_dedupe')]
+
+    @classmethod
+    def seed_before_migration(cls, apps: Apps) -> None:
+        User = apps.get_model('auth', 'User')
+        Project = apps.get_model('farm', 'Project')
+        Crop = apps.get_model('farm', 'Crop')
+        CropSpecies = apps.get_model('crops', 'CropSpecies')
+        PublicCrop = apps.get_model('farm', 'PublicCrop')
+        PublicCropChangeProposal = apps.get_model('farm', 'PublicCropChangeProposal')
+
+        author = User.objects.create_user(
+            username='backfill-mig-author', password='pw', is_active=True,
+        )
+        species = CropSpecies.objects.create(
+            name='Backfill Carrot', name_normalized='backfill carrot', status='published',
+        )
+        project = Project.objects.create(name='Backfill project', slug='backfill-project')
+        crop = Crop.objects.create(
+            project=project, name='Carrot', name_normalized='carrot',
+            growth_duration_days=70, harvest_duration_days=14,
+        )
+        entry = PublicCrop.objects.create(
+            name='Backfill Carrot', name_normalized='backfill carrot',
+            variety='Nantaise', variety_normalized='nantaise', status='published',
+            crop_species=species, created_by=author, version=1, growth_duration_days=70,
+        )
+        proposal = PublicCropChangeProposal.objects.create(
+            public_crop=entry, proposed_by=author, kind='edit', status='pending',
+            summary='Legacy edit with a source crop',
+            proposed_data={'growth_duration_days': 72, '_source_crop_id': crop.pk},
+            base_version=1, base_state={},
+        )
+        cls.crop_id = crop.pk
+        cls.proposal_id = proposal.pk
+
+    def test_source_crop_backfilled_and_constraint_created(self) -> None:
+        PublicCropChangeProposal = self.new_apps.get_model('farm', 'PublicCropChangeProposal')
+        proposal = PublicCropChangeProposal.objects.get(pk=self.proposal_id)
+        assert proposal.source_crop_id == self.crop_id
+        assert proposal.status == 'pending'

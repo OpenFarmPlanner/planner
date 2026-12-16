@@ -40,8 +40,10 @@ from collections.abc import Iterator
 from typing import ClassVar
 
 import pytest
+from django.apps import apps as django_apps
 from django.apps.registry import Apps
 from django.core.management import call_command
+from django.core.management.color import no_style
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
@@ -100,3 +102,10 @@ class MigrationTestBase:
             # them back with their original primary keys.
             call_command('flush', verbosity=0, interactive=False, inhibit_post_migrate=True)
             connection.creation.deserialize_db_from_string(contents_before)
+            # PostgreSQL keeps sequences at the values the flush reset them
+            # to, below the restored primary keys; the next class would then
+            # collide with a restored row. SQLite needs no reset.
+            reset_sql = connection.ops.sequence_reset_sql(no_style(), django_apps.get_models())
+            with connection.cursor() as cursor:
+                for statement in reset_sql:
+                    cursor.execute(statement)
