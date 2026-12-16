@@ -1,0 +1,24 @@
+id = "2718-whats-new-area-summary"
+category = "improved"
+highlight = false
+
+[text.de]
+summary = "Nach einem Update fasst die Übersicht die Änderungen nach Bereichen zusammen. Neuerungen für Moderatoren der Kulturbibliothek sehen nur Moderatoren."
+
+[text.en]
+summary = "After an update, the overview sums up the changes by area. News for crop library moderators is shown to moderators only."
+
+[text.fr]
+summary = "Après une mise à jour, l’aperçu résume les changements par domaine. Les nouveautés pour les modérateurs de la bibliothèque de cultures leur sont réservées."
+
+[text.es]
+summary = "Tras una actualización, el resumen agrupa los cambios por áreas. Las novedades para moderadores de la biblioteca de cultivos solo las ven ellos."
+
+[text.it]
+summary = "Dopo un aggiornamento, la panoramica riassume le modifiche per area. Le novità per i moderatori della biblioteca delle colture sono visibili solo a loro."
+
+[text.pt]
+summary = "Após uma atualização, a visão geral resume as alterações por área. As novidades para moderadores da biblioteca de culturas só são mostradas aos moderadores."
+
+[text.nl]
+summary = "Na een update vat het overzicht de wijzigingen per onderdeel samen. Nieuws voor moderatoren van de gewassenbibliotheek zien alleen zij."

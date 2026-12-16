@@ -15,12 +15,13 @@ from pathlib import Path
 from django.db import transaction
 from django.utils import timezone
 
-from .models import ReleaseNoteEntry, ReleaseNoteFeed, ReleaseNotePublication
-from .release_note_manifest import Manifest, ManifestEntry
+from .models import ReleaseNoteEntry, ReleaseNoteFeed, ReleaseNotePublication, ReleaseNoteSummary
+from .release_note_manifest import Manifest, ManifestEntry, ManifestSummary
 
 DEPLOYMENT_ID_PATTERN = re.compile(r'[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}')
 ENVIRONMENT_PATTERN = re.compile(r'[a-z][a-z0-9-]{0,31}')
-ENTRY_FIELDS = ['category', 'highlight', 'link', 'text', 'available', 'superseded_by']
+ENTRY_FIELDS = ['category', 'highlight', 'link', 'text', 'audience', 'available', 'superseded_by']
+SUMMARY_FIELDS = ['covers', 'replaces', 'areas', 'available', 'superseded_by']
 
 
 class ActivationRejected(Exception):
@@ -157,6 +158,7 @@ def _entry_values(item: ManifestEntry) -> dict[str, object]:
         'highlight': item.highlight,
         'link': item.link,
         'text': item.text,
+        'audience': item.audience,
         'available': True,
         'superseded_by': '',
     }
@@ -192,6 +194,64 @@ def _apply_entries(publication: ReleaseNotePublication, manifest: Manifest) -> N
     ReleaseNoteEntry.objects.bulk_update(changed, ENTRY_FIELDS, batch_size=500)
 
 
+def _summary_values(item: ManifestSummary) -> dict[str, object]:
+    return {
+        'covers': list(item.covers),
+        'replaces': list(item.replaces),
+        'areas': list(item.areas),
+        'available': True,
+        'superseded_by': '',
+    }
+
+
+def _summary_publication(
+    item: ManifestSummary,
+    known: dict[str, ReleaseNoteSummary],
+    publication: ReleaseNotePublication,
+) -> ReleaseNotePublication:
+    """A correction takes over the publication of the earliest summary it replaces here."""
+    predecessors = [known[old] for old in item.replaces if old in known]
+    if not predecessors:
+        return publication
+    return min(predecessors, key=lambda row: row.introduced_by.activated_at).introduced_by
+
+
+def _apply_summaries(publication: ReleaseNotePublication, manifest: Manifest) -> None:
+    known = {
+        row.summary_id: row
+        for row in ReleaseNoteSummary.objects.filter(
+            environment=publication.environment
+        ).select_related('introduced_by')
+    }
+    replaced = {old: item.id for item in manifest.summaries for old in item.replaces}
+    created: list[ReleaseNoteSummary] = []
+    changed: list[ReleaseNoteSummary] = []
+    for item in manifest.summaries:
+        row = known.get(item.id)
+        if row is None:
+            created.append(
+                ReleaseNoteSummary(
+                    environment=publication.environment,
+                    summary_id=item.id,
+                    introduced_by=_summary_publication(item, known, publication),
+                    **_summary_values(item),
+                )
+            )
+            continue
+        for field, value in _summary_values(item).items():
+            setattr(row, field, value)
+        changed.append(row)
+    shipped = {item.id for item in manifest.summaries}
+    for summary_id, row in known.items():
+        if summary_id in shipped:
+            continue
+        row.available = False
+        row.superseded_by = replaced.get(summary_id, '')
+        changed.append(row)
+    ReleaseNoteSummary.objects.bulk_create(created)
+    ReleaseNoteSummary.objects.bulk_update(changed, SUMMARY_FIELDS, batch_size=500)
+
+
 def activate_manifest(
     manifest: Manifest, identity: DeploymentIdentity, running: RunningRelease
 ) -> ActivationResult:
@@ -214,6 +274,7 @@ def activate_manifest(
             activated_at=timezone.now(),
         )
         _apply_entries(publication, manifest)
+        _apply_summaries(publication, manifest)
         feed.active = publication
         feed.save(update_fields=['active', 'updated_at'])
     return ActivationResult('activated', publication)

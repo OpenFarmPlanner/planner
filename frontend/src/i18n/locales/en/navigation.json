@@ -584,6 +584,10 @@
     "readMoreCount_other": "See {{count}} more updates",
     "openDestination": "Open {{destination}}",
     "showDetails": "Show details for {{label}}",
-    "hideDetails": "Hide details for {{label}}"
+    "hideDetails": "Hide details for {{label}}",
+    "seeAllChanges": "See all changes",
+    "summaryMore": "Plus many smaller improvements and fixes.",
+    "summaryHeading": "At a glance",
+    "areaLabel": "{{label}}:"
   }
 }

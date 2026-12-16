@@ -97,6 +97,11 @@ class UserProjectSettings(models.Model):
         blank=True,
         help_text='Last automatic What\'s New overview (seven-day cooldown).',
     )
+    whats_new_summaries_shown = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Release-summary IDs already presented in an automatic overview.',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -492,6 +497,12 @@ class ReleaseNoteEntry(models.Model):
     """
 
     CATEGORY_CHOICES = [('new', 'New'), ('improved', 'Improved'), ('fixed', 'Fixed')]
+    AUDIENCE_EVERYONE = ''
+    AUDIENCE_MODERATORS = 'moderators'
+    AUDIENCE_CHOICES = [
+        (AUDIENCE_EVERYONE, 'Everyone'),
+        (AUDIENCE_MODERATORS, 'Crop-library moderators'),
+    ]
 
     environment = models.CharField(max_length=32)
     entry_id = models.CharField(max_length=80)
@@ -504,6 +515,13 @@ class ReleaseNoteEntry(models.Model):
     )
     available = models.BooleanField(default=True, help_text='Part of the active publication.')
     superseded_by = models.CharField(max_length=80, blank=True, default='')
+    audience = models.CharField(
+        max_length=16,
+        choices=AUDIENCE_CHOICES,
+        blank=True,
+        default=AUDIENCE_EVERYONE,
+        help_text='Empty for everyone; "moderators": crop-library moderators only.',
+    )
 
     class Meta:
         ordering = ['-introduced_by__activated_at', 'entry_id']
@@ -515,3 +533,35 @@ class ReleaseNoteEntry(models.Model):
 
     def __str__(self) -> str:
         return f'{self.environment} {self.entry_id}'
+
+
+class ReleaseNoteSummary(models.Model):
+    """One release summary (areas with a label and one sentence) as known to an environment.
+
+    Like entries, a summary belongs to the publication that first activated it
+    and survives rollbacks (``available`` turns false). A summary that replaces
+    one already known here takes over that summary's publication, so a
+    correction never announces the release a second time.
+    """
+
+    environment = models.CharField(max_length=32)
+    summary_id = models.CharField(max_length=80)
+    covers = models.JSONField(help_text='Entry IDs the summary covers.')
+    replaces = models.JSONField(default=list, blank=True, help_text='Summary IDs it supersedes.')
+    areas = models.JSONField(help_text='Ordered areas: plain-text label and sentence per language.')
+    introduced_by = models.ForeignKey(
+        ReleaseNotePublication, on_delete=models.PROTECT, related_name='introduced_summaries',
+    )
+    available = models.BooleanField(default=True, help_text='Part of the active publication.')
+    superseded_by = models.CharField(max_length=80, blank=True, default='')
+
+    class Meta:
+        ordering = ['-introduced_by__activated_at', 'summary_id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['environment', 'summary_id'], name='unique_release_note_summary',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.environment} {self.summary_id}'

@@ -3,7 +3,7 @@
 The producer is ``scripts/release_notes.py`` (docs/user-release-notes.md). The
 app re-validates every field it stores because an activated manifest is
 operator input: text must stay plain, links must stay inside the app and the
-content hash must match the entries exactly.
+content hash must match the entries and release summaries exactly.
 """
 
 from __future__ import annotations
@@ -22,6 +22,11 @@ LANGUAGES = ('de', 'en', 'fr', 'es', 'it', 'pt', 'nl')
 CATEGORIES = ('new', 'improved', 'fixed')
 MAX_MANIFEST_BYTES = 5 * 1024 * 1024
 MAX_ENTRIES = 5000
+MAX_SUMMARIES = 1000
+MAX_AREAS = 5
+AREA_LABEL_MAX_LENGTH = 40
+AREA_TEXT_MAX_LENGTH = 160
+AUDIENCES = ('moderators',)
 ID_PATTERN = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 ID_MAX_LENGTH = 80
 SHA1_PATTERN = re.compile(r'[0-9a-f]{40}')
@@ -59,6 +64,17 @@ class ManifestEntry:
     highlight: bool
     link: str
     text: dict[str, dict[str, str | None]]
+    audience: str = ''
+
+
+@dataclass(frozen=True)
+class ManifestSummary:
+    """A release summary: ordered areas, each a label and one sentence per language."""
+
+    id: str
+    covers: tuple[str, ...]
+    replaces: tuple[str, ...]
+    areas: tuple[dict[str, dict[str, str]], ...]
 
 
 @dataclass(frozen=True)
@@ -69,6 +85,7 @@ class Manifest:
     content_sha256: str
     entries: tuple[ManifestEntry, ...]
     replaced: dict[str, str]
+    summaries: tuple[ManifestSummary, ...] = ()
 
 
 def is_entry_id(value: object) -> bool:
@@ -149,11 +166,95 @@ def _entry(data: object, index: int) -> tuple[ManifestEntry | None, list[str]]:
     replaces = data.get('replaces')
     if not isinstance(replaces, list) or not all(is_entry_id(item) for item in replaces):
         problems.append(f'{where}.replaces must be a list of entry IDs')
+    audience = data.get('audience')
+    if audience is not None and audience not in AUDIENCES:
+        problems.append(f'{where}.audience must be one of {", ".join(AUDIENCES)} or absent')
     text, text_problems = _entry_text(data.get('text'), where)
     problems += text_problems
     if problems:
         return None, problems
-    return ManifestEntry(data['id'], data['category'], data['highlight'], link or '', text), []
+    return ManifestEntry(
+        data['id'], data['category'], data['highlight'], link or '', text, audience or ''
+    ), []
+
+
+def _is_id_list(value: object) -> bool:
+    return (
+        isinstance(value, list)
+        and all(is_entry_id(item) for item in value)
+        and len(set(value)) == len(value)
+    )
+
+
+def _area(data: object, where: str) -> tuple[dict[str, dict[str, str]], list[str]]:
+    if not isinstance(data, Mapping):
+        return {}, [f'{where} must be an object']
+    problems: list[str] = []
+    area: dict[str, dict[str, str]] = {}
+    for language in LANGUAGES:
+        values = data.get(language)
+        place = f'{where}.{language}'
+        if not isinstance(values, Mapping):
+            problems.append(f'{place} is missing')
+            continue
+        label, text = values.get('label'), values.get('text')
+        problems += _text_problems(
+            label, f'{place}.label', multiline=False, max_length=AREA_LABEL_MAX_LENGTH
+        )
+        problems += _text_problems(
+            text, f'{place}.text', multiline=False, max_length=AREA_TEXT_MAX_LENGTH
+        )
+        area[language] = {'label': label, 'text': text}
+    return area, problems
+
+
+def _summary(
+    data: object, index: int, entry_ids: set[str]
+) -> tuple[ManifestSummary | None, list[str]]:
+    where = f'summaries[{index}]'
+    if not isinstance(data, Mapping):
+        return None, [f'{where} must be an object']
+    problems: list[str] = []
+    if not is_entry_id(data.get('id')):
+        problems.append(f'{where}.id is not a valid summary ID')
+    covers = data.get('covers')
+    if not _is_id_list(covers) or not covers:
+        problems.append(f'{where}.covers must be a non-empty list of distinct entry IDs')
+    elif not set(covers) <= entry_ids:
+        problems.append(f'{where}.covers names entries that are not in the manifest')
+    replaces = data.get('replaces')
+    if not _is_id_list(replaces) or data.get('id') in replaces:
+        problems.append(f'{where}.replaces must be a list of other summary IDs')
+    raw_areas = data.get('areas')
+    areas: list[dict[str, dict[str, str]]] = []
+    if not isinstance(raw_areas, list) or not 1 <= len(raw_areas) <= MAX_AREAS:
+        problems.append(f'{where}.areas must list between 1 and {MAX_AREAS} areas')
+        raw_areas = []
+    for area_index, item in enumerate(raw_areas):
+        area, area_problems = _area(item, f'{where}.areas[{area_index}]')
+        problems += area_problems
+        areas.append(area)
+    if problems:
+        return None, problems
+    return ManifestSummary(data['id'], tuple(covers), tuple(replaces), tuple(areas)), []
+
+
+def _summaries(data: object, entry_ids: set[str]) -> tuple[list[ManifestSummary], list[str]]:
+    if not isinstance(data, list) or len(data) > MAX_SUMMARIES:
+        return [], [f'summaries must be a list of at most {MAX_SUMMARIES} summaries']
+    problems: list[str] = []
+    summaries: list[ManifestSummary] = []
+    for index, item in enumerate(data):
+        summary, summary_problems = _summary(item, index, entry_ids)
+        problems += summary_problems
+        if summary:
+            summaries.append(summary)
+    ids = {summary.id for summary in summaries}
+    if len(ids) != len(summaries):
+        problems.append('summaries contain duplicate IDs')
+    if any(old in ids for summary in summaries for old in summary.replaces):
+        problems.append('summaries replace a summary that is still in the manifest')
+    return summaries, problems
 
 
 def _source(data: object) -> tuple[tuple[str, str, str], list[str]]:
@@ -216,14 +317,30 @@ def _replaced(data: object, ids: set[str]) -> tuple[dict[str, str], list[str]]:
     return dict(data), problems
 
 
-def content_digest(entries: object, replaced: object) -> str:
+def content_digest(entries: object, replaced: object, summaries: object = None) -> str:
+    """SHA-256 of the canonical content; ``summaries`` counts only when the manifest has them."""
+    content = {'entries': entries, 'replaced': replaced}
+    if summaries is not None:
+        content['summaries'] = summaries
     canonical = json.dumps(
-        {'entries': entries, 'replaced': replaced},
+        content,
         ensure_ascii=False,
         sort_keys=True,
         separators=(',', ':'),
     )
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _optional_summaries(
+    data: Mapping[str, Any], entry_ids: set[str]
+) -> tuple[list[ManifestSummary], list[str]]:
+    if 'summaries' not in data:
+        return [], []
+    return _summaries(data['summaries'], entry_ids)
+
+
+def _digest(data: Mapping[str, Any], raw_entries: object) -> str:
+    return content_digest(raw_entries, data.get('replaced'), data.get('summaries'))
 
 
 def parse_manifest(raw: bytes) -> Manifest:
@@ -254,8 +371,18 @@ def parse_manifest(raw: bytes) -> Manifest:
         problems.append('entries contain duplicate IDs')
     replaced, replaced_problems = _replaced(data.get('replaced'), set(ids))
     problems += replaced_problems
-    if not problems and content_digest(raw_entries, data.get('replaced')) != data['content_sha256']:
-        problems.append('content_sha256 does not match the entries')
+    summaries, summary_problems = _optional_summaries(data, set(ids))
+    problems += summary_problems
+    if not problems and _digest(data, raw_entries) != data['content_sha256']:
+        problems.append('content_sha256 does not match the entries and summaries')
     if problems:
         raise ManifestError(problems)
-    return Manifest(commit, tree, version, data['content_sha256'], tuple(entries), replaced)
+    return Manifest(
+        commit,
+        tree,
+        version,
+        data['content_sha256'],
+        tuple(entries),
+        replaced,
+        tuple(summaries),
+    )

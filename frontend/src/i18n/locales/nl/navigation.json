@@ -584,6 +584,10 @@
     "readMoreCount_other": "{{count}} andere vernieuwingen bekijken",
     "openDestination": "{{destination}} openen",
     "showDetails": "Details voor {{label}} tonen",
-    "hideDetails": "Details voor {{label}} verbergen"
+    "hideDetails": "Details voor {{label}} verbergen",
+    "seeAllChanges": "Alle wijzigingen bekijken",
+    "summaryMore": "Daarnaast zijn er veel kleinere verbeteringen en correcties.",
+    "summaryHeading": "In het kort",
+    "areaLabel": "{{label}}:"
   }
 }
