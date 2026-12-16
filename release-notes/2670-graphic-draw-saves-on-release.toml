@@ -1,0 +1,25 @@
+id = "2670-graphic-draw-saves-on-release"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik wird jede Reihe und jeder Bereich beim Loslassen gespeichert. Mit „Fertig“ beendest du das Zeichnen, Rückgängig entfernt genau die letzte Reihe."
+
+[text.en]
+summary = "In the Graphic, every row and area is saved the moment you release it. Press Done to finish drawing, and Undo removes exactly the last row."
+
+[text.fr]
+summary = "Dans la vue graphique, chaque rang et zone est enregistré dès que vous relâchez. « Terminé » met fin au tracé, Annuler retire exactement le dernier rang."
+
+[text.es]
+summary = "En la vista gráfica, cada fila y cada zona se guarda al soltar. «Listo» termina el dibujo y Deshacer quita exactamente la última fila."
+
+[text.it]
+summary = "Nella vista grafica ogni fila e ogni area viene salvata al rilascio. «Fine» termina il disegno e Annulla rimuove esattamente l’ultima fila."
+
+[text.pt]
+summary = "Na vista gráfica, cada linha e cada zona é guardada ao soltar. «Concluído» termina o desenho e Anular remove exatamente a última linha."
+
+[text.nl]
+summary = "In de grafische weergave wordt elke rij en elk vlak direct bij loslaten opgeslagen. ‘Gereed’ rondt het tekenen af, Ongedaan maken wist precies de laatste rij."

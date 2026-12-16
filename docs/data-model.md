@@ -549,10 +549,18 @@ erDiagram
   capacity and placement checks use each part's own footprint. A whole-plan
   move stays in its growing area; a transfer to another one returns
   `409 crop_layout_move_multi_part`. Conversion to individual plants
-  generates each part's positions. In the draft the drawing tool stays on, a
-  press on a drawn part selects it or reaches its handles, Escape leaves the
-  tool and never discards drawn parts (Cancel does), and one Save creates the
-  plan atomically.
+  generates each part's positions. Graphic saves every row or area on release
+  (#2670): the first creates the plan with `POST /planting-plans/`, each further
+  one in the same growing area is one `layout-placement` write with the plan's
+  full `parts` list, so every drawn layout is one checked history batch and
+  `generate_plan_tasks` never reruns (tasks follow the dates, not the layout).
+  Undoing the last layout restores the previous `parts`; undoing the first
+  deletes the created plan with its tasks, and redoing it restores the same plan
+  id and creation time (`restored_batch_revision` then accepts the redo of each
+  later layout). A layout released in another growing area creates its own
+  plan with the same crop, date and settings; Graphic keeps one plan per area
+  for the session. The part limit and overlap are refused by the server and
+  pre-checked in the browser.
   Rejections answer `{code, detail}` with a `layout_*` code.
   New or moved footprints and changed occupancy periods use the existing bed
   succession calendar. Exclusive rectangles may touch or share a footprint in

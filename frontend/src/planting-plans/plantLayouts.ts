@@ -273,6 +273,9 @@ export function partsBoundingBox(parts: readonly Parameters<typeof layoutPartBou
   };
 }
 
+/** The most layouts one plan can consist of; the server enforces the same limit (#2299). */
+export const MAX_LAYOUT_PARTS = 50;
+
 /** Whether any two pieces overlap; touching edges are allowed. */
 export function layoutPartsOverlap(parts: readonly Parameters<typeof layoutPartBounds>[0][]): boolean {
   return parts.some((part, index) => parts.slice(index + 1).some(other => layoutsOverlap(part, other)));

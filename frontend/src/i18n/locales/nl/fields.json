@@ -417,6 +417,12 @@
         "overlap": "De plantpatronen van één plan mogen elkaar niet overlappen.",
         "resized": "Pas de grootte van elk plantpatroon afzonderlijk aan.",
         "problem": "{{name}}: {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Alleen-lezen toegang: dit plan kan niet worden gewijzigd.",
+        "protected": "Dit plan kan in dit seizoen niet worden gewijzigd.",
+        "recordedWork": "Voor dit plan is al werk vastgelegd.",
+        "partLimit": "Dit plan heeft al het maximale aantal plantpatronen ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -492,6 +498,10 @@
         "readOnlyBody": "Deze vorm is een tijdelijke weergave en niet op schaal. Iemand met bewerkingsrechten voor teeltoppervlakken kan lengte en breedte invullen.",
         "enterDimensions": "Afmetingen invullen"
       }
+    },
+    "drawing": {
+      "done": "Gereed",
+      "discard": "Verwerpen"
     }
   },
   "commands": {
@@ -587,12 +597,14 @@
       "saveSingles": "Sla eerst de losse planten in het concept op of verwijder ze.",
       "layoutOutside": "De indeling moet binnen het teeltgebied blijven.",
       "layoutChildArea": "Teken de indeling buiten de teeltgebieden die hierin liggen.",
-      "draftBoundOtherArea": "Dit concept hoort bij {{bound}}. Sla eerst op of annuleer om op {{other}} te tekenen.",
-      "draftBoundArea": "Dit concept hoort bij {{bound}}. Sla eerst op of annuleer om op een ander teeltgebied te tekenen.",
       "noFit": "Met deze afstanden passen er geen extra planten.",
       "cap": "Het raster heeft {{free}} vrije posities. Elk plan kan maximaal {{cap}} stengels bevatten. Kies maximaal {{max}} extra planten.",
       "notEnough": "Met deze afstanden passen er maximaal {{max}} extra planten.",
-      "apply": "Posities toepassen"
+      "apply": "Posities toepassen",
+      "drawOverlap": "Het plantpatroon overlapt een ander plantpatroon van dit plan en is niet toegevoegd.",
+      "drawPartLimit": "Een plan kan maximaal {{max}} plantpatronen hebben.",
+      "drawUnsaved": "Het laatste plantpatroon is nog niet opgeslagen. Probeer het opnieuw of verwerp het voordat je verder tekent.",
+      "drawLoadFailed": "Het plan van dit teeltgebied kon niet worden geladen. Teken opnieuw."
     },
     "coordinateRanges": "Vanaf de linkerbovenhoek van het gebied vóór rotatie. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Hulp bij coördinaten",

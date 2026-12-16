@@ -436,6 +436,12 @@
         "overlap": "Les dispositions d’un même plan ne doivent pas se chevaucher.",
         "resized": "Redimensionnez chaque disposition séparément.",
         "problem": "{{name}} : {{problem}}"
+      },
+      "drawMore": {
+        "readOnly": "Accès en lecture seule : ce plan ne peut pas être modifié.",
+        "protected": "Ce plan ne peut pas être modifié pendant cette saison.",
+        "recordedWork": "Des travaux sont déjà enregistrés pour ce plan.",
+        "partLimit": "Ce plan a déjà le nombre maximal de dispositions ({{max}})."
       }
     },
     "optionalPlanning": {
@@ -511,6 +517,10 @@
         "readOnlyBody": "Cette forme est un espace réservé qui n'est pas à l'échelle. Une personne autorisée à modifier les surfaces de culture peut saisir la longueur et la largeur.",
         "enterDimensions": "Saisir les dimensions"
       }
+    },
+    "drawing": {
+      "done": "Terminé",
+      "discard": "Abandonner"
     }
   },
   "commands": {
@@ -607,12 +617,14 @@
       "saveSingles": "Enregistrez ou retirez d’abord les plants individuels du brouillon.",
       "layoutOutside": "La disposition doit rester dans sa zone de culture.",
       "layoutChildArea": "Tracez la disposition en dehors des zones de culture qu’elle contient.",
-      "draftBoundOtherArea": "Ce brouillon appartient à {{bound}}. Enregistrez ou annulez d’abord pour tracer sur {{other}}.",
-      "draftBoundArea": "Ce brouillon appartient à {{bound}}. Enregistrez ou annulez d’abord pour tracer sur une autre zone.",
       "noFit": "Ces espacements ne permettent pas d’ajouter de plants.",
       "cap": "La grille offre {{free}} positions libres. Chaque plan accepte jusqu’à {{cap}} tiges. Choisissez jusqu’à {{max}} plants supplémentaires.",
       "notEnough": "Ces espacements permettent d’ajouter jusqu’à {{max}} plants.",
-      "apply": "Appliquer les positions"
+      "apply": "Appliquer les positions",
+      "drawOverlap": "La disposition chevauche une autre disposition de ce plan et n’a pas été ajoutée.",
+      "drawPartLimit": "Un plan peut avoir au plus {{max}} dispositions.",
+      "drawUnsaved": "La dernière disposition n’est pas encore enregistrée. Réessayez ou abandonnez-la avant de continuer à tracer.",
+      "drawLoadFailed": "Le plan de cette zone n’a pas pu être chargé. Tracez à nouveau."
     },
     "coordinateRanges": "Depuis le coin supérieur gauche de la zone avant rotation. X 0–{{width}} m, Y 0–{{length}} m.",
     "coordinateHelp": "Aide sur les coordonnées",
