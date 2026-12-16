@@ -56,6 +56,24 @@ describe('ProjectHistoryDialog', () => {
     expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Library editor' }))).toBeVisible();
   });
 
+  it('names the MCP connection of an agent-created plan batch and keeps its undo', async () => {
+    const user = userEvent.setup();
+    const origin = { kind: 'mcp_connection' as const, name: 'Claude' };
+    const imported = entry({ is_batch: true, batch_id: 21, batch_operation_type: 'crop_import',
+      actor_origin: origin,
+      batch_context: { source: 'planting_plan_import', created_count: 3, updated_count: 0 },
+      children: [
+        entry({ object_type: 'planting_plan', object_id: 90, action: 'created', actor_origin: origin }),
+      ] });
+    const { onRevertBatch } = renderDialog([imported, entry({ object_type: 'crop', object_display_name: 'Manual' })]);
+
+    expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Martin über Claude' }))).toBeVisible();
+    expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Martin' }))).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Importaktionen' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Nur diesen Import rückgängig machen' }));
+    expect(onRevertBatch).toHaveBeenCalledWith(imported);
+  });
+
   it('retains the legacy season undo as a secondary action', async () => {
     const user = userEvent.setup();
     const season = entry({ is_batch: true, batch_id: 8, batch_operation_type: 'season_delete',

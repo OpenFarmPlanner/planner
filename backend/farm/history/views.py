@@ -44,7 +44,7 @@ from farm.services.geometry_changes import (
 )
 from farm.services.graphic_area_moves import revert_graphic_area_move
 
-from .actors import ProjectHistoryActorMixin
+from .actors import ProjectHistoryActorMixin, history_origin
 from .import_operations import ImportOperationConflict, import_undo_preview, undo_crop_import
 from .linked_batches import LinkedBatchUnavailable, link_batches, linked_members
 from .payloads import build_crop_history_payload
@@ -69,6 +69,12 @@ from .restore import (
 )
 from .serializers import CropHistoryEntrySerializer, CropRestoreSerializer, ProjectRestoreSerializer
 from .throttling import ProjectRestorePreviewIpThrottle, ProjectRestorePreviewUserThrottle
+
+
+def _origin_fields(batch: BatchOperation) -> dict:
+    """``actor_origin`` of a change made through an API token or MCP connection (#2695)."""
+    origin = history_origin(batch.context)
+    return {} if origin is None else {"actor_origin": origin}
 
 
 class ProjectHistoryListView(APIView):
@@ -161,10 +167,11 @@ class ProjectHistoryListView(APIView):
                     'position_only'
                 ):
                     group["batch_context"]["is_reverted"] = batch.reverted_at is not None
+                group.update(_origin_fields(batch))
                 groups_by_batch[batch.id] = group
                 payload.append(group)
             if row.entity_type != "project":
-                group["children"].append(revision_payload(row))
+                group["children"].append({**revision_payload(row), **_origin_fields(batch)})
 
         for group in groups_by_batch.values():
             group['children'] = CropHistoryEntrySerializer(group['children'], many=True).data

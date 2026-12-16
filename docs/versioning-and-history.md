@@ -188,6 +188,12 @@ write per-entity revisions, without serializing the whole project again.
   actor/time and expandable affected-record labels. Private before/after images
   and checkpoints are never included in list responses. The list defers revision
   snapshots and loads each batch context once, with a constant query count.
+- A batch written through an API token or MCP connection (planting-plan
+  creates, #2695) records the connection in its context as `origin`
+  (`{"kind": "api_token" | "mcp_connection", "name": ...}`, the token or MCP
+  client name). The history list returns it as `actor_origin` on the group and
+  its rows, and the app shows "<actor> via <connection>". Manual changes carry
+  no origin and look as before; no model field was added.
 
 Bulk public-library imports use the same history group and selective undo. A
 culture and its selected varieties use a savepoint, so a failed culture rolls

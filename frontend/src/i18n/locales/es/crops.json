@@ -594,6 +594,7 @@
     "booleanNo": "No",
     "closeButton": "Cerrar",
     "unknownUser": "Usuario desconocido",
+    "actorViaConnection": "{{actor}} a través de {{connection}}",
     "meta": "Versión del {{timestamp}} · Por {{actor}}",
     "emptyState": {
       "title": "No hay historial de versiones disponible.",

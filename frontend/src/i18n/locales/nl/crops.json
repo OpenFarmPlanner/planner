@@ -583,6 +583,7 @@
     "booleanNo": "Nee",
     "closeButton": "Sluiten",
     "unknownUser": "Onbekende gebruiker",
+    "actorViaConnection": "{{actor}} via {{connection}}",
     "meta": "Versie van {{timestamp}} · Door {{actor}}",
     "emptyState": {
       "title": "Geen versiegeschiedenis beschikbaar.",
