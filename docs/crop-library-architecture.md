@@ -2956,9 +2956,22 @@ where supported. A conflicting value that cannot be pinned, or an uncertain
 identity match, needs review before that entry can be imported. If its parent
 needs review, its varieties also wait. Ready entries can be imported immediately.
 
-Use **Review** to change a row to a one-time import, choose field values, or
-skip it. The batch default applies to ready rows that have no individual
-decision. A refreshed preview retains a reviewed target only while it can
+Each row names its action in the same terms as **Batch default**: **Import and
+link**, **Import once** or **Skip**. An entry without a possible match in the
+project has no comparison: its row holds a compact selection (accessible name
+"Action for <name>") that starts with the batch default, and an individual
+choice takes effect in the counts at once. An entry with a possible match
+describes what happens to its values ("2 empty fields are filled, 3 own values
+stay", plus "1 own value is replaced" when the user chose library values for a
+filled field) and offers **Choose values**, or **Review** while a decision is
+missing. The comparison opens only on click, starts with the action that
+applies to the row (a batch default of one-time import preselects that mode,
+skip starts with linking) and returns to the list with **Apply selection**;
+cancelling keeps the previous choice. The batch default applies to ready rows
+that have no individual decision. One-time import through the batch default is
+the safe copy: differing project values are kept and only empty project fields
+are filled. Skipping a general crop blocks its varieties until an import action
+is selected again. A refreshed preview retains a reviewed target only while it can
 verify the same public version and local snapshot. The preview shows ready, needs-review and skipped counts and explains
 which entries will be excluded. Already linked entries stay unchanged and show
 whether a library update is available. A row marked "Linked · update available"
