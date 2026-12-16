@@ -19,7 +19,7 @@ Nella pagina **Superfici coltivate** puoi esportare siti, appezzamenti e aiuole 
 3. Scegli il file. Siti, appezzamenti e aiuole possono comparire in qualsiasi ordine; le condizioni del sito vuote restano ereditate.
 4. L’anteprima mostra progetto di destinazione, stagione attiva, nuove superfici, voci invariate saltate ed eventuali conflitti o errori. Conferma con **Importa**.
 
-Le superfici esistenti invariate vengono saltate; eventuali differenze vengono segnalate come conflitti senza sovrascrivere i dati. Un’importazione completata può essere annullata in un solo passaggio dalla **Cronologia del progetto**.
+Le superfici esistenti invariate vengono saltate; eventuali differenze vengono segnalate come conflitti senza sovrascrivere i dati. Un’importazione completata può essere annullata in un solo passaggio dalla **Cronologia delle versioni**.
 
 Un nuovo progetto include un sito vuoto con il nome del progetto. Se il file porta con sé dei siti propri e non hai mai usato quel sito, l’anteprima mostra una casella (selezionata per impostazione predefinita): «Il sito vuoto «…» verrà sostituito dai siti presenti nel file.» Deselezionala per mantenere il sito. La sostituzione fa parte dell’importazione e viene annullata insieme a essa.
 
@@ -50,7 +50,7 @@ OpenFarmPlanner lo decide automaticamente riga per riga; non esiste un’imposta
 
 Le righe di storico non generano **attività aperte** né **fabbisogno di sementi o piantine**, e gli avvisi di rotazione o capacità restano solo informativi. Le loro date pianificate vengono salvate come **date effettive** (semina, trapianto e raccolta) e non sono più date pianificate. Nella tabella dei piani di coltivazione le vedi quindi nelle viste **Effettive** e **Effettive o pianificate**. In **Pianificate** le celle data di queste righe restano vuote ma evidenziate; passaci sopra con il mouse, dai loro il focus o tieni premuto per vedere la data effettiva registrata. Sul telefono la scheda mostra direttamente la data effettiva. L’anteprima dell’importazione cita queste viste nel suo avviso.
 
-I duplicati (stessa stagione, coltura, aiuola e data di impianto) vengono saltati. Un’importazione confermata può essere annullata in un solo passaggio dalla **Cronologia del progetto**, incluse le stagioni create.
+I duplicati (stessa stagione, coltura, aiuola e data di impianto) vengono saltati. Un’importazione confermata può essere annullata in un solo passaggio dalla **Cronologia delle versioni**, incluse le stagioni create.
 
 ## Esportare colture
 

@@ -19,7 +19,7 @@ Auf der Seite **Anbauflächen** kannst du Standorte, Parzellen und Beete als **O
 3. Wähle die Datei aus. Standorte, Parzellen und Beete dürfen in beliebiger Reihenfolge stehen; leere Standortbedingungen bleiben vererbt statt überschrieben.
 4. Die Vorschau zeigt Zielprojekt, wirksame Saison, neue Flächen, unverändert übersprungene Einträge sowie eventuelle Konflikte oder Fehler. Bestätige anschließend mit **Importieren**.
 
-Bestehende unveränderte Flächen werden übersprungen; abweichende bestehende Flächen werden als Konflikt gemeldet und nicht überschrieben. Ein abgeschlossener Import lässt sich über den **Projektverlauf** als einzelner Schritt rückgängig machen.
+Bestehende unveränderte Flächen werden übersprungen; abweichende bestehende Flächen werden als Konflikt gemeldet und nicht überschrieben. Ein abgeschlossener Import lässt sich über den **Versionsverlauf** als einzelner Schritt rückgängig machen.
 
 Ein neues Projekt bringt einen leeren Standort mit, der nach dem Projekt benannt ist. Bringt deine Datei eigene Standorte mit und hast du diesen Standort noch nie benutzt, zeigt die Vorschau ein Häkchen (standardmäßig gesetzt): „Der leere Standort ‚…‘ wird durch die Standorte aus der Datei ersetzt.“ Ohne Häkchen bleibt der Standort erhalten. Das Ersetzen gehört zum Import und wird mit ihm zusammen rückgängig gemacht.
 
@@ -50,7 +50,7 @@ OpenFarmPlanner entscheidet das automatisch pro Zeile; eine Einstellung pro Sais
 
 Historie-Zeilen erzeugen **keine offenen Aufgaben** und **keinen Saatgut- oder Jungpflanzenbedarf**; Fruchtfolge- und Kapazitätshinweise bleiben dort rein informativ. Ihre geplanten Daten werden als **Ist-Daten** gespeichert (Aussaat, Pflanzung und Ernte) und gelten nicht mehr als Plandaten. In der Anbauplan-Tabelle siehst du sie deshalb in den Datumsansichten **Tatsächlich** und **Plan mit Ist**. In **Geplant** bleiben die Datumszellen solcher Zeilen leer, aber markiert; fahre mit der Maus darüber, fokussiere die Zelle oder halte sie gedrückt, um den erfassten Ist-Termin zu sehen. Auf dem Handy zeigt die Karte den Ist-Termin direkt. Die Importvorschau nennt diese Ansichten in ihrem Hinweis.
 
-Doppelte Einträge (gleiche Saison, Kultur, Beet und Pflanz-/Saatdatum) werden übersprungen. Ein bestätigter Import lässt sich über den **Projektverlauf** in einem Schritt rückgängig machen – einschließlich der dabei neu angelegten Saisonen.
+Doppelte Einträge (gleiche Saison, Kultur, Beet und Pflanz-/Saatdatum) werden übersprungen. Ein bestätigter Import lässt sich über den **Versionsverlauf** in einem Schritt rückgängig machen – einschließlich der dabei neu angelegten Saisonen.
 
 ## Kulturen exportieren
 
