@@ -327,6 +327,7 @@
     },
     "cropLayout": {
       "automatic": "Automatisch angeordnet",
+      "automaticHint": "Die erste Änderung legt die Position fest.",
       "notArranged": "Nicht automatisch angeordnet",
       "fragmented": "Die Fläche reicht, aber kein durchgehender Streifen ist frei.",
       "missing": "Für eine automatische Anordnung fehlen Fläche, Termine oder Beetmaße.",

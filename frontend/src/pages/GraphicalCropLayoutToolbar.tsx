@@ -240,7 +240,7 @@ export const GraphicalCropLayoutToolbar = forwardRef<HTMLElement, {
       collapsedFeedback={values.lengthM == null || values.widthM == null ? t('fields:graphical.dimensions.invalid') : null}
       target={[targetName && t('fields:individualPlants.tools.target', { name: targetName }),
         edit.proposed && t('fields:graphical.cropLayout.automatic')].filter(Boolean).join(' · ')}
-      count={count} label={edit.proposed ? t('fields:graphical.cropLayout.automatic') : placing ? t('fields:graphical.cropLayout.place')
+      count={count} label={edit.proposed && !embedded ? t('fields:graphical.cropLayout.automatic') : placing ? t('fields:graphical.cropLayout.place')
       : t('fields:graphical.cropLayout.title', { name: edit.name })}
       title={rowSettingsOnly ? t('plantingPlans:rows.title') : edit.name} testId={embedded ? 'graphical-crop-layout-inspector' : 'graphical-crop-layout'} embedded={embedded}
       footer={(error || problem || hasInvalidMetric || drawing?.notice || spacingDiagnostics.length > 0) && (

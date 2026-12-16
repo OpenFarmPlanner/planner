@@ -327,6 +327,7 @@
     },
     "cropLayout": {
       "automatic": "Automatisch ingedeeld",
+      "automaticHint": "De eerste wijziging legt de positie vast.",
       "notArranged": "Niet automatisch ingedeeld",
       "fragmented": "Er is genoeg oppervlakte, maar geen aaneengesloten strook is vrij.",
       "missing": "Voor een automatische indeling ontbreken oppervlakte, datums of bedmaten.",

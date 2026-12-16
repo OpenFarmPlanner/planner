@@ -758,9 +758,11 @@ async function whileTasksRefresh(page: Page, check: () => Promise<void>) {
   }
 }
 
-test('shows automatic strips on opening Graphic and promotes a dragged strip on the same plan', async ({ page, request }, info) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const { field, season } = await openPlacedLayoutGroup(page, request, 'graphic-automatic-strips');
+/** Two automatically arranged strips in one bed, shown at their date, with every write recorded (#2671). */
+async function openAutomaticStrips(page: Page, request: Parameters<typeof loginWithDeterministicProject>[1], scenario: string,
+  viewport = { width: 1440, height: 900 }) {
+  await page.setViewportSize(viewport);
+  const { field, season } = await openPlacedLayoutGroup(page, request, scenario);
   const bed = await apiRequest<{ id: number }>(page, 'POST', '/beds/', {
     name: 'Streifenbeet', field: field.id, length_m: 5, width_m: 1.2,
   });
@@ -772,26 +774,44 @@ test('shows automatic strips on opening Graphic and promotes a dragged strip on 
   const make = (area: number) => apiRequest<{ id: number }>(page, 'POST', '/planting-plans/', { ...input, area_usage_sqm: area });
   const first = await make(2.4);
   const second = await make(1.2);
-  const read = () => apiRequest<{ layout: { kind: string; y_m: string } | null; plants_count: number; area_usage_sqm: string }>(
-    page, 'GET', `/planting-plans/${first.id}/`);
+  type Strip = { id: number; layout: { kind: string; y_m: string; length_m: string } | null; plants_count: number;
+    area_usage_sqm: string; row_count: number | null };
+  const read = (id = first.id) => apiRequest<Strip>(page, 'GET', `/planting-plans/${id}/`);
   const original = await read();
+  const writes: string[] = [];
+  page.on('request', sent => {
+    if (sent.method() !== 'GET' && sent.url().includes('/api/planting-plans/')) writes.push(`${sent.method()} ${new URL(sent.url()).pathname}`);
+  });
   await page.reload();
   const region = (id: number) => `crop-layout-region-${id}`;
   await expect.poll(async () => (await shapes(page, region(second.id))).length).toBe(1);
   expect(await read()).toMatchObject({ layout: null, plants_count: original.plants_count });
+  const inspector = page.getByTestId('graphical-object-preview');
+  return { field, bed, first, second, read, original, writes, region, inspector, make,
+    editor: inspector.getByTestId('graphical-crop-layout-inspector') };
+}
+
+test('shows automatic strips on opening Graphic and promotes a dragged strip on the same plan', async ({ page, request }, info) => {
+  const { first, second, read, original, make, region, inspector, editor } = await openAutomaticStrips(
+    page, request, 'graphic-automatic-strips');
   const a = await canvasInteractionPoint(page, region(first.id));
   const b = await canvasInteractionPoint(page, region(second.id));
   await page.mouse.click(a.x, a.y);
-  const editor = page.getByTestId('graphical-crop-layout');
-  await expect(editor).toHaveAccessibleName('Automatisch angeordnet');
-  const proxy = await canvasInteractionPoint(page, 'crop-layout-drag-proxy');
-  await page.mouse.move(proxy.x, proxy.y);
+  // The selection is the editor (#2671): no draft, Save or Cancel, and the first change is announced.
+  await expect(editor).toBeVisible();
+  await expect(inspector).toContainText('Automatisch angeordnet');
+  await expect(inspector).toContainText('Die erste Änderung legt die Position fest.');
+  await expect(inspector.getByRole('button', { name: /^(Pflanzmuster bearbeiten|Speichern|Abbrechen)$/ })).toHaveCount(0);
+  await expect(page.getByTestId('graphical-crop-layout')).toHaveCount(0);
+  await page.mouse.move(a.x, a.y);
   await page.mouse.down();
-  await page.mouse.move(proxy.x + (b.x - a.x) / 3, proxy.y + (b.y - a.y) / 3, { steps: 8 });
+  await page.mouse.move(a.x + (b.x - a.x) / 3, a.y + (b.y - a.y) / 3, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => Number((await read()).layout?.y_m)).toBeGreaterThan(0);
   const saved = await read();
   expect(saved).toMatchObject({ plants_count: original.plants_count, area_usage_sqm: original.area_usage_sqm });
+  await expect(inspector).not.toContainText('Automatisch angeordnet');
+  await expect(inspector).not.toContainText('Die erste Änderung legt die Position fest.');
   await make(0.6);
   await page.reload();
   await expect.poll(async () => (await shapes(page, region(first.id))).length).toBe(1);
@@ -801,6 +821,256 @@ test('shows automatic strips on opening Graphic and promotes a dragged strip on 
     await expect.poll(async () => (await shapes(page, region(second.id))).length).toBe(1);
     await page.screenshot({ path: info.outputPath(`automatic-strips-${width}.png`), animations: 'disabled' });
   }
+});
+
+test('selects an automatic strip like a saved layout and writes nothing until it is changed (#2671)', async ({ page, request }, info) => {
+  const { field, first, second, read, writes, region, inspector, editor } = await openAutomaticStrips(
+    page, request, 'graphic-automatic-selection');
+  const select = async (id: number) => {
+    const point = await canvasInteractionPoint(page, region(id));
+    await page.mouse.click(point.x, point.y);
+  };
+  await select(first.id);
+  await expect(editor).toBeVisible();
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+  await expect.poll(() => transformerAnchorPoint(page, 'bottom-right')).not.toBeNull();
+
+  // Another area replaces the selection: one outline, and the inspector describes that object.
+  const parcel = await exposedPoint(page, `field-rect-${field.id}`);
+  await page.mouse.click(parcel.x, parcel.y);
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`field:${field.id}`]);
+  await expect(inspector).toContainText('Musterparzelle');
+  await expect(editor).toHaveCount(0);
+  await expect.poll(() => transformerAnchorPoint(page, 'bottom-right')).toBeNull();
+
+  // Another planting takes the selection with its own handles.
+  await select(second.id);
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${second.id}`]);
+  await expect(inspector).toContainText('Streifenmöhre');
+  await expect(inspector).toContainText('Automatisch angeordnet');
+  await select(first.id);
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+
+  // Zooming keeps the selection; Escape and a click on empty canvas clear it.
+  const empty = await emptyCanvasPoint(page);
+  await page.mouse.move(empty.x, empty.y);
+  for (let step = 0; step < 3; step++) await page.mouse.wheel(0, -120);
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+  await activateCanvasTool(page, 'Alles einpassen');
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+  // The compact notice fits beside the selection at every layout, in the sidebar and in the phone sheet.
+  for (const [width, height] of [[1440, 900], [1024, 900], [768, 900], [375, 800], [800, 375]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+    await expect(inspector).toContainText('Die erste Änderung legt die Position fest.');
+    await page.waitForTimeout(500);
+    expect(await inspector.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`automatic-strip-selected-${width}x${height}.png`), animations: 'disabled' });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+  const clear = await emptyCanvasPoint(page);
+  await page.mouse.click(clear.x, clear.y);
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([]);
+  await expect(inspector).toHaveCount(0);
+  await select(second.id);
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${second.id}`]);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([]);
+
+  // Nothing was written, also across a reload.
+  await select(first.id);
+  await expect(editor).toBeVisible();
+  await page.reload();
+  await expect.poll(async () => (await shapes(page, region(second.id))).length).toBe(1);
+  expect(writes).toEqual([]);
+  expect((await read()).layout).toBeNull();
+  expect((await read(second.id)).layout).toBeNull();
+});
+
+test('saves the first resize of an automatic strip once on the same plan, with Undo and Redo (#2671)', async ({ page, request }, info) => {
+  const { first, read, original, writes, region, inspector, editor } = await openAutomaticStrips(
+    page, request, 'graphic-automatic-resize');
+  const point = await canvasInteractionPoint(page, region(first.id));
+  await page.mouse.click(point.x, point.y);
+  await expect(editor).toBeVisible();
+  await expect(inspector).toContainText('Automatisch angeordnet');
+  const values = editor.getByTestId('crop-layout-values');
+  const valueCell = (key: string) => values.locator(`[data-value-key="${key}"] dd`);
+  await expect(valueCell('plants')).toHaveText(String(original.plants_count));
+  await activateCanvasTool(page, 'Alles einpassen');
+  await expect.poll(() => transformerAnchorPoint(page, 'bottom-right')).not.toBeNull();
+  const corner = (await transformerAnchorPoint(page, 'bottom-right'))!;
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.down();
+  await page.mouse.move(corner.x - corner.meter / 4, corner.y - corner.meter / 4, { steps: 8 });
+  // The values follow the handle while it is held, and nothing is written yet.
+  await expect(values.locator('[data-changed]').first()).toBeVisible();
+  expect(writes).toEqual([]);
+  await page.screenshot({ path: info.outputPath('automatic-resize-dragging.png'), animations: 'disabled' });
+  await page.mouse.up();
+  await expect.poll(async () => (await read()).layout).not.toBeNull();
+  const resized = await read();
+  expect(resized.plants_count).not.toBe(original.plants_count);
+  expect(writes.filter(write => write.startsWith('POST') && write.endsWith('/layout-placement/'))).toHaveLength(2);
+  // One checked write on the same plan: no second plan was created.
+  expect(writes.filter(write => write === 'POST /api/planting-plans/')).toEqual([]);
+  await expect(inspector).not.toContainText('Automatisch angeordnet');
+  await expect(inspector).not.toContainText('Die erste Änderung legt die Position fest.');
+  await expect(inspector.getByRole('button', { name: /^(Pflanzmuster bearbeiten|Speichern|Abbrechen)$/ })).toHaveCount(0);
+  await expect(valueCell('plants')).toHaveText(String(resized.plants_count));
+
+  // Undo returns to the automatic arrangement with the previous area and quantities; Redo restores the layout.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await read()).layout).toBeNull();
+  expect(await read()).toMatchObject({ plants_count: original.plants_count, area_usage_sqm: original.area_usage_sqm });
+  await expect(inspector).toContainText('Automatisch angeordnet');
+  await expect(valueCell('plants')).toHaveText(String(original.plants_count));
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+  // The shortcut is ignored while the Undo's refresh is still running; the button shows when Redo is ready.
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
+  await page.keyboard.press('ControlOrMeta+Shift+Z');
+  await expect.poll(async () => (await read()).layout).not.toBeNull();
+  expect(await read()).toMatchObject({ plants_count: resized.plants_count, layout: resized.layout });
+  await expect(inspector).not.toContainText('Automatisch angeordnet');
+  await expect(valueCell('plants')).toHaveText(String(resized.plants_count));
+});
+
+test('saves a pending typed value of an automatic strip when the selection moves on, never an invalid one (#2671)', async ({ page, request }) => {
+  const { field, first, second, read, writes, region, inspector, editor } = await openAutomaticStrips(
+    page, request, 'graphic-automatic-typed');
+  const select = async (id: number) => {
+    const point = await canvasInteractionPoint(page, region(id));
+    await page.mouse.click(point.x, point.y);
+  };
+  const lengthField = () => editor.getByRole('textbox', { name: 'Länge (m)' });
+  const openDimensions = async () => {
+    await expect(editor).toBeVisible();
+    if (!(await lengthField().isVisible())) await editor.getByRole('button', { name: 'Position und Maße' }).click();
+  };
+
+  // An invalid value (outside the bed) is not saved; the strip stays automatically arranged.
+  await select(first.id);
+  await openDimensions();
+  await lengthField().fill('50');
+  await expect(editor.getByRole('alert')).toBeVisible();
+  const parcel = await exposedPoint(page, `field-rect-${field.id}`);
+  await page.mouse.click(parcel.x, parcel.y);
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`field:${field.id}`]);
+  await expect(inspector).toContainText('Musterparzelle');
+  await page.waitForTimeout(500);
+  expect(writes).toEqual([]);
+  expect((await read()).layout).toBeNull();
+  await select(first.id);
+  await expect(inspector).toContainText('Automatisch angeordnet');
+
+  // A valid typed value is saved first when another object is selected.
+  await openDimensions();
+  const initial = Number(await lengthField().inputValue().then(value => value.replace(',', '.')));
+  await lengthField().fill(String(initial - 0.5).replace('.', ','));
+  expect(writes).toEqual([]);
+  await select(second.id);
+  await expect.poll(async () => Number((await read()).layout?.length_m)).toBeCloseTo(initial - 0.5, 2);
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${second.id}`]);
+  await expect(inspector).toContainText('Automatisch angeordnet');
+  expect((await read(second.id)).layout).toBeNull();
+  expect(writes.filter(write => write.endsWith('/layout-placement/') && write.startsWith('POST'))).toHaveLength(2);
+});
+
+test('restores the automatic arrangement after a rejected first change (#2671)', async ({ page, request }) => {
+  const { first, read, original, region, inspector, editor } = await openAutomaticStrips(page, request, 'graphic-automatic-rejected');
+  const point = await canvasInteractionPoint(page, region(first.id));
+  await page.mouse.click(point.x, point.y);
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Position und Maße' }).click();
+  const length = editor.getByRole('textbox', { name: 'Länge (m)' });
+  const initial = await length.inputValue();
+  const placementPath = `**/api/planting-plans/${first.id}/layout-placement/`;
+  await page.route(placementPath, route => route.request().method() === 'POST'
+    ? route.fulfill({ status: 400, json: {} }) : route.fallback());
+  const rejected = page.waitForResponse(response => response.url().endsWith(`/api/planting-plans/${first.id}/layout-placement/`)
+    && response.request().method() === 'POST');
+  await length.fill('1');
+  await length.press('Enter');
+  expect((await rejected).status()).toBe(400);
+  await expect(editor.getByRole('alert')).toContainText('Ein unerwarteter Fehler ist aufgetreten.');
+  await expect(length).toHaveValue(initial);
+  await expect(inspector).toContainText('Automatisch angeordnet');
+  expect(await read()).toMatchObject({ layout: null, plants_count: original.plants_count });
+  // The same plan can still be changed once the write is accepted.
+  await page.unroute(placementPath);
+  await length.fill('1');
+  await length.press('Enter');
+  await expect.poll(async () => Number((await read()).layout?.length_m)).toBe(1);
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await expect(inspector).not.toContainText('Automatisch angeordnet');
+});
+
+test('edits an automatic strip chosen from the bed menu by keyboard (#2671)', async ({ page, request }) => {
+  const { bed, first, read, writes, inspector, editor } = await openAutomaticStrips(page, request, 'graphic-automatic-keyboard');
+  await page.locator(`[data-graphical-object-target="bed:${bed.id}"]`).press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'Streifenbeet' });
+  await expect(menu.getByRole('menuitem', { name: /^Anordnung von „Streifenmöhre/ })).toHaveCount(2);
+  await expect(menu.getByRole('menuitem', { name: 'Pflanzmuster bearbeiten' })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: new RegExp(`Anbauplan ${first.id}“`) }).press('Enter');
+  await expect(editor).toBeVisible();
+  await expect(inspector).toContainText('Automatisch angeordnet');
+  expect(writes).toEqual([]);
+  await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+  await editor.getByRole('button', { name: 'Position und Maße' }).press('Enter');
+  const length = editor.getByRole('textbox', { name: 'Länge (m)' });
+  await expect(length).toBeVisible();
+  await length.fill('1,5');
+  await length.press('Enter');
+  await expect.poll(async () => Number((await read()).layout?.length_m)).toBe(1.5);
+  await expect(inspector).not.toContainText('Automatisch angeordnet');
+});
+
+test('moves a selected automatic strip with the arrow keys and saves on release (#2671)', async ({ page, request }) => {
+  const { first, read, original, writes, region, inspector, editor } = await openAutomaticStrips(page, request, 'graphic-automatic-nudge');
+  const point = await canvasInteractionPoint(page, region(first.id));
+  await page.mouse.click(point.x, point.y);
+  await expect(editor).toBeVisible();
+  await expect(inspector).toContainText('Automatisch angeordnet');
+  // The strip spans its bed's width and the bed runs left to right on screen; the strip lies at the bed's far end.
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.up('ArrowLeft');
+  await expect.poll(async () => (await read()).layout).not.toBeNull();
+  const moved = await read();
+  expect(moved).toMatchObject({ plants_count: original.plants_count, area_usage_sqm: original.area_usage_sqm });
+  expect(writes.filter(write => write === 'POST /api/planting-plans/')).toEqual([]);
+  await expect(inspector).not.toContainText('Automatisch angeordnet');
+});
+
+test.describe('automatic strips on a phone', () => {
+  test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true });
+
+  test('selects a tapped automatic strip in the bottom sheet and saves its typed value when another object is tapped (#2671)', async ({
+    page, request,
+  }, info) => {
+    const { field, first, read, writes, region, inspector, editor } = await openAutomaticStrips(
+      page, request, 'graphic-automatic-phone', { width: 375, height: 700 });
+    const point = await canvasInteractionPoint(page, region(first.id));
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(editor).toBeVisible();
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+    await expect(inspector).toContainText('Automatisch angeordnet');
+    await expect(inspector).toContainText('Die erste Änderung legt die Position fest.');
+    await expect(inspector.getByRole('button', { name: /^(Pflanzmuster bearbeiten|Speichern|Abbrechen)$/ })).toHaveCount(0);
+    expect(writes).toEqual([]);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: info.outputPath('automatic-strip-phone-375.png'), animations: 'disabled' });
+    await editor.getByRole('button', { name: 'Position und Maße' }).click();
+    const length = editor.getByRole('textbox', { name: 'Länge (m)' });
+    await expect(length).toBeVisible();
+    await length.fill('1,5');
+    const parcel = await exposedPoint(page, `field-rect-${field.id}`);
+    await page.touchscreen.tap(parcel.x, parcel.y);
+    await expect.poll(async () => Number((await read()).layout?.length_m)).toBe(1.5);
+    await expect.poll(() => graphicSelectionKeys(page)).toEqual([`field:${field.id}`]);
+    await expect(inspector).toContainText('Musterparzelle');
+    await expect(inspector).not.toContainText('Automatisch angeordnet');
+  });
 });
 
 const bedCapacityState = (page: Page, bedId: number) => page.evaluate(id => {
@@ -963,28 +1233,28 @@ test('places the exact existing area and numeric row plans from details and bed 
   await page.goto(`/app/planting-plans/${areaPlan.id}`);
   const detailsLink = page.getByRole('link', { name: 'Pflanzmuster bearbeiten', exact: true });
   await detailsLink.click();
+  // An automatically arranged plan drawn at the shown date is selected and edited in the inspector, like a saved one (#2671).
   const editor = page.getByTestId('graphical-crop-layout');
-  await expect(editor).toBeVisible();
-  await expect(offsetFields(editor)).toHaveCount(0);
+  const automatic = page.getByTestId('graphical-object-preview').getByTestId('graphical-crop-layout-inspector');
+  await expect(automatic).toBeVisible();
+  await expect(offsetFields(automatic)).toHaveCount(0);
   await expectGraphicDisplayMode(page, 'Kulturen & Aufgaben');
-  await expect(editor.getByRole('textbox', { name: 'Länge (m)' })).toBeHidden();
-  await editor.getByRole('button', { name: 'Position und Maße' }).click();
-  await expect(editor.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,25');
+  await expect(automatic.getByRole('textbox', { name: 'Länge (m)' })).toBeHidden();
+  await automatic.getByRole('button', { name: 'Position und Maße' }).click();
+  await expect(automatic.getByRole('textbox', { name: 'Länge (m)' })).toHaveValue('1,25');
   await expect.poll(async () => (await shapes(page, `crop-layout-region-${areaPlan.id}`)).length).toBe(1);
   await expect.poll(async () => {
     const [region] = await shapes(page, `crop-layout-region-${areaPlan.id}`);
     const canvas = await page.locator('.konvajs-content').boundingBox();
     return Boolean(region && canvas && region.y >= 0 && region.y + region.height <= canvas.height);
   }).toBe(true);
-  await editor.getByRole('button', { name: 'Abbrechen' }).click();
-  await expect(editor).toBeHidden();
   expect((await getPlan(areaPlan.id)).layout).toBeNull();
   await page.goto(`/app/planting-plans/${areaPlan.id}`);
   await detailsLink.click();
-  await editor.getByRole('button', { name: 'Position und Maße' }).click();
-  await editor.getByRole('textbox', { name: 'Y (m)' }).fill('0,1');
-  await editor.getByRole('button', { name: 'Speichern' }).click();
-  await expect(editor).toBeHidden();
+  await automatic.getByRole('button', { name: 'Position und Maße' }).click();
+  await automatic.getByRole('textbox', { name: 'Y (m)' }).fill('0,1');
+  await automatic.getByRole('textbox', { name: 'Y (m)' }).press('Enter');
+  await expect.poll(async () => (await getPlan(areaPlan.id)).layout?.kind).toBe('area');
   expect(await getPlan(areaPlan.id)).toMatchObject({
     id: areaPlan.id, layout: { kind: 'area' }, area_usage_sqm: '1.50', plants_count: areaPlan.plants_count,
     notes: 'Bestehende Notiz',

@@ -185,8 +185,20 @@ function reloadedEdit(current: CropLayoutEdit, plan: PlantingPlan & { id: number
   const state = layoutDraftState(plan, current.activePart ?? 0);
   return state && {
     ...current, plan, siblings: undefined, activePart: undefined, originalParts: undefined, ...state,
-    original: state.originalParts?.[0] ?? state.values, history: undefined,
+    original: state.originalParts?.[0] ?? state.values, history: undefined, proposed: false,
   };
+}
+
+/**
+ * Whether a direct edit already shows `plan` or a newer version of it. An automatic arrangement
+ * (#2671) changes with the other plantings without a new plan version, so it must match too.
+ */
+export function showsPlanVersion(edit: CropLayoutEdit, plan: PlantingPlan, proposed: boolean): boolean {
+  const shown = edit.plan.updated_at ?? '';
+  const latest = plan.updated_at ?? '';
+  if (shown !== latest) return shown > latest;
+  return Boolean(edit.proposed) === proposed
+    && (!proposed || JSON.stringify(edit.plan.layout) === JSON.stringify(plan.layout));
 }
 
 /** Whether the draft has, or was saved with, more than one layout. */
@@ -485,9 +497,12 @@ export function useCropLayoutEdit() {
     setEdit({ plan, name: creation?.name ?? formatCropDisplayName(plan), locationId, bed, scene, original, ...state,
       focusInputs, placingExisting, proposed, creation });
   };
-  /** Shows a selected saved layout's handles and values for direct editing (#2349); writes nothing. */
+  /**
+   * Shows a selected layout's handles and values for direct editing (#2349); writes nothing. A
+   * `proposed` layout is an automatic arrangement (#2671): its first confirmed change saves it as the plan's layout.
+   */
   const startDirect = (plan: PlantingPlan & { id: number }, bed: { widthM: number; lengthM: number },
-    locationId: number, scene?: GraphicPlacementScene, focusInputs = false) => {
+    locationId: number, scene?: GraphicPlacementScene, focusInputs = false, proposed = false) => {
     const state = plan.layout && layoutDraftState(plan);
     if (!state || pendingWrite.current) return;
     editGeneration.current += 1;
@@ -498,7 +513,7 @@ export function useCropLayoutEdit() {
     setRecovery(null);
     setConfirmation(null);
     setEdit({ plan, name: formatCropDisplayName(plan), locationId, bed, scene, original: state.originalParts?.[0] ?? state.values,
-      ...state, focusInputs, direct: true });
+      ...state, focusInputs, direct: true, proposed });
   };
   const startCreation = (creation: CropLayoutCreation, locationId: number) => {
     const { input, layout, spacing, recommendedSpacing, bed } = creation;
