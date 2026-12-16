@@ -330,19 +330,6 @@ def consolidate_legacy_pending_proposals(apps: Any, schema_editor: Any) -> None:
         _consolidate_new_publish_group(rows, key, referenced_parent_ids, now_iso)
 
 
-def fire_deferred_constraint_checks(apps: Any, schema_editor: Any) -> None:
-    """Run the foreign-key checks the data step left pending in this transaction.
-
-    PostgreSQL defers foreign-key checks to the end of the transaction, and it
-    refuses CREATE INDEX on a table with pending checks. The backfill of
-    ``source_crop`` and the consolidation above leave such checks whenever a
-    database has legacy proposals to update, so the unique constraint below
-    failed on production data.
-    """
-    if schema_editor.connection.vendor == "postgresql":
-        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-
-
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -406,10 +393,6 @@ class Migration(migrations.Migration):
         ),
         migrations.RunPython(
             consolidate_legacy_pending_proposals,
-            reverse_code=migrations.RunPython.noop,
-        ),
-        migrations.RunPython(
-            fire_deferred_constraint_checks,
             reverse_code=migrations.RunPython.noop,
         ),
         migrations.AddConstraint(
