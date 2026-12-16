@@ -112,18 +112,22 @@ export function getHistoryEntryTitle(entry: CropHistoryEntry, t: TFunction<'crop
   });
 }
 
+/** The account, plus the API token or MCP connection a change came through. */
 export function getHistoryActorLabel(
   entry: CropHistoryEntry,
   unknownUser: string,
+  t: TFunction<'crops'>,
 ): string {
-  return entry.actor_label?.trim() || entry.history_user?.trim() || unknownUser;
+  const actor = entry.actor_label?.trim() || entry.history_user?.trim() || unknownUser;
+  const connection = entry.actor_origin?.name?.trim();
+  return connection ? t('history.actorViaConnection', { actor, connection }) : actor;
 }
 
 export function getHistoryEntryMeta(
   entry: CropHistoryEntry,
   t: TFunction<'crops'>,
 ): string {
-  const actorLabel = getHistoryActorLabel(entry, t('history.unknownUser'));
+  const actorLabel = getHistoryActorLabel(entry, t('history.unknownUser'), t);
   const timestamp = new Date(entry.history_date).toLocaleString(getActiveFormattingLocale());
   return t('history.meta', { actor: actorLabel, timestamp });
 }

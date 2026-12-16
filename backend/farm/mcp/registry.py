@@ -20,7 +20,7 @@ from drf_spectacular.generators import SchemaGenerator
 from farm.agent_api.schema import _is_legacy_alias, _public_api_prefix
 from farm.models import ProjectApiToken
 
-MCP_INVENTORY_VERSION = '2026-12-16.1'
+MCP_INVENTORY_VERSION = '2026-12-16.2'
 HTTP_METHODS = frozenset({'get', 'post', 'put', 'patch', 'delete'})
 MAX_SCHEMA_DEPTH = 12
 SEASON_HEADER_ARG = 'season_id'
@@ -623,6 +623,111 @@ MCP_TOOL_SPECS: tuple[McpToolSpec, ...] = (
         path_params=('id',),
         query_params=('across_seasons',),
         supports_season_header=True,
+    ),
+    # --- Planting-plan checks (read) and creation (write) (#2695) ---
+    McpToolSpec(
+        name='suggest_beds',
+        title='Suggest Beds for a Crop',
+        description=(
+            'Rank every bed of the bound project for a crop and period by crop rotation fit, '
+            'with each bed\'s free area in m² for the period (free_area_sqm). Pass area_sqm to '
+            'flag beds that cannot hold the plan (has_enough_area: false, listed last). Use '
+            'the returned bed id as bed_id in preview_planting_plans and '
+            'create_planting_plans.'
+        ),
+        path='/api/planting-plans/bed-suggestions/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=(
+            'crop_id', 'planting_date', 'end_date', 'clearing_date', 'area_sqm',
+            'cultivation_type', 'exclude_plan_id',
+        ),
+    ),
+    McpToolSpec(
+        name='check_crop_rotation',
+        title='Check Crop Rotation',
+        description=(
+            'Check a crop on one bed for a period against the crop rotation rules, good and '
+            'bad neighbours and site suitability, as the planting-plan dialog does. Findings '
+            'never block creating a plan; report them to the user.'
+        ),
+        path='/api/planting-plans/rotation-check/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=(
+            'bed_id', 'crop_id', 'planting_date', 'end_date', 'clearing_date', 'area_sqm',
+            'cultivation_type', 'exclude_plan_id',
+        ),
+    ),
+    McpToolSpec(
+        name='check_timing_windows',
+        title='Check Timing Windows',
+        description=(
+            'Check whether a planting date fits the crop\'s sowing and planting windows in the '
+            'growing environment of the bed, plus germination hints. Findings never block '
+            'creating a plan; report them to the user.'
+        ),
+        path='/api/planting-plans/timing-window-check/',
+        method='get',
+        required_scope=_READ,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        query_params=(
+            'crop_id', 'planting_date', 'cultivation_type', 'bed_id', 'parcel_id',
+            'planned_sowing_date', 'planned_propagation_start_date',
+        ),
+    ),
+    McpToolSpec(
+        name='preview_planting_plans',
+        title='Preview Planting Plans',
+        description=(
+            'Check up to 50 planned planting plans without saving anything. Name crops and '
+            'beds as the user does (or pass crop_id and bed_id); unknown or ambiguous names '
+            'come back with candidates under unresolved_references and are never guessed. Pass '
+            'season_id (from list_seasons) or a season label per row; only existing seasons, '
+            'planned dates and an area (area_usage_sqm or bed_share) are accepted. Each row '
+            'reports errors (exceeded bed capacity blocks it) and warnings (crop rotation, '
+            'timing windows). Recommended before create_planting_plans; create checks '
+            'everything again.'
+        ),
+        path='/api/planting-plan-imports/preview/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=True,
+        destructive=False,
+        idempotent=True,
+        supports_season_header=True,
+        supports_language_param=False,
+    ),
+    McpToolSpec(
+        name='create_planting_plans',
+        title='Create Planting Plans',
+        description=(
+            'Create up to 50 planned planting plans in one transaction, with the same rows '
+            'and rules as preview_planting_plans, which is recommended first. Every row is '
+            'checked again: rows that are blocked or duplicate an existing plan are skipped, '
+            'and items names each row with its outcome, the new planting_plan_id and its '
+            'rotation and timing warnings, which you should report. Send a request_id (UUID) '
+            'and reuse it on a retry; the same request_id never creates the plans twice. The '
+            'plans appear as one entry in the project history, named after this connection, '
+            'and the user can undo it in the app. Seasons, actual dates and accepting a '
+            'rotation conflict are left to the app.'
+        ),
+        path='/api/planting-plan-imports/apply/',
+        method='post',
+        required_scope=_WRITE,
+        read_only=False,
+        destructive=False,
+        idempotent=True,
+        supports_season_header=True,
+        supports_language_param=False,
     ),
     McpToolSpec(
         name='list_tasks',

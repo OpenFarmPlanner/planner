@@ -11,7 +11,11 @@ from typing import Any
 from farm.history.import_operations import execute_import_request
 from farm.history.records import current_revision_batch
 from farm.models import CropTaskTemplate, PlantingPlan, Project, Season, Task
-from farm.services.bed_capacity import lock_crop_layout_project
+from farm.services.bed_capacity import (
+    SuccessionRule,
+    lock_crop_layout_project,
+    planned_area_shortage,
+)
 from farm.services.tasks import (
     _automatic_event_title,
     plan_event_dates,
@@ -20,10 +24,12 @@ from farm.services.tasks import (
 
 from .limits import (
     PlantingPlanImportBlockedError,
+    PlantingPlanImportCapacityError,
     PlantingPlanImportSeasonsUnconfirmedError,
     ResolvedPlanRow,
     ResolvedSeasonInfo,
 )
+from .matching import format_bed_path
 from .resolution import PreviewPlan, _estimate_harvest_dates, build_preview_plan
 
 
@@ -34,16 +40,22 @@ def _request_fingerprint(
     resolutions: dict[str, Any] | None,
     confirm_create_seasons: list[str],
     raw_plans: list[Any],
+    *,
+    credential_rules: bool = False,
 ) -> str:
+    payload: dict[str, Any] = {
+        'project_id': project_id,
+        'active_season_id': active_season_id,
+        'source_project_id': source_project_id,
+        'resolutions': resolutions or {},
+        'confirm_create_seasons': sorted(set(confirm_create_seasons)),
+        'plans': raw_plans,
+    }
+    if credential_rules:
+        # A token request never replays a browser import with the same identifier.
+        payload['credential_rules'] = True
     canonical = json.dumps(
-        {
-            'project_id': project_id,
-            'active_season_id': active_season_id,
-            'source_project_id': source_project_id,
-            'resolutions': resolutions or {},
-            'confirm_create_seasons': sorted(set(confirm_create_seasons)),
-            'plans': raw_plans,
-        },
+        payload,
         sort_keys=True,
         separators=(',', ':'),
     )
@@ -237,7 +249,7 @@ def _write_import_plan(
     project: Project,
     preview: PreviewPlan,
     actor_id: int,
-) -> tuple[list[PlantingPlan], list[Season], int]:
+) -> tuple[list[PlantingPlan], list[Season], int, dict[int, int]]:
     missing = preview.missing_seasons_for_valid_rows()
     created_seasons_by_key = _create_confirmed_seasons(project, missing, actor_id)
     season_ids = {
@@ -248,9 +260,11 @@ def _write_import_plan(
 
     objects_to_create: list[PlantingPlan] = []
     history_flags: list[bool] = []
+    row_indices: list[int] = []
     for item in preview.items:
         if item.status != 'create' or item.season_info is None:
             continue
+        row_indices.append(item.parsed.index)
         season_id = season_ids[item.season_info.key]
         if item.is_history:
             objects_to_create.append(_build_history_plan(project, item, season_id, actor_id))
@@ -265,7 +279,52 @@ def _write_import_plan(
         p for p, is_hist in zip(created_plans, history_flags, strict=True) if not is_hist
     ]
     task_count = _bulk_create_tasks_for_prospective_plans(project, prospective, preview)
-    return created_plans, list(created_seasons_by_key.values()), task_count
+    plan_ids_by_row = {
+        index: plan.pk for index, plan in zip(row_indices, created_plans, strict=True)
+    }
+    return created_plans, list(created_seasons_by_key.values()), task_count, plan_ids_by_row
+
+
+def _check_saved_bed_capacity(
+    preview: PreviewPlan, created_plans: list[PlantingPlan], plan_ids_by_row: dict[int, int],
+) -> None:
+    """Check every created plan with the planting-plan save rule before the commit.
+
+    The import's own check runs on the rows in memory; this repeats it with the
+    rule of the planting-plan table (dated bed sizes included) against the
+    stored plans, so a token request never leaves a bed over its free area.
+    """
+    rule = SuccessionRule.for_project(preview.project)
+    rows_by_plan_id = {plan_id: index for index, plan_id in plan_ids_by_row.items()}
+    for plan in created_plans:
+        bed = preview.target.beds_by_id.get(plan.bed_id) if plan.bed_id else None
+        if bed is None or plan.planting_date is None:
+            continue
+        shortage = planned_area_shortage(plan, bed, rule)
+        if shortage is not None:
+            raise PlantingPlanImportCapacityError(
+                rows_by_plan_id[plan.pk],
+                format_bed_path(bed),
+                {
+                    'bed_area_sqm': float(shortage.bed_area_sqm or 0),
+                    'used_area_sqm': float(shortage.used_area_sqm),
+                    'requested_area_sqm': float(plan.area_usage_sqm or 0),
+                },
+            )
+
+
+def _row_outcomes(preview: PreviewPlan, plan_ids_by_row: dict[int, int]) -> dict[str, Any]:
+    """Every row with its outcome, so a client learns which rows were not created and why."""
+    payload = preview.as_dict()
+    items = []
+    for item in payload['items']:
+        plan_id = plan_ids_by_row.get(item['index'])
+        items.append({
+            **item,
+            'status': 'created' if plan_id is not None else item['status'],
+            'planting_plan_id': plan_id,
+        })
+    return {'items': items, 'unresolved_references': payload['unresolved_references']}
 
 
 def apply_planting_plan_import(
@@ -281,8 +340,15 @@ def apply_planting_plan_import(
     resolutions: dict[str, Any] | None = None,
     confirm_create_seasons: list[str] | None = None,
     today: date | None = None,
+    credential_rules: bool = False,
+    origin: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Revalidate under lock and atomically commit valid plans and confirmed seasons."""
+    """Revalidate under lock and atomically commit valid plans and confirmed seasons.
+
+    With ``credential_rules`` (API tokens and MCP connections, #2695) the rows
+    are checked against the narrower token contract and the result lists every
+    row with its outcome. ``origin`` names the connection in the history entry.
+    """
     confirmed = sorted(set(confirm_create_seasons or []))
     fingerprint = _request_fingerprint(
         project.pk,
@@ -291,6 +357,7 @@ def apply_planting_plan_import(
         resolutions,
         confirmed,
         raw_plans,
+        credential_rules=credential_rules,
     )
 
     def _run() -> dict[str, Any]:
@@ -301,6 +368,7 @@ def apply_planting_plan_import(
             source_project_id=source_project_id,
             resolutions=resolutions,
             today=today,
+            credential_rules=credential_rules,
         )
         summary = preview.summary()
         if summary['create'] == 0:
@@ -311,12 +379,16 @@ def apply_planting_plan_import(
         if unconfirmed:
             raise PlantingPlanImportSeasonsUnconfirmedError(preview.as_dict(), unconfirmed)
 
-        created_plans, created_seasons, task_count = _write_import_plan(project, preview, actor_id)
+        created_plans, created_seasons, task_count, plan_ids_by_row = _write_import_plan(
+            project, preview, actor_id,
+        )
+        if credential_rules:
+            _check_saved_bed_capacity(preview, created_plans, plan_ids_by_row)
         batch = current_revision_batch()
         season_labels = [
             entry['label'] for entry in preview.season_summaries() if entry['create_count'] > 0
         ]
-        return {
+        result: dict[str, Any] = {
             'source': 'planting_plan_import',
             'batch_id': batch.pk if batch is not None else None,
             'created_count': len(created_plans),
@@ -338,6 +410,9 @@ def apply_planting_plan_import(
             'season_labels': season_labels,
             'project': {'id': project.pk, 'name': project.name},
         }
+        if credential_rules:
+            result.update(_row_outcomes(preview, plan_ids_by_row))
+        return result
 
     return execute_import_request(
         project,
@@ -347,4 +422,5 @@ def apply_planting_plan_import(
         phase=None,
         run=_run,
         request_fingerprint=fingerprint,
+        context={'origin': origin} if origin else None,
     )
