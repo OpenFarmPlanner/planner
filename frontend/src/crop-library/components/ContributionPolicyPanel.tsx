@@ -122,6 +122,8 @@ export default function ContributionPolicyPanel({
       variant="outlined"
       sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}
       data-testid="contribution-policy-panel"
+      data-trust-section
+      tabIndex={-1}
     >
       <Typography component="h2" id={titleId} variant="h6" sx={{ mb: 1.5 }}>
         {t(`${prefix}.title`)}
@@ -363,6 +365,7 @@ function ContributorTrustList({
               <Button
                 size="small"
                 startIcon={<ManageAccountsOutlinedIcon />}
+                data-trust-manage-user={row.user_id}
                 onClick={() => onManageContributor(row.user_id)}
               >
                 {t(`${prefix}.manage`)}
