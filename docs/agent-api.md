@@ -119,14 +119,65 @@ Reachable endpoints (everything else returns 403 for tokens):
 | `GET /api/crops/duplicate-check/`, `GET /api/crops/{id}/history/` | ✅ | ✅ | ✅ |
 | `GET /api/crops/{id}/delete-preview/`, `GET /api/crops/seed-rate-constraints/` | ✅ | ✅ | ✅ |
 | `POST /api/crops/{id}/publish-public/` (moderated) | ❌ | ✅ | ✅ |
+| `GET /api/public-crops/`, `GET /api/public-crops/{id}/` (published entries only) | ✅ | ✅ | ✅ |
+| `GET /api/public-crops/{id}/import-preview/` | ✅ | ✅ | ✅ |
+| `POST /api/public-crops/{id}/import/` | ❌ | ✅ | ✅ |
 | `PUT`/`PATCH /api/public-crops/{id}/` (library moderators only, moderated) | ❌ | ✅ | ✅ |
 | `POST /api/crop-imports/preview/` | ❌ | ✅ | ✅ |
 | `GET /api/crop-imports/{draft_id}/` | ✅ | ✅ | ✅ |
 | `POST /api/crop-imports/{draft_id}/apply/` | ❌ | ✅ | ✅ |
 | `GET /api/agent/context/` | ✅ | ✅ | ✅ |
 | `GET /api/suppliers/`, `/seed-packages/`, `/crop-supplier-data/`, `/crop-companions/` | ✅ | ✅ | ✅ |
-| `GET /api/locations/`, `/fields/`, `/beds/`, `/planting-plans/`, `/tasks/` | ✅ | ✅ | ✅ |
+| `GET /api/locations/`, `/fields/`, `/beds/`, `/seasons/`, `/planting-plans/`, `/tasks/` | ✅ | ✅ | ✅ |
 | `GET /api/agent/openapi.json` | ✅ | ✅ | ✅ |
+
+### Seasons
+
+`GET /api/seasons/` and `GET /api/seasons/{id}/` return the seasons of the
+bound project (`id`, `label`, `start_date`, `end_date`, `planting_plan_count`),
+newest first. Seasons of other projects and soft-deleted seasons are not
+returned. Creating, renaming, deleting, restoring and copying seasons, and the
+season pattern and setup endpoints, are session-only for every scope.
+
+Pass a season `id` as the `X-Season-Id` header (MCP: `season_id`) to
+`GET /api/planting-plans/`, `GET /api/planting-plans/{id}/` and
+`GET /api/tasks/`. With it, planting plans are those of that season plus the
+plans carried into it from other seasons (an unknown ID returns an empty list)
+and tasks are those of that season. Without it nothing is filtered by season and
+the lists cover all seasons; the API never picks a default season.
+
+### Crop library for every token (#2693)
+
+Every token and MCP connection reads the **published** crop library and can
+bring an entry into its bound project, so agents take crops from the library
+instead of creating duplicates with `POST /api/crops/`:
+
+- `GET /api/public-crops/` searches with `q` (free text over names, varieties
+  and species names in every language, so "Tomate" and "Tomato" both find the
+  tomato entry), `name`, `variety` and `crop_species` (species ID), paginated.
+  `GET /api/public-crops/{id}/` returns one entry. Drafts, withdrawn and
+  removed entries are never returned and answer a plain 404, even when the
+  token's owner is a library moderator and sends `status=removed`: the
+  moderator view needs a browser session or a direct-edit token. The publisher's
+  `source_project` and `source_project_crop` IDs are `null` for these tokens;
+  the authorship label follows the same opt-in rule as in the browser.
+- `POST /api/public-crops/{id}/import/` (scope `write`) imports one entry into
+  the bound project as a crop linked to the entry and records it in the project
+  history. It reuses the browser's import and its conflict answers; the project
+  always comes from the token. Send `expected_project_id` (from
+  `GET /api/agent/context/`) to be refused with `409
+  public_crop_import_project_changed` should the binding differ. The import
+  never overwrites a project crop on its own: an unlinked crop with the same
+  name answers `409 existing_crop_requires_link`, several matching general crops
+  `409 duplicate_general_crop`, and a linked crop with local changes `409
+  import_requires_confirmation`. `GET /api/public-crops/{id}/import-preview/`
+  (scope `read`) lists the colliding project crops. Only an explicit
+  `mode: "update"` (overwrite the linked crop with the library version) or
+  `mode: "new"` (create another crop) acts on a conflict; an unmodified linked
+  crop is synced to a newer library version, as in the browser.
+- `versions`, `relink-species`, batch and selection imports and every other
+  library action stay refused; see the direct-edit section below for the
+  superuser opt-in.
 
 An ordinary token contributes to the public crop library from its project's
 own crops: `publish-public` queues a new entry or an edit as a change
@@ -140,8 +191,8 @@ A superuser can create a `write` or `delete` token for themselves with
 `library_direct_edit: true` (the account settings offer the switch only to
 them). Such a token keeps every rule above and additionally (#1650, #2404):
 
-- reads the library: `GET /api/public-crops/`, `GET /api/public-crops/{id}/`
-  and `GET /api/public-crops/{id}/versions/`;
+- reads the history of an entry, `GET /api/public-crops/{id}/versions/`, and
+  sees removed entries (`status=removed`) like a moderator's browser session;
 - previews and syncs a project crop with its entry:
   `GET`/`POST /api/crops/{id}/public-sync/`, `GET /api/crops/{id}/public-update/`
   and `GET /api/crops/{id}/publish-public-preview/`;

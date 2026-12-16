@@ -110,6 +110,11 @@ def _confirmed_rotation(options: dict) -> str | None:
 class SeasonViewSet(ProjectScopedMixin, ProjectRevisionMixin, viewsets.ModelViewSet):
     """CRUD for project-scoped seasons, plus copy-data and due-suggestion actions."""
 
+    # Read-only for API tokens and MCP (#2693): clients resolve a season label
+    # to the ID that `X-Season-Id` expects. Every mutating or copy action stays
+    # session-only; `Season.objects` already hides soft-deleted seasons.
+    api_token_actions = {'list', 'retrieve'}
+
     queryset = (
         Season.objects
         .annotate(planting_plan_count=Count('planting_plans'))
