@@ -36,7 +36,7 @@ Le tableau propose trois affichages des dates :
 - **Réelles** : dates réelles ; les valeurs manquantes restent vides.
 - **Réelles ou prévues** : la date réelle ou, à défaut, la date prévue ; pour les récoltes, la récolte estimée d’après les dates réelles.
 
-Dans **Réelles** et **Réelles ou prévues**, vous modifiez les dates réelles. Le tableau mémorise le dernier affichage dans ce navigateur. Sur téléphone, saisissez les dates réelles dans la série ouverte.
+Dans **Réelles** et **Réelles ou prévues**, vous modifiez les dates réelles. Le tableau mémorise le dernier affichage dans ce navigateur. Sur téléphone, saisissez les dates réelles dans la série ouverte. Dans **Prévues**, les cellules de date des lignes d’historique importées restent vides mais marquées : elles n’ont que des dates réelles, visibles dans **Réelles** et **Réelles ou prévues**.
 
 Si une culture est déjà en place, ajoutez une ligne dans **Réelles** ou **Réelles ou prévues** et saisissez la date réelle de semis ou de plantation. La ligne est enregistrée sans date prévue ; saisissez ensuite les autres dates réelles. Si la date se situe dans une autre saison, vous choisissez la saison. Les dates réelles déplacent le calendrier, l’occupation et la prévision de rendement ; les dates prévues restent inchangées. Si elles révèlent un conflit avec d’autres séries, la ligne est tout de même enregistrée et un avertissement s’affiche. Une pépinière seule n’occupe encore aucune surface.
 

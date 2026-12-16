@@ -38,7 +38,7 @@ A demonstração sem registo é eliminada automaticamente. Para dados reais, reg
 
 ## Como passo das folhas de cálculo para o OpenFarmPlanner?
 
-A ordem mais limpa para começar é: importe primeiro as **áreas de cultivo** (explorações, parcelas, canteiros), depois as **culturas** e por fim os **planos de cultivo** — de preferência **começando pela época mais antiga**. Assim, as verificações de rotação e ocupação dos canteiros consideram logo os anos anteriores. As épocas passadas entram como histórico sem tarefas em aberto nem necessidades de sementes. Ver [Importação e exportação](manual:import-and-export).
+A ordem mais limpa para começar é: importe primeiro as **áreas de cultivo** (explorações, parcelas, canteiros), depois as **culturas** e por fim os **planos de cultivo** — de preferência **começando pela época mais antiga**. Assim, as verificações de rotação e ocupação dos canteiros consideram logo os anos anteriores. Várias épocas cabem num só ficheiro, com uma coluna **Época** ou uma folha por época. As linhas de épocas passadas, as que só têm datas reais e as que têm plantação e colheita totalmente no passado passam a histórico, sem tarefas em aberto nem necessidades de sementes; as suas datas aparecem nas vistas **Reais** e **Reais ou planeadas**. Ver [Importação e exportação](manual:import-and-export).
 
 ## Como exporto os meus dados?
 

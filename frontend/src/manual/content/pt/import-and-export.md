@@ -19,7 +19,7 @@ Na página **Áreas de cultivo**, pode exportar explorações, parcelas e cantei
 3. Escolha o ficheiro. Explorações, parcelas e canteiros podem surgir em qualquer ordem; condições de local vazias mantêm-se herdadas.
 4. A pré-visualização apresenta o projeto de destino, a época efetiva, as novas áreas, os registos inalterados ignorados e eventuais conflitos ou erros. Confirme com **Importar**.
 
-As áreas existentes inalteradas são ignoradas; diferenças são apresentadas como conflitos e nunca substituídas. Uma importação concluída pode ser anulada num único passo através do **Histórico do projeto**.
+As áreas existentes inalteradas são ignoradas; diferenças são apresentadas como conflitos e nunca substituídas. Uma importação concluída pode ser anulada num único passo através do **Histórico de versões**.
 
 Um novo projeto traz uma exploração vazia com o nome do projeto. Se o ficheiro trouxer as suas próprias explorações e essa exploração nunca tiver sido utilizada, a pré-visualização mostra uma caixa de seleção (assinalada por predefinição): «A exploração vazia «…» será substituída pelas explorações do ficheiro.» Desassinale-a para manter a exploração. A substituição faz parte da importação e é anulada em conjunto com ela.
 
@@ -29,10 +29,28 @@ Na página **Planos de cultivo** pode exportar a vista atual, a época ativa ou 
 
 1. Escolha **Importar planos de cultivo** junto à tabela (ou diretamente no estado vazio).
 2. Se precisar, transfira um modelo com exemplos (**ODS**, **XLSX**, **CSV** ou **JSON**) e edite-o no LibreOffice, Excel ou num editor de texto. Os cabeçalhos são reconhecidos em todos os idiomas suportados.
-3. Selecione o ficheiro. Sem coluna de época, todas as linhas vão para a época ativa; com coluna de época, são agrupadas por época. As épocas em falta só são criadas após confirmação explícita.
+3. Escolha o ficheiro. Sem indicação de época, todas as linhas vão para a época ativa. Para importar várias épocas de uma só vez, use uma coluna **Época** ou uma folha por época (ver abaixo). As épocas em falta só são criadas após a sua confirmação explícita. Importe primeiro a **época mais antiga**.
 4. Resolva culturas ou canteiros desconhecidos ou ambíguos diretamente na pré-visualização (escolher destino ou ignorar linhas); cada escolha aplica-se a todas as linhas com o mesmo valor de origem. Os erros bloqueiam apenas a respetiva linha.
 
-As linhas históricas (épocas passadas ou apenas datas reais) são importadas como histórico: não geram **tarefas em aberto** nem **necessidades de sementes ou plantas jovens**, e os avisos de rotação ou capacidade ficam apenas como informação. Os duplicados (mesma época, cultura, canteiro e data de plantação) são ignorados. Uma importação confirmada pode ser anulada num único passo no **Histórico do projeto**, incluindo as épocas criadas.
+### O que o ficheiro precisa
+
+- **Por linha:** um canteiro (ou **ID canteiro**), uma cultura (ou **ID cultura**) e pelo menos uma data de sementeira/transplantação, prevista (**Data prevista de sementeira/transplantação**) ou real (**Data real de sementeira/transplantação**). Exploração, parcela, variedade, tipo de cultivo, área, quota do canteiro, datas de colheita e notas são opcionais.
+- **Várias épocas, opção 1:** uma coluna **Época** com a época em cada linha.
+- **Várias épocas, opção 2:** num livro ODS ou XLSX, uma folha por época, com o nome da época, por exemplo `2025` ou `2025/26`. O nome da folha só conta se o ficheiro não tiver coluna de época; as folhas com outro nome vão para a época ativa.
+- **Formato da época:** o ano (`2025`), a designação de uma época existente ou, para épocas que atravessam a passagem de ano, `2025/26`, `2025-2026` ou `25/26`.
+- **Formato da data:** `2025-05-10`, `10.05.2025`, `10/05/2025` (primeiro o dia) ou células de data verdadeiras. Qualquer outro texto de data é comunicado como erro de linha.
+
+### Que linhas passam a histórico
+
+O OpenFarmPlanner decide isto automaticamente, linha a linha; não há definição por época ou por linha. Uma linha é importada como histórico se se aplicar pelo menos uma destas condições:
+
+1. A sua época já terminou.
+2. Tem apenas datas reais, sem data prevista de sementeira/transplantação.
+3. A data de sementeira/transplantação e o fim da colheita estão ambos no passado. Se o ficheiro não indicar o fim da colheita, este é estimado a partir da duração de crescimento e de colheita da cultura.
+
+As linhas de histórico não geram **tarefas em aberto** nem **necessidades de sementes ou plantas jovens**, e os avisos de rotação ou capacidade ficam apenas como informação. As suas datas planeadas são guardadas como **datas reais** (sementeira, transplantação e colheita) e deixam de ser datas planeadas. Na tabela de planos de cultivo encontra-as, por isso, nas vistas **Reais** e **Reais ou planeadas**. Em **Planeadas**, as células de data dessas linhas ficam vazias mas assinaladas; passe o rato por cima, coloque o foco ou prima longamente para ver a data real registada. No telemóvel, o cartão mostra diretamente a data real. A pré-visualização da importação indica estas vistas no seu aviso.
+
+Os duplicados (mesma época, cultura, canteiro e data de plantação) são ignorados. Uma importação confirmada pode ser anulada num único passo no **Histórico de versões**, incluindo as épocas criadas.
 
 ## Exportar culturas
 

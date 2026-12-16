@@ -153,6 +153,8 @@ export default function LiveContributionsPanel({
       variant="outlined"
       sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}
       data-testid="live-contributions-panel"
+      data-trust-section
+      tabIndex={-1}
     >
       <Typography component="h2" id={titleId} variant="h6" sx={{ mb: 0.5 }}>
         {t(`${prefix}.title`)}
@@ -456,6 +458,7 @@ function LiveContributionRow({
             <Button
               size="small"
               startIcon={<ManageAccountsOutlinedIcon />}
+              data-trust-manage-user={contributorId}
               onClick={() => onManageContributor(contributorId)}
             >
               {t('library.moderation.trust.manage')}

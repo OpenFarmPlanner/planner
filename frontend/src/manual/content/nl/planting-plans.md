@@ -36,7 +36,7 @@ De tabel heeft drie datumweergaven:
 - **Werkelijk**: vastgelegde datums; ontbrekende waarden blijven leeg.
 - **Werkelijk of gepland**: de werkelijke datum, of de geplande datum als die ontbreekt; bij de oogst de verwachte oogst op basis van de werkelijke datums.
 
-Werkelijke datums bewerk je in **Werkelijk** en **Werkelijk of gepland**. De tabel onthoudt de laatste weergave in deze browser. Op een telefoon leg je werkelijke datums vast in de geopende teelt.
+Werkelijke datums bewerk je in **Werkelijk** en **Werkelijk of gepland**. De tabel onthoudt de laatste weergave in deze browser. Op een telefoon leg je werkelijke datums vast in de geopende teelt. In **Gepland** blijven de datumcellen van geïmporteerde historierijen leeg maar gemarkeerd: ze hebben alleen werkelijke datums, te zien in **Werkelijk** en **Werkelijk of gepland**.
 
 Staat een gewas al op het bed, voeg dan in **Werkelijk** of **Werkelijk of gepland** een rij toe en vul de werkelijke zaai- of uitplantdatum in. De rij wordt zonder geplande datum opgeslagen; verdere werkelijke datums vul je daarna in. Valt de datum in een ander seizoen, dan kies je het seizoen. Werkelijke datums verschuiven de kalender, de bezetting en de opbrengstprognose; de geplande datums blijven ongewijzigd. Tonen ze een conflict met andere teelten, dan wordt de rij toch opgeslagen en verschijnt er een melding. Opkweek alleen bezet nog geen ruimte.
 
