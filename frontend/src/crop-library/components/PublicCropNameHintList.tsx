@@ -2,13 +2,38 @@ import type { ReactNode } from 'react';
 import { Stack, Typography } from '@mui/material';
 import type { PublicCropNameSuggestion, PublicCropTypeNameMatch } from '../../api/types';
 import { formatCropDisplayName } from '../../crops/cropDisplay';
+import { normalizeCropSpeciesSearchValue } from '../../crops/cropSpeciesMatching';
 import { useTranslation } from '../../i18n';
+import { SUPPORTED_LANGUAGES } from '../../i18n/languages';
 
 interface PublicCropNameHintListProps {
   suggestions: PublicCropNameSuggestion[];
   typeNameMatch?: PublicCropTypeNameMatch | null;
+  /** The crop species name as displayed in the current UI language. */
+  speciesName?: string;
+  /** The publish dialog adds the question and the moderation note; the moderator review shows the relation only. */
+  context?: 'publish' | 'moderation';
   /** Actions per suggestion, e.g. view and link; omitted in the read-only moderator review. */
   renderActions?: (suggestion: PublicCropNameSuggestion) => ReactNode;
+}
+
+type TypeNameVariant = 'translation' | 'synonym' | 'name';
+
+const isSupportedLanguageCode = (code: string): boolean => (
+  SUPPORTED_LANGUAGES.some((entry) => entry.code === code)
+);
+
+/**
+ * The wording of the type-name sentence: a match equal to the displayed species
+ * name, or one without a species name to refer to, reads as the species name;
+ * a translation in a language the app cannot name falls back to "another name".
+ */
+function typeNameVariant(match: PublicCropTypeNameMatch, speciesName: string): TypeNameVariant {
+  const isDisplayedName = Boolean(speciesName)
+    && normalizeCropSpeciesSearchValue(match.name) === normalizeCropSpeciesSearchValue(speciesName);
+  if (match.source === 'name' || isDisplayedName || !speciesName) return 'name';
+  if (match.source === 'translation' && isSupportedLanguageCode(match.language_code)) return 'translation';
+  return 'synonym';
 }
 
 /**
@@ -20,9 +45,12 @@ interface PublicCropNameHintListProps {
 export function PublicCropNameHintList({
   suggestions,
   typeNameMatch,
+  speciesName = '',
+  context = 'publish',
   renderActions,
 }: PublicCropNameHintListProps) {
   const { t } = useTranslation('crops');
+  const typeNameKey = typeNameMatch ? typeNameVariant(typeNameMatch, speciesName) : null;
   return (
     <Stack spacing={1}>
       {suggestions.length > 0 ? (
@@ -45,9 +73,16 @@ export function PublicCropNameHintList({
           ))}
         </Stack>
       ) : null}
-      {typeNameMatch ? (
+      {typeNameMatch && typeNameKey ? (
         <Typography variant="body2">
-          {t('library.nameHints.typeName', { name: typeNameMatch.name })}
+          {t(`library.nameHints.typeName.${typeNameKey}`, {
+            name: typeNameMatch.name,
+            species: speciesName,
+            language: typeNameKey === 'translation'
+              ? t(`library.nameHints.typeName.languages.${typeNameMatch.language_code}`)
+              : '',
+          })}
+          {context === 'publish' ? ` ${t('library.nameHints.typeName.question')}` : ''}
         </Typography>
       ) : null}
     </Stack>

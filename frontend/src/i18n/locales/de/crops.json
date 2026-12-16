@@ -2029,7 +2029,21 @@
         "similar_spelling": "Ähnliche Schreibweise: „{{name}}“"
       },
       "tradeName": "Als Handelsname ({{language}}) erfasst.",
-      "typeName": "Der Sortenname entspricht dem Namen der Kulturart („{{name}}“). Das kann eine echte Sorte sein; die Moderation prüft den Eintrag.",
+      "typeName": {
+        "translation": "„{{name}}“ ist der {{language}} Name von {{species}}.",
+        "synonym": "„{{name}}“ ist ein anderer Name für {{species}}.",
+        "name": "„{{name}}“ ist der Name der Kulturart.",
+        "question": "Ist das wirklich der Sortenname? Die Moderation prüft den Eintrag.",
+        "languages": {
+          "de": "deutsche",
+          "en": "englische",
+          "fr": "französische",
+          "es": "spanische",
+          "it": "italienische",
+          "pt": "portugiesische",
+          "nl": "niederländische"
+        }
+      },
       "reasonLabel": "Warum ist es eine eigene Sorte? (optional)",
       "reasonHelper": "Wird der Moderation angezeigt.",
       "moderation": {
