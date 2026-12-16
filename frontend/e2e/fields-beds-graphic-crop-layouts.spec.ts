@@ -1554,11 +1554,9 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   await editor.getByRole('button', { name: 'Ganze Fläche füllen' }).click();
   const toolbar = page.getByTestId('graphical-crop-layout');
   await expect(toolbar.getByTestId('crop-layout-rows')).toHaveText('12 Reihen à 1,2 m · 360 Pflanzen');
-  const created = page.waitForResponse(response => (
-    new URL(response.url()).pathname === '/api/planting-plans/' && response.request().method() === 'POST'
-  ));
-  await toolbar.getByRole('button', { name: 'Speichern' }).click();
-  expect((await created).status()).toBe(201);
+  // The whole-area fill saves the plan at once; Done ends drawing (#2670).
+  await expect(page.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+  await toolbar.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(toolbar).toBeHidden();
   await expectGraphicDisplayMode(page, 'Aufgaben');
   await expect(page.getByTestId('graphical-crop-date')).toHaveCount(0);
@@ -1570,7 +1568,7 @@ test('adds a planting plan as rows over the whole bed from its Graphic menu', as
   })]);
 });
 
-test('previews a new crop footprint and its margins before creating a plan', async ({ page, request }, testInfo) => {
+test('saves a new crop footprint on release and edits its margins and spacing like a saved pattern (#2670)', async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginWithDeterministicProject(page, request, 'graphic-new-footprint', { loginAsAdmin: true });
   const year = new Date().getFullYear();
@@ -1618,17 +1616,24 @@ test('previews a new crop footprint and its margins before creating a plan', asy
     await expect(offsetFields(toolbar)).toHaveCount(0);
     await expectGraphicDisplayMode(page, 'Kulturen');
   };
+  const drawingStatus = toolbar.getByTestId('graphical-drawing-status');
+  const history = page.getByTestId('graphical-history-tools');
   await activateCanvasTool(page, 'Vollbild öffnen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await openNewFootprint();
   await expect(toolbar.getByText(/1,44 m²/)).toBeVisible();
   expect(await toolbar.evaluate(element => document.fullscreenElement?.contains(element))).toBe(true);
+  // The footprint fills the whole bed, which the server refuses: it stays visible as unsaved and can be discarded (#2670).
+  await expect(drawingStatus).toHaveAttribute('data-status', 'failed');
+  await expect(toolbar.getByRole('alert')).toContainText('Die Beetfläche reicht in diesem Zeitraum nicht');
   expect((await plans()).results).toEqual([]);
-  await toolbar.getByRole('button', { name: 'Abbrechen' }).click();
-  await expectGraphicDisplayMode(page, 'Kulturen');
-  expect((await plans()).results).toEqual([]);
+  await toolbar.getByRole('button', { name: 'Verwerfen', exact: true }).click();
+  await expect(toolbar).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(editor).toHaveCount(0);
   await activateCanvasTool(page, 'Vollbild schließen');
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  expect((await plans()).results).toEqual([]);
 
   const banner = page.getByRole('banner');
   const sharedControls = ['Aktive Saison wechseln', 'Mehr'].map(name => banner.getByRole('button', { name, exact: true }));
@@ -1646,10 +1651,21 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   const browsePositions = await sharedPositions();
   const settingsPosition = await layoutBox(settings);
   await openNewFootprint();
-  // Edit areas stays in the mode selector, disabled while the draft is open (#1993).
+  // Edit areas stays in the mode selector, disabled while drawing is open (#1993).
   await expect(editAreas).toBeDisabled();
   await expect.poll(sharedPositions).toEqual(browsePositions);
   await expect.poll(() => layoutBox(settings)).toEqual(settingsPosition);
+
+  // Fitting the footprint into the bed saves it: the unsaved layout is written again with its new size.
+  await expect(drawingStatus).toHaveAttribute('data-status', 'failed');
+  const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
+  const width = toolbar.getByRole('textbox', { name: 'Breite (m)' });
+  await length.fill('1,1');
+  await length.blur();
+  await width.fill('1,1');
+  await width.blur();
+  await expect(drawingStatus).toHaveAttribute('data-status', 'saved');
+  await expect.poll(async () => (await plans()).results.length).toBe(1);
 
   await expect.poll(async () => (await shapes(page, 'crop-layout-drag-proxy')).length).toBe(1);
   const openSpacing = toolbar.getByRole('button', { name: 'Weitere Optionen', exact: true });
@@ -1665,7 +1681,9 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await expect(notice.getByText('Zwischen den Reihen', { exact: true })).toBeVisible();
   await expect(notice.getByText('Empfohlener Reihenabstand').locator('..').getByRole('definition')).toHaveText('0,6 m');
   await expect(notice.getByText('Gewählter Reihenabstand').locator('..').getByRole('definition')).toHaveText('0,5 m');
-  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(toolbar.getByTestId('graphical-drawing-status')).toHaveAttribute('data-status', 'saved');
+  await history.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(rowSpacing).toHaveValue('0,60');
   for (const name of ['Seitlicher Rand (m)', 'Rand an den Kopfenden (m)']) {
     const margin = toolbar.getByRole('textbox', { name });
     await margin.fill('0,29');
@@ -1673,24 +1691,13 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   }
   await openSpacing.click();
   const rows = toolbar.getByTestId('crop-layout-rows');
-  await expect(rows).toHaveText('2 Reihen à 1,2 m · 4 Pflanzen');
-  const length = toolbar.getByRole('textbox', { name: 'Länge (m)' });
-  const width = toolbar.getByRole('textbox', { name: 'Breite (m)' });
-  const direction = toolbar.getByLabel('Reihenrichtung');
-  await expect(direction).toHaveValue('along_length');
   await length.fill('0,9');
-  await expect(direction).toHaveValue('across_width');
+  await length.blur();
   await width.fill('0,9');
-  await expect(direction).toHaveValue('along_length');
-  await expect(rows).toHaveText('1 Reihe à 0,6 m · 1 Pflanzen');
-  await toolbar.getByRole('button', { name: 'Rückgängig', exact: true }).click();
-  await expect(width).toHaveValue('1,2');
-  await expect(direction).toHaveValue('across_width');
-  await direction.selectOption('along_length');
-  await width.fill('1,1');
-  await expect(direction).toHaveValue('along_length');
-  await width.fill('0,9');
-  expect((await plans()).results).toEqual([]);
+  await width.blur();
+  await expect(rows).toContainText('1 Pflanzen');
+  await expect(drawingStatus).toHaveAttribute('data-status', 'saved');
+  expect((await plans()).results).toHaveLength(1);
   for (const viewport of [{ width: 320, height: 800 }, { width: 375, height: 800 }, { width: 800, height: 375 }]) {
     await page.setViewportSize(viewport);
     await expect(openSpacing).toBeVisible();
@@ -1716,15 +1723,14 @@ test('previews a new crop footprint and its margins before creating a plan', asy
   await page.screenshot({ path: testInfo.outputPath('new-footprint-plant-spacing-fullscreen.png'), animations: 'disabled' });
   await openSpacing.click();
   await activateCanvasTool(page, 'Vollbild schließen');
-  const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/planting-plans/'
-    && response.request().method() === 'POST');
-  await toolbar.getByRole('button', { name: 'Speichern' }).click();
-  const response = await created;
-  expect(response.status(), await response.text()).toBe(201);
-  expect(await response.json()).toMatchObject({
+  await toolbar.getByRole('button', { name: 'Fertig', exact: true }).click();
+  const saved = await apiRequest<{ results: Record<string, unknown>[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
+  expect(saved.results).toEqual([expect.objectContaining({
     crop: crop.id, bed: bed.id, planting_date: `${year}-05-15`, plants_count: 1, area_usage_sqm: '0.81',
-    layout: { kind: 'rows', length_m: '0.90', width_m: '0.90', margin_width_m: '0.290', margin_length_m: '0.290' },
-  });
+    layout: expect.objectContaining({
+      kind: 'rows', length_m: '0.90', width_m: '0.90', margin_width_m: '0.290', margin_length_m: '0.290',
+    }),
+  })]);
   await expectGraphicDisplayMode(page, 'Kulturen');
   expect((await plans()).results).toHaveLength(1);
 });
@@ -2477,7 +2483,9 @@ test('hands a crop chosen in Add plants to the individual plant editor', async (
   await expect(panel.getByRole('combobox', { name: 'Anbauart' })).toContainText('Pflanzung mit gekauften Pflanzen');
   const plans = await apiRequest<{ results: unknown[] }>(page, 'GET', `/planting-plans/?bed=${bed.id}`);
   expect(plans.results).toHaveLength(0);
-  await panel.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  // With Row chosen the editor saves on release, so it offers Done instead of Save and Cancel (#2670).
+  await expect(panel.getByRole('button', { name: 'Speichern', exact: true })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expectGraphicDisplayMode(page, 'Aufgaben');
 });
 
