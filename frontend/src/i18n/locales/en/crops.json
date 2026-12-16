@@ -2028,7 +2028,21 @@
         "similar_spelling": "Similar spelling: “{{name}}”"
       },
       "tradeName": "Recorded as a trade name ({{language}}).",
-      "typeName": "The variety name matches the name of the crop species (“{{name}}”). It can be a real variety; moderators will review the entry.",
+      "typeName": {
+        "translation": "“{{name}}” is the {{language}} name of {{species}}.",
+        "synonym": "“{{name}}” is another name for {{species}}.",
+        "name": "“{{name}}” is the name of the crop species.",
+        "question": "Is this really the variety name? Moderators will review the entry.",
+        "languages": {
+          "de": "German",
+          "en": "English",
+          "fr": "French",
+          "es": "Spanish",
+          "it": "Italian",
+          "pt": "Portuguese",
+          "nl": "Dutch"
+        }
+      },
       "reasonLabel": "Why is it a distinct variety? (optional)",
       "reasonHelper": "Shown to moderators.",
       "moderation": {

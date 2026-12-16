@@ -56,6 +56,7 @@ import { describePublishBlockingReasons } from '../crops/publishChecks';
 import { useCropSpeciesSearch } from '../crops/useCropSpeciesSearch';
 import { normalizeCropIdentityValue } from '../crops/cropIdentity';
 import {
+  getCropSpeciesDisplayName,
   getCropSpeciesOptionLabel,
   getCropSpeciesResultLabel,
   getCropSpeciesSearchNames,
@@ -569,6 +570,9 @@ export function CropsPublishingWizardDialog({
   const duplicates = validationResult?.duplicates ?? EMPTY_DUPLICATES;
   const nameSuggestions = validationResult?.name_suggestions ?? EMPTY_NAME_SUGGESTIONS;
   const typeNameMatch = validationResult?.type_name_match ?? null;
+  const typeNameSpeciesName = selectedSpecies
+    ? getCropSpeciesDisplayName(selectedSpecies, originalLanguageCode)
+    : validationResult?.crop_species?.name ?? '';
   // Advisory hints never block; an exact duplicate is the louder warning.
   const showNameHints = !selectedPublicCrop && duplicates.length === 0
     && (nameSuggestions.length > 0 || typeNameMatch !== null);
@@ -1395,6 +1399,7 @@ export function CropsPublishingWizardDialog({
                 <PublicCropNameHintList
                   suggestions={nameSuggestions}
                   typeNameMatch={typeNameMatch}
+                  speciesName={typeNameSpeciesName}
                   renderActions={(item) => (
                     <Stack direction="row" useFlexGap spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                       <Link component={RouterLink} to={`/app/crop-library?cropId=${item.id}`} target="_blank" rel="noopener">

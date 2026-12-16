@@ -821,7 +821,7 @@ describe('ChangeProposalQueue field-group review', () => {
     expect(within(hints).getByText('Mögliche Dubletten nach Namensähnlichkeit')).toBeVisible();
     expect(within(hints).getByText('Möhre (Nantaise 2/Milan)')).toBeVisible();
     expect(within(hints).getByText(/Zusammengesetzter Name: „Nantaise 2\/Milan“/)).toBeVisible();
-    expect(within(hints).getByText(/Der Sortenname entspricht dem Namen der Kulturart/)).toBeVisible();
+    expect(within(hints).getByText('„Möhre“ ist der Name der Kulturart.')).toBeVisible();
     expect(within(hints).getByText('Anmerkung der einreichenden Person: Andere Züchtung')).toBeVisible();
     expect(within(hints).getByRole('link', { name: 'Eintrag ansehen' }))
       .toHaveAttribute('href', '/app/crop-library?cropId=91');
@@ -842,8 +842,38 @@ describe('ChangeProposalQueue field-group review', () => {
 
     const hints = await within(dialog()).findByTestId('proposal-name-hints');
     expect(within(hints).queryByText('Mögliche Dubletten nach Namensähnlichkeit')).toBeNull();
-    expect(within(hints).getByText(/Der Sortenname entspricht dem Namen der Kulturart/)).toBeVisible();
+    expect(within(hints).getByText('„Möhre“ ist der Name der Kulturart.')).toBeVisible();
     expect(within(hints).getByText('Anmerkung der einreichenden Person: Andere Züchtung')).toBeVisible();
+  });
+
+  it.each([
+    [
+      { name: 'Carrot', source: 'translation', language_code: 'en' },
+      '„Carrot“ ist der englische Name von Möhre.',
+    ],
+    [
+      { name: 'Karotte', source: 'synonym', language_code: 'de' },
+      '„Karotte“ ist ein anderer Name für Möhre.',
+    ],
+    [
+      { name: 'Möhre', source: 'translation', language_code: 'de' },
+      '„Möhre“ ist der Name der Kulturart.',
+    ],
+  ] as const)('shows only the relation sentence of a type-name match %#', async (match, sentence) => {
+    const user = userEvent.setup();
+    const item = proposal({ id: 23, kind: 'new_publish', proposed_data: { name: 'Möhre' } as Partial<PublicCrop> });
+    renderQueue({
+      proposals: [item],
+      loadReview: () => Promise.resolve(groupReview(item, {
+        name_suggestions: [],
+        type_name_match: { ...match },
+      })),
+    });
+    await openReview(user);
+
+    const hints = await within(dialog()).findByTestId('proposal-name-hints');
+    expect(within(hints).getByText(sentence)).toBeVisible();
+    expect(within(hints).queryByText(/Ist das wirklich der Sortenname/)).toBeNull();
   });
 
   it('shows no name hint box for an ordinary review', async () => {
