@@ -1,15 +1,12 @@
 ## Provare la demo senza registrarti
 
-1. Apri la pagina iniziale e scegli **Demo** oppure, più in basso nella pagina, **Avvia demo**. La demo parte subito.
-2. Lavori in un progetto di esempio con superfici, colture, serie e fornitori su più stagioni.
-
-La demo non richiede registrazione. Le modifiche vengono eliminate automaticamente; non inserire dati reali della tua azienda.
+Nella pagina iniziale puoi avviare la **Demo** senza registrarti. Lavori in un progetto di esempio con superfici, colture, serie e fornitori su più stagioni. Le modifiche vengono eliminate automaticamente; non inserire dati reali della tua azienda.
 
 ## Creare un account e il primo progetto
 
 1. Scegli **Registrati** nella pagina iniziale e conferma il tuo indirizzo e-mail.
 2. Dopo l’accesso crea un progetto, ad esempio con il nome della tua azienda.
-3. Se vuoi prima fare pratica, scegli **Carica progetto dimostrativo** nel selettore dei progetti nella barra superiore. Ottieni un tuo progetto di esempio che puoi modificare liberamente.
+3. Se vuoi prima fare pratica, scegli **Carica progetto dimostrativo** nel selettore dei progetti nella barra superiore. Ottieni un tuo progetto di esempio che puoi modificare liberamente. Resta nel tuo account finché non lo elimini.
 
 ## La lista «Avvio del progetto»
 
