@@ -86,6 +86,7 @@ function composeBedLabel(
   const badge: Rect[] = badgeWidth
     ? [{ x: width - badgeWidth, y: BED_TASK_BADGE_TOP, width: badgeWidth, height: BED_TASK_BADGE_HEIGHT }]
     : badgeDot ? [{ x: width - 8, y: 0, width: 8, height: 8 }] : [];
+  // A bed label is always a horizontal line (`getBedLabelLayout` returns rotation 0), so these strips are what is drawn.
   const text: Rect[] = [];
   if (name) text.push({ x: 4, y: name.top, width: name.width, height: name.fontSize });
   if (rows) text.push({ x: 4, y: BED_DETAIL_ROW_TOP, width: width - 8, height: (rows - 1) * BED_DETAIL_ROW_HEIGHT + 12 });

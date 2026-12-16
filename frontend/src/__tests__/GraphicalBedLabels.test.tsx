@@ -139,6 +139,16 @@ describe('graphical bed labels', () => {
       expect(everything).toMatchObject({ badgeWidth: 0, badgeDot: false, name: null, cropRow: false, taskRows: 0, reserved: [] });
     });
 
+    it('never rotates a bed label, so the horizontal strips tested against markers are what is drawn', () => {
+      const beds = [{ width: 10, height: 120 }, { width: 120, height: 10 }, { width: 30, height: 200 }, bed];
+      for (const size of beds) for (const scale of [0.5, 1, 3]) {
+        for (const obstacles of [[], [marker(0, 0)], [{ x: 0, y: 0, width: 1000, height: 1000 }]]) {
+          const name = getBedLabelGeometry(size, scale, { ...content, cropCount: 0 }, undefined, obstacles).name;
+          expect(name === null || name.rotation === 0).toBe(true);
+        }
+      }
+    });
+
     it('renders the shorter label from the obstacles it receives', () => {
       const { rerender } = render(<GraphicalBedLabels bed={bed} scale={1} mode="cropsAndTasks" detailedArea
         crops={[crop]} tasks={tasks} urgency="upcoming" />);
