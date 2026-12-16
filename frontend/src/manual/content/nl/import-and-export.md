@@ -19,7 +19,7 @@ Op de pagina **Teeltoppervlakken** kun je locaties, percelen en bedden exportere
 3. Kies het bestand. Locaties, percelen en bedden mogen in willekeurige volgorde staan; lege standplaatsomstandigheden blijven overgeërfd.
 4. Het voorbeeld toont het doelproject, het actieve seizoen, nieuwe oppervlakken, ongewijzigd overgeslagen items en eventuele conflicten of fouten. Bevestig daarna met **Importeren**.
 
-Ongewijzigde bestaande oppervlakken worden overgeslagen; afwijkingen worden als conflict gemeld en niet overschreven. Een voltooide import kan als één stap ongedaan worden gemaakt via de **Projectgeschiedenis**.
+Ongewijzigde bestaande oppervlakken worden overgeslagen; afwijkingen worden als conflict gemeld en niet overschreven. Een voltooide import kan als één stap ongedaan worden gemaakt via de **Versiegeschiedenis**.
 
 Een nieuw project bevat een lege locatie met de naam van het project. Brengt je bestand eigen locaties mee en heb je die locatie nog nooit gebruikt, dan toont het voorbeeld een selectievakje (standaard aangevinkt): ‘De lege locatie ‘…’ wordt vervangen door de locaties uit het bestand.’ Vink het uit om de locatie te behouden. Het vervangen hoort bij de import en wordt samen met de import ongedaan gemaakt.
 
@@ -50,7 +50,7 @@ OpenFarmPlanner bepaalt dit automatisch per rij; er is geen instelling per seizo
 
 Historierijen maken **geen open taken** en **geen zaaizaad- of plantgoedbehoefte** aan, en vruchtwisselings- of capaciteitsmeldingen blijven informatief. Hun geplande datums worden opgeslagen als **werkelijke datums** (zaaien, uitplanten en oogst) en zijn dan geen geplande datums meer. In de tabel met teeltplannen zie je ze daarom in de weergaven **Werkelijk** en **Werkelijk of gepland**. In **Gepland** blijven de datumcellen van zulke rijen leeg maar gemarkeerd; beweeg erover, zet er de focus op of druk lang om de vastgelegde werkelijke datum te zien. Op een telefoon toont de kaart de werkelijke datum direct. Het voorbeeld bij de import noemt deze weergaven in de melding.
 
-Dubbele rijen (zelfde seizoen, gewas, bed en plantdatum) worden overgeslagen. Een bevestigde import kan in één stap ongedaan worden gemaakt via de **Projectgeschiedenis**, inclusief de nieuw aangemaakte seizoenen.
+Dubbele rijen (zelfde seizoen, gewas, bed en plantdatum) worden overgeslagen. Een bevestigde import kan in één stap ongedaan worden gemaakt via de **Versiegeschiedenis**, inclusief de nieuw aangemaakte seizoenen.
 
 ## Gewassen exporteren
 
