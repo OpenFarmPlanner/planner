@@ -256,6 +256,15 @@ export function hasInformativeDateComparison(
   return hasPlan && deviation !== 0;
 }
 
+/**
+ * Whether a Planned-mode cell has no planned date although the same activity
+ * has an actual date, as for imported history rows (#2659). The date stays
+ * hidden in Planned mode (#2371); the cell only points to it.
+ */
+export function hasOnlyActualDate(dates: PlantingPlanDateComparison): boolean {
+  return !dates.planned && !dates.plannedDates?.length && Boolean(dates.actual);
+}
+
 export function planDateDeviationLabel(dates: PlantingPlanDateComparison, t: TFunction): string | undefined {
   const deviation = planDateDeviation(dates);
   if (deviation === null) return undefined;

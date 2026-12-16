@@ -1,0 +1,32 @@
+id = "2659-history-dates-hint"
+category = "improved"
+highlight = false
+link = "/app/planting-plans"
+
+[text.de]
+title = "Historie-Termine besser auffindbar"
+summary = "Importierte Historie-Zeilen zeigen in der Ansicht Geplant einen Hinweis auf ihre Ist-Termine; Handbuch und Importvorschau erklären, wo die Daten stehen."
+
+[text.en]
+title = "History dates are easier to find"
+summary = "Imported history rows now point to their actual dates in the Planned view, and the manual and import preview explain where the dates are shown."
+
+[text.fr]
+title = "Dates de l'historique plus faciles à trouver"
+summary = "Les lignes d'historique importées signalent leurs dates réelles dans l'affichage Prévues ; le manuel et l'aperçu de l'import expliquent où voir ces dates."
+
+[text.es]
+title = "Fechas del historial más fáciles de encontrar"
+summary = "Las filas de historial importadas señalan sus fechas reales en la vista Previstas; el manual y la vista previa de la importación explican dónde verlas."
+
+[text.it]
+title = "Date dello storico più facili da trovare"
+summary = "Le righe di storico importate segnalano le loro date effettive nella vista Pianificate; il manuale e l'anteprima dell'importazione spiegano dove vederle."
+
+[text.pt]
+title = "Datas do histórico mais fáceis de encontrar"
+summary = "As linhas de histórico importadas assinalam as suas datas reais na vista Planeadas; o manual e a pré-visualização da importação explicam onde as ver."
+
+[text.nl]
+title = "Historiedatums beter te vinden"
+summary = "Geïmporteerde historierijen wijzen in de weergave Gepland naar hun werkelijke datums; handleiding en importvoorbeeld leggen uit waar je ze ziet."

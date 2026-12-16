@@ -38,7 +38,7 @@ De demo zonder registratie wordt automatisch weer verwijderd. Registreer je voor
 
 ## Hoe stap ik over van spreadsheets naar OpenFarmPlanner?
 
-De schoonste volgorde is: importeer eerst je **teeltoppervlakken** (locaties, percelen, bedden), daarna je **gewassen** en als laatste je **teeltplannen** — bij voorkeur **oudste seizoen eerst**. Zo zien vruchtwisselings- en bedbezettingscontroles direct de voorgaande jaren. Afgelopen seizoenen worden als historie geïmporteerd zonder open taken of zaaizaadbehoefte. Zie [Import en export](manual:import-and-export).
+De schoonste volgorde is: importeer eerst je **teeltoppervlakken** (locaties, percelen, bedden), daarna je **gewassen** en als laatste je **teeltplannen** — bij voorkeur **oudste seizoen eerst**. Zo zien vruchtwisselings- en bedbezettingscontroles direct de voorgaande jaren. Meerdere seizoenen passen in één bestand, met een kolom **Seizoen** of een tabblad per seizoen. Rijen van afgelopen seizoenen, rijen met alleen werkelijke datums en rijen waarvan planting en oogst volledig in het verleden liggen, worden historie zonder open taken of zaaizaadbehoefte; hun datums verschijnen in de weergaven **Werkelijk** en **Werkelijk of gepland**. Zie [Import en export](manual:import-and-export).
 
 ## Hoe krijg ik mijn gegevens eruit?
 

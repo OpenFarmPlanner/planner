@@ -36,7 +36,7 @@ La tabla tiene tres vistas de fechas:
 - **Reales**: fechas reales; los valores que faltan quedan en blanco.
 - **Reales o previstas**: la fecha real o, si falta, la prevista; en las cosechas, la cosecha estimada según las fechas reales.
 
-En **Reales** y **Reales o previstas** editas las fechas reales. La tabla recuerda la última vista en este navegador. En el móvil, registras las fechas reales en la serie abierta.
+En **Reales** y **Reales o previstas** editas las fechas reales. La tabla recuerda la última vista en este navegador. En el móvil, registras las fechas reales en la serie abierta. En **Previstas**, las celdas de fecha de las filas de historial importadas quedan vacías pero marcadas: solo tienen fechas reales, visibles en **Reales** y **Reales o previstas**.
 
 Si un cultivo ya está en el terreno, añade una fila en **Reales** o **Reales o previstas** e introduce la fecha real de siembra o de trasplante. La fila se guarda sin fecha prevista; después registras las demás fechas reales. Si la fecha está en otra temporada, eliges la temporada. Las fechas reales mueven el calendario, la ocupación y la previsión de rendimiento; las fechas previstas no cambian. Si muestran un conflicto con otras series, la fila se guarda igualmente y aparece un aviso. Un semillero por sí solo todavía no ocupa superficie.
 

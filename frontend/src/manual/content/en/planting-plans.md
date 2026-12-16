@@ -36,7 +36,7 @@ The table has three date views:
 - **Actual**: recorded dates; missing values stay blank.
 - **Actual or planned**: the actual date, or the planned date where it is missing; for harvests, the expected harvest based on the actual dates.
 
-Edit actual dates in **Actual** and **Actual or planned**. The table remembers the last view in this browser. On a phone, record actual dates in the opened planting plan.
+Edit actual dates in **Actual** and **Actual or planned**. The table remembers the last view in this browser. On a phone, record actual dates in the opened planting plan. In **Planned**, the date cells of imported history rows stay empty but marked: they have actual dates only, shown in **Actual** and **Actual or planned**.
 
 If a crop is already in the ground, add a row in **Actual** or **Actual or planned** and enter the actual sowing or transplanting date. The row is saved without a planned date; add further actual dates afterwards. If the date lies in another season, you choose the season. Actual dates move the calendar, occupancy and yield forecast; the planned dates stay unchanged. If they reveal a conflict with other planting plans, the row is still saved and a notice appears. Propagation alone does not occupy any area yet.
 

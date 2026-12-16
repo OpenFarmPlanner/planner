@@ -33,7 +33,7 @@ headers and cultivation-type labels from all supported UI languages.
 
 | Canonical key | Required | Type / values | Semantics |
 | --- | --- | --- | --- |
-| `season` | optional | Season label (`2025`, `2025/26`, `2025-2026`, `25/26`) | When omitted, all rows target the active season (or the workbook sheet name when a multi-sheet workbook names sheets by season). |
+| `season` | optional | Season label (`2025`, `2025/26`, `2025-2026`, `25/26`) | When omitted, all rows target the active season, except rows of a workbook sheet whose name is a season (see [Multiple seasons](#multiple-seasons)). A year or a label of an existing season matches directly; a span such as `2025/26` is only parsed for projects whose seasons do not start on 1 January. |
 | `location` | optional when unique | string (max 200) | Location name. If omitted and the target project has exactly one location, that location is used automatically. |
 | `parcel` | optional | string (max 200) | Parcel/field name inside the location. Distinguishes beds with identical names across parcels. Blank parcel resolves a direct/unique bed under the location. |
 | `bed` | yes (unless `bed_id` resolves) | string (max 200) | Bed name inside `location / parcel`. |
@@ -41,13 +41,13 @@ headers and cultivation-type labels from all supported UI languages.
 | `crop` | yes (unless `crop_id` resolves) | string (max 200) | Visible crop name (localized/common name or crop synonym, case-insensitive). |
 | `variety` | optional | string (max 200) | Optional cultivar/variety name, matched case-insensitively together with `crop`. |
 | `crop_id` | optional | integer | Internal crop ID emitted by exports. Strictly project-scoped (`source_project_id == target_project.id`). |
-| `cultivation_type` | optional | `direct_sowing`, `transplant`, `purchased_transplants` (or localized label) | Defaults to the matched crop's default cultivation type when blank. |
-| `planned_planting_date` | conditional | ISO `YYYY-MM-DD`, `DD.MM.YYYY`, or spreadsheet date | Planned sowing/planting date. At least one of `planned_planting_date` or `actual_planting_date` is required. |
+| `cultivation_type` | optional | `direct_sowing`, `pre_cultivation`, `purchased_transplant` (or localized label) | Defaults to the matched crop's default cultivation type when blank. The accepted values are `CULTIVATION_TYPES` in `farm/services/planting_plan_import/limits.py`. |
+| `planned_planting_date` | conditional | ISO `YYYY-MM-DD`, `DD.MM.YYYY`, `DD/MM/YYYY` (day first), or spreadsheet date | Planned sowing/planting date. Every row is expected to carry at least one of `planned_planting_date` or `actual_planting_date`; the importer does not reject a row without either (it is stored without dates). |
 | `planned_harvest_start` | optional | date | Planned harvest start date. |
 | `planned_harvest_end` | optional | date | Planned harvest end date (`>= planned_harvest_start`). |
-| `area_sqm` | optional | positive decimal (`m²`) | Allocated bed area. Defaults to the bed's full area when neither `area_sqm` nor `bed_share_percent` is provided. |
-| `bed_share_percent` | optional | decimal (`0 < x <= 100`) | Percentage of bed area. Used to compute `area_sqm` when `area_sqm` is absent; if both are provided they are checked for consistency against the bed area. |
-| `actual_planting_date` | conditional | date | Actual recorded sowing/planting date. |
+| `area_usage_sqm` | optional | positive decimal (`m²`) | Allocated bed area. Defaults to the bed's full area when neither `area_usage_sqm` nor `bed_share` is provided. |
+| `bed_share` | optional | fraction `0 < x <= 1`, percentage (`50%`) or ratio (`1/2`) | Share of the bed area. Used to compute `area_usage_sqm` when it is absent; if both are provided they are checked for consistency against the bed area. |
+| `actual_planting_date` | conditional | date | Actual recorded sowing/planting date. JSON rows may also carry `actual_sowing_date` and `actual_transplanting_date`; the one matching the cultivation type is used when `actual_planting_date` is absent. |
 | `actual_harvest_start` | optional | date | Actual harvest start date. |
 | `actual_harvest_end` | optional | date | Actual harvest end date (`>= actual_harvest_start`). |
 | `notes` | optional | free text (multiline preserved) | Plan notes. Formula-like spreadsheet cells starting with `=`, `+`, `-`, `@` are rejected on import. |
@@ -80,6 +80,11 @@ must hold write access to that project):
 - When no `season` column is supplied, all rows belong to the active season.
 - When `season` values are present, rows are grouped per season in chronological
   (oldest-first) order in the preview.
+- In an ODS or XLSX workbook without a season column, a sheet whose name is a
+  season (`2025`, `2025/26`, `2025-2026`, `25/26`; see `SEASON_SHEET_NAME_RE` in
+  `plantingPlanExchange.ts`) supplies the season of its rows. Sheets with any
+  other name go to the active season. CSV and JSON have no sheets and use the
+  `season` column.
 - Missing seasons are computed from the project's `SeasonPattern` and listed in
   the preview. They are created **only** when the user explicitly confirms
   season creation (`confirm_create_seasons: true`). Without confirmation,
@@ -89,18 +94,24 @@ must hold write access to that project):
 
 ## History rows vs. current/future plans
 
-A row is classified as a **history row** when any of the following holds:
+A row is classified as a **history row** when any of the following holds
+(`_resolve_dates_and_history` in `resolution.py`). The classification is
+automatic; there is no per-season or per-row choice:
 
 1. Its target season has already ended (`season.end_date < today`), or
-2. All dates on the row lie in the past (`< today`), or
-3. The row carries only actual dates (`actual_planting_date` set,
-   `planned_planting_date` empty).
+2. The row carries only actual dates (an actual date set,
+   `planned_planting_date` empty), or
+3. The planting date and the harvest end both lie in the past (`< today`).
+   The harvest end is the given actual or planned end, otherwise the end
+   estimated from the crop's growth and harvest duration (falling back to the
+   harvest start, then the planting date).
 
 History rows follow the same operational contract agreed for perennial
 onboarding (#1641):
 
-- Stored as actual-only records (`planting_date = None`, actual date fields
-  populated) with `operational_start_date` and `operational_harvest_*`
+- Stored as actual-only records (`planting_date = None`, planned harvest dates
+  empty, the planned dates converted to the actual date fields: sowing or
+  transplanting by cultivation type, harvest start and end) with `operational_start_date` and `operational_harvest_*`
   computed so rotation, bed occupancy, and Gantt views include them.
 - Generate **zero open tasks**.
 - Generate **zero seed demand** and **zero young-plant demand**
@@ -109,6 +120,24 @@ onboarding (#1641):
 - Crop rotation and bed capacity findings are shown as non-blocking
   **information** (`infos`) in the preview and never block importing past
   seasons.
+
+### Where history dates are visible
+
+Because a history row has no planned dates, the Planting Plans table shows its
+dates only in the **Actual** and **Combined** ("Actual or planned") date views
+(#2371: Planned mode shows planned dates only; no actual date is ever displayed
+as a planned one). To avoid a bare empty cell, a date cell in **Planned** mode
+that has no planned date but an actual date for the same activity
+(`hasOnlyActualDate` in `plantingPlanActualDates.ts`) renders `ActualOnlyPlanDateCell`:
+the neutral hint underline of the existing date comparison tooltip, a visually
+hidden "Actual date recorded" label for screen readers, and the comparison
+tooltip (planned: no date, actual: date) plus one line naming the views that
+show the date. It opens on hover, on cell focus and by long press on touch.
+Editing targets are unchanged: Planned mode still edits the planned date. A
+cell with neither date, or with a planned date, is unchanged. The phone plan
+card lists the actual date, labelled as actual, when it has no planned date.
+The import preview's history notice names the same two views
+(`plantingPlans:import.historyNoticeVisibility`).
 
 For current and future seasons, normal save checks apply: bed capacity
 overflows and out-of-season dates block only their own row (leaving valid rows
