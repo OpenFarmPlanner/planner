@@ -17,9 +17,10 @@ alone does not authorize production deployment.
 Merges to `main` keep one version PR current through
 `.github/workflows/release.yml`. It uses the existing Conventional Commit
 calculation and stamps version files on `automation/release`, and the PR stays
-open, batching merges. To release before a deploy, run
+open, batching merges. To release before a deploy, first do the editorial release-note pass
+(next section), then run
 `gh workflow run release.yml --repo OpenFarmPlanner/planner --ref main -f merge=true`;
-that enables squash auto-merge behind normal CI/review. After that PR merges,
+that checks the release-note gate and enables squash auto-merge behind normal CI/review. After that PR merges,
 the workflow tags its exact merge SHA and publishes release notes. Never push version commits directly to main, move a release tag or use
 an admin bypass. Read [`docs/releases.md`](../../../docs/releases.md) for the
 credential split, protection settings and retry behavior. Use the skill-creator
@@ -42,6 +43,98 @@ git describe --tags --exact-match HEAD    # must print the intended vX.Y.Z
 
 To deploy an older tag: `git checkout vX.Y.Z` (detached HEAD), then verify
 with `git describe` as above.
+
+## Editorial release-note pass (before every regular release)
+
+Every PR writes its fragment without seeing the others, so before the release
+tag the preparing agent reads the whole set that production does not have yet and
+turns it into a short, correct list plus a release summary. The texts cannot
+change after the tag (the manifest is built from the exact tag, production needs
+the commit verified on staging), so the pass comes first and runs under the
+agent's own subscription: no AI in build, deploy or app, no metered API, no
+secret. The owner sees the result on staging; there is no approval of the texts
+before. Rules and contract: [`docs/user-release-notes.md`](../../../docs/user-release-notes.md#editorial-pass-and-release-gate).
+Protected hotfixes are not gated and need no pass (without a summary the app falls back to
+their entries).
+
+1. **Branch and list the unshipped entries.**
+
+   ```bash
+   git fetch --tags origin
+   git checkout -B claude/editorial-release-note-pass origin/main
+   python3 scripts/release_notes.py unshipped           # base: tag of the version https://openfarmplanner.org/api/version/ reports
+   python3 scripts/release_notes.py unshipped --json    # the same with every text, link, audience and replaces
+   ```
+
+   The base is the production release tag, or its highest `-hotfix.N` tag when
+   one exists (a hotfix keeps the app version), never the previous release:
+   several releases can lie between two production deploys. If the live version
+   cannot be read or its tag is missing, the command stops with a message. Do
+   not guess: fetch the tags, or pass the verified live tag with `--base vX.Y.Z`
+   (the Ops deploy marker names it). The list is the only thing you may edit;
+   everything else already reached production and stays unchanged.
+2. **Count.** `unshipped` prints how many entries are visible to everyone
+   (entries with `audience = "moderators"` do not count). Up to three need no
+   summary: still do steps 3 and 4, skip step 5.
+3. **Merge, fold and drop (entries).** Read the German summaries and the
+   `details` of every listed entry, and the code or routes when a claim is unclear.
+   - Entries that describe one feature or repeat each other: keep one (the one
+     that states the final behaviour best, edit its text in all seven languages if
+     needed) and list every other ID in its `replaces`. Never delete a fragment
+     and never reuse an ID: staging may already have shown the old entry, and only
+     `replaces` hides it there. A replaced entry must not itself carry `replaces`
+     (chains are rejected): move its IDs to the surviving entry.
+   - An entry that only describes an intermediate state users never saw (it
+     moves, renames or refines something that is new in this same release) is
+     folded into the feature's entry: the feature entry describes the final state
+     and lists the intermediate entry in `replaces`.
+   - Never put an ID that reached production (not in the list) into `replaces`.
+4. **Check each remaining entry.** `link` leads to the screen the text
+   describes (look up the real route in `frontend/src/App.tsx` and the page, fix
+   or remove the link; a Graphic note must not point at the bed list);
+   `audience` is `moderators` only for crop-library moderation tools;
+   `highlight = true` only when growers will care (the overview shows at most
+   three highlights without a summary). Correct wrong wording in all seven
+   languages, German first, with the terms of `docs/i18n-glossary.md`; do not
+   rewrite correct text.
+5. **Write the release summary** (more than three visible entries).
+   `release-summaries/release-<next version with hyphens>.toml`; the next
+   version is the title of the open `chore(release): vX.Y.Z` PR (the ID is a
+   stable name, it need not change if the version later advances). `covers`
+   lists the surviving entries (never a replaced one): every `highlight = true`
+   entry and every entry worth naming; small ones may stay uncovered. One to five
+   `[[areas]]`, ordered by relevance for growers, each with a `label` (at most 40
+   characters) and one `text` sentence (at most 160) in de, en, fr, es, it, pt, nl,
+   German first. If an unshipped summary exists, write the new one under a new ID
+   with `replaces = ["<old id>"]` and delete the old file; never reuse an ID.
+6. **Validate** and keep the change to release-note sources:
+
+   ```bash
+   python3 scripts/release_notes.py check
+   python3 scripts/release_notes.py unshipped          # the surviving list reads short and correct
+   python3 scripts/release_notes.py release-gate       # the same gate release.yml applies; must print "passed"
+   git diff --stat origin/main                          # only release-notes/*.toml and release-summaries/*.toml
+   ```
+
+7. **Open the PR** titled `docs(release-notes): editorial pass for the next
+   production release`, with `Release note: none - edits release-note sources only`
+   and `Manual: unchanged - release notes only`. List in the description which
+   entries were merged, folded and changed and why. It passes the normal checks
+   and merges before the version PR. A `docs` PR needs no version bump of its own
+   while other releasable changes are pending. If **nothing else is pending**
+   (the version PR is already merged and tagged, or no feat/fix/perf has merged
+   since), the old tag keeps its old texts: do not deploy it. Open the PR as
+   `fix(release-notes): editorial pass for the next production release` instead
+   (same `Release note: none` line) so that semantic release creates a new patch
+   release carrying the corrected sources, then release as usual.
+8. **Release.** After the PR merged and `git fetch origin` shows it on main, run
+   `gh workflow run release.yml --repo OpenFarmPlanner/planner --ref main -f merge=true`.
+   It fails before enabling auto-merge, naming the missing step and the
+   uncovered IDs, when more than three visible entries have no unshipped summary
+   or a highlighted entry is not covered. Entries without highlight that merged
+   after the pass are only listed as a notice. The check also runs again for a
+   regenerated version PR whose auto-merge is already enabled, and disables that
+   auto-merge when it fails.
 
 ## Hotfixes based on the live production release
 

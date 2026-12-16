@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tomllib
 import unicodedata
+import urllib.request
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -67,6 +68,11 @@ NO_NOTE_MARKER = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 NO_NOTE_REASON_MIN_LENGTH = 10
+PRODUCTION_VERSION_URL = 'https://openfarmplanner.org/api/version/'
+VERSION_RESPONSE_LIMIT = 4096
+FETCH_TIMEOUT_SECONDS = 20
+SUMMARY_FREE_ENTRY_LIMIT = 3
+STABLE_VERSION = re.compile(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)')
 
 
 class ReleaseNotesError(Exception):
@@ -565,6 +571,174 @@ def check_pull_request(title: str, body: str, changes: FragmentChanges,
     return problems, notices
 
 
+@dataclass(frozen=True)
+class Base:
+    """The revision whose notes count as shipped, and how it was determined."""
+
+    revision: str
+    origin: str
+
+
+@dataclass(frozen=True)
+class Unshipped:
+    """Entries and summaries of a candidate revision that the base revision does not contain."""
+
+    base: Base
+    base_commit: str
+    candidate_commit: str
+    entries: tuple[Entry, ...]
+    superseded: tuple[Entry, ...]
+    summaries: tuple[Summary, ...]
+    superseded_summaries: tuple[Summary, ...]
+
+
+@dataclass(frozen=True)
+class GateResult:
+    problems: tuple[str, ...]
+    notices: tuple[str, ...]
+
+
+def fetch_url(url: str) -> bytes:
+    """Read a small HTTPS response; the only network access of the editorial tooling."""
+    if not url.startswith('https://'):
+        raise ValueError('only https URLs are fetched')
+    request = urllib.request.Request(url, headers={'Accept': 'application/json',
+                                                   'User-Agent': 'openfarmplanner-release-notes'})
+    with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:  # noqa: S310
+        return response.read(VERSION_RESPONSE_LIMIT + 1)
+
+
+def production_version(url: str, fetch: Callable[[str], bytes]) -> str:
+    """The application version production reports; any doubt stops the command."""
+    try:
+        raw = fetch(url)
+    except (OSError, ValueError) as error:
+        raise ReleaseNotesError([f'Cannot read the production version from {url} ({error}). Pass the live '
+                                 'release tag explicitly with --base (for example --base v1.348.0).']) from error
+    try:
+        version = json.loads(raw[:VERSION_RESPONSE_LIMIT]).get('version')
+    except (ValueError, AttributeError):
+        version = None
+    if len(raw) > VERSION_RESPONSE_LIMIT or not isinstance(version, str) or not STABLE_VERSION.fullmatch(version):
+        raise ReleaseNotesError([f'{url} did not return a version such as {{"version": "1.2.3"}}; '
+                                 'pass the live release tag explicitly with --base.'])
+    return version
+
+
+def production_base_tag(repo: Path, version: str) -> str:
+    """The highest ``-hotfix.N`` tag of the version, otherwise its release tag (a hotfix keeps the version)."""
+    hotfix = re.compile(rf'v{re.escape(version)}-hotfix\.(\d+)')
+    hotfixes = [(int(match[1]), match[0]) for name in git_text(repo, 'tag', '--list', f'v{version}-hotfix.*').split()
+                if (match := hotfix.fullmatch(name))]
+    tag = max(hotfixes)[1] if hotfixes else f'v{version}'
+    if not git_text(repo, 'tag', '--list', tag):
+        raise ReleaseNotesError([f'Production runs {version} but the tag {tag} is not in this checkout. '
+                                 'Fetch the tags (git fetch --tags origin) or pass --base explicitly.'])
+    return tag
+
+
+def resolve_base(repo: Path, explicit: str | None, url: str, fetch: Callable[[str], bytes]) -> Base:
+    if explicit:
+        return Base(explicit, 'explicit base')
+    version = production_version(url, fetch)
+    return Base(production_base_tag(repo, version), f'production reports {version}')
+
+
+def declared_ids(files: Mapping[str, bytes]) -> set[str]:
+    """IDs declared by the files of a revision, read leniently: old files may predate today's rules."""
+    ids: set[str] = set()
+    for path, content in files.items():
+        try:
+            declared = tomllib.loads(content.decode('utf-8')).get('id')
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError):
+            declared = None
+        ids.add(declared if isinstance(declared, str) else path.rsplit('/', 1)[-1].removesuffix('.toml'))
+    return ids
+
+
+def unshipped_between(candidate: Source, base: Source, base_info: Base) -> Unshipped:
+    notes = collect_release_notes(candidate.files, candidate.summary_files)
+    shipped = declared_ids(base.files) | declared_ids(base.summary_files)
+    new_entries = [entry for entry in sorted(notes.entries, key=lambda item: item.id) if entry.id not in shipped]
+    new_summaries = [summary for summary in sorted(notes.summaries, key=lambda item: item.id)
+                     if summary.id not in shipped]
+    return Unshipped(
+        base_info, base.commit, candidate.commit,
+        tuple(entry for entry in new_entries if entry.id not in notes.replaced),
+        tuple(entry for entry in new_entries if entry.id in notes.replaced),
+        tuple(summary for summary in new_summaries if summary.id not in notes.replaced_summaries),
+        tuple(summary for summary in new_summaries if summary.id in notes.replaced_summaries))
+
+
+def find_unshipped(repo: Path, revision: str, base: Base) -> Unshipped:
+    return unshipped_between(revision_source(repo, revision), revision_source(repo, base.revision), base)
+
+
+def user_visible(entries: Iterable[Entry]) -> list[Entry]:
+    """Entries every account sees; moderator-only entries never belong in the grower overview."""
+    return [entry for entry in entries if entry.audience is None]
+
+
+def gate_unshipped(unshipped: Unshipped) -> GateResult:
+    """Release gate: a summary above three visible entries; highlights covered; the rest is a notice."""
+    visible = user_visible(unshipped.entries)
+    covered = {entry_id for summary in unshipped.summaries for entry_id in summary.covers}
+    problems: list[str] = []
+    notices: list[str] = []
+    fix = ('Run the editorial release-note pass (release-deploy skill, section "Editorial release-note pass"): '
+           'merge the entries into a short list and add a release summary in release-summaries/, '
+           'merge that PR, then start the release again.')
+    if len(visible) > SUMMARY_FREE_ENTRY_LIMIT and not unshipped.summaries:
+        problems.append(f'{len(visible)} user-visible release-note entries are not in production '
+                        f'(base {unshipped.base.revision}), more than {SUMMARY_FREE_ENTRY_LIMIT}, and no unshipped '
+                        f'release summary exists. {fix} Uncovered entries: {", ".join(entry.id for entry in visible)}')
+    if unshipped.summaries:
+        uncovered = [entry.id for entry in visible if entry.highlight and entry.id not in covered]
+        if uncovered:
+            problems.append(f'Highlighted entries are not covered by the release summary: {", ".join(uncovered)}. '
+                            f'Add them to "covers" of the summary (or replace it). {fix}')
+        plain = [entry.id for entry in visible if not entry.highlight and entry.id not in covered]
+        if plain:
+            notices.append(f'Entries without highlight that the summary does not cover (allowed): {", ".join(plain)}')
+    return GateResult(tuple(problems), tuple(notices))
+
+
+def describe_unshipped(unshipped: Unshipped) -> str:
+    lines = [f'Base: {unshipped.base.revision} at {unshipped.base_commit} ({unshipped.base.origin})',
+             f'Candidate: {unshipped.candidate_commit}',
+             f'Unshipped entries: {len(unshipped.entries)} '
+             f'({len(user_visible(unshipped.entries))} visible to everyone), '
+             f'unshipped summaries: {len(unshipped.summaries)}']
+    for entry in unshipped.entries:
+        flags = [entry.category, 'highlight' if entry.highlight else 'plain',
+                 f'audience={entry.audience}' if entry.audience else 'everyone',
+                 f'link={entry.link}' if entry.link else 'no link']
+        if entry.replaces:
+            flags.append(f'replaces={",".join(entry.replaces)}')
+        lines += [f'- {entry.id} [{"; ".join(flags)}] {entry.path}', f'    de: {entry.text["de"]["summary"]}']
+    lines += [f'Hidden by newer unshipped entries: {entry.id} -> replaced ({entry.path})'
+              for entry in unshipped.superseded]
+    for summary in unshipped.summaries:
+        lines.append(f'- summary {summary.id} covers {len(summary.covers)} entries {summary.path}')
+    lines += [f'Hidden unshipped summary: {summary.id} ({summary.path})' for summary in unshipped.superseded_summaries]
+    return '\n'.join(lines)
+
+
+def unshipped_as_json(unshipped: Unshipped) -> dict[str, Any]:
+    def entry_json(entry: Entry) -> dict[str, Any]:
+        return {**entry.as_manifest(), 'path': entry.path}
+
+    return {
+        'base': {'revision': unshipped.base.revision, 'commit': unshipped.base_commit,
+                 'origin': unshipped.base.origin},
+        'candidate': unshipped.candidate_commit,
+        'entries': [entry_json(entry) for entry in unshipped.entries],
+        'superseded_entries': [entry_json(entry) for entry in unshipped.superseded],
+        'summaries': [{**summary.as_manifest(), 'path': summary.path} for summary in unshipped.summaries],
+        'superseded_summaries': [summary.id for summary in unshipped.superseded_summaries],
+    }
+
+
 def command_check(args: argparse.Namespace) -> None:
     repo = Path(args.repo)
     if args.revision:
@@ -607,6 +781,32 @@ def command_pr_check(args: argparse.Namespace) -> None:
         raise ReleaseNotesError(problems)
 
 
+def selected_unshipped(args: argparse.Namespace) -> Unshipped:
+    repo = Path(args.repo)
+    base = resolve_base(repo, args.base, args.production_url, fetch_url)
+    return find_unshipped(repo, args.revision, base)
+
+
+def command_unshipped(args: argparse.Namespace) -> None:
+    unshipped = selected_unshipped(args)
+    if args.json:
+        print(json.dumps(unshipped_as_json(unshipped), ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        print(describe_unshipped(unshipped))
+
+
+def command_release_gate(args: argparse.Namespace) -> None:
+    unshipped = selected_unshipped(args)
+    result = gate_unshipped(unshipped)
+    print(f'Release-note gate: base {unshipped.base.revision} ({unshipped.base.origin}), '
+          f'{len(unshipped.entries)} unshipped entries, {len(unshipped.summaries)} unshipped summaries.')
+    for notice in result.notices:
+        print(notice)
+    if result.problems:
+        raise ReleaseNotesError(list(result.problems))
+    print('Release-note gate passed.')
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     root.add_argument('--repo', default='.', help='repository checkout (default: current directory)')
@@ -624,6 +824,17 @@ def parser() -> argparse.ArgumentParser:
     pr_check.add_argument('--title', help='PR title (default: $PR_TITLE)')
     pr_check.add_argument('--body', help='PR description (default: $PR_BODY)')
     pr_check.set_defaults(handler=command_pr_check)
+    for name, handler, text in (
+            ('unshipped', command_unshipped, 'list the entries and summaries that production does not have yet'),
+            ('release-gate', command_release_gate, 'fail when the unshipped notes need an editorial summary')):
+        command = commands.add_parser(name, help=text)
+        command.add_argument('--revision', default='HEAD', help='candidate revision (default: HEAD)')
+        command.add_argument('--base', help='explicit base revision; default: the tag of the version production '
+                                            'reports, including its highest -hotfix.N tag')
+        command.add_argument('--production-url', default=PRODUCTION_VERSION_URL, help=argparse.SUPPRESS)
+        if name == 'unshipped':
+            command.add_argument('--json', action='store_true', help='machine-readable output')
+        command.set_defaults(handler=handler)
     return root
 
 
