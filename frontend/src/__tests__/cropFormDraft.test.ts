@@ -144,4 +144,18 @@ describe('crop form draft calculations', () => {
     expect(emptyInheritableValue('growth_duration_days', 42)).toBeUndefined();
     expect(emptyInheritableValue('specific_properties', { synthetic: 1 })).toEqual({});
   });
+
+  it('resets cultivation and safety-margin fields to the inherit value, not the new-crop default', () => {
+    expect(emptyInheritableValue('cultivation_type', 'direct_sowing')).toBe('');
+    expect(emptyInheritableValue('cultivation_types', ['direct_sowing'])).toEqual([]);
+    expect(emptyInheritableValue('sowing_calculation_safety_percent', 15)).toBeNull();
+  });
+
+  it('keeps the new-crop defaults for a crop without an inheritance baseline', () => {
+    expect(buildInitialFormData()).toMatchObject({
+      cultivation_type: 'pre_cultivation',
+      cultivation_types: ['pre_cultivation'],
+      sowing_calculation_safety_percent: 0,
+    });
+  });
 });
