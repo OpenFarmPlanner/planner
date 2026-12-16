@@ -8,10 +8,10 @@ link = "/app/public-library-moderation"
 summary = "In der Prüfung eines Beitrags benennt der Hinweis zum Kulturartnamen jetzt richtig, ob der Sortenname ein anderer Name oder eine Übersetzung der Kulturart ist."
 
 [text.en]
-summary = "When reviewing a contribution, the note about a variety named like its crop type now correctly says whether the name is another name or a translation of the crop type."
+summary = "In the contribution review, the note about a variety named like its crop type now says correctly whether it is another name or a translation."
 
 [text.fr]
-summary = "Lors de l’examen d’une contribution, l’indication sur un nom de variété identique à celui du type de culture précise désormais correctement s’il s’agit d’un autre nom ou d’une traduction."
+summary = "Dans l’examen d’une contribution, l’indication sur un nom de variété identique au type de culture précise bien s’il s’agit d’un autre nom ou d’une traduction."
 
 [text.es]
 summary = "Al revisar una contribución, el aviso sobre una variedad con el nombre del tipo de cultivo indica ahora correctamente si es otro nombre o una traducción."
