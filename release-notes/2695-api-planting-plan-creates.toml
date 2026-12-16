@@ -1,0 +1,32 @@
+id = "2695-api-planting-plan-creates"
+category = "new"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "Verbundene KI-Clients und API-Tokens können jetzt geplante Anbaupläne in bestehenden Saisonen anlegen."
+details = "Vorher prüfen sie dieselben Dinge wie du beim Planen: passende Beete, Fruchtfolge und Zeitfenster. Ein zu volles Beet verhindert das Anlegen. Jeder Aufruf erscheint im Versionsverlauf mit deinem Namen und der Verbindung und lässt sich in einem Schritt rückgängig machen."
+
+[text.en]
+summary = "Connected AI clients and API tokens can now create planned planting plans in existing seasons."
+details = "Before that they run the same checks you see while planning: suitable beds, crop rotation and timing windows. A bed that is too full prevents the create. Each call appears in the version history with your name and the connection and can be undone in one step."
+
+[text.fr]
+summary = "Les clients d'IA connectés et les jetons API peuvent désormais créer des séries planifiées dans des saisons existantes."
+details = "Auparavant, ils effectuent les mêmes contrôles que vous lors de la planification : planches adaptées, rotation des cultures et périodes. Une planche trop pleine empêche la création. Chaque appel apparaît dans l'historique des versions avec votre nom et la connexion et peut être annulé en une étape."
+
+[text.es]
+summary = "Los clientes de IA conectados y los tokens de API ahora pueden crear series planificadas en temporadas existentes."
+details = "Antes hacen las mismas comprobaciones que tú al planificar: bancales adecuados, rotación de cultivos y periodos. Un bancal demasiado lleno impide crearlas. Cada llamada aparece en el historial de versiones con tu nombre y la conexión y se puede deshacer en un solo paso."
+
+[text.it]
+summary = "I client IA collegati e i token API ora possono creare serie pianificate in stagioni esistenti."
+details = "Prima eseguono gli stessi controlli che vedi tu durante la pianificazione: aiuole adatte, rotazione colturale e periodi. Un'aiuola troppo piena impedisce la creazione. Ogni chiamata compare nella cronologia delle versioni con il tuo nome e la connessione e si può annullare in un solo passaggio."
+
+[text.pt]
+summary = "Os clientes de IA ligados e os tokens de API já podem criar séries planeadas em épocas existentes."
+details = "Antes fazem as mesmas verificações que vês ao planear: canteiros adequados, rotação de culturas e períodos. Um canteiro demasiado cheio impede a criação. Cada chamada aparece no histórico de versões com o teu nome e a ligação e pode ser anulada num só passo."
+
+[text.nl]
+summary = "Gekoppelde AI-clients en API-tokens kunnen nu geplande teelten in bestaande seizoenen aanmaken."
+details = "Daarvoor doen ze dezelfde controles die jij bij het plannen ziet: geschikte bedden, vruchtwisseling en perioden. Een te vol bed verhindert het aanmaken. Elke aanroep verschijnt in de versiegeschiedenis met je naam en de verbinding en is in één stap ongedaan te maken."

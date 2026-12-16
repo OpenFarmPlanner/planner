@@ -104,7 +104,7 @@ idempotency, or moderation code.
 
 - **Versioned inventory:** `farm/mcp/registry.py` (`MCP_INVENTORY_VERSION`) maps **100%**
   of the externally accessible public/agent API surface:
-  - **51 ordinary business tools** covering agent context, project crops (list, get,
+  - **56 ordinary business tools** covering agent context, project crops (list, get,
     create, replace, update, soft-delete, delete preview, undelete, history, duplicate
     check, seed-rate constraints, private plant-health mappings, moderated public library
     publish), read-only crop-library contributor views (`list_my_contributions`,
@@ -116,6 +116,13 @@ idempotency, or moderation code.
     `season_id`), suppliers, crop supplier data, seed packages, crop companions, crop task
     templates, and plant families. The `season_id` of the planning tools is an `id` from
     `list_seasons`.
+  - **Planting plans (#2695),** five of the ordinary tools: the read-only checks
+    `suggest_beds`, `check_crop_rotation` and `check_timing_windows` (scope `read`), and
+    `preview_planting_plans` / `create_planting_plans` (scope `write`), which create
+    planned plans in an existing season (at most 50 per call, `request_id` required so a
+    retry never duplicates). Bed capacity blocks; rotation and timing findings are
+    warnings. Each call is one undoable history entry marked with the MCP client name.
+    Contract: [`planting-plan-import-export.md`](planting-plan-import-export.md#api-tokens-and-mcp-connections-2695).
   - **Published crop library for every connection (#2693),** four of the ordinary tools:
     `list_public_crops` and
     `get_public_crop` (scope `read`; filters `q`, `name`, `variety`, `crop_species`,
@@ -141,7 +148,7 @@ idempotency, or moderation code.
 - **Session-only operations stay excluded:** endpoints not opted into `api_token_actions`
   (such as account settings, token/OAuth management, project membership/invitations,
   global history restore, tabular exports, moderation decisions, and currently
-  session-only mutations on planting plans/tasks/structure) are deliberately unreachable
+  session-only mutations on existing planting plans, tasks and structure) are deliberately unreachable
   through MCP. Adding new external capabilities happens on the REST API first
   (`api_token_actions`), never as MCP-only business logic.
 

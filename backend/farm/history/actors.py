@@ -13,7 +13,8 @@ from django.db.models.fields.json import KeyTransform
 from django.http import Http404
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
-from farm.models import BatchOperation, EntityRevision, ProjectMembership
+from farm.agent_api.permissions import get_request_api_token
+from farm.models import BatchOperation, EntityRevision, McpOAuthAccessToken, ProjectMembership
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,38 @@ _revision_account: ContextVar[ProjectRevisionAccount | None] = ContextVar(
 )
 _WRITE_METHODS = {'POST', 'PUT', 'PATCH', 'DELETE'}
 GEOMETRY_SOURCE_REVISION = '_geometry_source_revision'
+
+
+ORIGIN_API_TOKEN = 'api_token'
+ORIGIN_MCP_CONNECTION = 'mcp_connection'
+_ORIGIN_NAME_MAX_LENGTH = 120
+
+
+def request_history_origin(request) -> dict[str, str] | None:
+    """The connection a token request came through, for its project-history entry (#2695).
+
+    ``None`` for a browser session, so manual changes are recorded as before.
+    The name is the API token's label or the MCP client's registered name.
+    """
+    credential = get_request_api_token(request)
+    if credential is None:
+        return None
+    if isinstance(credential, McpOAuthAccessToken):
+        kind, name = ORIGIN_MCP_CONNECTION, credential.grant.client.client_name
+    else:
+        kind, name = ORIGIN_API_TOKEN, credential.name
+    return {'kind': kind, 'name': (name or '').strip()[:_ORIGIN_NAME_MAX_LENGTH]}
+
+
+def history_origin(context: dict | None) -> dict[str, str] | None:
+    """A recorded connection origin from a batch context, ignoring anything malformed."""
+    origin = (context or {}).get('origin')
+    if not isinstance(origin, dict):
+        return None
+    kind, name = origin.get('kind'), origin.get('name')
+    if kind not in (ORIGIN_API_TOKEN, ORIGIN_MCP_CONNECTION) or not isinstance(name, str):
+        return None
+    return {'kind': kind, 'name': name}
 
 
 @contextmanager

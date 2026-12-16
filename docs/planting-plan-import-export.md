@@ -152,9 +152,11 @@ actual planting date. Duplicates are skipped and reported in the preview.
 
 ## Atomic execution, scale, and history undo
 
-- Endpoints are **session-only** (`POST /api/planting-plan-imports/preview/`
-  and `POST /api/planting-plan-imports/apply/`) and intentionally excluded from
-  external API token / MCP write actions.
+- The endpoints are `POST /api/planting-plan-imports/preview/` and
+  `POST /api/planting-plan-imports/apply/`. Browser sessions use them for the
+  full file import; `write` API tokens and MCP connections reach them under the
+  narrower contract described in
+  [API tokens and MCP connections](#api-tokens-and-mcp-connections-2695).
 - The backend revalidates the payload immediately before committing inside a
   single atomic transaction (`execute_import_request`,
   `source="planting_plan_import"`).
@@ -167,3 +169,64 @@ actual planting date. Duplicates are skipped and reported in the preview.
   their generated tasks, and any seasons created by the import** in one step,
   while guarding against deleting a created season if external plans or edits
   were added to it afterwards.
+
+## API tokens and MCP connections (#2695)
+
+`write` and `delete` API tokens and MCP connections create **planned**
+planting plans through the same preview and apply endpoints (MCP tools
+`preview_planting_plans` and `create_planting_plans`). `read` credentials get
+403 on both; they can still call the read-only checks the app uses while
+planning: `GET /api/planting-plans/bed-suggestions/` (`suggest_beds`),
+`GET /api/planting-plans/rotation-check/` (`check_crop_rotation`) and
+`GET /api/planting-plans/timing-window-check/` (`check_timing_windows`).
+Creating or editing a single plan (`POST`/`PATCH /api/planting-plans/`) and
+the remaining-area endpoint stay session-only; changing an existing plan is a
+later step of #2695.
+
+The token contract is enforced on the server, in
+`farm/services/planting_plan_import/credential_rules.py` and the import views,
+and never changes what a browser session may import:
+
+- **At most 50 rows per call** (`CREDENTIAL_MAX_PLANS`), refused as a whole
+  with `planting_plan_import_too_large` above that. Writes draw on the owner's
+  shared write budget like any other token write.
+- **Existing seasons only.** `confirm_create_seasons` is refused with
+  `planting_plan_import_seasons_not_allowed`, a row in a date range without a
+  season is a `season_not_found` row error, and an `X-Season-Id` (MCP
+  `season_id`) of another project is refused. The messages name the next step
+  (`list_seasons`, or creating the season in the app).
+- **Planned plans only.** Every row needs a crop, a bed (`bed_id` or a bed
+  path), a planned planting date and `area_usage_sqm` (or `bed_share`), so the
+  bed capacity check always runs. Actual dates, history rows,
+  `rotation_conflict_accepted` and any key outside the documented row fields
+  are row errors, not silently ignored.
+- **Bound project only.** Crop and bed IDs resolve only in the token's
+  project; `source_project_id` is ignored and an `expected_project_id` or
+  `X-Project-Id` of another project is refused. Unknown or ambiguous names
+  return their candidates (`resolution_items`) and the row is created only
+  after the caller picks one through `resolutions`.
+- **Bed capacity blocks; rotation and timing inform.** Capacity is checked in
+  the call and against saved plans, again under the project lock on apply, and
+  once more by the planting-plan save rule after writing; a shortage on any
+  row rolls the whole call back (`bed_capacity_exceeded`, with `row_index` and
+  the free area). Crop-rotation findings (`rotation_conflict`) and timing
+  windows the date falls outside of (`timing_window_outside`) are returned as
+  row warnings and never block.
+- **Retries never duplicate.** `request_id` (a UUID) is required on apply.
+  Sending the same `request_id` with the same rows returns the first result
+  without writing again; the same `request_id` with other rows is refused
+  (`crop_import_operation_unavailable`). A fresh `request_id` for rows that
+  were already created reports them as duplicates. When another change holds
+  the project lock the call returns the retryable `layout_allocation_busy`;
+  nothing was saved, so the same `request_id` can be sent again.
+- **Outcome per row.** The apply result lists every row with its status and,
+  for created rows, the new `planting_plan_id`, plus any unresolved
+  references.
+
+Every successful call is one `BatchOperation` in the project history, undone
+in one step like a file import. The batch context records the connection as
+`origin` (`{"kind": "api_token" | "mcp_connection", "name": ...}`: the token
+name or the MCP client name), and the history list exposes it as
+`actor_origin`, so the entry reads "Martin via Planungsskript" in the app. No
+model field was added for this.
+

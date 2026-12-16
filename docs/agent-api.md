@@ -105,7 +105,7 @@ Three scopes:
 | Scope | HTTP methods | May do |
 |---|---|---|
 | `read` | `GET`, `HEAD`, `OPTIONS` | read the bound project's data |
-| `write` | `read` + `POST`, `PUT`, `PATCH` | additionally create and update crops, and run imports |
+| `write` | `read` + `POST`, `PUT`, `PATCH` | additionally create and update crops, run imports, and create planned planting plans |
 | `delete` | `write` + allowlisted `DELETE` | additionally soft-delete and restore crops |
 
 Reachable endpoints (everything else returns 403 for tokens):
@@ -129,6 +129,8 @@ Reachable endpoints (everything else returns 403 for tokens):
 | `GET /api/agent/context/` | ✅ | ✅ | ✅ |
 | `GET /api/suppliers/`, `/seed-packages/`, `/crop-supplier-data/`, `/crop-companions/` | ✅ | ✅ | ✅ |
 | `GET /api/locations/`, `/fields/`, `/beds/`, `/seasons/`, `/planting-plans/`, `/tasks/` | ✅ | ✅ | ✅ |
+| `GET /api/planting-plans/bed-suggestions/`, `/rotation-check/`, `/timing-window-check/` | ✅ | ✅ | ✅ |
+| `POST /api/planting-plan-imports/preview/`, `POST /api/planting-plan-imports/apply/` (planned plans, at most 50 per call) | ❌ | ✅ | ✅ |
 | `GET /api/agent/openapi.json` | ✅ | ✅ | ✅ |
 
 ### Seasons
@@ -145,6 +147,21 @@ Pass a season `id` as the `X-Season-Id` header (MCP: `season_id`) to
 plans carried into it from other seasons (an unknown ID returns an empty list)
 and tasks are those of that season. Without it nothing is filtered by season and
 the lists cover all seasons; the API never picks a default season.
+
+### Planting plans (#2695)
+
+`write` tokens create **planned** planting plans in existing seasons through
+the planting-plan import endpoints: preview first, then apply with a
+`request_id` (UUID) so a retry never creates a plan twice. At most 50 rows per
+call; each row names a crop, a bed, a planned planting date and an area. Bed
+capacity blocks a row and rolls the call back; crop-rotation and timing-window
+findings are returned as warnings and never block. Seasons are not created,
+actual dates and history rows are refused, and `rotation_conflict_accepted`
+cannot be set. The bed suggestions, rotation check and timing-window check the
+app uses while planning are readable with every scope. Each call is one
+undoable entry in the project history, marked with the token name. Changing
+or deleting an existing plan is still session-only. Full contract:
+[`planting-plan-import-export.md`](./planting-plan-import-export.md#api-tokens-and-mcp-connections-2695).
 
 ### Crop library for every token (#2693)
 
@@ -745,8 +762,9 @@ naming the same crop is blocked with `duplicate_in_payload`.
   crops. Suppliers, locations, fields, beds, planting plans, tasks, projects,
   members, invitations, and account areas still cannot be deleted or restored
   with any token. Global history restore remains session-only.
-- **Read-only supporting data.** Suppliers, locations, fields, beds, planting
-  plans, and tasks can be read but not changed with a token. An import can
+- **Read-only supporting data.** Suppliers, locations, fields, beds and tasks
+  can be read but not changed with a token. Planting plans can be created
+  (planned plans in existing seasons) but not changed or deleted. An import can
   create suppliers indirectly through `supplier_name`, `supplier_offers` and
   `supplier_names`, but there is no supplier write endpoint.
 - **Three coarse scopes only.** There is no separate per-field or per-resource

@@ -67,7 +67,7 @@ export function ProjectHistoryDialog({
         <PersonOutlineIcon sx={{ fontSize: 14, mt: 0.5, color: 'text.secondary', flexShrink: 0 }} />
         <Typography component="span" variant="caption" sx={{ fontWeight: 600, color: 'text.secondary', minWidth: 0, overflowWrap: 'anywhere' }}>
           {t('commandPalette.historyBy', {
-            actor: getHistoryActorLabel(entry, t('commandPalette.unknownUser')),
+            actor: getHistoryActorLabel(entry, t('commandPalette.unknownUser'), tCrops),
           })}
         </Typography>
       </Box>

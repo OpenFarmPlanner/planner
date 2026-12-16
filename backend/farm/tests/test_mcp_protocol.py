@@ -11,6 +11,7 @@ import json
 from contextlib import ExitStack, contextmanager
 from datetime import date
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -31,6 +32,7 @@ from accounts.throttling import (
 from crops.models import CropSpecies, CropSpeciesTranslation
 from farm.agent_api.throttling import ApiTokenReadRateThrottle, LibraryAdminTokenWriteRateThrottle
 from farm.models import (
+    BatchOperation,
     Bed,
     Crop,
     EntityRevision,
@@ -869,3 +871,125 @@ class McpSharedThrottlingTests(McpProtocolTestBase):
             read_ok = self._call_tool(mcp_oauth, 'list_crops')
             self.assertEqual(read_ok.status_code, 200)
             self.assertFalse(read_ok.data['result']['isError'])
+
+
+class McpPlantingPlanTests(McpProtocolTestBase):
+    """Finding beds, checking and creating planned planting plans over MCP (#2695)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.spring_season = Season.objects.create(
+            project=self.project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+        )
+        self.lettuce = Crop.objects.create(
+            project=self.project, name='Kopfsalat', cultivation_types=['direct_sowing'],
+            growth_duration_days=50, harvest_duration_days=14,
+        )
+
+    def _payload(self, response) -> dict:
+        self.assertFalse(response.data['result']['isError'], response.data)
+        return response.data['result']['structuredContent']
+
+    def test_three_lettuce_successions_two_weeks_apart_end_to_end(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+
+        seasons = self._payload(self._call_tool(client, 'list_seasons'))['results']
+        season_id = next(row['id'] for row in seasons if row['label'] == '2031')
+        suggestions = self._payload(self._call_tool(client, 'suggest_beds', {
+            'crop_id': self.lettuce.id, 'planting_date': '2031-04-01', 'area_sqm': 5,
+        }))
+        bed_id = next(row['bed_id'] for row in suggestions['results'] if row['has_enough_area'])
+        rows = [
+            {'crop': 'Kopfsalat', 'bed_id': bed_id, 'planned_planting_date': day,
+             'area_usage_sqm': 5}
+            for day in ('2031-04-01', '2031-04-15', '2031-04-29')
+        ]
+        preview = self._payload(self._call_tool(
+            client, 'preview_planting_plans', {'season_id': season_id, 'plans': rows},
+        ))
+        created = self._payload(self._call_tool(client, 'create_planting_plans', {
+            'season_id': season_id, 'plans': rows, 'request_id': str(uuid4()),
+            'expected_project_id': self.project.id,
+        }))
+
+        self.assertEqual(bed_id, self.bed.id)
+        self.assertEqual(preview['summary']['create'], 3)
+        self.assertEqual(created['created_count'], 3)
+        created_ids = {row['planting_plan_id'] for row in created['items']}
+        rest_client, _ = self._pat_client(scope=ProjectApiToken.SCOPE_READ)
+        listed = rest_client.get('/api/planting-plans/', HTTP_X_SEASON_ID=str(season_id))
+        self.assertEqual(listed.status_code, 200, listed.data)
+        read_back = {
+            row['id']: (row['crop'], row['bed'], row['planting_date'], row['area_usage_sqm'])
+            for row in listed.data['results']
+        }
+        self.assertEqual(set(read_back), created_ids)
+        self.assertEqual(
+            sorted(read_back.values(), key=lambda value: value[2]),
+            [
+                (self.lettuce.id, self.bed.id, day, '5.00')
+                for day in ('2031-04-01', '2031-04-15', '2031-04-29')
+            ],
+        )
+        batch = BatchOperation.objects.get(pk=created['batch_id'])
+        self.assertEqual(
+            batch.context['origin'], {'kind': 'mcp_connection', 'name': 'Test MCP Client'},
+        )
+
+    def test_read_connection_runs_checks_but_cannot_create(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
+        names = {tool['name'] for tool in self._rpc(client, 'tools/list').data['result']['tools']}
+        row = {
+            'crop': 'Kopfsalat', 'bed_id': self.bed.id, 'planned_planting_date': '2031-04-01',
+            'area_usage_sqm': 5,
+        }
+
+        checks = [
+            self._call_tool(client, 'suggest_beds', {
+                'crop_id': self.lettuce.id, 'planting_date': '2031-04-01',
+            }),
+            self._call_tool(client, 'check_crop_rotation', {
+                'crop_id': self.lettuce.id, 'bed_id': self.bed.id, 'planting_date': '2031-04-01',
+            }),
+            self._call_tool(client, 'check_timing_windows', {
+                'crop_id': self.lettuce.id, 'planting_date': '2031-04-01',
+            }),
+        ]
+        writes = [
+            self._call_tool(client, 'preview_planting_plans', {
+                'season_id': self.spring_season.id, 'plans': [row],
+            }),
+            self._call_tool(client, 'create_planting_plans', {
+                'season_id': self.spring_season.id, 'plans': [row], 'request_id': str(uuid4()),
+            }),
+        ]
+
+        self.assertTrue(
+            {'suggest_beds', 'check_crop_rotation', 'check_timing_windows'} <= names,
+        )
+        self.assertTrue({'preview_planting_plans', 'create_planting_plans'}.isdisjoint(names))
+        for response in checks:
+            self._payload(response)
+        for response in writes:
+            self.assertTrue(response.data['result']['isError'])
+            self.assertEqual(response.data['result']['structuredContent']['status'], 403)
+        self.assertFalse(
+            PlantingPlan.objects.filter(project=self.project, season=self.spring_season).exists(),
+        )
+
+    def test_create_tool_tells_agents_how_retries_and_findings_work(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        tools = {
+            tool['name']: tool
+            for tool in self._rpc(client, 'tools/list').data['result']['tools']
+        }
+
+        create = tools['create_planting_plans']
+        self.assertEqual(
+            set(create['inputSchema']['required']), {'plans', 'request_id'},
+        )
+        self.assertIn('season_id', create['inputSchema']['properties'])
+        self.assertIn('request_id', create['description'])
+        self.assertIn('preview_planting_plans', create['description'])
+        self.assertFalse(create['annotations']['destructiveHint'])
+        self.assertTrue(tools['preview_planting_plans']['annotations']['readOnlyHint'])

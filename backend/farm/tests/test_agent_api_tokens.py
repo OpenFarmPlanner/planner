@@ -13,7 +13,11 @@ from farm.agent_api.authentication import (
 )
 from farm.models import (
     API_TOKEN_PREFIX,
+    Bed,
     Crop,
+    Field,
+    Location,
+    PlantingPlan,
     Project,
     ProjectApiToken,
     ProjectMembership,
@@ -598,6 +602,97 @@ class ApiTokenForbiddenSurfaceTests(ApiTokenTestBase):
             '/api/history/project/restore/', {'history_id': 1}, format='json'
         )
         self.assertEqual(response.status_code, 403)
+
+
+class ApiTokenPlantingPlanCheckTests(ApiTokenTestBase):
+    """The planning dialog's checks are read-only token actions; plan writes are not (#2695)."""
+
+    def setUp(self):
+        super().setUp()
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+        )
+        location = Location.objects.create(project=self.project, name='Hof')
+        field = Field.objects.create(project=self.project, location=location, name='Feld')
+        self.bed = Bed.objects.create(project=self.project, field=field, name='Beet', area_sqm=10)
+        foreign_location = Location.objects.create(project=self.foreign_project, name='Fremd')
+        foreign_field = Field.objects.create(
+            project=self.foreign_project, location=foreign_location, name='F',
+        )
+        self.foreign_bed = Bed.objects.create(
+            project=self.foreign_project, field=foreign_field, name='Beet', area_sqm=10,
+        )
+        self.plan = PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.crop, bed=self.bed,
+            planting_date=date(2031, 4, 1), area_usage_sqm=4,
+        )
+        _, raw_token = self.issue_token(scope=ProjectApiToken.SCOPE_READ)
+        self.client = self.bearer_client(raw_token)
+
+    def _params(self, **extra):
+        return {'crop_id': self.crop.id, 'planting_date': '2031-05-01', **extra}
+
+    def test_read_token_runs_every_check(self):
+        suggestions = self.client.get(
+            '/api/planting-plans/bed-suggestions/',
+            self._params(area_sqm='3', planting_date='2031-04-01'),
+        )
+        rotation = self.client.get(
+            '/api/planting-plans/rotation-check/', self._params(bed_id=self.bed.id),
+        )
+        timing = self.client.get(
+            '/api/planting-plans/timing-window-check/', self._params(bed_id=self.bed.id),
+        )
+
+        self.assertEqual(suggestions.status_code, 200, suggestions.data)
+        self.assertEqual([row['bed_id'] for row in suggestions.data['results']], [self.bed.id])
+        self.assertEqual(suggestions.data['results'][0]['bed_name'], 'Beet')
+        self.assertEqual(suggestions.data['results'][0]['free_area_sqm'], 6.0)
+        self.assertEqual(rotation.status_code, 200, rotation.data)
+        self.assertIn('status', rotation.data)
+        self.assertEqual(timing.status_code, 200, timing.data)
+        self.assertEqual(timing.data['timing_window_findings'], [])
+
+    def test_checks_refuse_crops_and_beds_of_other_projects(self):
+        foreign_crop = self._params(crop_id=self.foreign_crop.id)
+        for url in (
+            '/api/planting-plans/bed-suggestions/',
+            '/api/planting-plans/timing-window-check/',
+        ):
+            self.assertEqual(self.client.get(url, foreign_crop).status_code, 404, url)
+        self.assertEqual(
+            self.client.get(
+                '/api/planting-plans/rotation-check/', self._params(bed_id=self.foreign_bed.id),
+            ).status_code,
+            404,
+        )
+
+    def test_plan_writes_and_other_planning_actions_stay_closed(self):
+        _, raw_write = self.issue_token(scope=ProjectApiToken.SCOPE_WRITE)
+        write_client = self.bearer_client(raw_write)
+        body = {
+            'crop': self.crop.id, 'bed': self.bed.id, 'season': self.season.id,
+            'planting_date': '2031-06-01', 'area_usage_sqm': 1,
+        }
+
+        for client in (self.client, write_client):
+            self.assertEqual(
+                client.post('/api/planting-plans/', body, format='json').status_code, 403,
+            )
+            self.assertEqual(
+                client.patch(
+                    f'/api/planting-plans/{self.plan.id}/', {'notes': 'x'}, format='json',
+                ).status_code,
+                403,
+            )
+            self.assertEqual(
+                client.get(
+                    '/api/planting-plans/remaining-area/',
+                    {'bed_id': self.bed.id, 'start_date': '2031-05-01'},
+                ).status_code,
+                403,
+            )
+        self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
 
 
 class ApiTokenProjectIsolationTests(ApiTokenTestBase):

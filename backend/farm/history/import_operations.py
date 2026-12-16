@@ -191,13 +191,18 @@ def _record_changes(
 
 
 def _create_import_batch(
-    project: Project, identifier: UUID, actor_id: int, actor_label: str
+    project: Project,
+    identifier: UUID,
+    actor_id: int,
+    actor_label: str,
+    context: dict[str, Any] | None = None,
 ) -> BatchOperation:
     try:
         with transaction.atomic():
             return start_batch_operation(
                 project=project,
                 operation_type=BatchOperation.TYPE_CROP_IMPORT,
+                context=dict(context or {}),
                 user_name=actor_label,
                 request_id=identifier,
                 initiated_by_id=actor_id,
@@ -290,8 +295,13 @@ def execute_import_request(
     phase: str | None,
     run: Callable[[], dict[str, Any]],
     request_fingerprint: str | None = None,
+    context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """One logical client UUID groups all HTTP batches without timestamp heuristics."""
+    """One logical client UUID groups all HTTP batches without timestamp heuristics.
+
+    ``context`` seeds the context of a new import group, for example the
+    connection ``origin`` of an API token or MCP request (#2695).
+    """
     if request_id is None:
         return run()
     try:
@@ -304,7 +314,7 @@ def execute_import_request(
         if batch is None:
             if phase not in (None, "crops", "finalize"):
                 raise ImportOperationConflict("unknown import operation")
-            batch = _create_import_batch(project, identifier, actor_id, actor_label)
+            batch = _create_import_batch(project, identifier, actor_id, actor_label, context)
             if request_fingerprint is not None:
                 batch.context[_REQUEST_FINGERPRINT] = request_fingerprint
         else:

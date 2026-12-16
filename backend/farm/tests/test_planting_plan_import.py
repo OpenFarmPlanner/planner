@@ -20,6 +20,7 @@ from farm.models import (
     BatchOperation,
     Bed,
     Crop,
+    CropTimingWindow,
     Field,
     Location,
     PlantingPlan,
@@ -30,6 +31,7 @@ from farm.models import (
     SeasonPattern,
     Task,
 )
+from farm.services.crop_inheritance import GeneralCropIdentityConflict
 from farm.tests.test_user_write_throttle import PRODUCTION_THROTTLES
 
 User = get_user_model()
@@ -522,7 +524,7 @@ class PlantingPlanImportTests(APITestCase):
         self.assertEqual(blocked_rev.status_code, status.HTTP_409_CONFLICT)
         self.assertTrue(Season.objects.filter(pk=created_season.pk).exists())
 
-    def test_cross_project_internal_ids_never_attach_and_session_only_auth(self) -> None:
+    def test_cross_project_internal_ids_never_attach_and_read_tokens_cannot_import(self) -> None:
         other_loc = Location.objects.create(project=self.other_project, name='Other')
         other_field = Field.objects.create(project=self.other_project, location=other_loc, name='F')
         other_bed = Bed.objects.create(project=self.other_project, field=other_field, name='B')
@@ -565,21 +567,21 @@ class PlantingPlanImportTests(APITestCase):
         )
         self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
 
-        # API token denied (session-only endpoint).
+        # A read token can neither preview nor create (#2695 opened both to write tokens).
         _token, raw_key = ProjectApiToken.create_token(
-            project=self.project, user=self.user, name='Agent', scope=ProjectApiToken.SCOPE_WRITE,
+            project=self.project, user=self.user, name='Agent', scope=ProjectApiToken.SCOPE_READ,
         )
         self.client.force_authenticate(user=None)
-        token_resp = self.client.post(
-            PREVIEW_URL,
-            {'plans': [{'crop': 'Tomate'}]},
-            format='json',
-            HTTP_AUTHORIZATION=f'Bearer {raw_key}',
-            **headers,
-        )
-        self.assertIn(
-            token_resp.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
-        )
+        for url in (PREVIEW_URL, APPLY_URL):
+            token_resp = self.client.post(
+                url,
+                {'plans': [{'crop': 'Tomate'}], 'request_id': str(uuid4())},
+                format='json',
+                HTTP_AUTHORIZATION=f'Bearer {raw_key}',
+                **headers,
+            )
+            self.assertEqual(token_resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(PlantingPlan.objects.filter(project=self.project).exists())
 
     def test_2000_row_multi_season_import_passes_within_user_write_throttle(self) -> None:
         # 200 beds x 4 seasons (2024-2027) -> 2000 rows in one atomic write request.
@@ -632,3 +634,469 @@ class PlantingPlanImportTests(APITestCase):
         self.assertEqual(applied.data['season_count'], 3)
         self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 2000)
         self.assertEqual(Season.objects.filter(project=self.project).count(), 4)
+
+
+class PlantingPlanImportTokenTests(APITestCase):
+    """The import endpoints under the API-token and MCP contract (#2695)."""
+
+    def setUp(self) -> None:
+        cache.clear()
+        self.user = User.objects.create_user(
+            username='plan_agent_owner', password='pw', email='plan_agent_owner@example.org',
+            first_name='Martin',
+        )
+        self.project = Project.objects.create(name='Agent Farm', slug='agent-farm-import')
+        ProjectMembership.objects.create(
+            project=self.project, user=self.user, role=ProjectMembership.ROLE_ADMIN,
+        )
+        self.other_project = Project.objects.create(name='Foreign Farm', slug='foreign-plan-farm')
+        self.season = Season.objects.create(
+            project=self.project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+        )
+        self.previous_season = Season.objects.create(
+            project=self.project, start_date=date(2030, 1, 1), end_date=date(2030, 12, 31),
+        )
+        self.past_season = Season.objects.create(
+            project=self.project, start_date=date(2025, 1, 1), end_date=date(2025, 12, 31),
+        )
+        loc = Location.objects.create(project=self.project, name='Main Site')
+        self.field_a = Field.objects.create(project=self.project, location=loc, name='Parcel A')
+        field_b = Field.objects.create(project=self.project, location=loc, name='Parcel B')
+        self.bed_a1 = Bed.objects.create(
+            project=self.project, field=self.field_a, name='Bed 1', area_sqm=Decimal('12.0'),
+        )
+        self.bed_b1 = Bed.objects.create(
+            project=self.project, field=field_b, name='Bed 1', area_sqm=Decimal('12.0'),
+        )
+        self.bed_a2 = Bed.objects.create(
+            project=self.project, field=self.field_a, name='Bed 2', area_sqm=Decimal('12.0'),
+        )
+        family, _ = PlantFamily.objects.get_or_create(
+            botanical_name='Solanaceae', defaults={'default_rotation_break_years': 3},
+        )
+        self.tomato = Crop.objects.create(
+            project=self.project, name='Tomate', crop_family=family,
+            cultivation_types=['pre_cultivation'], growth_duration_days=70,
+            harvest_duration_days=45,
+        )
+        self.lettuce = Crop.objects.create(
+            project=self.project, name='Kopfsalat', cultivation_types=['direct_sowing'],
+            growth_duration_days=50, harvest_duration_days=14,
+        )
+        self.foreign_crop = Crop.objects.create(project=self.other_project, name='Kopfsalat')
+        foreign_loc = Location.objects.create(project=self.other_project, name='Foreign')
+        foreign_field = Field.objects.create(
+            project=self.other_project, location=foreign_loc, name='F',
+        )
+        self.foreign_bed = Bed.objects.create(
+            project=self.other_project, field=foreign_field, name='Bed 1', area_sqm=Decimal('50'),
+        )
+        self.foreign_season = Season.objects.create(
+            project=self.other_project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+        )
+        self.token, raw = ProjectApiToken.create_token(
+            project=self.project, user=self.user, name='Planungsskript',
+            scope=ProjectApiToken.SCOPE_WRITE,
+        )
+        self.headers = {
+            'HTTP_AUTHORIZATION': f'Bearer {raw}', 'HTTP_X_SEASON_ID': str(self.season.pk),
+        }
+
+    def _row(self, **overrides: object) -> dict[str, object]:
+        return {
+            'parcel': 'Parcel A', 'bed': 'Bed 2', 'crop': 'Kopfsalat',
+            'planned_planting_date': '2031-04-01', 'area_usage_sqm': 4, **overrides,
+        }
+
+    def _preview(self, plans: list[dict[str, object]], **body: object):
+        return self.client.post(
+            PREVIEW_URL, {'plans': plans, **body}, format='json', **self.headers,
+        )
+
+    def _apply(self, plans: list[dict[str, object]], request_id: str | None = None, **body: object):
+        return self.client.post(
+            APPLY_URL,
+            {'plans': plans, 'request_id': request_id or str(uuid4()), **body},
+            format='json',
+            **self.headers,
+        )
+
+    def _plans(self):
+        return PlantingPlan.objects.filter(project=self.project)
+
+    def _error_codes(self, row: dict) -> list[str]:
+        return [issue['code'] for issue in row['errors']]
+
+    def test_create_records_one_undoable_history_entry_named_after_the_token(self) -> None:
+        plans = [
+            self._row(planned_planting_date=f'2031-04-{day:02d}') for day in (1, 15, 29)
+        ]
+
+        preview = self._preview(plans)
+        applied = self._apply(plans)
+
+        self.assertEqual(preview.status_code, status.HTTP_200_OK, preview.data)
+        self.assertEqual(preview.data['summary']['create'], 3)
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertEqual(applied.data['created_count'], 3)
+        created_ids = [row['planting_plan_id'] for row in applied.data['items']]
+        self.assertEqual([row['status'] for row in applied.data['items']], ['created'] * 3)
+        self.assertEqual(
+            sorted(created_ids), sorted(self._plans().values_list('pk', flat=True)),
+        )
+        batch = BatchOperation.objects.get(pk=applied.data['batch_id'])
+        self.assertEqual(batch.user_name, 'Martin')
+        self.assertEqual(batch.context['origin'], {'kind': 'api_token', 'name': 'Planungsskript'})
+
+        self.client.force_authenticate(self.user)
+        session_headers = {'HTTP_X_PROJECT_ID': str(self.project.pk)}
+        history = self.client.get('/api/history/project/', **session_headers)
+        group = next(entry for entry in history.data if entry.get('batch_id') == batch.pk)
+        self.assertEqual(group['actor_label'], 'Martin')
+        self.assertEqual(group['actor_origin'], {'kind': 'api_token', 'name': 'Planungsskript'})
+        self.assertTrue(all(
+            child['actor_origin']['name'] == 'Planungsskript' for child in group['children']
+        ))
+        self.assertEqual(
+            [child['object_type'] for child in group['children']].count('planting_plan'), 3,
+        )
+
+        reverted = self.client.post(
+            f'/api/history/batch/{batch.pk}/revert/', **session_headers,
+        )
+        self.assertEqual(reverted.status_code, status.HTTP_200_OK, reverted.data)
+        self.assertFalse(self._plans().exists())
+        self.assertFalse(Task.objects.filter(project=self.project).exists())
+
+    def test_manual_import_history_entries_carry_no_connection(self) -> None:
+        self.client.force_authenticate(self.user)
+        session_headers = {
+            'HTTP_X_PROJECT_ID': str(self.project.pk), 'HTTP_X_SEASON_ID': str(self.season.pk),
+        }
+        applied = self.client.post(
+            APPLY_URL, {'plans': [self._row()]}, format='json', **session_headers,
+        )
+
+        self.assertEqual(applied.status_code, status.HTTP_200_OK, applied.data)
+        self.assertNotIn('items', applied.data)
+        batch = BatchOperation.objects.get(pk=applied.data['batch_id'])
+        self.assertNotIn('origin', batch.context)
+        history = self.client.get('/api/history/project/', **session_headers)
+        group = next(entry for entry in history.data if entry.get('batch_id') == batch.pk)
+        self.assertNotIn('actor_origin', group)
+        self.assertNotIn('actor_origin', group['children'][0])
+
+    def test_same_request_id_never_creates_duplicates(self) -> None:
+        request_id = str(uuid4())
+        plans = [self._row()]
+
+        first = self._apply(plans, request_id)
+        again = self._apply(plans, request_id)
+        reused_for_other_rows = self._apply(
+            [self._row(planned_planting_date='2031-05-01')], request_id,
+        )
+        fresh_identifier = self._apply(plans)
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK, first.data)
+        self.assertEqual(again.status_code, status.HTTP_200_OK, again.data)
+        self.assertEqual(again.data, first.data)
+        self.assertEqual(reused_for_other_rows.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(fresh_identifier.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(
+            fresh_identifier.data['preview']['items'][0]['warnings'][0]['code'],
+            'duplicate_existing',
+        )
+        self.assertEqual(self._plans().count(), 1)
+
+    def test_apply_requires_a_request_id(self) -> None:
+        response = self.client.post(
+            APPLY_URL, {'plans': [self._row()]}, format='json', **self.headers,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'request_id_required')
+        self.assertIn('retry', response.data['detail'])
+        self.assertFalse(self._plans().exists())
+
+    def test_more_than_fifty_rows_are_refused_with_the_limit(self) -> None:
+        rows = [self._row(area_usage_sqm=0.1) for _ in range(51)]
+
+        for response in (self._preview(rows), self._apply(rows)):
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertEqual(response.data['code'], 'planting_plan_import_too_large')
+            self.assertEqual(response.data['max_plans'], 50)
+            self.assertIn('Split', response.data['detail'])
+        self.assertEqual(self._preview(rows[:50]).status_code, status.HTTP_200_OK)
+        self.assertFalse(self._plans().exists())
+
+    def test_season_creation_and_foreign_or_missing_seasons_are_refused(self) -> None:
+        confirmed = self._apply(
+            [self._row(season='2032', planned_planting_date='2032-04-01')],
+            confirm_create_seasons=['2032-01-01'],
+        )
+        missing = self._apply([self._row(season='2032', planned_planting_date='2032-04-01')])
+        foreign_header = self.client.post(
+            PREVIEW_URL, {'plans': [self._row()]}, format='json',
+            **{**self.headers, 'HTTP_X_SEASON_ID': str(self.foreign_season.pk)},
+        )
+
+        self.assertEqual(confirmed.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(confirmed.data['code'], 'planting_plan_import_seasons_not_allowed')
+        self.assertIn('list_seasons', confirmed.data['detail'])
+        self.assertEqual(missing.status_code, status.HTTP_409_CONFLICT)
+        row = missing.data['preview']['items'][0]
+        self.assertEqual(self._error_codes(row), ['season_not_found'])
+        self.assertIn('list_seasons', row['errors'][0]['detail'])
+        self.assertEqual(missing.data['preview']['missing_seasons'], [])
+        self.assertEqual(foreign_header.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(foreign_header.data['code'], 'season_not_found')
+        self.assertFalse(
+            Season.objects.filter(project=self.project, start_date__year=2032).exists(),
+        )
+        self.assertFalse(self._plans().exists())
+
+    def test_actual_dates_history_rows_and_refused_fields_name_the_next_step(self) -> None:
+        cases = {
+            'actual_dates_not_allowed': self._row(actual_planting_date='2031-04-02'),
+            'history_row_not_allowed': self._row(
+                season='2025', planned_planting_date='2025-04-01',
+            ),
+            'rotation_conflict_accepted_not_allowed': self._row(rotation_conflict_accepted=True),
+            'field_not_allowed': self._row(quantity=40),
+            'crop_required': self._row(crop=''),
+            'bed_required': self._row(parcel='', bed=''),
+            'planting_date_required': self._row(planned_planting_date=''),
+            'area_required': self._row(area_usage_sqm=None),
+        }
+        next_steps = {
+            'actual_dates_not_allowed': 'app',
+            'history_row_not_allowed': 'app',
+            'rotation_conflict_accepted_not_allowed': 'decided in the app',
+            'field_not_allowed': 'Remove',
+            'crop_required': 'list_crops',
+            'bed_required': 'suggest_beds',
+            'planting_date_required': 'planned_planting_date',
+            'area_required': 'suggest_beds',
+        }
+
+        response = self._apply(list(cases.values()))
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        items = response.data['preview']['items']
+        for (code, _row), item in zip(cases.items(), items, strict=True):
+            with self.subTest(code=code):
+                self.assertEqual(item['status'], 'error')
+                issue = next(issue for issue in item['errors'] if issue['code'] == code)
+                self.assertIn(next_steps[code], issue['detail'])
+        self.assertFalse(self._plans().exists())
+
+    def test_session_import_keeps_actual_dates_history_and_bed_only_rows(self) -> None:
+        self.client.force_authenticate(self.user)
+        response = self.client.post(
+            PREVIEW_URL,
+            {'plans': [
+                self._row(actual_planting_date='2031-04-02'),
+                self._row(season='2025', planned_planting_date='2025-04-01'),
+                self._row(crop='', planned_planting_date='2031-06-01'),
+                self._row(area_usage_sqm=None, planned_planting_date='2031-07-01'),
+            ]},
+            format='json',
+            HTTP_X_PROJECT_ID=str(self.project.pk),
+            HTTP_X_SEASON_ID=str(self.season.pk),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['summary']['create'], 4)
+        self.assertEqual(response.data['summary']['history_rows'], 1)
+
+    def test_unknown_and_ambiguous_names_return_candidates_and_need_a_choice(self) -> None:
+        plans = [
+            self._row(crop='Eisbergsalat'),
+            self._row(parcel='', bed='Bed 1', planned_planting_date='2031-05-01'),
+        ]
+
+        blocked = self._apply(plans)
+        crops = blocked.data['preview']['unresolved_references']['crops']
+        beds = blocked.data['preview']['unresolved_references']['beds']
+
+        self.assertEqual(blocked.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(crops[0]['kind'], 'unknown')
+        self.assertIn(
+            self.lettuce.pk, [candidate['id'] for candidate in crops[0]['candidates']],
+        )
+        self.assertNotIn(
+            self.foreign_crop.pk, [candidate['id'] for candidate in crops[0]['candidates']],
+        )
+        self.assertEqual(beds[0]['kind'], 'ambiguous')
+        self.assertEqual(
+            {candidate['id'] for candidate in beds[0]['candidates']},
+            {self.bed_a1.pk, self.bed_b1.pk},
+        )
+        self.assertFalse(self._plans().exists())
+
+        chosen = self._apply(plans, resolutions={
+            'crops': {crops[0]['source_key']: self.lettuce.pk},
+            'beds': {beds[0]['source_key']: self.bed_b1.pk},
+        })
+
+        self.assertEqual(chosen.status_code, status.HTTP_200_OK, chosen.data)
+        self.assertEqual(
+            sorted(self._plans().values_list('bed_id', flat=True)),
+            sorted([self.bed_a2.pk, self.bed_b1.pk]),
+        )
+
+    def test_other_projects_crops_beds_and_choices_never_attach(self) -> None:
+        by_id = self._preview([self._row(
+            crop='', crop_id=self.foreign_crop.pk, parcel='', bed='', bed_id=self.foreign_bed.pk,
+        )])
+        foreign_choice = self._preview(
+            [self._row(crop='Eisbergsalat')],
+            resolutions={'crops': {'crop:eisbergsalat|': self.foreign_crop.pk}},
+        )
+        wrong_project = self._preview([self._row()], expected_project_id=self.other_project.pk)
+        header = self.client.post(
+            PREVIEW_URL, {'plans': [self._row()]}, format='json',
+            HTTP_X_PROJECT_ID=str(self.other_project.pk), **self.headers,
+        )
+
+        item = by_id.data['items'][0]
+        self.assertEqual(item['status'], 'error')
+        self.assertIsNone(item['crop_id'])
+        self.assertIsNone(item['bed_id'])
+        self.assertIn('invalid_crop_resolution', self._error_codes(foreign_choice.data['items'][0]))
+        self.assertEqual(wrong_project.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(wrong_project.data['code'], 'planting_plan_import_project_changed')
+        self.assertEqual(header.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_own_ids_from_the_list_tools_resolve_without_names(self) -> None:
+        response = self._apply([self._row(
+            crop='', crop_id=self.lettuce.pk, parcel='', bed='', bed_id=self.bed_a2.pk,
+        )])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        plan = self._plans().get()
+        self.assertEqual((plan.crop_id, plan.bed_id), (self.lettuce.pk, self.bed_a2.pk))
+
+    def test_bed_capacity_blocks_rows_within_one_call_and_against_saved_plans(self) -> None:
+        PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.lettuce, bed=self.bed_a1,
+            planting_date=date(2031, 4, 1), area_usage_sqm=Decimal('10'),
+        )
+        plans = [
+            self._row(area_usage_sqm=8),
+            self._row(area_usage_sqm=8, planned_planting_date='2031-04-05'),
+            self._row(bed='Bed 1', area_usage_sqm=3, planned_planting_date='2031-04-02'),
+            self._row(area_usage_sqm=None, bed_share='50%', planned_planting_date='2031-04-03'),
+        ]
+
+        response = self._apply(plans)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        statuses = [(row['status'], self._error_codes(row)) for row in response.data['items']]
+        self.assertEqual(statuses, [
+            ('created', []),
+            ('error', ['bed_capacity_exceeded']),
+            ('error', ['bed_capacity_exceeded']),
+            ('error', ['bed_capacity_exceeded']),
+        ])
+        self.assertEqual(self._plans().count(), 2)
+
+    def test_apply_revalidates_capacity_after_the_preview(self) -> None:
+        plans = [self._row(area_usage_sqm=8)]
+        preview = self._preview(plans)
+        PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.tomato, bed=self.bed_a2,
+            planting_date=date(2031, 3, 20), area_usage_sqm=Decimal('6'),
+        )
+
+        applied = self._apply(plans)
+
+        self.assertEqual(preview.data['summary']['create'], 1)
+        self.assertEqual(applied.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(
+            self._error_codes(applied.data['preview']['items'][0]), ['bed_capacity_exceeded'],
+        )
+        self.assertEqual(self._plans().count(), 1)
+
+    def test_save_rule_guard_rolls_back_a_plan_the_import_check_let_through(self) -> None:
+        PlantingPlan.objects.create(
+            project=self.project, season=self.season, crop=self.tomato, bed=self.bed_a2,
+            planting_date=date(2031, 3, 20), area_usage_sqm=Decimal('10'),
+        )
+        request_id = str(uuid4())
+        with patch(
+            'farm.services.planting_plan_import.resolution.bed_area_on_date',
+            return_value=Decimal('1000'),
+        ):
+            response = self._apply([self._row(area_usage_sqm=8)], request_id)
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.data)
+        self.assertEqual(response.data['code'], 'bed_capacity_exceeded')
+        self.assertEqual(response.data['row_index'], 0)
+        self.assertIn('suggest_beds', response.data['detail'])
+        self.assertEqual(self._plans().count(), 1)
+        self.assertFalse(BatchOperation.objects.filter(request_id=request_id).exists())
+
+    def test_busy_project_lock_is_retryable_with_the_same_request_id(self) -> None:
+        request_id = str(uuid4())
+        busy = GeneralCropIdentityConflict()
+        with patch('farm.planning.import_views.ensure_project_checkpoint', side_effect=busy):
+            refused = self._apply([self._row()], request_id)
+        self.client.force_authenticate(self.user)
+        with patch('farm.planning.import_views.ensure_project_checkpoint', side_effect=busy):
+            session = self.client.post(
+                APPLY_URL, {'plans': [self._row()], 'request_id': str(uuid4())},
+                format='json', HTTP_X_PROJECT_ID=str(self.project.pk),
+            )
+        self.client.force_authenticate(None)
+
+        retried = self._apply([self._row()], request_id)
+
+        self.assertEqual(refused.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(refused.data['code'], 'layout_allocation_busy')
+        self.assertEqual(session.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(session.data['code'], 'crop_name_conflict')
+        self.assertEqual(retried.status_code, status.HTTP_200_OK, retried.data)
+        self.assertEqual(self._plans().count(), 1)
+
+    def test_rotation_and_timing_findings_are_returned_but_never_block(self) -> None:
+        PlantingPlan.objects.create(
+            project=self.project, season=self.previous_season, crop=self.tomato, bed=self.bed_a2,
+            planting_date=date(2030, 5, 1), area_usage_sqm=Decimal('4'),
+        )
+        CropTimingWindow.objects.create(
+            crop=self.lettuce, kind='direct_sowing', unit='decade',
+            start_month=3, start_decade=1, end_month=5, end_decade=3,
+        )
+        plans = [
+            self._row(crop='Tomate', cultivation_type='pre_cultivation',
+                      planned_planting_date='2031-05-10'),
+            self._row(parcel='Parcel B', bed='Bed 1', planned_planting_date='2031-08-01'),
+        ]
+
+        preview = self._preview(plans)
+        applied = self._apply(plans)
+
+        for payload in (preview.data, applied.data):
+            warnings = [[issue['code'] for issue in row['warnings']] for row in payload['items']]
+            self.assertIn('rotation_conflict', warnings[0])
+            self.assertEqual(warnings[1], ['timing_window_outside'])
+        timing = applied.data['items'][1]['warnings'][0]['params']
+        self.assertEqual((timing['kind'], timing['date']), ('direct_sowing', '2031-08-01'))
+        self.assertEqual(applied.data['created_count'], 2)
+        self.assertFalse(
+            self._plans().filter(rotation_conflict_accepted_at__isnull=False).exists(),
+        )
+
+    def test_token_creates_draw_on_the_owners_write_budget(self) -> None:
+        merged_rates = {**api_settings.DEFAULT_THROTTLE_RATES, 'user_write_burst': '1/minute'}
+        with (
+            patch.object(APIView, 'throttle_classes', PRODUCTION_THROTTLES),
+            patch.object(SimpleRateThrottle, 'THROTTLE_RATES', merged_rates),
+        ):
+            first = self._apply([self._row()])
+            second = self._apply([self._row(planned_planting_date='2031-06-01')])
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK, first.data)
+        self.assertEqual(second.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(self._plans().count(), 1)
