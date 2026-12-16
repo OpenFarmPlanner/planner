@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CropForm } from '../crops/CropForm';
 import type { Crop } from '../api/types';
+import { buildCropSavePayload } from '../pages/cropsSaveUtils';
 
 vi.mock('../i18n', () => ({
   useTranslation: () => ({
@@ -298,6 +299,76 @@ describe('CropForm variety override highlighting', () => {
     fireEvent.click(save);
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0].light_requirement).toEqual(light);
+  });
+
+  describe('cultivation type and safety margin inherited by a variety', () => {
+    const DIRECT_SOWN_GENERAL: Crop = {
+      ...LINKED_SPECIES_CROP,
+      cultivation_type: 'direct_sowing',
+      cultivation_types: ['direct_sowing'],
+      sowing_calculation_safety_percent: 15,
+    };
+    const DIRECT_SOWN_VARIETY: Crop = {
+      ...INHERITING_VARIETY_CROP,
+      cultivation_type: '',
+      cultivation_types: [],
+      sowing_calculation_safety_percent: undefined,
+      inherited_fields: ['cultivation_type', 'cultivation_types', 'sowing_calculation_safety_percent'],
+      effective_values: {
+        cultivation_type: 'direct_sowing',
+        cultivation_types: ['direct_sowing'],
+        sowing_calculation_safety_percent: 15,
+      },
+    };
+
+    const saveAfterChangingGrowthDuration = async (onSave: ReturnType<typeof vi.fn>) => {
+      render(
+        <CropForm
+          crop={DIRECT_SOWN_VARIETY}
+          crops={[DIRECT_SOWN_GENERAL, DIRECT_SOWN_VARIETY]}
+          onSave={onSave}
+          onCancel={() => {}}
+        />
+      );
+      await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
+      fireEvent.change(screen.getByLabelText('form.growthDurationDays'), { target: { value: '70' } });
+      const saveButton = screen.getByRole('button', { name: 'form.save' });
+      await waitFor(() => expect(saveButton).toBeEnabled());
+      fireEvent.click(saveButton);
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    };
+
+    it('keeps cultivation types and safety margin inheriting on a form save (#2664)', async () => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      await saveAfterChangingGrowthDuration(onSave);
+
+      const payload = buildCropSavePayload(onSave.mock.calls[0][0]);
+      expect(payload).toMatchObject({ growth_duration_days: 70, cultivation_type: '', cultivation_types: [] });
+      expect(payload.sowing_calculation_safety_percent ?? null).toBeNull();
+    });
+
+    it('stores a chosen cultivation type as the variety\'s own value', async () => {
+      const onSave = vi.fn().mockResolvedValue(undefined);
+      render(
+        <CropForm
+          crop={DIRECT_SOWN_VARIETY}
+          crops={[DIRECT_SOWN_GENERAL, DIRECT_SOWN_VARIETY]}
+          onSave={onSave}
+          onCancel={() => {}}
+        />
+      );
+      await waitFor(() => expect(screen.getByRole('combobox', { name: /^form\.name/ })).toHaveFocus());
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'form.cultivationType' }));
+      fireEvent.click(screen.getByRole('option', { name: 'form.cultivationTypePreCultivation' }));
+      fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+      const saveButton = await screen.findByRole('button', { name: 'form.save' });
+      await waitFor(() => expect(saveButton).toBeEnabled());
+      fireEvent.click(saveButton);
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+
+      const payload = buildCropSavePayload(onSave.mock.calls[0][0]);
+      expect(payload.cultivation_types).toEqual(['direct_sowing', 'pre_cultivation']);
+    });
   });
 
   it('keeps an edited non-invariant inherited field as the variety\'s own value', async () => {
