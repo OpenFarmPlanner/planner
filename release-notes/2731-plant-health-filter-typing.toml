@@ -1,0 +1,25 @@
+id = "2731-plant-health-filter-typing"
+category = "fixed"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Text im Filter „Schädlinge und Krankheiten“ bleibt jetzt erhalten, auch wenn die Auswahl noch lädt."
+
+[text.en]
+summary = "Text typed into the “Pests and diseases” filter is now kept even while the options are still loading."
+
+[text.fr]
+summary = "Le texte saisi dans le filtre « Ravageurs et maladies » est désormais conservé, même pendant le chargement des options."
+
+[text.es]
+summary = "El texto escrito en el filtro «Plagas y enfermedades» ahora se conserva aunque las opciones aún se estén cargando."
+
+[text.it]
+summary = "Il testo digitato nel filtro «Parassiti e malattie» viene ora conservato anche mentre le opzioni sono ancora in caricamento."
+
+[text.pt]
+summary = "O texto escrito no filtro «Pragas e doenças» passa a ser mantido, mesmo enquanto as opções ainda carregam."
+
+[text.nl]
+summary = "Tekst die je in het filter ‘Plagen en ziekten’ typt blijft nu behouden, ook als de opties nog laden."
