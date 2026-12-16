@@ -1,15 +1,12 @@
 ## Demo ohne Registrierung ausprobieren
 
-1. Öffne die Startseite und wähle **Demo** oder weiter unten auf der Seite **Demo starten**. Die Demo startet sofort.
-2. Du arbeitest in einem Beispielprojekt mit Flächen, Kulturen, Anbauplänen und Lieferanten über mehrere Saisonen.
-
-Die Demo braucht keine Registrierung. Änderungen werden automatisch wieder gelöscht; trage dort keine echten Betriebsdaten ein.
+Auf der Startseite kannst du die **Demo** ohne Registrierung starten. Du arbeitest in einem Beispielprojekt mit Flächen, Kulturen, Anbauplänen und Lieferanten über mehrere Saisonen. Änderungen werden automatisch wieder gelöscht; trage dort keine echten Betriebsdaten ein.
 
 ## Konto anlegen und erstes Projekt erstellen
 
 1. Wähle auf der Startseite **Registrieren** und bestätige deine E-Mail-Adresse.
 2. Lege nach der Anmeldung ein Projekt an, zum Beispiel mit dem Namen deines Betriebs.
-3. Möchtest du zuerst üben, wähle im Projektwechsel in der Kopfzeile **Demo-Projekt laden**. Du bekommst ein eigenes Beispielprojekt, das du frei bearbeiten kannst.
+3. Möchtest du zuerst üben, wähle im Projektwechsel in der Kopfzeile **Demo-Projekt laden**. Du bekommst ein eigenes Beispielprojekt, das du frei bearbeiten kannst. Es bleibt in deinem Konto, bis du es löschst.
 
 ## Die Checkliste „Projektstart“
 

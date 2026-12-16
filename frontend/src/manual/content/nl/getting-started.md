@@ -1,15 +1,12 @@
 ## De demo proberen zonder registratie
 
-1. Open de startpagina en kies **Demo** of, verderop op de pagina, **Demo starten**. De demo start meteen.
-2. Je werkt in een voorbeeldproject met teeltoppervlakken, gewassen, teelten en leveranciers over meerdere seizoenen.
-
-Voor de demo hoef je je niet te registreren. Wijzigingen worden automatisch weer verwijderd; voer daar geen echte bedrijfsgegevens in.
+Op de startpagina kun je de **Demo** zonder registratie starten. Je werkt in een voorbeeldproject met teeltoppervlakken, gewassen, teelten en leveranciers over meerdere seizoenen. Wijzigingen worden automatisch weer verwijderd; voer daar geen echte bedrijfsgegevens in.
 
 ## Een account en je eerste project maken
 
 1. Kies **Registreren** op de startpagina en bevestig je e-mailadres.
 2. Maak na het aanmelden een project aan, bijvoorbeeld met de naam van je bedrijf.
-3. Wil je eerst oefenen, kies dan **Demoproject laden** in de projectkiezer in de bovenbalk. Je krijgt een eigen voorbeeldproject dat je vrij kunt bewerken.
+3. Wil je eerst oefenen, kies dan **Demoproject laden** in de projectkiezer in de bovenbalk. Je krijgt een eigen voorbeeldproject dat je vrij kunt bewerken. Het blijft in je account tot je het verwijdert.
 
 ## De checklist ‘Projectstart’
 

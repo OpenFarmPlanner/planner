@@ -1,15 +1,12 @@
 ## Essayer la démo sans inscription
 
-1. Ouvrez la page d’accueil et choisissez **Démo** ou, plus bas sur la page, **Lancer la démo**. La démo démarre aussitôt.
-2. Vous travaillez dans un projet d’exemple avec des surfaces, des cultures, des séries et des fournisseurs sur plusieurs saisons.
-
-La démo ne demande aucune inscription. Les modifications sont supprimées automatiquement ; n’y saisissez pas de vraies données de votre ferme.
+Sur la page d’accueil, vous pouvez lancer la **Démo** sans inscription. Vous travaillez dans un projet d’exemple avec des surfaces, des cultures, des séries et des fournisseurs sur plusieurs saisons. Les modifications sont supprimées automatiquement ; n’y saisissez pas de vraies données de votre ferme.
 
 ## Créer un compte et un premier projet
 
 1. Choisissez **S’inscrire** sur la page d’accueil et confirmez votre adresse e-mail.
 2. Après la connexion, créez un projet, par exemple au nom de votre ferme.
-3. Pour vous exercer d’abord, choisissez **Charger le projet de démonstration** dans le sélecteur de projet de la barre supérieure. Vous obtenez votre propre projet d’exemple, modifiable librement.
+3. Pour vous exercer d’abord, choisissez **Charger le projet de démonstration** dans le sélecteur de projet de la barre supérieure. Vous obtenez votre propre projet d’exemple, modifiable librement. Il reste dans votre compte jusqu’à ce que vous le supprimiez.
 
 ## La liste « Démarrage du projet »
 

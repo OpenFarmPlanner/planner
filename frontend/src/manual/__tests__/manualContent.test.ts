@@ -103,7 +103,6 @@ describe('getting started demo launch', () => {
     const home = HOME_LOCALES[`../../i18n/locales/${language}/home.json`];
     const text = chapterText(language, 'getting-started');
     expect(text).toContain(`**${home.landing.actions.demoShort}**`);
-    expect(text).toContain(`**${home.closing.startDemo}**`);
   });
 });
 
