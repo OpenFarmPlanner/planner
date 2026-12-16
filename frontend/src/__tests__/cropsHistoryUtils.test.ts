@@ -72,9 +72,9 @@ describe('cropsHistoryUtils', () => {
     const withoutActor = buildEntry({ actor_label: '', history_user: null });
 
     const unknownUser = t('history.unknownUser');
-    expect(getHistoryActorLabel(withActor, unknownUser)).toBe('Martin Stipsitz');
-    expect(getHistoryActorLabel(withHistoryUser, unknownUser)).toBe('user@example.com');
-    expect(getHistoryActorLabel(withoutActor, unknownUser)).toBe('Unbekannter Nutzer');
+    expect(getHistoryActorLabel(withActor, unknownUser, t)).toBe('Martin Stipsitz');
+    expect(getHistoryActorLabel(withHistoryUser, unknownUser, t)).toBe('user@example.com');
+    expect(getHistoryActorLabel(withoutActor, unknownUser, t)).toBe('Unbekannter Nutzer');
   });
 
   it('builds metadata line with explicit version timestamp wording', () => {
@@ -300,7 +300,35 @@ describe('getHistoryActorLabel', () => {
   it('skips a blank value at every level rather than rendering whitespace', () => {
     const blank = buildEntry({ actor_label: '  ', history_user: '  ' });
 
-    expect(getHistoryActorLabel(blank, t('history.unknownUser'))).toBe('Unbekannter Nutzer');
+    expect(getHistoryActorLabel(blank, t('history.unknownUser'), t)).toBe('Unbekannter Nutzer');
+  });
+
+  it.each(SUPPORTED_LANGUAGES.map(({ code }) => code))(
+    'names the API token or MCP connection of an agent change in %s',
+    (language) => {
+      const translate = i18n.getFixedT(language, 'crops');
+      const entry = buildEntry({
+        actor_label: 'Martin',
+        actor_origin: { kind: 'mcp_connection', name: 'Claude' },
+      });
+
+      const label = getHistoryActorLabel(entry, translate('history.unknownUser'), translate);
+
+      expect(label).toBe(translate('history.actorViaConnection', { actor: 'Martin', connection: 'Claude' }));
+      expect(label).toContain('Martin');
+      expect(label).toContain('Claude');
+      expect(label).not.toBe('Martin');
+    },
+  );
+
+  it('keeps manual changes labelled with the account alone', () => {
+    const manual = buildEntry({ actor_label: 'Martin' });
+    const blankOrigin = buildEntry({
+      actor_label: 'Martin', actor_origin: { kind: 'api_token', name: '  ' },
+    });
+
+    expect(getHistoryActorLabel(manual, t('history.unknownUser'), t)).toBe('Martin');
+    expect(getHistoryActorLabel(blankOrigin, t('history.unknownUser'), t)).toBe('Martin');
   });
 });
 
@@ -425,6 +453,14 @@ describe('getHistoryEntryMeta', () => {
     expect(withActor).toContain('Von Anna');
     expect(withoutActor).toContain('Version vom');
     expect(withoutActor).toContain('Von Unbekannter Nutzer');
+  });
+
+  it('names the connection of an API token change in the German metadata line', () => {
+    const meta = getHistoryEntryMeta(buildEntry({
+      actor_label: 'Martin', actor_origin: { kind: 'api_token', name: 'Planungsskript' },
+    }), t);
+
+    expect(meta).toContain('Von Martin über Planungsskript');
   });
 
   it('formats the timestamp in German regardless of the active language', () => {

@@ -184,3 +184,166 @@ class PublishPublicResponseSerializer(serializers.Serializer):
     change_proposal = serializers.DictField(required=False)
     duplicates = serializers.ListField(child=serializers.DictField())
     varieties = serializers.DictField(required=False)
+
+
+class PlantingPlanImportRowSerializer(serializers.Serializer):
+    """One planned planting plan. Any other key makes the row an error; it is not ignored.
+
+    Actual dates and accepting a crop rotation conflict are left to the app.
+    """
+
+    season = serializers.CharField(
+        required=False,
+        help_text=(
+            'Label of an existing season (for example "2027"); without it the season given '
+            'as season_id (X-Season-Id) is used.'
+        ),
+    )
+    location = serializers.CharField(required=False, help_text='Location name.')
+    parcel = serializers.CharField(required=False, help_text='Parcel name within the location.')
+    bed = serializers.CharField(required=False, help_text='Bed name within the parcel.')
+    bed_id = serializers.IntegerField(
+        required=False, help_text='Bed ID of the connected project, for example from suggest_beds.',
+    )
+    crop = serializers.CharField(
+        required=False, help_text='Crop name, common name or synonym, matched without case.',
+    )
+    variety = serializers.CharField(required=False, help_text='Variety name.')
+    crop_id = serializers.IntegerField(
+        required=False, help_text='Crop ID of the connected project, for example from list_crops.',
+    )
+    cultivation_type = serializers.CharField(
+        required=False,
+        help_text=(
+            'direct_sowing, pre_cultivation or purchased_transplant; defaults to the crop\'s '
+            'only cultivation type.'
+        ),
+    )
+    planned_planting_date = serializers.DateField(
+        help_text='Planned sowing or planting date in the bed (required).',
+    )
+    planned_harvest_start = serializers.DateField(
+        required=False, help_text='Estimated from the crop when omitted.',
+    )
+    planned_harvest_end = serializers.DateField(
+        required=False, help_text='Estimated from the crop when omitted.',
+    )
+    area_usage_sqm = serializers.FloatField(
+        required=False, min_value=0.01,
+        help_text='Area in m². Required unless bed_share is given.',
+    )
+    bed_share = serializers.CharField(
+        required=False,
+        help_text='Share of the bed area instead of area_usage_sqm: 0.5, "50%" or "1/2".',
+    )
+    notes = serializers.CharField(required=False)
+
+
+class PlantingPlanImportRequestSerializer(serializers.Serializer):
+    """Planned planting plans to check or create."""
+
+    plans = PlantingPlanImportRowSerializer(
+        many=True, help_text='At most 50 rows per call for API tokens and MCP connections.',
+    )
+    resolutions = serializers.DictField(
+        required=False,
+        help_text=(
+            'Explicit choices for unresolved names: {"crops": {source_key: crop_id or "skip"}, '
+            '"beds": {source_key: bed_id or "skip"}}, with source_key and the candidates '
+            'taken from unresolved_references.'
+        ),
+    )
+    expected_project_id = serializers.IntegerField(
+        required=False,
+        help_text='Refused with 409 when the connection is bound to another project.',
+    )
+    expected_season_id = serializers.IntegerField(
+        required=False, help_text='Refused with 409 when season_id names another season.',
+    )
+
+
+class PlantingPlanImportApplyRequestSerializer(PlantingPlanImportRequestSerializer):
+    """Planned planting plans to create, with the request_id that makes a retry safe."""
+
+    request_id = serializers.UUIDField(
+        help_text=(
+            'Generate once per batch and reuse it on a retry: the same request_id never '
+            'creates the plans twice.'
+        ),
+    )
+
+
+class PlantingPlanImportPreviewSerializer(serializers.Serializer):
+    """``PreviewPlan.as_dict`` in ``farm/services/planting_plan_import/resolution.py``."""
+
+    project = serializers.DictField()
+    active_season = serializers.DictField(allow_null=True)
+    summary = serializers.DictField(help_text='Row counts: create, duplicate, skipped, error.')
+    can_apply = serializers.BooleanField()
+    seasons = serializers.ListField(child=serializers.DictField())
+    missing_seasons = serializers.ListField(child=serializers.DictField())
+    unresolved_references = serializers.DictField(
+        help_text='Unknown or ambiguous crop and bed names with their candidates.',
+    )
+    items = serializers.ListField(
+        child=serializers.DictField(),
+        help_text='Per row: status, resolved crop and bed, errors and warnings.',
+    )
+
+
+class PlantingPlanImportApplyResultSerializer(serializers.Serializer):
+    """``apply_planting_plan_import`` in ``farm/services/planting_plan_import/apply.py``."""
+
+    source = serializers.CharField()
+    batch_id = serializers.IntegerField(
+        allow_null=True, help_text='The project-history entry that can be undone in the app.',
+    )
+    created_count = serializers.IntegerField()
+    duplicate_count = serializers.IntegerField()
+    skipped_count = serializers.IntegerField()
+    error_count = serializers.IntegerField()
+    task_count = serializers.IntegerField()
+    items = serializers.ListField(
+        child=serializers.DictField(), required=False,
+        help_text=(
+            'API tokens and MCP connections: every row with its status (created, duplicate, '
+            'skipped, error), planting_plan_id, errors and warnings.'
+        ),
+    )
+    unresolved_references = serializers.DictField(required=False)
+
+
+class BedSuggestionsSerializer(serializers.Serializer):
+    """``PlantingPlanViewSet.bed_suggestions`` payload."""
+
+    count = serializers.IntegerField()
+    available_count = serializers.IntegerField(help_text='Beds with enough free area.')
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    results = serializers.ListField(
+        child=serializers.DictField(),
+        help_text='One row per bed, best crop rotation fit first, with its free area in m².',
+    )
+
+
+class RotationCheckSerializer(serializers.Serializer):
+    """``PlantingPlanViewSet.rotation_check`` payload."""
+
+    status = serializers.CharField(help_text='conflict, accepted, hint, info or ok.')
+    findings = serializers.ListField(child=serializers.DictField())
+    bed_history = serializers.ListField(child=serializers.DictField())
+    companion_findings = serializers.ListField(child=serializers.DictField())
+    site_suitability_findings = serializers.ListField(child=serializers.DictField())
+
+
+class TimingWindowCheckSerializer(serializers.Serializer):
+    """``PlantingPlanViewSet.timing_window_check`` payload."""
+
+    timing_window_findings = serializers.ListField(
+        child=serializers.DictField(),
+        help_text='Dates outside the crop timing windows; empty when the date fits.',
+    )
+    germination_findings = serializers.ListField(child=serializers.DictField())
+    expected_emergence = serializers.DictField(
+        allow_null=True, help_text='Earliest and latest expected emergence date.',
+    )

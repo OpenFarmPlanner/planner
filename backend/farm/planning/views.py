@@ -27,6 +27,7 @@ from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -37,6 +38,12 @@ from rest_framework.response import Response
 from config.languages import resolve_request_language
 from config.responses import api_error_response
 from farm.agent_api.schema import SEASON_HEADER_PARAMETER
+from farm.agent_api.schema_serializers import (
+    ApiErrorSerializer,
+    BedSuggestionsSerializer,
+    RotationCheckSerializer,
+    TimingWindowCheckSerializer,
+)
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.common.validation_codes import SaveValidationMixin
 from farm.history import _current_actor_label, _serialize_instance
@@ -490,6 +497,36 @@ class YieldComparisonView(generics.GenericAPIView):
         ))
 
 
+_ROTATION_CHECK_PARAMETERS = [
+    OpenApiParameter('crop_id', int, required=True, description='Crop of the plan.'),
+    OpenApiParameter(
+        'planting_date', OpenApiTypes.DATE, required=True,
+        description='Planned planting date in the bed.',
+    ),
+    OpenApiParameter(
+        'end_date', OpenApiTypes.DATE,
+        description=(
+            "Harvest end; estimated from the crop's growth and harvest duration when omitted."
+        ),
+    ),
+    OpenApiParameter(
+        'clearing_date', OpenApiTypes.DATE, description='Removal date of a perennial crop.',
+    ),
+    OpenApiParameter(
+        'area_sqm', OpenApiTypes.DECIMAL, description='Area of the plan in m².',
+    ),
+    OpenApiParameter(
+        'cultivation_type', str,
+        enum=['direct_sowing', 'pre_cultivation', 'purchased_transplant'],
+        description='Defaults to how the crop is usually grown.',
+    ),
+    OpenApiParameter(
+        'exclude_plan_id', int,
+        description='A saved plan of the project that does not count against itself.',
+    ),
+]
+
+
 @extend_schema_view(
     list=extend_schema(parameters=[
         SEASON_HEADER_PARAMETER,
@@ -511,6 +548,68 @@ class YieldComparisonView(generics.GenericAPIView):
         'across_seasons', bool,
         description='Read a plan in any non-deleted season of the active project.',
     )]),
+    bed_suggestions=extend_schema(
+        description=(
+            'Every bed of the project for a crop and period, ranked by crop rotation fit, with '
+            'its free area in the period. With area_sqm, beds that cannot hold the plan are '
+            'flagged has_enough_area: false and listed last.'
+        ),
+        parameters=_ROTATION_CHECK_PARAMETERS,
+        responses={
+            200: BedSuggestionsSerializer, 400: ApiErrorSerializer, 404: ApiErrorSerializer,
+        },
+    ),
+    rotation_check=extend_schema(
+        description=(
+            'Crop rotation, companion planting and site findings for a crop on a bed in a '
+            'period, as the planting-plan dialog shows them. Findings never block saving.'
+        ),
+        parameters=[
+            OpenApiParameter('bed_id', int, required=True, description='Bed to check.'),
+            *_ROTATION_CHECK_PARAMETERS,
+        ],
+        responses={
+            200: RotationCheckSerializer, 400: ApiErrorSerializer, 404: ApiErrorSerializer,
+        },
+    ),
+    timing_window_check=extend_schema(
+        description=(
+            "Whether a planting date fits the crop's timing windows (sowing, planting), and "
+            'germination hints. Findings never block saving.'
+        ),
+        parameters=[
+            OpenApiParameter('crop_id', int, required=True, description='Crop of the plan.'),
+            OpenApiParameter(
+                'planting_date', OpenApiTypes.DATE, required=True,
+                description='Planned planting date in the bed.',
+            ),
+            OpenApiParameter(
+                'cultivation_type', str,
+                enum=['direct_sowing', 'pre_cultivation', 'purchased_transplant'],
+                description='Defaults to how the crop is usually grown.',
+            ),
+            OpenApiParameter(
+                'bed_id', int,
+                description=(
+                    "Bed of the plan; its parcel's growing environment selects the windows."
+                ),
+            ),
+            OpenApiParameter(
+                'parcel_id', int, description='Parcel of the plan when it has no bed.',
+            ),
+            OpenApiParameter(
+                'planned_sowing_date', OpenApiTypes.DATE,
+                description='Planned sowing date of own propagation.',
+            ),
+            OpenApiParameter(
+                'planned_propagation_start_date', OpenApiTypes.DATE,
+                description='Planned start of own propagation.',
+            ),
+        ],
+        responses={
+            200: TimingWindowCheckSerializer, 400: ApiErrorSerializer, 404: ApiErrorSerializer,
+        },
+    ),
 )
 class PlantingPlanViewSet(
     SaveValidationMixin, ProjectScopedMixin, ProjectRevisionMixin,
@@ -527,10 +626,13 @@ class PlantingPlanViewSet(
         serializer_class: PlantingPlanSerializer for serialization
     """
 
-    # Read-only for project-bound API tokens: agents may look these up to
-    # resolve references, but changing them stays session-only in this
-    # version (see farm/agent_api/permissions.py).
-    api_token_actions = {'list', 'retrieve'}
+    # API tokens read plans and run the planning dialog's read-only checks
+    # (#2695). They create plans through the planting-plan import endpoints
+    # (farm/planning/import_views.py) under the token contract; create,
+    # update and every layout or recorded-work action stay session-only.
+    api_token_actions = {
+        'list', 'retrieve', 'bed_suggestions', 'rotation_check', 'timing_window_check',
+    }
     save_resource = 'plan'
     include_field_errors = True
     queryset = (

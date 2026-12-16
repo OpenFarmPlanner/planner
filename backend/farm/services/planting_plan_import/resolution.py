@@ -12,7 +12,9 @@ from farm.models import Bed, Crop, Project, Season
 from farm.services.bed_capacity import BedOccupancy, _peak_area, build_occupancy
 from farm.services.crop_inheritance import resolve_crop_field
 from farm.services.crop_rotation import STATUS_CONFLICT, STATUS_HINT
+from farm.services.timing_window_check import TimingWindowChecker
 
+from .credential_rules import add_timing_window_warnings, apply_credential_row_rules
 from .limits import (
     ImportIssue,
     ParsedPlanRow,
@@ -504,34 +506,11 @@ def _build_initial_resolved_row(
     return item, crop, bed, is_actual_only
 
 
-def build_preview_plan(
-    project: Project,
-    active_season: Season | None,
-    raw_plans: list[Any],
-    *,
-    language_code: str = 'de',
-    source_project_id: int | None = None,
-    resolutions: dict[str, Any] | None = None,
-    today: date | None = None,
-) -> PreviewPlan:
-    """Parse, match, validate and check rotation/capacity for every incoming row."""
-    target = load_target_index(
-        project, active_season,
-        language_code=language_code,
-        source_project_id=source_project_id,
-        today=today,
-    )
-    crop_resolutions, bed_resolutions = _normalize_resolutions(resolutions)
-    unresolved_crops: dict[str, UnresolvedReference] = {}
-    unresolved_beds: dict[str, UnresolvedReference] = {}
+RecordRow = tuple[ResolvedPlanRow, Crop | None, Bed | None, bool]
 
-    records: list[tuple[ResolvedPlanRow, Crop | None, Bed | None, bool]] = []
-    for idx, raw in enumerate(raw_plans):
-        parsed = parse_plan_row(idx, raw)
-        records.append(_build_initial_resolved_row(
-            parsed, target, crop_resolutions, bed_resolutions, unresolved_crops, unresolved_beds,
-        ))
 
+def _check_rows_in_order(records: list[RecordRow], target: TargetIndex) -> None:
+    """Check duplicates, rotation and bed capacity of the valid rows, oldest first."""
     # Walk valid rows chronologically (oldest first) so duplicates, rotation and
     # bed capacity see earlier seasons and earlier rows from the same file.
     occupancies_by_bed: dict[int, list[BedOccupancy]] = defaultdict(list)
@@ -565,6 +544,51 @@ def build_preview_plan(
                 if d is not None:
                     seen_in_file.add((item.season_info.key, item.crop_id, item.bed_id, d))
 
+
+def build_preview_plan(
+    project: Project,
+    active_season: Season | None,
+    raw_plans: list[Any],
+    *,
+    language_code: str = 'de',
+    source_project_id: int | None = None,
+    resolutions: dict[str, Any] | None = None,
+    today: date | None = None,
+    credential_rules: bool = False,
+) -> PreviewPlan:
+    """Parse, match, validate and check rotation/capacity for every incoming row.
+
+    ``credential_rules`` applies the narrower contract of API tokens and MCP
+    connections (``credential_rules.py``): planned plans in existing seasons
+    only, with timing-window findings reported as warnings.
+    """
+    target = load_target_index(
+        project, active_season,
+        language_code=language_code,
+        source_project_id=source_project_id,
+        today=today,
+    )
+    crop_resolutions, bed_resolutions = _normalize_resolutions(resolutions)
+    unresolved_crops: dict[str, UnresolvedReference] = {}
+    unresolved_beds: dict[str, UnresolvedReference] = {}
+
+    records: list[RecordRow] = []
+    for idx, raw in enumerate(raw_plans):
+        parsed = parse_plan_row(idx, raw)
+        record = _build_initial_resolved_row(
+            parsed, target, crop_resolutions, bed_resolutions, unresolved_crops, unresolved_beds,
+        )
+        if credential_rules:
+            apply_credential_row_rules(raw, record[0])
+        records.append(record)
+
+    _check_rows_in_order(records, target)
+
+    if credential_rules:
+        checker = TimingWindowChecker(project.pk, target.general_crop_index)
+        for item, crop, bed, _is_actual_only in records:
+            add_timing_window_warnings(project, item, crop, bed, checker)
+
     return PreviewPlan(
         project=project,
         target=target,
@@ -582,6 +606,7 @@ def preview_planting_plan_import(
     language_code: str = 'de',
     source_project_id: int | None = None,
     resolutions: dict[str, Any] | None = None,
+    credential_rules: bool = False,
 ) -> dict[str, Any]:
     """Read-only preview payload for the planting-plan import dialog."""
     plan = build_preview_plan(
@@ -589,5 +614,6 @@ def preview_planting_plan_import(
         language_code=language_code,
         source_project_id=source_project_id,
         resolutions=resolutions,
+        credential_rules=credential_rules,
     )
     return plan.as_dict()

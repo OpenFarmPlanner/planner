@@ -131,6 +131,15 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `execution_failed` | 400 | crop import apply | A row failed to save; the whole import was rolled back. |
 | `crop_import_too_many_rows` | 400 | crop import preview/apply, spreadsheet import | More than 500 rows in one request (`max_rows`); split the batch. |
 | `crop_import_in_progress` | 409 | crop import preview/apply, spreadsheet import | Another import request of the project is running; retry after `retry_after` seconds (`Retry-After` header). |
+| `planting_plan_import_too_large` | 400 | planting-plan import preview/apply | More than 50 rows for a token or MCP connection (`max_plans`); split the call. |
+| `planting_plan_import_seasons_not_allowed` | 400 | planting-plan import apply | Tokens cannot create seasons; create the season in the app first. |
+| `season_not_found` | 400 | planting-plan import preview/apply | `X-Season-Id` is not a season of the bound project; use `list_seasons`. |
+| `request_id_required` | 400 | planting-plan import apply | Send a `request_id` (UUID); a retry with the same id never duplicates. |
+| `planting_plan_import_project_changed` | 409 | planting-plan import preview/apply | `expected_project_id` differs from the project of the token. |
+| `planting_plan_import_empty` | 409 | planting-plan import apply | No row can be created; `preview` lists every row and why. |
+| `bed_capacity_exceeded` | 409 | planting-plan import apply | A row does not fit its bed by the save rule (`row_index`, `capacity`); nothing was created. |
+| `crop_import_operation_unavailable` | 409 | planting-plan import apply | The `request_id` was already used for different rows; use a new one. |
+| `layout_allocation_busy` | 409 | planting-plan import apply | Another change is being saved in the project; nothing was created, retry with the same `request_id`. |
 | `crop_name_required` | 400 | `publish-public` | The crop has no name. |
 | `existing_crop_requires_link` | 409 | `POST /api/public-crops/{id}/import/` | The project already has an unlinked crop that matches the entry; `import-preview` lists it. Nothing was imported. |
 | `duplicate_general_crop` | 409 | `POST /api/public-crops/{id}/import/` | Several general crops of the project match the entry's species; nothing was imported. |

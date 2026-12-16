@@ -199,3 +199,13 @@ class PlantingPlanImportSeasonsUnconfirmedError(Exception):
         super().__init__('Missing seasons must be confirmed before importing.')
         self.preview_payload = preview_payload
         self.missing_keys = missing_keys
+
+
+class PlantingPlanImportCapacityError(Exception):
+    """A created plan does not fit its bed by the planting-plan save rule; nothing is saved."""
+
+    def __init__(self, row_index: int, bed_label: str, capacity: dict[str, Any]) -> None:
+        super().__init__('A planting plan exceeds the free area of its bed.')
+        self.row_index = row_index
+        self.bed_label = bed_label
+        self.capacity = capacity

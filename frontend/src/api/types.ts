@@ -4016,6 +4016,11 @@ export interface MediaFileRef {
   uploaded_at?: string;
 }
 
+export interface HistoryActorOrigin {
+  kind: 'api_token' | 'mcp_connection';
+  name: string;
+}
+
 export interface CropHistoryEntry {
   history_id: number;
   crop_id?: number;
@@ -4028,6 +4033,8 @@ export interface CropHistoryEntry {
   object_display_name?: string | null;
   action?: string;
   actor_label?: string | null;
+  /** Set when the change came through an API token or MCP connection. */
+  actor_origin?: HistoryActorOrigin;
   is_current_version?: boolean;
   is_automatic_backup?: boolean;
   changes?: CropHistoryChange[];
