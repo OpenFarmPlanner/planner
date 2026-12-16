@@ -327,6 +327,7 @@
     },
     "cropLayout": {
       "automatic": "Automatically arranged",
+      "automaticHint": "The first change fixes its position.",
       "notArranged": "Not arranged automatically",
       "fragmented": "Enough area, but no continuous strip is free.",
       "missing": "Area, dates or bed dimensions are missing for an automatic arrangement.",

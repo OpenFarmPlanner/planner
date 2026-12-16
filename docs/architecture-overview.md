@@ -341,7 +341,8 @@ editor. Undo and Redo sit in the toolbar's icon group on wide layouts and inside
 the canvas tools disclosure on compact layouts. Ctrl/⌘+Z, Ctrl/⌘+Y and
 Ctrl/⌘+Shift+Z use the same checked history. An input keeps native text undo.
 In either crop view, clicking a placed crop layout (#1582)
-selects it. A saved layout of an editable plan is edited directly (#2349): the
+selects it. A saved layout of an editable plan, and an automatically arranged
+(`proposed`) one, is edited directly (#2349, #2671): the
 inspector embeds the layout fields (`GraphicalCropLayoutToolbar` with
 `onCommit`, `useCropLayoutEdit.startDirect`) and the canvas shows its handles.
 Dragging the layout uses the committed region move; resizing saves once on
@@ -359,7 +360,19 @@ its handles (less than three handle widths) can still be dragged as a whole;
 zooming in shows them. Fullscreen, like zoom and fit, keeps the selection, and
 so do the Undo and Redo buttons, like their shortcuts. A
 link to a layout outside the shown crop date opens the layout toolbar instead.
-New layouts, automatic strips and layouts that cannot be edited directly
+An automatically arranged planting is selected and edited like a saved layout
+(#2671): there is no explicit draft, Save or Cancel, selection follows clicks,
+and selecting, deselecting, zooming, the date and a reload write nothing. The
+inspector says that it is arranged automatically and that the first change fixes
+its position. That first completed change (move, resize, typed value, rows,
+direction) saves the layout of the same plan through the one checked
+layout-placement write and the rules above; no second plan is created and the
+automatic status disappears. `startDirect(…, proposed)` marks the edit, and an
+unchanged one restarts when the arrangement changes (`showsPlanVersion`). A
+rejected or declined write restores the automatic arrangement, an invalid typed
+value is never saved, and Undo returns the plan to its arrangement with its
+earlier area and quantities, Redo restores the layout.
+New layouts and layouts that cannot be edited directly
 keep *Edit planting pattern*, which opens the layout toolbar with length, width,
 planting spacing and a live draft. Dragging or arrow keys move the pattern. *Remove
 placement* preserves the plan's area and rows. Rows run along the bed's

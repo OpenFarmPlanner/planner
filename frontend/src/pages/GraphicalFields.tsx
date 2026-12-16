@@ -113,7 +113,7 @@ import ControlPointDuplicateIcon from "@mui/icons-material/ControlPointDuplicate
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import {
   activeCropLayout, cropLayoutChanged, cropLayoutFromEdit, cropLayoutRect, cropLayoutSiblings, cropLayoutSpacing, invalidCropLayoutOptions,
-  isMultiPartCropLayout, useCropLayoutEdit, type CropLayoutEdit, type DrawnLayoutHandlers,
+  isMultiPartCropLayout, showsPlanVersion, useCropLayoutEdit, type CropLayoutEdit, type DrawnLayoutHandlers,
 } from "./useCropLayoutEdit";
 import { AGGREGATE_MIN_STEMS, AGGREGATE_MIN_TASK_STEMS } from "./individualPlantAggregation";
 import { planTaskMarkers, taskMarkerBounds } from "./graphicalTaskMarkers";
@@ -837,8 +837,8 @@ export default function GraphicalFields({
   const canEditPlacedCropLayout = (entry: CropLayoutEntry) => canEditIndividualPlants
     && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !editingAreas && !cropLayout.saving
     && (!explicitCropEdit || explicitCropEdit.plan.id === entry.plan.id);
-  /** A saved layout is changed directly in the selection (#2349); an automatic proposal is placed explicitly. */
-  const editsCropLayoutDirectly = (entry: CropLayoutEntry) => !entry.proposed && Boolean(entry.plan.updated_at)
+  /** A selected layout is changed directly (#2349); an automatic arrangement too, its first change saves it (#2671). */
+  const editsCropLayoutDirectly = (entry: CropLayoutEntry) => Boolean(entry.plan.updated_at)
     && canEditIndividualPlants && canModifyCropLayout(entry.plan, activeSeasonId) && !activeDraft && !editingAreas
     && !explicitCropEdit;
   const openTasksByBed = useMemo(() => new Map(Array.from(bedTasks.tasksByBed,
@@ -1574,6 +1574,18 @@ export default function GraphicalFields({
   const directCropParent = directCropCandidate && cropLayoutParent(directCropCandidate.plan);
   const directCropMetrics = directCropParent && areaObjects.get(graphicalObjectKey(directCropParent.kind, directCropParent.id))?.metrics;
   const directCropSize = directCropMetrics ? parcelMeters(directCropMetrics) : null;
+  // A layout opened from its plan link is framed the same way while its inspector is open, so the
+  // selected plan stays visible above the sheet whatever the sheet's height (#2671).
+  const [linkedLayoutFit, setLinkedLayoutFit] = useState<{ planId: number; parent: PlacementParent; requestKey: string } | null>(null);
+  const linkedLayoutFitActive = Boolean(linkedLayoutFit && directCropEdit?.plan.id === linkedLayoutFit.planId);
+  const linkedLayoutFitSeen = useRef(false);
+  useEffect(() => {
+    if (linkedLayoutFitActive) linkedLayoutFitSeen.current = true;
+    else if (linkedLayoutFit && linkedLayoutFitSeen.current) {
+      linkedLayoutFitSeen.current = false;
+      setLinkedLayoutFit(null);
+    }
+  }, [linkedLayoutFit, linkedLayoutFitActive]);
   /** The area menu's per-layout edit command selects the layout with its fields focused (#2349). */
   const selectCropLayoutForEditing = useEventCallback((key: string, planId: number) => {
     focusDirectCropLayout.current = planId;
@@ -3478,12 +3490,11 @@ export default function GraphicalFields({
       return;
     }
     const { plan } = candidate;
-    if (current?.plan.id === plan.id && (cropLayoutChanged(current)
-      || (current.plan.updated_at ?? '') >= (plan.updated_at ?? ''))) return;
+    if (current?.plan.id === plan.id && (cropLayoutChanged(current) || showsPlanVersion(current, plan, Boolean(candidate.proposed)))) return;
     const focusInputs = focusDirectCropLayout.current === plan.id;
     focusDirectCropLayout.current = null;
     cropLayout.startDirect(plan, { widthM: directCropSize.width, lengthM: directCropSize.height }, activeLocationId,
-      directCropParent.kind !== 'bed' ? layoutScene : undefined, focusInputs);
+      directCropParent.kind !== 'bed' ? layoutScene : undefined, focusInputs, Boolean(candidate.proposed));
   });
   /** Turning a saved layout's rows is one checked edit; the layout stays selected (#2349). */
   const switchCropLayoutDirection = useEventCallback((key: string | null, entry: CropLayoutEntry) => {
@@ -4144,8 +4155,10 @@ export default function GraphicalFields({
       // in that same commit selects the layout after it.
       // A layout drawn at the shown date is selected and edited there (#2349); one outside it opens its editor.
       const drawn = (cropLayoutsByParent.get(key) ?? []).some(item => item.plan.id === planId);
-      if (drawn && editsCropLayoutDirectly(entry)) queueMicrotask(() => selectCropLayoutForEditing(key, planId));
-      else openCropLayout(entry, activeLocationId, { focusInputs: true });
+      if (drawn && editsCropLayoutDirectly(entry)) {
+        setLinkedLayoutFit({ planId, parent, requestKey: `link:${activeLocationId}:${planId}:${Date.now()}` });
+        queueMicrotask(() => selectCropLayoutForEditing(key, planId));
+      } else openCropLayout(entry, activeLocationId, { focusInputs: true });
       return true;
     }
     const metrics = areaObjects.get(key)?.metrics;
@@ -4162,14 +4175,16 @@ export default function GraphicalFields({
     // The shown crop date decides whether the link selects the drawn layout or opens its editor (#2349).
     if (!requestedCropLayout || requestedCropLayout.locationId !== activeLocationId || !objectInteractionEnabled
       || activeSeasonId === undefined || !cropReference || !individualSeason
-      || locationPlans.loading || locationPlans.failed || cropDraftActive) return;
+      || locationPlans.loading || locationPlans.failed || cropDraftActive
+      // Open tasks keep a layout drawn outside the shown date, so the choice waits for them (#2671).
+      || (showTasks && bedTasks.loading)) return;
     if (handledCropLayout.current === requestedCropLayout.requestKey) return;
     handledCropLayout.current = requestedCropLayout.requestKey;
     if (!openExistingCropLayout(requestedCropLayout.planId)) {
       showGlobalSnackbar({ severity: 'info', message: t('fields:graphical.cropLayout.unavailable') });
     }
   }, [requestedCropLayout, activeLocationId, activeSeasonId, cropReference, individualSeason, objectInteractionEnabled,
-    locationPlans.loading, locationPlans.failed, cropDraftActive, openExistingCropLayout, t]);
+    locationPlans.loading, locationPlans.failed, cropDraftActive, showTasks, bedTasks.loading, openExistingCropLayout, t]);
   const focusedRequest = useRef<string | null>(null);
   useEffect(() => {
     if (!individualCreationTarget || !individualSeason || !canEditIndividualPlants || loading || !layoutReady
@@ -4338,10 +4353,12 @@ export default function GraphicalFields({
   // fits the editor's target (bed, parcel, else the location) into the canvas left above the
   // sheet once the sheet is measured, and again whenever the sheet changes height, until the
   // grower pans or zooms; a new canvas width (rotation) always fits it again.
-  const plantingFitRequest = compactPlanting && activeLocationId !== null && individualSeason && activeDraft
-    && individualPlants.editor.open && !isLocationEditMode(activeLocationId)
+  const draftFitRequest = compactPlanting && activeDraft && individualPlants.editor.open
     ? `${activeLocationId}:${activeDraft.requestId}` : null;
-  const plantingFitParent = plantingFitRequest ? activeDraft?.parent : undefined;
+  const linkedFitRequest = compactPlanting && linkedLayoutFit && linkedLayoutFitActive ? linkedLayoutFit.requestKey : null;
+  const plantingFitRequest = activeLocationId !== null && individualSeason && !isLocationEditMode(activeLocationId)
+    ? draftFitRequest ?? linkedFitRequest : null;
+  const plantingFitParent = plantingFitRequest ? (draftFitRequest ? activeDraft?.parent : linkedLayoutFit?.parent) : undefined;
   const plantingFitRect = plantingFitParent && plantingFitParent.kind !== 'location'
     ? areaObjects.get(graphicalObjectKey(plantingFitParent.kind, plantingFitParent.id))?.rect : undefined;
   const plantingFitTarget = plantingFitParent?.kind === 'location' ? getContentBoundsForLocation(plantingFitParent.id)
@@ -5082,14 +5099,6 @@ export default function GraphicalFields({
   const clickCropLayout = useEventCallback((event: KonvaEventObject<MouseEvent | TouchEvent>,
     key: string, planId: number, touch: boolean) => {
     if (consumedBox.current || objects.menu) return;
-    const entry = cropLayoutsByParent.get(key)?.find(item => item.plan.id === planId);
-    if (entry?.proposed && activeLocationId != null && !layoutMoveSelection && !isAdditiveClick(event.evt)
-      && canEditPlacedCropLayout(entry)) {
-      event.cancelBubble = true;
-      objects.cancelPress();
-      openCropLayout(entry, activeLocationId, { focusInputs: true });
-      return;
-    }
     const tapToAdd = layoutMoveSelection?.group && !objects.menu && !activePinches.current.has(layoutMoveSelection.locationId);
     if (touch ? tapToAdd : isAdditiveClick(event.evt)) {
       if (selectLayoutMove(key, planId, !touch) || layoutMoveSelection) {
@@ -6527,7 +6536,13 @@ export default function GraphicalFields({
                       plantsPerSqm={cropOptions.crops?.find(crop => crop.id === editingAreaCrop)?.plants_per_m2}
                       edit={edit} saving={cropLayout.saving || moveSaving} error={cropLayout.error}
                       recovery={cropLayout.recovery ? { draft: cropLayout.recovery === 'draft',
-                        onReload: () => { void cropLayout.reloadConflict(); } } : undefined}
+                        onReload: () => {
+                          // An automatic arrangement has no saved layout to reload; it is arranged again from the fresh plans (#2671).
+                          if (edit.proposed) {
+                            cropLayout.close();
+                            locationPlans.refresh();
+                          } else void cropLayout.reloadConflict();
+                        } } : undefined}
                       problem={cropLayout.problem} onChange={cropLayout.change} onChangeDirection={cropLayout.changeDirection} onInputsBlur={cropLayout.endTyping}
                       history={direct ? undefined : { canUndo: cropLayout.canUndo, canRedo: cropLayout.canRedo,
                         onUndo: cropLayout.undo, onRedo: cropLayout.redo }}

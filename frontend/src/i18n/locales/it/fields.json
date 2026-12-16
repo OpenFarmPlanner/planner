@@ -343,6 +343,7 @@
     },
     "cropLayout": {
       "automatic": "Disposizione automatica",
+      "automaticHint": "La prima modifica ne fissa la posizione.",
       "notArranged": "Non disposto automaticamente",
       "fragmented": "La superficie basta, ma nessuna striscia continua è libera.",
       "missing": "Per una disposizione automatica mancano superficie, date o misure dell’aiuola.",

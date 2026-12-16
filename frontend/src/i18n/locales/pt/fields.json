@@ -343,6 +343,7 @@
     },
     "cropLayout": {
       "automatic": "Disposição automática",
+      "automaticHint": "A primeira alteração fixa a sua posição.",
       "notArranged": "Sem disposição automática",
       "fragmented": "A área é suficiente, mas não há nenhuma faixa contínua livre.",
       "missing": "Faltam a área, as datas ou as medidas do canteiro para uma disposição automática.",
