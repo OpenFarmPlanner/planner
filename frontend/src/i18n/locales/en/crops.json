@@ -689,7 +689,14 @@
       "growingAreasUndone": "Growing-area import undone",
       "plantingPlansSummary_one": "{{count}} planting plan imported",
       "plantingPlansSummary_other": "{{count}} planting plans imported",
-      "plantingPlansUndone": "Planting plan import undone"
+      "plantingPlansUndone": "Planting plan import undone",
+      "plantingPlanUpdated": "Planting plan changed",
+      "plantingPlanUpdateUndone": "Planting plan change undone",
+      "undoChange": "Undo only this change",
+      "selectiveChangeNotice": "Only this change will be undone. Other later changes will remain. The undo will be saved as a new history entry.",
+      "restorePlantingPlan": "The planting plan will return to its state before this change.",
+      "changeUndone": "Change undone",
+      "changeAlreadyUndone": "This change has already been undone. Use “Restore this version” to choose an earlier project state."
     }
   },
   "shortcuts": {

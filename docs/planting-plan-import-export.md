@@ -179,9 +179,10 @@ planting plans through the same preview and apply endpoints (MCP tools
 planning: `GET /api/planting-plans/bed-suggestions/` (`suggest_beds`),
 `GET /api/planting-plans/rotation-check/` (`check_crop_rotation`) and
 `GET /api/planting-plans/timing-window-check/` (`check_timing_windows`).
-Creating or editing a single plan (`POST`/`PATCH /api/planting-plans/`) and
-the remaining-area endpoint stay session-only; changing an existing plan is a
-later step of #2695.
+They change a planned plan through `PATCH /api/planting-plans/{id}/`
+(`update_planting_plan`, see [Changing a plan](#changing-a-plan) below).
+Creating a single plan (`POST /api/planting-plans/`), `PUT`, deleting plans
+(also with `delete` scope) and the remaining-area endpoint stay session-only.
 
 The token contract is enforced on the server, in
 `farm/services/planting_plan_import/credential_rules.py` and the import views,
@@ -230,3 +231,46 @@ name or the MCP client name), and the history list exposes it as
 `actor_origin`, so the entry reads "Martin via Planungsskript" in the app. No
 model field was added for this.
 
+### Changing a plan
+
+`write` and `delete` tokens and MCP connections change a planned plan with
+`PATCH /api/planting-plans/{id}/` (MCP `update_planting_plan`). The rules live in
+`farm/planning/credential_updates.py` and `PlantingPlanViewSet`; a browser
+session's PATCH is unchanged.
+
+- **Allowlisted fields only:** `bed`, `planting_date`,
+  `planned_harvest_start_date`, `planned_harvest_end_date`, `cultivation_type`,
+  `area_usage_sqm` and `notes`. Any other key is refused with 400, never
+  ignored: `rotation_conflict_accepted_not_allowed`, `actual_dates_not_allowed`
+  or `field_not_allowed`, each with `fields` and a message naming the next step.
+  The bed, planting date and area cannot be cleared.
+- **Optimistic version check.** `expected_updated_at` (the plan's `updated_at`
+  as last read) is required. If the plan changed since, the call returns 409
+  `planting_plan_changed` with the plan's current state in `current` and saves
+  nothing; resending with `current.updated_at` applies the change.
+- **Plans decided in the app.** A plan with recorded work (actual dates,
+  harvests, crop losses), individual plants, a drawn layout or a direct
+  placement on a parcel or location returns 409
+  `planting_plan_changed_in_app_only` with `reason` (`recorded_work`,
+  `individual`, `layout`). The area of a plan with explicit rows follows its
+  rows (`area_follows_rows`); its other fields can change.
+- **Bed capacity blocks; rotation and timing inform.** The bed's free area is
+  always enforced, as `check_bed_area` does for the Crop Calendar, and checked
+  again on the saved row before the commit; a shortage returns 409
+  `bed_capacity_exceeded` with `capacity` and saves nothing. The response is
+  the plan as `get_planting_plan` returns it, with `rotation_status`,
+  `rotation_findings`, `companion_findings` and `timing_window_findings`. A
+  move resets an accepted rotation conflict as it does in the app; accepting
+  one again is decided in the app.
+- **Bound project only.** Plans and beds of other projects are not found or
+  refused; a `read` credential gets 403. A busy project lock returns the
+  retryable `layout_allocation_busy`. Writes draw on the owner's write budget.
+
+Each successful change is one `crop_import` group with
+`source="planting_plan_update"` and the connection `origin`, recorded by
+`execute_import_request` like a token create. The app shows it as
+"Planting plan changed" by "<actor> via <connection>" and offers "Undo only this
+change", the checked selective undo of import groups: it restores the plan and
+its generated tasks and is refused if the plan was edited later. Like every
+import group it writes a project checkpoint before and after the change, so
+each token update costs two snapshots of the project in the history.

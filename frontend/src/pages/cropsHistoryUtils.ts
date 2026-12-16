@@ -343,6 +343,29 @@ export function isBatchGroupEntry(entry: CropHistoryEntry): boolean {
   return Boolean(entry.is_batch);
 }
 
+/** One planting plan changed through an API token or MCP connection (#2695). */
+export function isPlantingPlanUpdateEntry(entry: CropHistoryEntry | null | undefined): boolean {
+  return entry?.batch_operation_type === 'crop_import'
+    && entry.batch_context?.source === 'planting_plan_update';
+}
+
+/** Wording of the selective undo: an import group, or a single change made through a connection. */
+export function getImportUndoTextKeys(entry: CropHistoryEntry | null | undefined) {
+  return isPlantingPlanUpdateEntry(entry)
+    ? {
+      action: 'history.import.undoChange',
+      notice: 'history.import.selectiveChangeNotice',
+      done: 'history.import.changeUndone',
+      alreadyUndone: 'history.import.changeAlreadyUndone',
+    } as const
+    : {
+      action: 'history.import.undo',
+      notice: 'history.import.selectiveNotice',
+      done: 'history.import.undone',
+      alreadyUndone: 'history.import.alreadyUndone',
+    } as const;
+}
+
 function batchBaseText(
   operationType: string | undefined,
   context: Record<string, unknown>,
@@ -357,6 +380,9 @@ function batchBaseText(
     }
     if (context.source === 'planting_plan_import') {
       return t('history.import.plantingPlansSummary', { count: Number(context.created_count ?? 0) });
+    }
+    if (context.source === 'planting_plan_update') {
+      return t('history.import.plantingPlanUpdated');
     }
     return t('history.import.summary', { count: Number(context.created_count ?? 0) + Number(context.updated_count ?? 0) });
   }
@@ -403,6 +429,9 @@ export function getBatchSummary(entry: CropHistoryEntry, t: TFunction<'crops'>):
       if (context.source === 'planting_plan_import') {
         return t('history.import.plantingPlansUndone');
       }
+      if (context.source === 'planting_plan_update') {
+        return t('history.import.plantingPlanUpdateUndone');
+      }
       return t('history.import.undone');
     }
     return t('history.batch.reverted', {
@@ -411,6 +440,7 @@ export function getBatchSummary(entry: CropHistoryEntry, t: TFunction<'crops'>):
   }
 
   const base = batchBaseText(entry.batch_operation_type, context, t);
+  if (isPlantingPlanUpdateEntry(entry)) return base;
 
   // Only planting plans carry a count today; the primary entity's own revision
   // (e.g. the season) is described by the base text, not counted.
