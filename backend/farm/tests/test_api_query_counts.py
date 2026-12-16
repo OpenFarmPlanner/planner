@@ -20,6 +20,7 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from accounts.models import AccountTrustProfile, PublicProfile, UserProjectSettings
 from crops.models import (
@@ -1572,6 +1573,59 @@ class ListEndpointQueryCountTest(ProjectApiTestCase):
         self.assertTrue(rows)
         for row in rows:
             self.assertTrue(row['crop_species_scientific_name'].startswith('Queryus species'))
+
+    def _token_list_query_count(self, url: str) -> int:
+        _token, raw = ProjectApiToken.create_token(
+            user=self.user, project=self.project,
+            name='Query count token', scope=ProjectApiToken.SCOPE_READ,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data['results']), len(self.seasons))
+        return len(queries)
+
+    def test_seasons_list_query_count_is_constant_for_tokens(self):
+        """Token reads of `/seasons/` (#2693) cost the same however many seasons exist."""
+        before = self._token_list_query_count('/openfarmplanner/api/seasons/')
+        for index in range(ROW_COUNT):
+            self.seasons.append(Season.objects.create(
+                project=self.project,
+                start_date=date(2040 + index, 1, 1), end_date=date(2040 + index, 12, 31),
+            ))
+
+        self.assertEqual(self._token_list_query_count('/openfarmplanner/api/seasons/'), before)
+
+    def test_public_crops_list_query_count_is_constant_for_tokens(self):
+        """Token reads of the library (#2693) keep the session list's per-page cost."""
+        url = '/openfarmplanner/api/public-crops/'
+        _token, raw = ProjectApiToken.create_token(
+            user=self.user, project=self.project,
+            name='Library token', scope=ProjectApiToken.SCOPE_READ,
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {raw}')
+
+        client.get(url)  # the first request of a token also records its last use
+
+        def count() -> tuple[int, int]:
+            with CaptureQueriesContext(connection) as queries:
+                response = client.get(url)
+            self.assertEqual(response.status_code, 200)
+            return len(queries), len(response.data['results'])
+
+        before, rows = count()
+        for index in range(ROW_COUNT):
+            PublicCrop.objects.create(
+                name=f'Extra public crop {index}', variety='Sorte',
+                status=PublicCrop.STATUS_PUBLISHED, created_by=self.user,
+            )
+        after, more_rows = count()
+
+        self.assertEqual(more_rows, rows + ROW_COUNT)
+        self.assertEqual(after, before)
 
     def test_projects_list_query_count(self):
         self.assert_list_query_count('/openfarmplanner/api/projects/', 4, expected_rows=1)

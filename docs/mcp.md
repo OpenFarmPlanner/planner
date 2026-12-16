@@ -104,22 +104,32 @@ idempotency, or moderation code.
 
 - **Versioned inventory:** `farm/mcp/registry.py` (`MCP_INVENTORY_VERSION`) maps **100%**
   of the externally accessible public/agent API surface:
-  - **45 ordinary business tools** covering agent context, project crops (list, get,
+  - **51 ordinary business tools** covering agent context, project crops (list, get,
     create, replace, update, soft-delete, delete preview, undelete, history, duplicate
     check, seed-rate constraints, private plant-health mappings, moderated public library
     publish), read-only crop-library contributor views (`list_my_contributions`,
     `get_my_contribution`, and project-admin-only `list_project_contributions` /
-    `get_project_contribution`, #2502), bounded two-step crop & supplier imports
+    `get_project_contribution`, #2502), bounded two-step crop & supplier catalogue imports
     (`preview_crop_import`, `get_crop_import_draft`, `apply_crop_import`), moderator
-    public-crop edits, and project reads for locations, fields, beds, planting plans
-    (with `season_id`), tasks (with `season_id`), suppliers, crop supplier data, seed
-    packages, crop companions, crop task templates, and plant families.
-  - **9 superuser `library_direct_edit` tools** (`preview_crop_public_sync`,
+    public-crop edits, and project reads for locations, fields, beds, seasons
+    (`list_seasons`, `get_season`, #2693), planting plans (with `season_id`), tasks (with
+    `season_id`), suppliers, crop supplier data, seed packages, crop companions, crop task
+    templates, and plant families. The `season_id` of the planning tools is an `id` from
+    `list_seasons`.
+  - **Published crop library for every connection (#2693),** four of the ordinary tools:
+    `list_public_crops` and
+    `get_public_crop` (scope `read`; filters `q`, `name`, `variety`, `crop_species`,
+    pagination) and `preview_public_crop_import` (scope `read`) show published entries
+    only, never drafts, withdrawn or removed ones. `import_public_crop` (scope `write`)
+    imports one entry into the bound project as a crop linked to it and never overwrites a
+    project crop on its own: a matching crop answers 409 and the preview names it. Agents
+    should search the library and import a match before calling `create_crop`.
+  - **7 superuser `library_direct_edit` tools** (`preview_crop_public_sync`,
     `sync_crop_with_public_library`, `preview_crop_public_update`,
     `preview_crop_publish_public`, `preview_crop_publish_public_with_mappings`,
-    `list_public_crops`, `get_public_crop`, `list_public_crop_versions`,
-    `relink_public_crop_species`), visible and callable **only** when authenticating with
-    an active superuser's opted-in `ProjectApiToken(library_direct_edit=True)`.
+    `list_public_crop_versions`, `relink_public_crop_species`), visible and callable
+    **only** when authenticating with an active superuser's opted-in
+    `ProjectApiToken(library_direct_edit=True)`.
   - **2 moderator `library_moderation_read` read-only tools** (`list_moderation_queue`,
     `get_moderation_queue_item`), visible and callable **only** when authenticating with
     an active public-library moderator's opted-in

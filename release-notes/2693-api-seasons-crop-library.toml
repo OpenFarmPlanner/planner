@@ -1,0 +1,32 @@
+id = "2693-api-seasons-crop-library"
+category = "improved"
+highlight = false
+link = "/app/account-settings"
+
+[text.de]
+summary = "Verbundene KI-Clients und API-Tokens können jetzt Saisons nachschlagen, die Kulturbibliothek durchsuchen und Einträge in dein Projekt übernehmen."
+details = "Lesende Verbindungen sehen die Saisons des Projekts und veröffentlichte Bibliothekseinträge. Schreibende Verbindungen können einen Eintrag als verknüpfte Kultur übernehmen. Eine vorhandene Kultur wird dabei nie ungefragt überschrieben."
+
+[text.en]
+summary = "Connected AI clients and API tokens can now look up seasons, search the crop library and import entries into your project."
+details = "Read connections see the project's seasons and published library entries. Write connections can import an entry as a linked crop. An existing crop is never overwritten without asking."
+
+[text.fr]
+summary = "Les clients d'IA connectés et les jetons API peuvent consulter les saisons, chercher dans la bibliothèque de cultures et importer des fiches dans votre projet."
+details = "Les connexions en lecture voient les saisons du projet et les fiches publiées de la bibliothèque. Les connexions en écriture peuvent importer une fiche comme culture liée. Une culture existante n'est jamais écrasée sans demande."
+
+[text.es]
+summary = "Los clientes de IA conectados y los tokens de API ahora pueden consultar temporadas, buscar en la biblioteca de cultivos e importar fichas a tu proyecto."
+details = "Las conexiones de lectura ven las temporadas del proyecto y las fichas publicadas de la biblioteca. Las conexiones de escritura pueden importar una ficha como cultivo vinculado. Un cultivo existente nunca se sobrescribe sin preguntar."
+
+[text.it]
+summary = "I client IA collegati e i token API ora possono consultare le stagioni, cercare nella biblioteca delle colture e importare voci nel tuo progetto."
+details = "Le connessioni in lettura vedono le stagioni del progetto e le voci pubblicate della biblioteca. Le connessioni in scrittura possono importare una voce come coltura collegata. Una coltura esistente non viene mai sovrascritta senza chiedere."
+
+[text.pt]
+summary = "Os clientes de IA ligados e os tokens de API já podem consultar épocas, pesquisar na biblioteca de culturas e importar entradas para o teu projeto."
+details = "As ligações de leitura veem as épocas do projeto e as entradas publicadas da biblioteca. As ligações de escrita podem importar uma entrada como cultura ligada. Uma cultura existente nunca é substituída sem perguntar."
+
+[text.nl]
+summary = "Gekoppelde AI-clients en API-tokens kunnen nu seizoenen opzoeken, in de gewassenbibliotheek zoeken en items in je project importeren."
+details = "Leesverbindingen zien de seizoenen van het project en gepubliceerde bibliotheekitems. Schrijfverbindingen kunnen een item als gekoppeld gewas importeren. Een bestaand gewas wordt nooit zonder vragen overschreven."

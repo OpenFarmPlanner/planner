@@ -73,7 +73,13 @@ the calling token. Call it first to confirm where writes will land.
 
 `X-Season-Id` never causes an error. A missing or non-integer value means "no
 season context", and planting-plan lists then return all seasons. The
-reference shows each header only on the operations that read it.
+reference shows each header only on the operations that read it. The value is
+the `id` of a season from `GET /api/seasons/` (read-only for tokens: `id`,
+`label`, `start_date`, `end_date`, `planting_plan_count`; other projects' and
+soft-deleted seasons are not listed). With a season, planting plans are those of
+that season plus plans carried into it, and tasks are those of that season; an
+unknown ID returns an empty planting-plan list. See
+[agent-api.md](./agent-api.md#seasons).
 
 ## Error format
 
@@ -126,6 +132,10 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `crop_import_too_many_rows` | 400 | crop import preview/apply, spreadsheet import | More than 500 rows in one request (`max_rows`); split the batch. |
 | `crop_import_in_progress` | 409 | crop import preview/apply, spreadsheet import | Another import request of the project is running; retry after `retry_after` seconds (`Retry-After` header). |
 | `crop_name_required` | 400 | `publish-public` | The crop has no name. |
+| `existing_crop_requires_link` | 409 | `POST /api/public-crops/{id}/import/` | The project already has an unlinked crop that matches the entry; `import-preview` lists it. Nothing was imported. |
+| `duplicate_general_crop` | 409 | `POST /api/public-crops/{id}/import/` | Several general crops of the project match the entry's species; nothing was imported. |
+| `import_requires_confirmation` | 409 | `POST /api/public-crops/{id}/import/` | The linked crop has local changes; `existing_crop_id` names it. Send `mode: "update"` to overwrite it on purpose. |
+| `public_crop_import_project_changed` | 409 | `POST /api/public-crops/{id}/import/` | `expected_project_id` differs from the project of the token. |
 | `public_library_terms_required` | 400 | `publish-public` | Send `accepted_public_library_terms: true` once. |
 | `public_crop_publishing_checks_failed` | 400 | `publish-public` | Data-quality checks failed; `checks.blocking_reasons` names every failed check (`missing_crop_species`, `crop_species_unavailable`, `missing_original_language`, `missing_required_fields`, `duplicates`). |
 | `duplicate_public_crop` | 409 | `publish-public` | A similar library entry exists; see `duplicates`. |
@@ -269,6 +279,19 @@ project:
   without writing anything (`exists`, `name_exists`).
 - Updating a row without changing its identity never trips the rule, so
   legacy duplicates stay editable.
+
+## Public crop library read and import
+
+Every token reads the published library: `GET /api/public-crops/` filters with
+`q`, `name`, `variety` and `crop_species` (there is no `search` parameter) and
+never returns drafts, withdrawn or removed entries, whoever owns the token.
+`POST /api/public-crops/{id}/import/` (scope `write`) imports one entry into the
+token's project as a linked crop; `GET /api/public-crops/{id}/import-preview/`
+lists the project crops it would collide with. A matching crop answers `409`
+(`existing_crop_requires_link`, `duplicate_general_crop`,
+`import_requires_confirmation`, `public_crop_import_project_changed`), never an
+overwrite. Details and the refused actions:
+[agent-api.md](./agent-api.md#crop-library-for-every-token-2693).
 
 ## Public crop library write rules
 
