@@ -1316,7 +1316,7 @@ describe('PublicLibraryModerationPage', () => {
       level: 'established', reason: 'Verlässliche Quellen', expected_level: 'new',
       expected_decision_id: null,
     }));
-    expect(await within(dialog).findByText('Verlässliche Quellen')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
   });
 
   it('replaces the reason of the current decision without changing the level (#2531)', async () => {
@@ -1359,11 +1359,75 @@ describe('PublicLibraryModerationPage', () => {
       level: 'review_required', reason: 'Wiederholt ungeprüfte Werte', expected_level: 'review_required',
       expected_decision_id: 5,
     }));
-    expect(
-      await within(dialog).findByText(/Grund für „Prüfung erforderlich“ ersetzt \(Moderation\)/),
-    ).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('radio', { name: /^Standard/ }));
-    expect(within(dialog).getByRole('button', { name: 'Stufe speichern' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+
+    apiMocks.contributorTrust.mockResolvedValue(await apiMocks.setContributorTrust.mock.results[0].value);
+    await user.click(within(await screen.findByTestId('live-contribution-row-21')).getByRole('button', { name: 'Stufe verwalten' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    expect(await within(reopened).findByText('Wiederholt ungeprüfte Werte')).toBeInTheDocument();
+  });
+
+  it('returns focus to the opening button after the trust dialog closes (#2668)', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    apiMocks.setContributorTrust.mockResolvedValue({
+      data: trustDetail({ trust_level: 'established' }),
+    });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    await user.click(await within(dialog).findByRole('radio', { name: /^Vertrauenswürdig/ }));
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
+    await user.click(within(dialog).getByRole('button', { name: 'Stufe speichern' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+    await waitFor(() => expect(
+      within(screen.getByTestId('live-contribution-row-21')).getByRole('button', { name: 'Stufe verwalten' }),
+    ).toHaveFocus());
+  });
+
+  it('falls back to the section when the opening row disappears during the refresh (#2668)', async () => {
+    apiMocks.liveContributions
+      .mockResolvedValueOnce({ data: { count: 1, next: null, previous: null, results: [liveContribution()] } })
+      .mockResolvedValue({ data: { count: 0, next: null, previous: null, results: [] } });
+    apiMocks.setContributorTrust.mockResolvedValue({ data: trustDetail({ trust_level: 'established' }) });
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    await user.click(await within(dialog).findByRole('radio', { name: /^Vertrauenswürdig/ }));
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
+    await user.click(within(dialog).getByRole('button', { name: 'Stufe speichern' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Beitragsstufe von Mara' })).not.toBeInTheDocument());
+    expect(screen.getByTestId('live-contributions-panel')).toBeInTheDocument();
+  });
+
+  it('keeps the trust dialog open with level and reason when saving fails (#2668)', async () => {
+    apiMocks.liveContributions.mockResolvedValue({
+      data: { count: 1, next: null, previous: null, results: [liveContribution()] },
+    });
+    apiMocks.setContributorTrust.mockRejectedValueOnce(new Error('boom'));
+    const user = userEvent.setup();
+    render(<PublicLibraryModerationPage />);
+
+    const row = await screen.findByTestId('live-contribution-row-21');
+    await user.click(within(row).getByRole('button', { name: 'Stufe verwalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Beitragsstufe von Mara' });
+    await user.click(await within(dialog).findByRole('radio', { name: /^Vertrauenswürdig/ }));
+    await user.type(within(dialog).getByRole('textbox', { name: /Grund/ }), 'Verlässliche Quellen');
+    await user.click(within(dialog).getByRole('button', { name: 'Stufe speichern' }));
+
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Beitragsstufe von Mara' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: /Grund/ })).toHaveValue('Verlässliche Quellen');
+    expect(within(dialog).getByRole('radio', { name: /^Vertrauenswürdig/ })).toBeChecked();
   });
 
   it('reloads the decision when another moderator replaced it in the meantime (#2531)', async () => {
@@ -1392,6 +1456,8 @@ describe('PublicLibraryModerationPage', () => {
     expect(
       await within(dialog).findByText('Eine andere Moderator:in hat die Entscheidung inzwischen geändert. Prüfe den aktuellen Stand.'),
     ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Beitragsstufe von Mara' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: /Grund/ })).toHaveValue('Einsicht');
     await waitFor(() => expect(apiMocks.contributorTrust.mock.calls.length).toBeGreaterThan(loads));
   });
 

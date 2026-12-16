@@ -1209,8 +1209,13 @@ test('a fresh account publishes a new variety directly, its override waits, and 
     await dialog.getByRole('radio', { name: /^Vertrauenswürdig/ }).check();
     await dialog.getByRole('textbox', { name: /Grund/ }).fill('Verlässliche Sortenangaben');
     await dialog.getByRole('button', { name: 'Stufe speichern' }).click();
-    await expect(dialog.getByText('Verlässliche Sortenangaben')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row.getByRole('button', { name: 'Stufe verwalten' })).toBeFocused();
+    await row.getByRole('button', { name: 'Stufe verwalten' }).click();
+    const reopened = page.getByRole('dialog', { name: /^Beitragsstufe von / });
+    await expect(reopened.getByText('Verlässliche Sortenangaben')).toBeVisible();
+    await reopened.getByRole('button', { name: 'Abbrechen' }).click();
+    await expect(reopened).toBeHidden();
     const feedRows = await apiRequest<{ results: Array<{ public_crop: { id: number }; contributor: { id: number } }> }>(
       page, 'GET', '/public-crops/live-contributions/?seen=all',
     );

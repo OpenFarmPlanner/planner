@@ -104,8 +104,6 @@ export default function ContributorTrustDialog({
         expected_level: detail.trust_level,
         expected_decision_id: detail.current_decision_id,
       });
-      setDetail(response.data);
-      setReason('');
       const savedName = response.data.display_name || t('library.anonymousAuthor');
       showGlobalSnackbar({
         message: replacesReason
@@ -117,6 +115,7 @@ export default function ContributorTrustDialog({
         severity: 'success',
       });
       onChanged?.();
+      onClose();
     } catch (error) {
       const code = extractApiErrorCode(error);
       setErrorKey(code && KNOWN_ERRORS.has(code) ? `${prefix}.errors.${code}` : `${prefix}.errors.generic`);
