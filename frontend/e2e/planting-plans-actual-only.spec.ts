@@ -111,6 +111,16 @@ test('creates an actual-only direct sowing and shows it in the calendar without 
   await expect(row('harvest_date')).toHaveText('9.6.2026');
   await selectMode(page, 'Geplant');
   await expect(row('planting_date')).not.toContainText('2026');
+  // The empty Planned cell points to the recorded date instead of showing it as a planned one (#2659).
+  const hint = row('planting_date').getByTestId('cell-hint');
+  await expect(hint).toContainText('Ist-Termin erfasst');
+  await row('planting_date').click();
+  await expect(page.getByRole('tooltip')).toContainText('10.4.2026');
+  await expect(page.getByRole('tooltip')).toContainText('Terminansichten „Tatsächlich“ und „Plan mit Ist“');
+  // A plan with a planned date keeps showing it, without the hint.
+  const plannedRow = page.locator(`[role="row"][data-id="${late.id}"] [data-field="planting_date"]`);
+  await expect(plannedRow).toContainText('1.6.2026');
+  await expect(plannedRow.getByTestId('cell-hint').filter({ hasText: 'Ist-Termin erfasst' })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('actual-only-table.png'), animations: 'disabled' });
 
   await page.goto('/app/gantt-chart?view=field');

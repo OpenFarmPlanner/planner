@@ -215,7 +215,9 @@ test.describe('recurring harvest dates', () => {
 
       await switchSeason(2025);
       await selectMode('planned');
-      await expect(harvestStart).toHaveText('—');
+      // No planned harvest, but a recorded one: the empty cell carries the actual-date hint (#2659).
+      await expect(harvestStart.getByTestId('cell-hint')).toHaveText(/Ist-Termin erfasst/);
+      await expect(harvestStart).not.toContainText('2025');
       await expect(plantingDate).toHaveText('15.3.2025');
       await selectMode('actual');
       await expect(harvestStart).toHaveText('3.10.2025');

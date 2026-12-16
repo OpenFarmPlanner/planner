@@ -38,7 +38,7 @@ La demo sin registro se elimina automáticamente. Para datos reales, regístrate
 
 ## ¿Cómo paso mis hojas de cálculo a OpenFarmPlanner?
 
-El orden más limpio para empezar es: importa primero tus **superficies de cultivo** (ubicaciones, parcelas, bancales), después tus **cultivos** y por último tus **planes de cultivo**, preferiblemente **empezando por la temporada más antigua**. Así los avisos de rotación y ocupación de bancales tienen en cuenta los años anteriores desde el principio. Las temporadas pasadas se importan como historial sin tareas abiertas ni demanda de semillas. Consulta [Importación y exportación](manual:import-and-export).
+El orden más limpio para empezar es: importa primero tus **superficies de cultivo** (ubicaciones, parcelas, bancales), después tus **cultivos** y por último tus **planes de cultivo**, preferiblemente **empezando por la temporada más antigua**. Así los avisos de rotación y ocupación de bancales tienen en cuenta los años anteriores desde el principio. Varias temporadas caben en un solo archivo, con una columna **Temporada** o una hoja por temporada. Las filas de temporadas pasadas, las que solo tienen fechas reales y las que tienen plantación y cosecha totalmente en el pasado pasan a ser historial, sin tareas abiertas ni demanda de semillas; sus fechas aparecen en las vistas **Reales** y **Reales o previstas**. Consulta [Importación y exportación](manual:import-and-export).
 
 ## ¿Cómo saco mis datos?
 

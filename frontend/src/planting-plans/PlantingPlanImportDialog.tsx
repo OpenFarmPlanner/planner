@@ -591,7 +591,11 @@ export function PlantingPlanImportDialog({
 
               {preview.summary.history_rows > 0 && (
                 <Alert severity="info">
-                  {t('plantingPlans:import.historyNotice', { count: preview.summary.history_rows })}
+                  {t('plantingPlans:import.historyNotice', { count: preview.summary.history_rows })}{' '}
+                  {t('plantingPlans:import.historyNoticeVisibility', {
+                    actual: t('plantingPlans:actualDates.displayModes.actual'),
+                    combined: t('plantingPlans:actualDates.displayModes.combined'),
+                  })}
                 </Alert>
               )}
 
