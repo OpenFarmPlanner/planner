@@ -1041,6 +1041,10 @@ test.describe('bulk library import', () => {
       await expect(confirmation.getByRole('button', { name: text.import, exact: true })).toBeInViewport();
       await expectNoHorizontalPageOverflow(page);
       await page.screenshot({ path: testInfo.outputPath('batch-preview-mobile.png'), animations: 'disabled' });
+      await page.setViewportSize({ width: 800, height: 375 });
+      await expect(confirmation.getByRole('button', { name: text.import, exact: true })).toBeInViewport();
+      await expectNoHorizontalPageOverflow(page);
+      await page.screenshot({ path: testInfo.outputPath('batch-preview-landscape.png'), animations: 'disabled' });
       await page.setViewportSize({ width: 1024, height: 900 });
       await include.uncheck();
       await expect(confirmation.getByText(text.varieties.replace('{{count}}', '1'), { exact: true })).toBeHidden();
@@ -1053,21 +1057,47 @@ test.describe('bulk library import', () => {
       await expect(confirmation.getByText(text.unresolvedExcluded, { exact: true })).toBeVisible();
       const existingRow = confirmation.getByRole('listitem').filter({ hasText: existing.name });
       await expect(existingRow).toContainText(text.link);
-      await expect(existingRow).toContainText(/Unterschiede \(\d+\)/);
+      await expect(existingRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      await expect(existingRow).not.toContainText(/Unterschiede/);
       await expect(confirmation.getByRole('listitem').filter({ hasText: ambiguous.name })).toContainText(text.rowStatus.needsReview);
-      const varietyReview = confirmation.getByRole('button', { name: new RegExp(variety.crop.variety) });
-      await varietyReview.press('Enter');
-      const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
-      await comparison.getByRole('radio', { name: germanCrops.library.importDecision.copy, exact: true }).check();
-      await comparison.getByRole('button', { name: germanCrops.library.varietyImport.continue, exact: true }).click();
-      await expect(varietyReview).toBeFocused();
+      await expect(confirmation.getByRole('button', { name: / prüfen$/ })).toHaveCount(1);
+
+      // The comparison of a matched entry opens only on click, with the action that applies to the row.
       const batchDefault = confirmation.getByRole('combobox', { name: text.batchDefault });
       await batchDefault.click();
-      await page.getByRole('option', { name: text.skip, exact: true }).click();
-      await expect(submit).toBeDisabled();
+      await expect(page.getByRole('option')).toHaveText([text.link, text.copy, text.skip]);
+      await page.getByRole('option', { name: text.copy, exact: true }).click();
+      await expect(existingRow).toContainText(text.copy);
+      await expect(existingRow).toContainText(/eigene[r]? Wert(e)? (bleibt|bleiben)/);
+      const comparison = page.getByRole('dialog', { name: germanCrops.library.importDecision.title });
+      await expect(comparison).toHaveCount(0);
+      await existingRow.getByRole('button', { name: `Werte für ${existing.name} auswählen` }).press('Enter');
+      await expect(comparison.getByRole('radio', { name: text.copy, exact: true })).toBeChecked();
+      await expect(comparison.getByRole('button', { name: germanCrops.library.varietyImport.continue, exact: true })).toHaveCount(0);
+      await comparison.getByRole('radio', { name: text.link, exact: true }).check();
+      await comparison.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+      await expect(existingRow).toContainText(text.copy);
+      await existingRow.getByRole('button', { name: `Werte für ${existing.name} auswählen` }).click();
+      await comparison.getByRole('radio', { name: text.link, exact: true }).check();
+      await comparison.getByRole('button', { name: text.applySelection, exact: true }).click();
+      await expect(existingRow).toContainText(text.link);
       await batchDefault.click();
       await page.getByRole('option', { name: text.link, exact: true }).click();
-      await expect(varietyReview.locator('..')).toContainText(germanCrops.library.importDecision.copy);
+
+      // New entries have a selection in the row instead of a comparison.
+      const varietyAction = confirmation.getByRole('combobox', { name: /^Aktion für .*Frühe Sorte/ });
+      await varietyAction.focus();
+      await page.keyboard.press('Enter');
+      await page.getByRole('option', { name: text.copy, exact: true }).click();
+      await expect(varietyAction).toHaveText(text.copy);
+      await batchDefault.click();
+      await page.getByRole('option', { name: text.skip, exact: true }).click();
+      // Only the individual choice of the matched entry stays; the variety of the skipped parent is blocked.
+      await expect(confirmation.getByRole('status')).toContainText(text.readyCount.replace('{{count}}', '1'));
+      await expect(confirmation.getByRole('listitem').filter({ hasText: variety.crop.variety })).toContainText(text.parentSkipped);
+      await batchDefault.click();
+      await page.getByRole('option', { name: text.link, exact: true }).click();
+      await expect(varietyAction).toHaveText(text.copy);
       await expect(submit).toBeEnabled();
       expect(await localRows()).toHaveLength(3);
 

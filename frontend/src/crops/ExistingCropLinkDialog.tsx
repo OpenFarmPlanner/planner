@@ -206,11 +206,11 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
           </TextField> : null}
           {candidates.length && !hasSelectable ? <Alert severity="info">{t('library.importDecision.alreadyLinked')}</Alert> : null}
           <RadioGroup value={mode} aria-label={t('library.importDecision.mode')} onChange={event => { setMode(event.target.value as 'copy' | 'link'); setBatchChoices(null); setExplicitShares(new Set()); setAcceptedLicense(false); setSourceState(createEmptyContributorSourcesState()); setShowSourceErrors(false); }}>
-            <FormControlLabel disabled={submitting} value="link" control={<Radio />} label={t('library.importDecision.link')} />
-            <FormControlLabel disabled={submitting} value="copy" control={<Radio />} label={t('library.importDecision.copy')} />
+            <FormControlLabel disabled={submitting} value="link" control={<Radio />} label={t(batchReview ? 'library.batchImport.link' : 'library.importDecision.link')} />
+            <FormControlLabel disabled={submitting} value="copy" control={<Radio />} label={t(batchReview ? 'library.batchImport.copy' : 'library.importDecision.copy')} />
           </RadioGroup>
           <Alert severity="info">{t(mode === 'copy' ? 'library.importDecision.copyHelp' : allowSharing
-            ? 'library.importDecision.linkHelp' : 'library.batchImport.linkHelp')}</Alert>
+            ? 'library.importDecision.linkHelp' : target === 'new' ? 'library.batchImport.linkHelpNew' : 'library.batchImport.linkHelp')}</Alert>
           {targetId && mode === 'link' && allowSharing && !directSharingAllowed ? <Alert severity="info">{t('library.importDecision.shareUnavailable')}</Alert> : null}
           {Boolean(unresolvedFields?.size) && <Alert severity="info">{t('library.batchImport.chooseConflicts')}</Alert>}
           {targetId ? <PublicCropSyncPanel changes={changes}
@@ -241,7 +241,7 @@ export function ExistingCropLinkDialog({ publicCrop, candidates, onClose, onLink
               : sourcesBlockedReason ? sourcesBlockedReason
                 : !ready ? t('library.importDecision.selectTarget') : ''}>
         <Button variant="contained" disabled={submitting || !ready || Boolean(sourcesBlockedReason) || (needsConsent && !acceptedLicense)} onClick={() => void confirm()}>
-          {t(onDecision ? 'library.varietyImport.continue' : mode === 'copy' ? 'library.importDecision.copy' : 'library.importDecision.link')}
+          {t(batchReview ? 'library.batchImport.applySelection' : onDecision ? 'library.varietyImport.continue' : mode === 'copy' ? 'library.importDecision.copy' : 'library.importDecision.link')}
         </Button>
         </DisabledActionTooltip>
       </DialogActions>

@@ -1,0 +1,25 @@
+id = "2675-batch-import-row-actions"
+category = "improved"
+highlight = false
+link = "/app/crop-library"
+
+[text.de]
+summary = "Beim Import mehrerer Kulturen wählst du für neue Einträge die Aktion direkt in der Zeile, und bei vorhandenen siehst du, was mit deinen Werten passiert."
+
+[text.en]
+summary = "When importing several crops, you choose the action for new entries right in the row, and for existing ones you see what happens to your values."
+
+[text.fr]
+summary = "Import de plusieurs cultures : choisissez l'action des nouvelles entrées dans la ligne et voyez ce qu'il advient de vos valeurs pour les cultures existantes."
+
+[text.es]
+summary = "Al importar varios cultivos, eliges la acción de las entradas nuevas directamente en la fila y, en las existentes, ves qué ocurre con tus valores."
+
+[text.it]
+summary = "Quando importi più colture, scegli l'azione per le voci nuove direttamente nella riga e per quelle esistenti vedi cosa succede ai tuoi valori."
+
+[text.pt]
+summary = "Ao importar várias culturas, escolhe a ação das entradas novas diretamente na linha e, nas existentes, vê o que acontece aos seus valores."
+
+[text.nl]
+summary = "Bij het importeren van meerdere gewassen kies je de actie voor nieuwe items direct in de rij, en bij bestaande zie je wat er met je waarden gebeurt."
