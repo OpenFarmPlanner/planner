@@ -1,32 +1,33 @@
 id = "2361-environment-timing-windows"
 category = "new"
-highlight = true
+highlight = false
 link = "/app/crops"
+replaces = ["2504-parcel-cultivation-environment-warnings"]
 
 [text.de]
 summary = "Saisonale Zeiträume einer Kultur lassen sich auf Freiland, Folientunnel oder Gewächshaus beschränken."
-details = "Anbaupläne auf Parzellen mit dieser Anbauumgebung prüfen ihre Termine dann gegen diese Zeiträume, sonst gegen die allgemeinen. Der Filter „Aussaat möglich im Monat“ lässt sich auf eine Anbauumgebung eingrenzen."
+details = "Anbaupläne auf Parzellen mit dieser Anbauumgebung prüfen ihre Termine dann gegen diese Zeiträume, sonst gegen die allgemeinen. Der Filter „Aussaat möglich im Monat“ lässt sich auf eine Anbauumgebung eingrenzen.\n\nAnbauumgebungen von Parzellen lassen sich optional direkt in den Anbauflächen pflegen; Termine außerhalb der Zeiträume erscheinen als orange Warnung. Blende in den Anbauflächen die Spalte „Anbauumgebung“ ein oder ändere sie in den Parzellendetails unter „Standortbedingungen“. Beete zeigen den Wert ihrer Parzelle schreibgeschützt an. Abweichungen von den saisonalen Zeiträumen werden in Tabelle, Dialog und mobilen Karten orange hervorgehoben, ohne das Speichern zu blockieren."
 
 [text.en]
 summary = "A crop's seasonal time windows can be limited to the open field, a polytunnel or a greenhouse."
-details = "Planting plans on parcels with that cultivation environment check their dates against these windows, otherwise against the general ones. The “Can be sown in month” filter can be narrowed to one cultivation environment."
+details = "Planting plans on parcels with that cultivation environment check their dates against these windows, otherwise against the general ones. The “Can be sown in month” filter can be narrowed to one cultivation environment.\n\nParcel cultivation environments can now be edited via an optional Growing Areas column, and out-of-window dates show as orange advisory warnings. Enable the “Cultivation environment” column in Growing Areas or edit it under “Site conditions” in parcel details; beds show their parcel's setting read-only. Dates outside the applicable seasonal time windows appear as orange advisory warnings across the table, dialog and mobile cards without blocking saving."
 
 [text.fr]
 summary = "Les périodes saisonnières d’une culture peuvent être limitées au plein champ, au tunnel ou à la serre."
-details = "Les séries sur les parcelles de cet environnement de culture vérifient alors leurs dates par rapport à ces périodes, sinon par rapport aux périodes générales. Le filtre « Semis possible en » peut être limité à un environnement de culture."
+details = "Les séries sur les parcelles de cet environnement de culture vérifient alors leurs dates par rapport à ces périodes, sinon par rapport aux périodes générales. Le filtre « Semis possible en » peut être limité à un environnement de culture.\n\nL’environnement de culture des parcelles se modifie dans une colonne optionnelle des surfaces, et les dates hors période s’affichent en avertissement orange. Affichez la colonne « Environnement de culture » dans les surfaces de culture ou modifiez-le sous « Conditions du site » dans les détails de la parcelle ; les planches affichent la valeur de leur parcelle en lecture seule. Les dates hors périodes saisonnières apparaissent en avertissement orange dans le tableau, le dialogue et les cartes mobiles, sans bloquer l’enregistrement."
 
 [text.es]
 summary = "Los periodos estacionales de un cultivo se pueden limitar a campo abierto, túnel o invernadero."
-details = "Las series en parcelas con ese entorno de cultivo comprueban sus fechas con esos periodos; si no, con los generales. El filtro «Se puede sembrar en» se puede limitar a un entorno de cultivo."
+details = "Las series en parcelas con ese entorno de cultivo comprueban sus fechas con esos periodos; si no, con los generales. El filtro «Se puede sembrar en» se puede limitar a un entorno de cultivo.\n\nEl entorno de cultivo de parcelas se edita en una columna opcional de Superficies y las fechas fuera de periodo aparecen como advertencia naranja. Muestra la columna «Entorno de cultivo» en Superficies de cultivo o cámbialo en «Condiciones del lugar» en los detalles de la parcela; los bancales muestran el valor de su parcela en solo lectura. Las fechas fuera de los periodos estacionales aplicables se muestran como advertencia naranja en la tabla, el diálogo y las tarjetas móviles sin impedir guardar."
 
 [text.it]
 summary = "I periodi stagionali di una coltura si possono limitare a pieno campo, tunnel o serra."
-details = "Le serie sugli appezzamenti con quell’ambiente di coltivazione controllano allora le date rispetto a questi periodi, altrimenti rispetto a quelli generali. Il filtro «Seminabile nel mese» si può limitare a un ambiente di coltivazione."
+details = "Le serie sugli appezzamenti con quell’ambiente di coltivazione controllano allora le date rispetto a questi periodi, altrimenti rispetto a quelli generali. Il filtro «Seminabile nel mese» si può limitare a un ambiente di coltivazione.\n\nL’ambiente di coltivazione degli appezzamenti si modifica in una colonna opzionale delle Superfici e le date fuori periodo appaiono come avviso arancione. Mostra la colonna «Ambiente di coltivazione» nelle Superfici coltivate o modificalo in «Condizioni del sito» nei dettagli dell’appezzamento; le aiuole mostrano il valore del proprio appezzamento in sola lettura. Le date fuori dai periodi stagionali compaiono come avviso arancione in tabella, finestra e schede mobili senza bloccare il salvataggio."
 
 [text.pt]
 summary = "Os períodos sazonais de uma cultura podem ser limitados ao ar livre, ao túnel ou à estufa."
-details = "As séries em parcelas com esse ambiente de cultivo verificam então as datas face a esses períodos; caso contrário, face aos gerais. O filtro «Pode ser semeada no mês» pode ser limitado a um ambiente de cultivo."
+details = "As séries em parcelas com esse ambiente de cultivo verificam então as datas face a esses períodos; caso contrário, face aos gerais. O filtro «Pode ser semeada no mês» pode ser limitado a um ambiente de cultivo.\n\nO ambiente de cultivo das parcelas edita-se numa coluna opcional em Áreas de cultivo e as datas fora do período surgem como aviso cor de laranja. Mostre a coluna «Ambiente de cultivo» em Áreas de cultivo ou altere-o em «Condições do local» nos detalhes da parcela; os canteiros apresentam o valor da respetiva parcela apenas para leitura. As datas fora dos períodos sazonais aplicáveis surgem como aviso cor de laranja na tabela, no diálogo e nos cartões móveis, sem impedir a gravação."
 
 [text.nl]
 summary = "Seizoensperioden van een gewas kun je beperken tot vollegrond, foliekas of kas."
-details = "Teelten op percelen met die teeltomgeving toetsen hun data dan aan deze perioden, anders aan de algemene. Het filter ‘Kan in deze maand worden gezaaid’ kun je beperken tot één teeltomgeving."
+details = "Teelten op percelen met die teeltomgeving toetsen hun data dan aan deze perioden, anders aan de algemene. Het filter ‘Kan in deze maand worden gezaaid’ kun je beperken tot één teeltomgeving.\n\nDe teeltomgeving van percelen is via een optionele kolom in Teeltoppervlakken te bewerken en datums buiten de perioden verschijnen als oranje waarschuwing. Schakel in Teeltoppervlakken de kolom ‘Teeltomgeving’ in of wijzig deze onder ‘Standplaatsomstandigheden’ in de perceeldetails; bedden tonen de waarde van hun perceel alleen-lezen. Datums buiten de geldende seizoensperioden verschijnen als oranje waarschuwing in tabel, dialoogvenster en mobiele kaarten zonder het opslaan te blokkeren."

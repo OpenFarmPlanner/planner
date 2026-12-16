@@ -2,38 +2,32 @@ id = "2421-variety-name-hints"
 category = "new"
 highlight = false
 link = "/app/crops"
+replaces = ["2650-name-hint-intro", "2674-publish-type-name-hint"]
 
 [text.de]
 summary = "Beim Veröffentlichen einer Sorte weist die Kulturbibliothek jetzt auf ähnliche Sortennamen derselben Kulturart hin."
-details = """
-Zum Beispiel wird „Nantaise 2“ mit „Nantaise 2/Milan“ in Verbindung gebracht. Du kannst dich mit dem bestehenden Eintrag verknüpfen oder kurz erklären, warum deine Sorte eigenständig ist; die Moderation prüft den Eintrag."""
+details = "Zum Beispiel wird „Nantaise 2“ mit „Nantaise 2/Milan“ in Verbindung gebracht. Du kannst dich mit dem bestehenden Eintrag verknüpfen oder kurz erklären, warum deine Sorte eigenständig ist; die Moderation prüft den Eintrag.\n\nDer Hinweis auf ähnliche Sortennamen erscheint nur noch, wenn tatsächlich ähnliche Sorten gefunden wurden. Teilst du eine Sorte, die wie ihre Kulturart heißt, erklärt der Hinweis jetzt die Beziehung beider Namen und fragt, ob es wirklich der Sortenname ist."
 
 [text.en]
 summary = "When you publish a variety, the crop library now points out similar variety names of the same crop species."
-details = """
-For example, “Nantaise 2” is linked to “Nantaise 2/Milan”. You can link to the existing entry or briefly explain why your variety is distinct; moderators review the entry."""
+details = "For example, “Nantaise 2” is linked to “Nantaise 2/Milan”. You can link to the existing entry or briefly explain why your variety is distinct; moderators review the entry.\n\nThe hint about similar variety names now appears only when similar varieties were actually found. When you share a variety named like its crop species, the hint now explains how the name relates to the species and asks whether it is the real variety name."
 
 [text.fr]
 summary = "Lors de la publication d'une variété, la bibliothèque de cultures signale désormais les noms de variétés proches de la même espèce cultivée."
-details = """
-Par exemple, « Nantaise 2 » est rapprochée de « Nantaise 2/Milan ». Vous pouvez vous lier à la fiche existante ou expliquer brièvement pourquoi votre variété est distincte ; la modération vérifie la fiche."""
+details = "Par exemple, « Nantaise 2 » est rapprochée de « Nantaise 2/Milan ». Vous pouvez vous lier à la fiche existante ou expliquer brièvement pourquoi votre variété est distincte ; la modération vérifie la fiche.\n\nL'indication sur des noms de variétés similaires n'apparaît plus que si des variétés similaires ont réellement été trouvées. Si une variété partagée porte le nom de son espèce, l’indication explique désormais le lien entre les deux noms et demande si c’est le vrai nom de la variété."
 
 [text.es]
 summary = "Al publicar una variedad, la biblioteca de cultivos señala ahora nombres de variedad similares de la misma especie de cultivo."
-details = """
-Por ejemplo, «Nantaise 2» se relaciona con «Nantaise 2/Milan». Puedes vincularte a la ficha existente o explicar brevemente por qué tu variedad es distinta; la moderación revisa la ficha."""
+details = "Por ejemplo, «Nantaise 2» se relaciona con «Nantaise 2/Milan». Puedes vincularte a la ficha existente o explicar brevemente por qué tu variedad es distinta; la moderación revisa la ficha.\n\nEl aviso sobre nombres de variedades similares solo aparece cuando realmente se han encontrado variedades similares. Si una variedad compartida se llama como su especie, el aviso explica ahora la relación entre ambos nombres y pregunta si es el nombre real de la variedad."
 
 [text.it]
 summary = "Quando pubblichi una varietà, la biblioteca delle colture segnala ora nomi di varietà simili della stessa specie coltivata."
-details = """
-Ad esempio «Nantaise 2» viene collegata a «Nantaise 2/Milan». Puoi collegarti alla voce esistente o spiegare brevemente perché la tua varietà è distinta; la moderazione verifica la voce."""
+details = "Ad esempio «Nantaise 2» viene collegata a «Nantaise 2/Milan». Puoi collegarti alla voce esistente o spiegare brevemente perché la tua varietà è distinta; la moderazione verifica la voce.\n\nL'avviso su nomi di varietà simili compare solo quando sono state effettivamente trovate varietà simili. Se una varietà condivisa ha il nome della sua specie, l’avviso spiega ora il rapporto tra i due nomi e chiede se è il vero nome della varietà."
 
 [text.pt]
 summary = "Ao publicar uma variedade, a biblioteca de culturas indica agora nomes de variedades semelhantes da mesma espécie cultivada."
-details = """
-Por exemplo, «Nantaise 2» é associada a «Nantaise 2/Milan». Pode ligar-se à entrada existente ou explicar brevemente porque é que a sua variedade é distinta; a moderação revê a entrada."""
+details = "Por exemplo, «Nantaise 2» é associada a «Nantaise 2/Milan». Pode ligar-se à entrada existente ou explicar brevemente porque é que a sua variedade é distinta; a moderação revê a entrada.\n\nO aviso sobre nomes de variedades semelhantes só aparece quando foram realmente encontradas variedades semelhantes. Ao partilhar uma variedade com o nome da sua espécie cultivada, o aviso explica agora a relação do nome com a espécie e pergunta se é mesmo o nome da variedade."
 
 [text.nl]
 summary = "Bij het publiceren van een ras wijst de gewassenbibliotheek nu op vergelijkbare rasnamen van dezelfde gewassoort."
-details = """
-Bijvoorbeeld “Nantaise 2” wordt gekoppeld aan “Nantaise 2/Milan”. Je kunt aan het bestaande item koppelen of kort uitleggen waarom je ras apart is; de moderatie controleert het item."""
+details = "Bijvoorbeeld “Nantaise 2” wordt gekoppeld aan “Nantaise 2/Milan”. Je kunt aan het bestaande item koppelen of kort uitleggen waarom je ras apart is; de moderatie controleert het item.\n\nDe hint over vergelijkbare rasnamen verschijnt nu alleen wanneer er daadwerkelijk vergelijkbare rassen zijn gevonden. Als je een ras deelt dat heet zoals de gewassoort, legt de melding nu uit hoe de naam zich tot de soort verhoudt en vraagt ze of het echt de rasnaam is."

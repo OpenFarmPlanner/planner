@@ -1,39 +1,33 @@
 id = "2216-yield-forecast-filters"
 category = "improved"
-highlight = true
+highlight = false
 link = "/app/yield-overview"
+replaces = ["2215-mobile-yield-chart-first"]
 
 [text.de]
 summary = "In der Ertragsübersicht filterst du die Prognose nach mehreren Kulturen und Sorten, Tags, Standort, Parzelle, Beet und einem Erntezeitraum."
-details = """
-Der Erntezeitraum zählt nur die Erntetage darin, ohne den Ertrag eines Anbauplans umzurechnen. Anbaupläne ohne passende Anbaufläche werden als Hinweis genannt, und Filter zurücksetzen zeigt wieder die ganze Saison."""
+details = "Der Erntezeitraum zählt nur die Erntetage darin, ohne den Ertrag eines Anbauplans umzurechnen. Anbaupläne ohne passende Anbaufläche werden als Hinweis genannt, und Filter zurücksetzen zeigt wieder die ganze Saison.\n\nAuf dem Smartphone rückt das Diagramm der Ertragsübersicht nach oben: Filter und Gruppierung öffnen per Button, längere Legenden klappen darunter aus."
 
 [text.en]
 summary = "In the yield overview, you can filter the forecast by several crops and varieties, tags, location, field, bed and a harvest period."
-details = """
-A harvest period counts only its own harvest days without rescaling a planting plan's yield. Planting plans without a matching growing area are named in a notice, and Reset filters shows the whole season again."""
+details = "A harvest period counts only its own harvest days without rescaling a planting plan's yield. Planting plans without a matching growing area are named in a notice, and Reset filters shows the whole season again.\n\nOn phones, the yield overview shows the chart first: filters and grouping open from a compact Filter button, and longer legends collapse below the chart."
 
 [text.fr]
 summary = "Dans l'aperçu des rendements, vous filtrez la prévision par plusieurs cultures et variétés, étiquettes, site, parcelle, planche et période de récolte."
-details = """
-Une période de récolte ne compte que ses propres jours de récolte, sans recalculer le rendement d'une série. Les séries sans surface de culture correspondante sont signalées, et Réinitialiser les filtres affiche de nouveau toute la saison."""
+details = "Une période de récolte ne compte que ses propres jours de récolte, sans recalculer le rendement d'une série. Les séries sans surface de culture correspondante sont signalées, et Réinitialiser les filtres affiche de nouveau toute la saison.\n\nSur smartphone, l’aperçu des rendements affiche d’abord le graphique : filtres et regroupement s’ouvrent via Filtrer, la légende se replie dessous."
 
 [text.es]
 summary = "En el resumen de rendimientos, filtras la previsión por varios cultivos y variedades, etiquetas, ubicación, parcela, bancal y un periodo de cosecha."
-details = """
-Un periodo de cosecha solo cuenta sus propios días de cosecha, sin recalcular el rendimiento de una serie. Las series sin superficie de cultivo correspondiente se indican en un aviso, y Restablecer filtros vuelve a mostrar toda la temporada."""
+details = "Un periodo de cosecha solo cuenta sus propios días de cosecha, sin recalcular el rendimiento de una serie. Las series sin superficie de cultivo correspondiente se indican en un aviso, y Restablecer filtros vuelve a mostrar toda la temporada.\n\nEn móviles, el resumen de rendimientos muestra primero el gráfico: filtros y agrupación se abren con Filtrar y las leyendas largas se pliegan debajo."
 
 [text.it]
 summary = "Nella panoramica delle rese filtri la previsione per più colture e varietà, etichette, sito, appezzamento, aiuola e un periodo di raccolta."
-details = """
-Un periodo di raccolta conta solo i propri giorni di raccolta, senza ricalcolare la resa di una serie. Le serie senza una superficie coltivata corrispondente vengono segnalate, e Reimposta filtri mostra di nuovo l'intera stagione."""
+details = "Un periodo di raccolta conta solo i propri giorni di raccolta, senza ricalcolare la resa di una serie. Le serie senza una superficie coltivata corrispondente vengono segnalate, e Reimposta filtri mostra di nuovo l'intera stagione.\n\nSu smartphone la panoramica delle rese mostra subito il grafico: filtri e raggruppamento si aprono da Filtra e le legende lunghe si comprimono sotto."
 
 [text.pt]
 summary = "Na visão geral dos rendimentos, pode filtrar a previsão por várias culturas e variedades, etiquetas, exploração, parcela, canteiro e período de colheita."
-details = """
-Um período de colheita conta apenas os seus próprios dias de colheita, sem recalcular o rendimento de uma série. As séries sem área de cultivo correspondente são indicadas num aviso, e Repor filtros volta a mostrar toda a época."""
+details = "Um período de colheita conta apenas os seus próprios dias de colheita, sem recalcular o rendimento de uma série. As séries sem área de cultivo correspondente são indicadas num aviso, e Repor filtros volta a mostrar toda a época.\n\nEm telemóveis, a visão geral dos rendimentos mostra primeiro o gráfico: filtros e agrupamento abrem em Filtrar e legendas longas recolhem-se abaixo."
 
 [text.nl]
 summary = "In het opbrengstoverzicht filter je de prognose op meerdere gewassen en rassen, labels, locatie, perceel, bed en een oogstperiode."
-details = """
-Een oogstperiode telt alleen haar eigen oogstdagen, zonder de opbrengst van een teelt om te rekenen. Teelten zonder passend teeltoppervlak worden in een melding genoemd, en Filters herstellen toont weer het hele seizoen."""
+details = "Een oogstperiode telt alleen haar eigen oogstdagen, zonder de opbrengst van een teelt om te rekenen. Teelten zonder passend teeltoppervlak worden in een melding genoemd, en Filters herstellen toont weer het hele seizoen.\n\nOp smartphones toont het opbrengstoverzicht eerst de grafiek: filters en groepering openen via Filteren en langere legenda’s klappen eronder in."
