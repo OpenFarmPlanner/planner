@@ -88,13 +88,25 @@ test.describe('deploy announcement', () => {
   });
 
   test('after the update the page stays until the next page change, which loads the new version', async ({ page }) => {
-    // This is the visible-tab path. A document that is still hidden when the
-    // stubbed update arrives (a fresh page on a busy runner) takes the hidden-tab
-    // path, reloads at once and uses up the one automatic reload per server
-    // version, so the page change below would correctly not reload (#2691).
+    // The one automatic reload per server version must still be unclaimed when
+    // the page change below happens (#2691). The signed-in document left by the
+    // login must not see the stubbed version, and this test is about the
+    // visible-tab path, not the hidden-tab one.
+    await page.goto('about:blank');
     await page.addInitScript(() => {
       Object.defineProperty(Document.prototype, 'visibilityState', { configurable: true, get: () => 'visible' });
       Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: () => false });
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key === 'openFarmPlanner.deployReloadVersion') {
+          console.log(`deploy reload claimed for ${value} on ${location.pathname}: ${new Error().stack ?? ''}`);
+        }
+        setItem.call(this, key, value);
+      };
+    });
+    const claims: string[] = [];
+    page.on('console', message => {
+      if (message.text().startsWith('deploy reload claimed')) claims.push(message.text());
     });
     // The server reports another build than the one this tab runs.
     await page.route('**/api/deploy-announcement/', route => route.fulfill({
@@ -116,10 +128,7 @@ test.describe('deploy announcement', () => {
     await page.waitForTimeout(2_000);
     expect(await sameDocument()).toBe(true);
 
-    expect(
-      await page.evaluate(() => window.sessionStorage.getItem('openFarmPlanner.deployReloadVersion')),
-      'no automatic reload may have happened before the page change',
-    ).toBeNull();
+    expect(claims, 'no automatic reload may have happened before the page change').toEqual([]);
 
     // Wait for the reload itself: reading the marker while the old document
     // unloads would fail on a destroyed execution context.
