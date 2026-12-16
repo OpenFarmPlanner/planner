@@ -343,6 +343,7 @@
     },
     "cropLayout": {
       "automatic": "Disposition automatique",
+      "automaticHint": "La première modification fixe sa position.",
       "notArranged": "Non disposé automatiquement",
       "fragmented": "La surface suffit, mais aucune bande continue n’est libre.",
       "missing": "Surface, dates ou dimensions de la planche manquantes pour une disposition automatique.",

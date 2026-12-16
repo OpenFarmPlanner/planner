@@ -343,6 +343,7 @@
     },
     "cropLayout": {
       "automatic": "Distribución automática",
+      "automaticHint": "El primer cambio fija su posición.",
       "notArranged": "Sin distribución automática",
       "fragmented": "Hay superficie suficiente, pero no queda libre ninguna franja continua.",
       "missing": "Faltan la superficie, las fechas o las medidas del bancal para una distribución automática.",
