@@ -137,9 +137,13 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `request_id_required` | 400 | planting-plan import apply | Send a `request_id` (UUID); a retry with the same id never duplicates. |
 | `planting_plan_import_project_changed` | 409 | planting-plan import preview/apply | `expected_project_id` differs from the project of the token. |
 | `planting_plan_import_empty` | 409 | planting-plan import apply | No row can be created; `preview` lists every row and why. |
-| `bed_capacity_exceeded` | 409 | planting-plan import apply | A row does not fit its bed by the save rule (`row_index`, `capacity`); nothing was created. |
+| `bed_capacity_exceeded` | 409 | planting-plan import apply, planting-plan PATCH (token) | A row or the changed plan does not fit its bed by the save rule (`row_index` on import, `capacity`); nothing was saved. |
 | `crop_import_operation_unavailable` | 409 | planting-plan import apply | The `request_id` was already used for different rows; use a new one. |
-| `layout_allocation_busy` | 409 | planting-plan import apply | Another change is being saved in the project; nothing was created, retry with the same `request_id`. |
+| `layout_allocation_busy` | 409 | planting-plan import apply, planting-plan PATCH (token) | Another change is being saved in the project; nothing was saved, retry (with the same `request_id` on import). |
+| `planting_plan_changed` | 409 | planting-plan PATCH (token) | `expected_updated_at` is outdated; nothing was saved, `current` holds the plan to retry from. |
+| `planting_plan_changed_in_app_only` | 409 | planting-plan PATCH (token) | The plan has recorded work, individual plants or a drawn layout (`reason`); change it in the app. |
+| `area_follows_rows` | 409 | planting-plan PATCH (token) | The area of a plan with explicit rows follows its rows; leave `area_usage_sqm` out. |
+| `field_not_allowed`, `actual_dates_not_allowed`, `rotation_conflict_accepted_not_allowed` | 400 | planting-plan PATCH (token) | A field outside the token allowlist (`fields`); nothing was saved. |
 | `crop_name_required` | 400 | `publish-public` | The crop has no name. |
 | `existing_crop_requires_link` | 409 | `POST /api/public-crops/{id}/import/` | The project already has an unlinked crop that matches the entry; `import-preview` lists it. Nothing was imported. |
 | `duplicate_general_crop` | 409 | `POST /api/public-crops/{id}/import/` | Several general crops of the project match the entry's species; nothing was imported. |

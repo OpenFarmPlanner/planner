@@ -710,7 +710,14 @@
       "plantingPlansSummary_one": "{{count}} plan de cultivo importado",
       "plantingPlansSummary_many": "{{count}} planes de cultivo importados",
       "plantingPlansSummary_other": "{{count}} planes de cultivo importados",
-      "plantingPlansUndone": "Importación de planes de cultivo deshecha"
+      "plantingPlansUndone": "Importación de planes de cultivo deshecha",
+      "plantingPlanUpdated": "Serie actualizada",
+      "plantingPlanUpdateUndone": "Cambio de la serie deshecho",
+      "undoChange": "Deshacer solo este cambio",
+      "selectiveChangeNotice": "Solo se deshará este cambio. Los demás cambios posteriores se conservarán. La operación se guardará como una nueva entrada del historial.",
+      "restorePlantingPlan": "La serie volverá a su estado anterior a este cambio.",
+      "changeUndone": "Cambio deshecho",
+      "changeAlreadyUndone": "Este cambio ya se ha deshecho. Usa «Restaurar esta versión» para elegir un estado anterior del proyecto."
     }
   },
   "shortcuts": {

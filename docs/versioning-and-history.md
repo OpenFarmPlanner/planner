@@ -189,7 +189,8 @@ write per-entity revisions, without serializing the whole project again.
   and checkpoints are never included in list responses. The list defers revision
   snapshots and loads each batch context once, with a constant query count.
 - A batch written through an API token or MCP connection (planting-plan
-  creates, #2695) records the connection in its context as `origin`
+  creates and changes, #2695; a change is a `crop_import` group with
+  `source="planting_plan_update"`) records the connection in its context as `origin`
   (`{"kind": "api_token" | "mcp_connection", "name": ...}`, the token or MCP
   client name). The history list returns it as `actor_origin` on the group and
   its rows, and the app shows "<actor> via <connection>". Manual changes carry

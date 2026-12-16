@@ -689,7 +689,14 @@
       "growingAreasUndone": "Import van teeltoppervlakken ongedaan gemaakt",
       "plantingPlansSummary_one": "{{count}} teeltplan geïmporteerd",
       "plantingPlansSummary_other": "{{count}} teeltplannen geïmporteerd",
-      "plantingPlansUndone": "Import van teeltplannen ongedaan gemaakt"
+      "plantingPlansUndone": "Import van teeltplannen ongedaan gemaakt",
+      "plantingPlanUpdated": "Teelt bijgewerkt",
+      "plantingPlanUpdateUndone": "Wijziging van de teelt ongedaan gemaakt",
+      "undoChange": "Alleen deze wijziging ongedaan maken",
+      "selectiveChangeNotice": "Alleen deze wijziging wordt teruggedraaid. Andere latere wijzigingen blijven behouden. De actie wordt opgeslagen als een nieuw geschiedenisitem.",
+      "restorePlantingPlan": "De teelt keert terug naar de toestand vóór deze wijziging.",
+      "changeUndone": "Wijziging ongedaan gemaakt",
+      "changeAlreadyUndone": "Deze wijziging is al ongedaan gemaakt. Gebruik ‘Deze versie herstellen’ om een eerdere projecttoestand te kiezen."
     }
   },
   "shortcuts": {

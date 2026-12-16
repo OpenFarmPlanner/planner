@@ -993,3 +993,72 @@ class McpPlantingPlanTests(McpProtocolTestBase):
         self.assertIn('preview_planting_plans', create['description'])
         self.assertFalse(create['annotations']['destructiveHint'])
         self.assertTrue(tools['preview_planting_plans']['annotations']['readOnlyHint'])
+
+    def _lettuce_plan(self) -> PlantingPlan:
+        return PlantingPlan.objects.create(
+            project=self.project, season=self.spring_season, crop=self.lettuce, bed=self.bed,
+            planting_date=date(2031, 4, 1), area_usage_sqm=5, cultivation_type='direct_sowing',
+        )
+
+    def test_move_lettuce_two_weeks_later_and_retry_from_the_current_state(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        plan = self._lettuce_plan()
+        read = self._payload(self._call_tool(client, 'get_planting_plan', {'id': plan.id}))
+
+        moved = self._payload(self._call_tool(client, 'update_planting_plan', {
+            'id': plan.id, 'expected_updated_at': read['updated_at'],
+            'planting_date': '2031-04-15', 'season_id': self.spring_season.id,
+        }))
+        stale = self._call_tool(client, 'update_planting_plan', {
+            'id': plan.id, 'expected_updated_at': read['updated_at'], 'notes': 'late',
+        })
+
+        self.assertEqual(moved['planting_date'], '2031-04-15')
+        for key in ('rotation_status', 'rotation_findings', 'timing_window_findings'):
+            self.assertIn(key, moved)
+        batch = BatchOperation.objects.get(
+            project=self.project, context__source='planting_plan_update',
+        )
+        self.assertEqual(
+            batch.context['origin'], {'kind': 'mcp_connection', 'name': 'Test MCP Client'},
+        )
+        self.assertTrue(stale.data['result']['isError'])
+        error = stale.data['result']['structuredContent']
+        self.assertEqual(error['status'], 409)
+        self.assertEqual(error['error']['code'], 'planting_plan_changed')
+        self.assertEqual(error['error']['current']['updated_at'], moved['updated_at'])
+        plan.refresh_from_db()
+        self.assertEqual((plan.planting_date, plan.notes), (date(2031, 4, 15), ''))
+
+    def test_read_connection_cannot_update_a_plan(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_READ)
+        plan = self._lettuce_plan()
+        names = {tool['name'] for tool in self._rpc(client, 'tools/list').data['result']['tools']}
+
+        response = self._call_tool(client, 'update_planting_plan', {
+            'id': plan.id, 'expected_updated_at': plan.updated_at.isoformat(), 'notes': 'x',
+        })
+
+        self.assertNotIn('update_planting_plan', names)
+        self.assertTrue(response.data['result']['isError'])
+        self.assertEqual(response.data['result']['structuredContent']['status'], 403)
+        plan.refresh_from_db()
+        self.assertEqual(plan.notes, '')
+
+    def test_update_tool_lists_only_the_token_fields(self) -> None:
+        client = self._oauth_client(scope=ProjectApiToken.SCOPE_WRITE)
+        tools = {
+            tool['name']: tool
+            for tool in self._rpc(client, 'tools/list').data['result']['tools']
+        }
+
+        update = tools['update_planting_plan']
+        self.assertEqual(set(update['inputSchema']['required']), {'id', 'expected_updated_at'})
+        self.assertEqual(set(update['inputSchema']['properties']), {
+            'id', 'season_id', 'expected_updated_at', 'bed', 'planting_date',
+            'planned_harvest_start_date', 'planned_harvest_end_date', 'cultivation_type',
+            'area_usage_sqm', 'notes',
+        })
+        self.assertIn('expected_updated_at', update['description'])
+        self.assertFalse(update['annotations']['destructiveHint'])
+        self.assertFalse(update['annotations']['readOnlyHint'])

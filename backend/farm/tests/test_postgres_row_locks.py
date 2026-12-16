@@ -1051,3 +1051,98 @@ def test_concurrent_token_plan_creations_cannot_overfill_one_bed():
         (409, 'layout_allocation_busy'), (409, 'planting_plan_import_empty'),
     }
     assert PlantingPlan.objects.filter(project=project, bed=bed).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_token_plan_updates_cannot_overfill_one_bed():
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date
+    from decimal import Decimal
+    from threading import Barrier
+    from unittest.mock import patch
+
+    from django.db import close_old_connections, connection
+    from rest_framework.test import APIClient
+
+    from farm.history import project_restore
+    from farm.models import (
+        Bed,
+        Crop,
+        Field,
+        Location,
+        PlantingPlan,
+        Project,
+        ProjectApiToken,
+        ProjectMembership,
+        Season,
+    )
+    from farm.tests.api_base import User
+
+    if connection.vendor != 'postgresql':
+        pytest.skip('PostgreSQL row-lock regression')
+    user = User.objects.create_user(username='token-update-race-owner')
+    project = Project.objects.create(name='Update race', slug='token-update-race')
+    ProjectMembership.objects.create(project=project, user=user, role='admin')
+    season = Season.objects.create(
+        project=project, start_date=date(2031, 1, 1), end_date=date(2031, 12, 31),
+    )
+    location = Location.objects.create(project=project, name='Site')
+    field = Field.objects.create(project=project, location=location, name='Parcel A')
+    target = Bed.objects.create(project=project, field=field, name='Bed 1', area_sqm=Decimal('15'))
+    elsewhere = [
+        Bed.objects.create(project=project, field=field, name=f'Bed {n}', area_sqm=Decimal('15'))
+        for n in (2, 3)
+    ]
+    lettuce = Crop.objects.create(
+        project=project, name='Kopfsalat', cultivation_types=['direct_sowing'],
+        growth_duration_days=50, harvest_duration_days=14,
+    )
+    plans = [
+        PlantingPlan.objects.create(
+            project=project, season=season, crop=lettuce, bed=bed,
+            planting_date=date(2031, 4, 1), area_usage_sqm=Decimal('10'),
+            cultivation_type='direct_sowing',
+        )
+        for bed in elsewhere
+    ]
+    raw_keys = [
+        ProjectApiToken.create_token(
+            project=project, user=user, name=f'Race script {n}',
+            scope=ProjectApiToken.SCOPE_WRITE,
+        )[1]
+        for n in range(2)
+    ]
+    barrier = Barrier(2)
+    original_checkpoint = project_restore.ensure_project_checkpoint
+
+    def synchronized_checkpoint(*args, **kwargs):
+        barrier.wait(timeout=10)
+        return original_checkpoint(*args, **kwargs)
+
+    def move_once(raw, plan):
+        close_old_connections()
+        try:
+            response = APIClient().patch(
+                f'/api/planting-plans/{plan.pk}/',
+                {'bed': target.pk, 'expected_updated_at': plan.updated_at.isoformat()},
+                format='json',
+                HTTP_AUTHORIZATION=f'Bearer {raw}',
+                HTTP_X_SEASON_ID=str(season.pk),
+            )
+            return response.status_code, response.data.get('code')
+        finally:
+            close_old_connections()
+
+    with patch.object(
+        project_restore, 'ensure_project_checkpoint', side_effect=synchronized_checkpoint,
+    ):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [
+                pool.submit(move_once, raw, plan) for raw, plan in zip(raw_keys, plans, strict=True)
+            ]
+            outcomes = sorted(future.result(timeout=30) for future in futures)
+    # The loser either fails fast on the project lock (retryable) or, if the
+    # winner committed first, no longer fits the bed.
+    assert outcomes[0] == (200, None)
+    assert outcomes[1] in {(409, 'layout_allocation_busy'), (409, 'bed_capacity_exceeded')}
+    assert PlantingPlan.objects.filter(project=project, bed=target).count() == 1

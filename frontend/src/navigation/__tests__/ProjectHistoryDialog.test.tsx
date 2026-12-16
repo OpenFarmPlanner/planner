@@ -74,6 +74,25 @@ describe('ProjectHistoryDialog', () => {
     expect(onRevertBatch).toHaveBeenCalledWith(imported);
   });
 
+  it('labels a plan changed through a connection as one change that can be undone', async () => {
+    const user = userEvent.setup();
+    const origin = { kind: 'api_token' as const, name: 'Planungsskript' };
+    const changed = entry({ is_batch: true, batch_id: 22, batch_operation_type: 'crop_import',
+      actor_origin: origin,
+      batch_context: { source: 'planting_plan_update', created_count: 0, updated_count: 1 },
+      children: [
+        entry({ object_type: 'planting_plan', object_id: 91, action: 'updated', actor_origin: origin,
+          object_display_name: 'Kopfsalat / Beet 1' }),
+      ] });
+    const { onRevertBatch } = renderDialog([changed]);
+
+    expect(screen.getByText('Anbauplan bearbeitet')).toBeVisible();
+    expect(screen.getByText(t('commandPalette.historyBy', { actor: 'Martin über Planungsskript' }))).toBeVisible();
+    await user.click(screen.getByRole('button', { name: t('globalMenu.moreActions') }));
+    await user.click(screen.getByRole('menuitem', { name: 'Nur diese Änderung rückgängig machen' }));
+    expect(onRevertBatch).toHaveBeenCalledWith(changed);
+  });
+
   it('retains the legacy season undo as a secondary action', async () => {
     const user = userEvent.setup();
     const season = entry({ is_batch: true, batch_id: 8, batch_operation_type: 'season_delete',

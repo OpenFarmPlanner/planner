@@ -689,7 +689,14 @@
       "growingAreasUndone": "Anbauflächen-Import rückgängig gemacht",
       "plantingPlansSummary_one": "{{count}} Anbauplan importiert",
       "plantingPlansSummary_other": "{{count}} Anbaupläne importiert",
-      "plantingPlansUndone": "Anbauplan-Import rückgängig gemacht"
+      "plantingPlansUndone": "Anbauplan-Import rückgängig gemacht",
+      "plantingPlanUpdated": "Anbauplan bearbeitet",
+      "plantingPlanUpdateUndone": "Bearbeitung des Anbauplans rückgängig gemacht",
+      "undoChange": "Nur diese Änderung rückgängig machen",
+      "selectiveChangeNotice": "Nur diese Änderung wird zurückgenommen. Andere spätere Änderungen bleiben erhalten. Die Rücknahme wird als neuer Eintrag gespeichert.",
+      "restorePlantingPlan": "Der Anbauplan wird auf seinen Stand vor dieser Änderung zurückgesetzt.",
+      "changeUndone": "Änderung rückgängig gemacht",
+      "changeAlreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen."
     }
   },
   "shortcuts": {

@@ -710,7 +710,14 @@
       "plantingPlansSummary_one": "{{count}} plano de cultivo importado",
       "plantingPlansSummary_many": "{{count}} planos de cultivo importados",
       "plantingPlansSummary_other": "{{count}} planos de cultivo importados",
-      "plantingPlansUndone": "Importação de planos de cultivo anulada"
+      "plantingPlansUndone": "Importação de planos de cultivo anulada",
+      "plantingPlanUpdated": "Série atualizada",
+      "plantingPlanUpdateUndone": "Alteração da série anulada",
+      "undoChange": "Anular apenas esta alteração",
+      "selectiveChangeNotice": "Apenas esta alteração será anulada. As outras alterações posteriores serão mantidas. A operação ficará registada no histórico.",
+      "restorePlantingPlan": "A série voltará ao estado anterior a esta alteração.",
+      "changeUndone": "Alteração anulada",
+      "changeAlreadyUndone": "Esta alteração já foi anulada. Usa «Repor esta versão» para escolher um estado anterior do projeto."
     }
   },
   "shortcuts": {

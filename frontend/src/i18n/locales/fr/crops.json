@@ -710,7 +710,14 @@
       "plantingPlansSummary_one": "{{count}} plan de culture importé",
       "plantingPlansSummary_many": "{{count}} plans de culture importés",
       "plantingPlansSummary_other": "{{count}} plans de culture importés",
-      "plantingPlansUndone": "Import des plans de culture annulé"
+      "plantingPlansUndone": "Import des plans de culture annulé",
+      "plantingPlanUpdated": "Série mise à jour",
+      "plantingPlanUpdateUndone": "Modification de la série annulée",
+      "undoChange": "Annuler uniquement cette modification",
+      "selectiveChangeNotice": "Seule cette modification sera annulée. Les autres modifications ultérieures seront conservées. L’annulation sera enregistrée dans l’historique.",
+      "restorePlantingPlan": "La série retrouvera son état avant cette modification.",
+      "changeUndone": "Modification annulée",
+      "changeAlreadyUndone": "Cette modification a déjà été annulée. Utilisez « Restaurer cette version » pour choisir un état antérieur du projet."
     }
   },
   "shortcuts": {

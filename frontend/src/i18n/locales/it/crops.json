@@ -710,7 +710,14 @@
       "plantingPlansSummary_one": "{{count}} piano colturale importato",
       "plantingPlansSummary_many": "{{count}} piani colturali importati",
       "plantingPlansSummary_other": "{{count}} piani colturali importati",
-      "plantingPlansUndone": "Importazione dei piani colturali annullata"
+      "plantingPlansUndone": "Importazione dei piani colturali annullata",
+      "plantingPlanUpdated": "Serie aggiornata",
+      "plantingPlanUpdateUndone": "Modifica della serie annullata",
+      "undoChange": "Annulla solo questa modifica",
+      "selectiveChangeNotice": "Sarà annullata solo questa modifica. Le altre modifiche successive saranno conservate. L’operazione sarà registrata nella cronologia.",
+      "restorePlantingPlan": "La serie tornerà allo stato precedente a questa modifica.",
+      "changeUndone": "Modifica annullata",
+      "changeAlreadyUndone": "Questa modifica è già stata annullata. Usa «Ripristina questa versione» per scegliere uno stato precedente del progetto."
     }
   },
   "shortcuts": {
