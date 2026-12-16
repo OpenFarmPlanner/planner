@@ -43,11 +43,13 @@ import type {
   PublicCropProposalGroupDecision,
   PublicCropProposalMergeCandidate,
   PublicCropProposalReview,
+  PublicCropTypeNameSpecies,
 } from '../../api/types';
 import { AppTooltip } from '../../components/AppTooltip';
 import { PublicCropNameHintList } from './PublicCropNameHintList';
 import { DisabledActionTooltip } from '../../components/DisabledActionTooltip';
 import { useTranslation } from '../../i18n';
+import { FALLBACK_LANGUAGE, normalizeLanguageTag } from '../../i18n/languages';
 import type { TFunction } from 'i18next';
 import { formatHistoryChangeValue, getCropFieldLabel } from '../../pages/cropsHistoryUtils';
 import {
@@ -126,6 +128,11 @@ export interface ChangeProposalQueueProps {
 }
 
 /** Why the policy queued a proposal instead of publishing it, once per reason. */
+/** The species name in the UI language, as the publish dialog shows it; empty without a type-name match. */
+function typeNameSpeciesName(species: PublicCropTypeNameSpecies | null | undefined, languageCode: string): string {
+  return species ? species.translations[languageCode] || species.name : '';
+}
+
 function proposalReviewReasons(proposal: PublicCropChangeProposal): CropLibraryContributionRouteReason[] {
   return extractRoutingReasons(proposal.routing, MODERATOR_REVIEW_REASONS, 'review');
 }
@@ -637,7 +644,10 @@ export default function ChangeProposalQueue({
                         <PublicCropNameHintList
                           suggestions={groupReview.name_suggestions ?? []}
                           typeNameMatch={groupReview.type_name_match}
-                          speciesName={String(reviewing?.proposed_data?.name ?? '')}
+                          speciesName={typeNameSpeciesName(
+                            groupReview.type_name_species,
+                            normalizeLanguageTag(i18n.resolvedLanguage ?? i18n.language) ?? FALLBACK_LANGUAGE,
+                          )}
                           context="moderation"
                           renderActions={(item) => (
                             <Link

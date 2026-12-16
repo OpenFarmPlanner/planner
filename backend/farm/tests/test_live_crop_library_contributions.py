@@ -28,7 +28,7 @@ from accounts.trust import (
     resolve_trust_level,
     set_contributor_trust,
 )
-from crops.models import CropSpecies
+from crops.models import CropSpecies, CropSpeciesTranslation
 from crops.permissions import grant_public_library_moderator_access
 from farm.models import (
     Crop,
@@ -2110,6 +2110,26 @@ class NameSuggestionRoutingTests(LiveContributionTestBase):
         self.assertEqual(
             response.data['contribution']['whole_review_reason'], 'identity_ambiguous',
         )
+
+    def test_review_carries_the_species_names_of_a_type_name_match(self) -> None:
+        CropSpeciesTranslation.objects.update_or_create(
+            species=self.species, language_code='en',
+            defaults={'common_name': 'Spinach', 'synonyms': ['Spinaci']},
+        )
+        crop = self._local_spinach(variety='Spinaci')
+        self._publish(self._client(self.trusted), crop, proposal_reason='Marketed cultivar name')
+        proposal = PublicCropChangeProposal.objects.get(
+            proposed_by=self.trusted, status=PublicCropChangeProposal.STATUS_PENDING,
+        )
+
+        detail = self._client(self.moderator).get(
+            f'{API}/public-crops/moderation-queue/{proposal.pk}/',
+        )
+
+        review = detail.data['review']
+        self.assertEqual(review['type_name_match']['source'], 'synonym')
+        self.assertEqual(review['type_name_species']['name'], 'Spinat')
+        self.assertEqual(review['type_name_species']['translations']['en'], 'Spinach')
 
     def test_name_hints_alone_block_a_bulk_approval(self) -> None:
         from farm.services.public_crop_proposals import REVIEW_APPROVABLE, ProposalReview
