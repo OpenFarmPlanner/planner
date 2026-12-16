@@ -1,0 +1,25 @@
+id = "2674-publish-type-name-hint"
+category = "improved"
+highlight = false
+link = "/app/crops"
+
+[text.de]
+summary = "Teilst du eine Sorte, die wie ihre Kulturart heißt, erklärt der Hinweis jetzt die Beziehung beider Namen und fragt, ob es wirklich der Sortenname ist."
+
+[text.en]
+summary = "When you share a variety named like its crop species, the hint now explains how the name relates to the species and asks whether it is the real variety name."
+
+[text.fr]
+summary = "Si une variété partagée porte le nom de son espèce, l’indication explique désormais le lien entre les deux noms et demande si c’est le vrai nom de la variété."
+
+[text.es]
+summary = "Si una variedad compartida se llama como su especie, el aviso explica ahora la relación entre ambos nombres y pregunta si es el nombre real de la variedad."
+
+[text.it]
+summary = "Se una varietà condivisa ha il nome della sua specie, l’avviso spiega ora il rapporto tra i due nomi e chiede se è il vero nome della varietà."
+
+[text.pt]
+summary = "Ao partilhar uma variedade com o nome da sua espécie cultivada, o aviso explica agora a relação do nome com a espécie e pergunta se é mesmo o nome da variedade."
+
+[text.nl]
+summary = "Als je een ras deelt dat heet zoals de gewassoort, legt de melding nu uit hoe de naam zich tot de soort verhoudt en vraagt ze of het echt de rasnaam is."

@@ -210,6 +210,15 @@ export const getCropSpeciesResultLabel = (
   };
 };
 
+/** The species name in the UI language: its translation, else the name the backend resolved, else the canonical name. */
+export const getCropSpeciesDisplayName = (option: CropSpecies, uiLanguageCode: string): string => {
+  const baseLanguage = (uiLanguageCode || '').split('-')[0];
+  const translation = option.translations?.find(
+    (item) => item.language_code === baseLanguage && item.common_name,
+  );
+  return translation?.common_name || option.display_name || getCropSpeciesCanonicalName(option);
+};
+
 /** Result order of the species search: official name, synonym, botanical name, EPPO code, similar name. */
 export const CROP_SPECIES_MATCH_SOURCE_ORDER: readonly CropSpeciesMatchSource[] = [
   'name', 'synonym', 'botanical', 'eppo', 'fuzzy',

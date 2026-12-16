@@ -2078,7 +2078,21 @@
         "similar_spelling": "Ortografía similar: «{{name}}»"
       },
       "tradeName": "Registrado como nombre comercial ({{language}}).",
-      "typeName": "El nombre de la variedad coincide con el de la especie de cultivo («{{name}}»). Puede ser una variedad real; la moderación revisará la ficha.",
+      "typeName": {
+        "translation": "«{{name}}» es el nombre en {{language}} de «{{species}}».",
+        "synonym": "«{{name}}» es otro nombre de «{{species}}».",
+        "name": "«{{name}}» es el nombre de la especie de cultivo.",
+        "question": "¿Es realmente el nombre de la variedad? La moderación revisará la ficha.",
+        "languages": {
+          "de": "alemán",
+          "en": "inglés",
+          "fr": "francés",
+          "es": "español",
+          "it": "italiano",
+          "pt": "portugués",
+          "nl": "neerlandés"
+        }
+      },
       "reasonLabel": "¿Por qué es una variedad distinta? (opcional)",
       "reasonHelper": "Se muestra a la moderación.",
       "moderation": {

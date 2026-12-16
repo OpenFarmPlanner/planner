@@ -2078,7 +2078,21 @@
         "similar_spelling": "Orthographe proche : « {{name}} »"
       },
       "tradeName": "Enregistré comme nom commercial ({{language}}).",
-      "typeName": "Le nom de la variété correspond au nom de l'espèce cultivée (« {{name}} »). Il peut s'agir d'une vraie variété ; la modération vérifiera la fiche.",
+      "typeName": {
+        "translation": "« {{name}} » est le nom {{language}} de « {{species}} ».",
+        "synonym": "« {{name}} » est un autre nom pour « {{species}} ».",
+        "name": "« {{name}} » est le nom de l'espèce cultivée.",
+        "question": "Est-ce vraiment le nom de la variété ? La modération vérifiera la fiche.",
+        "languages": {
+          "de": "allemand",
+          "en": "anglais",
+          "fr": "français",
+          "es": "espagnol",
+          "it": "italien",
+          "pt": "portugais",
+          "nl": "néerlandais"
+        }
+      },
       "reasonLabel": "Pourquoi s'agit-il d'une variété distincte ? (facultatif)",
       "reasonHelper": "Affiché à la modération.",
       "moderation": {
