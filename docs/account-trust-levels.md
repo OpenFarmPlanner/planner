@@ -51,7 +51,10 @@ dialog sends back the level and the current decision it loaded
 (`current_decision_id`); a different level answers `409 trust_level_changed`,
 a different current decision (for example a reason another moderator
 replaced in the meantime) `409 trust_decision_changed`, and the dialog
-reloads. Keeping the current level with a new reason
+reloads; the reason is kept. After a successful save the dialog closes with a
+snackbar and focus returns to the opening button (or its row or section once
+the lists have reloaded), while a failure keeps it open with the input.
+Keeping the current level with a new reason
 (*Grund ersetzen*) replaces the reason of the current decision, for example
 to remove details it no longer needs; it is recorded as a decision with the
 same from and to level, and is refused without a current decision

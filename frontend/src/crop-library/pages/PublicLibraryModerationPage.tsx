@@ -59,6 +59,7 @@ import ChangeProposalQueue, {
 } from '../components/ChangeProposalQueue';
 import ContributionPolicyPanel from '../components/ContributionPolicyPanel';
 import ContributorTrustDialog from '../components/ContributorTrustDialog';
+import { useTrustDialogFocus } from '../trustDialogFocus';
 import LiveContributionsPanel from '../components/LiveContributionsPanel';
 import { isContributorTrustEnabled } from '../contributorTrust';
 import { PlantHealthCataloguePanel } from '../plant-health/PlantHealthCataloguePanel';
@@ -213,6 +214,15 @@ export default function PublicLibraryModerationPage() {
   const [editedSpeciesId, setEditedSpeciesId] = useState<number | null>(null);
 
   const [trustUserId, setTrustUserId] = useState<number | null>(null);
+  const { rememberOrigin: rememberTrustOrigin, restoreFocus: restoreTrustFocus } = useTrustDialogFocus();
+  const openTrustDialog = (userId: number): void => {
+    rememberTrustOrigin(userId);
+    setTrustUserId(userId);
+  };
+  const closeTrustDialog = (): void => {
+    setTrustUserId(null);
+    restoreTrustFocus();
+  };
   const [contributionRefreshToken, setContributionRefreshToken] = useState(0);
   const [pendingRejectionUndos, setPendingRejectionUndos] = useState<Array<{
     publicCropId: number;
@@ -794,7 +804,7 @@ export default function PublicLibraryModerationPage() {
               onMerge={mergeChangeProposal}
               loadBulkPreview={loadBulkPreview}
               onBulkApprove={bulkApproveChangeProposals}
-              onManageContributor={contributorTrustEnabled ? setTrustUserId : undefined}
+              onManageContributor={contributorTrustEnabled ? openTrustDialog : undefined}
               showRoutingDetails={contributorTrustEnabled}
               onReviewDialogOpenChange={setReviewDialogOpen}
             />
@@ -805,12 +815,12 @@ export default function PublicLibraryModerationPage() {
               <>
                 <LiveContributionsPanel
                   formatDate={formatDate}
-                  onManageContributor={setTrustUserId}
+                  onManageContributor={openTrustDialog}
                   onChanged={() => setContributionRefreshToken((value) => value + 1)}
                 />
                 <ContributionPolicyPanel
                   formatDate={formatDate}
-                  onManageContributor={setTrustUserId}
+                  onManageContributor={openTrustDialog}
                   refreshToken={contributionRefreshToken}
                 />
               </>
@@ -1278,7 +1288,7 @@ export default function PublicLibraryModerationPage() {
         <ContributorTrustDialog
           userId={trustUserId}
           formatDate={formatDate}
-          onClose={() => setTrustUserId(null)}
+          onClose={closeTrustDialog}
           onChanged={() => setContributionRefreshToken((value) => value + 1)}
         />
       ) : null}
