@@ -637,6 +637,8 @@ export default function ChangeProposalQueue({
                         <PublicCropNameHintList
                           suggestions={groupReview.name_suggestions ?? []}
                           typeNameMatch={groupReview.type_name_match}
+                          speciesName={String(reviewing?.proposed_data?.name ?? '')}
+                          context="moderation"
                           renderActions={(item) => (
                             <Link
                               href={`/app/crop-library?cropId=${item.id}`}

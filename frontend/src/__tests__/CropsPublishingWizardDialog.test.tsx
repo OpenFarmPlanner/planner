@@ -1099,11 +1099,48 @@ describe('CropsPublishingWizardDialog', () => {
       await selectSpeciesOption('Tomate');
 
       const hints = await screen.findByTestId('publish-name-hints');
-      expect(within(hints).getByText(/Der Sortenname entspricht dem Namen der Kulturart/)).toBeInTheDocument();
+      expect(within(hints).getByText(
+        '„Zuckerhut“ ist der Name der Kulturart. Ist das wirklich der Sortenname? Die Moderation prüft den Eintrag.',
+      )).toBeInTheDocument();
       expect(within(hints).queryByText(/Für diese Kulturart gibt es bereits ähnliche Sortennamen/)).toBeNull();
       expect(within(hints).getByRole('textbox', { name: /Warum ist es eine eigene Sorte/ })).toBeInTheDocument();
       expect(within(hints).queryByRole('button', { name: 'Mit diesem Eintrag verknüpfen' })).toBeNull();
       expect(await findEnabledPublishButton()).toBeEnabled();
+    });
+
+    it.each([
+      [
+        'translation',
+        { name: 'Carrot', source: 'translation', language_code: 'en' },
+        '„Carrot“ ist der englische Name von Tomate. Ist das wirklich der Sortenname? Die Moderation prüft den Eintrag.',
+      ],
+      [
+        'synonym',
+        { name: 'Paradeiser', source: 'synonym', language_code: 'de' },
+        '„Paradeiser“ ist ein anderer Name für Tomate. Ist das wirklich der Sortenname? Die Moderation prüft den Eintrag.',
+      ],
+      [
+        'regional name',
+        { name: 'Paradeiser', source: 'regional_name', language_code: 'de' },
+        '„Paradeiser“ ist ein anderer Name für Tomate. Ist das wirklich der Sortenname? Die Moderation prüft den Eintrag.',
+      ],
+      [
+        'translation equal to the displayed species name',
+        { name: 'Tomate', source: 'translation', language_code: 'de' },
+        '„Tomate“ ist der Name der Kulturart. Ist das wirklich der Sortenname? Die Moderation prüft den Eintrag.',
+      ],
+    ] as const)('words the type-name hint for a %s match', async (_label, match, sentence) => {
+      publishPreviewMock.mockResolvedValue(hintPreview({
+        name_suggestions: [],
+        type_name_match: { ...match },
+      }));
+
+      renderWizard({ ...CROP, variety: match.name });
+      await screen.findByRole('combobox', { name: /Offizielle Kulturart/i });
+      await selectSpeciesOption('Tomate');
+
+      const hints = await screen.findByTestId('publish-name-hints');
+      expect(within(hints).getByText(sentence)).toBeInTheDocument();
     });
 
     it('shows no hints for a clean preview', async () => {

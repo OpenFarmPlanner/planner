@@ -2028,7 +2028,21 @@
         "similar_spelling": "Vergelijkbare spelling: “{{name}}”"
       },
       "tradeName": "Vastgelegd als handelsnaam ({{language}}).",
-      "typeName": "De rasnaam komt overeen met de naam van de gewassoort (“{{name}}”). Het kan een echt ras zijn; de moderatie controleert het item.",
+      "typeName": {
+        "translation": "“{{name}}” is de {{language}} naam van {{species}}.",
+        "synonym": "“{{name}}” is een andere naam voor {{species}}.",
+        "name": "“{{name}}” is de naam van de gewassoort.",
+        "question": "Is dit echt de rasnaam? De moderatie controleert het item.",
+        "languages": {
+          "de": "Duitse",
+          "en": "Engelse",
+          "fr": "Franse",
+          "es": "Spaanse",
+          "it": "Italiaanse",
+          "pt": "Portugese",
+          "nl": "Nederlandse"
+        }
+      },
       "reasonLabel": "Waarom is dit een apart ras? (optioneel)",
       "reasonHelper": "Wordt aan de moderatie getoond.",
       "moderation": {
