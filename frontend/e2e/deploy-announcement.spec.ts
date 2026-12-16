@@ -88,6 +88,14 @@ test.describe('deploy announcement', () => {
   });
 
   test('after the update the page stays until the next page change, which loads the new version', async ({ page }) => {
+    // This is the visible-tab path. A document that is still hidden when the
+    // stubbed update arrives (a fresh page on a busy runner) takes the hidden-tab
+    // path, reloads at once and uses up the one automatic reload per server
+    // version, so the page change below would correctly not reload (#2691).
+    await page.addInitScript(() => {
+      Object.defineProperty(Document.prototype, 'visibilityState', { configurable: true, get: () => 'visible' });
+      Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: () => false });
+    });
     // The server reports another build than the one this tab runs.
     await page.route('**/api/deploy-announcement/', route => route.fulfill({
       json: { announcement: null, version: '999.0.0' },
@@ -107,6 +115,11 @@ test.describe('deploy announcement', () => {
     await mark();
     await page.waitForTimeout(2_000);
     expect(await sameDocument()).toBe(true);
+
+    expect(
+      await page.evaluate(() => window.sessionStorage.getItem('openFarmPlanner.deployReloadVersion')),
+      'no automatic reload may have happened before the page change',
+    ).toBeNull();
 
     // Wait for the reload itself: reading the marker while the old document
     // unloads would fail on a destroyed execution context.
