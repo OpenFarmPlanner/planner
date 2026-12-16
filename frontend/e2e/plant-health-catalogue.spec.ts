@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario } from './utils';
+import { apiRequest, expectNoHorizontalPageOverflow, loginWithDeterministicProject, resetE2EScenario, waitForPageStable } from './utils';
 import { SUPPORTED_LANGUAGES } from '../src/i18n/languages';
 import de from '../src/i18n/locales/de/crops.json' with { type: 'json' };
 import en from '../src/i18n/locales/en/crops.json' with { type: 'json' };
@@ -117,6 +117,7 @@ for (const { code } of SUPPORTED_LANGUAGES) {
         await page.evaluate(language => { localStorage.setItem('ui.language', language); }, code);
         await page.goto('/app/public-library-moderation');
         await expect(page.locator('html')).toHaveAttribute('lang', code);
+        await waitForPageStable(page);
         const panel = page.getByRole('region', { name: text.title });
         const status = panel.getByRole('combobox', { name: text.status, exact: true });
         await expect(status).toBeVisible();
@@ -143,6 +144,34 @@ for (const { code } of SUPPORTED_LANGUAGES) {
       } finally { await resetE2EScenario(request, scenario); }
     });
   }
+}
+
+for (const width of [375, 1440]) {
+  test(`plant-health add button keeps its position while the live contributions load at ${width}px`, async ({ page, request }) => {
+    const scenario = `plant-health-no-shift-${width}-${Date.now()}`;
+    await page.setViewportSize({ width, height: width === 375 ? 800 : 900 });
+    try {
+      await loginWithDeterministicProject(page, request, scenario, { loginAsAdmin: true, libraryModerator: true });
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      await page.route('**/public-crops/live-contributions/**', async route => {
+        await gate;
+        await route.continue();
+      });
+      await page.goto('/app/public-library-moderation');
+      const panel = page.getByRole('region', { name: de.plantHealthCatalogue.title });
+      const add = panel.getByRole('button', { name: de.plantHealthCatalogue.add, exact: true });
+      await expect(add).toBeVisible();
+      const before = await add.boundingBox();
+      release();
+      await waitForPageStable(page);
+      await expect(page.getByTestId('live-contributions-panel').getByRole('progressbar')).toHaveCount(0);
+      const after = await add.boundingBox();
+      expect(after?.y).toBe(before?.y);
+      await add.click();
+      await expect(page.getByRole('dialog', { name: de.plantHealthCatalogue.add, exact: true })).toBeVisible();
+    } finally { await resetE2EScenario(request, scenario); }
+  });
 }
 
 for (const width of [375, 1440]) {

@@ -809,6 +809,9 @@ export default function PublicLibraryModerationPage() {
               onReviewDialogOpenChange={setReviewDialogOpen}
             />
 
+            {/* Placed above the late-loading panels below so their loading never moves its controls. */}
+            <PlantHealthCataloguePanel />
+
             {/* Contributions published without review (#2419); "seen" is not a review.
                 Absent until the server activates contributor trust. */}
             {contributorTrustEnabled ? (
@@ -825,8 +828,6 @@ export default function PublicLibraryModerationPage() {
                 />
               </>
             ) : null}
-
-            <PlantHealthCataloguePanel />
 
             <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, borderRadius: 1 }}>
               <Stack direction="row" spacing={1} sx={{ mb: 1.5,
