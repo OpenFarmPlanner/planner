@@ -1752,6 +1752,8 @@ class CropViewSet(
                     'public_value': change.public_value,
                     'locally_changed': change.locally_changed,
                     'can_keep_local': change.can_keep_local,
+                    'pinnable': change.pinnable,
+                    'pin_blocked_reason': change.pin_blocked_reason,
                 }
                 for change in update_status.changes
             ],

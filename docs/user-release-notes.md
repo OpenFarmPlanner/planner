@@ -45,6 +45,7 @@ category = "new"                  # new | improved | fixed
 highlight = true                  # worth an automatic highlight in the app
 link = "/app/fields-beds"         # optional: where in the app to try it
 # replaces = ["older-entry-id"]   # optional, see "Lifecycle" below
+# audience = "moderators"         # optional, see "Audience" below
 
 [text.de]
 title = "Fruchtfolge-Warnung bei der Beetplanung"  # optional: short title, max. 80 characters, all languages or none
@@ -92,6 +93,71 @@ Content rules:
 - Unknown fields are errors, so typos never pass silently. Publication state
   (shipped, seen, activated) never belongs in a fragment.
 
+### Audience
+
+Without `audience` an entry is for everyone. `audience = "moderators"` (the
+only accepted value) marks an entry that only describes crop-library
+moderation tools, for example bulk approval, undoing a rejection, reopening
+rejected contributions, the moderation queue API or editing a crop species
+from the library editor. The app shows such entries only to accounts with
+crop-library moderator rights (`is_public_library_moderator`) and leaves them
+out of every other account's history, unread count and overview; an account
+that becomes a moderator later finds them in its history. An entry about what
+contributors experience (a notification they receive, their own
+contributions, a review that now happens before publication) stays visible to
+everyone, even when moderators trigger it.
+
+## Release summaries
+
+The automatic overview answers "what changed, roughly, and in which areas?".
+For a release, that answer is written once, as part of the release flow, in a
+summary file next to the fragments: `release-summaries/<summary-id>.toml`. It
+is a separate directory so that `release-notes/` keeps holding fragments only.
+Nothing generates summaries in the app, at build time or at deploy time; a
+release without a summary (a hotfix, a small release) keeps the overview of up
+to three highlights.
+
+```toml
+id = "release-1-361-0"                                   # stable, never reused
+covers = ["2125-growing-area-import", "2497-planting-plan-import"]  # entry IDs it sums up
+# replaces = ["release-1-361-0-draft"]                   # optional, see below
+
+[[areas]]                                               # 1 to 5 areas, in display order
+de = { label = "Import und Export", text = "Anbauflächen und Anbaupläne kannst du jetzt aus Tabellen importieren." }
+en = { label = "Import and export", text = "You can now import growing areas and planting plans from spreadsheets." }
+# … fr, es, it, pt, nl
+
+[[areas]]
+de = { label = "Hilfe", text = "Es gibt ein neues Handbuch und eine globale Suche." }
+# …
+```
+
+- **ID.** Lowercase words and hyphens like entry IDs, never the ID of an entry.
+  Recommended: `release-<version with hyphens>`. When one activation
+  introduces several summaries (a deploy that skipped a release), the overview
+  takes the one whose ID sorts last with digit runs compared as numbers, so
+  this convention also picks the newest release.
+- **`covers`** lists the entries the summary sums up. Every ID must be an entry
+  in the same revision that no other entry replaces (cover the replacing entry
+  instead). The overview adds its closing sentence ("Dazu kommen viele
+  kleinere Verbesserungen und Korrekturen.") only when the release has unread
+  entries the summary does not cover.
+- **`areas`**: one to five, in the order they are shown, each with a short
+  `label` (one line, at most 40 characters) and one `text` sentence (one line,
+  at most 160 characters) in all seven languages. The plain-text rules of
+  fragments apply. The label is rendered bold, followed by a colon and the
+  sentence; no category headings and no counts.
+- **`replaces`.** A summary that has not reached production is corrected by a
+  new file with a new ID that lists the old ID in `replaces` (delete the old
+  file in the same change). Staging then shows only the correction, in the
+  release section of the summary it replaces and without announcing it again;
+  production, which never saw the old one, only ever receives the last one.
+  Chains and double replacements are rejected as for entries; CI rejects a new
+  summary that reuses a replaced ID.
+- `check` reports missing languages, more than five areas, unsafe text,
+  unknown or replaced covered IDs, duplicate or reused IDs and unknown fields,
+  each with its file.
+
 Check locally before pushing:
 
 ```bash
@@ -106,9 +172,11 @@ The required `quality` job (`.github/workflows/ci.yml`) runs on every PR,
 metadata-only ones included, and on pushes to `main`:
 
 1. the unit tests in `tests/test_release_notes.py`;
-2. `check` of every fragment (missing languages or fields, unknown fields,
-   invalid categories, unsafe text or links, duplicate IDs, ambiguous
-   replacements), listing every problem with its file;
+2. `check` of every fragment and release summary (missing languages or
+   fields, unknown fields, invalid categories or audiences, unsafe text or
+   links, duplicate or reused IDs, ambiguous replacements, more than five
+   summary areas, covered IDs that are not shipped entries), listing every
+   problem with its file;
 3. on PRs, `pr-check` against the merge commit's base (`HEAD^1`): a
    release-triggering title without a new or updated fragment and without a
    no-note reason fails with instructions. Editing the PR description re-runs
@@ -126,8 +194,8 @@ python3 scripts/release_notes.py build --revision v1.320.0 --output release-note
 make release-notes REVISION=v1.320.0-hotfix.1 OUTPUT=/path/release-notes.json
 ```
 
-`build` reads `release-notes/*.toml` and `backend/config/version.py` from the
-Git objects of the given revision (default `HEAD`), never from the working
+`build` reads `release-notes/*.toml`, `release-summaries/*.toml` and
+`backend/config/version.py` from the Git objects of the given revision (default `HEAD`), never from the working
 tree, current `main`, the highest version or the latest GitHub release. An
 uncommitted edit therefore cannot leak into a deploy artifact, and a protected
 hotfix tag yields exactly the fragments its reviewed backport contains. The
@@ -145,7 +213,7 @@ is never committed or carried by the version PR.
   "schema_version": 1,
   "source": {"commit": "<40-hex commit>", "tree": "<40-hex tree>", "app_version": "1.320.0"},
   "languages": ["de", "en", "fr", "es", "it", "pt", "nl"],
-  "content_sha256": "<sha256 of the canonical entries and replaced map>",
+  "content_sha256": "<sha256 of the canonical entries, replaced map and summaries>",
   "entries": [
     {
       "id": "2101-bed-rotation-warning",
@@ -156,7 +224,15 @@ is never committed or carried by the version PR.
       "text": {"de": {"summary": "…", "details": "… or null"}, "…": {}}
     }
   ],
-  "replaced": {"older-entry-id": "2101-bed-rotation-warning"}
+  "replaced": {"older-entry-id": "2101-bed-rotation-warning"},
+  "summaries": [
+    {
+      "id": "release-1-361-0",
+      "covers": ["2101-bed-rotation-warning"],
+      "replaces": [],
+      "areas": [{"de": {"label": "…", "text": "…"}, "…": {}}]
+    }
+  ]
 }
 ```
 
@@ -170,8 +246,17 @@ is never committed or carried by the version PR.
   still contains all their entries.
 - `replaced` maps IDs that a present entry supersedes to that entry; those IDs
   are omitted from `entries`.
-- `content_sha256` changes whenever any text changes, including translation
-  corrections; the entry IDs do not.
+- An entry carries `audience` only when its fragment sets it
+  (`"moderators"`); a consumer must reject any other value.
+- `summaries` is optional and omitted when the revision has no summary file,
+  so a manifest without summaries is byte-identical to one built before
+  summaries existed (the golden `expected-manifest.json` still passes). It
+  lists the summaries sorted by `id`, without the replaced ones; every
+  `covers` ID is an entry of the same manifest.
+- `content_sha256` is the SHA-256 of the canonical JSON (sorted keys, no
+  spaces, UTF-8) of `{"entries", "replaced"}`, plus `"summaries"` when the
+  manifest has that field. It changes whenever any text changes, including
+  translation corrections; the entry IDs do not.
 - A consumer must reject a manifest whose `format` it does not know or whose
   `schema_version` is higher than it supports. Adding optional fields is
   backward compatible; renaming or removing fields bumps `schema_version`.
@@ -254,7 +339,7 @@ python manage.py activate_release_notes \
 
 | Check | Rejects with |
 |---|---|
-| Manifest: known `format`, `schema_version` 1, all seven languages, every entry field, plain text only (the same rules as fragments), `/app/` links only, `replaced` consistent, `content_sha256` recomputed over `entries` and `replaced`, at most 5 MB | exit 3 |
+| Manifest: known `format`, `schema_version` 1, all seven languages, every entry field and `audience` value, plain text only (the same rules as fragments), `/app/` links only, `replaced` consistent, summaries with 1–5 complete areas, covered IDs present and no replaced summary left, `content_sha256` recomputed over `entries`, `replaced` and (when present) `summaries`, at most 5 MB | exit 3 |
 | `--environment` equals the installation's `DEPLOYMENT_ENVIRONMENT` (staging activates only on staging, with its own database and account state) | exit 3 |
 | `--commit` equals `source.commit`; when the backend runs from a Git checkout, its `HEAD` must equal it too; `source.app_version` equals the running version | exit 3 |
 | `--deployed-at` has a UTC offset; `--deployment-id` matches `[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}` | exit 3 (argparse errors: exit 2) |
@@ -278,6 +363,13 @@ with its original first-activation date, and accounts that saw it never see it
 as new again. `--historical` marks the entries this activation introduces as
 history only (an explicit baseline, for example for a first activation that
 should announce nothing).
+
+Release summaries are kept the same way (`ReleaseNoteSummary`): a summary
+belongs to the publication that first activated it, a rollback makes it
+unavailable (it leaves the history until a redeploy restores it in place) and
+a redeploy or an unchanged-version hotfix never moves it. A summary that
+replaces one already known in this environment takes over that summary's
+publication, and the replaced one is hidden.
 
 Ops (#2055) calls the command after a successful production verification,
 with the manifest built from the exact deployed tag (`make release-notes`),
@@ -318,9 +410,34 @@ to retry.
   first activated it: a rollback, an identical redeploy or a later release
   changes at most its availability marker, never its section, version or
   date, and a rejected stale activation or a `--check` adds nothing.
+- **Audience.** Entries with `audience = "moderators"` exist only for accounts
+  with crop-library moderator rights; for every other account they are left
+  out of the history, the unread count, the menu indicator and the overview,
+  and they never count towards a summary's closing sentence.
+- **Release summary in the overview.** When the newest publication due for an
+  overview has a release summary, the overview shows that summary instead of
+  single entries: its areas as a list in the stored order and the UI language
+  (bold label with a colon, then the sentence), the closing sentence only when
+  that publication has unread entries the summary does not cover, and the
+  buttons "Schließen" and "Alle Änderungen ansehen" (no count; it keeps the
+  initial focus). Title and version/date line are unchanged. A summary is due
+  when its publication is new for the account (not a baseline, activated after
+  the account was created and after the last overview), it was never shown to
+  the account (nor one it replaces), and at least one covered entry is still
+  unread. If several missed publications have summaries, only the newest is
+  shown; the older ones stay in the history and never open an overview later.
+  If a newer publication has highlights but no summary, the highlight overview
+  below applies; it leaves out highlights a shown summary already covered.
+  Showing a summary marks nothing as read: the covered entries stay unread
+  until the history is opened. Cooldown, safe points, the "Show updates
+  automatically" setting and the single claim are the same as below.
+- **Release summary in the history.** Each history section shows its
+  summaries first, under a small "Auf einen Blick" heading, so a summary can
+  be read again (and checked on staging while the cooldown suppresses the
+  overview).
 - **Automatic overview.** After sign-in or a restored session, once per app
   opening, the app may show one dialog titled "OpenFarmPlanner wurde
-  aktualisiert" with at most three highlights (`highlight = true`, newest
+  aktualisiert" with a release summary (above) or at most three highlights (`highlight = true`, newest
   activation first). A secondary line below the title names the represented
   version and publication date ("Version 1.8.0 · 4. Dezember 2026"). When the
   highlights come from several missed publications, the line lists each
@@ -346,7 +463,8 @@ to retry.
   stay unread in the history and can fill a later overview, but never trigger
   one alone.
 - **Account state** lives on `UserProjectSettings` (`whats_new_seen`,
-  `whats_new_summarized`, `whats_new_summary_at`, `whats_new_auto_show`), so it
+  `whats_new_summarized`, `whats_new_summaries_shown`, `whats_new_summary_at`,
+  `whats_new_auto_show`), so it
   follows the account across projects, devices and tabs (tabs reconcile on
   focus, visibility and a `BroadcastChannel` message after each write), and
   resetting hints does not touch it. Language switches and translation
@@ -362,7 +480,12 @@ to retry.
   section in `releases` and each publication in the claim's `releases`
   (the represented ones, newest first) carries `id` (the publication's
   identity), `version` and `date` (ISO activation time); every entry carries
-  `release`, the `id` of the publication that first activated it. The dates
+  `release`, the `id` of the publication that first activated it. Each
+  history section also carries `summaries` (`id`, `release`, `areas` in the
+  requested language). The claim carries `summary`: `null` for a highlight
+  overview, otherwise `id`, `release`, `areas` in all seven languages and
+  `more` (closing sentence), with `entries` empty and `releases` naming the
+  summary's publication. The dates
   are formatted in the UI language on the client, so a language switch
   changes no state.
 
@@ -374,10 +497,14 @@ to retry.
   replacement, baseline, the seven-day cooldown, two accounts, opt-out,
   another environment's rows, the release attribution of every case (single
   and several missed publications, same-day hotfix with the same version,
-  rollback and redeploy) and the query counts of the history and the claim.
+  rollback and redeploy) and the query counts of the history and the claim;
+  `WhatsNewSummaryApiTest` covers release summaries (order, languages,
+  closing sentence, two missed releases, rollback, redeploy, hotfix,
+  replacement) and moderator-only entries.
 - **Browser** (`frontend/e2e/whats-new.spec.ts`) uses the debug-only E2E
   fixture (`whats_new_publish` with an optional synthetic `version`, which the
-  manifest and the simulated running release share; `whats_new_expire_cooldown`;
+  manifest and the simulated running release share, optional `summaries`
+  (`key`, `covers`, `areas`) and an entry `audience`; `whats_new_expire_cooldown`;
   only with `DEBUG=True` and `E2E_TEST_TOKEN`) with two accounts and two
   browser contexts. It covers the title and metadata line of a single update,
   an unchanged-version hotfix in its own section, one overview for two missed
@@ -403,7 +530,10 @@ fixtures in `tests/fixtures/release_notes/` cover a highlighted feature with
 details and link, an improvement and a fix used for revert, full backport and
 partial backport scenarios. `expected-manifest.json` is the golden output of
 the synthetic two-fragment example; the test rebuilds it after dirtying the
-working tree and compares byte for byte.
+working tree and compares byte for byte. `summary-release-1-2-0.toml` and
+`expected-manifest-with-summary.json` do the same with a release summary; the
+backend tests parse both golden manifests, so producer and consumer agree on
+the content hash.
 
 ```bash
 python3 -m unittest discover -s tests -p test_release_notes.py

@@ -10,6 +10,7 @@ import { useTranslation } from '../i18n';
 import type { WhatsNewRelease } from './types';
 import { useWhatsNewFeed } from './useWhatsNewFeed';
 import { WhatsNewEntryContent } from './WhatsNewEntryContent';
+import { WhatsNewSummaryAreas } from './WhatsNewSummaryAreas';
 import { useWhatsNewReleaseText, type WhatsNewReleaseHeading } from './whatsNewReleaseText';
 import { whatsNewStyles } from './whatsNewStyles';
 import { WHATS_NEW_CATEGORIES, whatsNewLanguage } from './whatsNewText';
@@ -47,6 +48,18 @@ function ReleaseSection({ release, heading, onFollowLink }: ReleaseSectionProps)
         ) : null}
       </Box>
       <Stack spacing={1.75} sx={{ mt: 1.25 }}>
+        {release.summaries?.length ? (
+          <Box>
+            <Typography variant="overline" component="h4" color="text.secondary" sx={whatsNewStyles.categoryHeading}>
+              {t('whatsNew.summaryHeading')}
+            </Typography>
+            <Stack spacing={1.5}>
+              {release.summaries.map(summary => (
+                <WhatsNewSummaryAreas key={summary.id} areas={summary.areas} language={language} />
+              ))}
+            </Stack>
+          </Box>
+        ) : null}
         {WHATS_NEW_CATEGORIES.map(category => {
           const entries = release.entries.filter(entry => entry.category === category);
           if (entries.length === 0) return null;

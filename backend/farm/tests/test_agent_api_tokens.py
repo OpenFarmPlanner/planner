@@ -669,22 +669,22 @@ class ApiTokenPlantingPlanCheckTests(ApiTokenTestBase):
 
     def test_plan_writes_and_other_planning_actions_stay_closed(self):
         _, raw_write = self.issue_token(scope=ProjectApiToken.SCOPE_WRITE)
+        _, raw_delete = self.issue_token(scope=ProjectApiToken.SCOPE_DELETE)
         write_client = self.bearer_client(raw_write)
+        delete_client = self.bearer_client(raw_delete)
         body = {
             'crop': self.crop.id, 'bed': self.bed.id, 'season': self.season.id,
             'planting_date': '2031-06-01', 'area_usage_sqm': 1,
         }
+        url = f'/api/planting-plans/{self.plan.id}/'
+        update = {'notes': 'x', 'expected_updated_at': self.plan.updated_at.isoformat()}
 
-        for client in (self.client, write_client):
+        for client in (self.client, write_client, delete_client):
             self.assertEqual(
                 client.post('/api/planting-plans/', body, format='json').status_code, 403,
             )
-            self.assertEqual(
-                client.patch(
-                    f'/api/planting-plans/{self.plan.id}/', {'notes': 'x'}, format='json',
-                ).status_code,
-                403,
-            )
+            self.assertEqual(client.put(url, body, format='json').status_code, 403)
+            self.assertEqual(client.delete(url).status_code, 403)
             self.assertEqual(
                 client.get(
                     '/api/planting-plans/remaining-area/',
@@ -692,7 +692,11 @@ class ApiTokenPlantingPlanCheckTests(ApiTokenTestBase):
                 ).status_code,
                 403,
             )
+        # A read token cannot change a plan; writes go through the token contract (#2695).
+        self.assertEqual(self.client.patch(url, update, format='json').status_code, 403)
         self.assertEqual(PlantingPlan.objects.filter(project=self.project).count(), 1)
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.notes, '')
 
 
 class ApiTokenProjectIsolationTests(ApiTokenTestBase):

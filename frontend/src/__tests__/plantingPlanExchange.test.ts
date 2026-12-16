@@ -11,7 +11,7 @@ import {
   PLANTING_PLAN_EXPORT_COLUMNS,
   PLANTING_PLAN_EXPORT_FORMATS,
 } from '../planting-plans/plantingPlanExchange';
-import { getBatchSummary } from '../pages/cropsHistoryUtils';
+import { getBatchSummary, getImportUndoTextKeys } from '../pages/cropsHistoryUtils';
 
 async function getTranslator(lng: string) {
   await loadLanguages([lng]);
@@ -201,5 +201,33 @@ describe('plantingPlanExchange', () => {
       },
     }, tCrops);
     expect(undone.toLowerCase()).toContain('undone');
+  });
+
+  it('describes a plan changed through a connection as one change, not an import', async () => {
+    const tCrops = (await getTranslator('en')) as unknown as Parameters<typeof getBatchSummary>[1];
+    const changed = {
+      history_id: 12,
+      history_date: '2026-12-16T10:00:00Z',
+      history_type: 'batch',
+      summary: 'crop_import #12',
+      is_batch: true,
+      batch_id: 12,
+      batch_operation_type: 'crop_import',
+      batch_context: { source: 'planting_plan_update', created_count: 0, updated_count: 1 },
+      children: [{
+        history_id: 13, history_date: '2026-12-16T10:00:00Z', history_type: 'project_snapshot',
+        summary: '', object_type: 'planting_plan', object_id: 5, action: 'updated',
+      }],
+    };
+
+    expect(getBatchSummary(changed, tCrops)).toBe('Planting plan changed');
+    expect(getBatchSummary({
+      ...changed,
+      batch_operation_type: 'batch_reverted',
+      batch_context: { reverted_operation_type: 'crop_import', source: 'planting_plan_update' },
+    }, tCrops)).toBe('Planting plan change undone');
+    expect(getImportUndoTextKeys(changed).action).toBe('history.import.undoChange');
+    expect(getImportUndoTextKeys({ ...changed, batch_context: { source: 'planting_plan_import' } }).action)
+      .toBe('history.import.undo');
   });
 });

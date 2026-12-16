@@ -710,7 +710,14 @@
       "plantingPlansSummary_one": "{{count}} plan de cultivo importado",
       "plantingPlansSummary_many": "{{count}} planes de cultivo importados",
       "plantingPlansSummary_other": "{{count}} planes de cultivo importados",
-      "plantingPlansUndone": "Importación de planes de cultivo deshecha"
+      "plantingPlansUndone": "Importación de planes de cultivo deshecha",
+      "plantingPlanUpdated": "Serie actualizada",
+      "plantingPlanUpdateUndone": "Cambio de la serie deshecho",
+      "undoChange": "Deshacer solo este cambio",
+      "selectiveChangeNotice": "Solo se deshará este cambio. Los demás cambios posteriores se conservarán. La operación se guardará como una nueva entrada del historial.",
+      "restorePlantingPlan": "La serie volverá a su estado anterior a este cambio.",
+      "changeUndone": "Cambio deshecho",
+      "changeAlreadyUndone": "Este cambio ya se ha deshecho. Usa «Restaurar esta versión» para elegir un estado anterior del proyecto."
     }
   },
   "shortcuts": {
@@ -1311,9 +1318,6 @@
       "gone": "Este cultivo ya coincide con la versión actual de la biblioteca.",
       "dialogTitle": "Actualizar desde la biblioteca",
       "dialogDescription": "El cultivo público «{{name}}» ha cambiado. Revisa los cambios y decide si quieres aplicarlos al cultivo de tu proyecto.",
-      "changesAriaLabel": "Comparación entre el cultivo de tu proyecto y la biblioteca",
-      "localValue": "El cultivo de tu proyecto",
-      "publicValue": "Nuevo en la biblioteca",
       "apply": "Aplicar",
       "applying": "Aplicando…",
       "applied": "Se han aplicado los cambios de «{{name}}».",
@@ -1332,28 +1336,15 @@
         "update_rejected": "Has rechazado una versión más reciente de la biblioteca. Edita primero directamente el cultivo público para alinear las versiones.",
         "no_local_changes": "Tu copia local coincide con la versión pública actual. Edítala primero localmente para publicar una actualización."
       },
-      "pinnedTitle": "Fijado localmente: no cambia",
-      "pinnedOwnValue": "Tu valor: {{value}}",
-      "pinnedLibraryChange": "Biblioteca: {{from}} → {{to}}",
-      "pinnedRelease": "Soltar la fijación y aplicar {{value}}",
       "summaryApply_one": "Se aplicará {{count}} valor a tu cultivo",
       "summaryApply_other": "Se aplicarán {{count}} valores a tu cultivo",
       "summaryApply_many": "Se aplicarán {{count}} valores a tu cultivo",
-      "summaryPinned_one": "Se mantiene {{count}} valor fijado",
-      "summaryPinned_other": "Se mantienen {{count}} valores fijados",
-      "summaryPinned_many": "Se mantienen {{count}} valores fijados",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Cambiado localmente",
-      "localChangesHint": "Cambiaste estos valores en tu cultivo. Toma el valor de la biblioteca de cultivos o mantén tu valor solo en local: entonces queda fijado y las actualizaciones no lo sobrescriben.",
-      "localChangeLibraryValue": "Biblioteca: {{value}}",
-      "localChangeTake": "Tomar el valor de la biblioteca",
-      "localChangeKeep": "Mantener solo en local",
-      "summaryKeptLocal_one": "{{count}} valor queda solo en local",
-      "summaryKeptLocal_many": "{{count}} valores quedan solo en local",
-      "summaryKeptLocal_other": "{{count}} valores quedan solo en local",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
-      "staleError": "El cultivo de la biblioteca de cultivos ha vuelto a cambiar entretanto. No se ha aplicado nada; revisa de nuevo los cambios."
+      "staleError": "El cultivo de la biblioteca de cultivos ha vuelto a cambiar entretanto. No se ha aplicado nada; revisa de nuevo los cambios.",
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "de los cuales {{count}} reemplaza tu propio valor",
+      "summaryReplacesOwn_many": "de los cuales {{count}} reemplazan tus propios valores",
+      "summaryReplacesOwn_other": "de los cuales {{count}} reemplazan tus propios valores"
     },
     "publishing": "Publicando…",
     "libraryAction": {
@@ -2300,7 +2291,7 @@
         "library_pin_field_not_allowed": "Este valor no se puede fijar localmente en este cultivo.",
         "library_pin_field_empty": "Un campo sin valor no se puede fijar localmente.",
         "library_unpin_field_not_pinned": "Este valor no está fijado localmente. Vuelve a cargar la actualización.",
-        "library_pin_field_not_local_change": "Aquí solo se pueden mantener en local los valores que cambiaste localmente desde la última sincronización."
+        "library_pin_field_not_in_update": "Este valor no forma parte de la actualización pendiente y no se puede mantener en local aquí."
       }
     },
     "linkExisting": {
@@ -2372,6 +2363,24 @@
       "reviewNamed": "Revisar {{name}}",
       "update": "Actualizar",
       "updateNamed": "Actualizar {{name}}",
+      "copy": "Importar una sola vez",
+      "actionNamed": "Acción para {{name}}",
+      "selectValues": "Elegir valores",
+      "selectValuesNamed": "Elegir valores de {{name}}",
+      "applySelection": "Aplicar selección",
+      "linkHelpNew": "Vincula el nuevo cultivo con la biblioteca. Podrás revisar los cambios futuros de la biblioteca.",
+      "valueResult": {
+        "none": "Ningún valor distinto",
+        "filled_one": "Se completa {{count}} campo vacío",
+        "filled_many": "Se completan {{count}} campos vacíos",
+        "filled_other": "Se completan {{count}} campos vacíos",
+        "kept_one": "Se conserva {{count}} valor propio",
+        "kept_many": "Se conservan {{count}} valores propios",
+        "kept_other": "Se conservan {{count}} valores propios",
+        "replaced_one": "Se reemplaza {{count}} valor propio",
+        "replaced_many": "Se reemplazan {{count}} valores propios",
+        "replaced_other": "Se reemplazan {{count}} valores propios"
+      },
       "skip": "Omitir",
       "linkHelp": "Elige los valores de la biblioteca o conserva los del proyecto de forma local. Podrás revisar los cambios futuros de la biblioteca.",
       "resumePending": "Comprobar el resultado de la importación",

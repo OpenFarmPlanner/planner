@@ -61,6 +61,15 @@ interface PublicCropSyncPanelProps {
   allowLocal?: boolean;
   /** Parent linking offers the library value and one choice to keep the project value. */
   libraryOrOwn?: boolean;
+  /**
+   * Offer "Meine Kultur" (write the project value into the entry). `false`
+   * leaves the library and "Nur lokal" columns, for a flow where the library
+   * entry is not edited, such as reviewing a newer library version. Only
+   * meaningful together with `allowLocal`.
+   */
+  allowShare?: boolean;
+  /** Replaces the computed summary sentence; `null` shows none. */
+  summary?: string | null;
 }
 
 /** Fields whose value is free-form Markdown and may need a collapse toggle when long. */
@@ -405,6 +414,7 @@ interface SyncFieldRowProps {
   choice: PublicCropSyncChoice | undefined;
   disabled: boolean;
   allowLocal: boolean;
+  allowShare: boolean;
   keepMineLocally: boolean;
   libraryOrOwn: boolean;
   /** Shared values of this field go to review although the user's other values publish directly (#2419). */
@@ -417,7 +427,7 @@ interface SyncFieldRowProps {
 }
 
 function SyncFieldRow({
-  change, choice, disabled, allowLocal, keepMineLocally, libraryOrOwn,
+  change, choice, disabled, allowLocal, allowShare, keepMineLocally, libraryOrOwn,
   showsReviewHint, showsOwnUnusedHint, t, locale, onChoiceChange,
 }: SyncFieldRowProps) {
   const label = getPublicCropFormUnitFieldLabel(change.field, t);
@@ -467,7 +477,7 @@ function SyncFieldRow({
   );
   const canKeepLocally = canKeepSyncFieldLocally(change);
   const showPin = allowLocal && (!libraryOrOwn || canKeepLocally);
-  const showMine = !libraryOrOwn || !showPin;
+  const showMine = allowShare && (!libraryOrOwn || !showPin);
   const pinBlockedReasonKey = getSyncPinBlockedReasonKey(change);
   const pushBlockedReasonKey = getSyncPushBlockedReasonKey(change);
   const localOption = showPin ? (
@@ -545,7 +555,7 @@ function SyncFieldRow({
         component="dd"
         role="radiogroup"
         aria-label={t('library.sync.choiceAriaLabel', { field: label })}
-        sx={{ ...(allowLocal && !libraryOrOwn ? THREE_VALUE_COLUMNS_SX : VALUE_COLUMNS_SX), m: 0 }}
+        sx={{ ...(allowLocal && allowShare && !libraryOrOwn ? THREE_VALUE_COLUMNS_SX : VALUE_COLUMNS_SX), m: 0 }}
       >
         <SyncOption
           name={radioName}
@@ -618,6 +628,8 @@ export function PublicCropSyncPanel({
   keepMineLocally = false,
   allowLocal = false,
   libraryOrOwn = false,
+  allowShare = true,
+  summary: summaryOverride,
 }: PublicCropSyncPanelProps) {
   const { t } = useTranslation(['crops', 'common']);
   const contributorTrustEnabled = useContributorTrustEnabled();
@@ -658,6 +670,7 @@ export function PublicCropSyncPanel({
     }
     return t('library.sync.summaryPush', { count: pushFields.length });
   };
+  const showsMineColumn = allowShare && !libraryOrOwn;
   const summaryParts = [
     pullFields.length ? t('library.sync.summaryPull', { count: pullFields.length }) : null,
     pushFields.length ? mineSummary() : null,
@@ -667,7 +680,10 @@ export function PublicCropSyncPanel({
     ? t('library.sync.summaryThree', { first: summaryParts[0], second: summaryParts[1], third: summaryParts[2] })
     : summaryParts.length === 2
       ? t('library.sync.summaryBoth', { pull: summaryParts[0], push: summaryParts[1] })
-      : t('library.sync.summarySingle', { part: summaryParts[0] });
+      : summaryParts.length === 1
+        ? t('library.sync.summarySingle', { part: summaryParts[0] })
+        : '';
+  const shownSummary = summaryOverride === undefined ? summary : summaryOverride;
 
   const setAll = (choice: PublicCropSyncChoice) => onChoicesChange(buildUniformSyncChoices(changes, choice));
   const keepOwnValues = () => onChoicesChange(Object.fromEntries(changes.flatMap<[string, PublicCropSyncChoice]>(change => {
@@ -687,7 +703,7 @@ export function PublicCropSyncPanel({
         <Box
           data-testid="public-crop-sync-headings"
           sx={{
-            ...(allowLocal && !libraryOrOwn ? THREE_VALUE_COLUMNS_SX : VALUE_COLUMNS_SX),
+            ...(allowLocal && showsMineColumn ? THREE_VALUE_COLUMNS_SX : VALUE_COLUMNS_SX),
             px: allowLocal ? { xs: 0.5, sm: 1 } : 1,
             py: 0.75,
             position: 'sticky',
@@ -716,7 +732,7 @@ export function PublicCropSyncPanel({
               testId: 'public-crop-sync-heading-library',
             } : {})}
           />
-          {!libraryOrOwn && <SyncColumnHeading
+          {showsMineColumn && <SyncColumnHeading
             column="mine"
             label={t(keepMineLocally ? 'library.linkExisting.keepLocal' : 'library.sync.columnMine')}
             actionLabel={t(allowLocal && !keepMineLocally ? 'library.sync.allShare' : 'library.sync.allMine')}
@@ -749,6 +765,7 @@ export function PublicCropSyncPanel({
               choice={unresolvedFields?.has(change.field) ? undefined : choices[change.field] ?? getDefaultSyncChoice(change, choiceOptions)}
               disabled={disabled}
               allowLocal={allowLocal}
+              allowShare={allowShare}
               keepMineLocally={keepMineLocally}
               libraryOrOwn={libraryOrOwn}
               showsReviewHint={showsReviewHints && Boolean(change.requires_review_for_push)}
@@ -777,7 +794,7 @@ export function PublicCropSyncPanel({
         </Alert>
       ) : null}
 
-      {summaryParts.length > 0 && <Typography
+      {Boolean(shownSummary) && <Typography
         variant="body2"
         color="text.secondary"
         data-testid="public-crop-sync-summary"
@@ -800,7 +817,7 @@ export function PublicCropSyncPanel({
           [SHORT_VIEWPORT_QUERY]: { position: 'static', pb: 0, mb: 0 },
         }}
       >
-        {summary}
+        {shownSummary}
       </Typography>}
     </Stack>
   );

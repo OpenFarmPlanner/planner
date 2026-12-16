@@ -1352,8 +1352,25 @@ class PublicCropImportRequestSerializer(serializers.Serializer):
         required=False, min_value=1,
         help_text='Library entry version you reviewed; a newer entry is refused with 409.',
     )
-    unpin_fields = serializers.ListField(child=serializers.CharField(), required=False)
-    pin_fields = serializers.ListField(child=serializers.CharField(), required=False)
+    unpin_fields = serializers.ListField(
+        child=serializers.CharField(), required=False,
+        help_text=(
+            'With `mode=update`: locally pinned fields to release, so they take the library '
+            'value too. Other pins keep the project value. A field that is not pinned is '
+            'refused with 400 `library_unpin_field_not_pinned`.'
+        ),
+    )
+    pin_fields = serializers.ListField(
+        child=serializers.CharField(), required=False,
+        help_text=(
+            'With `mode=update`: fields to keep locally ("Nur lokal") instead of taking the '
+            'library value. Any field the pending update changes (`GET /api/crops/{id}/'
+            'public-update/` -> `changes`) qualifies when the crop may pin it and it holds a '
+            'value (`pinnable`); anything else is refused with 400 '
+            '`library_pin_field_not_in_update` (or `library_pin_field_not_allowed` / '
+            '`library_pin_field_empty`).'
+        ),
+    )
 
 
 class PublicCropImportResultSerializer(serializers.Serializer):

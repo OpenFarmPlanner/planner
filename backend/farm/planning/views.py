@@ -5,6 +5,7 @@ from copy import copy
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from uuid import uuid4
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -28,7 +29,12 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import generics, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
@@ -37,6 +43,7 @@ from rest_framework.response import Response
 
 from config.languages import resolve_request_language
 from config.responses import api_error_response
+from farm.agent_api.permissions import get_request_api_token
 from farm.agent_api.schema import SEASON_HEADER_PARAMETER
 from farm.agent_api.schema_serializers import (
     ApiErrorSerializer,
@@ -47,7 +54,9 @@ from farm.agent_api.schema_serializers import (
 from farm.common.mixins import ProjectRevisionMixin, ProjectScopedMixin
 from farm.common.validation_codes import SaveValidationMixin
 from farm.history import _current_actor_label, _serialize_instance
+from farm.history.actors import request_history_origin
 from farm.history.graphic_conflicts import GraphicConflict
+from farm.history.import_operations import execute_import_request
 from farm.models import (
     Bed,
     Crop,
@@ -59,6 +68,16 @@ from farm.models import (
     Project,
     Season,
     Task,
+)
+from farm.planning.credential_updates import (
+    ALLOCATION_FIELDS,
+    PLANTING_PLAN_UPDATE_SOURCE,
+    PlantingPlanCredentialUpdateSerializer,
+    capacity_conflict_response,
+    ensure_saved_plan_fits,
+    plan_refusal_response,
+    refused_fields_response,
+    stale_plan_response,
 )
 from farm.planning.crop_layout_consequences import assess_crop_layout, read_layout_confirmation
 from farm.planning.crop_layout_conversion import (
@@ -114,7 +133,9 @@ from farm.services.actual_harvest import (
     update_harvest_actuals,
 )
 from farm.services.bed_capacity import (
+    CropLayoutAllocationBusy,
     HarvestOverlapIndex,
+    PlannedBedCapacityConflict,
     SuccessionRule,
     calculate_bed_capacity,
     lock_crop_layout_project,
@@ -124,6 +145,7 @@ from farm.services.bed_capacity import (
 from farm.services.crop_companions import CompanionService
 from farm.services.crop_display import format_crop_label
 from farm.services.crop_inheritance import (
+    GeneralCropIdentityConflict,
     GeneralCropIndex,
     build_general_crop_index,
     lock_crop_project,
@@ -610,6 +632,42 @@ _ROTATION_CHECK_PARAMETERS = [
             200: TimingWindowCheckSerializer, 400: ApiErrorSerializer, 404: ApiErrorSerializer,
         },
     ),
+    partial_update=extend_schema(
+        description=(
+            'Change a planned planting plan: bed, planting date, planned harvest dates, '
+            'cultivation type, area and notes. Send expected_updated_at (the plan\'s updated_at '
+            'as last read); any other field is refused, not ignored. The bed\'s free area is '
+            'always checked; crop rotation, companion and timing-window findings are returned '
+            'with the plan and never block. Plans with recorded work, individual plants or a '
+            'drawn layout are changed in the app. The change is one entry in the project '
+            'history that can be undone in the app.'
+        ),
+        parameters=[SEASON_HEADER_PARAMETER],
+        request=PlantingPlanCredentialUpdateSerializer,
+        responses={
+            200: PlantingPlanSerializer,
+            400: OpenApiResponse(
+                ApiErrorSerializer,
+                description=(
+                    '`field_not_allowed`, `actual_dates_not_allowed`, '
+                    '`rotation_conflict_accepted_not_allowed` (with `fields`), or a field '
+                    'validation error such as a bed of another project.'
+                ),
+            ),
+            404: ApiErrorSerializer,
+            409: OpenApiResponse(
+                ApiErrorSerializer,
+                description=(
+                    '`planting_plan_changed`: the plan changed since it was read; nothing was '
+                    'saved and `current` holds its state. `bed_capacity_exceeded` (with '
+                    '`capacity`): the plan does not fit the bed. '
+                    '`planting_plan_changed_in_app_only` (with `reason`) and '
+                    '`area_follows_rows`: change it in the app. `layout_allocation_busy`: '
+                    'another change is being saved; retry.'
+                ),
+            ),
+        },
+    ),
 )
 class PlantingPlanViewSet(
     SaveValidationMixin, ProjectScopedMixin, ProjectRevisionMixin,
@@ -628,10 +686,13 @@ class PlantingPlanViewSet(
 
     # API tokens read plans and run the planning dialog's read-only checks
     # (#2695). They create plans through the planting-plan import endpoints
-    # (farm/planning/import_views.py) under the token contract; create,
-    # update and every layout or recorded-work action stay session-only.
+    # (farm/planning/import_views.py) and change planned plans through
+    # partial_update, both under the token contract
+    # (farm/planning/credential_updates.py); create, PUT, delete and every
+    # layout or recorded-work action stay session-only.
     api_token_actions = {
-        'list', 'retrieve', 'bed_suggestions', 'rotation_check', 'timing_window_check',
+        'list', 'retrieve', 'partial_update',
+        'bed_suggestions', 'rotation_check', 'timing_window_check',
     }
     save_resource = 'plan'
     include_field_errors = True
@@ -893,6 +954,63 @@ class PlantingPlanViewSet(
         # Serialize ordinary edits with amendments to the same plan's forecast.
         self._lock_plan()
         return super().update(request, *args, **kwargs)
+
+    def partial_update(self, request, *args, **kwargs):
+        if get_request_api_token(request) is None:
+            return super().partial_update(request, *args, **kwargs)
+        return self._credential_partial_update(request, *args, **kwargs)
+
+    def handle_exception(self, exc):
+        # The project lock is taken for every write; a token gets the retryable
+        # conflict when another change holds it, as on the import apply (#2695).
+        if type(exc) is GeneralCropIdentityConflict and get_request_api_token(self.request):
+            exc = CropLayoutAllocationBusy()
+        return super().handle_exception(exc)
+
+    @transaction.atomic
+    def _credential_partial_update(self, request: Request, *args, **kwargs) -> Response:
+        """Change a planned plan under the token contract, as one undoable history entry."""
+        refusal = refused_fields_response(request.data)
+        if refusal is not None:
+            return refusal
+        payload = PlantingPlanCredentialUpdateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        changes = payload.validated_data
+        self._lock_plan()
+        plan = self.get_object()
+        if plan.season_id is not None and plan.season.deleted_at is not None:
+            raise Http404
+        refusal = plan_refusal_response(plan, changes)
+        if refusal is not None:
+            return refusal
+        if plan.updated_at != changes['expected_updated_at']:
+            return stale_plan_response(self.get_serializer(plan).data)
+        responses: list[Response] = []
+
+        def run() -> dict[str, Any]:
+            responses.append(self.update(request, *args, partial=True, **kwargs))
+            if changes.keys() & ALLOCATION_FIELDS:
+                ensure_saved_plan_fits(plan.pk)
+            return {
+                'source': PLANTING_PLAN_UPDATE_SOURCE, 'updated_count': 1,
+                'planting_plan_id': plan.pk,
+            }
+
+        origin = request_history_origin(request)
+        try:
+            execute_import_request(
+                request.active_project,
+                request_id=uuid4(),
+                actor_id=request.user.pk,
+                actor_label=_current_actor_label(request),
+                phase=None,
+                run=run,
+                request_fingerprint=f'{PLANTING_PLAN_UPDATE_SOURCE}:{plan.pk}',
+                context={'origin': origin} if origin else None,
+            )
+        except PlannedBedCapacityConflict as exc:
+            return capacity_conflict_response(exc)
+        return responses[0]
 
     @extend_schema(request=CropLayoutMoveSerializer, responses=CropLayoutMoveReceiptSerializer)
     @action(detail=False, methods=['post'], url_path='layout-move')
@@ -1229,7 +1347,12 @@ class PlantingPlanViewSet(
         self.record_revision(instance, EntityRevision.ACTION_UPDATED, previous_snapshot=previous_snapshot)
 
     def _requests_bed_area_check(self) -> bool:
-        """The Crop Calendar's moves ask for the bed's free area to be enforced (#1519)."""
+        """The Crop Calendar's moves ask for the bed's free area to be enforced (#1519).
+
+        Token and MCP updates always enforce it (#2695).
+        """
+        if get_request_api_token(self.request) is not None:
+            return True
         return self.request.query_params.get('check_bed_area') in {'1', 'true'}
 
     @staticmethod

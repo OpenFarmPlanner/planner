@@ -53,6 +53,7 @@ EXPECTED_OPERATIONS = {
     ('/api/planting-plan-imports/preview/', 'post'),
     ('/api/planting-plans/', 'get'),
     ('/api/planting-plans/{id}/', 'get'),
+    ('/api/planting-plans/{id}/', 'patch'),
     ('/api/planting-plans/bed-suggestions/', 'get'),
     ('/api/planting-plans/rotation-check/', 'get'),
     ('/api/planting-plans/timing-window-check/', 'get'),
@@ -181,6 +182,19 @@ class PublishedSurfaceTests(APITestCase):
             <= set(request['properties'])
         )
         self.assertTrue({'200', '201', '409', '429'} <= set(operation['responses']))
+
+    def test_planting_plan_update_documents_only_the_token_fields(self):
+        operation = self.schema['paths']['/api/planting-plans/{id}/']['patch']
+        body = operation['requestBody']['content']['application/json']['schema']
+        request = self.schema['components']['schemas'][body['$ref'].rsplit('/', 1)[-1]]
+
+        self.assertEqual(set(request['properties']), {
+            'expected_updated_at', 'bed', 'planting_date', 'planned_harvest_start_date',
+            'planned_harvest_end_date', 'cultivation_type', 'area_usage_sqm', 'notes',
+        })
+        self.assertEqual(request['required'], ['expected_updated_at'])
+        self.assertIn('X-Season-Id', _header_names(operation))
+        self.assertTrue({'200', '400', '404', '409'} <= set(operation['responses']))
 
     def test_inherited_crop_fields_are_marked_as_raw_values(self):
         crop = self.schema['components']['schemas']['Crop']['properties']

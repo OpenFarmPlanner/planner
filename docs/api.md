@@ -137,9 +137,13 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `request_id_required` | 400 | planting-plan import apply | Send a `request_id` (UUID); a retry with the same id never duplicates. |
 | `planting_plan_import_project_changed` | 409 | planting-plan import preview/apply | `expected_project_id` differs from the project of the token. |
 | `planting_plan_import_empty` | 409 | planting-plan import apply | No row can be created; `preview` lists every row and why. |
-| `bed_capacity_exceeded` | 409 | planting-plan import apply | A row does not fit its bed by the save rule (`row_index`, `capacity`); nothing was created. |
+| `bed_capacity_exceeded` | 409 | planting-plan import apply, planting-plan PATCH (token) | A row or the changed plan does not fit its bed by the save rule (`row_index` on import, `capacity`); nothing was saved. |
 | `crop_import_operation_unavailable` | 409 | planting-plan import apply | The `request_id` was already used for different rows; use a new one. |
-| `layout_allocation_busy` | 409 | planting-plan import apply | Another change is being saved in the project; nothing was created, retry with the same `request_id`. |
+| `layout_allocation_busy` | 409 | planting-plan import apply, planting-plan PATCH (token) | Another change is being saved in the project; nothing was saved, retry (with the same `request_id` on import). |
+| `planting_plan_changed` | 409 | planting-plan PATCH (token) | `expected_updated_at` is outdated; nothing was saved, `current` holds the plan to retry from. |
+| `planting_plan_changed_in_app_only` | 409 | planting-plan PATCH (token) | The plan has recorded work, individual plants or a drawn layout (`reason`); change it in the app. |
+| `area_follows_rows` | 409 | planting-plan PATCH (token) | The area of a plan with explicit rows follows its rows; leave `area_usage_sqm` out. |
+| `field_not_allowed`, `actual_dates_not_allowed`, `rotation_conflict_accepted_not_allowed` | 400 | planting-plan PATCH (token) | A field outside the token allowlist (`fields`); nothing was saved. |
 | `crop_name_required` | 400 | `publish-public` | The crop has no name. |
 | `existing_crop_requires_link` | 409 | `POST /api/public-crops/{id}/import/` | The project already has an unlinked crop that matches the entry; `import-preview` lists it. Nothing was imported. |
 | `duplicate_general_crop` | 409 | `POST /api/public-crops/{id}/import/` | Several general crops of the project match the entry's species; nothing was imported. |
@@ -155,7 +159,7 @@ Branch on `code`, never on `detail`. Messages may be reworded; codes are stable
 | `library_pin_field_not_allowed` | 400 | `PATCH /api/crops/` | A named field cannot be pinned on this crop (see `library_pinnable_fields`); `fields` lists them. |
 | `library_pin_field_empty` | 400 | `PATCH /api/crops/`, `POST /api/crops/{id}/public-sync/` | A newly pinned field has no value; `fields` lists them. |
 | `public_crop_sync_field_empty` | 400 | `POST /api/crops/{id}/public-sync/` | `push_fields` names a field without a local value (it would clear the library's value); `fields` lists them. |
-| `library_pin_field_not_local_change` | 400 | `POST /api/public-crops/{id}/import/` | `pin_fields` names a field that is not a local change of the pending update (`can_keep_local` in `public-update`); `fields` lists them. |
+| `library_pin_field_not_in_update` | 400 | `POST /api/public-crops/{id}/import/` | `pin_fields` names a field that is not a differing, pinnable field of the pending update (`pinnable` in `public-update`), or is used outside `mode=update`; `fields` lists them. Renamed from `library_pin_field_not_local_change`, which only accepted locally changed fields. |
 | `pending_proposal_limit_exceeded` | 429 | library writes | Too many of your contributions are awaiting moderation. |
 | `project_crop_limit_reached` | 409 | every crop creation, crop imports | The project is at its crop ceiling; `limit` gives it. An import is refused as a whole. See [data-growth guard rails](./account-trust-levels.md#data-growth-guard-rails). |
 | `user_project_limit_reached` | 409 | `POST /api/projects/`, `create-demo`, `restore` | The account administers the maximum number of projects; `limit` gives it. |
@@ -334,11 +338,18 @@ from its entry only in pinned fields counts as in sync (case 4).
 `library_pinned_values` returns the entry's current value for each pinned
 field. Clearing a pinned field releases its pin; removing the library link
 clears all pins. When a library update is pending, `GET
-/api/crops/{id}/public-update/` marks each change with `locally_changed` and
-`can_keep_local`; `POST /api/public-crops/{id}/import/` with `mode: "update"`
-takes `pin_fields` (keep those local changes pinned instead of overwriting
-them), `unpin_fields` and `base_version` (409 `stale_public_crop_version`
-when the entry changed since).
+/api/crops/{id}/public-update/` marks each change with `locally_changed`,
+`pinnable` and `pin_blocked_reason` (as in `public-sync`; `can_keep_local` is
+deprecated and equals `locally_changed` and `pinnable`); `POST
+/api/public-crops/{id}/import/` with `mode: "update"` takes `pin_fields` (keep
+those values of the update pinned instead of taking the library value: any
+change with `pinnable: true`, whether a local edit, a library-only change or
+both; anything else is `library_pin_field_not_in_update`), `unpin_fields`
+(release pins so they take the library value) and `base_version` (409
+`stale_public_crop_version` when the entry changed since). A decision that
+keeps `cultivation_types` and takes `cultivation_type` (or the other way
+round) never stores a contradicting pair: the list is authoritative and the
+single type follows it.
 
 **Every library write made with an API token is moderated,** regardless of
 the token's scope or the owner's trust level:

@@ -21,11 +21,19 @@ from rest_framework.exceptions import ValidationError
 
 from config.version import get_version
 
-from .models import ReleaseNoteEntry, ReleaseNoteFeed, ReleaseNotePublication, UserProjectSettings
+from .models import (
+    ReleaseNoteEntry,
+    ReleaseNoteFeed,
+    ReleaseNotePublication,
+    ReleaseNoteSummary,
+    UserProjectSettings,
+)
 from .release_note_activation import DeploymentIdentity, RunningRelease, activate_manifest
 from .release_note_manifest import (
+    AUDIENCES,
     CATEGORIES,
     LANGUAGES,
+    MAX_AREAS,
     content_digest,
     is_entry_id,
     parse_manifest,
@@ -65,13 +73,48 @@ def _entry(entry_id: str, key: str, spec: dict[str, Any]) -> dict[str, Any]:
         elif isinstance(title_spec, str) and title_spec.strip():
             item['title'] = title_spec
         text[language] = item
-    return {
+    item = {
         'id': entry_id,
         'category': category,
         'highlight': bool(spec.get('highlight', True)),
         'link': link,
         'replaces': [],
         'text': text,
+    }
+    if 'audience' in spec:
+        if spec['audience'] not in AUDIENCES:
+            raise ValidationError({'entries': f'Invalid audience for {key!r}.'})
+        item['audience'] = spec['audience']
+    return item
+
+
+def _summary(prefix: str, spec: dict[str, Any]) -> dict[str, Any]:
+    """A synthetic release summary with ``areas`` numbered areas covering ``covers`` keys."""
+    key = str(spec.get('key', ''))
+    count = spec.get('areas', 3)
+    covers = [f'{prefix}{covered}' for covered in spec.get('covers', [])]
+    if (
+        not is_entry_id(f'{prefix}{key}')
+        or not isinstance(count, int)
+        or not 1 <= count <= MAX_AREAS
+        or not covers
+        or not all(is_entry_id(covered) for covered in covers)
+    ):
+        raise ValidationError({'summaries': f'Invalid summary {key!r}.'})
+    return {
+        'id': f'{prefix}{key}',
+        'covers': covers,
+        'replaces': [f'{prefix}{old}' for old in spec.get('replaces', [])],
+        'areas': [
+            {
+                language: {
+                    'label': f'Bereich {index} {key}',
+                    'text': f'Zusammenfassung {index} von {key} ({language}).',
+                }
+                for language in LANGUAGES
+            }
+            for index in range(1, count + 1)
+        ],
     }
 
 
@@ -90,6 +133,7 @@ def publish(
     emails: list[str],
     version: str = '',
     activated_at: str = '',
+    summaries: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Activate the scenario's next deployment containing exactly ``specs``.
 
@@ -114,7 +158,11 @@ def publish(
         (_entry(f'{_prefix(scenario)}{spec["key"]}', str(spec['key']), spec) for spec in specs),
         key=lambda item: item['id'],
     )
-    raw = {
+    summary_items = sorted(
+        (_summary(_prefix(scenario), spec) for spec in summaries or []),
+        key=lambda item: item['id'],
+    )
+    raw: dict[str, Any] = {
         'format': 'openfarmplanner.user-release-notes',
         'schema_version': 1,
         'source': {
@@ -123,10 +171,12 @@ def publish(
             'app_version': app_version,
         },
         'languages': list(LANGUAGES),
-        'content_sha256': content_digest(entries, {}),
+        'content_sha256': content_digest(entries, {}, summary_items or None),
         'entries': entries,
         'replaced': {},
     }
+    if summary_items:
+        raw['summaries'] = summary_items
     manifest = parse_manifest(json.dumps(raw).encode())
     identity = DeploymentIdentity(
         environment=settings.DEPLOYMENT_ENVIRONMENT,
@@ -161,6 +211,9 @@ def reset(scenario: str) -> None:
     """Remove the scenario's synthetic entries and publications only."""
     prefix = _prefix(scenario)
     ReleaseNoteEntry.objects.filter(entry_id__startswith=prefix).delete()
+    ReleaseNoteSummary.objects.filter(summary_id__startswith=prefix).delete()
     publications = ReleaseNotePublication.objects.filter(deployment_id__startswith=prefix)
     ReleaseNoteFeed.objects.filter(active__in=publications).update(active=None)
-    publications.filter(introduced_entries__isnull=True).delete()
+    publications.filter(
+        introduced_entries__isnull=True, introduced_summaries__isnull=True
+    ).delete()

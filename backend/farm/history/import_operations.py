@@ -250,6 +250,12 @@ def _apply_custom_import_context(batch: BatchOperation, summary: dict[str, Any])
             if summary.get(key) is not None:
                 batch.context[key] = summary[key]
         return True
+    if source == "planting_plan_update":
+        # One plan changed through an API token or MCP connection (#2695).
+        batch.context["source"] = source
+        batch.context["created_count"] = 0
+        batch.context["updated_count"] = summary.get("updated_count", 0)
+        return True
     return False
 
 
@@ -337,7 +343,7 @@ def _counted_labels_for_batch(batch: BatchOperation) -> set[str]:
     source = batch.context.get("source")
     if source == "growing_area_import":
         return {"location", "field", "bed"}
-    if source == "planting_plan_import":
+    if source in ("planting_plan_import", "planting_plan_update"):
         return {"planting_plan"}
     return {"crop"}
 

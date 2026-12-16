@@ -15,9 +15,12 @@ const epsilon = { key: 'epsilon' };
 test.describe.configure({ mode: 'serial' });
 
 /** `version` is the application version the synthetic deployment runs. */
-async function publish(request: APIRequestContext, release: string, entries: object[], version: string, activatedAt?: Date) {
+async function publish(
+  request: APIRequestContext, release: string, entries: object[], version: string, activatedAt?: Date,
+  summaries: object[] = [],
+) {
   await invokeE2EAction(request, 'whats_new_publish', {
-    scenario_id: SCENARIO, release, entries, version, activated_at: activatedAt?.toISOString(),
+    scenario_id: SCENARIO, release, entries, version, activated_at: activatedAt?.toISOString(), summaries,
   });
 }
 
@@ -420,6 +423,70 @@ test('shows 12 remaining unread updates in the overview and renders the compact 
       const overflows = await timeline.evaluate((node) => node.scrollWidth > node.clientWidth + 1);
       expect(overflows, `overflow at ${viewport.width}x${viewport.height}`).toBe(false);
     }
+  } finally {
+    await resetE2EScenario(request, SCENARIO);
+  }
+});
+
+test('shows the release summary by area and keeps moderator-only entries from other accounts (#2718)', async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  await resetE2EScenario(request, SCENARIO);
+  const { admin, invitee } = await invokeE2EAction(request, 'setup_demo', {
+    scenario_id: SCENARIO, invitation_state: 'accepted', library_moderator: true,
+  }) as { admin: LoginCredentials; invitee: LoginCredentials };
+  try {
+    await publish(request, 'summary-1', [
+      { key: 'import' },
+      { key: 'graphic' },
+      { key: 'tweak', category: 'improved', highlight: false },
+      { key: 'queue', category: 'improved', highlight: false, audience: 'moderators' },
+    ], '1.8.0', undefined, [{ key: 'release', covers: ['import', 'graphic'], areas: 3 }]);
+
+    const page = await signIn(browser, invitee);
+    const dialog = overview(page);
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await expect(dialog).toHaveAccessibleDescription(releaseName('1.8.0'));
+    const areas = dialog.getByRole('list').getByRole('listitem');
+    await expect(areas).toHaveCount(3);
+    await expect(areas.nth(0)).toHaveText('Bereich 1 release: Zusammenfassung 1 von release (de).');
+    await expect(areas.nth(2)).toHaveText('Bereich 3 release: Zusammenfassung 3 von release (de).');
+    await expect(dialog.getByText('Neuerung import (de)')).toHaveCount(0);
+    await expect(dialog.getByText('Dazu kommen viele kleinere Verbesserungen und Korrekturen.')).toBeVisible();
+    const seeAll = dialog.getByRole('button', { name: 'Alle Änderungen ansehen' });
+    await expect(seeAll).toBeFocused();
+    for (const viewport of [{ width: 375, height: 800 }, { width: 800, height: 375 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport);
+      const overflows = await dialog.evaluate(node => [...node.querySelectorAll('.MuiDialog-paper, .MuiDialogContent-root')]
+        .some(element => element.scrollWidth > element.clientWidth + 1));
+      expect(overflows, `overflow at ${viewport.width}x${viewport.height}`).toBe(false);
+      await expect(seeAll).toBeFocused();
+    }
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.screenshot({ path: test.info().outputPath('summary-overview-375.png') });
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog.getByRole('button', { name: 'Schließen', exact: true }).last()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    // Showing the summary marks nothing as read.
+    await expect(menuButton(page)).toHaveAccessibleName('Mehr, neue Updates verfügbar');
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    const timeline = await openHistory(page);
+    await expect(timeline.getByRole('heading', { name: 'Auf einen Blick' })).toBeVisible();
+    await expect(timeline.getByText('Bereich 2 release:')).toBeVisible();
+    await expect(timeline.getByText('Ungelesen')).toHaveCount(3);
+    await expect(timeline.getByText('Neuerung queue (de)')).toHaveCount(0);
+    await timeline.getByRole('button', { name: 'Schließen' }).click();
+    await expect(menuButton(page)).toHaveAccessibleName('Mehr');
+
+    // The moderator sees the moderation entry; a reload never repeats the summary.
+    const moderator = await signIn(browser, admin);
+    await expect(overview(moderator)).toBeVisible({ timeout: 15_000 });
+    await overview(moderator).getByRole('button', { name: 'Alle Änderungen ansehen' }).click();
+    await expect(history(moderator).getByText('Neuerung queue (de)')).toBeVisible();
+    await expect(history(moderator).getByText('Ungelesen')).toHaveCount(4);
+    await page.reload();
+    await expectNoOverview(page);
   } finally {
     await resetE2EScenario(request, SCENARIO);
   }

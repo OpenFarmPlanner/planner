@@ -689,7 +689,14 @@
       "growingAreasUndone": "Anbauflächen-Import rückgängig gemacht",
       "plantingPlansSummary_one": "{{count}} Anbauplan importiert",
       "plantingPlansSummary_other": "{{count}} Anbaupläne importiert",
-      "plantingPlansUndone": "Anbauplan-Import rückgängig gemacht"
+      "plantingPlansUndone": "Anbauplan-Import rückgängig gemacht",
+      "plantingPlanUpdated": "Anbauplan bearbeitet",
+      "plantingPlanUpdateUndone": "Bearbeitung des Anbauplans rückgängig gemacht",
+      "undoChange": "Nur diese Änderung rückgängig machen",
+      "selectiveChangeNotice": "Nur diese Änderung wird zurückgenommen. Andere spätere Änderungen bleiben erhalten. Die Rücknahme wird als neuer Eintrag gespeichert.",
+      "restorePlantingPlan": "Der Anbauplan wird auf seinen Stand vor dieser Änderung zurückgesetzt.",
+      "changeUndone": "Änderung rückgängig gemacht",
+      "changeAlreadyUndone": "Diese Änderung wurde bereits rückgängig gemacht. Einen früheren Projektstand kannst du über „Version wiederherstellen“ wählen."
     }
   },
   "shortcuts": {
@@ -1279,9 +1286,6 @@
       "gone": "Diese Kultur ist bereits auf dem aktuellen Stand der Bibliothek.",
       "dialogTitle": "Aktualisierung aus der Bibliothek",
       "dialogDescription": "Die öffentliche Kultur „{{name}}“ wurde geändert. Prüfe die Änderungen und entscheide, ob sie in deine Projektkultur übernommen werden sollen.",
-      "changesAriaLabel": "Vergleich zwischen deiner Projektkultur und der Bibliothek",
-      "localValue": "Deine Projektkultur",
-      "publicValue": "Neu in der Bibliothek",
       "apply": "Übernehmen",
       "applying": "Übernehme…",
       "applied": "Die Änderungen an „{{name}}“ wurden übernommen.",
@@ -1300,25 +1304,13 @@
         "update_rejected": "Du hast eine neuere Version abgelehnt. Übernimm sie über das Update-Symbol bei der Sorte, um wieder veröffentlichen zu können.",
         "no_local_changes": "Deine lokale Kopie entspricht der aktuellen öffentlichen Version. Bearbeite sie zuerst lokal, um eine Aktualisierung zu veröffentlichen."
       },
-      "pinnedTitle": "Lokal fixiert – bleibt unverändert",
-      "pinnedOwnValue": "Dein Wert: {{value}}",
-      "pinnedLibraryChange": "Bibliothek: {{from}} → {{to}}",
-      "pinnedRelease": "Fixierung lösen und {{value}} übernehmen",
       "summaryApply_one": "{{count}} Wert wird in deine Kultur übernommen",
       "summaryApply_other": "{{count}} Werte werden in deine Kultur übernommen",
-      "summaryPinned_one": "{{count}} fixierter Wert bleibt erhalten",
-      "summaryPinned_other": "{{count}} fixierte Werte bleiben erhalten",
-      "summaryBoth": "{{apply}}, {{pinned}}.",
       "summarySingle": "{{part}}.",
-      "localChangesTitle": "Lokal geändert",
-      "localChangesHint": "Diese Werte hast du in deiner Kultur geändert. Übernimm den Wert aus der Kulturbibliothek oder behalte deinen Wert nur lokal – er wird dann fixiert und bei Updates nicht überschrieben.",
-      "localChangeLibraryValue": "Bibliothek: {{value}}",
-      "localChangeTake": "Bibliothekswert übernehmen",
-      "localChangeKeep": "Nur lokal behalten",
-      "summaryKeptLocal_one": "{{count}} Wert bleibt nur lokal",
-      "summaryKeptLocal_other": "{{count}} Werte bleiben nur lokal",
-      "summaryTriple": "{{first}}, {{second}}, {{third}}.",
-      "staleError": "Die Kultur in der Kulturbibliothek wurde inzwischen erneut geändert. Es wurde nichts übernommen; bitte prüfe die Änderungen noch einmal."
+      "staleError": "Die Kultur in der Kulturbibliothek wurde inzwischen erneut geändert. Es wurde nichts übernommen; bitte prüfe die Änderungen noch einmal.",
+      "summaryApplyWithOwn": "{{apply}}, {{own}}",
+      "summaryReplacesOwn_one": "davon ersetzt {{count}} deinen eigenen Wert",
+      "summaryReplacesOwn_other": "davon ersetzen {{count}} deine eigenen Werte"
     },
     "publishing": "Veröffentliche…",
     "libraryAction": {
@@ -2243,7 +2235,7 @@
         "library_pin_field_not_allowed": "Dieser Wert kann bei dieser Kultur nicht lokal fixiert werden.",
         "library_pin_field_empty": "Ein Feld ohne Wert kann nicht lokal fixiert werden.",
         "library_unpin_field_not_pinned": "Dieser Wert ist nicht lokal fixiert. Bitte lade die Aktualisierung neu.",
-        "library_pin_field_not_local_change": "Nur Werte, die du seit dem letzten Abgleich lokal geändert hast, können hier lokal behalten werden."
+        "library_pin_field_not_in_update": "Dieser Wert gehört nicht zur ausstehenden Aktualisierung und kann hier nicht lokal behalten werden."
       }
     },
     "linkExisting": {
@@ -2314,6 +2306,21 @@
       "reviewNamed": "{{name}} prüfen",
       "update": "Aktualisieren",
       "updateNamed": "{{name}} aktualisieren",
+      "copy": "Einmalig importieren",
+      "actionNamed": "Aktion für {{name}}",
+      "selectValues": "Werte auswählen",
+      "selectValuesNamed": "Werte für {{name}} auswählen",
+      "applySelection": "Auswahl übernehmen",
+      "linkHelpNew": "Verknüpft die neue Kultur mit der Bibliothek. Spätere Änderungen werden zur Prüfung angeboten.",
+      "valueResult": {
+        "none": "Keine abweichenden Werte",
+        "filled_one": "{{count}} leeres Feld wird ergänzt",
+        "filled_other": "{{count}} leere Felder werden ergänzt",
+        "kept_one": "{{count}} eigener Wert bleibt",
+        "kept_other": "{{count}} eigene Werte bleiben",
+        "replaced_one": "{{count}} eigener Wert wird ersetzt",
+        "replaced_other": "{{count}} eigene Werte werden ersetzt"
+      },
       "skip": "Überspringen",
       "linkHelp": "Wähle Bibliothekswerte oder behalte Projektwerte lokal. Spätere Bibliotheksänderungen werden zur Prüfung angeboten.",
       "resumePending": "Importergebnis prüfen",

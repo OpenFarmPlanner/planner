@@ -39,7 +39,8 @@ unchanged. [Commit conventions](../CONTRIBUTING.md#conventional-commits)
 
 `CHANGELOG.md` and the GitHub release notes stay technical. What growers read
 comes from per-change fragments in `release-notes/`, which every
-release-triggering PR adds (or explicitly declines) and CI validates. Neither
+release-triggering PR adds (or explicitly declines) and CI validates, plus an
+optional per-release summary in `release-summaries/` for the update overview. Neither
 this workflow nor the version PR touches them: `make release-notes
 REVISION=<tag>` assembles the manifest of an exact release or hotfix tag as a
 packaging step, and activation after a verified deploy belongs to Ops

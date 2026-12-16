@@ -1,38 +1,32 @@
 id = "2528-privacy-notice-library-review"
 category = "improved"
 highlight = false
+replaces = ["2608-privacy-error-reports"]
 
 [text.de]
 summary = "Die Datenschutzerklärung beschreibt jetzt genau, wie Beiträge zur Kulturbibliothek geprüft werden und wie lange Moderationsdaten gespeichert bleiben."
-details = """
-Du musst nicht erneut zustimmen und kannst die App weiter wie gewohnt nutzen."""
+details = "Die Datenschutzerklärung beschreibt jetzt, wie Fehlerberichte des Browsers und der Server bei Speicher- und Programmfehlern verarbeitet werden. Berichte enthalten nur Werte aus einer festen Liste, keine Eingaben, IDs oder URLs. Eine erneute Zustimmung ist nicht nötig."
 
 [text.en]
 summary = "The privacy policy now explains exactly how crop library contributions are reviewed and how long moderation data is kept."
-details = """
-You do not need to agree again and can keep using the app as usual."""
+details = "The privacy policy now describes how error reports from the browser and the server are handled for failed saves and program errors. Reports contain only values from a fixed list, no entered values, IDs or URLs. You do not need to accept it again."
 
 [text.fr]
 summary = "La politique de confidentialité précise l'examen des contributions à la bibliothèque de cultures et la durée de conservation des données de modération."
-details = """
-Vous n'avez pas à donner de nouveau votre consentement et pouvez continuer à utiliser l'application comme d'habitude."""
+details = "La politique de confidentialité décrit désormais le traitement des rapports d'erreur du navigateur et du serveur. Les rapports ne contiennent que des valeurs issues d'une liste fixe, ni saisies, ni identifiants, ni URL. Aucune nouvelle acceptation n'est nécessaire."
 
 [text.es]
 summary = "La política de privacidad explica cómo se revisan las contribuciones a la biblioteca de cultivos y cuánto tiempo se conservan los datos de moderación."
-details = """
-No tienes que volver a dar tu consentimiento y puedes seguir usando la aplicación como siempre."""
+details = "La política de privacidad describe ahora cómo se tratan los informes de error del navegador y del servidor en guardados fallidos y errores del programa. Los informes contienen solo valores de una lista fija, sin datos introducidos, ID ni URL. No necesitas volver a aceptarla."
 
 [text.it]
 summary = "L'informativa sulla privacy spiega come si esaminano i contributi alla biblioteca delle colture e per quanto tempo si conservano i dati di moderazione."
-details = """
-Non devi prestare di nuovo il consenso e puoi continuare a usare l'app come al solito."""
+details = "L'informativa sulla privacy descrive ora come vengono trattate le segnalazioni di errore del browser e del server. Le segnalazioni contengono solo valori di un elenco predefinito, nessun dato inserito, ID o URL. Non è necessario accettarla di nuovo."
 
 [text.pt]
 summary = "A política de privacidade explica como se analisam os contributos para a biblioteca de culturas e quanto tempo se conservam os dados de moderação."
-details = """
-Não é necessário dar novamente o consentimento e pode continuar a utilizar a aplicação como habitualmente."""
+details = "A política de privacidade descreve agora como são tratados os relatórios de erro do navegador e do servidor em gravações falhadas e erros do programa. Os relatórios contêm apenas valores de uma lista fixa, sem dados introduzidos, ID nem URL. Não precisas de a aceitar novamente."
 
 [text.nl]
 summary = "De privacyverklaring legt nu precies uit hoe bijdragen aan de gewassenbibliotheek worden beoordeeld en hoe lang moderatiegegevens worden bewaard."
-details = """
-Je hoeft niet opnieuw toestemming te geven en kunt de app gewoon blijven gebruiken."""
+details = "De privacyverklaring beschrijft nu hoe foutrapporten van de browser en de server bij mislukte opslagacties en programmafouten worden verwerkt. Rapporten bevatten alleen waarden uit een vaste lijst, geen invoer, ID's of URL's. Je hoeft niet opnieuw akkoord te gaan."
