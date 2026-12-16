@@ -927,6 +927,8 @@ test('saves the first resize of an automatic strip once on the same plan, with U
   await expect(inspector).toContainText('Automatisch angeordnet');
   await expect(valueCell('plants')).toHaveText(String(original.plants_count));
   await expect.poll(() => graphicSelectionKeys(page)).toEqual([`layout:${first.id}`]);
+  // The shortcut is ignored while the Undo's refresh is still running; the button shows when Redo is ready.
+  await expect(page.getByTestId('graphical-history-tools').getByRole('button', { name: 'Wiederholen' })).toBeEnabled();
   await page.keyboard.press('ControlOrMeta+Shift+Z');
   await expect.poll(async () => (await read()).layout).not.toBeNull();
   expect(await read()).toMatchObject({ plants_count: resized.plants_count, layout: resized.layout });
