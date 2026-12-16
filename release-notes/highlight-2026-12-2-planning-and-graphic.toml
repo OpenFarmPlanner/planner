@@ -1,0 +1,40 @@
+id = "highlight-2026-12-2-planning-and-graphic"
+category = "new"
+highlight = true
+link = "/app/planting-plans"
+replaces = ["1518-quick-harvest-loss-menus", "2351-rows-on-parcels-and-beds", "2371-actual-only-planting-plans", "2670-graphic-draw-saves-on-release"]
+
+[text.de]
+title = "Anbauplanung und Grafik"
+summary = "In der Grafik zeichnest du Reihen und Bereiche direkt im Beet. Ernten, Ausfälle und schon stehende Kulturen erfasst du direkt im Anbauplan."
+details = "Mit „Pflanzen hinzufügen“ zeichnest du auf Parzellen und Beeten, auch ohne sie vorher auszuwählen. Jede Reihe und jeder Bereich wird beim Loslassen gespeichert, „Fertig“ beendet das Zeichnen, und Rückgängig entfernt genau die letzte Reihe.\n\nErnten und Ausfälle erfasst du über das Menü einer Zeile oder Karte im Anbauplan, Ausfälle auch für ausgewählte Pflanzungen in der Grafik. Kulturen, die schon auf der Fläche stehen, trägst du mit Ist-Termin und ohne Plantermin ein. Ist-Termine steuern Kalender, Belegung und Ertragsprognose."
+
+[text.en]
+title = "Planting planning and the Graphic"
+summary = "Draw rows and areas right in the bed in the Graphic. Record harvests, crop losses and crops already in the ground directly in the planting plan."
+details = "With Add plants you draw on fields and beds, also without selecting them first. Every row and area is saved when you release it, Done finishes drawing, and Undo removes exactly the last row.\n\nRecord harvests and crop losses from the menu of a row or card in the planting plan, and crop losses also for selected plantings in the Graphic. Enter crops already in the ground with their actual date and no planned date. Actual dates drive the calendar, occupancy and yield forecast."
+
+[text.fr]
+title = "Planification des cultures et vue graphique"
+summary = "Dessinez rangs et zones directement sur la planche dans la vue graphique, et saisissez récoltes, pertes et cultures en place dans le plan de culture."
+details = "« Ajouter des plants » dessine sur les parcelles et planches, même sans les sélectionner d'abord. Chaque rang et chaque zone est enregistré dès que vous relâchez, « Terminé » met fin au tracé et Annuler retire exactement le dernier rang.\n\nEnregistrez récoltes et pertes depuis le menu d'une ligne ou d'une carte du plan de culture, et les pertes aussi pour des plantations sélectionnées dans la vue graphique. Saisissez les cultures déjà en place avec leur date réelle, sans date prévue. Les dates réelles pilotent le calendrier, l'occupation et la prévision de rendement."
+
+[text.es]
+title = "Planificación de cultivos y vista gráfica"
+summary = "Dibuja filas y zonas directamente en el bancal en la vista gráfica, y registra cosechas, pérdidas y cultivos ya plantados en el plan de cultivos."
+details = "«Añadir plantas» dibuja en parcelas y bancales, también sin seleccionarlos antes. Cada fila y cada zona se guarda al soltar, «Listo» termina el dibujo y Deshacer quita exactamente la última fila.\n\nRegistra cosechas y pérdidas desde el menú de una fila o tarjeta del plan de cultivos, y las pérdidas también para plantaciones seleccionadas en la vista gráfica. Los cultivos ya plantados se registran con su fecha real y sin fecha prevista. Las fechas reales guían el calendario, la ocupación y la previsión de rendimiento."
+
+[text.it]
+title = "Pianificazione colturale e vista grafica"
+summary = "Disegna file e aree direttamente nell'aiuola nella vista grafica e registra raccolte, perdite e colture già a dimora nel piano colturale."
+details = "«Aggiungi piante» disegna su appezzamenti e aiuole, anche senza selezionarli prima. Ogni fila e ogni area viene salvata al rilascio, «Fine» termina il disegno e Annulla rimuove esattamente l'ultima fila.\n\nRegistra raccolte e perdite dal menu di una riga o scheda del piano colturale, e le perdite anche per le piante selezionate nella vista grafica. Le colture già a dimora si inseriscono con la data effettiva, senza data pianificata. Le date effettive guidano calendario, occupazione e previsione di resa."
+
+[text.pt]
+title = "Planeamento de culturas e vista gráfica"
+summary = "Linhas e zonas desenham-se diretamente no canteiro na vista gráfica; colheitas, perdas e culturas já no terreno registam-se no plano de cultivo."
+details = "«Adicionar plantas» desenha em parcelas e canteiros, também sem os selecionar antes. Cada linha e cada zona é guardada ao soltar, «Concluído» termina o desenho e Anular remove exatamente a última linha.\n\nColheitas e perdas registam-se no menu de uma linha ou cartão do plano de cultivo, e as perdas também para plantações selecionadas na vista gráfica. As culturas já no terreno registam-se com a data real e sem data planeada. As datas reais orientam o calendário, a ocupação e a previsão de produção."
+
+[text.nl]
+title = "Teeltplanning en grafische weergave"
+summary = "Teken rijen en vlakken direct in het bed in de grafische weergave, en registreer oogsten, uitval en gewassen die al staan direct in het teeltplan."
+details = "‘Planten toevoegen’ tekent op percelen en bedden, ook zonder ze eerst te selecteren. Elke rij en elk vlak wordt bij loslaten opgeslagen, ‘Gereed’ rondt het tekenen af en Ongedaan maken wist precies de laatste rij.\n\nOogsten en uitval registreer je via het menu van een rij of kaart in het teeltplan, uitval ook voor geselecteerde teelten in de grafische weergave. Gewassen die al op het bed staan voer je in met hun werkelijke datum, zonder geplande datum. Werkelijke datums sturen kalender, bezetting en opbrengstprognose."

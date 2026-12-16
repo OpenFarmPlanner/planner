@@ -2,24 +2,32 @@ id = "2629-simplified-library-source"
 category = "improved"
 highlight = false
 link = "/app/crops"
+replaces = ["2415-partial-crop-library-contributions", "2416-deduplicate-crop-contributions", "2417-inherited-values-stay-private", "2422-moderator-feedback-in-notifications", "2481-linked-crop-seed-rate-sync", "2576-publish-dialog-required-gaps", "2579-contributor-sources"]
 
 [text.de]
-summary = "Beim Beitragen zur Kulturbibliothek gibst du die Quelle jetzt mit einem Fingertipp an; verlangt wird nur noch die Wachstumsdauer."
+summary = "Für Beiträge zur Kulturbibliothek ist nur noch die Wachstumsdauer Pflicht. Fehlendes ergänzt du im Dialog, die Quelle gibst du mit einem Fingertipp an."
+details = "Die Quelle ist freiwillig: eigene Erfahrung, Literatur, Saatgutanbieter oder andere, bei Bedarf mit Bezeichnung und Link.\n\nÄnderst du eine Kultur weiter, während dein Vorschlag noch offen ist, aktualisierst du diesen Vorschlag, statt einen zweiten anzulegen. Werte, die eine Sorte nur von deiner Kultur übernimmt, und ein unveränderter Saatgutbedarf werden nicht mehr als Beitrag eingereicht.\n\nDie Moderation kann auch nur einzelne Werte übernehmen. Die Benachrichtigung nennt dann, was übernommen wurde, und zeigt die Rückmeldung der Moderation, auch wenn ein neuer Eintrag abgelehnt wird."
 
 [text.en]
-summary = "When contributing to the crop library you can now cite a source with one tap; only the growth duration is still required."
+summary = "Contributing to the crop library now only requires the growth duration; you fill gaps in the dialog and cite a source with one tap."
+details = "The source is optional: own experience, literature, seed supplier or other, with a title and link if you like.\n\nIf you keep changing a crop while your proposal is still open, you update that proposal instead of creating a second one. Values a variety only inherits from your crop and an unchanged seed demand are no longer submitted as a contribution.\n\nModerators can also accept only some values. The notification then says what was accepted and shows the moderator's feedback, also when a new entry is rejected."
 
 [text.fr]
-summary = "Pour contribuer à la bibliothèque de cultures, vous indiquez désormais la source d’un geste ; seule la durée de croissance reste obligatoire."
+summary = "Pour contribuer à la bibliothèque de cultures, seule la durée de croissance est obligatoire ; complétez le reste dans la fenêtre et citez une source d'un geste."
+details = "La source est facultative : expérience personnelle, littérature, semencier ou autre, avec un titre et un lien si vous le souhaitez.\n\nSi vous continuez à modifier une culture pendant que votre proposition est ouverte, vous mettez à jour cette proposition au lieu d'en créer une seconde. Les valeurs qu'une variété hérite seulement de votre culture et un besoin en semences inchangé ne sont plus soumis comme contribution.\n\nLa modération peut aussi n'accepter que certaines valeurs. La notification indique alors ce qui a été repris et affiche le retour de la modération, même lorsqu'une nouvelle fiche est refusée."
 
 [text.es]
-summary = "Al contribuir a la biblioteca de cultivos ahora indicas la fuente con un toque; solo sigue siendo obligatoria la duración de crecimiento."
+summary = "Al contribuir a la biblioteca de cultivos solo es obligatoria la duración de crecimiento; completas el resto en el diálogo y citas la fuente con un toque."
+details = "La fuente es opcional: experiencia propia, bibliografía, proveedor de semillas u otra, con título y enlace si quieres.\n\nSi sigues cambiando un cultivo mientras tu propuesta está abierta, actualizas esa propuesta en vez de crear otra. Los valores que una variedad solo hereda de tu cultivo y una necesidad de semillas sin cambios ya no se envían como contribución.\n\nLa moderación también puede aceptar solo algunos valores. La notificación indica entonces qué se aceptó y muestra el comentario de moderación, también cuando se rechaza una ficha nueva."
 
 [text.it]
-summary = "Contribuendo alla biblioteca delle colture ora indichi la fonte con un tocco; resta obbligatoria solo la durata di crescita."
+summary = "Per contribuire alla biblioteca delle colture è obbligatoria solo la durata di crescita; completi il resto nella finestra e indichi la fonte con un tocco."
+details = "La fonte è facoltativa: esperienza propria, letteratura, fornitore di sementi o altro, con titolo e link se vuoi.\n\nSe continui a modificare una coltura mentre la tua proposta è ancora aperta, aggiorni quella proposta invece di crearne una seconda. I valori che una varietà eredita solo dalla tua coltura e un fabbisogno di semi invariato non vengono più inviati come contributo.\n\nLa moderazione può anche accettare solo alcuni valori. La notifica indica allora cosa è stato accettato e mostra il feedback della moderazione, anche quando una nuova voce viene rifiutata."
 
 [text.pt]
-summary = "Ao contribuir para a biblioteca de culturas, passa a indicar a fonte com um toque; só a duração de crescimento continua obrigatória."
+summary = "Para contribuir para a biblioteca de culturas só a duração de crescimento é obrigatória; o que falta completa-se no diálogo e a fonte indica-se com um toque."
+details = "A fonte é opcional: experiência própria, literatura, fornecedor de sementes ou outra, com título e ligação se necessário.\n\nSe uma cultura continuar a ser alterada enquanto a proposta está aberta, essa proposta é atualizada em vez de ser criada uma segunda. Os valores que uma variedade apenas herda da cultura e uma necessidade de sementes inalterada já não são enviados como contribuição.\n\nA moderação também pode aceitar apenas alguns valores. A notificação indica então o que foi aceite e mostra o comentário da moderação, também quando uma nova entrada é rejeitada."
 
 [text.nl]
-summary = "Bij een bijdrage aan de gewasbibliotheek vermeld je de bron nu met één tik; alleen de groeitijd is nog verplicht."
+summary = "Voor een bijdrage aan de gewassenbibliotheek is alleen de groeiduur nog verplicht; de rest vul je in het venster aan en de bron geef je met één tik op."
+details = "De bron is optioneel: eigen ervaring, literatuur, zaadleverancier of anders, desgewenst met titel en link.\n\nWijzig je een gewas verder terwijl je voorstel nog openstaat, dan werk je dat voorstel bij in plaats van een tweede aan te maken. Waarden die een ras alleen van je gewas overneemt en een ongewijzigde zaadbehoefte worden niet meer als bijdrage ingediend.\n\nModerators kunnen ook maar een deel van de waarden overnemen. De melding noemt dan wat is overgenomen en toont de feedback van de moderatie, ook als een nieuw item wordt afgewezen."
