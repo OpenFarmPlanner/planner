@@ -36,7 +36,7 @@ La tabella ha tre viste delle date:
 - **Effettive**: date effettive; i valori mancanti restano vuoti.
 - **Effettive o pianificate**: la data effettiva o, se manca, quella pianificata; per le raccolte, la raccolta stimata in base alle date effettive.
 
-In **Effettive** e **Effettive o pianificate** modifichi le date effettive. La tabella ricorda l’ultima vista in questo browser. Sullo smartphone registri le date effettive nella serie aperta.
+In **Effettive** e **Effettive o pianificate** modifichi le date effettive. La tabella ricorda l’ultima vista in questo browser. Sullo smartphone registri le date effettive nella serie aperta. In **Pianificate** le celle data delle righe di storico importate restano vuote ma evidenziate: hanno solo date effettive, visibili in **Effettive** e **Effettive o pianificate**.
 
 Se una coltura è già a dimora, aggiungi una riga in **Effettive** o **Effettive o pianificate** e inserisci la data effettiva di semina o di trapianto. La riga viene salvata senza data pianificata; le altre date effettive le registri dopo. Se la data cade in un’altra stagione, scegli la stagione. Le date effettive spostano calendario, occupazione e previsione di resa; le date pianificate restano invariate. Se mostrano un conflitto con altre serie, la riga viene salvata comunque e compare un avviso. Il vivaio da solo non occupa ancora superficie.
 

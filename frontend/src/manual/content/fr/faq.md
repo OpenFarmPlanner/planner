@@ -38,7 +38,7 @@ La démo sans inscription est supprimée automatiquement. Pour de vraies donnée
 
 ## Comment migrer mes tableurs vers OpenFarmPlanner ?
 
-L’ordre le plus propre consiste à importer d’abord vos **surfaces de culture** (sites, parcelles, planches), puis vos **cultures**, et enfin vos **plans de culture** — de préférence **de la saison la plus ancienne à la plus récente**. Les contrôles de rotation et d’occupation des planches voient ainsi immédiatement les années précédentes. Les saisons passées sont importées comme historique sans tâches ni besoins en semences ouverts. Voir [Import et export](manual:import-and-export).
+L’ordre le plus propre consiste à importer d’abord vos **surfaces de culture** (sites, parcelles, planches), puis vos **cultures**, et enfin vos **plans de culture** — de préférence **de la saison la plus ancienne à la plus récente**. Les contrôles de rotation et d’occupation des planches voient ainsi immédiatement les années précédentes. Plusieurs saisons tiennent dans un seul fichier, avec une colonne **Saison** ou une feuille par saison. Les lignes de saisons passées, celles qui n’ont que des dates réelles et celles dont la plantation et la récolte sont entièrement passées deviennent de l’historique, sans tâches ouvertes ni besoins en semences ; leurs dates apparaissent dans les affichages **Réelles** et **Réelles ou prévues**. Voir [Import et export](manual:import-and-export).
 
 ## Comment récupérer mes données ?
 

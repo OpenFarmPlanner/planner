@@ -230,7 +230,11 @@ page help explains the modes. The date mode controls display, ordering, filter
 input and clipboard export. Combined shows recorded dates first and falls back
 to the plan. Actual shows a dash for unrecorded dates. The sowing column uses the
 start of propagation for a home-raised crop. The existing planting-date column
-also represents the start on the bed for direct sowing.
+also represents the start on the bed for direct sowing. In Planned, a date cell
+without a planned date but with an actual date for the same activity (imported
+history rows, #2659) renders the marked empty cell `ActualOnlyPlanDateCell`: the
+existing comparison tooltip, reachable by focus and long press, names the actual
+date and the views that show it. The cell still edits the planned date.
 
 Planting Plans header explanations use the
 [explanatory tooltip role](ux-principles.md#tooltip-roles). A header exposes

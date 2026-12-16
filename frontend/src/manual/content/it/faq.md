@@ -38,7 +38,7 @@ La demo senza registrazione viene eliminata automaticamente. Per dati reali regi
 
 ## Come passo dai fogli di calcolo a OpenFarmPlanner?
 
-L’ordine più pulito per iniziare è: importa prima le **superfici coltivate** (siti, appezzamenti, aiuole), poi le **colture** e infine i **piani di coltivazione**, preferibilmente **dalla stagione più vecchia in poi**. In questo modo i controlli di rotazione e occupazione delle aiuole vedono subito gli anni precedenti. Le stagioni passate vengono importate come storico senza attività aperte né fabbisogno di sementi. Vedi [Importazione ed esportazione](manual:import-and-export).
+L’ordine più pulito per iniziare è: importa prima le **superfici coltivate** (siti, appezzamenti, aiuole), poi le **colture** e infine i **piani di coltivazione**, preferibilmente **dalla stagione più vecchia in poi**. In questo modo i controlli di rotazione e occupazione delle aiuole vedono subito gli anni precedenti. Più stagioni stanno in un solo file, con una colonna **Stagione** o un foglio per stagione. Le righe di stagioni passate, quelle con sole date effettive e quelle con impianto e raccolta interamente nel passato diventano storico, senza attività aperte né fabbisogno di sementi; le loro date compaiono nelle viste **Effettive** e **Effettive o pianificate**. Vedi [Importazione ed esportazione](manual:import-and-export).
 
 ## Come esporto i miei dati?
 

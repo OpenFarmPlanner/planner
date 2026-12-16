@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlantingPlan, Season } from '../api/types';
 import {
-  actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, planDateDeviation,
+  actualFieldStartPayload, displayedPlanDate, displayedPlanDates, getPlanDateReadOnlyReason, PLANTING_PLAN_DATE_COLUMNS, getDetailHarvestDates, getPlanActivityDates, getPlanColumnDates, hasInformativeDateComparison, planDateDeviation, showsActualOnlyHint,
 } from '../planting-plans/plantingPlanActualDates';
 
 const plan: PlantingPlan = {
@@ -235,5 +235,23 @@ describe('hasInformativeDateComparison (#2373)', () => {
   ])('treats %s as planned %s / actual %s', (_label, dates, planned, actual) => {
     expect(hasInformativeDateComparison(dates, 'planned')).toBe(planned);
     expect(hasInformativeDateComparison(dates, 'actual')).toBe(actual);
+  });
+});
+
+describe('showsActualOnlyHint (#2659)', () => {
+  const dates = { activity: 'sowing' as const, planned: null, actual: '2026-04-17' };
+  const purchased = { ...plan, cultivation_type: 'purchased_transplant' as const };
+  const noDuration = { ...plan, crop_propagation_duration_days: null };
+
+  it('hints an actual-only date where the activity applies', () => {
+    expect(showsActualOnlyHint(dates, getPlanDateReadOnlyReason(plan, 'sowing_date', 'planned', true))).toBe(true);
+    expect(showsActualOnlyHint(dates, 'calculated')).toBe(true);
+    expect(showsActualOnlyHint({ ...dates, actual: null }, null)).toBe(false);
+    expect(showsActualOnlyHint({ ...dates, planned: '2026-04-01' }, null)).toBe(false);
+  });
+
+  it('leaves a not-applicable sowing cell without the hint', () => {
+    expect(showsActualOnlyHint(dates, getPlanDateReadOnlyReason(purchased, 'sowing_date', 'planned', true))).toBe(false);
+    expect(showsActualOnlyHint(dates, getPlanDateReadOnlyReason(noDuration, 'sowing_date', 'planned', true))).toBe(false);
   });
 });

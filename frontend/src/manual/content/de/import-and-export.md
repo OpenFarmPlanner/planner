@@ -29,10 +29,28 @@ Auf der Seite **Anbauplanung** kannst du Anbaupläne der aktuellen Ansicht, der 
 
 1. Wähle neben der Tabelle **Anbaupläne importieren** (oder auf der leeren Seite direkt die Import-Schaltfläche).
 2. Lade bei Bedarf eine Vorlage mit Beispielen herunter (**ODS**, **XLSX**, **CSV** oder **JSON**) und fülle sie in LibreOffice, Excel oder einem Texteditor aus. Spaltenköpfe werden in allen unterstützten Sprachen erkannt.
-3. Wähle die Datei aus. Fehlt eine Saisonspalte, landen alle Zeilen in der aktiven Saison; mit Saisonspalte werden die Zeilen pro Saison gruppiert. Noch fehlende Saisonen legt OpenFarmPlanner erst nach ausdrücklicher Bestätigung an.
+3. Wähle die Datei aus. Ohne Saisonangabe landen alle Zeilen in der aktiven Saison. Für mehrere Saisonen auf einmal nutzt du eine **Saison**-Spalte oder ein Tabellenblatt pro Saison (siehe unten). Noch fehlende Saisonen legt OpenFarmPlanner erst nach ausdrücklicher Bestätigung an. Importiere die **älteste Saison zuerst**.
 4. Unbekannte oder mehrdeutige Kulturen und Beete löst du direkt in der Vorschau auf (Ziel wählen oder Zeilen überspringen); jede Wahl gilt für alle Zeilen mit demselben Quellwert. Fehler blockieren nur die jeweilige Zeile.
 
-Vergangene Zeilen (vergangene Saisonen oder nur Ist-Daten) werden als Historie importiert: Sie erzeugen **keine offenen Aufgaben** und **keinen Saatgut- oder Jungpflanzenbedarf**; Fruchtfolge- und Kapazitätshinweise bleiben dort rein informativ. Doppelte Einträge (gleiche Saison, Kultur, Beet und Pflanz-/Saatdatum) werden übersprungen. Ein bestätigter Import lässt sich über den **Projektverlauf** in einem Schritt rückgängig machen – einschließlich der dabei neu angelegten Saisonen.
+### Was die Datei braucht
+
+- **Pro Zeile:** ein Beet (oder **Beet-ID**), eine Kultur (oder **Kultur-ID**) und mindestens ein Saat-/Pflanzdatum, geplant (**Geplantes Saat-/Pflanzdatum**) oder tatsächlich (**Tatsächliches Saat-/Pflanzdatum**). Standort, Parzelle, Sorte, Anbauart, Fläche, Beetanteil, Erntedaten und Notizen sind optional.
+- **Mehrere Saisonen, Variante 1:** eine **Saison**-Spalte mit der Saison in jeder Zeile.
+- **Mehrere Saisonen, Variante 2:** in einer ODS- oder XLSX-Datei ein Tabellenblatt pro Saison, benannt nach der Saison, zum Beispiel `2025` oder `2025/26`. Der Blattname zählt nur, wenn die Datei keine Saisonspalte hat; Blätter mit anderem Namen landen in der aktiven Saison.
+- **Saisonformat:** das Jahr (`2025`), die Bezeichnung einer vorhandenen Saison oder, bei Saisonen über den Jahreswechsel, `2025/26`, `2025-2026` oder `25/26`.
+- **Datumsformat:** `2025-05-10`, `10.05.2025`, `10/05/2025` (Tag zuerst) oder echte Datumszellen. Anderer Datumstext wird als Zeilenfehler gemeldet.
+
+### Welche Zeilen zur Historie werden
+
+OpenFarmPlanner entscheidet das automatisch pro Zeile; eine Einstellung pro Saison oder Zeile gibt es nicht. Eine Zeile wird als Historie importiert, wenn mindestens eine dieser Bedingungen zutrifft:
+
+1. Ihre Saison ist bereits vorbei.
+2. Sie enthält nur Ist-Daten, ohne geplantes Saat-/Pflanzdatum.
+3. Saat-/Pflanzdatum und Ernteende liegen beide in der Vergangenheit. Fehlt das Ernteende in der Datei, wird es aus Kultur- und Erntedauer der Kultur geschätzt.
+
+Historie-Zeilen erzeugen **keine offenen Aufgaben** und **keinen Saatgut- oder Jungpflanzenbedarf**; Fruchtfolge- und Kapazitätshinweise bleiben dort rein informativ. Ihre geplanten Daten werden als **Ist-Daten** gespeichert (Aussaat, Pflanzung und Ernte) und gelten nicht mehr als Plandaten. In der Anbauplan-Tabelle siehst du sie deshalb in den Datumsansichten **Tatsächlich** und **Plan mit Ist**. In **Geplant** bleiben die Datumszellen solcher Zeilen leer, aber markiert; fahre mit der Maus darüber, fokussiere die Zelle oder halte sie gedrückt, um den erfassten Ist-Termin zu sehen. Auf dem Handy zeigt die Karte den Ist-Termin direkt. Die Importvorschau nennt diese Ansichten in ihrem Hinweis.
+
+Doppelte Einträge (gleiche Saison, Kultur, Beet und Pflanz-/Saatdatum) werden übersprungen. Ein bestätigter Import lässt sich über den **Projektverlauf** in einem Schritt rückgängig machen – einschließlich der dabei neu angelegten Saisonen.
 
 ## Kulturen exportieren
 

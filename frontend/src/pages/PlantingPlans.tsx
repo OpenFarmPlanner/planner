@@ -205,10 +205,10 @@ import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlan
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
-  actualFieldStartPayload, getPlanDateReadOnlyReason, hasInformativeDateComparison, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
+  actualFieldStartPayload, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
-import { ActualPlanDateCell, DateComparisonTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts } from "../planting-plans/PlantingPlanDateCells";
+import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts } from "../planting-plans/PlantingPlanDateCells";
 import { ReadOnlyRotationWarning, RotationStatusIcon } from "../components/planting-plans/rotation/RotationStatusIcon";
 import { CompanionWarningIcon } from "../components/planting-plans/rotation/CompanionCheckAlert";
 import { SiteSuitabilityHints } from "../components/planting-plans/rotation/SiteSuitabilityHints";
@@ -1062,14 +1062,16 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       ? <DateComparisonTooltipText dates={dates} readOnlyReason={readOnlyReason} /> : null;
     const cell = showsActual
       ? <RecordedPlanDateCell dates={dates} hasFocus={params.hasFocus} readOnlyReason={readOnlyReason} />
-      : renderPlanned(comparison, row, informative && !readOnlyReason);
+      : displayDateMode === 'planned' && showsActualOnlyHint(dates, getPlanDateReadOnlyReason(row, field, 'planned', Boolean(activeSeasonId), cropById.get(row.crop ?? undefined)))
+        ? <ActualOnlyPlanDateCell dates={dates} hasFocus={params.hasFocus} readOnlyReason={readOnlyReason} />
+        : renderPlanned(comparison, row, informative && !readOnlyReason);
     return editable ? <ActualPlanDateCell key={actualDateDraftState.key}
       params={params} drafts={actualDateDraftState.drafts}
       getEditDates={() => getColumnDates(getCurrentRow(), field)}
       onSaveActual={(editedDates, value) => (row.isNew
         ? gridCommandApiRef.current?.setDraftValues(params.id, { actual_field_start_draft: value }) ?? Promise.resolve()
         : saveActualDate(params.row.id, editedDates, value))}>{cell}</ActualPlanDateCell> : cell;
-  }, [actualDateDraftState, displayDateMode, getColumnDates, getDateReadOnlyReason, isActualDateEditor, saveActualDate]);
+  }, [actualDateDraftState, displayDateMode, getColumnDates, getDateReadOnlyReason, isActualDateEditor, saveActualDate, activeSeasonId, cropById]);
 
   const plannedDateLabel = useCallback((row: PlantingPlanRow, field: PlantingPlanDateColumn) => {
     const { activity } = getColumnDates(row, field);
@@ -3049,6 +3051,11 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
                     {dates.planned && <>
                       {t(`plantingPlans:actualDates.plannedCardLabels.${dates.activity === 'sowing' ? 'sowing' : 'transplanting'}`)}{' '}
                       <SearchHighlightedText text={formatDateForDisplay(dates.planned)} />
+                      {" · "}
+                    </>}
+                    {hasOnlyActualDate(dates) && <>
+                      {t(`plantingPlans:actualDates.actualLabels.${dates.activity}`)}{' '}
+                      <SearchHighlightedText text={formatDateForDisplay(dates.actual)} />
                       {" · "}
                     </>}
                     <SearchHighlightedText text={getBedLabelForRow(item)} />

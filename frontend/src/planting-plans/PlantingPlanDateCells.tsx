@@ -11,6 +11,7 @@ import { DateEditCell } from '../components/data-grid/DateEditCell';
 import { buildDialogEditCellKey, useDialogEditCellOpenRequest } from '../components/data-grid/DialogEditCellContext';
 import { dismissGridTooltipForEdit, useGridTooltipScope } from '../components/data-grid/gridTooltipState';
 import { FullCellTooltip } from '../components/data-grid/FullCellTooltip';
+import { CellHint } from '../components/data-grid/CellHint';
 import { cellHintUnderlineSx } from '../components/data-grid/styles';
 import { parseGermanDateText, toGridDateValue, toIsoDateString } from '../components/data-grid/dateEditCellUtils';
 import { useTranslation } from '../i18n';
@@ -95,6 +96,28 @@ export const RecordedPlanDateCell = memo(function RecordedPlanDateCell({ dates, 
         sx={[{ fontWeight: deviation ? 700 : undefined }, marked && cellHintUnderlineSx]}>
         {dates.actual ? formatSeasonDate(dates.actual, resolveSeasonDateLocale(i18n)) : '—'}
       </Typography>
+  </FullCellTooltip>;
+});
+
+export const ActualOnlyPlanDateCell = memo(function ActualOnlyPlanDateCell({ dates, hasFocus, readOnlyReason }: {
+  dates: PlantingPlanDateComparison;
+  hasFocus: boolean;
+  readOnlyReason?: string | null;
+}) {
+  const { t } = useTranslation('plantingPlans');
+  const title = <Stack component="span" spacing={0.5}>
+    <DateComparisonTooltipText dates={dates} readOnlyReason={readOnlyReason} />
+    <Typography component="span" variant="inherit">
+      {t('actualDates.onlyActualHint', {
+        actual: t('actualDates.displayModes.actual'), combined: t('actualDates.displayModes.combined'),
+      })}
+    </Typography>
+  </Stack>;
+  return <FullCellTooltip title={title} cellHasFocus={hasFocus} describeChild touchPreview>
+    <CellHint marked>
+      <span aria-hidden="true">—</span>
+      <Box component="span" sx={visuallyHidden}>{t('actualDates.recordedActualOnly')}</Box>
+    </CellHint>
   </FullCellTooltip>;
 });
 

@@ -38,7 +38,7 @@ The demo without registration is deleted again automatically. For real data, reg
 
 ## How do I move from spreadsheets to OpenFarmPlanner?
 
-The cleanest onboarding order is: import your **growing areas** (locations, fields, beds) first, then your **crops**, and finally your **planting plans** — ideally **oldest season first**. That way crop rotation and bed occupancy checks see earlier seasons right away. Past seasons are imported as history without open tasks or seed demand. See [Import and export](manual:import-and-export) for details.
+The cleanest onboarding order is: import your **growing areas** (locations, fields, beds) first, then your **crops**, and finally your **planting plans** — ideally **oldest season first**. That way crop rotation and bed occupancy checks see earlier seasons right away. Several seasons fit in one file, using a **Season** column or one sheet per season. Rows of past seasons, rows with actual dates only and rows whose planting and harvest lie entirely in the past become history without open tasks or seed demand; their dates appear in the date views **Actual** and **Actual or planned**. See [Import and export](manual:import-and-export) for details.
 
 ## How do I get my data out?
 

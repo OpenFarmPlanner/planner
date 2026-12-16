@@ -197,6 +197,10 @@ describe('PlantingPlanImportDialog', () => {
     const importButton = screen.getByRole('button', { name: /Import/i });
     expect(importButton).toBeDisabled();
 
+    // The history notice names the date views that show the history dates (#2659).
+    const historyNotice = screen.getByText(/will be imported as history/);
+    expect(historyNotice).toHaveTextContent('History dates appear in the “Actual” and “Actual or planned” date views.');
+
     // Resolve ambiguous crop reference (triggers second preview call with mapping)
     const select = screen.getByRole('combobox');
     await user.click(select);
