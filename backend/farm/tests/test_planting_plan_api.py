@@ -1323,6 +1323,77 @@ def test_multi_part_layout_is_one_plan_with_exact_totals_and_one_creation_step()
     assert restored['layout'] == data['layout'] and restored['plants_count'] == 28
 
 
+def _grow_plan_by_a_row(client, plan: dict, row: dict) -> dict:
+    """Adds a row to a saved plan through the checked placement, as Graphic does (#2670)."""
+    url = f"/openfarmplanner/api/planting-plans/{plan['id']}/layout-placement/"
+    layout = plan['layout']
+    skipped = {'procedural', 'parts'}
+    parts = layout.get('parts') or [layout]
+    every = [*({k: v for k, v in part.items() if k not in skipped} for part in parts), row]
+    left = min(float(part['x_m']) for part in every)
+    top = min(float(part['y_m']) for part in every)
+    right = max(float(part['x_m']) + float(part['width_m']) for part in every)
+    bottom = max(float(part['y_m']) + float(part['length_m']) for part in every)
+    grown = {
+        'kind': 'rows', 'procedural': True, 'direction': 'along_length', 'x_m': left, 'y_m': top,
+        'width_m': round(right - left, 3), 'length_m': round(bottom - top, 3), 'parts': every,
+    }
+    stamp = plan['updated_at']
+    preview = client.post(url, {'layout': grown, 'expected_updated_at': stamp}, format='json')
+    assert preview.status_code == 200, preview.content
+    saved = client.post(url, {
+        'layout': grown, 'expected_updated_at': stamp,
+        'confirmed_allocation': preview.json()['after'],
+    }, format='json')
+    assert saved.status_code == 200, saved.content
+    return saved.json()
+
+
+@pytest.mark.django_db
+def test_a_drawn_plan_grows_row_by_row_and_every_step_undoes_and_redoes_in_order():
+    """Rows drawn one after another extend the saved plan; Undo removes the last row (#2670)."""
+    client, project, crop, bed = _inheritance_fixture('grow-by-rows')
+    today = timezone.localdate()
+    season = Season.objects.create(
+        project=project, start_date=today, end_date=today + timedelta(days=180))
+    client.defaults['HTTP_X_SEASON_ID'] = str(season.pk)
+    _measured_bed(bed, '3', '5')
+    root = '/openfarmplanner/api/planting-plans/'
+    revert = '/openfarmplanner/api/history/batch/{}/revert/'
+    first = {'kind': 'rows', 'angle_deg': 0, 'x_m': .2, 'y_m': 0, 'width_m': .25, 'length_m': 2}
+    created = client.post(root, {
+        'crop': crop.pk, 'bed': bed.pk, 'planting_date': today.isoformat(),
+        'cultivation_type': 'direct_sowing', 'in_row_spacing_m': .25, 'row_spacing_m': .25,
+        'layout': {'kind': 'rows', 'procedural': True, **first},
+    }, format='json')
+    assert created.status_code == 201, created.content
+    one = created.json()
+    tasks = Task.objects.filter(planting_plan_id=one['id']).count()
+    assert tasks > 0
+    two = _grow_plan_by_a_row(client, one, {
+        'kind': 'rows', 'angle_deg': 0, 'x_m': .8, 'y_m': 0, 'width_m': .25, 'length_m': 1})
+    three = _grow_plan_by_a_row(client, two, {
+        'kind': 'rows', 'angle_deg': 0, 'x_m': 1.4, 'y_m': 0, 'width_m': .25, 'length_m': 1})
+    assert [one['row_count'], two['row_count'], three['row_count']] == [1, 2, 3]
+    assert len(three['layout']['parts']) == 3
+    assert Task.objects.filter(planting_plan_id=one['id']).count() == tasks
+
+    undone = []
+    for step in (three, two, one):
+        response = client.post(revert.format(step['undo_batch_id']))
+        assert response.status_code == 200, response.content
+        undone.append(response.json()['batch_id'])
+    assert client.get(f"{root}{one['id']}/").status_code == 404
+    assert not Task.objects.filter(source_key__startswith=f"plan:{one['id']}:").exists()
+
+    for batch_id in reversed(undone):
+        response = client.post(revert.format(batch_id))
+        assert response.status_code == 200, response.content
+    restored = client.get(f"{root}{one['id']}/").json()
+    assert restored['layout'] == three['layout'] and restored['row_count'] == 3
+    assert Task.objects.filter(planting_plan_id=one['id']).count() == tasks
+
+
 @pytest.mark.django_db
 def test_multi_part_layout_rejects_overlapping_parts_outside_parts_and_a_resized_box():
     client, _, payload, layout = _multi_part_fixture('multi-part-invalid')

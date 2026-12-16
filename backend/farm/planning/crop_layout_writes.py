@@ -258,7 +258,10 @@ def record_crop_layout_creation(view, plan, scene):
 
 def _delete_created_layout(project, batch, plan_id):
     plan = PlantingPlan.objects.select_for_update().filter(project=project, pk=plan_id).first()
-    revision = plan and unchanged_batch_revision(plan, batch)
+    # Later rows may have been undone first (#2670): the plan then matches its creation again.
+    revision = plan and (
+        unchanged_batch_revision(plan, batch) or restored_batch_revision(plan, batch)
+    )
     if (
         not revision
         or revision.action != EntityRevision.ACTION_CREATED
@@ -334,10 +337,14 @@ def _restore_created_layout(project, batch, plan_id):
     )
     if issue or _allocation_basis(plan) != batch.context['_basis']:
         raise CropLayoutUndoConflict()
+    created_at = plan.created_at
     try:
         PlantingPlan.objects.bulk_create([plan])
     except IntegrityError as exc:
         raise CropLayoutUndoConflict() from exc
+    # The restored plan keeps its creation time, so a later redo of its edits still matches (#2670).
+    PlantingPlan.objects.filter(pk=plan.pk).update(created_at=created_at)
+    plan.created_at = created_at
     generate_plan_tasks(plan)
     record_entity_revision(
         project=project,
