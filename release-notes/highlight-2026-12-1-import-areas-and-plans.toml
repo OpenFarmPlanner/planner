@@ -1,0 +1,40 @@
+id = "highlight-2026-12-1-import-areas-and-plans"
+category = "new"
+highlight = true
+link = "/app/fields-beds"
+replaces = ["2125-growing-area-import", "2497-planting-plan-import", "2639-replace-empty-default-location", "2659-history-dates-hint"]
+
+[text.de]
+title = "Anbauflächen und Anbaupläne importieren"
+summary = "Standorte, Parzellen, Beete und ganze Anbaupläne übernimmst du jetzt aus einer Tabelle, mit Vorlagen und Vorschau."
+details = "Importiert wird aus ODS, XLSX, CSV oder JSON, und der Export liefert dieselben Formate. Vor dem Übernehmen zeigt eine Vorschau, was passiert, und unklare Zuordnungen klärst du direkt dort.\n\nIn einem neuen Projekt ersetzt die Datei auf Wunsch den leeren Start-Standort. Anbaupläne importierst du über mehrere Saisons hinweg. Zeilen aus früheren Jahren kommen als Historie mit ihren Ist-Terminen, und in der Ansicht Geplant weist ein Hinweis darauf hin."
+
+[text.en]
+title = "Import growing areas and planting plans"
+summary = "Bring in locations, fields, beds and whole planting plans from a spreadsheet, with templates and a preview."
+details = "Import from ODS, XLSX, CSV or JSON; exports use the same formats. Before anything is applied, a preview shows what will happen, and you resolve unclear references right there.\n\nIn a new project the file can replace the empty starter location. Planting plans import across seasons. Rows from earlier years come in as history with their actual dates, and a hint points to them in the Planned view."
+
+[text.fr]
+title = "Importer le parcellaire et les plans de culture"
+summary = "Vous importez désormais sites, parcelles, planches et plans de culture complets depuis un tableur, avec modèles et aperçu."
+details = "L'import accepte ODS, XLSX, CSV ou JSON, et l'export utilise les mêmes formats. Avant d'appliquer quoi que ce soit, un aperçu montre ce qui va se passer et vous y résolvez les références ambiguës.\n\nDans un nouveau projet, le fichier peut remplacer le site vide de départ. Les plans de culture s'importent sur plusieurs saisons. Les lignes des années précédentes arrivent comme historique avec leurs dates réelles, et un repère les signale dans l'affichage Prévues."
+
+[text.es]
+title = "Importar superficies y planes de cultivo"
+summary = "Ahora importas ubicaciones, parcelas, bancales y planes de cultivo completos desde una hoja de cálculo, con plantillas y vista previa."
+details = "Se importa desde ODS, XLSX, CSV o JSON, y la exportación usa los mismos formatos. Antes de aplicar nada, una vista previa muestra lo que va a pasar y ahí mismo resuelves las referencias dudosas.\n\nEn un proyecto nuevo, el archivo puede sustituir la ubicación vacía inicial. Los planes de cultivo se importan de varias temporadas. Las filas de años anteriores entran como historial con sus fechas reales, y un aviso las señala en la vista Previstas."
+
+[text.it]
+title = "Importare superfici coltivate e piani colturali"
+summary = "Ora importi siti, appezzamenti, aiuole e interi piani colturali da un foglio di calcolo, con modelli e anteprima."
+details = "L'importazione accetta ODS, XLSX, CSV o JSON e l'esportazione usa gli stessi formati. Prima di applicare qualcosa, un'anteprima mostra cosa succederà e lì risolvi i riferimenti incerti.\n\nIn un nuovo progetto il file può sostituire il sito iniziale vuoto. I piani colturali si importano su più stagioni. Le righe degli anni precedenti arrivano come storico con le loro date effettive, e un avviso le segnala nella vista Pianificate."
+
+[text.pt]
+title = "Importar áreas de cultivo e planos de cultivo"
+summary = "Explorações, parcelas, canteiros e planos de cultivo completos importam-se agora de uma folha de cálculo, com modelos e pré-visualização."
+details = "A importação aceita ODS, XLSX, CSV ou JSON, e a exportação usa os mesmos formatos. Antes de aplicar, uma pré-visualização mostra o que vai acontecer e as referências ambíguas resolvem-se aí mesmo.\n\nNum projeto novo, o ficheiro pode substituir a exploração inicial vazia. Os planos de cultivo importam-se de várias épocas. As linhas de anos anteriores entram como histórico com as datas reais, e um aviso assinala-as na vista Planeadas."
+
+[text.nl]
+title = "Teeltoppervlakken en teeltplannen importeren"
+summary = "Locaties, percelen, bedden en complete teeltplannen haal je nu uit een spreadsheet, met sjablonen en een voorbeeld."
+details = "Importeren kan uit ODS, XLSX, CSV of JSON, en de export gebruikt dezelfde formaten. Voordat er iets wordt toegepast, toont een voorbeeld wat er gebeurt en los je daar onduidelijke verwijzingen op.\n\nIn een nieuw project kan het bestand de lege startlocatie vervangen. Teeltplannen importeer je over meerdere seizoenen. Rijen uit eerdere jaren komen binnen als historie met hun werkelijke datums, en in de weergave Gepland wijst een hint daarop."
