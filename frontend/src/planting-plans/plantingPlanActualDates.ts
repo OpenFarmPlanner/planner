@@ -265,6 +265,15 @@ export function hasOnlyActualDate(dates: PlantingPlanDateComparison): boolean {
   return !dates.planned && !dates.plannedDates?.length && Boolean(dates.actual);
 }
 
+/**
+ * Planned-mode hint for a cell without a planned date but with an actual one.
+ * A cell the cultivation type makes not applicable (no own propagation) keeps
+ * its not-applicable state and gets no hint (#2659).
+ */
+export function showsActualOnlyHint(dates: PlantingPlanDateComparison, readOnlyReason: DateReadOnlyReason | null): boolean {
+  return hasOnlyActualDate(dates) && readOnlyReason !== 'noOwnPropagation' && readOnlyReason !== 'missingPropagationDuration';
+}
+
 export function planDateDeviationLabel(dates: PlantingPlanDateComparison, t: TFunction): string | undefined {
   const deviation = planDateDeviation(dates);
   if (deviation === null) return undefined;

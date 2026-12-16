@@ -205,7 +205,7 @@ import { useIndividualPlanGeneration } from '../planting-plans/useIndividualPlan
 import { IndividualPlanGenerationRequest } from '../planting-plans/IndividualPlanGenerationRequest';
 import {
   ACTUAL_DATE_FIELDS, displayedPlanDate, displayedPlanDates, getPlanColumnDates, PLANTING_PLAN_DATE_COLUMNS,
-  actualFieldStartPayload, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
+  actualFieldStartPayload, getPlanDateReadOnlyReason, hasInformativeDateComparison, hasOnlyActualDate, showsActualOnlyHint, planDateDeviation, type PlantingPlanDateColumn, type PlantingPlanDateComparison,
 } from "../planting-plans/plantingPlanActualDates";
 import { usePlantingPlanDateMode } from "../planting-plans/usePlantingPlanDateMode";
 import { ActualOnlyPlanDateCell, ActualPlanDateCell, DateComparisonTooltipText, PlantingPlanDateModeSelect, RecordedPlanDateCell, type ActualPlanDateDrafts } from "../planting-plans/PlantingPlanDateCells";
@@ -1062,7 +1062,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       ? <DateComparisonTooltipText dates={dates} readOnlyReason={readOnlyReason} /> : null;
     const cell = showsActual
       ? <RecordedPlanDateCell dates={dates} hasFocus={params.hasFocus} readOnlyReason={readOnlyReason} />
-      : displayDateMode === 'planned' && hasOnlyActualDate(dates)
+      : displayDateMode === 'planned' && showsActualOnlyHint(dates, getPlanDateReadOnlyReason(row, field, 'planned', Boolean(activeSeasonId), cropById.get(row.crop ?? undefined)))
         ? <ActualOnlyPlanDateCell dates={dates} hasFocus={params.hasFocus} readOnlyReason={readOnlyReason} />
         : renderPlanned(comparison, row, informative && !readOnlyReason);
     return editable ? <ActualPlanDateCell key={actualDateDraftState.key}
@@ -1071,7 +1071,7 @@ function PlantingPlans({ onOpenDetails, detailOpen = false, detailRevision = 0, 
       onSaveActual={(editedDates, value) => (row.isNew
         ? gridCommandApiRef.current?.setDraftValues(params.id, { actual_field_start_draft: value }) ?? Promise.resolve()
         : saveActualDate(params.row.id, editedDates, value))}>{cell}</ActualPlanDateCell> : cell;
-  }, [actualDateDraftState, displayDateMode, getColumnDates, getDateReadOnlyReason, isActualDateEditor, saveActualDate]);
+  }, [actualDateDraftState, displayDateMode, getColumnDates, getDateReadOnlyReason, isActualDateEditor, saveActualDate, activeSeasonId, cropById]);
 
   const plannedDateLabel = useCallback((row: PlantingPlanRow, field: PlantingPlanDateColumn) => {
     const { activity } = getColumnDates(row, field);
