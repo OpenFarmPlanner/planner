@@ -110,6 +110,7 @@ function CropLayoutFacts({ crop, bed, phase, editable }: {
   if (editable) {
     return <SelectionLines lines={[
       joinFacts(crop.proposed ? t('graphical.cropLayout.automatic') : t('graphical.objects.layoutType'), bed, dimensions),
+      crop.proposed && t('graphical.cropLayout.automaticHint'),
       joinFacts(phase, plan.planting_date && t('graphical.objects.plantingDate', { date: formatSeasonDate(plan.planting_date, locale) }), losses),
     ]} />;
   }

@@ -1,0 +1,25 @@
+id = "2671-graphic-auto-layout-selection"
+category = "improved"
+highlight = false
+link = "/app/fields-beds"
+
+[text.de]
+summary = "In der Grafik wählst du automatisch angeordnete Pflanzungen wie gespeicherte aus. Erst deine erste Änderung legt ihre Position fest."
+
+[text.en]
+summary = "In the Graphic you select automatically arranged plantings like saved ones. Only your first change fixes their position."
+
+[text.es]
+summary = "En el gráfico seleccionas las series dispuestas automáticamente como las guardadas. Solo tu primer cambio fija su posición."
+
+[text.fr]
+summary = "Dans le graphique, vous sélectionnez les séries disposées automatiquement comme celles déjà enregistrées. Seule votre première modification fixe leur position."
+
+[text.it]
+summary = "Nel grafico selezioni le serie disposte automaticamente come quelle salvate. Solo la tua prima modifica ne fissa la posizione."
+
+[text.nl]
+summary = "In de grafiek selecteer je automatisch ingedeelde teelten zoals opgeslagen teelten. Pas je eerste wijziging legt de positie vast."
+
+[text.pt]
+summary = "Na vista gráfica, selecionas as séries dispostas automaticamente como as guardadas. Só a tua primeira alteração fixa a sua posição."

@@ -24,8 +24,9 @@ when firm stages exceed the bed (the bed summary says why), *fragmented* when th
 total area suffices but no continuous strip is free, or *missing* when its area,
 dates or the bed’s dimensions are unknown. The layout action stays available
 except for missing inputs. Selecting a strip or opening the layout from plan
-details lets the grower move or resize it, or configure rows. Only a checked
-edit stores a position on the plan.
+details lets the grower move or resize it, or configure rows. A selected strip is
+edited like a saved layout (#2671); selecting it writes nothing, and only a checked
+edit, the first completed change, stores a position on the plan.
 
 ### Bed capacity status in Graphic (#2313)
 

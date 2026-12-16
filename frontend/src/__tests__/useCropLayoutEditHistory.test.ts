@@ -4,7 +4,7 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import type { PlantingPlan } from '../api/types';
 import { withEnteredRowCount, withEnteredRowSpacing } from '../pages/cropLayoutRowCount';
 import {
-  cropLayoutFromEdit, cropLayoutPartSummaries, cropLayoutRows, useCropLayoutEdit, type CropLayoutCreation, type CropLayoutValues,
+  cropLayoutFromEdit, cropLayoutPartSummaries, cropLayoutRows, showsPlanVersion, useCropLayoutEdit, type CropLayoutCreation, type CropLayoutValues,
 } from '../pages/useCropLayoutEdit';
 
 const { previewMock, saveMock, getMock } = vi.hoisted(() => ({ previewMock: vi.fn(), saveMock: vi.fn(), getMock: vi.fn() }));
@@ -374,6 +374,88 @@ describe('crop-layout draft history', () => {
       await act(async () => { await result.current.save(onSaved, true); });
       expect(saveMock).toHaveBeenCalledTimes(1);
       expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('editing an automatic arrangement directly (#2671)', () => {
+    const allocation = (area: string, plants: number) => ({ area_sqm: area, row_count: null, row_metres: null, plants });
+    const unplaced = { ...plan, bed: 2, layout_spacing: undefined };
+    const previewed = { data: {
+      before: allocation('2.00', 80), after: allocation('3.00', 120), expected_updated_at: plan.updated_at,
+      confirmation_token: 'signed', recorded_work: null,
+    } };
+    const placed = { ...plan, updated_at: '2026-05-01T10:05:00Z', undo_batch_id: 9,
+      layout: { kind: 'area', x_m: 0, y_m: 0, width_m: 1, length_m: 3 } };
+    const automatic = () => {
+      previewMock.mockReset();
+      saveMock.mockReset();
+      getMock.mockReset();
+      const hook = renderHook(() => useCropLayoutEdit());
+      act(() => { hook.result.current.startDirect(unplaced, { widthM: 2, lengthM: 4 }, 1, undefined, false, true); });
+      return hook;
+    };
+    const resize = (result: ReturnType<typeof automatic>['result'], onSaved: () => void) => {
+      act(() => { expect(result.current.beginGesture('resize')).toBe(true); });
+      act(() => { result.current.changeByGesture({ xM: 0, yM: 0, widthM: 1, lengthM: 3 }); });
+      act(() => { result.current.endGesture(onSaved); });
+    };
+
+    it('is selected without writing, as a direct edit marked automatic', () => {
+      const { result } = automatic();
+      expect(result.current.edit).toMatchObject({ direct: true, proposed: true, plan: { id: 7 } });
+      expect(result.current.canUndo).toBe(false);
+      expect(previewMock).not.toHaveBeenCalled();
+      expect(saveMock).not.toHaveBeenCalled();
+    });
+
+    it('saves its first finished change once on the same plan and is no longer automatic', async () => {
+      const { result } = automatic();
+      previewMock.mockResolvedValueOnce(previewed);
+      saveMock.mockResolvedValueOnce({ data: placed });
+      const onSaved = vi.fn();
+      resize(result, onSaved);
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(previewMock).toHaveBeenCalledTimes(1);
+      expect(saveMock).toHaveBeenCalledTimes(1);
+      expect(saveMock).toHaveBeenCalledWith(7, expect.objectContaining({ length_m: 3 }), plan.updated_at,
+        allocation('3.00', 120), {}, 'signed', undefined);
+      expect(result.current.edit).toMatchObject({ direct: true, proposed: false, plan: { id: 7, updated_at: placed.updated_at } });
+    });
+
+    it('keeps the arrangement and the automatic mark when its first change is rejected', async () => {
+      const { result } = automatic();
+      previewMock.mockRejectedValueOnce(new AxiosError('bad', '400', undefined, undefined, {
+        status: 400, statusText: 'Bad Request', headers: {}, config: { headers: new AxiosHeaders() }, data: {},
+      }));
+      // The server still has no layout for the plan.
+      getMock.mockResolvedValueOnce({ data: { ...unplaced, layout: null } });
+      const onSaved = vi.fn();
+      resize(result, onSaved);
+      await waitFor(() => expect(getMock).toHaveBeenCalled());
+      await waitFor(() => expect(result.current.saving).toBe(false));
+      expect(result.current.edit).toMatchObject({ direct: true, proposed: true, values: { lengthM: 2 } });
+      expect(saveMock).not.toHaveBeenCalled();
+      expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    it('does not save an invalid value, so the planting stays automatically arranged', () => {
+      const { result } = automatic();
+      act(() => { result.current.change({ ...result.current.edit!.values, xM: 1.5 }); });
+      expect(result.current.problem).toBe('fields:graphical.cropLayout.outside');
+      act(() => { result.current.commit(vi.fn()); });
+      expect(previewMock).not.toHaveBeenCalled();
+      expect(result.current.edit?.proposed).toBe(true);
+    });
+
+    it('is shown again only for a newer plan version or another arrangement', () => {
+      const { result } = automatic();
+      const edit = result.current.edit!;
+      expect(showsPlanVersion(edit, unplaced, true)).toBe(true);
+      expect(showsPlanVersion(edit, { ...unplaced, updated_at: '2026-05-01T10:00:01Z' }, true)).toBe(false);
+      expect(showsPlanVersion(edit, { ...unplaced, updated_at: '2026-04-30T10:00:00Z' }, false)).toBe(true);
+      // The same plan version that is no longer arranged automatically, or arranged elsewhere, starts the edit again.
+      expect(showsPlanVersion(edit, unplaced, false)).toBe(false);
+      expect(showsPlanVersion(edit, { ...unplaced, layout: { ...unplaced.layout, y_m: 1 } } as PlantingPlan, true)).toBe(false);
     });
   });
 
